@@ -1,12 +1,12 @@
 /* global URL */
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import * as prettier from 'prettier';
 import { describe, expect, it } from 'vitest';
 import { CODEMAP_PACKAGES } from './codemap-core.mjs';
+import { filesOnDisk, scratchRepo } from './git-files.mjs';
 import {
   CODEMAP_DOCS,
   CODE_DOCS,
@@ -73,6 +73,10 @@ function docsRead(root, file, text) {
     .map(([, path]) => posix.join(...path.split(/['"`]\s*,\s*['"`]/)));
   return [...fromTest, ...fromRoot].filter((path) => path.startsWith('docs/'));
 }
+
+/** The tests git has in the repo at `root`, as on disk (`filesOnDisk`). */
+const testFiles = (root = fileURLToPath(new URL('..', import.meta.url))) =>
+  filesOnDisk(root, ['*.test.*', '*.spec.*']);
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const review = (verdict, sha = HEAD.slice(0, 7), level = 'risk:low') => ({
@@ -160,18 +164,22 @@ describe('isDocsOnly', () => {
 
   it('lists every docs file that a test reads, and only files that exist (R2-21, review #1398)', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
-    // Not a test deleted but not staged, which git still lists; `-z` keeps a name outside ASCII
-    // unquoted (review #1513).
-    const tests = execFileSync('git', ['ls-files', '-z', '*.test.*', '*.spec.*'], { cwd: root })
-      .toString()
-      .split('\0')
-      .filter((file) => file && existsSync(join(root, file)));
+    const tests = testFiles();
     const read = new Set(
       tests.flatMap((file) => docsRead(root, file, readFileSync(join(root, file), 'utf8'))),
     );
     expect([...read]).toContain('docs/design/phase-5-prompts.md');
     expect(CODE_DOCS).toEqual(expect.arrayContaining([...read]));
     for (const path of CODE_DOCS) expect(existsSync(join(root, path)), path).toBe(true);
+  });
+
+  it('lists the tests of a repo as on disk: a name outside ASCII as it is, no file deleted (review #1557)', () => {
+    const repo = scratchRepo();
+    try {
+      expect(testFiles(repo)).toEqual(['e2e/ghi-chú.spec.ts']);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it('sees a docs file read by a path from the test or from the root, not a path given as data', () => {

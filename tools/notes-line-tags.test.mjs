@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { filesOnDisk, scratchRepo } from './git-files.mjs';
 import { isDocsOnly } from './pr-core.mjs';
 
 // A line number of docs/state/review-notes.md moves with every PR of the notes, so a comment that
@@ -35,16 +35,13 @@ function lineTags(path, text) {
 }
 
 /**
- * The files under `SCANNED` git has or would add: no build output, no `node_modules`. No Markdown
- * file: a README (e2e/perf has one) is a doc, as every `.md` is, and CI skips it. No file deleted
- * but not staged, which git still lists; `-z` keeps a name outside ASCII unquoted (review #1513).
+ * The files under `SCANNED` git has or would add in the repo at `root`, as on disk (`filesOnDisk`):
+ * no build output, no `node_modules`. No Markdown file: a README (e2e/perf has one) is a doc, as
+ * every `.md` is, and CI skips it.
  */
-function scannedFiles() {
-  const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...SCANNED];
-  return execFileSync('git', args, { cwd: ROOT })
-    .toString()
-    .split('\0')
-    .filter((path) => path && !path.endsWith('.md') && existsSync(join(ROOT, path)));
+function scannedFiles(root = ROOT) {
+  const args = ['--cached', '--others', '--exclude-standard', '--', ...SCANNED];
+  return filesOnDisk(root, args).filter((path) => !path.endsWith('.md'));
 }
 
 describe('line numbers of the review notes in comments', () => {
@@ -89,5 +86,19 @@ describe('line numbers of the review notes in comments', () => {
   // Verify of the next code PR red, at a file outside that PR (review #1513).
   it('scans only files whose change makes CI run', () => {
     expect(scannedFiles().filter((file) => isDocsOnly([file]))).toEqual([]);
+  });
+
+  // A deleted file read throws ENOENT; a quoted name is not read (review #1557).
+  it('scans the files of a repo as on disk: a name outside ASCII as it is, no file deleted', () => {
+    const repo = scratchRepo();
+    try {
+      expect(scannedFiles(repo).sort()).toEqual([
+        'e2e/ghi-chú.spec.ts',
+        'e2e/new.ts',
+        'e2e/support.ts',
+      ]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 });

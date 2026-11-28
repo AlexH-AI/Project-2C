@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
+import { filesOnDisk } from './git-files.mjs';
 import { sizeReportMain } from './size-report-core.mjs';
 
 // Paths are from the repo root, wherever the command is run from.
@@ -35,10 +36,7 @@ process.exitCode = sizeReportMain({
   io: {
     commit: () => git('rev-parse', '--short', 'HEAD').trim(),
     // A tracked file deleted in the working tree is not counted.
-    trackedFiles: () =>
-      git('ls-files', '-z')
-        .split('\0')
-        .filter((path) => path && existsSync(fromRoot(path))),
+    trackedFiles: () => filesOnDisk(root),
     readText: (path) => readFileSync(fromRoot(path), 'utf8'),
     distFiles,
     fileSize: (path) => (existsSync(fromRoot(path)) ? statSync(fromRoot(path)).size : null),
