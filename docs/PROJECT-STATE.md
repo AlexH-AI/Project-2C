@@ -819,6 +819,53 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
     - **New spec rows** (DS-26 in §12.1 / §12.2) are added by T-531; T-532 does not change the spec.
     - **Model of run 5k:** Opus (spec §10.1: DS-*).
   - Run 5k queue (`auto-issues`, Opus): #1588 (T-531, records these decisions) → #1589 (T-532, DS-26; no timing on the exe). T-526 #1570 (DS-22) is still done by hand in an ordinary session, outside the queue.
+- 2026-11-28: run 6 Issues (T-533 … T-545, #1595 … #1606, #1609). The OWNER asked in chat on the Home PC (an ordinary session, Opus), verbatim: "Ra issue đợt 6". Claude asked three questions in the question box, each with a proposed option and one other, and the OWNER chose the proposed option on all three. There is no "Quyết định Owner" comment: the three answers are in the question box of the session that wrote the Issues, and the labels are verbatim as the body of #1595 quotes them. Run 5k is done: T-531 (PR #1591) and T-532 (DS-26, PR #1592) merged on 28/11/2026; the review of PR #1592 left no note (notes PR #1593), so the chain of new DS names for the timing scripts ends at DS-26. T-533 #1595 records all of this, with the result of run 5k and of DS-22, in the spec `docs/design/phase-6-phan-hoi-dung-thu.md` §6.3, §7.1, §8.1, §10.1, §12.1, §12.2:
+  1. **Scope:** "Chỉ D, E sau (khuyên)". Run 6 is now part D only (Forecast, Tổng quan). E1 … E6 (Báo cáo, Excel) become **run 6b**; its Issues are written when D is done and the OWNER says "ra issue đợt 6b", because E1 needs the KPI of D2, E3 the new Tổng quan of D8 and E6 the Forecast screen of D5. A later Issue can then read the code of the earlier run (spec §10.1, "Issue tạo theo đợt").
+     - Option not chosen: "Viết cả D và E ngay" (about 19 Issues in one queue).
+  2. **The table of part D:** "Duyệt bảng (khuyên)". The seven Issues D2 … D8 of spec §6.3 become 11 code Issues by the size cap, with T-533 at the head: D2 splits into D2a / D2b, D5 into D5a / D5b, D8 into D8a / D8b, and D8c is new.
+     - Option not chosen: "Giữ 7 Issue như spec" (a coding session stops with `CẦN OWNER` when it goes over the cap, and only then is the Issue split).
+     - The table the OWNER approved. Ledger line numbers @`7cd2cee`; estimated size is product lines / total lines:
+
+       | Issue | Content | Ledger notes | Estimated size |
+       |---|---|---|---|
+       | T-533 #1595 | Records the decisions of 28/11 and the run 6 schedule (docs) | L49 (relabelled from `[D8]`) | docs |
+       | D2a #1596 (T-534) | The Forecast functions: one number per customer, week / month, N1 – N3, by day (F01–F28) | L41, L228 | ~200 / ~650 |
+       | D2b #1597 (T-535) | Achieved, landing, KPI, pace (F29–F41) | L227, L229 | ~150 / ~400 |
+       | D3 #1598 (T-536) | The case-size field in the book / reschedule / outcome dialogs, the monthly KPI field in the team dialog | L40, L192, L194, L221 … L224 | ~250 / ~600 |
+       | D4 #1599 (T-537) | Forecast screen 1: route, sidebar, expected amount by N1 – N3, the month runway, KPI | L38, L39, L155 | ~350 / ~750 |
+       | D5a #1600 (T-538) | Forecast screen 2a: the week strip, the month grid, the popover with one day's appointments | L42 | ~300 / ~650 |
+       | D5b #1601 (T-539) | Forecast screen 2b: the Team → RM table, the RM view, filling in a missing case size in place | L225, L226 | ~300 / ~650 |
+       | D6 #1602 (T-540) | The week Forecast on the RM page and the team header, the missing-case-size row of "Lưu ý" | L204, L211 … L217 | ~200 / ~450 |
+       | D7 #1603 (T-541) | Điểm nhấn: the pure function, the rule table of seven rows | none | ~250 / ~600 |
+       | D8a #1604 (T-542) | The new Tổng quan: layout, the headline number, Điểm nhấn, the view Toàn bộ / team / RM | L65, L157, L176, L179, L181, L240 | ~350 / ~750 |
+       | D8b #1605 (T-543) | The cumulative line with three strokes, So sánh team | L133, L137, L177, L249 | ~250 / ~550 |
+       | D8c #1606 (T-544) | The period picker panel as the mockup draws it | L143, L144, L145 | ~250 / ~550 |
+
+  3. **L143:** "Sửa ở D8c (khuyên)". Ledger note L143 @`7cd2cee` (`[D8]`, proposed for ACCEPTED since 21/11/2026: the period picker panel is only the old picker inside a popover, while the mockup approved at G3 draws a 12-month grid, a list of years, a list of weeks and a day calendar) is fixed in the new Issue **D8c**, at the end of part D, together with L144 and L145.
+     - Option not chosen: "ACCEPTED" (keep the picker as it is; L144 and L145 fixed in D8a).
+     - L143 therefore leaves the list of notes proposed for ACCEPTED. L138 and L147 (`[DS-4]`, run 7) remain; the OWNER has not decided them on their own.
+  - **Decided by Claude while writing the Issues** (by the existing rules; not questions to the OWNER):
+    - **Names:** D2a / D2b, D5a / D5b, D8a / D8b / D8c, in the style of VA3a / VA3b and Mac-1a / Mac-1b. D8c is a new name for a new Issue.
+    - **The ledger notes** go as the "Ledger notes" column above: the 39 notes labelled `[D2]` … `[D8]` @`7cd2cee` (D2 4, D3 7, D4 3, D5 3, D6 8, D8 14). L49 is text in the spec, so it goes to T-533. Claude's question said "46 mục sổ [D*]", a count that also took in the 7 notes labelled `[E3]`, `[E5]`, `[E6]`; the table the OWNER approved lists exactly 39. The `[E3]`, `[E5]`, `[E6]` notes keep their labels until run 6b. The ledger PR #1607 relabelled the 39 notes.
+    - **The way into the Forecast screen:** like `openReportAt` of Báo cáo, D4 adds an "open Forecast at" function (week / month) and D5b adds opening the list of appointments with no case size; D6 ("Lưu ý") and D8a (Điểm nhấn) call it. D8a adds an "open Lịch hẹn at" function for the group "Chưa ghi kết quả", for rule 2 of Điểm nhấn. The KPI of any month (rule 4 on a past Tháng period) is an exported function of D2b.
+    - **PR labels:** T-533 `risk:low`, docs only; the rest `risk:med`. D6 goes up from the `low` of spec §6.3 to `med`: it takes in 8 ledger notes and splits out a number component shared with Tổng quan. The Issues with a screen (D3, D4, D5a, D5b, D6, D8a, D8b, D8c) get `build-mac` so the job `E2E (WebKit, macOS)` runs; D2a, D2b and D7 have no screen and no build label.
+    - **Order and "Bị chặn bởi":** the queue below. D3 after D2b (the month-key functions for the KPI field); D4 after D2b (KPI) and D3 (the app's `teamTargets` table); D5b after D3 (the KPI cell opens the team dialog); D6 after D5b (the "Lưu ý" row opens the list of appointments with no case size); D7 after D2b and D6 (rule 3 gives the very number of "Lưu ý"); D8a after D7; D8b after D2a and D8a; D8c after D8b (the same `Overview.tsx`).
+    - **The Export Excel button of the Forecast screen:** spec §6.3 had D4 draw the button and E6 wire it. With E6 moved to run 6b, D4 does not draw a button that cannot run yet (UI labels in their plain meaning): the place of the button stays empty, with one row under "Lệch mockup đã biết" of the acceptance document; E6 adds the button and removes that row.
+    - **A new acceptance area for Forecast:** `NT-FC` (D4 adds it; D5a and D5b add rows). **A new user-guide chapter:** `docs/user-guide/12-forecast.md` (D4); the old chapters keep their numbers.
+    - **Model of run 6:** Fable (spec §10.1, "Chuỗi cần Fable 5.2", point 3).
+  - **DS-27** (added to the body of #1595 on 28/11/2026, after the Issue was created):
+    - **Result of DS-22:** T-526 #1570 was done by hand. PR #1594 got `REVIEW: PASS` @`0c1c78c` and was merged on the OWNER's word (`merge-pr --owner`, squash `8248ba8`) on 28/11/2026.
+    - **The new target:** the review of PR #1594 left one Low / T note that proposed `đích: DS mới — ca kiểm thẻ số dòng` (the git of the scratch repo `scratchRepo` in `tools/git-files.mjs` inherits `GIT_DIR` from the test process). The OWNER chose "DS-27 mới (đề xuất)"; the comment opens "Quyết định Owner (28/11/2026): DS mới cho review PR #1594", https://github.com/AlexH-AI/Project-2C/pull/1594#issuecomment-7240440133. The note gets the new target **DS-27**, of the kind "ca kiểm thẻ số dòng" (the check on ledger line-number tags), following DS-16 and DS-22. The notes PR #1608 recorded it (L249 @`f9dfd89`, `[DS-27]`), and the ledger PR #1610 relabelled it `[T-545 #1609]`.
+      - Option not chosen: "ACCEPTED (không sửa)".
+    - **The Issue:** the OWNER then typed "ra issue" in chat on the Home PC (an ordinary session, Opus). Claude asked three questions in the question box, and the OWNER chose the proposed option on all three (labels verbatim, as the body of #1609 quotes them):
+      1. **Scope:** "Cả hai chỗ (khuyên)". `scratchRepo` of `tools/git-files.mjs` and `tools/session-end.test.mjs` use one shared env function.
+         - Option not chosen: "Chỉ git-files.mjs".
+      2. **Queue:** "Sau T-533, trước D2a (khuyên)". #1609 comes right after #1595 in the run 6 queue.
+         - Option not chosen: "Cuối đợt 6, sau D8c".
+      3. **Recording in the spec:** "Gộp vào T-533 #1595 (khuyên)". T-533 records DS-27, in place of a separate docs Issue like T-531; T-545 does not change the spec.
+         - Option not chosen: "Issue docs riêng".
+    - **Decided by Claude while writing the Issue:** T-545 #1609 is `risk:low` and `ready-for-agent` (its files are outside the "không tự sửa" fence of `auto-issues`, so it runs in the pipeline, unlike DS-16 and DS-22), with no build label and nothing in "Bị chặn bởi". Budget by `classifyFile` of `tools/size-report-core.mjs`: ≈ 10–20 product lines / ≈ 50–80 test lines.
+  - Run 6 queue (`auto-issues`, Fable): #1595 (T-533, records these decisions) → #1609 (T-545, DS-27) → #1596 (D2a) → #1597 (D2b) → #1598 (D3) → #1599 (D4) → #1600 (D5a) → #1601 (D5b) → #1602 (D6) → #1603 (D7) → #1604 (D8a) → #1605 (D8b) → #1606 (D8c). T-526 #1570 (DS-22) is done: PR #1594 merged on 28/11/2026. Run 6b (E1 … E6) has no Issues yet.
 
 ## Next decision
 
