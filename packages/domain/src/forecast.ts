@@ -281,6 +281,11 @@ export interface MonthProgress {
    * the weeks left. Null too when đã đạt is at the KPI or over, or less than a week is left.
    */
   readonly pacePerWeek: Money | null;
+  /**
+   * The days Monday → Saturday from hôm nay to the end of the month, which ÷ 6 are the weeks left
+   * of the nhịp: for the screen to write them, never to count them again.
+   */
+  readonly daysLeft: number;
 }
 
 /** A week of the Forecast is six days, Monday → Saturday. */
@@ -317,7 +322,7 @@ export function monthProgress<A extends ForecastAppointment>(
     const ahead = expected(range, scope).expected;
     const landing = addMoney(achieved, ahead);
     const target = scopeTarget(data, scope, today);
-    const figures = { achieved, forecastMonth: ahead, landing, target };
+    const figures = { achieved, forecastMonth: ahead, landing, target, daysLeft };
     if (target === null) return { ...figures, percent: null, gap: null, pacePerWeek: null };
     return {
       ...figures,
