@@ -123,7 +123,8 @@ export interface Appointment {
   /**
    * When the case size dự kiến was entered or last changed, as an ISO instant (golden D mục 4 điểm
    * 2): there when and only when the case size is; the Forecast counts the latest one of a customer.
-   * The database always gives it; the metrics need none, so their fixtures leave it out.
+   * Optional for the metrics alone, which need none and whose fixtures leave it out: the database
+   * always gives it and the Forecast takes no appointment without it (`ForecastAppointment`).
    */
   readonly expectedCaseSizeAt?: string | null;
   readonly nextStep: string | null;

@@ -91,6 +91,7 @@ describe('scheduleAppointment', () => {
       note: '',
       rescheduledFromId: null,
       outcomeReviewerId: null,
+      createdAt: expect.any(String),
     });
     expect(byId(listAppointments(db), appointment.id)).toEqual(appointment);
     expect(listAppointments(db)).toEqual([appointment]);
@@ -532,6 +533,7 @@ describe('recordOutcomeWithNext', () => {
       note: '',
       rescheduledFromId: null,
       outcomeReviewerId: null,
+      createdAt: expect.any(String),
     });
     expect(stage()).toBe('N2');
     expect(listAppointments(db).map((a) => a.id)).toEqual([id, saved.next.id]);
@@ -1341,6 +1343,7 @@ describe('case size dự kiến (D1)', () => {
     expect(sized).toMatchObject({
       expectedCaseSize: 200_000_000,
       expectedCaseSizeAt: stamps(sized.id).createdAt,
+      createdAt: stamps(sized.id).createdAt,
     });
     expect(byId(listAppointments(db), sized.id)).toEqual(sized);
     for (const { id } of bare) expect(sizeOf(id)).toEqual([null, null]);

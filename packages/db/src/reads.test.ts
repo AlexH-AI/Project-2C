@@ -76,6 +76,7 @@ function drizzleAppointments(db: Database, customerId?: string) {
     note: a.note,
     rescheduledFromId: a.rescheduledFromId,
     outcomeReviewerId: a.outcomeReviewerId,
+    createdAt: a.createdAt,
   }));
 }
 

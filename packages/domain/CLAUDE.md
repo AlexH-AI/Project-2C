@@ -14,6 +14,7 @@ TypeScript thuần: định nghĩa chỉ số, vòng đời khách hàng, KYC, k
 - Ngày / kỳ: `src/period.ts` (`CalendarDate` không giờ, không múi giờ; tuần Thứ Hai → Chủ Nhật; `parseQuickDate`, `formatDate`, `isInPeriod`, `shift`). Không có `date.ts`.
 - Tiền: `src/money.ts` (số nguyên đơn vị nhỏ nhất của tiền tệ; `formatMoney*` theo dấu kiểu Excel, ADR-0018 §4; ô nhập `parseMoney` theo luật hai dấu kèm gợi ý, ADR-0018 §5) · số: `src/number.ts` (`formatNumber`, `formatPercentage`, `formatBytes`).
 - Chỉ số: `src/stats.ts` (`periodMetrics`, `closeRate`, `rfCount`, ADR-0007) · thực thể: `src/model.ts`.
+- Forecast: `src/forecast.ts` (`forecast(data, today)` trả hàm theo khoảng + góc nhìn; `forecastWeek`, `forecastMonth`; golden D `docs/golden/forecast.md`, ADR-0007 phụ lục Forecast).
 - Vòng đời KH: `src/customer-lifecycle.ts`, `src/pipeline-stage.ts` (N4 → N1).
 - KYC: `src/kyc-catalog.ts` (danh mục, ngưỡng cổng), `src/kyc.ts`, `src/kyc-fact.ts`, `src/kyc-gate.ts` (ADR-0008).
 - Golden fixtures: `src/golden/*.fixture.ts` (spec ở `docs/golden/`). **Không sửa để "cho xanh"**; muốn đổi phải qua Owner (G2).
@@ -33,12 +34,14 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/compare.ts` — type ComparisonWindows, comparisonWindows, type MetricDeltas, metricDeltas
 - `src/customer-lifecycle.ts` — assertValidTransition, isRfTransition, sortedByDate, stageAtEndOf
 - `src/evidence-level.ts` — EVIDENCE_LEVELS, type EvidenceLevel, type EvidenceFact, type Evidence, evidenceLevel
+- `src/forecast.ts` — FORECAST_STAGES, type ForecastStage, type ForecastAppointment, type ForecastData, type ForecastRole, type ForecastEntry, type ForecastDay, type ForecastFigures, forecast, forecastWeek, forecastMonth
 - `src/golden/appointments.fixture.ts` — APPOINTMENT_TODAY, type GoldenAppointmentRow, APPOINTMENT_ROWS, type AppointmentGoldenCase, APPOINTMENT_GOLDEN_CASES
+- `src/golden/forecast.fixture.ts` — FORECAST_TODAY, TEAM_TARGETS_D, type GoldenForecastCustomer, CUSTOMER_ROWS_D, type GoldenForecastRow, APPOINTMENT_ROWS_D, POLICIES_D, type ForecastChange, type ForecastGoldenCase, FORECAST_GOLDEN_CASES
 - `src/golden/kyc.fixture.ts` — type ExpectedGate, type KycGoldenProfile, KYC_GOLDEN_PROFILES
 - `src/golden/metrics.fixture.ts` — TEAMS, PEOPLE, CUSTOMERS, APPOINTMENTS, STAGE_TRANSITIONS, POLICIES, EXPECTED_RF_APPOINTMENT_IDS, type ExpectedMetrics, type GoldenCase, MTD_VIEWING_DATE, GOLDEN_CASES, CUSTOMERS_B, APPOINTMENTS_B, STAGE_TRANSITIONS_B, EXPECTED_RF_APPOINTMENT_IDS_B, type GoldenPolicyRow, POLICY_ROWS_B, type PolicyCancellation, HD_18_CANCELLATION, type GoldenBCase, GOLDEN_B_CASES
 - `src/golden/so-va-tien-te.fixture.ts` — type CurrencyGoldenRow, CURRENCY_GOLDEN_ROWS, type FullGoldenRow, FULL_GOLDEN_ROWS, type CompactGoldenRow, COMPACT_GOLDEN_ROWS, DELTA_GOLDEN_ROWS, type NumberGoldenRow, NUMBER_GOLDEN_ROWS, type GoldenLanguage, type InputGoldenRow, INPUT_GOLDEN_ROWS, type RefusedGoldenRow, REFUSED_GOLDEN_ROWS, type CapGoldenRow, CAP_GOLDEN_ROWS
 - `src/golden/stage-snapshot.fixture.ts` — SNAPSHOT_TODAY, type GoldenCustomerRow, SNAPSHOT_CUSTOMERS, type SnapshotGoldenCase, SNAPSHOT_GOLDEN_CASES, CHART_GOLDEN_PERIOD, type ChartGoldenCase, CHART_GOLDEN_CASES, type MarksGoldenCase, REPORT_MARKS_GOLDEN_CASES
-- `src/index.ts` — re-exports ./pipeline-stage, ./period, ./kyc-catalog, ./kyc-fact, ./evidence-level, ./kyc, ./kyc-gate, ./customer-lifecycle, ./appointment-lifecycle, ./stats, ./compare, ./appointment-counts, ./stage-snapshot, ./name-order, ./text, ./language, ./money, ./number, ./model
+- `src/index.ts` — re-exports ./pipeline-stage, ./period, ./kyc-catalog, ./kyc-fact, ./evidence-level, ./kyc, ./kyc-gate, ./customer-lifecycle, ./appointment-lifecycle, ./stats, ./compare, ./appointment-counts, ./stage-snapshot, ./forecast, ./name-order, ./text, ./language, ./money, ./number, ./model
 - `src/kyc-catalog.ts` — KYC_CATEGORIES, type KycCategory, KYC_FIELDS, type KycField, type KycCategorySpec, KYC_CATEGORY_SPECS, KYC_GATE_STATES, type KycGateState, KYC_GATE_THRESHOLDS, KYC_INSUFFICIENT_MESSAGE
 - `src/kyc-fact.ts` — KYC_FACT_STATUSES, type KycFactStatus, type KycValue, type KycFieldType, kycFieldType, normalizeKycValue, type KycFact
 - `src/kyc-gate.ts` — type KycSuggestedQuestions, type KycGateResult, evaluateKycGate

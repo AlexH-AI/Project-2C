@@ -39,6 +39,8 @@ const record = (customer: Customer): CustomerRecord => ({
 const asRecord = (appointment: Appointment, time: string | null = null): AppointmentRecord => ({
   ...appointment,
   time,
+  expectedCaseSizeAt: appointment.expectedCaseSizeAt ?? null,
+  createdAt: '2028-01-01T02:00:00.000Z',
   triggerType: 'OTHER',
   triggerNote: null,
   rescheduledFromId: null,
