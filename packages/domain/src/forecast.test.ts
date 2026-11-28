@@ -3,17 +3,24 @@ import {
   forecast,
   forecastMonth,
   forecastWeek,
+  monthProgress,
+  scopeTarget,
   type ForecastAppointment,
   type ForecastFigures,
+  type MonthProgress,
 } from './forecast';
 import {
   APPOINTMENT_ROWS_D,
   CUSTOMER_ROWS_D,
   FORECAST_GOLDEN_CASES,
+  FORECAST_PROGRESS_GOLDEN_CASES,
   FORECAST_TODAY,
+  POLICIES_D,
+  TEAM_TARGETS_D,
 } from './golden/forecast.fixture';
 import { PEOPLE, TEAMS } from './golden/metrics.fixture';
 import type { Customer, Scope } from './model';
+import { formatPercentage } from './number';
 import { calendarDate, customPeriod, formatDayMonth, periodOf } from './period';
 import type { CalendarDate } from './period';
 
@@ -279,5 +286,195 @@ describe('forecastWeek, forecastMonth', () => {
     expect(forecast(DATA, last)(forecastWeek(last), ALL).days).toEqual([
       { date: last, expected: 0 },
     ]);
+  });
+});
+
+// ---- KPI tháng (golden D "Định nghĩa", mục 4 điểm 6–8) ----------------------
+
+const TEAM_A: Scope = { kind: 'team', teamId: 'team-a' };
+const TEAM_B: Scope = { kind: 'team', teamId: 'team-b' };
+const KPI = { teams: TEAMS, targets: TEAM_TARGETS_D };
+
+describe('scopeTarget, the KPI of any month', () => {
+  it('gives the KPI of 03/2029 asked on 30/04/2029, and none for 04/2029 (F41)', () => {
+    expect(scopeTarget(KPI, ALL, d(1, 3))).toBe(3_000 * MILLION);
+    expect(scopeTarget(KPI, TEAM_A, d(31, 3))).toBe(1_800 * MILLION);
+    expect(scopeTarget(KPI, TEAM_B, d(13, 3))).toBe(1_200 * MILLION);
+    for (const scope of [ALL, TEAM_A, TEAM_B]) expect(scopeTarget(KPI, scope, d(30, 4))).toBeNull();
+  });
+
+  it('gives an RM none', () => {
+    for (const scope of [...rmsOf('team-a'), ...rmsOf('team-b')]) {
+      expect(scopeTarget(KPI, scope, d(13, 3))).toBeNull();
+    }
+  });
+
+  it('gives the whole none while a live team lacks its KPI, a team with no RM too (F34)', () => {
+    const [teamA] = TEAM_TARGETS_D;
+    expect(scopeTarget({ teams: TEAMS, targets: [teamA!] }, ALL, d(13, 3))).toBeNull();
+    expect(scopeTarget({ teams: TEAMS, targets: [teamA!] }, TEAM_A, d(13, 3))).toBe(
+      1_800 * MILLION,
+    );
+
+    const withEmpty = [...TEAMS, { id: 'team-new', name: 'Team mới' }];
+    expect(scopeTarget({ teams: withEmpty, targets: TEAM_TARGETS_D }, ALL, d(13, 3))).toBeNull();
+    const filled = [...TEAM_TARGETS_D, { teamId: 'team-new', month: '2029-03', amount: MILLION }];
+    expect(scopeTarget({ teams: withEmpty, targets: filled }, ALL, d(13, 3))).toBe(3_001 * MILLION);
+  });
+
+  it('neither counts a deleted team nor lets it block (điểm 8)', () => {
+    // The live teams alone are given: Team B is deleted, with or without a KPI left behind.
+    const onlyA = TEAMS.filter((team) => team.id === 'team-a');
+    expect(scopeTarget({ teams: onlyA, targets: TEAM_TARGETS_D }, ALL, d(13, 3))).toBe(
+      1_800 * MILLION,
+    );
+    expect(scopeTarget({ teams: onlyA, targets: TEAM_TARGETS_D }, TEAM_B, d(13, 3))).toBeNull();
+    expect(scopeTarget({ teams: [], targets: TEAM_TARGETS_D }, ALL, d(13, 3))).toBeNull();
+  });
+
+  it('keeps each month its own KPI (điểm 7)', () => {
+    const april = TEAM_TARGETS_D.map((target) => ({
+      ...target,
+      month: '2029-04',
+      amount: MILLION,
+    }));
+    const both = { teams: TEAMS, targets: [...april, ...TEAM_TARGETS_D] };
+    expect(scopeTarget(both, ALL, d(13, 3))).toBe(3_000 * MILLION);
+    expect(scopeTarget(both, ALL, d(30, 4))).toBe(2 * MILLION);
+    expect(scopeTarget(both, ALL, calendarDate(2028, 3, 13))).toBeNull();
+  });
+});
+
+// ---- đã đạt, về đích, nhịp (golden D mục 2.2) --------------------------------
+
+const PROGRESS_DATA = { ...DATA, policies: POLICIES_D, ...KPI };
+
+describe('monthProgress, golden D (docs/golden/forecast.md mục 2.2)', () => {
+  it.each(FORECAST_PROGRESS_GOLDEN_CASES)(
+    '$id',
+    ({ today, scope, targets, withoutPolicyId, expected }) => {
+      const policies = POLICIES_D.filter((policy) => policy.id !== withoutPolicyId);
+      const progress = monthProgress({ ...PROGRESS_DATA, policies, targets }, today)(scope);
+
+      expect({
+        ...progress,
+        // As the table writes it: one decimal.
+        percent: progress.percent === null ? null : formatPercentage(progress.percent),
+      }).toEqual(expected);
+    },
+  );
+
+  it('F30 + F31 = F29 in every column of money, the nhịp of this data too (mục 3)', () => {
+    const of = monthProgress(PROGRESS_DATA, FORECAST_TODAY);
+    const signed = (progress: MonthProgress) =>
+      progress.gap!.kind === 'short' ? progress.gap!.amount : -progress.gap!.amount;
+    const money = (progress: MonthProgress) => [
+      progress.achieved,
+      progress.forecastMonth,
+      progress.landing,
+      progress.target,
+      signed(progress),
+      progress.pacePerWeek,
+    ];
+    const [a, b, all] = [TEAM_A, TEAM_B, ALL].map((scope) => money(of(scope)));
+
+    expect(a!.map((amount, column) => amount! + b![column]!)).toEqual(all);
+  });
+
+  it('adds the RM up to their team in đã đạt, dự kiến tháng and về đích; none has a KPI', () => {
+    const of = monthProgress(PROGRESS_DATA, FORECAST_TODAY);
+    for (const team of TEAMS) {
+      const rms = rmsOf(team.id).map(of);
+      const whole = of({ kind: 'team', teamId: team.id });
+      for (const column of ['achieved', 'forecastMonth', 'landing'] as const) {
+        expect(rms.reduce((sum, rm) => sum + rm[column], 0)).toBe(whole[column]);
+      }
+      for (const rm of rms) {
+        expect([rm.target, rm.percent, rm.gap, rm.pacePerWeek]).toEqual([null, null, null, null]);
+      }
+    }
+  });
+});
+
+describe('monthProgress, the rules the golden rows do not reach', () => {
+  const NOTHING = { people: PEOPLE, customers: [], appointments: [], policies: [] };
+  /** Team A alone, with `amount` as its KPI of 03/2029, and Doanh số of `achieved` on 01/03. */
+  const teamA = (amount: number, achieved = 0) => ({
+    ...NOTHING,
+    teams: TEAMS.filter((team) => team.id === 'team-a'),
+    targets: [{ teamId: 'team-a', month: '2029-03', amount }],
+    policies: POLICIES_D.filter((policy) => policy.id === 'hd-31').map((policy) => ({
+      ...policy,
+      issuedDate: achieved === 0 ? null : d(1, 3),
+      issuedFyp: achieved === 0 ? null : achieved,
+    })),
+  });
+
+  it('counts đã đạt from day 1 of the month through hôm nay, no day after', () => {
+    const issuedOn = (id: string, date: CalendarDate) => ({
+      ...POLICIES_D[0]!,
+      id,
+      submittedDate: d(1, 2),
+      issuedDate: date,
+      issuedFyp: MILLION,
+    });
+    const policies = [d(28, 2), d(1, 3), d(13, 3), d(14, 3)].map((date, index) =>
+      issuedOn(`hd-${index}`, date),
+    );
+    const of = (today: CalendarDate) =>
+      monthProgress({ ...NOTHING, policies, ...KPI }, today)(ALL).achieved;
+
+    expect(of(d(1, 3))).toBe(MILLION);
+    expect(of(d(13, 3))).toBe(2 * MILLION);
+    expect(of(d(31, 3))).toBe(3 * MILLION);
+  });
+
+  it('writes về đích at the KPI to the đồng as vượt 0, 100%', () => {
+    const progress = monthProgress(teamA(500 * MILLION, 500 * MILLION), d(13, 3))(TEAM_A);
+
+    expect(progress).toMatchObject({
+      landing: 500 * MILLION,
+      percent: 100,
+      gap: { kind: 'over', amount: 0 },
+      // Đã đạt is the KPI: no nhịp.
+      pacePerWeek: null,
+    });
+  });
+
+  it('has a nhịp with six days Monday → Saturday left, the whole of what is left', () => {
+    // Monday 26/03 → Saturday 31/03 is one week; from Tuesday 27/03 there is none (F39).
+    expect(monthProgress(teamA(600 * MILLION), d(26, 3))(TEAM_A).pacePerWeek).toBe(600 * MILLION);
+    expect(monthProgress(teamA(600 * MILLION), d(27, 3))(TEAM_A).pacePerWeek).toBeNull();
+    // Sunday 25/03 is not counted: the same six days.
+    expect(monthProgress(teamA(600 * MILLION), d(25, 3))(TEAM_A).pacePerWeek).toBe(600 * MILLION);
+  });
+
+  it('rounds the nhịp to the đồng, half a đồng up', () => {
+    // 12 days left from Sunday 18/03: 13 ÷ 2 = 6.5, 14 ÷ 2 = 7, 1 ÷ 2 = 0.5.
+    const pace = (left: number) => monthProgress(teamA(left), d(18, 3))(TEAM_A).pacePerWeek;
+    expect([pace(13), pace(14), pace(1)]).toEqual([7, 7, 1]);
+    // 17 days left from 13/03: 1 × 6 ÷ 17 = 0.35…
+    expect(monthProgress(teamA(1), d(13, 3))(TEAM_A).pacePerWeek).toBe(0);
+  });
+
+  it('keeps the nhịp exact for the largest amount, whose six times is past a safe integer', () => {
+    // 9,007,199,254,740,991 × 6 ÷ 17 = 3,179,011,501,673,290.94…
+    expect(monthProgress(teamA(Number.MAX_SAFE_INTEGER), d(13, 3))(TEAM_A).pacePerWeek).toBe(
+      3_179_011_501_673_291,
+    );
+  });
+
+  it('has no nhịp and no dự kiến in a month left with a Sunday alone', () => {
+    // 30/09/2029 is a Sunday and the last day of its month.
+    const september = { ...teamA(MILLION), targets: [{ ...TEAM_TARGETS_D[0]!, month: '2029-09' }] };
+    expect(monthProgress(september, d(30, 9))(TEAM_A)).toMatchObject({
+      achieved: 0,
+      forecastMonth: 0,
+      landing: 0,
+      target: 1_800 * MILLION,
+      percent: 0,
+      gap: { kind: 'short', amount: 1_800 * MILLION },
+      pacePerWeek: null,
+    });
   });
 });

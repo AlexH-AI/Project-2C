@@ -17,15 +17,18 @@ export {
   formatDayMonth,
   formatDayOfMonth,
   formatIsoDate,
+  formatIsoMonth,
   formatLocalDateTime,
   formatLocalDayMonthTime,
   formatLocalTime,
   formatPeriodValue,
   fromIsoDate,
+  fromIsoMonth,
   fromLocalDate,
   localFileStamp,
   isInPeriod,
   isIsoDate,
+  isIsoMonth,
   isTime,
   minuteOfDay,
   parseDate,
@@ -118,7 +121,14 @@ export {
   stageSnapshotSeries,
 } from './stage-snapshot';
 export type { StageCounts } from './stage-snapshot';
-export { FORECAST_STAGES, forecast, forecastMonth, forecastWeek } from './forecast';
+export {
+  FORECAST_STAGES,
+  forecast,
+  forecastMonth,
+  forecastWeek,
+  monthProgress,
+  scopeTarget,
+} from './forecast';
 export type {
   ForecastAppointment,
   ForecastData,
@@ -127,6 +137,10 @@ export type {
   ForecastFigures,
   ForecastRole,
   ForecastStage,
+  MonthProgress,
+  MonthProgressData,
+  TargetData,
+  TargetGap,
 } from './forecast';
 export { byName } from './name-order';
 export {

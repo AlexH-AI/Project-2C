@@ -31,7 +31,7 @@ import { stagesOfDay } from './customers';
 import type { Database } from './database';
 import { DbError } from './errors';
 import { profileFactValue, type ProfileFields } from './kyc';
-import { isTargetAmount, isTargetMonth, isTeamLook } from './team';
+import { checkTargetAmount, isTargetMonth, isTeamLook } from './team';
 import {
   PERSON_REFERENCE_KINDS,
   PERSON_REFERENCES,
@@ -97,7 +97,7 @@ function validValue(column: string, value: SqlValue, currency: CurrencyCode): bo
   if (FEES.has(column)) return isFee(value, currency);
   // A KPI tháng, the only `month` and `amount` (D1): as `setTeamTarget` takes it.
   if (column === 'month') return isTargetMonth(value);
-  if (column === 'amount') return isTargetAmount(value, currency);
+  if (column === 'amount') return typeof checkTargetAmount(value, currency) === 'number';
   return true;
 }
 

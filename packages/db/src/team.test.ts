@@ -13,9 +13,11 @@ import { DbError } from './errors';
 import { softDeletePolicy, submitPolicy } from './policies';
 import { setCurrency } from './settings';
 import {
+  checkTargetAmount,
   createPerson,
   createTeam,
   isPersonInUse,
+  isTargetMonth,
   listPeople,
   listTeams,
   listTeamTargets,
@@ -354,6 +356,26 @@ describe('the KPI tháng of a team (D1)', () => {
     expect(setTeamTarget(db, a.id, '2029-03', 100_000_000_000_000)?.amount).toBe(
       100_000_000_000_000,
     );
+  });
+
+  it('checks a KPI one way for the command and the import: the amount, or the code of the error', () => {
+    expect(checkTargetAmount(1, 'VND')).toBe(1);
+    expect(checkTargetAmount(10 * maxFee('VND'), 'VND')).toBe(1_000_000_000_000);
+    expect(checkTargetAmount(100_000_000_000_000, 'USD')).toBe(100_000_000_000_000);
+    for (const value of [0, -1, 1.5, Number.NaN, 2 ** 60, '1800000000', null, undefined]) {
+      expect(checkTargetAmount(value, 'VND'), String(value)).toBe('INVALID_AMOUNT');
+    }
+    for (const value of [10 * maxFee('VND') + 1, Number.MAX_SAFE_INTEGER]) {
+      expect(checkTargetAmount(value, 'VND')).toBe('TARGET_TOO_LARGE');
+    }
+    expect(checkTargetAmount(100_000_000_000_001, 'USD')).toBe('TARGET_TOO_LARGE');
+  });
+
+  it('takes as a month what the domain reads as one, text only', () => {
+    expect(isTargetMonth('2029-03')).toBe(true);
+    for (const value of ['2029-3', '2101-01', 202903, null, undefined]) {
+      expect(isTargetMonth(value), String(value)).toBe(false);
+    }
   });
 
   it('sets or clears no KPI of a deleted or unknown team', async () => {

@@ -15,19 +15,24 @@ import {
 import {
   addDays,
   calendarDate,
+  canShift,
   daysBetween,
   evaluateKycGate,
+  formatIsoMonth,
   isPipelineStage,
   KYC_FIELDS,
   MAX_YEAR,
   MIN_YEAR,
+  periodOf,
   PIPELINE_STAGES,
   searchText,
+  shift,
   type CalendarDate,
   type CustomerStage,
   type KycField,
   type KycValue,
   type Money,
+  type Period,
   type Person,
 } from '@p2c/domain';
 import { recordAiAnalysis } from './ai-analyses';
@@ -92,7 +97,6 @@ import {
 import {
   createPerson,
   createTeam,
-  isTargetMonth,
   listPeople,
   listTeams,
   setTeamTarget,
@@ -638,16 +642,25 @@ function forecastData(db: Database, rng: Rng, anchor: number): void {
       if (!rng.chance(CASE_SIZE_SHARE)) continue;
       setExpectedCaseSize(db, id, rng.pick(CASE_SIZES_MILLION) * MILLION);
     }
-    const { year, month } = toDate(anchor);
+    const thisMonth = periodOf('month', toDate(anchor));
     for (const team of listTeams(db)) {
       for (let back = 3; back >= 0; back--) {
-        const index = year * 12 + month - 1 - back;
-        const key = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+        const month = monthsBefore(thisMonth, back);
         const amount = rng.int(...TARGET_HUNDRED_MILLIONS) * 100 * MILLION;
-        if (isTargetMonth(key)) setTeamTarget(db, team.id, key, amount);
+        if (month) setTeamTarget(db, team.id, formatIsoMonth(month.start), amount);
       }
     }
   });
+}
+
+/** The month `back` months before `month`; null when it is before the app's dates (01/1900). */
+function monthsBefore(month: Period, back: number): Period | null {
+  let earlier = month;
+  for (let step = 0; step < back; step++) {
+    if (!canShift(earlier, -1)) return null;
+    earlier = shift(earlier, -1);
+  }
+  return earlier;
 }
 
 /** The stages a customer's appointments count in the Forecast at (spec Phase 6 phản hồi §6.1). */

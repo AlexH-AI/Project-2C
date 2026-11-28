@@ -4,10 +4,9 @@
  */
 import {
   byName,
+  isIsoMonth,
   isRm,
-  MAX_YEAR,
   maxFee,
-  MIN_YEAR,
   PERSON_ROLES,
   REVIEWER_ROLES,
   ROLES_WITH_TEAM,
@@ -270,42 +269,43 @@ export function setTeamTarget(
         .run();
       return null;
     }
-    if (!isTargetAmount(amount, getCurrency(db))) {
-      const positive = Number.isSafeInteger(amount) && amount > 0;
-      throw new DbError(positive ? 'TARGET_TOO_LARGE' : 'INVALID_AMOUNT');
-    }
+    const checked = checkTargetAmount(amount, getCurrency(db));
+    if (typeof checked !== 'number') throw new DbError(checked);
     const at = db.now().toISOString();
     db.orm
       .insert(teamTargets)
-      .values({ teamId, month, amount, createdAt: at, updatedAt: at })
+      .values({ teamId, month, amount: checked, createdAt: at, updatedAt: at })
       .onConflictDoUpdate({
         target: [teamTargets.teamId, teamTargets.month],
-        set: { amount, updatedAt: at },
+        set: { amount: checked, updatedAt: at },
       })
       .run();
-    return { teamId, month, amount };
+    return { teamId, month, amount: checked };
   });
 }
 
-/** Whether `value` is a month as stored: `yyyy-mm` of a year the app takes (1900–2100, DR-35). */
+/**
+ * Whether `value` is a month as stored: `yyyy-mm` of a year the app takes (1900–2100, DR-35), as
+ * `isIsoMonth` of domain reads one.
+ */
 export function isTargetMonth(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return false;
-  const year = Number(value.slice(0, 4));
-  return year >= MIN_YEAR && year <= MAX_YEAR;
+  return typeof value === 'string' && isIsoMonth(value);
 }
 
 /**
- * Whether `value` is a KPI tháng in `currency`: a whole number of its smallest unit, above 0, at
- * most ten times the cap of a fee (1,000 tỷ đồng; `maxFee`, ADR-0018 §3) — the commands and the
- * import.
+ * A KPI tháng in `currency`, for the command and the import alike: a whole number of its smallest
+ * unit, above 0, at most ten times the cap of a fee (1,000 tỷ đồng; `maxFee`, ADR-0018 §3). Gives
+ * the amount, or the code of the error when it is none; past the cap is its own, so the UI can name
+ * the cap.
  */
-export function isTargetAmount(value: unknown, currency: CurrencyCode): value is Money {
-  return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value > 0 &&
-    value <= 10 * maxFee(currency)
-  );
+export function checkTargetAmount(
+  value: unknown,
+  currency: CurrencyCode,
+): Money | 'INVALID_AMOUNT' | 'TARGET_TOO_LARGE' {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    return 'INVALID_AMOUNT';
+  }
+  return value <= 10 * maxFee(currency) ? value : 'TARGET_TOO_LARGE';
 }
 
 // ---- person commands ------------------------------------------------------

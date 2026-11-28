@@ -1,15 +1,29 @@
 /**
- * Golden D (F01–F28) through the database (`docs/golden/forecast.md`, "Ghi chú cho Issue code D"):
+ * Golden D (F01–F41) through the database (`docs/golden/forecast.md`, "Ghi chú cho Issue code D"):
  * scenario D is entered with the business commands only, each at the instant the fixture gives,
  * read back, and the Forecast must give every golden result. F17–F21 change the data through a
- * command first. The fixture is never edited to make this pass.
+ * command first; so do F34–F36 and F40, a KPI tháng or a policy. The fixture is never edited to make
+ * this pass.
  */
-import { customPeriod, forecast, type ForecastData, type Scope } from '@p2c/domain';
+import {
+  customPeriod,
+  forecast,
+  formatPercentage,
+  monthProgress,
+  type CalendarDate,
+  type ForecastData,
+  type MonthProgressData,
+  type Scope,
+} from '@p2c/domain';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   APPOINTMENT_ROWS_D,
   CUSTOMER_ROWS_D,
   FORECAST_GOLDEN_CASES,
+  FORECAST_PROGRESS_GOLDEN_CASES,
+  FORECAST_TODAY,
+  POLICIES_D,
+  TEAM_TARGETS_D,
   type ForecastGoldenCase,
 } from '../../domain/src/golden/forecast.fixture';
 import { PEOPLE, TEAMS } from '../../domain/src/golden/metrics.fixture';
@@ -30,7 +44,22 @@ import {
 } from './customers';
 import { openDatabase, type Database } from './database';
 import { cryptoFill } from './ids';
-import { createPerson, createTeam, listPeople } from './team';
+import {
+  cancelPolicy,
+  issuePolicy,
+  listPolicies,
+  softDeletePolicy,
+  submitPolicy,
+} from './policies';
+import {
+  createPerson,
+  createTeam,
+  listPeople,
+  listTeams,
+  listTeamTargets,
+  setTeamTarget,
+  softDeleteTeam,
+} from './team';
 import { byId, codeOf, d } from './test-support';
 
 /**
@@ -123,6 +152,24 @@ async function openScenarioD() {
   for (const { customer, deleted } of CUSTOMER_ROWS_D) {
     if (deleted) at(SETTLED, () => softDeleteCustomer(db, id(customer.id)));
   }
+  // What "đã đạt" and the KPI read: each policy submitted, issued and cancelled on its day.
+  at(SETTLED, () => {
+    for (const policy of POLICIES_D) {
+      const { customerId, rmId, submittedDate, submittedFyp, issuedDate, cancelledDate } = policy;
+      const submitted = submitPolicy(db, {
+        customerId: id(customerId),
+        rmId: id(rmId),
+        submittedDate,
+        submittedFyp,
+      });
+      ids.set(policy.id, submitted.id);
+      issuePolicy(db, submitted.id, { issuedDate: issuedDate! });
+      if (cancelledDate !== null) cancelPolicy(db, submitted.id, cancelledDate);
+    }
+    for (const { teamId, month, amount } of TEAM_TARGETS_D) {
+      setTeamTarget(db, id(teamId), month, amount);
+    }
+  });
   return { db, ids, at };
 }
 
@@ -132,6 +179,23 @@ const readForecastData = (db: Database): ForecastData<AppointmentRecord> => ({
   customers: listCustomers(db),
   appointments: listAppointments(db),
 });
+
+/** Every live record `monthProgress` reads, as the app reads it. */
+const readProgressData = (db: Database): MonthProgressData<AppointmentRecord> => ({
+  ...readForecastData(db),
+  policies: listPolicies(db),
+  teams: listTeams(db),
+  targets: listTeamTargets(db),
+});
+
+/** The columns of mục 2.2 from the database, % về đích as the table writes it. */
+const progressOf = (db: Database, today: CalendarDate, scope: Scope) => {
+  const progress = monthProgress(readProgressData(db), today)(scope);
+  return {
+    ...progress,
+    percent: progress.percent === null ? null : formatPercentage(progress.percent),
+  };
+};
 
 /** The fixture's scope with the database ids of its team or RM. */
 const scopeIn = (ids: ReadonlyMap<string, string>, scope: Scope): Scope => {
@@ -164,7 +228,7 @@ const columnsOf = (
   };
 };
 
-describe('golden D through the database (F01–F28)', () => {
+describe('golden D through the database (F01–F41)', () => {
   let db: Database;
   let ids: Map<string, string>;
 
@@ -232,4 +296,36 @@ describe('golden D through the database (F01–F28)', () => {
       expect(columnsOf(own.db, own.ids, golden)).toEqual(golden.expected);
     },
   );
+
+  // Mục 2.2. A row with its own KPI or without a policy gets there by a command, on a scenario of
+  // its own: the KPI of each team set, changed or cleared; the policy deleted.
+  it.each(FORECAST_PROGRESS_GOLDEN_CASES)(
+    '$id',
+    async ({ today, scope, targets, withoutPolicyId, expected }) => {
+      const varied = targets !== TEAM_TARGETS_D || withoutPolicyId !== null;
+      const own = varied ? await openScenarioD() : { db, ids };
+      if (varied) {
+        for (const team of TEAMS) {
+          const amount = targets.find((target) => target.teamId === team.id)?.amount ?? null;
+          setTeamTarget(own.db, own.ids.get(team.id)!, '2029-03', amount);
+        }
+        if (withoutPolicyId !== null) softDeletePolicy(own.db, own.ids.get(withoutPolicyId)!);
+      }
+
+      expect(progressOf(own.db, today, scopeIn(own.ids, scope))).toEqual(expected);
+    },
+  );
+
+  it('F29: a team with no RM and no KPI leaves the whole without one, till it is deleted (điểm 8)', async () => {
+    const own = await openScenarioD();
+    const all = () => progressOf(own.db, FORECAST_TODAY, { kind: 'all' }).target;
+
+    const empty = createTeam(own.db, { name: 'Team C' });
+    expect(all()).toBeNull();
+    setTeamTarget(own.db, empty.id, '2029-03', 500_000_000);
+    expect(all()).toBe(3_500_000_000);
+    // Deleted, its KPI stays in the database and counts no more.
+    softDeleteTeam(own.db, empty.id);
+    expect(all()).toBe(3_000_000_000);
+  });
 });
