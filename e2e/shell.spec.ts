@@ -766,10 +766,17 @@ test('the copy a dialog leaves for its move out shows no toast of its own (revie
   expect(await copies()).toEqual((await copies()).map(() => 'none'));
 });
 
+// A window tall enough for the toast to lie at the bottom of the window in "Team mới" as outside it:
+// with its KPI tháng (T-536) that dialog is 618 px tall on Edge, taller on WebKit, where at 720 px
+// its foot reaches the toast, which then lies over the buttons (`clearOfDialog`), away from where
+// it lies in the window.
+const TALL = { width: 1280, height: 900 };
+
 // Review of PR 1493: the toast moves to the region of the window, or of the dialog, under a pointer
 // that stays where it was: it gets no enter of its own, and the pointer still holds it; once the
-// pointer moves away, it holds it no longer.
+// pointer moves away, it holds it no longer. In a tall window, so that it lies at one place in both.
 test('the toast of a dialog that closes stays while the pointer stays on it', async ({ page }) => {
+  await page.setViewportSize(TALL);
   const { made, deleted } = await toastInDialog(page);
   await made.getByText(DELETED).hover();
   await page.keyboard.press('Escape');
@@ -785,6 +792,7 @@ test('the toast of a dialog that closes stays while the pointer stays on it', as
 test('a toast under the pointer as a dialog opens by the keyboard stays while the pointer is on it', async ({
   page,
 }) => {
+  await page.setViewportSize(TALL);
   const { made, deleted } = await deletedTeamToast(page);
   await deleted.hover();
   await page.getByRole('button', { name: '+ Team' }).focus();
