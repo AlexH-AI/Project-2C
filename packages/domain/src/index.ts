@@ -118,6 +118,16 @@ export {
   stageSnapshotSeries,
 } from './stage-snapshot';
 export type { StageCounts } from './stage-snapshot';
+export { FORECAST_STAGES, forecast, forecastMonth, forecastWeek } from './forecast';
+export type {
+  ForecastAppointment,
+  ForecastData,
+  ForecastDay,
+  ForecastEntry,
+  ForecastFigures,
+  ForecastRole,
+  ForecastStage,
+} from './forecast';
 export { byName } from './name-order';
 export {
   collapseSpaces,

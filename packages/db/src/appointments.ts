@@ -57,10 +57,14 @@ type AppointmentRow = typeof appointments.$inferSelect;
 
 export type AppointmentTrigger = (typeof APPOINTMENT_TRIGGERS)[number];
 
-/** Of the database: `expectedCaseSizeAt` always given, null when there is no case size. */
+/** Of the database, as the Forecast takes one (`ForecastAppointment` of domain). */
 export interface AppointmentRecord extends Appointment {
   /** `HH:MM`, or null when no time was set. */
   readonly time: string | null;
+  /** Always given: null when and only when there is no case size (golden D mục 4 điểm 2). */
+  readonly expectedCaseSizeAt: string | null;
+  /** When it was booked: the last rung of "Lịch mang số" (golden D "Định nghĩa"). */
+  readonly createdAt: string;
   readonly triggerType: AppointmentTrigger;
   readonly triggerNote: string | null;
   /** The appointment this one replaced (D3). */
@@ -122,7 +126,7 @@ export function listAppointments(db: Database, customerId?: string): Appointment
     db,
     `SELECT a.id, a.customer_id, a.rm_id, a.date, a.time, a.status, a.trigger_type,
        a.trigger_note, a.stage_after, a.expected_case_size, a.next_step, a.note,
-       a.rescheduled_from_id, a.outcome_reviewer_id, a.expected_case_size_at
+       a.rescheduled_from_id, a.outcome_reviewer_id, a.expected_case_size_at, a.created_at
      FROM appointments a JOIN customers c ON c.id = a.customer_id
      WHERE a.deleted_at IS NULL AND c.deleted_at IS NULL ${one}
      ORDER BY a.date, a.time, a.id`,
@@ -148,6 +152,7 @@ export function listAppointments(db: Database, customerId?: string): Appointment
       note: row[11] as string,
       rescheduledFromId: row[12] as string | null,
       outcomeReviewerId: row[13] as string | null,
+      createdAt: row[15] as string,
     };
   });
 }
@@ -649,5 +654,6 @@ function toAppointment(
     note: row.note,
     rescheduledFromId: row.rescheduledFromId,
     outcomeReviewerId: row.outcomeReviewerId,
+    createdAt: row.createdAt,
   };
 }

@@ -259,10 +259,12 @@ function appt(customerId: string, date: CalendarDate, time: string | null, extra
     triggerNote: null,
     stageAfter: null,
     expectedCaseSize: null,
+    expectedCaseSizeAt: null,
     nextStep: null,
     note: '',
     rescheduledFromId: null,
     outcomeReviewerId: null,
+    createdAt: '2026-09-01T02:00:00.000Z',
     ...extra,
   } as AppointmentRecord;
 }

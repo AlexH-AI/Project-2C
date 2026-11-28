@@ -38,10 +38,12 @@ const appointment = (
   triggerNote: null,
   stageAfter: null,
   expectedCaseSize: null,
+  expectedCaseSizeAt: null,
   nextStep: null,
   note: '',
   rescheduledFromId: null,
   outcomeReviewerId: null,
+  createdAt: '2026-09-01T02:00:00.000Z',
   ...extra,
 });
 
