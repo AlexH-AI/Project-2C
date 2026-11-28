@@ -342,3 +342,120 @@ export const FORECAST_GOLDEN_CASES: readonly ForecastGoldenCase[] = [
   goldenCase('F27', ['week', d(30, 4), d(30, 4), d(5, 5)], ALL, [300, 100, 200, 0], [2, 0, 0]),
   goldenCase('F28', ['month', d(30, 4), d(30, 4), d(30, 4)], ALL, [100, 100, 0, 0], [1, 0, 0]),
 ];
+
+/** The four columns of the KPI in a row of mục 2.2; every one null where the table writes "—". */
+interface GoldenKpiColumns {
+  readonly target: Money | null;
+  /** % về đích as the table writes it, without its sign: one decimal, no `.0`. */
+  readonly percent: string | null;
+  /** Còn thiếu / vượt. */
+  readonly gap: { readonly kind: 'short' | 'over'; readonly amount: Money } | null;
+  /** Nhịp cần mỗi tuần, to the đồng; null is "không hiện" too. */
+  readonly pacePerWeek: Money | null;
+}
+
+/** A row of mục 2.2: đã đạt, về đích and the KPI tháng of the month of its hôm nay. */
+export interface ForecastProgressGoldenCase {
+  readonly id: string;
+  readonly today: CalendarDate;
+  readonly scope: Scope;
+  /** The KPI tháng the row counts with: `TEAM_TARGETS_D`, or its variant of them (F34–F36). */
+  readonly targets: readonly TeamTarget[];
+  /** The policy the row counts without (F40), or null. */
+  readonly withoutPolicyId: string | null;
+  readonly expected: GoldenKpiColumns &
+    Readonly<Record<'achieved' | 'forecastMonth' | 'landing', Money>>;
+}
+
+const NO_KPI: GoldenKpiColumns = { target: null, percent: null, gap: null, pacePerWeek: null };
+
+/** KPI and còn thiếu / vượt in millions, % về đích, nhịp in đồng. */
+const kpi = (
+  target: number,
+  percent: string,
+  kind: 'short' | 'over',
+  gap: number,
+  pacePerWeek: Money | null,
+): GoldenKpiColumns => ({
+  target: target * MILLION,
+  percent,
+  gap: { kind, amount: gap * MILLION },
+  pacePerWeek,
+});
+
+/** A row of the table of mục 2.2, as it is written there. */
+const row = (
+  id: string,
+  today: CalendarDate,
+  scope: Scope,
+  [achieved, forecastMonth, landing]: readonly [number, number, number],
+  columns: GoldenKpiColumns,
+  variant: { readonly targets?: readonly TeamTarget[]; readonly withoutPolicyId?: string } = {},
+): ForecastProgressGoldenCase => ({
+  id,
+  today,
+  scope,
+  targets: variant.targets ?? TEAM_TARGETS_D,
+  withoutPolicyId: variant.withoutPolicyId ?? null,
+  expected: {
+    achieved: achieved * MILLION,
+    forecastMonth: forecastMonth * MILLION,
+    landing: landing * MILLION,
+    ...columns,
+  },
+});
+
+const [TARGET_A, TARGET_B] = TEAM_TARGETS_D as readonly [TeamTarget, TeamTarget];
+const TEAM_A = team('team-a');
+const TEAM_B = team('team-b');
+const TODAY = FORECAST_TODAY;
+
+/** F34: Team B has no KPI yet. */
+const NO_KPI_B = { targets: [TARGET_A] };
+
+/** F35, F36: the KPI of Team A is 900. */
+const A_AT_900 = { targets: [{ ...TARGET_A, amount: 900 * MILLION }, TARGET_B] };
+
+/** F40: without `hd-35`. */
+const NO_HD_35 = { withoutPolicyId: 'hd-35' };
+
+export const FORECAST_PROGRESS_GOLDEN_CASES: readonly ForecastProgressGoldenCase[] = [
+  // id, hôm nay, scope, [Đã đạt, Dự kiến tháng, Về đích] in millions, the KPI columns, the variant
+  row('F29', TODAY, ALL, [1_300, 1_420, 2_720], kpi(3_000, '90.7', 'short', 280, 600 * MILLION)),
+  // Về đích is over the KPI, đã đạt not yet: there is still a nhịp.
+  row('F30', TODAY, TEAM_A, [950, 940, 1_890], kpi(1_800, '105', 'over', 90, 300 * MILLION)),
+  row('F31', TODAY, TEAM_B, [350, 480, 830], kpi(1_200, '69.2', 'short', 370, 300 * MILLION)),
+  // An RM has no KPI.
+  row('F32', TODAY, rm('re-an'), [800, 570, 1_370], NO_KPI),
+  // Đã đạt below 0: `hd-36` cancelled on 07/03, nothing issued in the month.
+  row('F33', TODAY, rm('re-dung'), [-80, 170, 90], NO_KPI),
+  // A team without its KPI: the whole has none, not a part of it.
+  row('F34', TODAY, ALL, [1_300, 1_420, 2_720], NO_KPI, NO_KPI_B),
+  // Đã đạt is at the KPI or over: no nhịp left.
+  row('F35', TODAY, TEAM_A, [950, 940, 1_890], kpi(900, '210', 'over', 990, null), A_AT_900),
+  row(
+    'F36',
+    TODAY,
+    ALL,
+    [1_300, 1_420, 2_720],
+    kpi(2_100, '129.5', 'over', 620, 282_352_941),
+    A_AT_900,
+  ),
+  // Hôm nay is Saturday 17/03: 13 days left.
+  row('F37', d(17, 3), ALL, [1_300, 960, 2_260], kpi(3_000, '75.3', 'short', 740, 784_615_385)),
+  // Hôm nay is Sunday 18/03, not counted: 12 days left, 2 weeks.
+  row('F38', d(18, 3), ALL, [1_300, 800, 2_100], kpi(3_000, '70', 'short', 900, 850 * MILLION)),
+  // Hôm nay is Tuesday 27/03: 5 days left, less than a week.
+  row('F39', d(27, 3), ALL, [1_300, 550, 1_850], kpi(3_000, '61.7', 'short', 1_150, null)),
+  // Đã đạt below 0: về đích and nhịp on the real number.
+  row(
+    'F40',
+    TODAY,
+    TEAM_B,
+    [-80, 480, 400],
+    kpi(1_200, '33.3', 'short', 800, 451_764_706),
+    NO_HD_35,
+  ),
+  // Hôm nay is Monday 30/04: no team has a KPI for 04/2029.
+  row('F41', d(30, 4), ALL, [0, 100, 100], NO_KPI),
+];

@@ -1,6 +1,6 @@
 # Golden examples — Forecast (G2 Phase 6, phần D)
 
-Bảng đối chiếu, **Owner duyệt G2 13/11/2026** (T-423 #1242, PR #1243; mục 5). Chưa có fixture: Issue code của phần D viết fixture khớp 1–1 (cùng mã `kh-…`, `fc-…`, `hd-…`, `F…`) và hàm tính. Bộ này là test bắt buộc của phần D; **không sửa để "cho xanh"**, muốn đổi phải qua Owner.
+Bảng đối chiếu, **Owner duyệt G2 13/11/2026** (T-423 #1242, PR #1243; mục 5). Khớp 1–1 với fixture `packages/domain/src/golden/forecast.fixture.ts` (cùng mã `kh-…`, `fc-…`, `hd-…`, `F…`). Bộ này là test bắt buộc của phần D; **không sửa để "cho xanh"**, muốn đổi phải qua Owner.
 
 Nguồn: spec `docs/design/phase-6-phan-hoi-dung-thu.md` §6.1 (Owner chốt 10/11/2026), §6.2 (D-a … D-f, Owner chốt 11/11/2026), §8 gạch "Mục tiêu doanh số" (Owner 11/11/2026). Phần ghi **"đề xuất"** dưới đây là điều Claude đề xuất ở T-423; Owner duyệt mọi đề xuất ở G2 ngày 13/11/2026 (câu trả lời từng điểm ở mục 5).
 

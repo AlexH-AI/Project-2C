@@ -13,15 +13,18 @@ import {
   formatDayMonth,
   formatDayOfMonth,
   formatIsoDate,
+  formatIsoMonth,
   formatLocalDateTime,
   formatLocalDayMonthTime,
   formatLocalTime,
   formatPeriodValue,
   fromIsoDate,
+  fromIsoMonth,
   fromLocalDate,
   localFileStamp,
   isInPeriod,
   isIsoDate,
+  isIsoMonth,
   MAX_YEAR,
   MIN_YEAR,
   isTime,
@@ -182,6 +185,45 @@ describe('isIsoDate', () => {
   ])('refuses %j, as fromIsoDate does', (text) => {
     expect(isIsoDate(text)).toBe(false);
     expect(() => fromIsoDate(text)).toThrow(RangeError);
+  });
+});
+
+describe('a stored month, yyyy-mm (KPI tháng)', () => {
+  it('writes the month a day is in, with leading zeros', () => {
+    expect(formatIsoMonth(d(13, 3, 2029))).toBe('2029-03');
+    expect(formatIsoMonth(d(31, 12, 2100))).toBe('2100-12');
+    expect(formatIsoMonth(d(1, 1, 1900))).toBe('1900-01');
+  });
+
+  it('writes no month of a day that does not exist or is outside 1900–2100', () => {
+    expect(() => formatIsoMonth({ year: 2029, month: 2, day: 29 })).toThrow(RangeError);
+    expect(() => formatIsoMonth({ year: 2101, month: 1, day: 1 })).toThrow(RangeError);
+  });
+
+  it('reads a month back as its first day, both ways', () => {
+    expect(fromIsoMonth('2029-03')).toEqual(d(1, 3, 2029));
+    expect(fromIsoMonth('1900-01')).toEqual(d(1, 1, 1900));
+    expect(fromIsoMonth(formatIsoMonth(d(29, 2, 2028)))).toEqual(d(1, 2, 2028));
+    expect(formatIsoMonth(fromIsoMonth('2100-12'))).toBe('2100-12');
+    expect(isIsoMonth('2029-03')).toBe(true);
+  });
+
+  it.each([
+    '2026-13',
+    '2026-00',
+    '2026-1',
+    '26-01',
+    '1899-12',
+    '2101-01',
+    '2026-09-01',
+    ' 2026-09',
+    '2026-09 ',
+    '２０２６-09',
+    '09/2026',
+    '',
+  ])('refuses %j', (text) => {
+    expect(isIsoMonth(text)).toBe(false);
+    expect(() => fromIsoMonth(text)).toThrow(RangeError);
   });
 });
 

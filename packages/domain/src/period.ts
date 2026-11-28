@@ -151,6 +151,34 @@ export function isIsoDate(text: string): boolean {
   }
 }
 
+/**
+ * `YYYY-MM`: how a month is stored (KPI tháng), the one `date` is in. Throws a RangeError for a day
+ * `calendarDate` refuses.
+ */
+export function formatIsoMonth(date: CalendarDate): string {
+  return formatIsoDate(date).slice(0, 7);
+}
+
+/**
+ * Reads a stored month, `YYYY-MM` exactly, as its first day; throws a RangeError for anything else,
+ * a month outside 1900–2100 too.
+ */
+export function fromIsoMonth(text: string): CalendarDate {
+  const match = /^(\d{4})-(\d{2})$/.exec(text);
+  if (!match) throw new RangeError(`Not a YYYY-MM month: ${text}`);
+  return calendarDate(Number(match[1]), Number(match[2]), 1);
+}
+
+/** Whether `text` is a stored month: one `fromIsoMonth` reads (a command, the backup import). */
+export function isIsoMonth(text: string): boolean {
+  try {
+    fromIsoMonth(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** `YYYYMMDD-HHMM` in the local time zone, for file names that sort by time. */
 export function localFileStamp(at: Date): string {
   const { year, month, day } = fromLocalDate(at);
