@@ -75,7 +75,8 @@ function docsRead(root, file, text) {
 }
 
 /** The tests git has in the repo at `root`, as on disk (`filesOnDisk`). */
-const testFiles = (root) => filesOnDisk(root, ['*.test.*', '*.spec.*']);
+const testFiles = (root = fileURLToPath(new URL('..', import.meta.url))) =>
+  filesOnDisk(root, ['*.test.*', '*.spec.*']);
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const review = (verdict, sha = HEAD.slice(0, 7), level = 'risk:low') => ({
@@ -163,7 +164,7 @@ describe('isDocsOnly', () => {
 
   it('lists every docs file that a test reads, and only files that exist (R2-21, review #1398)', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
-    const tests = testFiles(root);
+    const tests = testFiles();
     const read = new Set(
       tests.flatMap((file) => docsRead(root, file, readFileSync(join(root, file), 'utf8'))),
     );
