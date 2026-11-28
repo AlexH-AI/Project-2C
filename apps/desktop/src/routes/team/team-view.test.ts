@@ -1,8 +1,21 @@
-import { DbError, type PersonUsage } from '@p2c/db';
+import { createTeam, DbError, openDatabase, setTeamTarget, type PersonUsage } from '@p2c/db';
 import type { Money, Person, Policy, Team } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
+import { setDataCurrency } from '../../i18n/language';
 import { maskName } from '../../shell/name-mask';
-import { groupByTeam, inUseHelp, retriesDelete, staffMetrics, teamBrief } from './team-view';
+import { readMoney } from '../money-view';
+import {
+  groupByTeam,
+  inUseHelp,
+  retriesDelete,
+  staffMetrics,
+  targetCap,
+  targetCapMessage,
+  targetChange,
+  targetField,
+  targetRead,
+  teamBrief,
+} from './team-view';
 
 const SAO_MAI: Team = { id: 't1', name: 'Sao Mai' };
 const BINH_MINH: Team = { id: 't2', name: 'Bình Minh' };
@@ -369,5 +382,130 @@ describe('retriesDelete', () => {
     expect(retriesDelete(new DbError('TEAM_HAS_MEMBERS'))).toBe(false);
     expect(retriesDelete(new DbError('PERSON_IN_USE'))).toBe(false);
     expect(retriesDelete(new Error('bug'))).toBe(false);
+  });
+});
+
+// D3 (golden D `forecast.md` mục 4 điểm 6, 7; mockup forecast.html `#dialogs`).
+describe('the KPI tháng of Tạo / Sửa team', () => {
+  const TARGETS = [
+    { teamId: 't1', month: '2026-08', amount: 900_000_000 },
+    { teamId: 't1', month: '2026-09', amount: 1_000_000_000 },
+    { teamId: 't2', month: '2026-06', amount: 600_000_000 },
+    { teamId: 't2', month: '2026-08', amount: 700_000_000 },
+  ];
+  const amountOf = (text: string) => readMoney(text);
+
+  it('opens with the KPI of the month of today, named as the label writes it', () => {
+    const field = targetField(TARGETS, 't1', TODAY);
+    expect(field).toMatchObject({
+      month: '2026-09',
+      monthLabel: '09/2026',
+      current: 1_000_000_000,
+      previous: { monthLabel: '08/2026', amount: 900_000_000 },
+      suggested: false,
+    });
+    expect(amountOf(field.text)).toEqual({ ok: true, amount: 1_000_000_000 });
+  });
+
+  it('opens with the KPI of the month before as a suggestion when this month has none', () => {
+    const field = targetField(TARGETS, 't2', TODAY);
+    expect(field).toMatchObject({ month: '2026-09', current: null, suggested: true });
+    expect(amountOf(field.text)).toEqual({ ok: true, amount: 700_000_000 });
+  });
+
+  it('opens empty with no KPI this month nor the one before, and for a new team', () => {
+    // Only the month just before: the KPI of 06/2026 is no suggestion in 10/2026.
+    expect(targetField(TARGETS, 't2', day(10, 5))).toMatchObject({
+      month: '2026-10',
+      current: null,
+      previous: null,
+      suggested: false,
+      text: '',
+    });
+    expect(targetField(TARGETS, undefined, TODAY)).toMatchObject({ current: null, text: '' });
+  });
+
+  it('takes December as the month before January', () => {
+    const field = targetField(
+      [{ teamId: 't1', month: '2026-12', amount: 500_000_000 }],
+      't1',
+      day(1, 5, 2027),
+    );
+    expect(field).toMatchObject({ month: '2027-01', monthLabel: '01/2027', suggested: true });
+    expect(field.previous).toEqual({ monthLabel: '12/2026', amount: 500_000_000 });
+  });
+
+  it('sends nothing while the field reads the KPI of the month', () => {
+    const field = targetField(TARGETS, 't1', TODAY);
+    expect(targetChange(field, field.text)).toEqual({ ok: true, sent: false });
+    expect(targetChange(field, '1 tỷ')).toEqual({ ok: true, sent: false });
+    expect(targetChange(targetField(TARGETS, undefined, TODAY), '')).toEqual({
+      ok: true,
+      sent: false,
+    });
+  });
+
+  it('sends the KPI typed, the suggestion left as it opened too', () => {
+    const field = targetField(TARGETS, 't1', TODAY);
+    expect(targetChange(field, '1.2 tỷ')).toEqual({ ok: true, sent: true, amount: 1_200_000_000 });
+    const suggested = targetField(TARGETS, 't2', TODAY);
+    expect(targetChange(suggested, suggested.text)).toEqual({
+      ok: true,
+      sent: true,
+      amount: 700_000_000,
+    });
+  });
+
+  it('clears the KPI of the month once the field is emptied (điểm 6)', () => {
+    const field = targetField(TARGETS, 't1', TODAY);
+    expect(targetChange(field, '')).toEqual({ ok: true, sent: true, amount: null });
+    expect(targetChange(field, ' \u{200B} ')).toEqual({ ok: true, sent: true, amount: null });
+    // The suggestion emptied: nothing to clear.
+    expect(targetChange(targetField(TARGETS, 't2', TODAY), '')).toEqual({ ok: true, sent: false });
+  });
+
+  it('refuses 0 and a text that is not an amount', () => {
+    const field = targetField(TARGETS, 't1', TODAY);
+    expect(targetChange(field, '0')).toMatchObject({ ok: false, error: 'notPositive' });
+    expect(targetChange(field, 'sai')).toMatchObject({ ok: false, error: 'format' });
+  });
+
+  it('reads the amount under the field, beside the KPI of the month before (mockup `.read`)', () => {
+    const field = targetField(TARGETS, 't1', TODAY);
+    expect(targetRead(field, '1.2 tỷ')).toBe('1,200,000,000 VNĐ (1.2 tỷ) · tháng 08/2026: 900 tr');
+    expect(targetRead(field, '')).toBe('Để trống: chưa đặt KPI tháng 09/2026.');
+    expect(targetRead(field, 'sai')).toBeUndefined();
+    // A suggestion says so while left as it opened, and what saving it does.
+    const suggested = targetField(TARGETS, 't2', TODAY);
+    expect(targetRead(suggested, suggested.text)).toBe(
+      '700,000,000 VNĐ (700 tr) · mở sẵn KPI tháng 08/2026 làm gợi ý; sửa được, lưu là đặt cho tháng này',
+    );
+    expect(targetRead(suggested, '800 tr')).toBe(
+      '800,000,000 VNĐ (800 tr) · tháng 08/2026: 700 tr',
+    );
+    expect(targetRead(targetField([], 't1', TODAY), '1 tỷ')).toBe('1,000,000,000 VNĐ (1 tỷ)');
+  });
+
+  // T-536: the cap in the currency of the data, as the sentence of the fee cap names its own; a
+  // thousand Bil is 1T in English (golden so-va-tien-te.md C17).
+  it('names the cap of the KPI in the currency of the data', () => {
+    expect(targetCapMessage()).toBe('KPI tháng tối đa 1,000 tỷ đồng.');
+    try {
+      setDataCurrency('USD', 'vi');
+      expect(targetCapMessage()).toBe('The monthly target (KPI) is at most $1T.');
+      setDataCurrency('VND', 'en');
+      expect(targetCapMessage()).toBe('The monthly target (KPI) is at most 1T VNĐ.');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  it('names the very cap the command refuses past', async () => {
+    const db = await openDatabase();
+    const team = createTeam(db, { name: 'Sao Mai' });
+    expect(setTeamTarget(db, team.id, '2026-09', targetCap())?.amount).toBe(targetCap());
+    expect(() => setTeamTarget(db, team.id, '2026-09', targetCap() + 1)).toThrow(
+      expect.objectContaining({ code: 'TARGET_TOO_LARGE' }),
+    );
   });
 });

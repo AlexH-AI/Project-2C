@@ -5,6 +5,7 @@ import type { StageTransition } from '@p2c/domain';
 import {
   dayText,
   isPastOrToday,
+  latestCaseSize,
   parseTime,
   prefill,
   priorMeetings,
@@ -339,5 +340,47 @@ describe('searchCustomers', () => {
       'Lê Hoài Nam',
     ]);
     expect(searchCustomers(all, '\u{200B}\u{3164}', 10)).toEqual([]);
+  });
+});
+
+// Golden D `forecast.md` mục 4 điểm 4: what the case size of a new appointment (6a) opens with.
+describe('latestCaseSize (6a, D3)', () => {
+  const sized = (
+    id: string,
+    customerId: string,
+    status: AppointmentRecord['status'],
+    expectedCaseSize: number | null,
+    expectedCaseSizeAt: string | null,
+  ) => ({ id, customerId, status, expectedCaseSize, expectedCaseSizeAt });
+  const list = [
+    sized('a1', 'c1', 'MET', 100_000_000, '2026-09-01T02:00:00.000Z'),
+    // Entered last, whatever its status and its place in the list.
+    sized('a2', 'c1', 'CANCELLED', 300_000_000, '2026-09-20T02:00:00.000Z'),
+    sized('a3', 'c1', 'SCHEDULED', 200_000_000, '2026-09-10T02:00:00.000Z'),
+    sized('a4', 'c1', 'SCHEDULED', null, null),
+    sized('b1', 'c2', 'SCHEDULED', 900_000_000, '2026-09-25T02:00:00.000Z'),
+    sized('n1', 'c3', 'NO_SHOW', null, null),
+  ];
+
+  it('gives the number entered last among every appointment of the customer, of any status', () => {
+    expect(latestCaseSize(list, 'c1')).toEqual({
+      amount: 300_000_000,
+      at: '2026-09-20T02:00:00.000Z',
+    });
+    expect(latestCaseSize(list, 'c2')?.amount).toBe(900_000_000);
+  });
+
+  it('gives none for a customer with no number yet, or no appointment', () => {
+    expect(latestCaseSize(list, 'c3')).toBeNull();
+    expect(latestCaseSize(list, 'c9')).toBeNull();
+  });
+
+  // A reschedule that kept its number: the old and the new one carry the same number and instant.
+  it('takes either of two entered at the same instant', () => {
+    const chain = [
+      sized('old', 'c1', 'RESCHEDULED', 400_000_000, '2026-09-21T02:00:00.000Z'),
+      sized('new', 'c1', 'SCHEDULED', 400_000_000, '2026-09-21T02:00:00.000Z'),
+    ];
+    expect(latestCaseSize([...list, ...chain], 'c1')?.amount).toBe(400_000_000);
   });
 });

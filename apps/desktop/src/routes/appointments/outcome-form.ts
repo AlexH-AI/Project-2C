@@ -15,11 +15,12 @@ import {
   type AppointmentStatus,
   type CalendarDate,
   type CustomerStage,
+  type Money,
   type MoneyParseError,
   type StageTransition,
 } from '@p2c/domain';
 import { allowedStages } from '../customers/customers-view';
-import { readMoney } from '../money-view';
+import { formatAmount, readMoney } from '../money-view';
 import { isPastOrToday, type parseTime, type ScheduleDate } from './appointment-form';
 
 /** The statuses the outcome dialog offers (mockups 6c–6e, 6i), in their order. */
@@ -45,6 +46,27 @@ export function readCaseSize(text: string): CaseSizeRead {
   const size = readMoney(text);
   if (!size.ok) return size;
   return size.amount > 0 ? size : { ok: false, error: 'notPositive', suggestions: [] };
+}
+
+/** What a case size field opens with: the number in full, which `readCaseSize` reads back. */
+export const caseSizeText = (amount: Money | null) => (amount === null ? '' : formatAmount(amount));
+
+/**
+ * What the case size field of a reschedule (6e) sends with the new day: nothing while it reads the
+ * number of the appointment moved, `old`, the new appointment then carrying that number and when it
+ * was entered; else the number typed, entered now, or none (null) once the field is cleared
+ * (golden D mục 4 điểm 5).
+ */
+export function movedCaseSize(
+  text: string,
+  old: Money | null,
+):
+  | { readonly ok: true; readonly sent: { readonly expectedCaseSize?: Money | null } }
+  | Extract<CaseSizeRead, { ok: false }> {
+  const size = readCaseSize(text);
+  if (size && !size.ok) return size;
+  const amount = size?.amount ?? null;
+  return { ok: true, sent: amount === old ? {} : { expectedCaseSize: amount } };
 }
 
 /**

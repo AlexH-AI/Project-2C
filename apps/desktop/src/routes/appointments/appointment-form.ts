@@ -4,11 +4,13 @@ import {
   daysBetween,
   formatDate,
   formatDayMonth,
+  fromLocalDate,
   normalizeText,
   parseQuickDate,
   searchText,
   weekdayOf,
   type CalendarDate,
+  type Money,
   type QuickDateError,
   type Weekday,
 } from '@p2c/domain';
@@ -169,6 +171,37 @@ export function priorMeetings(
     lastMet: met[0]?.date ?? null,
   };
 }
+
+/** A case size dự kiến and when it was entered, an ISO instant. */
+export interface EnteredCaseSize {
+  readonly amount: Money;
+  readonly at: string;
+}
+
+/**
+ * What the case size of a new appointment opens with (6a; golden D mục 4 điểm 4): the number
+ * entered last among every appointment of the customer in `appointments`, the live ones, of any
+ * status; none while the customer has no number. A suggestion: the number saved is the field's.
+ */
+export function latestCaseSize(
+  appointments: readonly Pick<
+    AppointmentRecord,
+    'customerId' | 'expectedCaseSize' | 'expectedCaseSizeAt'
+  >[],
+  customerId: string,
+): EnteredCaseSize | null {
+  let latest: EnteredCaseSize | null = null;
+  for (const a of appointments) {
+    if (a.customerId !== customerId || a.expectedCaseSize === null) continue;
+    // A number without its instant, which no command writes, reads as entered before any other.
+    const at = a.expectedCaseSizeAt ?? '';
+    if (!latest || at >= latest.at) latest = { amount: a.expectedCaseSize, at };
+  }
+  return latest;
+}
+
+/** The day of this machine an instant falls on, as a hint says when a number was entered. */
+export const enteredDay = (at: string) => formatDate(fromLocalDate(new Date(at)));
 
 /**
  * The customers whose name or code contains the text (accents and case ignored, as `searchText`

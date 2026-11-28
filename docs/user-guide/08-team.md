@@ -39,6 +39,8 @@ Mỗi dòng có **Sửa**. Team có hơn 100 RM thì bảng có nút "Hiện th�
 
 **Đổi tên:** chọn team, bấm **Đổi tên team**, sửa tên, bấm **Lưu**.
 
+**KPI tháng:** hộp **Team mới** và hộp sửa team có ô **KPI tháng mm/yyyy** ở cuối: mục tiêu Doanh số của team cho tháng của hôm nay, gõ như `1.5 tỷ` (lớn hơn 0, tối đa 1,000 tỷ đồng). Mỗi tháng một KPI: đặt KPI tháng này không đổi KPI các tháng trước. Ô mở sẵn KPI của tháng này; tháng chưa có KPI thì ô mở sẵn KPI của tháng liền trước làm gợi ý (dòng dưới ô nói rõ), bấm **Lưu** là đặt số đó cho tháng này. Để trống ô rồi **Lưu** là xóa KPI của tháng này. KPI toàn bộ là tổng KPI các team, không nhập riêng; RM không có KPI.
+
 **Xóa team:**
 
 1. Chọn team, bấm **Xóa team**.

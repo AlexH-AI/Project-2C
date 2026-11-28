@@ -16,6 +16,8 @@ import {
   type Person,
 } from '@p2c/domain';
 import { Button, Dialog, SelectField, TextField } from '@p2c/ui';
+import { MoneyField } from '../MoneyField';
+import { amountRead, formRefusal } from '../money-view';
 import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
 import { CustomerName, useMasked } from '../../shell/NameMask';
@@ -26,6 +28,8 @@ import { Actions, FailureAlert, useSaveFailure } from '../customers/CustomerDial
 import { stageBadge } from '../stage-badge';
 import {
   dayText,
+  enteredDay,
+  latestCaseSize,
   MAX_HISTORY,
   parseTime,
   prefill,
@@ -43,6 +47,7 @@ import {
   statusLabel,
   type AppointmentData,
 } from './appointments-view';
+import { caseSizeText, readCaseSize } from './outcome-form';
 
 const CHIP = 'cursor-pointer rounded-control border border-border bg-surface-2 px-2 py-0.5 text-xs';
 const MATCHES = 6;
@@ -92,6 +97,11 @@ export function AppointmentDialog({
   const [filled] = useState(() => from && prefill(from.date, today));
   const [dateText, setDateText] = useState(filled?.text ?? '');
   const [timeText, setTimeText] = useState(from?.time ?? '');
+  // A suggestion: the number the customer's appointments had last (golden D mục 4 điểm 4).
+  const [sizeFilled, setSizeFilled] = useState(
+    () => (fixed && latestCaseSize(data.appointments, fixed.id)) ?? null,
+  );
+  const [caseSize, setCaseSize] = useState(() => caseSizeText(sizeFilled?.amount ?? null));
   const [trigger, setTrigger] = useState<AppointmentTrigger | ''>(from?.triggerType ?? '');
   const [triggerNote, setTriggerNote] = useState(from?.triggerNote ?? '');
   const [coordinatorIds, setCoordinatorIds] = useState<readonly string[]>(
@@ -107,6 +117,7 @@ export function AppointmentDialog({
   );
   const date = readScheduleDate(dateText, today, from ? 'fromToday' : 'any', filled);
   const time = parseTime(timeText);
+  const size = readCaseSize(caseSize);
   // Empty as `parseQuickDate` reads it: nothing to see waits for Lưu too (DR6-150).
   const pending = normalizeText(dateText) === '' && !attempted;
 
@@ -114,7 +125,7 @@ export function AppointmentDialog({
 
   const save = () => {
     setAttempted(true);
-    if (!customer || !rmId || !trigger || !date.ok || !time.ok) return;
+    if (!customer || !rmId || !trigger || !date.ok || !time.ok || size?.ok === false) return;
     try {
       const created = app.run((db) =>
         scheduleAppointment(db, {
@@ -122,6 +133,7 @@ export function AppointmentDialog({
           rmId,
           date: date.date,
           time: time.time,
+          expectedCaseSize: size?.amount ?? null,
           triggerType: trigger,
           triggerNote,
           coordinatorIds: liveIds(data.people, coordinatorIds),
@@ -158,8 +170,11 @@ export function AppointmentDialog({
         query={query}
         onQuery={setQuery}
         onPick={(picked) => {
+          const latest = picked ? latestCaseSize(data.appointments, picked.id) : null;
           setCustomer(picked);
           setRmId(picked?.rmId ?? '');
+          setSizeFilled(latest);
+          setCaseSize(caseSizeText(latest?.amount ?? null));
         }}
         error={attempted && !customer ? t('appointmentForm.customerRequired') : undefined}
         history={history}
@@ -195,6 +210,18 @@ export function AppointmentDialog({
         />
       </div>
       <DateSuggestion date={date} onUse={edit(setDateText)} help={!from} />
+      <CaseSizeField
+        label={t('outcome.caseSize')}
+        value={caseSize}
+        onChange={edit(setCaseSize)}
+        hint={(read) =>
+          // Said while the field still holds what it opened with; a number of no known day is not.
+          sizeFilled?.at && caseSize === caseSizeText(sizeFilled.amount)
+            ? t('appointmentForm.caseSizeFilled', { read, date: enteredDay(sizeFilled.at) })
+            : read
+        }
+        help={t('appointmentForm.caseSizeHelp')}
+      />
       <SelectField
         label={t('appointmentForm.trigger')}
         value={trigger}
@@ -232,6 +259,44 @@ export function LinesField(props: ComponentProps<typeof TextField>) {
   return <TextField {...props} rows={props.rows ?? (lines || hadLines ? 3 : undefined)} />;
 }
 
+/**
+ * "Case size dự kiến" of the appointment dialogs (6a, 6c, 6e, 6f): read as every case size, above 0
+ * or empty (F19), with what it reads as under it, which `hint` may say more about.
+ */
+export function CaseSizeField({
+  label,
+  value,
+  onChange,
+  hint = (read) => read,
+  help,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The line under a field that reads, given the amount as read (`amountRead`). */
+  hint?: (read: string) => string;
+  help?: string;
+}) {
+  const size = readCaseSize(value);
+  return (
+    <MoneyField
+      label={label}
+      value={value}
+      onChange={onChange}
+      refusal={
+        size && !size.ok
+          ? formRefusal(size, value, {
+              code: 'notPositive',
+              message: t('outcome.caseSizePositive'),
+            })
+          : undefined
+      }
+      hint={size?.ok ? hint(amountRead(size.amount)) : undefined}
+      help={help}
+    />
+  );
+}
+
 /** The ids of people still there: a coordinator deleted since is dropped, not refused. */
 export const liveIds = (people: readonly Person[], ids: readonly string[]) =>
   ids.filter((id) => people.some((person) => person.id === id));
@@ -262,7 +327,12 @@ export function CoordinatorsField({
     setAddedId(choice.value);
   };
   return (
-    <fieldset ref={box} className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 border-0 p-0">
+    <fieldset
+      ref={box}
+      // `min-w-0`: a fieldset is as wide as its content at least, which a long name in the list
+      // would push past the dialog (T-536).
+      className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-0 p-0"
+    >
       <legend className="field-label p-0">{t('appointmentForm.coordinators')}</legend>
       {coordinators.length > 0 && (
         <div className="flex w-full flex-wrap gap-1.5">
@@ -283,14 +353,17 @@ export function CoordinatorsField({
           ))}
         </div>
       )}
-      <SelectField
-        label={t('appointmentForm.coordinatorPick')}
-        labelHidden
-        value={picked}
-        options={addable}
-        placeholder={t('appointmentForm.coordinatorAdd')}
-        onChange={setPicked}
-      />
+      {/* The list shrinks to the line once its longest choice is wider than the dialog. */}
+      <div className="min-w-0">
+        <SelectField
+          label={t('appointmentForm.coordinatorPick')}
+          labelHidden
+          value={picked}
+          options={addable}
+          placeholder={t('appointmentForm.coordinatorAdd')}
+          onChange={setPicked}
+        />
+      </div>
       <Button aria-disabled={!picked || undefined} onClick={add}>
         {t('appointmentForm.coordinatorAddButton')}
       </Button>
