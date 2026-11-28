@@ -971,6 +971,10 @@ export const vi = {
   'appointmentForm.suggestLastYearHelp': 'App không tự đổi năm. Giữ nguyên là lịch hẹn năm nay.',
   'appointmentForm.time': 'Giờ (hh:mm, không bắt buộc)',
   'appointmentForm.timeError': 'Giờ từ 00:00 đến 23:59.',
+  // Mockup forecast.html #dialogs (D3): the label is `outcome.caseSize`, as on 6c.
+  'appointmentForm.caseSizeFilled': '{read} · điền sẵn số gần nhất của KH (nhập {date}); sửa được',
+  'appointmentForm.caseSizeHelp':
+    'Số này vào Forecast của ngày hẹn. Để trống thì lịch nằm trong "Lịch thiếu case size".',
   'appointmentForm.trigger': 'Trigger',
   'appointmentForm.triggerPick': '—',
   'appointmentForm.triggerRequired': 'Chọn loại trigger ("—" là chưa chọn).',
@@ -993,6 +997,9 @@ export const vi = {
   'reschedule.sub': '{customer} · {weekday} {when} · {status}',
   'reschedule.date': 'Ngày mới (dd/mm)',
   'reschedule.time': 'Giờ mới (mặc định giờ cũ)',
+  'reschedule.caseSize': 'Case size dự kiến (của lịch mới)',
+  'reschedule.caseSizeKept':
+    '{read} · mở sẵn số của lịch đang dời; giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ ({date})',
   'reschedule.reason': 'Lý do dời (ghi vào ghi chú cuộc hẹn cũ)',
   'reschedule.same': 'Ngày giờ mới trùng lịch cũ.',
   'reschedule.past':
@@ -1126,8 +1133,10 @@ export const vi = {
   // The cap in the compact form of the data's currency (ADR-0018 §3; mockup #money "Quá trần phí").
   'error.AMOUNT_TOO_LARGE': 'Số tiền tối đa {max} đồng.',
   'error.AMOUNT_TOO_LARGE.cents': 'Số tiền tối đa {max}.',
-  // KPI tháng (D1): ten times the cap of a fee; Vietnamese goes with VND only (ADR-0018 §1).
-  'error.TARGET_TOO_LARGE': 'KPI tháng tối đa 1,000 tỷ đồng.',
+  // KPI tháng (D1): ten times the cap of a fee, named in the currency of the data as the cap of a
+  // fee is (`targetCapMessage` of team-view.ts fills {max}; T-536).
+  'error.TARGET_TOO_LARGE': 'KPI tháng tối đa {max} đồng.',
+  'error.TARGET_TOO_LARGE.cents': 'KPI tháng tối đa {max}.',
   'error.INVALID_MONTH': 'Tháng không hợp lệ.',
   // The line under the name of Tổng quan and Báo cáo: the days counted of a month in progress.
   'overview.mtdRange': '{range} (MTD)',
@@ -1439,6 +1448,15 @@ export const vi = {
   'team.lookDefault': 'Mặc định',
   'team.lookHelp':
     'Không chọn màu, icon thì team dùng kiểu mặc định (tên màu chữ thường, icon team chung).',
+  // Mockup forecast.html #dialogs (D3): the KPI tháng of the month of today, {month} as mm/yyyy.
+  'team.target': 'KPI tháng {month} (mục tiêu Doanh số của team · để trống = chưa đặt)',
+  'team.targetHelp':
+    'Mỗi tháng một KPI; tháng mới mở sẵn KPI của tháng trước làm gợi ý. KPI toàn bộ là tổng KPI các team, không nhập riêng. RM không có KPI.',
+  'team.targetRead': '{read} · tháng {month}: {amount}',
+  'team.targetSuggested':
+    '{read} · mở sẵn KPI tháng {month} làm gợi ý; sửa được, lưu là đặt cho tháng này',
+  'team.targetEmpty': 'Để trống: chưa đặt KPI tháng {month}.',
+  'team.targetPositive': 'KPI tháng phải lớn hơn 0 (hoặc để trống).',
   'team.color.accent': 'Champagne',
   'team.color.info': 'Xanh dương',
   'team.color.n2': 'Tím',

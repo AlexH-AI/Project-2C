@@ -265,6 +265,9 @@ test('"Xem tất cả" in the dialog opened on the profile shows the appointment
   await openProfile(page);
   const dialog = page.getByRole('dialog');
   const seeAll = dialog.getByRole('link', { name: /^Xem tất cả/ });
+  // One today, the latest day the list holds: the row it must open with (T-536).
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  await create(page, '15/9', null);
   // Past appointments until there are more than the dialog lists.
   for (let day = 1; day <= 6; day += 1) {
     await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
@@ -281,7 +284,11 @@ test('"Xem tất cả" in the dialog opened on the profile shows the appointment
     const [, day = '', month = ''] = /(\d\d)\/(\d\d)/.exec(text) ?? [];
     return month + day;
   });
+  // Each row reads its day, or the order below would hold of five empty texts.
+  for (const day of days) expect(day).toMatch(/^\d{4}$/);
   expect(days).toEqual([...days].sort().reverse());
+  // The latest, not the five earliest newest first: the one of today leads.
+  expect(days[0]).toBe('0915');
 
   await seeAll.click();
   await expect(dialog).toHaveCount(0);

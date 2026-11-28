@@ -9,11 +9,19 @@ import {
   listPolicies,
   listStageTransitions,
   listTeams,
+  listTeamTargets,
   type AppointmentRecord,
   type CustomerRecord,
   type Database,
 } from '@p2c/db';
-import { byName, type Person, type Policy, type StageTransition, type Team } from '@p2c/domain';
+import {
+  byName,
+  type Person,
+  type Policy,
+  type StageTransition,
+  type Team,
+  type TeamTarget,
+} from '@p2c/domain';
 
 /**
  * Every live record of each kind, as the `list*` reads of `@p2c/db` give them; teams, people and
@@ -30,6 +38,8 @@ export interface Tables {
   readonly appointments: readonly AppointmentRecord[];
   readonly policies: readonly Policy[];
   readonly transitions: readonly StageTransition[];
+  /** The KPI tháng of the live teams, by team and month (golden D mục 4 điểm 6). */
+  readonly teamTargets: readonly TeamTarget[];
 }
 
 /** `rows` by name, in place: the database lists them by id (DR-48). */
@@ -49,6 +59,7 @@ export function readTables(db: Database): Tables {
   const appointments = once(listAppointments);
   const policies = once(listPolicies);
   const transitions = once(listStageTransitions);
+  const teamTargets = once(listTeamTargets);
   return {
     get teams() {
       return teams();
@@ -67,6 +78,9 @@ export function readTables(db: Database): Tables {
     },
     get transitions() {
       return transitions();
+    },
+    get teamTargets() {
+      return teamTargets();
     },
   };
 }

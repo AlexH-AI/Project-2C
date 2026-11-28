@@ -111,7 +111,10 @@ const DEMO_ROW_COUNTS = {
 // D1 (T-500) on purpose: the stamp of a case size and the KPI tháng, with a stream and a clock of
 // their own; the 54 meetings moved to a Sunday booked on the Saturday before (D-c), their outcome
 // recorded on the Sunday as before — every other value of every row as it was.
-const DEMO_HASH = '900a0c950c111011390fb69644a92225087cd27dd9fc1cf981825e3b9ca84c53';
+// D3 (T-536) on purpose: the clock of the case sizes and the KPI tháng, now the booking of the
+// appointment or the day before the anchor day — the stamp of a case size, the updated_at of
+// its appointment and the stamps of the KPI tháng; every other value of every row as it was.
+const DEMO_HASH = 'd4b843b6973548f8caf48393c777c5d4c69f8568cbcc6c5656fb26fb8d515ac4';
 
 async function seeded(seed: number, anchorDate = ANCHOR) {
   const persist = vi.fn();

@@ -55,9 +55,10 @@ Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), danh 
 2. **Khách hàng**: gõ tên hoặc mã KH, chọn trong danh sách. Hộp hiện lần gặp thứ mấy và **Các lần hẹn trước** của KH: 5 lịch mới nhất tới hôm nay, mỗi lịch một dòng ngày, trạng thái, nhóm trước → sau của cuộc gặp, ghi chú; **Đổi KH** để chọn lại.
 3. **RM**: RM phụ trách cuộc hẹn. Lịch hẹn và chỉ số tính cho RM này.
 4. **Ngày (dd/mm)**: gõ ví dụ `20/9`; dòng dưới đọc lại thứ, ngày và "hôm nay" / "… ngày nữa". **Giờ (hh:mm, không bắt buộc)**.
-5. **Trigger**: lý do có cuộc hẹn (Giới thiệu từ KH, Đáo hạn tài sản, Hội thảo / sự kiện, Sinh nhật, dịp đặc biệt, Khác). Bắt buộc; "—" là chưa chọn. **Mô tả trigger** không bắt buộc.
-6. **Người phối hợp (không tính chỉ số)**: chọn một TL, IS, BD hoặc BDM đi cùng trong ô **+ thêm** rồi bấm **Thêm**; mỗi người thêm thành một ô có dấu × để bỏ. Người phối hợp không được tính chỉ số.
-7. Bấm **Tạo lịch hẹn**. Ở màn Lịch hẹn, màn chuyển tới ngày của lịch mới và mở chi tiết của nó. Giữa mép dưới cửa sổ hiện thông báo "Đã tạo lịch hẹn" kèm thứ, ngày và giờ của lịch trong khoảng 4 giây (cả khi tạo từ Hồ sơ KH).
+5. **Case size dự kiến (để trống = chưa ước lượng)**: số tiền bạn ước lượng cho buổi hẹn, gõ như `45 tr`, `1.2 tỷ`; lớn hơn 0, tối đa 100 tỷ, hoặc để trống. Ô điền sẵn số nhập gần nhất trong các cuộc hẹn của KH (dòng dưới ô ghi ngày nhập số đó), sửa được; KH chưa có số nào thì ô trống. Số này vào Forecast của ngày hẹn; lịch để trống là lịch thiếu case size.
+6. **Trigger**: lý do có cuộc hẹn (Giới thiệu từ KH, Đáo hạn tài sản, Hội thảo / sự kiện, Sinh nhật, dịp đặc biệt, Khác). Bắt buộc; "—" là chưa chọn. **Mô tả trigger** không bắt buộc.
+7. **Người phối hợp (không tính chỉ số)**: chọn một TL, IS, BD hoặc BDM đi cùng trong ô **+ thêm** rồi bấm **Thêm**; mỗi người thêm thành một ô có dấu × để bỏ. Người phối hợp không được tính chỉ số.
+8. Bấm **Tạo lịch hẹn**. Ở màn Lịch hẹn, màn chuyển tới ngày của lịch mới và mở chi tiết của nó. Giữa mép dưới cửa sổ hiện thông báo "Đã tạo lịch hẹn" kèm thứ, ngày và giờ của lịch trong khoảng 4 giây (cả khi tạo từ Hồ sơ KH).
 
 Gõ một ngày đã qua, app hỏi lại (ví dụ "Ý anh là …?") và có nút **Dùng …** để lấy ngày gợi ý. App không tự đổi năm: giữ nguyên ngày đã qua là **nhập bù** một lịch hẹn quá khứ.
 
@@ -77,7 +78,7 @@ Lịch có ngày đã qua mà chưa ghi kết quả nằm ở nhóm **Chưa ghi 
    - **Nhóm sau cuộc gặp** (bắt buộc): nhóm của KH sau buổi gặp; nhóm hiện tại có chữ "giữ nguyên". Hộp cho biết lần chuyển này có **tính RF** không: RF chỉ tính khi KH đi từ N4 / N3 lên N2 / N1.
    - **Người đánh giá kết quả (không bắt buộc)**: người quyết định nhóm sau cuộc gặp (IS, TL, BDM hoặc BD).
    - **Việc tiếp theo** (bắt buộc).
-   - **Case size dự kiến (để trống = chưa ước lượng)**: gõ như `800tr`, `1.2 tỷ` hoặc `500,000,000`. Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ, có đơn vị cũng vậy: `1.2 tr` là 1,200,000 VNĐ, `1,200 tr` là 1,200,000,000 VNĐ. Gõ theo dấu kiểu khác (`1,2 tỷ`, `500.000.000`) thì app không đoán: dưới ô hiện cách viết đúng, bấm vào thì mới điền. `1.500 tr` đọc được hai cách (1.5 tr hay 1,500 tr) nên app đưa cả hai để chọn. Dòng chữ dưới ô nhắc lại luật dấu.
+   - **Case size dự kiến (để trống = chưa ước lượng)**: ô mở sẵn số của lịch (số đã nhập khi đặt hay dời lịch); giữ nguyên thì số và ngày nhập của nó không đổi, xóa trắng ô thì lịch không còn số. Gõ như `800tr`, `1.2 tỷ` hoặc `500,000,000`. Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ, có đơn vị cũng vậy: `1.2 tr` là 1,200,000 VNĐ, `1,200 tr` là 1,200,000,000 VNĐ. Gõ theo dấu kiểu khác (`1,2 tỷ`, `500.000.000`) thì app không đoán: dưới ô hiện cách viết đúng, bấm vào thì mới điền. `1.500 tr` đọc được hai cách (1.5 tr hay 1,500 tr) nên app đưa cả hai để chọn. Dòng chữ dưới ô nhắc lại luật dấu.
 4. **Ghi chú cuộc gặp**: không phải ghi chú KYC. Muốn lưu thông tin KH vào KYC, bấm **+ Ghi chú KYC từ cuộc gặp này** (hộp Ghi chú KYC mở với chữ và ngày điền sẵn, xem [5. Hồ sơ KH](05-ho-so-kh.md#ghi-chú-kyc)).
 5. Bấm **Lưu kết quả**.
 
@@ -98,8 +99,9 @@ Chỉ dời được lịch còn Dự kiến.
 
 1. Mở chi tiết lịch, bấm **Dời lịch**.
 2. **Ngày mới (dd/mm)**, **Giờ mới (mặc định giờ cũ)**, **Lý do dời (ghi vào ghi chú cuộc hẹn cũ)**.
-3. Khung **Khi lưu** cho biết điều sẽ xảy ra: lịch cũ thành Dời lịch (giữ trong lịch sử, không tính gặp), và một lịch Dự kiến mới được tạo ở ngày mới.
-4. Bấm **Dời lịch**.
+3. **Case size dự kiến (của lịch mới)**: ô mở sẵn số của lịch đang dời. Giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ (dời lịch không phải một lần ước lượng mới); sửa số thì số mới tính là nhập hôm nay; xóa trắng thì lịch mới không có số. Lịch cũ giữ số của nó.
+4. Khung **Khi lưu** cho biết điều sẽ xảy ra: lịch cũ thành Dời lịch (giữ trong lịch sử, không tính gặp), và một lịch Dự kiến mới được tạo ở ngày mới.
+5. Bấm **Dời lịch**.
 
 Ngày mới phải từ hôm nay trở đi. Gõ một ngày đã qua, hộp hiện ô **Nhập bù: cuộc gặp đã diễn ra vào ngày này**: chỉ đánh dấu khi cuộc gặp thật sự đã diễn ra vào ngày đó và bạn đang ghi bù. Đầu năm, hộp cũng hỏi ngày năm trước như khi tạo lịch; bấm **Dùng …** thì ngày mới là ngày đã qua: ô báo lỗi và hiện ô **Nhập bù**, app không tự đánh dấu.
 

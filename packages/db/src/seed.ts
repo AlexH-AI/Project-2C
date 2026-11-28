@@ -624,7 +624,7 @@ function cancelSimulation(db: Database, rng: Rng, anchor: number) {
  * The data of the Forecast (D1; spec Phase 6 phản hồi §6.2 D-e, golden D mục 4 điểm 3): a case size
  * on most appointments ahead of a customer now in N3, N2 or N1, the others left to fill in; a KPI
  * tháng for every team, of the anchor day's month and the three before. As the cancellations, with
- * its own random stream and a clock of its own, from just after the last booking, so that every
+ * its own random stream and a clock of its own, on the day before the anchor day, so that every
  * other record stays as it was without it.
  */
 function forecastData(db: Database, rng: Rng, anchor: number): void {
@@ -635,13 +635,19 @@ function forecastData(db: Database, rng: Rng, anchor: number): void {
       dayNumber(a.date) >= anchor &&
       FORECAST_STAGES.includes(stages.get(a.customerId)!),
   );
-  const last = db.sqlite.exec('SELECT MAX(updated_at) FROM appointments')[0]!.values[0]![0];
-  let tick = typeof last === 'string' ? Date.parse(last) + 1 : middayOf(anchor);
-  db.withSources({ now: () => new Date(tick++), random: rng.fill }, () => {
-    for (const { id } of ahead) {
+  // A case size is entered when its appointment is booked, and by the day before the anchor day at
+  // the latest: the seed's clock stops at noon of the anchor day, which the app opens before, so a
+  // number typed that day would not be the one entered last (T-536). The first day of the app has
+  // no day before it: the anchor day itself there.
+  let tick = middayOf(Math.max(anchor - 1, simulatedDays(anchor).start));
+  let booked = Infinity;
+  db.withSources({ now: () => new Date(Math.min(booked, tick++)), random: rng.fill }, () => {
+    for (const { id, createdAt } of ahead) {
       if (!rng.chance(CASE_SIZE_SHARE)) continue;
+      booked = Date.parse(createdAt);
       setExpectedCaseSize(db, id, rng.pick(CASE_SIZES_MILLION) * MILLION);
     }
+    booked = Infinity;
     const thisMonth = periodOf('month', toDate(anchor));
     for (const team of listTeams(db)) {
       for (let back = 3; back >= 0; back--) {

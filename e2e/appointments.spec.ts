@@ -659,6 +659,10 @@ test('rescheduling keeps the old appointment with its reason and links it to the
   await time.fill('10:00');
   await dialog.getByRole('textbox', { name: /^Lý do dời/ }).fill('KH đi công tác Đà Nẵng');
   await expect(dialog).toContainText('Tạo lịch hẹn mới 02/10/2026 10:00 · Dự kiến');
+  // The third line of "Khi lưu" (mockup appointment-forms.html 6e; T-536): how the history will read.
+  await expect(dialog).toContainText(
+    `Trong "Các lần hẹn trước": ${oldDate.slice(0, 5)} · Dời lịch · Ghi chú: KH đi công tác Đà Nẵng`,
+  );
   await dialog.getByRole('button', { name: 'Dời lịch' }).click();
 
   // The new appointment is shown, pointing back to the old one.
@@ -1137,4 +1141,82 @@ test('the detail shows the latest accepted AI analysis read-only, or a link to a
   await expect(ai).toContainText('CURRENT');
   await expect(ai.getByText('ChatGPT web', { exact: true })).toBeVisible();
   await expect(ai).not.toContainText('Mock');
+});
+
+// D3 (mockup forecast.html #dialogs; golden D `forecast.md` mục 4 điểm 4, 5): the case size of the
+// Forecast is typed when booking, kept or changed when rescheduling, and opens the next booking.
+test('a case size typed when booking is kept with its day by a reschedule, and opens the next booking', async ({
+  page,
+}) => {
+  const { detail } = screen(page);
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const f = form(page);
+  await f.dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill('K-');
+  const match = f.dialog
+    .getByRole('list', { name: 'KH khớp' })
+    .getByRole('button')
+    .filter({ hasText: /N1$/ })
+    .first();
+  // The match reads name, code, stage: the code finds the customer again below.
+  const name = (await match.locator('b').textContent()) ?? '';
+  const code = ((await match.textContent()) ?? '').slice(name.length, -2);
+  await match.click();
+  const size = f.dialog.getByRole('textbox', { name: /^Case size dự kiến/ });
+  await expect(size).toHaveAccessibleDescription(
+    /Số này vào Forecast của ngày hẹn\. Để trống thì lịch nằm trong "Lịch thiếu case size"\.$/,
+  );
+  await f.date.fill('30/9');
+  await f.trigger.selectOption({ label: 'Khác' });
+  // 0 is no case size (F19): nothing is booked.
+  await size.fill('0');
+  await f.create.click();
+  await expect(f.dialog).toContainText('Case size phải lớn hơn 0 (hoặc để trống).');
+  await size.fill('45 tr');
+  await expect(size).toHaveAccessibleDescription(/^45,000,000 VNĐ \(45 tr\)/);
+  await f.create.click();
+  await expect(f.dialog).toHaveCount(0);
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('30/09/2026');
+
+  // One day on, so the day a number was entered reads apart from the day of a reschedule.
+  await page.clock.fastForward('24:00:00');
+  const reschedule = detail.getByRole('button', { name: 'Dời lịch' });
+  const moving = page.getByRole('dialog');
+  const moved = moving.getByRole('textbox', { name: /^Case size dự kiến \(của lịch mới\)/ });
+  const moveTo = async (day: string) => {
+    await moving.getByRole('textbox', { name: /^Ngày mới/ }).fill(day);
+    await moving.getByRole('button', { name: 'Dời lịch' }).click();
+    await expect(moving).toHaveCount(0);
+  };
+  await reschedule.click();
+  await expect(moved).toHaveValue('45,000,000 VNĐ');
+  await expect(moved).toHaveAccessibleDescription(
+    '45,000,000 VNĐ (45 tr) · mở sẵn số của lịch đang dời; giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ (15/09/2026)',
+  );
+  await moveTo('2/10');
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('02/10/2026');
+
+  // Kept: the new appointment carries the number and the day it was entered, not the day it moved.
+  await reschedule.click();
+  await expect(moved).toHaveAccessibleDescription(/ngày nhập cũ \(15\/09\/2026\)$/);
+  // Changed while rescheduling: a number entered then.
+  await moved.fill('50 tr');
+  await expect(moved).toHaveAccessibleDescription('50,000,000 VNĐ (50 tr)');
+  await moveTo('5/10');
+  await reschedule.click();
+  await expect(moved).toHaveValue('50,000,000 VNĐ');
+  await expect(moved).toHaveAccessibleDescription(/ngày nhập cũ \(16\/09\/2026\)$/);
+  await moving.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(moving).toHaveCount(0);
+
+  // The next booking of the customer opens with the number entered last, a suggestion to change:
+  // later than any number of the sample data (T-536).
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  await f.dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(code);
+  await f.dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
+  await expect(size).toHaveValue('50,000,000 VNĐ');
+  await expect(size).toHaveAccessibleDescription(
+    /^50,000,000 VNĐ \(50 tr\) · điền sẵn số gần nhất của KH \(nhập 16\/09\/2026\); sửa được/,
+  );
+  await size.fill('60 tr');
+  await expect(size).toHaveAccessibleDescription(/^60,000,000 VNĐ \(60 tr\) Số này vào Forecast/);
 });

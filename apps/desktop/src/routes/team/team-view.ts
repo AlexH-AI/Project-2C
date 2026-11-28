@@ -1,12 +1,17 @@
 import { DbError, ownsRecords, type AppointmentRecord, type PersonUsage } from '@p2c/db';
 import {
   addDays,
+  canShift,
   customPeriod,
+  formatIsoMonth,
+  formatPeriodValue,
   isInPeriod,
   isPipelineStage,
   isRm,
+  maxFee,
   periodMetrics,
   periodOf,
+  shift,
   type CalendarDate,
   type Customer,
   type MetricsData,
@@ -15,8 +20,12 @@ import {
   type Person,
   type Policy,
   type Team,
+  type TeamTarget,
 } from '@p2c/domain';
 import { t } from '../../i18n';
+import { dataCurrency } from '../../i18n/language';
+import { caseSizeText, readCaseSize, type CaseSizeRead } from '../appointments/outcome-form';
+import { amountRead, formatAmountCompact } from '../money-view';
 
 export interface TeamEntry {
   readonly team: Team;
@@ -177,4 +186,91 @@ export function inUseHelp(usage: PersonUsage, shown = (name: string) => name): s
  */
 export function retriesDelete(failure: unknown): boolean {
   return failure instanceof DbError && failure.code === 'DATA_REPLACING';
+}
+
+/**
+ * The "KPI tháng" field of Tạo / Sửa team (mockup forecast.html `#dialogs`; golden D mục 4 điểm 6,
+ * 7): the KPI of the month of today, each month keeping its own.
+ */
+export interface TargetField {
+  /** The month of today as stored, `yyyy-mm`. */
+  readonly month: string;
+  /** That month as the label writes it, `mm/yyyy`. */
+  readonly monthLabel: string;
+  readonly current: Money | null;
+  /** The KPI of the month just before, when it has one. */
+  readonly previous: { readonly monthLabel: string; readonly amount: Money } | null;
+  /** Whether the field opens with `previous`, a suggestion: this month has no KPI yet. */
+  readonly suggested: boolean;
+  /** What the field opens with. */
+  readonly text: string;
+}
+
+/** The KPI field of the team `teamId`, none for a team being made, as of `today`. */
+export function targetField(
+  targets: readonly TeamTarget[],
+  teamId: string | undefined,
+  today: CalendarDate,
+): TargetField {
+  const month = periodOf('month', today);
+  const before = canShift(month, -1) ? shift(month, -1) : null;
+  const of = (period: Period) =>
+    targets.find((k) => k.teamId === teamId && k.month === formatIsoMonth(period.start))?.amount ??
+    null;
+  const current = of(month);
+  const earlier = before && of(before);
+  return {
+    month: formatIsoMonth(month.start),
+    monthLabel: formatPeriodValue(month),
+    current,
+    previous:
+      before && earlier !== null
+        ? { monthLabel: formatPeriodValue(before), amount: earlier }
+        : null,
+    suggested: current === null && earlier !== null,
+    text: caseSizeText(current ?? earlier),
+  };
+}
+
+/**
+ * What saving the field does to the KPI of its month: nothing while it reads the KPI the month has,
+ * else the amount to set, a suggestion left as it opened too, or null to clear it once emptied
+ * (điểm 6). Read as a fee: above 0 or empty; the command checks the cap (`targetCap`).
+ */
+export function targetChange(
+  field: Pick<TargetField, 'current'>,
+  text: string,
+):
+  | { readonly ok: true; readonly sent: false }
+  | { readonly ok: true; readonly sent: true; readonly amount: Money | null }
+  | Extract<CaseSizeRead, { ok: false }> {
+  const read = readCaseSize(text);
+  if (read && !read.ok) return read;
+  const amount = read?.amount ?? null;
+  return amount === field.current ? { ok: true, sent: false } : { ok: true, sent: true, amount };
+}
+
+/** What the field reads as, under it (mockup `.read`); nothing for a text it refuses. */
+export function targetRead(field: TargetField, text: string): string | undefined {
+  const read = readCaseSize(text);
+  if (read === null) return t('team.targetEmpty', { month: field.monthLabel });
+  if (!read.ok) return undefined;
+  const { previous } = field;
+  const shown = { read: amountRead(read.amount), month: previous?.monthLabel ?? '' };
+  if (!previous) return shown.read;
+  return field.suggested && text === field.text
+    ? t('team.targetSuggested', shown)
+    : t('team.targetRead', { ...shown, amount: formatAmountCompact(previous.amount) });
+}
+
+/** The cap of a KPI tháng in the currency of the data: ten times that of a fee, as the command's. */
+export const targetCap = (): Money => 10 * maxFee(dataCurrency());
+
+/**
+ * The sentence of a KPI past the cap (`TARGET_TOO_LARGE`), which names the cap in the currency of
+ * the data, compact, as the sentence of the fee cap does (T-536): `1,000 tỷ` đồng, `$1,000 Bil`.
+ */
+export function targetCapMessage(): string {
+  const key = dataCurrency() === 'VND' ? 'error.TARGET_TOO_LARGE' : 'error.TARGET_TOO_LARGE.cents';
+  return t(key, { max: formatAmountCompact(targetCap()) });
 }

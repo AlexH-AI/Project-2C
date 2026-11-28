@@ -11,15 +11,17 @@ import { TextField } from '@p2c/ui';
 import { t } from '../../i18n';
 import { useMasked } from '../../shell/NameMask';
 import { ALERT } from '../classes';
-import { DateSuggestion, dateFieldError, dateReading } from './AppointmentDialog';
+import { CaseSizeField, DateSuggestion, dateFieldError, dateReading } from './AppointmentDialog';
 import {
   dayText,
+  enteredDay,
   parseTime,
   readScheduleDate,
   rescheduleReason,
   withTime,
 } from './appointment-form';
 import { STATUS_BADGE } from './appointments-view';
+import { caseSizeText, movedCaseSize } from './outcome-form';
 
 /** An appointment's day and time as the dialogs write it: `dd/mm/yyyy hh:mm`. */
 export const whenText = (a: Pick<AppointmentRecord, 'date' | 'time'>) =>
@@ -81,11 +83,14 @@ export function OnSave({
 
 /**
  * The new day of a scheduled appointment (mockup 6e), shared by "Dời lịch" and the outcome
- * dialog. `submit` marks the form tried and gives the new day, or null while it is not one.
+ * dialog. `submit` marks the form tried and gives the new day, or null while it is not one; with
+ * it the case size of the new appointment, only once it is not the old one's (golden D mục 4 điểm
+ * 5: kept, the command carries the number and when it was entered).
  */
 export function useRescheduleForm(old: AppointmentRecord, today: CalendarDate) {
   const [dateText, setDateText] = useState('');
   const [timeText, setTimeText] = useState(old.time ?? '');
+  const [caseSize, setCaseSize] = useState(() => caseSizeText(old.expectedCaseSize));
   const [reason, setReason] = useState('');
   const [backfill, setBackfill] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -95,7 +100,11 @@ export function useRescheduleForm(old: AppointmentRecord, today: CalendarDate) {
   const time = parseTime(timeText);
   const same =
     date.ok && time.ok && compareDates(date.date, old.date) === 0 && time.time === old.time;
-  const when = date.ok && time.ok && !same ? { date: date.date, time: time.time } : null;
+  const size = movedCaseSize(caseSize, old.expectedCaseSize);
+  const when =
+    date.ok && time.ok && !same && size.ok
+      ? { date: date.date, time: time.time, ...size.sent }
+      : null;
   return {
     old,
     today,
@@ -103,6 +112,10 @@ export function useRescheduleForm(old: AppointmentRecord, today: CalendarDate) {
     setDateText,
     timeText,
     setTimeText,
+    caseSize,
+    setCaseSize,
+    /** Whether the field reads the number of the appointment moved, which has one. */
+    sizeKept: size.ok && !('expectedCaseSize' in size.sent) && old.expectedCaseSize !== null,
     reason,
     setReason,
     backfill,
@@ -179,6 +192,16 @@ export function RescheduleFields({
           {t('reschedule.backfill')}
         </label>
       )}
+      <CaseSizeField
+        label={t('reschedule.caseSize')}
+        value={form.caseSize}
+        onChange={edit(form.setCaseSize)}
+        hint={(read) =>
+          form.sizeKept && old.expectedCaseSizeAt
+            ? t('reschedule.caseSizeKept', { read, date: enteredDay(old.expectedCaseSizeAt) })
+            : read
+        }
+      />
       <TextField
         label={t('reschedule.reason')}
         value={form.reason}

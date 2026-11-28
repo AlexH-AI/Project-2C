@@ -3,12 +3,10 @@ import type { AppointmentRecord } from '@p2c/db';
 import { formatDate, isRfTransition, type CustomerStage, type Person } from '@p2c/domain';
 import { Choices, SelectField } from '@p2c/ui';
 import { t } from '../../i18n';
-import { MoneyField } from '../MoneyField';
-import { amountRead, formatAmount, formRefusal } from '../money-view';
 import { stageBadge } from '../stage-badge';
-import { LinesField } from './AppointmentDialog';
+import { CaseSizeField, LinesField } from './AppointmentDialog';
 import { LOCKED, personLabel, reviewerChoices } from './appointments-view';
-import { readCaseSize, stageAfterChoices, type OutcomeError } from './outcome-form';
+import { caseSizeText, stageAfterChoices, type OutcomeError } from './outcome-form';
 
 const FIELD_ERROR = 'm-0 text-sm text-danger';
 
@@ -23,12 +21,15 @@ export interface MetDraft {
 
 export const EMPTY_MET: MetDraft = { stageAfter: null, reviewerId: '', nextStep: '', caseSize: '' };
 
-/** The draft of a met appointment as recorded, for the edit dialog (6f). */
+/**
+ * The draft of a met appointment as recorded, for the edit dialog (6f); of a booked one, its case
+ * size alone, for the outcome dialog (6c; golden D mục 4 điểm 1), the rest being empty.
+ */
 export const metDraftOf = (a: AppointmentRecord): MetDraft => ({
   stageAfter: a.stageAfter,
   reviewerId: a.outcomeReviewerId ?? '',
   nextStep: a.nextStep ?? '',
-  caseSize: a.expectedCaseSize === null ? '' : formatAmount(a.expectedCaseSize),
+  caseSize: caseSizeText(a.expectedCaseSize),
 });
 
 /**
@@ -60,7 +61,6 @@ export function MetFields({
     <K extends keyof MetDraft>(field: K) =>
     (value: MetDraft[K]) =>
       onChange({ ...draft, [field]: value }, field);
-  const size = readCaseSize(draft.caseSize);
   const { stageAfter } = draft;
   return (
     <>
@@ -114,19 +114,10 @@ export function MetFields({
         error={errors.includes('nextStep') ? t('outcome.nextStepRequired') : undefined}
         required
       />
-      <MoneyField
+      <CaseSizeField
         label={t('outcome.caseSize')}
         value={draft.caseSize}
         onChange={set('caseSize')}
-        refusal={
-          size && !size.ok
-            ? formRefusal(size, draft.caseSize, {
-                code: 'notPositive',
-                message: t('outcome.caseSizePositive'),
-              })
-            : undefined
-        }
-        hint={size?.ok ? amountRead(size.amount) : undefined}
         // Mockup 6d: how a mark reads, for every case size typed; part of the field's description.
         help={t('outcome.caseSizeHelp')}
       />

@@ -19,9 +19,11 @@ import {
 } from '@p2c/domain';
 import { parseTime, readScheduleDate } from './appointment-form';
 import {
+  caseSizeText,
   editedDay,
   heldStage,
   meetingDay,
+  movedCaseSize,
   OUTCOME_CHOICES,
   outcomeChoices,
   outcomeDelete,
@@ -468,5 +470,39 @@ describe('outcomeDelete', () => {
     expect(outcomeDelete('NO_SHOW', false)).toEqual({ deletable: true, blocked: false });
     // A status the app never deletes has neither the button nor the line, locked or not.
     expect(outcomeDelete('RESCHEDULED', true)).toEqual({ deletable: false, blocked: false });
+  });
+});
+
+// Golden D `forecast.md` mục 4 điểm 5: the case size of the new appointment of a reschedule (6e).
+describe('movedCaseSize (6e, D3)', () => {
+  it('opens with the number of the appointment moved, and sends none while it is kept', () => {
+    const opened = caseSizeText(40_000_000);
+    expect(readCaseSize(opened)).toEqual({ ok: true, amount: 40_000_000 });
+    // Not sent: the command then gives the new appointment the number and when it was entered.
+    expect(movedCaseSize(opened, 40_000_000)).toEqual({ ok: true, sent: {} });
+    expect(movedCaseSize('40 tr', 40_000_000)).toEqual({ ok: true, sent: {} });
+  });
+
+  it('opens empty for an appointment without a number, kept while left empty', () => {
+    expect(caseSizeText(null)).toBe('');
+    expect(movedCaseSize('', null)).toEqual({ ok: true, sent: {} });
+    expect(movedCaseSize(' \u{200B}', null)).toEqual({ ok: true, sent: {} });
+  });
+
+  it('sends the number once changed, and none (null) once cleared', () => {
+    expect(movedCaseSize('50 tr', 40_000_000)).toEqual({
+      ok: true,
+      sent: { expectedCaseSize: 50_000_000 },
+    });
+    expect(movedCaseSize('30tr', null)).toEqual({
+      ok: true,
+      sent: { expectedCaseSize: 30_000_000 },
+    });
+    expect(movedCaseSize('', 40_000_000)).toEqual({ ok: true, sent: { expectedCaseSize: null } });
+  });
+
+  it('refuses 0 (F19) and a text that is not an amount, as every case size', () => {
+    expect(movedCaseSize('0', 40_000_000)).toEqual(readCaseSize('0'));
+    expect(movedCaseSize('sai', null)).toEqual(readCaseSize('sai'));
   });
 });

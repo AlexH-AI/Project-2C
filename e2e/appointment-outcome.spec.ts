@@ -1082,3 +1082,48 @@ test('a KYC note from the meeting opens over the outcome, filled from it (6c →
   await expect(fromProfile.getByRole('textbox', { name: 'Ghi chú' })).toHaveValue('');
   await expect(fromProfile.getByRole('textbox', { name: /^Ngày ghi nhận/ })).toHaveValue(TODAY);
 });
+
+// D3 (golden D `forecast.md` mục 4 điểm 1; T-536): 6c opens with the number of the appointment, so
+// recording the meeting no longer wipes it.
+test('the outcome opens with the case size of the appointment, which keeps its day when saved untouched', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const booking = page.getByRole('dialog');
+  const size = booking.getByRole('textbox', { name: /^Case size/ });
+  await booking.getByRole('textbox', { name: /^Khách hàng/ }).fill('K-');
+  const match = booking
+    .getByRole('list', { name: 'KH khớp' })
+    .getByRole('button')
+    .filter({ hasText: /N3$/ })
+    .first();
+  // The match reads name, code, stage: the code finds the customer again below.
+  const name = (await match.locator('b').textContent()) ?? '';
+  const code = ((await match.textContent()) ?? '').slice(name.length, -2);
+  await match.click();
+  await booking.getByRole('textbox', { name: /^Ngày/ }).fill('15/9');
+  await size.fill('45 tr');
+  await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+  await booking.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+  await expect(booking).toHaveCount(0);
+
+  // The next day: a number saved anew would read as entered on 16/09.
+  await page.clock.fastForward('24:00:00');
+  await detail(page).getByRole('button', { name: 'Ghi kết quả' }).click();
+  const o = outcome(page);
+  await expect(o.caseSize).toHaveValue('45,000,000 VNĐ');
+  await o.stageAfter.getByRole('radio', { name: /giữ nguyên$/ }).check();
+  await o.nextStep.fill('Gửi bảng minh họa');
+  await o.dialog.getByRole('button', { name: 'Lưu kết quả' }).click();
+  await expect(o.dialog).toHaveCount(0);
+  await expect(detail(page)).toContainText('Đã gặp');
+
+  // The number and its day are those of the booking still: the next booking opens with them.
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  await booking.getByRole('textbox', { name: /^Khách hàng/ }).fill(code);
+  await booking.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
+  await expect(size).toHaveValue('45,000,000 VNĐ');
+  await expect(size).toHaveAccessibleDescription(
+    /^45,000,000 VNĐ \(45 tr\) · điền sẵn số gần nhất của KH \(nhập 15\/09\/2026\); sửa được/,
+  );
+});

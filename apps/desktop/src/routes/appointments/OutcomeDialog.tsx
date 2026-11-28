@@ -20,7 +20,7 @@ import { Actions, FailureAlert, useSaveFailure } from '../customers/CustomerDial
 import { KycNoteDialog } from '../customers/KycDialogs';
 import { stageBadge } from '../stage-badge';
 import { DateSuggestion, dateFieldError, dateReading, LinesField } from './AppointmentDialog';
-import { EMPTY_MET, MetFields } from './MetFields';
+import { MetFields, metDraftOf } from './MetFields';
 import {
   OnSave,
   RescheduleFields,
@@ -71,7 +71,9 @@ export function OutcomeDialog({
   const [status, setStatus] = useState<OutcomeChoice | null>(
     choices.find((choice) => !choice.disabled && choice.value === 'MET') ? 'MET' : null,
   );
-  const [metDraft, setMetDraft] = useState(EMPTY_MET);
+  // The case size opens with the number of the appointment: saved untouched, the number and when
+  // it was entered stay (golden D mục 4 điểm 1; T-536).
+  const [metDraft, setMetDraft] = useState(() => metDraftOf(a));
   const [note, setNote] = useState('');
   const [booking, setBooking] = useState(false);
   const [nextDateText, setNextDateText] = useState('');

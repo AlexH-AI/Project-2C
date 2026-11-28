@@ -8,6 +8,7 @@ import {
   daysBetween,
   formatIsoDate,
   fromIsoDate,
+  fromLocalDate,
   isPipelineStage,
   KYC_FIELDS,
   kycHash,
@@ -183,6 +184,24 @@ describe.each(DATA_SETS)('on %s', (_, options) => {
         'SELECT id FROM appointments WHERE (expected_case_size IS NULL) <> (expected_case_size_at IS NULL)',
       );
       expect(unpaired).toEqual([]);
+    });
+
+    // T-536: the app opens the sample data on the anchor day, in the morning in the e2e (09:30); a
+    // number typed then must be the one entered last, so none of the seed's is entered that day.
+    it('enters the case size of every appointment still booked before the anchor day', () => {
+      const sized = appointments.filter(
+        (a) => a.status === 'SCHEDULED' && a.expectedCaseSize !== null,
+      );
+      expect(sized.length).toBeGreaterThan(0);
+      for (const { expectedCaseSizeAt, createdAt } of sized) {
+        const entered = fromLocalDate(new Date(expectedCaseSizeAt!));
+        expect(compareDates(entered, ANCHOR)).toBeLessThan(0);
+        // At the booking, or on the eve of the anchor day for an appointment booked later.
+        const booked = fromLocalDate(new Date(createdAt));
+        expect(compareDates(entered, booked) === 0 || daysBetween(entered, ANCHOR) === 1).toBe(
+          true,
+        );
+      }
     });
 
     it('gives every team a KPI tháng of the month of the anchor day', () => {

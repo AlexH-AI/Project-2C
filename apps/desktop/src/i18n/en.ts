@@ -157,8 +157,9 @@ export const en: EnglishMessages = {
   // The cap of a fee (G-04), the mockup's sentence "Quá trần phí".
   'error.AMOUNT_TOO_LARGE': 'The maximum is {max} VNĐ.',
   'error.AMOUNT_TOO_LARGE.cents': 'The maximum is {max}.',
-  // KPI tháng (D1): ten times the cap of a fee, 1,000 Bil of the major unit in any currency.
-  'error.TARGET_TOO_LARGE': 'The monthly target (KPI) is at most 1,000 Bil.',
+  // KPI tháng (D1): ten times the cap of a fee, named as the cap of a fee is (T-536).
+  'error.TARGET_TOO_LARGE': 'The monthly target (KPI) is at most {max} VNĐ.',
+  'error.TARGET_TOO_LARGE.cents': 'The monthly target (KPI) is at most {max}.',
   'error.INVALID_MONTH': 'The month is not valid.',
   // Cancelling a policy (B1a), in the terms of `CONTEXT.md` § Thuật ngữ tiếng Anh.
   'error.POLICY_NOT_ISSUED': 'Only an issued policy can be cancelled.',
@@ -335,6 +336,23 @@ export const en: EnglishMessages = {
   'team.iconLabel': 'Icon',
   'team.optional': 'optional',
   'team.lookDefault': 'Default',
+  // The fields of the Forecast in the dialogs (D3).
+  'team.target':
+    'Monthly target (KPI) {month} (Total FYP target of the team · leave empty = not set)',
+  'team.targetHelp':
+    'One target for each month; a new month opens with the target of the month before as a suggestion. The target of all teams is the sum of the team targets, not entered on its own. An RM has no target.',
+  'team.targetRead': '{read} · {month}: {amount}',
+  'team.targetSuggested':
+    '{read} · opened with the target of {month} as a suggestion; you can change it, and saving sets it for this month',
+  'team.targetEmpty': 'Left empty: no monthly target (KPI) for {month}.',
+  'team.targetPositive': 'The monthly target (KPI) must be above 0 (or left empty).',
+  'appointmentForm.caseSizeFilled':
+    "{read} · filled in with the customer's latest number (entered {date}); you can change it",
+  'appointmentForm.caseSizeHelp':
+    'This number goes into the Forecast on the day of the appointment. Left empty, the appointment is listed under "Appointments without a case size".',
+  'reschedule.caseSize': 'Expected case size (of the new appointment)',
+  'reschedule.caseSizeKept':
+    '{read} · opened with the number of the appointment being rescheduled; left as it is, the new appointment keeps the number and the day it was entered ({date})',
   'team.lookHelp':
     'With no colour or icon, the team keeps the default look (the name in the colour of the text, the shared team icon).',
   'team.color.accent': 'Champagne',

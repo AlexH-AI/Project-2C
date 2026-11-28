@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { createTeam, softDeleteTeam, updateTeam } from '@p2c/db';
+import { createTeam, DbError, setTeamTarget, softDeleteTeam, updateTeam } from '@p2c/db';
 import {
   normalizeText,
   TEAM_COLORS,
@@ -9,10 +9,18 @@ import {
   type TeamIcon,
 } from '@p2c/domain';
 import { Button, Dialog, NavIcon, TextField } from '@p2c/ui';
-import { useAppData } from '../../data/AppDataContext';
+import { useAppData, useTables } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
 import { useTrashUndo } from '../../shell/Toasts';
-import { retriesDelete } from './team-view';
+import { MoneyField } from '../MoneyField';
+import { formRefusal, sentenceOnly } from '../money-view';
+import {
+  retriesDelete,
+  targetCapMessage,
+  targetChange,
+  targetField,
+  targetRead,
+} from './team-view';
 import { teamNameClass, TeamTop } from './TeamLook';
 
 /**
@@ -94,7 +102,8 @@ const iconChoice = (icon: TeamIcon | null) => (
 /**
  * Tạo / Sửa team (mockup search-rm-team.html `#team`, C3): a preview of the top of the team, its
  * name, then a colour and an icon, both optional; a refused name stays in the dialog. `lead` and
- * `rm` of the team edited, for the preview and the line under the title.
+ * `rm` of the team edited, for the preview and the line under the title. Last, the KPI tháng of the
+ * month the dialog opened in (mockup forecast.html `#dialogs`, D3), saved with the team in one go.
  */
 export function TeamDialog({
   team,
@@ -114,14 +123,31 @@ export function TeamDialog({
   const [color, setColor] = useState(team?.color ?? null);
   const [icon, setIcon] = useState(team?.icon ?? null);
   const [error, setError] = useState<string>();
+  const { teamTargets } = useTables();
+  const [target] = useState(() => targetField(teamTargets, team?.id, data.today()));
+  const [targetText, setTargetText] = useState(target.text);
+  const [targetError, setTargetError] = useState<string>();
   const leadText = lead ?? t('team.noLead');
+  const kpi = targetChange(target, targetText);
 
   const save = () => {
+    if (!kpi.ok) return;
     try {
       const input = { name, color, icon };
-      onSaved(data.run((db) => (team ? updateTeam(db, team.id, input) : createTeam(db, input))));
+      onSaved(
+        data.run((db) =>
+          db.transaction(() => {
+            const saved = team ? updateTeam(db, team.id, input) : createTeam(db, input);
+            if (kpi.sent) setTeamTarget(db, saved.id, target.month, kpi.amount);
+            return saved;
+          }),
+        ),
+      );
     } catch (failure) {
-      setError(errorMessage(failure, { name: normalizeText(name) }));
+      // The one refusal of the KPI the field cannot tell beforehand: past the cap (T-536).
+      if (failure instanceof DbError && failure.code === 'TARGET_TOO_LARGE') {
+        setTargetError(targetCapMessage());
+      } else setError(errorMessage(failure, { name: normalizeText(name) }));
     }
   };
 
@@ -186,6 +212,26 @@ export function TeamDialog({
         draw={iconChoice}
       />
       <p className="m-0 text-xs text-fg-3">{t('team.lookHelp')}</p>
+      <MoneyField
+        label={t('team.target', { month: target.monthLabel })}
+        value={targetText}
+        onChange={(value) => {
+          setTargetText(value);
+          setTargetError(undefined);
+        }}
+        refusal={
+          targetError
+            ? sentenceOnly(targetError)
+            : kpi.ok
+              ? undefined
+              : formRefusal(kpi, targetText, {
+                  code: 'notPositive',
+                  message: t('team.targetPositive'),
+                })
+        }
+        hint={targetRead(target, targetText)}
+        help={t('team.targetHelp')}
+      />
     </Dialog>
   );
 }

@@ -1467,6 +1467,34 @@ describe('case size dự kiến (D1)', () => {
     expect(sizeOf(met.id)).toEqual([null, null]);
   });
 
+  // Golden D mục 4 điểm 2: only a change of the number is an entry (T-536).
+  it('keeps when the number was entered through a new day and time of the meeting (6f)', async () => {
+    const { db, book, stamps, sizeOf } = await booking();
+    const met = book(400_000_000);
+    const outcome = { ...MET_N2, expectedCaseSize: 400_000_000 };
+    recordMeetingOutcome(db, met.id, outcome);
+
+    const edited = editMeetingOutcome(db, met.id, outcome, { date: d(9, 1), time: '10:30' });
+
+    expect(edited).toMatchObject({ date: d(9, 1), time: '10:30' });
+    expect(sizeOf(met.id)).toEqual([400_000_000, met.expectedCaseSizeAt]);
+    expect(String(stamps(met.id).updatedAt) > met.expectedCaseSizeAt!).toBe(true);
+  });
+
+  it('keeps when the number was entered through a handover of the customer to another RM', async () => {
+    const { db, customer, otherRm, input, sizeOf } = await booking();
+    const ahead = scheduleAppointment(db, {
+      ...input,
+      date: d(1, 10),
+      expectedCaseSize: 90_000_000,
+    });
+
+    updateCustomerProfile(db, customer.id, { rmId: otherRm.id });
+
+    expect(byId(listAppointments(db), ahead.id)?.rmId).toBe(otherRm.id);
+    expect(sizeOf(ahead.id)).toEqual([90_000_000, ahead.expectedCaseSizeAt]);
+  });
+
   it('books the next appointment of an outcome without a case size', async () => {
     const { db, book } = await booking();
     const met = book(200_000_000);

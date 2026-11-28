@@ -1,4 +1,11 @@
-import { createCustomer, createPerson, createTeam, openDatabase } from '@p2c/db';
+import {
+  createCustomer,
+  createPerson,
+  createTeam,
+  openDatabase,
+  setTeamTarget,
+  softDeleteTeam,
+} from '@p2c/db';
 import { calendarDate, periodOf } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import { stageBlock } from '../routes/overview/stage-view';
@@ -39,5 +46,26 @@ describe('readTables orders names as the screens show them', () => {
       BY_NAME,
     );
     expect(teamCompare(tables, period, TODAY).teams.map((team) => team.name)).toEqual(BY_NAME);
+  });
+});
+
+// D3: the KPI tháng, for the dialog of a team and the Forecast (D4, D5b).
+describe('readTables gives the KPI tháng of the live teams', () => {
+  it('reads them when first asked for, then keeps them', async () => {
+    const db = await openDatabase();
+    const kept = createTeam(db, { name: 'Sao Mai' });
+    const deleted = createTeam(db, { name: 'Bình Minh' });
+    setTeamTarget(db, kept.id, '2026-10', 1_500_000_000);
+    setTeamTarget(db, deleted.id, '2026-10', 900_000_000);
+    softDeleteTeam(db, deleted.id);
+    const tables = readTables(db);
+
+    expect(tables.teamTargets).toEqual([
+      { teamId: kept.id, month: '2026-10', amount: 1_500_000_000 },
+    ]);
+    // Read once: a command after the tables were taken shows in the tables of the next revision.
+    setTeamTarget(db, kept.id, '2026-11', 1_600_000_000);
+    expect(tables.teamTargets).toHaveLength(1);
+    expect(readTables(db).teamTargets).toHaveLength(2);
   });
 });

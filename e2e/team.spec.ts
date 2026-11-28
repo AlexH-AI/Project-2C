@@ -1334,3 +1334,91 @@ test('at 1 100 × 700 the member table fits its card: every Sửa of an RM shows
     }
   }
 });
+
+// D3 (mockup forecast.html #dialogs; golden D `forecast.md` mục 4 điểm 6, 7): the KPI tháng of a
+// team, of the month of today, in Tạo / Sửa team.
+test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the cap, and clears it once emptied', async ({
+  page,
+}) => {
+  await teamButton(page, 'Sao Mai').click();
+  const dialog = page.getByRole('dialog', { name: 'Sửa team' });
+  const kpi = dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ });
+  const open = () => members(page, 'Sao Mai').getByRole('button', { name: 'Sửa team' }).click();
+  const save = () => dialog.getByRole('button', { name: 'Lưu' }).click();
+
+  // The sample data gives every team a KPI of this month and of the one before.
+  await open();
+  await expect(kpi).toHaveValue(/^[\d,]+ VNĐ$/);
+  await expect(kpi).toHaveAccessibleDescription(
+    /^[\d,]+ VNĐ \(.+\) · tháng 08\/2026: .+ Mỗi tháng một KPI; .+ RM không có KPI\.$/,
+  );
+  await kpi.fill('0');
+  await save();
+  await expect(dialog).toContainText('KPI tháng phải lớn hơn 0 (hoặc để trống).');
+  // T-536: the cap is named in the currency of the data.
+  await kpi.fill('2,000 tỷ');
+  await save();
+  await expect(dialog).toContainText('KPI tháng tối đa 1,000 tỷ đồng.');
+  await expect(kpi).toHaveAttribute('aria-invalid', 'true');
+  await kpi.fill('1.5 tỷ');
+  await expect(kpi).toHaveAccessibleDescription(
+    /^1,500,000,000 VNĐ \(1\.5 tỷ\) · tháng 08\/2026: /,
+  );
+  await save();
+  await expect(dialog).toBeHidden();
+  await open();
+  await expect(kpi).toHaveValue('1,500,000,000 VNĐ');
+
+  // Emptied and saved, the month has no KPI: the dialog then opens with the one of the month
+  // before, a suggestion that saving would set.
+  await kpi.fill('');
+  await expect(kpi).toHaveAccessibleDescription(/^Để trống: chưa đặt KPI tháng 09\/2026\./);
+  await save();
+  await expect(dialog).toBeHidden();
+  await open();
+  await expect(kpi).toHaveValue(/^[\d,]+ VNĐ$/);
+  await expect(kpi).toHaveAccessibleDescription(
+    / · mở sẵn KPI tháng 08\/2026 làm gợi ý; sửa được, lưu là đặt cho tháng này /,
+  );
+  await dialog.getByRole('button', { name: 'Hủy' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('Tạo team takes the KPI tháng of the new team with it', async ({ page }) => {
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const create = page.getByRole('dialog', { name: 'Team mới' });
+  const kpi = (dialog: Locator) => dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ });
+  await expect(kpi(create)).toHaveValue('');
+  await create.getByRole('textbox', { name: 'Tên team' }).fill('Thiên Hà');
+  await kpi(create).fill('900 tr');
+  await create.getByRole('button', { name: 'Tạo team' }).click();
+  await expect(create).toBeHidden();
+
+  await members(page, 'Thiên Hà').getByRole('button', { name: 'Sửa team' }).click();
+  const edit = page.getByRole('dialog', { name: 'Sửa team' });
+  await expect(kpi(edit)).toHaveValue('900,000,000 VNĐ');
+  await expect(kpi(edit)).toHaveAccessibleDescription(/^900,000,000 VNĐ \(900 tr\) Mỗi tháng/);
+});
+
+// T-536: the list that adds a coordinator is as wide as its longest choice; the fieldset around it
+// must not follow it past the dialog.
+test('an IS of 160 letters leaves "Thêm người phối hợp" and its button inside Lịch hẹn mới', async ({
+  page,
+}) => {
+  const long = `S${'x'.repeat(159)}`;
+  await addSupport(page, long, 'IS');
+  await goTo(page, 'Lịch hẹn');
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const dialog = page.getByRole('dialog');
+  const pick = dialog.getByRole('combobox', { name: 'Thêm người phối hợp' });
+  await expect(pick.getByRole('option', { name: `IS ${long}` })).toHaveCount(1);
+  // The fields of the dialog end where the hour field does, the second of a row of two.
+  const edge = (await right(dialog.getByRole('textbox', { name: /^Giờ/ }))) + 0.5;
+  for (const part of [
+    pick,
+    dialog.getByRole('button', { name: 'Thêm', exact: true }),
+    dialog.getByText(/^Người phối hợp là/),
+  ]) {
+    expect(await right(part)).toBeLessThanOrEqual(edge);
+  }
+});
