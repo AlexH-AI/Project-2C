@@ -52,7 +52,7 @@ Ba số cạnh nhau:
 |---|---|
 | **Đã đạt** | Doanh số (FYP phát hành − FYP hủy) từ ngày 1 của tháng tới hôm nay. Số này có thể âm, khi đó hiện màu đỏ |
 | **+ Dự kiến tới cuối tháng** | Số dự kiến của **Tháng này**, kèm số lịch có case size |
-| **KPI tháng** | Mục tiêu doanh số của tháng, kèm phần trăm KPI mà Đã đạt đã tới |
+| **KPI tháng** | Mục tiêu doanh số của tháng, kèm phần trăm KPI mà Đã đạt đã tới (Đã đạt âm thì ghi 0%) |
 
 Đầu thẻ ghi **về đích** = Đã đạt + Dự kiến tới cuối tháng, rồi **% KPI** (về đích ÷ KPI) và **còn thiếu** bao nhiêu. Về đích từ KPI trở lên thì ghi "vượt …", màu xanh lá.
 

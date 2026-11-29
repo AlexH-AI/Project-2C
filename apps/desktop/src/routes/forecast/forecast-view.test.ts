@@ -13,6 +13,7 @@ import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics
 import {
   forecastMode,
   forecastView,
+  kpiShare,
   openForecastAt,
   runwayBar,
   weekLabel,
@@ -91,6 +92,14 @@ describe('forecastView, the month against its KPI (golden D mục 2.2)', () => {
     // Đã đạt 1,300 of 3,000; Team A 950 of 1,800.
     expect(kpi('F29')).toEqual({ kind: 'set', amount: 3_000 * MILLION, teams: 2, done: '43.3' });
     expect(kpi('F30')).toEqual({ kind: 'set', amount: 1_800 * MILLION, teams: null, done: '52.8' });
+    // F40: đã đạt below 0 is 0% of the KPI, never a share below 0 (mockup `pct`, `#kpi`).
+    expect(kpi('F40')).toMatchObject({ amount: 1_200 * MILLION, done: '0' });
+    expect([kpiShare(-6.666), kpiShare(0), kpiShare(33.33), kpiShare(210)]).toEqual([
+      '0',
+      '0',
+      '33.3',
+      '210',
+    ]);
     // F34: the screen names the team whose KPI is not there, and adds no part.
     expect(kpi('F34')).toEqual({ kind: 'incomplete', missing: ['Team B'] });
     expect(kpi('F32')).toEqual({ kind: 'rm' });

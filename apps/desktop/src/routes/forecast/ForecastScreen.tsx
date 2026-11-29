@@ -3,7 +3,6 @@ import {
   FORECAST_STAGES,
   formatDate,
   formatDayMonth,
-  formatPercentage,
   formatPeriodValue,
   periodOf,
   weekdayOf,
@@ -26,6 +25,7 @@ import { Boundary } from '../team/Boundary';
 import {
   forecastMode,
   forecastView,
+  kpiShare,
   openForecastAt,
   runwayBar,
   weekLabel,
@@ -48,7 +48,7 @@ const FILL: Record<RunwayPart['key'], string> = {
 };
 
 /** A number that runs to its new value ("Đếm"), its unit set smaller beside it. */
-function Amount({ value, unit }: { value: Money; unit: string }) {
+function Amount({ value, unitLook }: { value: Money; unitLook: string }) {
   return (
     <Count
       value={value}
@@ -58,7 +58,7 @@ function Amount({ value, unit }: { value: Money; unit: string }) {
         return (
           <>
             {text.value}
-            <small className={unit}>{text.unitSpaced ? ` ${text.unit}` : text.unit}</small>
+            <small className={unitLook}>{text.unitSpaced ? ` ${text.unit}` : text.unit}</small>
           </>
         );
       }}
@@ -102,7 +102,7 @@ function Lead({ view, today }: { view: ForecastView; today: CalendarDate }) {
         </span>
       </h2>
       <p className="lead-number m-0 mt-1 text-accent tabular-nums">
-        <Amount value={lead.expected} unit="text-fg-2" />
+        <Amount value={lead.expected} unitLook="text-fg-2" />
       </p>
       <p className="m-0 mt-2 text-md text-fg-2 tabular-nums">
         {joinParts([
@@ -158,7 +158,7 @@ function Kpi({ view, scope, month }: { view: ForecastView; scope: string; month:
     return (
       <>
         <b className={NUMBER}>
-          <Amount value={kpi.amount} unit={UNIT} />
+          <Amount value={kpi.amount} unitLook={UNIT} />
         </b>
         <span className={SUB}>
           {joinParts([
@@ -247,7 +247,7 @@ function Runway({
           {percent !== null && gap && (
             <>
               {` ${t('sep.dot')} `}
-              <b className={over}>{t('forecast.ofKpi', { value: formatPercentage(percent) })}</b>
+              <b className={over}>{t('forecast.ofKpi', { value: kpiShare(percent) })}</b>
               {` ${t('sep.dot')} `}
               <b className={over}>{t(`forecast.gap.${gap.kind}`, { amount: money(gap.amount) })}</b>
             </>
@@ -257,7 +257,7 @@ function Runway({
       <div className="grid grid-cols-3">
         <Figure label={t('forecast.achieved')}>
           <b className={`${NUMBER} ${achieved < 0 ? 'text-danger' : ''}`}>
-            <Amount value={achieved} unit={UNIT} />
+            <Amount value={achieved} unitLook={UNIT} />
           </b>
           <span className={SUB}>
             {t('forecast.achieved.sub', { range: span(month.start, today) })}
@@ -265,7 +265,7 @@ function Runway({
         </Figure>
         <Figure label={t('forecast.ahead')}>
           <b className={NUMBER}>
-            <Amount value={ahead} unit={UNIT} />
+            <Amount value={ahead} unitLook={UNIT} />
           </b>
           <span className={SUB}>
             {joinParts([
@@ -366,16 +366,14 @@ function ForecastBody() {
   const day = (date: CalendarDate, text: string) =>
     t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: text });
   const { start, end } = view.range;
+  const scope = scopeName(picked, data.teams, data.people);
 
   return (
     <>
       <ScreenBar
         sub={
           <span aria-live="polite">
-            {joinParts([
-              t('forecast.today', { date: day(today, formatDate(today)) }),
-              scopeName(picked, data.teams, data.people),
-            ])}
+            {joinParts([t('forecast.today', { date: day(today, formatDate(today)) }), scope])}
           </span>
         }
       />
@@ -402,7 +400,7 @@ function ForecastBody() {
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
       <div className="grid grid-cols-12 gap-4 *:col-span-12 xl:*:first:col-span-4 xl:*:last:col-span-8">
         <Lead view={view} today={today} />
-        <Runway view={view} today={today} scope={scopeName(picked, data.teams, data.people)} />
+        <Runway view={view} today={today} scope={scope} />
       </div>
       {view.empty && (
         <section className={CARD_SKIN}>

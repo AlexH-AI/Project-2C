@@ -148,7 +148,9 @@ export function forecastView(
     compareDates(weekRange.start, weekEnd) > 0
       ? { expected: 0, byStage: { N1: 0, N2: 0, N3: 0 } }
       : totals(customPeriod(weekRange.start, weekEnd));
-  const records = { ...data, targets: data.teamTargets };
+  // Each table by its name: spreading the tables of the app would read every one of them.
+  const { appointments, customers, people, policies, teams, teamTargets: targets } = data;
+  const records = { appointments, customers, people, policies, teams, targets };
   const progress = monthProgress(records, today)(scope);
   return {
     mode,
@@ -175,7 +177,7 @@ function kpiState(
 ): KpiState {
   if (scope.kind === 'rm') return { kind: 'rm' };
   if (target !== null) {
-    const done = formatPercentage(closeRatePercent({ numerator: achieved, denominator: target }));
+    const done = kpiShare(closeRatePercent({ numerator: achieved, denominator: target }));
     return {
       kind: 'set',
       amount: target,
@@ -192,6 +194,12 @@ function kpiState(
     ? { kind: 'unset' }
     : { kind: 'incomplete', missing: missing.map((team) => team.name) };
 }
+
+/**
+ * A share of a KPI as the screen writes it: never below 0%, though đã đạt and về đích may be
+ * (mockup `pct`, the scene "Đã đạt âm" of `#kpi`).
+ */
+export const kpiShare = (percent: number): string => formatPercentage(Math.max(0, percent));
 
 /** An amount in a sum: one below 0 in brackets, so two minus signs never meet. */
 const inSum = (amount: Money): string =>
