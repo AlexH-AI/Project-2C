@@ -713,6 +713,12 @@
   letter-spacing: -0.035em;
   & small {
     font-size: 24px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  /* Under 1 280 px, where the card takes the whole row (ui2.css @container 1240) */
+  @media (width < 80rem) {
+    font-size: 54px;
   }
 }
 
@@ -766,7 +772,8 @@
 @layer components {
   /* "Hiện" (`useRise` of the shell): the parts of a screen just opened rise 8 px and fade in, in
      their order, 28 ms apart, in at most 8 steps (`--rise-step`); the line under its name 40 ms
-     after the name. A bar in a part (`data-bar`) grows from its left 100 ms after its part. */
+     after the name. A bar in a part (`data-bar`) grows from its left 100 ms after its part, the
+     bars of one part in their order, 40 ms apart: `data-bar` holds the place of each, from 0. */
   [data-rise] {
     animation: rise var(--t-3) var(--spring-snappy) backwards;
     animation-delay: calc(var(--rise-step, 0) * 28ms);
@@ -777,7 +784,19 @@
   [data-rise] [data-bar] {
     transform-origin: left;
     animation: grow var(--t-4) var(--spring-smooth) backwards;
-    animation-delay: calc(var(--rise-step, 0) * 28ms + 100ms);
+    animation-delay: calc(var(--rise-step, 0) * 28ms + 100ms + var(--bar-step, 0) * 40ms);
+  }
+  [data-bar='1'] {
+    --bar-step: 1;
+  }
+  [data-bar='2'] {
+    --bar-step: 2;
+  }
+  [data-bar='3'] {
+    --bar-step: 3;
+  }
+  [data-bar='4'] {
+    --bar-step: 4;
   }
   /* "Trượt" of what is chosen (`glide`): from where the one before was to its own place. */
   [data-glide] {
