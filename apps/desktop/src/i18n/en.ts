@@ -350,7 +350,7 @@ export const en: EnglishMessages = {
   'appointmentForm.caseSizeFilled':
     "{read} · filled in with the customer's latest number (entered {date}); you can change it",
   'appointmentForm.caseSizeHelp':
-    'This number goes into the Forecast on the day of the appointment. Left empty, the appointment is listed under "Appointments without a case size".',
+    'This number goes into the Forecast on the day of the appointment. Left empty, the appointment is listed under "Appointments missing case size".',
   'reschedule.caseSize': 'Expected case size (of the new appointment)',
   'reschedule.caseSizeKept':
     '{read} · opened with the number of the appointment being rescheduled; left as it is, the new appointment keeps the number and the day it was entered ({date})',
@@ -507,7 +507,7 @@ export const en: EnglishMessages = {
   'forecast.days.total': 'Whole week',
   'forecast.day.past': 'past',
   'forecast.day.after': 'month {month}',
-  'forecast.day.noNumber': 'no number yet',
+  'forecast.day.noNumber': 'no number',
   'forecast.day.none': '—',
   'forecast.day.open': {
     one: 'See the {count} appointment of {date}',
@@ -522,6 +522,44 @@ export const en: EnglishMessages = {
   'forecast.list.other': 'counted at {date}: {amount}',
   'forecast.list.note':
     'Click a row to open the customer profile. Only the Scheduled appointments of customers now in N3 / N2 / N1.',
+  'forecast.missing.open': 'fill in now',
+  'forecast.missing.title': 'Appointments missing case size',
+  'forecast.missing.now': 'counted as soon as filled in',
+  'forecast.missing.field': 'Expected case size of the appointment of {date}',
+  'forecast.missing.save': 'Save',
+  'forecast.missing.note':
+    'The expected case size of the appointment, above 0. Once saved, the number is in the Forecast.',
+  'forecast.table.title': 'Team → RM',
+  'forecast.table.titleTeam': 'RMs of team {team}',
+  'forecast.table.meta': 'week {from} · month {to}',
+  'forecast.table.hint': 'click a team to see its RMs · click a KPI to change it',
+  'forecast.table.hintTeam': {
+    one: '{count} RM · an RM has no KPI of their own',
+    other: '{count} RMs · an RM has no KPI of their own',
+  },
+  'forecast.table.name': 'Team / RM',
+  'forecast.table.kpi': 'Monthly target (KPI) · progress',
+  'forecast.table.total': 'Total',
+  'forecast.table.missing': {
+    one: '{count} appointment missing case size to the end of the month',
+    other: '{count} appointments missing case size to the end of the month',
+  },
+  'forecast.table.setKpi': 'Set KPI',
+  'forecast.kpi.set': 'Set the KPI of month {month}',
+  'forecast.table.ofKpi': '{value}%',
+  'forecast.schedule.caseSize': 'Expected case size',
+  'forecast.table.editKpi': 'Change the monthly target (KPI) of team {team}',
+  'forecast.schedule.title': 'Appointments of the RM to the end of the month',
+  'forecast.schedule.meta': {
+    one: '{count} appointment of customers in N3 / N2 / N1',
+    other: '{count} appointments of customers in N3 / N2 / N1',
+  },
+  'forecast.schedule.hint': 'click a customer name to open the profile',
+  'forecast.schedule.inForecast': 'In the Forecast',
+  'forecast.schedule.none': 'missing',
+  'forecast.schedule.carrying': 'counted on this day',
+  'forecast.schedule.other': 'not added: the customer is counted at the appointment of {date}',
+  'forecast.schedule.missing': 'not counted yet: missing case size',
   'forecast.error.title': 'The data of the Forecast could not be read',
   'forecast.error.help':
     'The saved data is not affected. Click Try again; if the error comes back, send the technical detail below to whoever supports you.',

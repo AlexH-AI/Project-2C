@@ -3,6 +3,7 @@ import {
   addMoney,
   byName,
   calendarDate,
+  canAppointment,
   closeRatePercent,
   compareDates,
   customPeriod,
@@ -10,6 +11,7 @@ import {
   forecast,
   forecastMonth,
   forecastWeek,
+  formatDayMonth,
   formatIsoDate,
   formatPercentage,
   MAX_YEAR,
@@ -32,6 +34,7 @@ import {
   type TeamTarget,
 } from '@p2c/domain';
 import { t } from '../../i18n';
+import { teamRms } from '../../shell/scope';
 import { formatAmountCompact } from '../money-view';
 
 /** The two sides of the switch of the screen: Forecast tuần, Forecast tháng. */
@@ -39,18 +42,40 @@ export type ForecastMode = 'week' | 'month';
 
 /** The side of the switch shown, for the length of the run; Tháng này before any is picked. */
 let shown: ForecastMode = 'month';
+/** The list of lịch thiếu case size is asked for, until the screen takes the ask. */
+let listAsked = false;
+const screens = new Set<() => void>();
 
 /**
  * Forecast opens at this side of its switch: what another screen asks for before going there (as
  * `openReportAt` of Báo cáo), and what the switch itself picks. Unlike Báo cáo it is kept, so the
- * way back from a customer's profile, or a later visit from the sidebar, shows the side left.
+ * way back from a customer's profile, or a later visit from the sidebar, shows the side left. With
+ * `missing`, the list of lịch thiếu case size opens too (the line of "Lưu ý", luật 3 of Điểm
+ * nhấn). A Forecast already shown is told (`onForecastAsk`), as `askCommand` tells a screen.
  */
-export function openForecastAt(mode: ForecastMode): void {
+export function openForecastAt(mode: ForecastMode, missing = false): void {
   shown = mode;
+  listAsked = missing;
+  for (const tell of screens) tell();
 }
 
 /** The side Forecast opens on. */
 export const forecastMode = (): ForecastMode => shown;
+
+/** Whether the list of lịch thiếu case size is to open; the one that asks this takes the ask. */
+export function takeMissingAsk(): boolean {
+  const asked = listAsked;
+  listAsked = false;
+  return asked;
+}
+
+/** The screen, while shown, hears each `openForecastAt`; what is returned ends it. */
+export function onForecastAsk(tell: () => void): () => void {
+  screens.add(tell);
+  return () => {
+    screens.delete(tell);
+  };
+}
 
 /** The week of the switch by its name: on a Sunday Forecast tuần is the week after (D-c). */
 export const weekLabel = (sunday: boolean): string =>
@@ -103,6 +128,34 @@ export interface ForecastWeekRow {
   readonly tag: 'week' | 'nextWeek' | 'after' | null;
 }
 
+/** A row of the bảng Team → RM (mockup forecast.html `tableCard`): a team, an RM, or Tổng. */
+export interface ForecastTableRow {
+  readonly id: string;
+  readonly name: string;
+  /** Forecast tuần, and by stage; Forecast tháng. */
+  readonly week: Money;
+  readonly byStage: Readonly<Record<ForecastStage, Money>>;
+  readonly month: Money;
+  /** Lịch thiếu case size to the end of the month: the orange count by the name. */
+  readonly missing: number;
+  /** Of `MonthProgress`: an RM has no KPI, so neither `target` nor `percent`. */
+  readonly achieved: Money;
+  readonly landing: Money;
+  readonly target: Money | null;
+  readonly percent: number | null;
+}
+
+export interface ForecastTeamRow extends ForecastTableRow {
+  /** The RM of the team, by name. */
+  readonly rms: readonly ForecastTableRow[];
+}
+
+/** Toàn bộ: every team by name; a team: that one alone. Tổng is the góc nhìn itself. */
+export interface ForecastTable {
+  readonly teams: readonly ForecastTeamRow[];
+  readonly total: ForecastTableRow;
+}
+
 /**
  * What stands at "KPI tháng" (mockup forecast.html `#kpi`): the KPI, of a team or the sum of
  * `teams` teams, and the percentage of it đã đạt is (`done`); an RM, who has none; none set; or,
@@ -115,8 +168,14 @@ export type KpiState =
       readonly teams: number | null;
       readonly done: string;
     }
-  | { readonly kind: 'rm' | 'unset' }
-  | { readonly kind: 'incomplete'; readonly missing: readonly string[] };
+  | { readonly kind: 'rm' }
+  | {
+      readonly kind: 'unset' | 'incomplete';
+      /** The teams the whole is short of, by name; none when no team has its own. */
+      readonly missing: readonly string[];
+      /** The team "Đặt KPI" opens: that of the góc nhìn, else the first one without its KPI. */
+      readonly setAt: string | null;
+    };
 
 /**
  * The line under the đường băng: the nhịp with its sum and the week held against it (`under`: by
@@ -159,6 +218,11 @@ export interface ForecastView {
   readonly kpi: KpiState;
   /** Null for an RM, who has no KPI of its own. */
   readonly pace: PaceState | null;
+  /** The lịch thiếu case size of the range shown, by day: what the button of the card lists. */
+  readonly missing: readonly DayEntry[];
+  /** Last on the screen: the bảng Team → RM; for an RM, its lịch to the end of the month. */
+  readonly table: ForecastTable | null;
+  readonly schedule: readonly DayEntry[];
 }
 
 /**
@@ -173,20 +237,19 @@ export function forecastView(
   today: CalendarDate,
 ): ForecastView {
   const figures = forecast(data, today);
-  const totals = (range: Period): ForecastTotals => {
-    const { expected, byStage, carrying, missing, other } = figures(range, scope);
-    return {
-      expected,
-      byStage,
-      carrying: carrying.length,
-      missing: missing.length,
-      other: other.length,
-    };
-  };
+  const totals = (range: Period, of = figures(range, scope)): ForecastTotals => ({
+    expected: of.expected,
+    byStage: of.byStage,
+    carrying: of.carrying.length,
+    missing: of.missing.length,
+    other: of.other.length,
+  });
   const monthRange = forecastMonth(today);
-  const month = totals(monthRange);
+  const monthOf = figures(monthRange, scope);
+  const month = totals(monthRange, monthOf);
   const weekRange = forecastWeek(today);
-  const week = totals(weekRange);
+  const weekOf = figures(weekRange, scope);
+  const week = totals(weekRange, weekOf);
   // The week may run past the month (30/04 – 05/05), or start after it (a Sunday, its last day).
   const weekEnd = compareDates(weekRange.end, monthRange.end) < 0 ? weekRange.end : monthRange.end;
   const inWeek =
@@ -196,11 +259,25 @@ export function forecastView(
   // Each table by its name: spreading the tables of the app would read every one of them.
   const { appointments, customers, people, policies, teams, teamTargets: targets } = data;
   const records = { appointments, customers, people, policies, teams, targets };
-  const progress = monthProgress(records, today)(scope);
+  const progressOf = monthProgress(records, today);
+  const progress = progressOf(scope);
+  const names = new Map(customers.map((customer) => [customer.id, customer.name]));
+  const named: Named = (entries) =>
+    entries
+      .map((entry) => ({ ...entry, name: names.get(entry.appointment.customerId) ?? '' }))
+      .sort(inOrder);
+  const rowOf = (id: string, name: string, of: Scope): ForecastTableRow => {
+    const { expected: week, byStage } = figures(weekRange, of);
+    const ahead = figures(monthRange, of);
+    const { achieved, landing, target, percent } = progressOf(of);
+    const [month, missing] = [ahead.expected, ahead.missing.length];
+    return { id, name, week, byStage, month, missing, achieved, landing, target, percent };
+  };
   // The law of the Sunday is `forecastWeek`'s: its week starts after hôm nay on that day alone.
   const sunday = compareDates(weekRange.start, today) > 0;
   const range = mode === 'week' ? weekRange : monthRange;
   const lead = mode === 'week' ? week : month;
+  const shownOf = mode === 'week' ? weekOf : monthOf;
   return {
     mode,
     sunday,
@@ -208,15 +285,45 @@ export function forecastView(
     lead,
     monthEnd: monthRange.end,
     empty: [month, lead].every((one) => one.carrying + one.missing + one.other === 0),
-    weeks: weekRows(figures(range, scope), customers, weekRange.start, range.end, today, sunday),
+    weeks: weekRows(shownOf, named, weekRange.start, range.end, today, sunday),
     monthCarrying: month.carrying,
     inWeek: inWeek.byStage,
     rest: addMoney(month.expected, -inWeek.expected),
     progress,
     kpi: kpiState(records, scope, progress, today),
     pace: paceState(progress, scope, week.expected),
+    // Filled in place where the command takes it: the one rule of the status (`canAppointment`).
+    missing: named(shownOf.missing).filter((entry) =>
+      canAppointment(entry.appointment.status, 'caseSize'),
+    ),
+    table:
+      scope.kind === 'rm'
+        ? null
+        : {
+            teams: teams
+              .filter((team) => scope.kind === 'all' || team.id === scope.teamId)
+              .sort((a, b) => byName(a.name, b.name))
+              .map((team) => ({
+                ...rowOf(team.id, team.name, { kind: 'team', teamId: team.id }),
+                rms: teamRms(people, team.id).map((rm) =>
+                  rowOf(rm.id, rm.name, { kind: 'rm', rmId: rm.id }),
+                ),
+              })),
+            total: rowOf('total', t('forecast.table.total'), scope),
+          },
+    schedule:
+      scope.kind === 'rm' ? named([...monthOf.carrying, ...monthOf.missing, ...monthOf.other]) : [],
   };
 }
+
+/** The lịch given with the name of their customer, in the order of `inOrder`. */
+type Named = (entries: readonly ForecastEntry<ForecastAppointment>[]) => DayEntry[];
+
+/** A lịch before another: the earlier day, then hour (one with none first), then by name. */
+const inOrder = (a: DayEntry, b: DayEntry): number =>
+  compareDates(a.appointment.date, b.appointment.date) ||
+  (a.appointment.time ?? '').localeCompare(b.appointment.time ?? '') ||
+  byName(a.name, b.name);
 
 const LAST_DAY = calendarDate(MAX_YEAR, 12, 31);
 
@@ -226,27 +333,21 @@ const LAST_DAY = calendarDate(MAX_YEAR, 12, 31);
  * before hôm nay; one after the last day the app has is left out.
  */
 function weekRows(
-  { carrying, missing, other }: ForecastFigures<ForecastAppointment>,
-  customers: ForecastViewData['customers'],
+  { carrying, missing, other, days: counted }: ForecastFigures<ForecastAppointment>,
+  named: Named,
   first: CalendarDate,
   end: CalendarDate,
   today: CalendarDate,
   sunday: boolean,
 ): ForecastWeekRow[] {
-  const names = new Map(customers.map((customer) => [customer.id, customer.name]));
   const byDay = new Map<string, DayEntry[]>();
-  for (const entry of [...carrying, ...missing, ...other]) {
+  for (const entry of named([...carrying, ...missing, ...other])) {
     const key = formatIsoDate(entry.appointment.date);
-    const name = names.get(entry.appointment.customerId) ?? '';
-    byDay.set(key, [...(byDay.get(key) ?? []), { ...entry, name }]);
+    byDay.set(key, [...(byDay.get(key) ?? []), entry]);
   }
-  const sumOf = (entries: readonly DayEntry[]): Money =>
-    entries.reduce(
-      (sum, { role, appointment }) =>
-        role === 'carrying' ? addMoney(sum, appointment.expectedCaseSize ?? 0) : sum,
-      0,
-    );
-  const top = Math.max(1, ...[...byDay.values()].map(sumOf));
+  // Dự kiến of a day is the domain's (`ForecastFigures.days`): not summed again from its lịch.
+  const sums = new Map(counted.map((day) => [formatIsoDate(day.date), day.expected]));
+  const top = Math.max(1, ...sums.values());
   const monday = addDays(first, 1 - weekdayOf(first));
   const rows: ForecastWeekRow[] = [];
   for (let week = 0; week * 7 <= daysBetween(monday, end); week++) {
@@ -255,12 +356,8 @@ function weekRows(
       const date = addDays(monday, day);
       const off =
         compareDates(date, today) < 0 ? 'past' : compareDates(date, end) > 0 ? 'after' : null;
-      const entries = [...(byDay.get(formatIsoDate(date)) ?? [])].sort(
-        (a, b) =>
-          (a.appointment.time ?? '').localeCompare(b.appointment.time ?? '') ||
-          byName(a.name, b.name),
-      );
-      const expected = sumOf(entries);
+      const entries = byDay.get(formatIsoDate(date)) ?? [];
+      const expected = sums.get(formatIsoDate(date)) ?? 0;
       days.push({
         date,
         off,
@@ -280,6 +377,39 @@ function weekRows(
   }
   return rows;
 }
+
+/** The day the number of a customer lies on, short: "T7 14/11". */
+export const shortDay = (date: CalendarDate): string =>
+  t('forecast.day', { weekday: t(`weekday.${weekdayOf(date)}`), date: formatDayMonth(date) });
+
+/** What a day sums to, or why it has no sum (mockup `stripCard`, `gridCard`). */
+export function daySumText(day: ForecastDayView): string {
+  if (day.off === 'past') return t('forecast.day.past');
+  if (day.off === 'after') return t('forecast.day.after', { month: day.date.month });
+  if (day.entries.length === 0) return t('forecast.day.none');
+  return day.expected > 0 ? formatAmountCompact(day.expected) : t('forecast.day.noNumber');
+}
+
+/** Under the name on a card: its number, that it has none, or the lịch its customer counts by. */
+export function cardDetail({ appointment, role, carrier }: DayEntry): string {
+  if (role === 'missing') return t('forecast.card.missing');
+  return role === 'other' && carrier
+    ? t('forecast.card.other', { date: shortDay(carrier.date) })
+    : formatAmountCompact(appointment.expectedCaseSize ?? 0);
+}
+
+/** Under the number of a lịch khác, in the list of a day: where its customer is counted. */
+export const otherNote = ({ role, carrier }: DayEntry): string | null =>
+  role === 'other' && carrier
+    ? t('forecast.list.other', {
+        date: shortDay(carrier.date),
+        amount: formatAmountCompact(carrier.expectedCaseSize ?? 0),
+      })
+    : null;
+
+/** "Trong Forecast" of a lịch of an RM (mockup `rmTable`): counted here, elsewhere, or not yet. */
+export const inForecastNote = ({ role, carrier }: DayEntry): string =>
+  t(`forecast.schedule.${role}`, { date: carrier ? shortDay(carrier.date) : '' });
 
 function kpiState(
   data: Pick<ForecastViewData, 'teams'> & { readonly targets: readonly TeamTarget[] },
@@ -302,9 +432,10 @@ function kpiState(
   );
   // A team has its own alone; with none at all the month has none set (F41); else the screen
   // names the teams the whole is short of (F34).
+  const setAt = scope.kind === 'team' ? scope.teamId : (missing[0]?.id ?? null);
   return scope.kind === 'team' || missing.length === data.teams.length
-    ? { kind: 'unset' }
-    : { kind: 'incomplete', missing: missing.map((team) => team.name) };
+    ? { kind: 'unset', missing: [], setAt }
+    : { kind: 'incomplete', missing: missing.map((team) => team.name), setAt };
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   lowestContrast,
   markOs,
   pickScope,
+  pressButton,
   recordMoves,
   screenSub,
   seededNames,
@@ -289,6 +290,17 @@ test('Tuần này shows the dải tuần, a card a lịch; a card opens the prof
   await dayButton(page, STRIP, 'Thứ Ba 15/09').click();
   await expect(page.getByRole('dialog', { name: 'Thứ Ba 15/09/2026' })).toBeFocused();
   await page.keyboard.press('Escape');
+  // A long list stands clear of the toolbar (68 px) and of the foot of the window, its rows
+  // scrolling in it; scrolling the screen closes it, the focus back on its day.
+  const busy = dayButton(page, STRIP, 'Thứ Bảy 19/09');
+  await busy.click();
+  const long = page.getByRole('dialog', { name: 'Thứ Bảy 19/09/2026' });
+  const box = (await long.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(68);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.mouse.wheel(0, 120);
+  await expect(long).toHaveCount(0);
+  await expect(busy).toBeFocused();
 
   await cards.first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hồ sơ khách hàng');
@@ -297,7 +309,7 @@ test('Tuần này shows the dải tuần, a card a lịch; a card opens the prof
   await expect(strip).toBeVisible();
 });
 
-test('with the names masked, neither the cards nor the list of a day show a full name', async ({
+test('with the names masked, neither the cards nor a list of the screen show a full name', async ({
   page,
 }) => {
   const names = await seededNames(page);
@@ -318,6 +330,23 @@ test('with the names masked, neither the cards nor the list of a day show a full
   const initials = /(\p{Lu}\. )+\p{Lu}\./u;
   await expect(lead(page, STRIP).getByRole('link').first()).toHaveText(initials);
   await expect(list.getByRole('link').first()).toHaveText(initials);
+
+  // The lịch thiếu case size: the name read out for a field is masked too (review of PR 1628).
+  await page.keyboard.press('Escape');
+  await lead(page, WEEK)
+    .getByRole('button', { name: /lịch thiếu case size · điền ngay$/ })
+    .click();
+  const missing = page.getByRole('dialog', { name: 'Lịch thiếu case size' });
+  await expect(missing.getByRole('listitem').first()).toBeVisible();
+  expect(await fullNamesShown(page, names)).toEqual([]);
+  await expect(missing.getByRole('textbox').first()).toHaveAccessibleName(initials);
+
+  // The list of the lịch of an RM.
+  await page.keyboard.press('Escape');
+  await pickScope(page, { team: 'Sao Mai', rm: 'Trần Văn Tuấn' });
+  const schedule = page.getByRole('table', { name: 'Lịch của RM tới cuối tháng' });
+  await expect(schedule.getByRole('link').first()).toHaveText(initials);
+  expect(await fullNamesShown(page, names)).toEqual([]);
 });
 
 test('the words of a struck cell stand at 4.5:1 on its stripes too', async ({ page }) => {
@@ -347,6 +376,138 @@ test('the words of a struck cell stand at 4.5:1 on its stripes too', async ({ pa
     document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
   });
   expect(await lowest(), 'mac glass').toBeGreaterThanOrEqual(4.5);
+});
+
+// D5b (mockup `missHtml`, `#states`): the lịch thiếu case size, filled in place.
+test('the lịch thiếu case size are listed from the card of dự kiến: one filled in is counted at once, 0 is refused', async ({
+  page,
+}) => {
+  await openForecast(page);
+  await side(page, 'Tuần này').click();
+  const card = lead(page, WEEK);
+  const open = card.getByRole('button', { name: /lịch thiếu case size · điền ngay$/ });
+  const missing = Number.parseInt(await open.innerText(), 10);
+  expect(missing).toBeGreaterThan(1);
+  // Dự kiến of the week is short of 10 tỷ, so the 50 tỷ filled in below shows in it.
+  const number = card.getByText(/^[\d.,]+ (tr|tỷ)$/).first();
+  await expect(number).toHaveText(/ tr$|^\d(\.\d+)? tỷ$/);
+
+  await open.click();
+  const list = page.getByRole('dialog', { name: 'Lịch thiếu case size' });
+  await expect(list).toBeFocused();
+  await expect(list.getByRole('heading')).toContainText(
+    `${missing} lịch · 15/09 – 19/09 · điền xong là cộng ngay`,
+  );
+  const rows = list.getByRole('listitem');
+  await expect(rows).toHaveCount(missing);
+  const field = rows.first().getByRole('textbox');
+  await expect(field).toHaveAccessibleName(/^Case size dự kiến của lịch /);
+  const who = await rows.first().innerText();
+
+  // 0 is no case size (F19): refused in its field, the row stays and nothing is counted.
+  await field.fill('0');
+  await rows.first().getByRole('button', { name: 'Lưu' }).click();
+  await expect(rows.first()).toContainText('Case size phải lớn hơn 0 (hoặc để trống).');
+  await expect(rows).toHaveCount(missing);
+
+  // A number (F17): the row goes, the focus stays in the list, dự kiến has the number at once.
+  await field.fill('50000000000');
+  await expect(rows.first()).toContainText('50,000,000,000 VNĐ');
+  await field.press('Enter');
+  await expect(rows).toHaveCount(missing - 1);
+  await expect(rows.first()).not.toHaveText(who);
+  await expect(list).toBeFocused();
+  await expect(number).toHaveText(/^5\d(\.\d+)? tỷ$/);
+  await expect(open).toHaveText(`${missing - 1} lịch thiếu case size · điền ngay`);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  // The last one filled in: the list goes, and the line that says so takes the focus.
+  await pickScope(page, { team: 'Sao Mai', rm: 'Trần Văn Tuấn' });
+  await side(page, 'Tháng này').click();
+  const last = lead(page, MONTH).getByRole('button', {
+    name: '1 lịch thiếu case size · điền ngay',
+  });
+  await last.click();
+  await list.getByRole('textbox').fill('45 tr');
+  await list.getByRole('button', { name: 'Lưu' }).click();
+  await expect(list).toHaveCount(0);
+  await expect(lead(page, MONTH).getByText('Mọi lịch trong khoảng đã có case size')).toBeFocused();
+});
+
+// D5b (mockup `tableCard`, `rmTable`, `#views`): last on the screen, by the góc nhìn.
+test('the bảng Team → RM opens a team into its RM and a KPI into Sửa team; for an RM it is the list of its lịch', async ({
+  page,
+}) => {
+  await openForecast(page);
+  const table = page.getByRole('table', { name: 'Team → RM' });
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Team / RM',
+    'Tuần này',
+    'N1',
+    'N2',
+    'N3',
+    'Tháng này',
+    'Đã đạt',
+    'KPI tháng · về đích',
+  ]);
+  // The three teams of the seed and Tổng, under the headers.
+  await expect(table.getByRole('row')).toHaveCount(5);
+  await expect(table.getByRole('row').last()).toContainText(/^Tổng/);
+  const team = table.getByRole('button', { name: /^Sao Mai/ });
+  await expect(team).toHaveAttribute('aria-expanded', 'false');
+  await team.click();
+  await expect(team).toHaveAttribute('aria-expanded', 'true');
+  // Its RM under it, none with a KPI.
+  const tuan = table.getByRole('row', { name: /^Trần Văn Tuấn/ });
+  await expect(tuan.getByRole('cell').last()).toHaveText('—');
+
+  // The KPI of the team opens Sửa team at its KPI tháng; the row does not fold for it.
+  const kpi = table.getByTitle('Sửa KPI tháng của team Sao Mai');
+  await expect(kpi).toHaveText(/^[\d.,]+ (tr|tỷ) [\d.,]+%$/);
+  // Enter on WebKit: a click there leaves the focus off the button, so none goes back to it.
+  await pressButton(kpi);
+  const dialog = page.getByRole('dialog', { name: 'Sửa team' });
+  await expect(dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ })).not.toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(kpi).toBeFocused();
+  await expect(tuan).toBeVisible();
+
+  // A team: its RM alone, Tổng with the KPI of the team.
+  await pickScope(page, { team: 'Sao Mai' });
+  const own = page.getByRole('table', { name: 'RM của team Sao Mai' });
+  await expect(own.getByRole('columnheader').first()).toHaveText('RM');
+  await expect(
+    own.getByRole('row').last().getByTitle('Sửa KPI tháng của team Sao Mai'),
+  ).toBeVisible();
+
+  // An RM: the table turns into the list of its lịch to the end of the month.
+  await pickScope(page, { team: 'Sao Mai', rm: 'Trần Văn Tuấn' });
+  await expect(own).toHaveCount(0);
+  const schedule = page.getByRole('table', { name: 'Lịch của RM tới cuối tháng' });
+  await expect(schedule.getByRole('columnheader')).toHaveText([
+    'Ngày',
+    'Giờ',
+    'Khách hàng',
+    'Nhóm',
+    'Case size dự kiến',
+    'Trong Forecast',
+  ]);
+  const counted = /(\d+) lịch của KH N3 \/ N2 \/ N1/.exec(
+    await lead(page, 'Lịch của RM tới cuối tháng').innerText(),
+  )!;
+  expect(Number(counted[1])).toBeGreaterThanOrEqual(await carrying(page, MONTH));
+  await expect(schedule.getByRole('row')).toHaveCount(Number(counted[1]) + 1);
+  await expect(schedule.getByRole('row').nth(1)).toContainText(
+    /tính ở ngày này|không cộng: KH tính theo số ở lịch|chưa tính: thiếu case size/,
+  );
+  // A name opens the profile, which goes back to Forecast.
+  await schedule.getByRole('link').first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hồ sơ khách hàng');
+  await page.getByRole('link', { name: '← Forecast' }).click();
+  await expect(schedule).toBeVisible();
 });
 
 test('with no lịch to the end of the month, the screen says so and offers to book one', async ({

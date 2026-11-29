@@ -11,16 +11,16 @@ import { APPOINTMENT_STATUSES, type AppointmentStatus } from './model';
 // What the app offers on an appointment of each status today (Issue #1177, mockups 6c, 6e, 6f,
 // 6g): written out by hand, so that a status or an action added without its row fails here.
 const OFFERED: Record<AppointmentStatus, Record<(typeof APPOINTMENT_ACTIONS)[number], boolean>> = {
-  SCHEDULED: { record: true, reschedule: true, edit: false, delete: true },
-  MET: { record: false, reschedule: false, edit: true, delete: true },
-  RESCHEDULED: { record: false, reschedule: false, edit: false, delete: false },
-  CANCELLED: { record: false, reschedule: false, edit: true, delete: true },
-  NO_SHOW: { record: false, reschedule: false, edit: true, delete: true },
+  SCHEDULED: { record: true, reschedule: true, edit: false, delete: true, caseSize: true },
+  MET: { record: false, reschedule: false, edit: true, delete: true, caseSize: false },
+  RESCHEDULED: { record: false, reschedule: false, edit: false, delete: false, caseSize: false },
+  CANCELLED: { record: false, reschedule: false, edit: true, delete: true, caseSize: false },
+  NO_SHOW: { record: false, reschedule: false, edit: true, delete: true, caseSize: false },
 };
 
 describe('appointment actions by status', () => {
-  it('lists the four actions of the app, in their order', () => {
-    expect(APPOINTMENT_ACTIONS).toEqual(['record', 'reschedule', 'edit', 'delete']);
+  it('lists the five actions of the app, in their order', () => {
+    expect(APPOINTMENT_ACTIONS).toEqual(['record', 'reschedule', 'edit', 'delete', 'caseSize']);
   });
 
   it('allows each action of each status as the app offers it', () => {
@@ -37,10 +37,17 @@ describe('appointment actions by status', () => {
   });
 
   it('lists the actions of a status in the order of the actions', () => {
-    expect(appointmentActions('SCHEDULED')).toEqual(['record', 'reschedule', 'delete']);
+    expect(appointmentActions('SCHEDULED')).toEqual(['record', 'reschedule', 'delete', 'caseSize']);
     expect(appointmentActions('MET')).toEqual(['edit', 'delete']);
     expect(appointmentActions('CANCELLED')).toEqual(['edit', 'delete']);
     expect(appointmentActions('NO_SHOW')).toEqual(['edit', 'delete']);
+  });
+
+  // The Forecast fills the case size dự kiến of a booked appointment alone (D5b).
+  it('lets the case size dự kiến be set in place only while the appointment is booked', () => {
+    expect(APPOINTMENT_STATUSES.filter((status) => canAppointment(status, 'caseSize'))).toEqual([
+      'SCHEDULED',
+    ]);
   });
 
   it('closes a rescheduled appointment: a new one took its place (D3)', () => {

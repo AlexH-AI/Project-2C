@@ -30,17 +30,28 @@ Thẻ **Dự kiến** ghi:
 - **Số dự kiến** (số lớn): tổng **case size dự kiến** của các lịch trong khoảng. Số này cộng thẳng, không nhân hệ số.
 - Khoảng ngày và số **lịch có case size** đã cộng vào số trên.
 - Thanh ba màu và ba số **N1 / N2 / N3**: phần dự kiến chia theo nhóm hiện tại của KH.
-- Dòng cuối: số **lịch thiếu case size**, hoặc "Mọi lịch trong khoảng đã có case size".
+- Dòng cuối: nút **n lịch thiếu case size · điền ngay**, hoặc "Mọi lịch trong khoảng đã có case size".
 
 Một lịch được tính khi đủ các điều sau:
 
 1. Lịch ở trạng thái **Dự kiến** (đã đặt, chưa ghi kết quả), ngày từ hôm nay trở đi và không phải Chủ Nhật.
 2. KH của lịch đang ở nhóm **N3**, **N2** hoặc **N1**.
-3. Lịch có **Case size dự kiến**. Ô này nằm trong hộp đặt lịch và hộp dời lịch (xem [3. Lịch hẹn](03-lich-hen.md)).
+3. Lịch có **Case size dự kiến**. Ô này nằm trong hộp đặt lịch và hộp dời lịch (xem [3. Lịch hẹn](03-lich-hen.md)); lịch đã đặt mà chưa có số thì điền ngay ở màn này (mục "Điền case size còn thiếu" dưới đây).
 
 **Mỗi KH chỉ tính một lần.** KH có nhiều lịch có case size từ hôm nay trở đi thì app lấy số của lịch được nhập (hay sửa) số gần đây nhất, và tính số đó ở ngày của chính lịch ấy. Các lịch có case size còn lại của KH không cộng thêm; lịch nào nằm trong khoảng thì đếm ở "lịch khác của KH đã tính".
 
-Lịch thiếu case size không cộng vào số dự kiến. Muốn số dự kiến đủ, mở lịch đó ở màn Lịch hẹn và điền **Case size dự kiến**.
+Lịch thiếu case size không cộng vào số dự kiến.
+
+### Điền case size còn thiếu
+
+Bấm nút **n lịch thiếu case size · điền ngay** ở cuối thẻ để mở danh sách các lịch đó trong khoảng đang xem (tuần này, hoặc tới cuối tháng). Mỗi dòng ghi KH, nhóm, ngày, giờ, RM và có một ô tiền.
+
+1. Gõ case size dự kiến vào ô của lịch, ví dụ `45 tr`. Dưới ô hiện số app đọc được.
+2. Bấm **Lưu** (hoặc nhấn Enter).
+
+Số được cộng ngay vào mọi chỗ của màn, và dòng đó rời danh sách. Case size phải lớn hơn 0: gõ `0` thì ô báo lỗi và không lưu. Nếu KH đã có lịch khác mang số, số vừa điền là số nhập gần đây nhất nên từ lúc này KH được tính theo lịch vừa điền.
+
+Nhấn Esc hoặc bấm ra ngoài để đóng danh sách. Số của một lịch đã có số đổi được trong hộp **Dời lịch** ở màn Lịch hẹn, khi dời lịch sang ngày mới.
 
 ## Đường băng tháng
 
@@ -120,7 +131,7 @@ Tuần cuối tháng có thể chạy sang tháng sau: các ngày đó vẫn thu
 
 ## Danh sách lịch của một ngày
 
-Bấm tên một ngày ở dải tuần, hoặc một ô có lịch ở lưới tháng, để mở danh sách lịch của ngày đó ngay dưới chỗ bấm (phía trên, khi phía dưới hết chỗ). Mỗi dòng ghi giờ, KH, nhóm, RM, team và case size.
+Bấm tên một ngày ở dải tuần, hoặc một ô có lịch ở lưới tháng, để mở danh sách lịch của ngày đó ngay dưới chỗ bấm (phía trên, khi phía dưới hết chỗ). Ngày nhiều lịch thì các dòng cuộn trong danh sách; cuộn màn thì danh sách đóng. Mỗi dòng ghi giờ, KH, nhóm, RM, team và case size.
 
 - Lịch thiếu case size có nhãn cam "thiếu case size".
 - Lịch không mang số ghi số của chính nó, và dưới đó "tính ở … : …" là ngày và số mà KH được tính.
@@ -130,6 +141,36 @@ Bấm một dòng để mở hồ sơ KH (bấm **← Forecast** ở hồ sơ đ
 Danh sách chỉ gồm lịch được tính trong Forecast: lịch **Dự kiến** từ hôm nay của KH đang ở N3, N2, N1. Lịch khác vẫn xem được ở màn Lịch hẹn.
 
 Khi bật nút che tên KH trên thanh công cụ, thẻ lịch và danh sách chỉ hiện chữ cái đầu của tên KH.
+
+## Bảng Team → RM
+
+Cuối màn là bảng cho biết ai mang bao nhiêu. Ở góc nhìn **Toàn bộ**, mỗi team một dòng; bấm một team để mở các RM của team, bấm lần nữa để thu lại. Dòng cuối là **Tổng**.
+
+| Cột | Nghĩa |
+|---|---|
+| **Tuần này**, **N1**, **N2**, **N3** | Số dự kiến của tuần này và phần của từng nhóm |
+| **Tháng này** | Số dự kiến từ hôm nay tới cuối tháng |
+| **Đã đạt** | Doanh số từ ngày 1 của tháng tới hôm nay; số âm màu đỏ |
+| **KPI tháng · về đích** | KPI của team và phần trăm về đích (Đã đạt + Tháng này, chia cho KPI); xanh lá khi về đích từ KPI trở lên |
+
+- Team bằng tổng các RM của team; Tổng bằng tổng các team.
+- RM không có KPI riêng: ô KPI của dòng RM là "—".
+- **Số màu cam cạnh tên** là số lịch thiếu case size của dòng đó tới cuối tháng.
+- Bấm ô KPI của một team để mở hộp **Sửa team** và đổi **KPI tháng** (xem [8. Team & nhân sự](08-team.md)). Team chưa có KPI thì ô ghi **Đặt KPI**; khi đó Tổng ghi "Chưa đủ KPI", và thẻ Đường băng cũng có nút **Đặt KPI**.
+
+Ở góc nhìn một team, bảng liệt kê các RM của team, dòng Tổng là số của team.
+
+## Góc nhìn một RM
+
+Chọn một RM ở viên góc nhìn thì bảng cuối màn thành **Lịch của RM tới cuối tháng**: mỗi lịch một dòng, theo ngày rồi theo giờ, với KH, nhóm, case size dự kiến và cột **Trong Forecast**:
+
+| Ghi | Nghĩa |
+|---|---|
+| "tính ở ngày này" | Lịch mang số của KH |
+| "không cộng: KH tính theo số ở lịch …" | KH có lịch khác mang số |
+| "chưa tính: thiếu case size" | Lịch chưa có case size dự kiến |
+
+Bấm tên KH để mở hồ sơ. RM không có KPI riêng, nên thẻ Đường băng không có vạch KPI và không có nhịp.
 
 ## Khi chưa có lịch
 
