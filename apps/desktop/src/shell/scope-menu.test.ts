@@ -78,8 +78,13 @@ describe('scopeMenu (mockup app-shell.html #toolbar)', () => {
         }),
       ).includes('whole:t1');
 
-    expect(withMenu).toEqual(['overview', 'appointments', 'customers', 'reports']);
-    expect(withMenu.filter(picksTeam)).toEqual(['appointments', 'customers', 'reports']);
+    expect(withMenu).toEqual(['overview', 'appointments', 'customers', 'forecast', 'reports']);
+    expect(withMenu.filter(picksTeam)).toEqual([
+      'appointments',
+      'customers',
+      'forecast',
+      'reports',
+    ]);
   });
 });
 

@@ -81,7 +81,7 @@ describe('paletteResults (the command box, mockup search-rm-team.html `#palette`
       teamId: 't1',
     }));
     expect(paletteResults('an', { ...data, people: rms }).rms).toHaveLength(4);
-    // Five screens hold an "a", five commands an "n": the caps keep 4 of each.
+    // Six screens hold an "a", five commands an "n": the caps keep 4 of each.
     expect(search('a').screens).toHaveLength(4);
     expect(search('n').commands).toHaveLength(4);
   });
@@ -97,7 +97,7 @@ describe('paletteResults (the command box, mockup search-rm-team.html `#palette`
     expect(search('  ')).toEqual({
       customers: [],
       rms: [],
-      screens: ['overview', 'appointments', 'customers', 'reports', 'team', 'settings'],
+      screens: ['overview', 'appointments', 'customers', 'forecast', 'reports', 'team', 'settings'],
       commands: ['appointment', 'customer', 'team'],
     });
   });

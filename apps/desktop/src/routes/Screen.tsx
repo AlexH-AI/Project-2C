@@ -2,6 +2,7 @@ import type { Route } from '../shell/routes';
 import { AppointmentsScreen } from './appointments/AppointmentsScreen';
 import { CustomerProfile } from './customers/CustomerProfile';
 import { CustomersScreen } from './customers/CustomersScreen';
+import { ForecastScreen } from './forecast/ForecastScreen';
 import { Overview } from './Overview';
 import { ReportsScreen } from './reports/ReportsScreen';
 import { Settings } from './Settings';
@@ -16,6 +17,7 @@ export function Screen({ route }: { route: Route }) {
   if (route.screen === 'settings') return <Settings key={route.section} section={route.section} />;
   if (route.screen === 'team') return <TeamScreen />;
   if (route.screen === 'customers') return <CustomersScreen />;
+  if (route.screen === 'forecast') return <ForecastScreen />;
   if (route.screen === 'reports') return <ReportsScreen />;
   if (route.screen === 'customer') return <CustomerProfile key={route.id} id={route.id} />;
   if (route.screen === 'rm') return <RmPage key={route.id} id={route.id} />;

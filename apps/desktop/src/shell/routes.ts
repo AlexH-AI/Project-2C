@@ -6,6 +6,7 @@ export const SECTIONS = [
   'overview',
   'appointments',
   'customers',
+  'forecast',
   'reports',
   'team',
   'settings',
@@ -97,6 +98,7 @@ export function usesScope(screen: Route['screen']): boolean {
     screen === 'overview' ||
     screen === 'customers' ||
     screen === 'appointments' ||
+    screen === 'forecast' ||
     screen === 'reports'
   );
 }

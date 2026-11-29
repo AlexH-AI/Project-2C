@@ -11,12 +11,20 @@ import {
   trackConsoleErrors,
 } from './support';
 
-const SCREENS = ['Tổng quan', 'Lịch hẹn', 'Khách hàng', 'Báo cáo', 'Team & nhân sự', 'Cài đặt'];
+const SCREENS = [
+  'Tổng quan',
+  'Lịch hẹn',
+  'Khách hàng',
+  'Forecast',
+  'Báo cáo',
+  'Team & nhân sự',
+  'Cài đặt',
+];
 // --accent and --text-2, as the browser reports them.
 const ACCENT = 'rgb(217, 178, 106)';
 const TEXT_2 = 'rgb(174, 185, 200)';
 
-test('the sidebar lists the six screens, each with an icon', async ({ page }) => {
+test('the sidebar lists the seven screens, each with an icon', async ({ page }) => {
   await page.goto('/');
 
   const links = page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link');
@@ -451,7 +459,7 @@ test('the menu of the scope by keyboard: arrows, Home, End, Enter, Esc', async (
   await expect(pill).toBeFocused();
 });
 
-test('the scope picker shows only on Overview, Customers, Appointments and Reports', async ({
+test('the scope picker shows only on Overview, Customers, Appointments, Forecast and Reports', async ({
   page,
 }) => {
   const scope = scopePill(page);
@@ -459,6 +467,7 @@ test('the scope picker shows only on Overview, Customers, Appointments and Repor
     ['overview', true],
     ['appointments', true],
     ['customers', true],
+    ['forecast', true],
     ['reports', true],
     ['team', false],
     ['settings', false],
