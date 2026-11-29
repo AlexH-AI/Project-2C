@@ -332,10 +332,12 @@ function TodayPanel({
         </small>
       </h2>
       {rows.length === 0 && <p className="m-0 text-sm text-fg-2">{t('headsUp.todayNone')}</p>}
-      {/* A busy day scrolls in the panel, which opens on the next one. */}
+      {/* A busy day scrolls in the panel, which opens on the next one. 360 px: the two buttons of
+          "Cần làm" take two lines with the type of macOS, and the panel still ends inside a
+          window of 1 100 × 700 (WebKit, PR 1630). */}
       <ul
         ref={list}
-        className="relative -mx-2 my-0 flex max-h-100 list-none flex-col overflow-y-auto px-2"
+        className="relative -mx-2 my-0 flex max-h-90 list-none flex-col overflow-y-auto px-2"
       >
         {rows.map((row, index) => {
           const a = row.appointment;
