@@ -4,6 +4,7 @@ import {
   lowestContrast,
   markOs,
   pickScope,
+  pressButton,
   recordMoves,
   screenSub,
   seededNames,
@@ -308,7 +309,7 @@ test('Tuần này shows the dải tuần, a card a lịch; a card opens the prof
   await expect(strip).toBeVisible();
 });
 
-test('with the names masked, neither the cards nor the list of a day show a full name', async ({
+test('with the names masked, neither the cards nor a list of the screen show a full name', async ({
   page,
 }) => {
   const names = await seededNames(page);
@@ -329,6 +330,23 @@ test('with the names masked, neither the cards nor the list of a day show a full
   const initials = /(\p{Lu}\. )+\p{Lu}\./u;
   await expect(lead(page, STRIP).getByRole('link').first()).toHaveText(initials);
   await expect(list.getByRole('link').first()).toHaveText(initials);
+
+  // The lịch thiếu case size: the name read out for a field is masked too (review of PR 1628).
+  await page.keyboard.press('Escape');
+  await lead(page, WEEK)
+    .getByRole('button', { name: /lịch thiếu case size · điền ngay$/ })
+    .click();
+  const missing = page.getByRole('dialog', { name: 'Lịch thiếu case size' });
+  await expect(missing.getByRole('listitem').first()).toBeVisible();
+  expect(await fullNamesShown(page, names)).toEqual([]);
+  await expect(missing.getByRole('textbox').first()).toHaveAccessibleName(initials);
+
+  // The list of the lịch of an RM.
+  await page.keyboard.press('Escape');
+  await pickScope(page, { team: 'Sao Mai', rm: 'Trần Văn Tuấn' });
+  const schedule = page.getByRole('table', { name: 'Lịch của RM tới cuối tháng' });
+  await expect(schedule.getByRole('link').first()).toHaveText(initials);
+  expect(await fullNamesShown(page, names)).toEqual([]);
 });
 
 test('the words of a struck cell stand at 4.5:1 on its stripes too', async ({ page }) => {
@@ -448,7 +466,8 @@ test('the bảng Team → RM opens a team into its RM and a KPI into Sửa team;
   // The KPI of the team opens Sửa team at its KPI tháng; the row does not fold for it.
   const kpi = table.getByTitle('Sửa KPI tháng của team Sao Mai');
   await expect(kpi).toHaveText(/^[\d.,]+ (tr|tỷ) [\d.,]+%$/);
-  await kpi.click();
+  // Enter on WebKit: a click there leaves the focus off the button, so none goes back to it.
+  await pressButton(kpi);
   const dialog = page.getByRole('dialog', { name: 'Sửa team' });
   await expect(dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ })).not.toHaveValue('');
   await page.keyboard.press('Escape');

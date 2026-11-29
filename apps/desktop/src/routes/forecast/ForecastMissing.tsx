@@ -4,7 +4,7 @@ import { formatDayMonth } from '@p2c/domain';
 import { Button, useLayer } from '@p2c/ui';
 import { useAppData, useTables } from '../../data/AppDataContext';
 import { errorMessage, joinParts, t } from '../../i18n';
-import { CustomerName } from '../../shell/NameMask';
+import { CustomerName, useMasked } from '../../shell/NameMask';
 import { personLabel } from '../appointments/appointments-view';
 import { readCaseSize } from '../appointments/outcome-form';
 import { MoneyField } from '../MoneyField';
@@ -39,6 +39,7 @@ export function MissingCount({ count, title }: { count: number; title?: string }
 function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
   const data = useAppData();
   const { people } = useTables();
+  const masked = useMasked();
   const [text, setText] = useState('');
   const [failure, setFailure] = useState<string>();
   const size = readCaseSize(text);
@@ -77,7 +78,11 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
             label={
               <span className="sr-only">
                 {t('forecast.missing.field', {
-                  date: joinParts([appointment.time, formatDayMonth(appointment.date), name]),
+                  date: joinParts([
+                    appointment.time,
+                    formatDayMonth(appointment.date),
+                    masked.name(name),
+                  ]),
                 })}
               </span>
             }
