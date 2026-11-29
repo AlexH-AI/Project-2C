@@ -479,6 +479,39 @@
   }
 }
 
+/* Hatching says "not counted here" (ui2.css `.hatch`): a day gone by, a day after the month, and on
+   the đường băng the weeks to come. Words on it are --text: --text-2, as the mockup has them, reads
+   under 4.5:1 on a stripe (4.2:1; 3.1:1 over the brightest glass of macOS), and a stripe faint
+   enough for it there could not be seen. */
+@utility hatch {
+  color: var(--text);
+  background-image: repeating-linear-gradient(135deg, var(--fill-3) 0 1.5px, transparent 1.5px 7px);
+}
+
+/* A lịch of the dải tuần (ui2.css `.ap`): the colour of the stage of its customer down its left
+   edge and, faint, behind it. A lịch khác of a customer already counted has no ground, a lịch thiếu
+   case size the orange one (`data-role`). */
+@utility appt-card-* {
+  --c: --value(--color-*);
+  background: color-mix(in srgb, var(--c) 9%, var(--fill-1));
+  box-shadow: inset 3px 0 0 var(--c);
+  &:hover {
+    background: color-mix(in srgb, var(--c) 16%, var(--fill-1));
+  }
+  &[data-role='other'] {
+    background: none;
+    box-shadow:
+      inset 0 0 0 1px var(--hairline),
+      inset 3px 0 0 color-mix(in srgb, var(--c) 50%, transparent);
+  }
+  &[data-role='missing'] {
+    background: color-mix(in srgb, var(--warn) 9%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent),
+      inset 3px 0 0 var(--c);
+  }
+}
+
 /* The slogan of the logo, at the foot of the sidebar (T-308, G3 27/10). The outline of the navy
    tree and "Heritas" is in their images (`Brand`). */
 @utility brand-slogan {
@@ -773,7 +806,9 @@
   /* "Hiện" (`useRise` of the shell): the parts of a screen just opened rise 8 px and fade in, in
      their order, 28 ms apart, in at most 8 steps (`--rise-step`); the line under its name 40 ms
      after the name. A bar in a part (`data-bar`) grows from its left 100 ms after its part, the
-     bars of one part in their order, 40 ms apart: `data-bar` holds the place of each, from 0. */
+     bars of one part in their order, 40 ms apart: `data-bar` holds the place of each, from 0 to 4
+     (a sixth bar would grow with the first). No bar waits past 380 ms, so each has landed when
+     the shell takes `data-rise` off, 1 s in (`RISE_MS`). */
   [data-rise] {
     animation: rise var(--t-3) var(--spring-snappy) backwards;
     animation-delay: calc(var(--rise-step, 0) * 28ms);
@@ -784,7 +819,10 @@
   [data-rise] [data-bar] {
     transform-origin: left;
     animation: grow var(--t-4) var(--spring-smooth) backwards;
-    animation-delay: calc(var(--rise-step, 0) * 28ms + 100ms + var(--bar-step, 0) * 40ms);
+    animation-delay: min(
+      calc(var(--rise-step, 0) * 28ms + 100ms + var(--bar-step, 0) * 40ms),
+      380ms
+    );
   }
   [data-bar='1'] {
     --bar-step: 1;

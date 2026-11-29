@@ -1,0 +1,415 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  compareDates,
+  formatDate,
+  formatDayMonth,
+  formatDayOfMonth,
+  weekdayOf,
+  type CalendarDate,
+  type ForecastStage,
+} from '@p2c/domain';
+import { Mark, useLayer } from '@p2c/ui';
+import { useTables } from '../../data/AppDataContext';
+import { joinParts, t } from '../../i18n';
+import { CustomerName } from '../../shell/NameMask';
+import { routeToHash } from '../../shell/routes';
+import { personLabel } from '../appointments/appointments-view';
+import { BADGE, CARD_SKIN, FOCUS, HEADING } from '../classes';
+import { formatAmountCompact as money } from '../money-view';
+import { stageBadge } from '../stage-badge';
+import { TeamMark } from '../team/TeamLook';
+import type { DayEntry, ForecastDayView, ForecastView, ForecastWeekRow } from './forecast-view';
+
+/** A day by its name: "Thứ Ba 10/11"; `text` writes the date another way. */
+export const dayText = (date: CalendarDate, text = formatDayMonth(date)): string =>
+  t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: text });
+
+/** The day the number of a customer lies on, short: "T7 14/11". */
+const shortDay = (date: CalendarDate): string =>
+  t('forecast.day', { weekday: t(`weekday.${weekdayOf(date)}`), date: formatDayMonth(date) });
+
+/** What a day sums to, or why it has no sum (mockup `stripCard`, `gridCard`). */
+function sumText(day: ForecastDayView): string {
+  if (day.off === 'past') return t('forecast.day.past');
+  if (day.off === 'after') return t('forecast.day.after', { month: day.date.month });
+  if (day.entries.length === 0) return t('forecast.day.none');
+  return day.expected > 0 ? money(day.expected) : t('forecast.day.noNumber');
+}
+
+const CARD: Record<ForecastStage, string> = {
+  N1: 'appt-card-n1',
+  N2: 'appt-card-n2',
+  N3: 'appt-card-n3',
+};
+/** The depth of a cell of the lưới by its `heat`: 5 % → 34 % of the gold (mockup `--heat`). */
+const HEAT = ['', 'bg-accent/11', 'bg-accent/17', 'bg-accent/22', 'bg-accent/28', 'bg-accent/34'];
+const BOX = 'rounded-control bg-fill-1 text-left inset-ring inset-ring-hairline';
+const TODAY = 'inset-ring-2 inset-ring-date-today';
+const profile = (entry: DayEntry) =>
+  routeToHash({ screen: 'customer', id: entry.appointment.customerId });
+
+/** A lịch as a card under its day; "Mở" grows it into the profile of its customer (VA7b). */
+function Card({ entry }: { entry: DayEntry }) {
+  const { appointment, role, carrier } = entry;
+  const detail =
+    role === 'missing'
+      ? t('forecast.card.missing')
+      : role === 'other' && carrier
+        ? t('forecast.card.other', { date: shortDay(carrier.date) })
+        : money(appointment.expectedCaseSize ?? 0);
+  return (
+    <a
+      href={profile(entry)}
+      data-open
+      data-role={role}
+      className={`press-card ${CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
+    >
+      <b className={`truncate ${role === 'other' ? 'font-medium text-fg-2' : 'font-semibold'}`}>
+        <CustomerName name={entry.name} />
+      </b>
+      <span className={`truncate tabular-nums ${role === 'missing' ? 'text-warn' : 'text-fg-2'}`}>
+        {joinParts([appointment.time, detail])}
+      </span>
+    </a>
+  );
+}
+
+/**
+ * The lịch of one day, beside the day pressed (mockup `dayHtml`, `#ask` 5): hour, customer, stage,
+ * RM, team, case size; a lịch khác reads its own number and where its customer is counted. A row
+ * opens the profile of its customer, which goes back to Forecast.
+ */
+function DayList({ day, scope }: { day: ForecastDayView; scope: string }) {
+  const { people, teams } = useTables();
+  return (
+    <>
+      <h3 className="m-0 mx-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-md font-semibold">
+        {dayText(day.date, formatDate(day.date))}
+        <small className="text-sm font-normal text-fg-2">
+          {joinParts([
+            day.expected > 0 && t('forecast.list.expected', { amount: money(day.expected) }),
+            t('forecast.ahead.count', { count: day.entries.length }),
+            scope,
+          ])}
+        </small>
+      </h3>
+      {/* A busy day scrolls in the list, which stays in a window of 1 100 × 700. */}
+      <ul className="m-0 mt-2 grid max-h-90 list-none gap-0.5 overflow-y-auto p-0">
+        {day.entries.map((entry) => {
+          const { appointment, role, carrier } = entry;
+          const rm = people.find((person) => person.id === appointment.rmId);
+          const team = teams.find((one) => one.id === rm?.teamId);
+          const faded = role === 'other' ? 'font-medium text-fg-2' : 'font-semibold';
+          return (
+            <li key={appointment.id}>
+              <a
+                href={profile(entry)}
+                data-open
+                className={`flex items-center gap-2.5 rounded-control-sm px-2 py-1.75 hover:bg-fill-1 ${FOCUS}`}
+              >
+                <span className="w-10.5 flex-none font-semibold">{appointment.time}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`flex items-center gap-1.5 ${faded}`}>
+                    <span className="truncate">
+                      <CustomerName name={entry.name} />
+                    </span>
+                    {stageBadge(entry.stage)}
+                  </span>
+                  <small className="block truncate text-sm text-fg-2">
+                    {rm && personLabel(rm)}
+                    {team && (
+                      <>
+                        {` ${t('sep.dot')} `}
+                        <TeamMark team={team} /> {team.name}
+                      </>
+                    )}
+                  </small>
+                </span>
+                <span className={`flex-none text-right whitespace-nowrap ${faded}`}>
+                  {role === 'missing' ? (
+                    <span className={`${BADGE} text-warn`}>{t('forecast.card.missing')}</span>
+                  ) : (
+                    money(appointment.expectedCaseSize ?? 0)
+                  )}
+                  {role === 'other' && carrier && (
+                    <small className="block text-sm font-normal">
+                      {t('forecast.list.other', {
+                        date: shortDay(carrier.date),
+                        amount: money(carrier.expectedCaseSize ?? 0),
+                      })}
+                    </small>
+                  )}
+                </span>
+                <Mark of="next" className="size-3.5 flex-none text-fg-3" />
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="m-0 mx-1 mt-2 text-sm text-fg-2">{t('forecast.list.note')}</p>
+    </>
+  );
+}
+
+/** The one list of the card: the day it is open on, and what a press on a day does. */
+interface DayListState {
+  readonly open: boolean;
+  readonly drawn: boolean;
+  readonly layer: ReturnType<typeof useLayer>['layer'];
+  readonly picked: CalendarDate | null;
+  /** Opens the list under `button`, the day pressed, or closes the one that day has open. */
+  press(day: CalendarDate, button: HTMLButtonElement): void;
+}
+
+interface OfDay {
+  day: ForecastDayView;
+  list: DayListState;
+}
+
+const isAt = ({ picked }: DayListState, day: ForecastDayView) =>
+  picked !== null && compareDates(picked, day.date) === 0;
+
+/** A day with lịch: pressed, it opens their list under it. */
+function DayButton({
+  day,
+  list,
+  className,
+  children,
+}: OfDay & { className: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={isAt(list, day) && list.open}
+      title={t('forecast.day.open', { count: day.entries.length, date: dayText(day.date) })}
+      onClick={(event) => list.press(day.date, event.currentTarget)}
+      className={`${className} cursor-pointer hover:bg-fill-2 ${FOCUS}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The list of the day pressed, under it and inside the card: from the left half to the right. The
+ * focus goes in as it opens, on this day or moved from another.
+ */
+function DayPanel({ day, list, index, scope }: OfDay & { index: number; scope: string }) {
+  const shown = isAt(list, day) && list.drawn;
+  const panel = useRef<HTMLDivElement>(null);
+  const { open } = list;
+  useEffect(() => {
+    if (shown && open) panel.current?.focus();
+  }, [shown, open]);
+  if (!shown) return null;
+  return (
+    <div
+      ref={panel}
+      role="dialog"
+      aria-label={dayText(day.date, formatDate(day.date))}
+      tabIndex={-1}
+      {...list.layer}
+      className={`pop motion-layer absolute top-full z-20 mt-1.5 w-108 rounded-pop px-3 pt-3.5 pb-2.5 text-md font-normal tabular-nums outline-none ${index % 6 < 3 ? 'left-0' : 'right-0'}`}
+    >
+      <DayList day={day} scope={scope} />
+    </div>
+  );
+}
+
+interface OfDays {
+  list: DayListState;
+  /** The góc nhìn as the toolbar names it. */
+  scope: string;
+}
+
+/** Tuần này: six columns, the head of each its day and what it sums to, then a card a lịch. */
+function Strip({ week, list, scope }: OfDays & { week: ForecastWeekRow }) {
+  return (
+    <span className="grid grid-cols-6 items-start gap-2">
+      {week.days.map((day, index) => {
+        const head = (
+          <>
+            {/* On the stripes of a day gone by every word is --text (`hatch`). */}
+            <span className={`text-sm whitespace-nowrap ${day.off ? '' : 'text-fg-2'}`}>
+              <b className="font-semibold text-fg">{t(`weekdayLong.${weekdayOf(day.date)}`)}</b>{' '}
+              {formatDayMonth(day.date)}
+            </span>
+            <span
+              className={`whitespace-nowrap tabular-nums ${day.off ? 'text-sm leading-5.5 font-medium' : 'text-title leading-tight font-semibold'}`}
+            >
+              {sumText(day)}
+            </span>
+          </>
+        );
+        const look = `flex w-full flex-col items-start gap-px px-2.5 py-2 ${BOX} ${day.today ? TODAY : ''}`;
+        return (
+          <div key={formatDayMonth(day.date)} className="flex min-w-0 flex-col gap-1.5">
+            <div className="relative">
+              {day.entries.length > 0 ? (
+                <DayButton day={day} list={list} className={look}>
+                  {head}
+                </DayButton>
+              ) : (
+                <div className={`${look} ${day.off ? 'hatch' : ''}`}>{head}</div>
+              )}
+              <DayPanel day={day} list={list} index={index} scope={scope} />
+            </div>
+            {day.entries.map((entry) => (
+              <Card key={entry.appointment.id} entry={entry} />
+            ))}
+          </div>
+        );
+      })}
+    </span>
+  );
+}
+
+const CELL = `relative flex min-h-14 w-full flex-col justify-end overflow-hidden px-2.25 py-1.5 ${BOX}`;
+const SIDE = 'w-24 flex-none text-sm leading-snug whitespace-nowrap text-fg-2 max-xl:w-22';
+const TOTAL = 'ml-auto w-19 flex-none text-right whitespace-nowrap max-xl:w-16.5';
+
+/** A cell of the lưới: its day of the month in the corner, which a screen reader reads in full. */
+function Cell({ day, children }: { day: ForecastDayView; children: ReactNode }) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={`absolute top-1.25 right-2 text-xs ${day.entries.length > 0 || day.off ? '' : 'text-fg-2'}`}
+      >
+        {formatDayOfMonth(day.date)}
+      </span>
+      <span className="sr-only">{dayText(day.date)}</span>
+      {children}
+    </>
+  );
+}
+
+/**
+ * Tháng này: a row a week from the week of the switch, a cell a day, deeper the more it brings; a
+ * day gone by or after the month is struck through and opens nothing; an orange dot marks a day
+ * with a lịch thiếu case size (mockup `gridCard`, `#ask` 4, 7).
+ */
+function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow[] }) {
+  return (
+    <span className="flex flex-col gap-1.5 tabular-nums">
+      <span className="flex gap-1.5 text-sm font-semibold text-fg-3">
+        <span className={SIDE} />
+        {([1, 2, 3, 4, 5, 6] as const).map((weekday) => (
+          <span key={weekday} className="min-w-0 flex-1 basis-0 text-center">
+            {t(`weekdayLong.${weekday}`)}
+          </span>
+        ))}
+        <span className={TOTAL}>{t('forecast.days.total')}</span>
+      </span>
+      {weeks.map((week) => {
+        const [first, last] = [week.days[0]!.date, week.days.at(-1)!.date];
+        return (
+          <span key={formatDayMonth(first)} className="flex items-center gap-1.5">
+            <span className={SIDE}>
+              <b className="block font-semibold text-fg">
+                {t('sep.range', { from: formatDayMonth(first), to: formatDayMonth(last) })}
+              </b>
+              {week.tag ? t(`forecast.row.${week.tag}`, { month: last.month }) : ' '}
+            </span>
+            {week.days.map((day, index) => (
+              <span key={day.date.day} className="relative min-w-0 flex-1 basis-0">
+                {day.entries.length > 0 ? (
+                  <DayButton day={day} list={list} className={`${CELL} ${day.today ? TODAY : ''}`}>
+                    <i aria-hidden="true" className={`absolute inset-0 ${HEAT[day.heat]}`} />
+                    {day.missing && (
+                      <i
+                        aria-hidden="true"
+                        className="absolute top-2 left-2.25 size-1.75 rounded-full bg-warn"
+                      />
+                    )}
+                    <Cell day={day}>
+                      <b className="relative text-md font-semibold whitespace-nowrap">
+                        {sumText(day)}
+                      </b>
+                      <small className="relative text-xs whitespace-nowrap">
+                        {t('forecast.ahead.count', { count: day.entries.length })}
+                        {/* What the orange dot says. */}
+                        {day.missing && (
+                          <span className="sr-only">{t('forecast.card.missing')}</span>
+                        )}
+                      </small>
+                    </Cell>
+                  </DayButton>
+                ) : (
+                  <span className={`${CELL} ${day.off ? 'hatch' : ''} ${day.today ? TODAY : ''}`}>
+                    <Cell day={day}>
+                      {day.off ? (
+                        <small className="text-xs whitespace-nowrap">{sumText(day)}</small>
+                      ) : (
+                        <b className="text-md font-normal text-fg-3">{sumText(day)}</b>
+                      )}
+                    </Cell>
+                  </span>
+                )}
+                <DayPanel day={day} list={list} index={index} scope={scope} />
+              </span>
+            ))}
+            <span className={`${TOTAL} ${week.total > 0 ? 'font-semibold' : 'text-fg-3'}`}>
+              {week.total > 0 ? money(week.total) : t('forecast.day.none')}
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/**
+ * Forecast, part 2a (spec Phase 6 §6.3 D5a; mockup forecast.html `#days`): under the two cards,
+ * the dải tuần on Tuần này and the lưới tháng on Tháng này. A day with lịch opens their list.
+ */
+export function ForecastDays({
+  view,
+  scope,
+  month,
+}: {
+  view: ForecastView;
+  /** The góc nhìn as the toolbar names it. */
+  scope: string;
+  /** The month of hôm nay. */
+  month: number;
+}) {
+  // Esc, a press outside the days and the focus going elsewhere close the list, the focus back
+  // on its day (`useLayer`); a press on another day moves it there.
+  const { open, setOpen, close, root, trigger: dayRef, drawn, layer } = useLayer();
+  const [picked, setPicked] = useState<CalendarDate | null>(null);
+  const list: DayListState = {
+    open,
+    drawn,
+    layer,
+    picked,
+    press: (day, button) => {
+      if (open && picked !== null && compareDates(picked, day) === 0) return close();
+      dayRef.current = button;
+      setPicked(day);
+      setOpen(true);
+    },
+  };
+  const week = view.mode === 'week';
+  return (
+    <section aria-labelledby="forecast-days" className={`${CARD_SKIN} px-5.5 py-4.5`}>
+      <div className="mb-3.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <h2 id="forecast-days" className={HEADING}>
+          {week
+            ? t(view.sunday ? 'forecast.days.nextWeek' : 'forecast.days.week')
+            : t('forecast.days.month', { month })}
+        </h2>
+        <span className="text-xs text-fg-3">
+          {t(week ? 'forecast.days.week.meta' : 'forecast.days.month.meta')}
+        </span>
+      </div>
+      <span ref={root} className="block">
+        {week ? (
+          view.weeks[0] && <Strip week={view.weeks[0]} list={list} scope={scope} />
+        ) : (
+          <Grid weeks={view.weeks} list={list} scope={scope} />
+        )}
+      </span>
+    </section>
+  );
+}

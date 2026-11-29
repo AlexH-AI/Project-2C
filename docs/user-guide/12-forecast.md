@@ -60,7 +60,7 @@ Thanh dưới ba số vẽ các phần đó theo đúng tỷ lệ:
 
 - Đoạn màu champagne: đã đạt.
 - Ba đoạn màu **N1 / N2 / N3**: phần dự kiến có ngày rơi vào tuần này (hôm nay là Chủ Nhật thì là tuần sau).
-- Đoạn champagne nhạt: phần dự kiến của các tuần còn lại trong tháng.
+- Đoạn champagne nhạt có vạch chéo: phần dự kiến của các tuần còn lại trong tháng.
 - Khoảng trống tới vạch **KPI**: số còn thiếu. Khi về đích vượt KPI, vạch nằm trong thanh.
 
 ## KPI tháng
@@ -94,9 +94,46 @@ Dòng này không có nhịp trong hai trường hợp, và ghi rõ lý do:
 
 Nhịp là mốc app tính ra, không phải một KPI bạn nhập.
 
+## Tuần này theo ngày
+
+Ở **Tuần này**, dưới hai thẻ đầu là sáu cột Thứ Hai → Thứ Bảy (không có Chủ Nhật). Đầu mỗi cột ghi ngày và số dự kiến của ngày đó; cột của ngày đã qua gạch chéo, ghi "đã qua"; cột hôm nay có viền xanh lá.
+
+Dưới mỗi cột, mỗi lịch là một thẻ, xếp theo giờ:
+
+| Thẻ | Nghĩa |
+|---|---|
+| Nền màu nhóm, ghi "giờ · số tiền" | Lịch mang số của KH: số này cộng vào ngày đó |
+| Mờ (không nền, chữ nhạt), ghi "theo lịch T7 14/11" | KH có lịch khác mang số; lịch này không cộng thêm. Dòng chữ chỉ ngày của lịch mang số |
+| Viền cam, ghi "thiếu case size" | Lịch chưa có case size dự kiến: đếm, không cộng |
+
+Bấm một thẻ để mở hồ sơ KH; ở hồ sơ, bấm **← Forecast** để quay lại, màn vẫn ở phía bạn đang xem.
+
+Tuần cuối tháng có thể chạy sang tháng sau: các ngày đó vẫn thuộc tuần này và có thẻ như mọi ngày khác.
+
+## Tháng này theo tuần
+
+Ở **Tháng này**, dưới hai thẻ đầu là một lưới: mỗi hàng một tuần Thứ Hai → Thứ Bảy, bắt đầu từ tuần này, mỗi ô một ngày. Cuối hàng là tổng của cả tuần.
+
+- Ô ghi số ngày, số dự kiến của ngày và số lịch. Ô càng nhiều tiền thì càng đậm.
+- **Chấm cam** ở góc ô: ngày đó có lịch thiếu case size.
+- Ô gạch chéo ghi "đã qua" (ngày đã qua của tuần này) hoặc "tháng …" (ngày của tháng sau): không tính và không bấm được.
+
+## Danh sách lịch của một ngày
+
+Bấm tên một ngày ở dải tuần, hoặc một ô có lịch ở lưới tháng, để mở danh sách lịch của ngày đó ngay dưới chỗ bấm. Mỗi dòng ghi giờ, KH, nhóm, RM, team và case size.
+
+- Lịch thiếu case size có nhãn cam "thiếu case size".
+- Lịch không mang số ghi số của chính nó, và dưới đó "tính ở … : …" là ngày và số mà KH được tính.
+
+Bấm một dòng để mở hồ sơ KH (bấm **← Forecast** ở hồ sơ để quay lại). Bấm một ngày khác để chuyển danh sách sang ngày đó; nhấn Esc hoặc bấm ra ngoài để đóng.
+
+Danh sách chỉ gồm lịch được tính trong Forecast: lịch **Dự kiến** từ hôm nay của KH đang ở N3, N2, N1. Lịch khác vẫn xem được ở màn Lịch hẹn.
+
+Khi bật nút che tên KH trên thanh công cụ, thẻ lịch và danh sách chỉ hiện chữ cái đầu của tên KH.
+
 ## Khi chưa có lịch
 
-Góc nhìn không có lịch nào tính được từ hôm nay tới cuối tháng thì số dự kiến là "0 VNĐ" và dưới thẻ có khối "Chưa có lịch hẹn nào từ hôm nay tới …". Bấm **+ Lịch hẹn** trong khối đó để sang màn Lịch hẹn và mở hộp đặt lịch.
+Góc nhìn không có lịch nào tính được từ hôm nay tới cuối tháng thì số dự kiến là "0 VNĐ" và chỗ của dải tuần, lưới tháng là khối "Chưa có lịch hẹn nào từ hôm nay tới …". Riêng ở **Tuần này**, khi tuần chạy sang tháng sau và các ngày đó có lịch, dải tuần vẫn hiện. Bấm **+ Lịch hẹn** trong khối đó để sang màn Lịch hẹn và mở hộp đặt lịch.
 
 ## Khi màn báo lỗi
 

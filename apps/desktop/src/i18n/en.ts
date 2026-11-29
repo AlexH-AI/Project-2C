@@ -465,7 +465,7 @@ export const en: EnglishMessages = {
   'forecast.gap.short': 'remaining {amount}',
   'forecast.achieved': 'Achieved',
   'forecast.achieved.sub': 'Total FYP {range}',
-  'forecast.ahead': '+ Forecast to the end of the month',
+  'forecast.ahead': '+ Forecast to month end',
   'forecast.ahead.count': { one: '{count} appointment', other: '{count} appointments' },
   'forecast.kpi': 'Monthly target (KPI)',
   'forecast.kpi.teams': { one: 'sum of {teams} team', other: 'sum of {teams} teams' },
@@ -497,6 +497,31 @@ export const en: EnglishMessages = {
   'forecast.empty': 'No appointment from today to {date}',
   'forecast.empty.next':
     'Forecast adds up the expected case size of the Scheduled appointments of customers now in N3, N2 or N1. Book an appointment and enter its expected case size to see a number here.',
+  'forecast.days.week': 'This week by day',
+  'forecast.days.nextWeek': 'Next week by day',
+  'forecast.days.week.meta':
+    'Monday → Saturday · click a day to see all of it, a card to open the customer profile',
+  'forecast.days.month': 'Month {month} by week',
+  'forecast.days.month.meta':
+    'Monday → Saturday, no Sunday · the deeper a cell, the more that day brings · click a cell to see its appointments',
+  'forecast.days.total': 'Whole week',
+  'forecast.day.past': 'past',
+  'forecast.day.after': 'month {month}',
+  'forecast.day.noNumber': 'no number yet',
+  'forecast.day.none': '—',
+  'forecast.day.open': {
+    one: 'See the {count} appointment of {date}',
+    other: 'See the {count} appointments of {date}',
+  },
+  'forecast.row.week': 'this week',
+  'forecast.row.nextWeek': 'next week',
+  'forecast.row.after': 'into month {month}',
+  'forecast.card.missing': 'no case size',
+  'forecast.card.other': 'counted at {date}',
+  'forecast.list.expected': '{amount} forecast',
+  'forecast.list.other': 'counted at {date}: {amount}',
+  'forecast.list.note':
+    'Click a row to open the customer profile. Only the Scheduled appointments of customers now in N3 / N2 / N1.',
   'forecast.error.title': 'The data of the Forecast could not be read',
   'forecast.error.help':
     'The saved data is not affected. Click Try again; if the error comes back, send the technical detail below to whoever supports you.',
