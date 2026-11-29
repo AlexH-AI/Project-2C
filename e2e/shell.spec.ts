@@ -52,7 +52,7 @@ test('the sidebar: the compact logo in a row, an icon on every item, the save st
   expect(lcrm!.y + lcrm!.height).toBeLessThanOrEqual(tree!.y + tree!.height + 1);
 
   const links = nav(page).getByRole('link');
-  await expect(links).toHaveCount(6);
+  await expect(links).toHaveCount(7);
   for (const link of await links.all()) {
     const icon = link.locator('svg');
     await expect(icon).toHaveCount(1);
@@ -120,6 +120,7 @@ test('the sections of Cài đặt: an icon on a tile of its own colour, 3:1 at l
     'Tổng quan',
     'Lịch hẹn',
     'Khách hàng',
+    'Forecast',
     'Báo cáo',
     'Team & nhân sự',
     'Cài đặt',

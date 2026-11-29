@@ -29,6 +29,7 @@ Hướng dẫn viết theo việc cần làm. Chữ trong ngoặc kép hoặc **
 | [9. Cài đặt](09-cai-dat.md) | Dữ liệu (file, xuất / nhập backup, nạp lại), AI (provider, gói, model, key), Thùng rác |
 | [10. Khi có lỗi](10-su-co.md) | Lỗi lúc mở app, mở lại từ backup, lỗi lưu, lỗi xuất file, lỗi AI thường gặp |
 | [11. Thuật ngữ](11-thuat-ngu.md) | RM, TL, IS, BD, BDM, KH N4–N1, RF, FYP, KYC, CURRENT / STALE… |
+| [12. Forecast](12-forecast.md) | Doanh số dự kiến của tuần này / tháng này theo lịch hẹn, tách N1 / N2 / N3, lịch thiếu case size |
 
 ## Bản máy tính và bản web
 

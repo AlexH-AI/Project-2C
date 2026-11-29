@@ -705,6 +705,17 @@
   letter-spacing: -0.022em;
 }
 
+/* The one large number a screen leads with, and its unit (ui2.css .stat.hero .val) */
+@utility lead-number {
+  font-size: 64px;
+  line-height: 1.05;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  & small {
+    font-size: 24px;
+  }
+}
+
 /* ---------- Motion (VA7a; ADR-0013 appendix 14/11/2026; chuyen-dong.html, ui2.css 13, 19) ----------
    Only transform and opacity move: nothing is laid out again halfway. What is called out takes
    220–400 ms to arrive, what is closed goes in --t-1, a screen left has no move out. A move never

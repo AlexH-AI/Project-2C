@@ -835,8 +835,8 @@ test.describe('under "Giảm chuyển động"', () => {
     await expect(other).not.toHaveCSS('background-color', unlit);
     await nav(page, 'Khách hàng').focus();
     await page.keyboard.press(tabKey(page));
-    await expect(nav(page, 'Báo cáo')).toBeFocused();
-    await expect(nav(page, 'Báo cáo')).toHaveCSS('outline-style', 'solid');
+    await expect(nav(page, 'Forecast')).toBeFocused();
+    await expect(nav(page, 'Forecast')).toHaveCSS('outline-style', 'solid');
   });
 
   test('a card opens its profile at once and the way back keeps the scroll; a number changes straight to its value', async ({

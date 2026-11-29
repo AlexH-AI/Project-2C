@@ -358,21 +358,11 @@ describe('monthProgress, golden D (docs/golden/forecast.md mục 2.2)', () => {
 
       expect({
         ...progress,
-        // No column of the table, whose "Kiểm điều gì" names them: the test below.
-        daysLeft: undefined,
         // As the table writes it: one decimal.
         percent: progress.percent === null ? null : formatPercentage(progress.percent),
       }).toEqual(expected);
     },
   );
-
-  it('gives the days Monday → Saturday left, as F29, F37, F38 and F39 count them', () => {
-    const daysLeft = (today: CalendarDate) => monthProgress(PROGRESS_DATA, today)(ALL).daysLeft;
-
-    expect([d(13, 3), d(17, 3), d(18, 3), d(27, 3)].map(daysLeft)).toEqual([17, 13, 12, 5]);
-    // An RM has no KPI and the same days left.
-    expect(monthProgress(PROGRESS_DATA, d(13, 3))({ kind: 'rm', rmId: 're-an' }).daysLeft).toBe(17);
-  });
 
   it('F30 + F31 = F29 in every column of money, the nhịp of this data too (mục 3)', () => {
     const of = monthProgress(PROGRESS_DATA, FORECAST_TODAY);

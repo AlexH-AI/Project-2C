@@ -108,6 +108,10 @@ test('masked, no full name of a seeded customer is left on any screen nor in the
   await expect(page.getByRole('region', { name: 'Dòng thời gian' })).toBeVisible();
   await noneOf(page, names, 'Hồ sơ KH');
 
+  // Forecast names no customer yet (D4a); the cards and lists of D5a, D5b do.
+  await go(page, 'Forecast');
+  await noneOf(page, names, 'Forecast');
+
   await go(page, 'Báo cáo');
   const tables = page.getByRole('radiogroup', { name: 'Bảng báo cáo' }).getByRole('radio');
   for (const table of await tables.all()) {

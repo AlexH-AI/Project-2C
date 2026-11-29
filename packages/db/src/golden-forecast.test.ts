@@ -193,8 +193,6 @@ const progressOf = (db: Database, today: CalendarDate, scope: Scope) => {
   const progress = monthProgress(readProgressData(db), today)(scope);
   return {
     ...progress,
-    // No column of the table: `forecast.test.ts` of the domain checks the days left.
-    daysLeft: undefined,
     percent: progress.percent === null ? null : formatPercentage(progress.percent),
   };
 };

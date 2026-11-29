@@ -17,6 +17,7 @@ describe('parseHash', () => {
     expect(parseHash('#/overview')).toEqual({ screen: 'overview' });
     expect(parseHash('#/appointments')).toEqual({ screen: 'appointments' });
     expect(parseHash('#/customers')).toEqual({ screen: 'customers' });
+    expect(parseHash('#/forecast')).toEqual({ screen: 'forecast' });
     expect(parseHash('#/reports')).toEqual({ screen: 'reports' });
     expect(parseHash('#/team')).toEqual({ screen: 'team' });
     expect(parseHash('#/settings')).toEqual({ screen: 'settings' });
@@ -77,6 +78,13 @@ describe('routeToHash', () => {
       expect(parseHash(routeToHash(route))).toEqual(route);
     }
   });
+
+  it('writes Forecast, which the sidebar lists right above Báo cáo (spec Phase 6 §6.3 D4)', () => {
+    expect(routeToHash({ screen: 'forecast' })).toBe('#/forecast');
+    expect(SECTIONS.indexOf('forecast')).toBe(SECTIONS.indexOf('reports') - 1);
+    // The name the way back of a customer's profile reads.
+    expect(screenTitle({ screen: 'forecast' }, [])).toBe('Forecast');
+  });
 });
 
 describe('sectionOf', () => {
@@ -126,9 +134,9 @@ describe('screenTitle', () => {
 });
 
 describe('usesScope', () => {
-  it('is true only for Overview, Customers, Appointments and Reports', () => {
+  it('is true only for Overview, Customers, Appointments, Forecast and Reports', () => {
     const used = SECTIONS.filter((screen) => usesScope(screen));
-    expect(used).toEqual(['overview', 'appointments', 'customers', 'reports']);
+    expect(used).toEqual(['overview', 'appointments', 'customers', 'forecast', 'reports']);
     expect(usesScope('customer')).toBe(false);
     // Thùng rác lists every deleted record, whatever the scope (spec Phase 6 TR-7).
     expect(usesScope('settings')).toBe(false);
@@ -140,6 +148,7 @@ describe('teamPickerShown', () => {
     expect(teamPickerShown('overview')).toBe(false);
     expect(teamPickerShown('customers')).toBe(true);
     expect(teamPickerShown('appointments')).toBe(true);
+    expect(teamPickerShown('forecast')).toBe(true);
     expect(teamPickerShown('reports')).toBe(true);
   });
 });

@@ -52,6 +52,7 @@ test('⌘K / Ctrl K opens the bar on every screen, a field being typed in too; a
     'Tổng quan',
     'Lịch hẹn',
     'Khách hàng',
+    'Forecast',
     'Báo cáo',
     'Team & nhân sự',
     'Cài đặt',

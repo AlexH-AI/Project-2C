@@ -13,6 +13,7 @@ export const SECTION_ICONS: Record<Section, NavIconName> = {
   overview: 'overview',
   appointments: 'calendar',
   customers: 'customers',
+  forecast: 'forecast',
   reports: 'reports',
   team: 'team',
   settings: 'settings',
