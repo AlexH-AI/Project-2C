@@ -24,7 +24,7 @@ import { Boundary } from '../team/Boundary';
 import { TeamDialog } from '../team/TeamDialogs';
 import { groupByTeam } from '../team/team-view';
 import { dayText as day, ForecastDays } from './ForecastDays';
-import { ForecastMissing } from './ForecastMissing';
+import { ForecastMissing, type ListAsks } from './ForecastMissing';
 import { ForecastTable } from './ForecastTable';
 import {
   forecastMode,
@@ -33,6 +33,7 @@ import {
   onForecastAsk,
   openForecastAt,
   runwayBar,
+  takeMissingAsk,
   weekLabel,
   type ForecastView,
   type RunwayPart,
@@ -94,7 +95,15 @@ function Key({ part, label, amount }: { part: RunwayPart['key']; label: string; 
 }
 
 /** Dự kiến of the side of the switch, large, and its N1 / N2 / N3 (mockup `leadCard`). */
-function Lead({ view, today }: { view: ForecastView; today: CalendarDate }) {
+function Lead({
+  view,
+  today,
+  listAsks,
+}: {
+  view: ForecastView;
+  today: CalendarDate;
+  listAsks: ListAsks;
+}) {
   const { lead, range } = view;
   const side = view.mode === 'month' ? 'month' : view.sunday ? 'nextWeek' : 'week';
   const label = t(`forecast.lead.${side}`, { month: today.month });
@@ -144,6 +153,7 @@ function Lead({ view, today }: { view: ForecastView; today: CalendarDate }) {
         {lead.missing > 0 ? (
           <ForecastMissing
             view={view}
+            asks={listAsks}
             range={t('sep.range', {
               from: formatDayMonth(range.start),
               to: formatDayMonth(range.end),
@@ -397,6 +407,22 @@ function ForecastBody() {
   // The side of the switch is the one last asked for, by the switch or by another screen.
   const mode = useSyncExternalStore(onForecastAsk, forecastMode);
   const view = useMemo(() => forecastView(data, picked, mode, today), [data, picked, mode, today]);
+  // The list of lịch thiếu case size is asked for before coming here, or with the screen shown
+  // (`openForecastAt`). The asks are taken here, where there is always someone to take them, and
+  // each holds for one drawing, while `drawn` is behind `taken`: the list opens with it, or the
+  // side shown has no lịch thiếu and the ask ends there, never kept for a góc nhìn picked later.
+  const [taken, setTaken] = useState(0);
+  const drawn = useRef(0);
+  useEffect(() => {
+    const take = () => {
+      if (takeMissingAsk()) setTaken((count) => count + 1);
+    };
+    take();
+    return onForecastAsk(take);
+  }, []);
+  useEffect(() => {
+    drawn.current = taken;
+  }, [taken]);
   const [kpiTeam, setKpiTeam] = useState<string | null>(null);
   const edited = groupByTeam(data.teams, data.people).teams.find((one) => one.team.id === kpiTeam);
   const closeKpi = () => setKpiTeam(null);
@@ -431,7 +457,7 @@ function ForecastBody() {
       </div>
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
       <div className="grid grid-cols-12 gap-4 *:col-span-12 xl:*:first:col-span-4 xl:*:last:col-span-8">
-        <Lead view={view} today={today} />
+        <Lead view={view} today={today} listAsks={{ taken, drawn }} />
         <Runway view={view} today={today} scope={scope} onKpi={setKpiTeam} />
       </div>
       {view.empty ? (

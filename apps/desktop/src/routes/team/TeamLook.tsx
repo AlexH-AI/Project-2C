@@ -23,7 +23,8 @@ export const teamNameClass = ({ color }: Pick<Team, 'color'>): string =>
 
 /**
  * The icon of a team on its tinted square, before its name (mockup `.tmark`; `large` at the top of
- * the team): decoration, as the name beside it says which team.
+ * the team, with a line of its colour inside its edge, `.tmark.lg`): decoration, as the name beside
+ * it says which team.
  */
 export function TeamMark({
   team,
@@ -41,7 +42,9 @@ export function TeamMark({
     <span
       aria-hidden="true"
       className={`inline-grid flex-none place-items-center align-middle ${tone} ${className} ${
-        large ? 'size-11 rounded-menu' : 'size-5 rounded-control-sm'
+        large
+          ? 'size-11 rounded-menu inset-ring inset-ring-current/34'
+          : 'size-5 rounded-control-sm'
       }`}
     >
       <NavIcon name={team.icon ?? 'team'} className={large ? 'size-5.5' : 'size-3.25'} />
@@ -63,8 +66,8 @@ export function TeamTop({
   children,
 }: {
   team: Pick<Team, 'name' | 'color' | 'icon'>;
-  /** The TL's name, or the words saying there is none. */
-  lead: ReactNode;
+  /** The TL's name; with none the top says so, lighter. */
+  lead?: string;
   id?: string;
   small?: boolean;
   /** After the TL: their Sửa, or "+ Thêm TL", and the buttons of the team. */
@@ -85,7 +88,9 @@ export function TeamTop({
       <span aria-hidden="true" className="h-6.5 w-px bg-hairline" />
       <span className="inline-flex min-w-0 items-center gap-2">
         <span className={`${BADGE} text-accent`}>{t('team.leadOf')}</span>
-        <b className={`min-w-0 wrap-anywhere ${size}`}>{lead}</b>
+        <b className={`min-w-0 wrap-anywhere ${size}`}>
+          {lead ?? <span className="font-normal text-fg-3">{t('team.noLead')}</span>}
+        </b>
       </span>
       {children}
     </div>

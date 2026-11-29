@@ -98,6 +98,14 @@ export const en: EnglishMessages = {
     other: '{count} sessions with no outcome',
   },
   'headsUp.unrecordedNone': 'Every session has its outcome.',
+  'headsUp.missing': {
+    one: '{count} appointment this week missing case size',
+    other: '{count} appointments this week missing case size',
+  },
+  'headsUp.missingNext': {
+    one: '{count} appointment next week missing case size',
+    other: '{count} appointments next week missing case size',
+  },
   'jobs.title': 'Background jobs',
   'jobs.none':
     'Nothing is running. Excel exports, backups and AI analyses show their progress here.',
@@ -372,6 +380,7 @@ export const en: EnglishMessages = {
   'team.icon.anchor': 'Anchor',
   'team.brief.net': 'Policies',
   'team.brief.when': 'month {month}, up to {date}',
+  'team.forecastWeek': 'Weekly forecast',
   'error.TEAM_STYLE_INVALID': 'The colour or icon of the team is not in the list.',
   'nav.back': '← {name}',
   'rmPage.role': 'RM',
@@ -421,7 +430,7 @@ export const en: EnglishMessages = {
   },
   'rmPage.cadence.failed': 'The 8-week meeting cadence could not be worked out',
   'rmPage.cadence.failedNext':
-    'The four numbers at the top of the page are still right. Try again, or open each customer to see its appointments.',
+    'The five numbers at the top of the page are still right. Try again, or open each customer to see its appointments.',
   'rmPage.cadence.retry': 'Try again',
   'rmPage.error.title': 'This RM page ran into an error and cannot be shown',
   'rmPage.error.help':

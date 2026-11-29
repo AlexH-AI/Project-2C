@@ -882,12 +882,25 @@ test('the period of the toolbar gives the four numbers of the RM page at once', 
   await table.getByRole('row').nth(1).getByRole('link').click();
   await expect(rmList(page)).toBeVisible();
   const month = await statsOf(page);
+  // Forecast tuần, the fifth: dự kiến of this week, under it the days of the week (D6).
+  const week = page.getByRole('region', { name: 'Forecast tuần', exact: true });
+  await expect(week.getByRole('paragraph').first()).toHaveText(/^[\d.,]+ (tr|tỷ|VNĐ)$/);
+  await expect(week.getByRole('paragraph').last()).toHaveText(
+    /^15\/09 – 19\/09( · \d+ lịch thiếu case size)?$/,
+  );
+  const ahead = await week.textContent();
 
   await pickPeriodKind(page, 'Năm');
   await expect(screenSub(page)).toContainText(`Năm ${ANCHOR_YEAR}`);
   await expect.poll(() => statsOf(page)).not.toEqual(month);
   const net = page.getByRole('region', { name: 'Tổng số HĐ', exact: true });
   await expect(net).toContainText(/\d+ phát hành − \d+ hủy/);
+  // Always of this week, whatever the period; five in a row, three under 1 280 px (`.rm-stats`).
+  await expect(week).toHaveText(ahead!);
+  const tops = () => Promise.all([net, week].map(async (tile) => (await tile.boundingBox())!.y));
+  expect(new Set(await tops()).size).toBe(1);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  expect(new Set(await tops()).size).toBe(2);
 });
 
 test('an RM in charge of no customer yet: the page says so, with a way to add one', async ({
@@ -1217,6 +1230,15 @@ test('the top of a team: its icon, its name in its colour, the TL on its line as
   const revenue = (await row.locator('th, td').nth(column).innerText()).trim();
   const total = page.getByRole('region', { name: 'Tổng số HĐ', exact: true });
   const net = Number((await total.getByRole('paragraph').first().innerText()).replaceAll(',', ''));
+  // Forecast tuần of Sao Mai, as the bảng Team → RM of Forecast writes it (D6).
+  await page.getByRole('link', { name: 'Forecast', exact: true }).click();
+  const forecast = await page
+    .getByRole('table', { name: 'Team → RM' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: /^Sao Mai/ }) })
+    .locator('th, td')
+    .nth(1)
+    .innerText();
   await page.getByRole('link', { name: 'Team & nhân sự' }).click();
   let sum = 0;
   for (const team of SEEDED) {
@@ -1249,12 +1271,14 @@ test('the top of a team: its icon, its name in its colour, the TL on its line as
       await heading.evaluate((n, p) => getComputedStyle(n).getPropertyValue(p), property),
     );
   }
-  await expect(card.getByRole('term')).toHaveText(['Doanh số', 'Số HĐ']);
+  await expect(card.getByRole('term')).toHaveText(['Doanh số', 'Số HĐ', 'Forecast tuần']);
   await expect(card.getByRole('definition')).toHaveText([
     revenue,
     'tháng 9, tới 15/09',
     /^-?[\d,]+$/,
     'tháng 9, tới 15/09',
+    forecast.trim(),
+    '15/09 – 19/09',
   ]);
   await expect(card.getByRole('definition').first()).toHaveCSS(
     'color',
@@ -1310,7 +1334,27 @@ test('team names: each of the six colours over 4.5:1 on the app, the card, a row
   await dialog.getByRole('button', { name: 'Lưu' }).click();
   await expect(dialog).toBeHidden();
   await expect(list.getByRole('button').last()).toHaveAttribute('aria-pressed', 'true');
-  await inSight(teamButton(page, 'Zz Bình Minh'), box);
+  const picked = teamButton(page, 'Zz Bình Minh');
+  await inSight(picked, box);
+
+  // One mark for the list and for the cells of the table: 256 px and 10 px from 1 280 px, 220 px
+  // and 6 px under it. Crossing it draws the team picked back in sight: a name may take a line more
+  // in the narrower list.
+  const cell = members(page, 'Zz Bình Minh').getByRole('columnheader').first();
+  const sizes = [
+    [1300, 256, '10px'],
+    [1100, 220, '6px'],
+    [1300, 256, '10px'],
+  ] as const;
+  for (const [index, [width, column, inset]] of sizes.entries()) {
+    // At its top the list cuts its last team, the one picked.
+    await box.evaluate((node) => (node.scrollTop = 0));
+    await page.setViewportSize({ width, height: 700 });
+    await expect(cell).toHaveCSS('padding-left', inset);
+    expect((await list.locator('..').boundingBox())!.width, `${width} px`).toBe(column);
+    if (index > 0) await inSight(picked, box);
+    else expect(await box.evaluate((node) => node.scrollTop), 'no mark crossed').toBe(0);
+  }
 });
 
 test('at 1 100 × 700 the member table fits its card: every Sửa of an RM shows whole, nothing scrolls sideways (review #1408)', async ({

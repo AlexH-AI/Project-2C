@@ -4,14 +4,14 @@ import { t } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
 import { CARD_SKIN, ROOMY } from '../classes';
-import { KPI_STEP, kpiText, type KpiTile } from './overview-view';
+import { KpiFigure } from '../KpiFigure';
+import type { KpiTile } from './overview-view';
 
 const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY}`;
 const LABEL = 'text-sm text-fg-2';
 const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-md font-medium text-fg-3';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
-const FORMULA = 'text-xs text-fg-2 tabular-nums';
 const TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
 /**
  * The link of a tile covers the whole of it (out of the flow, over the card, which is `relative`),
@@ -73,8 +73,8 @@ export function AppointmentsTile({
 /**
  * One KPI (mockup tong-quan.html `#tiles`, `#states`): under its number how it is worked out or
  * what it counts, then its change against the previous window, green for the better and red for
- * the worse, or why there is none. Its number runs to a new value ("Đếm", VA7b), each frame written
- * as the number at rest, red below 0; the lines under it change at once. The whole tile opens Báo
+ * the worse, or why there is none. The number and how it is worked out are `KpiFigure`, as on the
+ * page of an RM; the line of the change under them changes at once. The whole tile opens Báo
  * cáo at the period and scope viewed (`onOpen` keeps the period). Doanh số, until D8 makes it the
  * lead number, spans the row (`wide`).
  */
@@ -89,23 +89,7 @@ export function KpiCard({
 }) {
   return (
     <section aria-label={tile.label} className={`${TILE} ${wide ? 'col-span-3' : ''}`}>
-      <h3 className={`m-0 font-normal ${LABEL}`}>{tile.label}</h3>
-      <p className={`m-0 ${VALUE} ${tile.negative ? 'text-danger' : ''}`}>
-        <Count
-          value={tile.amount}
-          step={KPI_STEP[tile.kind]}
-          write={(amount) => {
-            const { value, unit, unitSpaced } = kpiText(tile.kind, amount);
-            return (
-              <>
-                {value}
-                {unit && <small className={UNIT}>{unitSpaced ? ` ${unit}` : unit}</small>}
-              </>
-            );
-          }}
-        />
-      </p>
-      {tile.formula && <p className={`m-0 ${FORMULA}`}>{tile.formula}</p>}
+      <KpiFigure figure={tile} />
       <p className={`m-0 ${FOOT}`}>
         {tile.delta && <span className={TONE[tile.delta.tone]}>{tile.delta.text} </span>}
         {tile.note}

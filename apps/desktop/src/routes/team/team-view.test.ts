@@ -1,6 +1,13 @@
 import { createTeam, DbError, openDatabase, setTeamTarget, type PersonUsage } from '@p2c/db';
-import type { Money, Person, Policy, Team } from '@p2c/domain';
+import { customPeriod, type Money, type Person, type Policy, type Team } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
+import {
+  APPOINTMENT_ROWS_D,
+  CUSTOMER_ROWS_D,
+  FORECAST_TODAY,
+  POLICIES_D,
+} from '../../../../../packages/domain/src/golden/forecast.fixture';
+import { PEOPLE } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import { setDataCurrency } from '../../i18n/language';
 import { maskName } from '../../shell/name-mask';
 import { readMoney } from '../money-view';
@@ -233,7 +240,7 @@ describe('teamBrief (C3, mockup search-rm-team.html `.brief`)', () => {
   const data = {
     people: [person('re1', 'RM', 't1'), person('re2', 'RM', 't1'), person('re3', 'RM', 't2')],
     appointments: [],
-    transitions: [],
+    customers: [],
     policies: [
       issued('re1', day(9, 3), 30_000_000),
       // Issued and cancelled this month; issued last month, cancelled this one.
@@ -248,13 +255,36 @@ describe('teamBrief (C3, mockup search-rm-team.html `.brief`)', () => {
   };
 
   it('gives Doanh số and Số HĐ of the team, the month up to today, cancellations taken off', () => {
-    expect(teamBrief(data, 't1', TODAY)).toEqual({ revenue: 20_000_000, net: 0 });
-    expect(teamBrief(data, 't2', TODAY)).toEqual({ revenue: 60_000_000, net: 1 });
+    expect(teamBrief(data, 't1', TODAY)).toMatchObject({ revenue: 20_000_000, net: 0 });
+    expect(teamBrief(data, 't2', TODAY)).toMatchObject({ revenue: 60_000_000, net: 1 });
   });
 
   it('gives zeros to a team without RM or policies of the month', () => {
-    expect(teamBrief(data, 't3', TODAY)).toEqual({ revenue: 0, net: 0 });
-    expect(teamBrief(data, 't1', day(10, 1))).toEqual({ revenue: 0, net: 0 });
+    expect(teamBrief(data, 't3', TODAY)).toMatchObject({ revenue: 0, net: 0, forecast: 0 });
+    expect(teamBrief(data, 't1', day(10, 1))).toMatchObject({ revenue: 0, net: 0 });
+  });
+
+  it('F07, F08: Forecast tuần of the team, this week, the stage transitions never read (golden D)', () => {
+    const customers = CUSTOMER_ROWS_D.filter((row) => !row.deleted).map((row) => row.customer);
+    const golden = {
+      people: PEOPLE,
+      customers,
+      appointments: APPOINTMENT_ROWS_D.filter(
+        (row) => !row.deleted && customers.some((c) => c.id === row.appointment.customerId),
+      ).map((row) => row.appointment),
+      policies: POLICIES_D,
+      // The table Team & nhân sự has no other use for: reading it reads all of it.
+      get transitions(): never {
+        throw new Error('the stage transitions were read');
+      },
+    };
+    const week = customPeriod(FORECAST_TODAY, { ...FORECAST_TODAY, day: 17 });
+
+    expect(teamBrief(golden, 'team-a', FORECAST_TODAY)).toMatchObject({
+      forecast: 470_000_000,
+      week,
+    });
+    expect(teamBrief(golden, 'team-b', FORECAST_TODAY).forecast).toBe(150_000_000);
   });
 });
 

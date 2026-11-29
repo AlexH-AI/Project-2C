@@ -38,7 +38,15 @@ const INFO = 'rgb(111, 168, 255)';
 test('the eye is first on the right of the toolbar on every screen', async ({ page }) => {
   await page.goto('/#/overview');
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
-  const screens = ['Tổng quan', 'Lịch hẹn', 'Khách hàng', 'Báo cáo', 'Team & nhân sự', 'Cài đặt'];
+  const screens = [
+    'Tổng quan',
+    'Lịch hẹn',
+    'Khách hàng',
+    'Forecast',
+    'Báo cáo',
+    'Team & nhân sự',
+    'Cài đặt',
+  ];
   for (const screen of screens) {
     await nav.getByRole('link', { name: screen }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(screen);

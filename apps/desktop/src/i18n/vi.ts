@@ -107,6 +107,9 @@ export const vi = {
   'headsUp.todo': 'Cần làm',
   'headsUp.unrecorded': '{count} buổi chưa ghi kết quả',
   'headsUp.unrecordedNone': 'Không còn buổi nào chưa ghi kết quả.',
+  // The lịch thiếu case size of Forecast tuần (D6); on a Sunday that week is the next one.
+  'headsUp.missing': '{count} lịch tuần này thiếu case size',
+  'headsUp.missingNext': '{count} lịch tuần sau thiếu case size',
   // The jobs in the background on "Lưu ý" (VA9b-a, mockup search-rm-team.html #now).
   'jobs.title': 'Việc chạy nền',
   'jobs.none': 'Không có việc nào đang chạy. Xuất Excel, sao lưu, phân tích AI hiện tiến độ ở đây.',
@@ -1474,6 +1477,8 @@ export const vi = {
   'team.icon.anchor': 'Mỏ neo',
   'team.brief.net': 'Số HĐ',
   'team.brief.when': 'tháng {month}, tới {date}',
+  // The third number of the top of a team, the fifth of the page of an RM (D6).
+  'team.forecastWeek': 'Forecast tuần',
   // The search of RM (C2b, mockup search-rm-team.html #team).
   'team.searchRm.label': 'Tìm RM',
   'team.searchRm.placeholder': 'Tìm RM theo tên, không cần dấu',
@@ -1521,7 +1526,7 @@ export const vi = {
   'rmPage.cadence.count.planned': '{count} tuần có lịch',
   'rmPage.cadence.failed': 'Không tính được nhịp gặp 8 tuần',
   'rmPage.cadence.failedNext':
-    'Bốn số ở đầu trang vẫn đúng. Thử lại, hoặc mở từng KH để xem lịch hẹn.',
+    'Năm số ở đầu trang vẫn đúng. Thử lại, hoặc mở từng KH để xem lịch hẹn.',
   'rmPage.cadence.retry': 'Thử lại',
   'rmPage.error.title': 'Trang RM này gặp lỗi và không hiển thị được',
   'rmPage.error.help':

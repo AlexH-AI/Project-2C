@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { setExpectedCaseSize } from '@p2c/db';
 import { formatDayMonth } from '@p2c/domain';
 import { Button, useLayer } from '@p2c/ui';
@@ -11,13 +11,7 @@ import { MoneyField } from '../MoneyField';
 import { amountRead, formRefusal, sentenceOnly } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { LIST, ROWS, useBeside } from './ForecastDays';
-import {
-  onForecastAsk,
-  shortDay,
-  takeMissingAsk,
-  type DayEntry,
-  type ForecastView,
-} from './forecast-view';
+import { shortDay, type DayEntry, type ForecastView } from './forecast-view';
 
 /** A number by a name: so many lịch thiếu case size (mockup ui2.css `.count`). */
 export function MissingCount({ count, title }: { count: number; title?: string }) {
@@ -113,25 +107,42 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
 }
 
 /**
+ * The asks for the list (`openForecastAt`) the screen has taken, and how many of them a drawing
+ * has held already: an ask opens the list in the one drawing where `drawn` is still behind.
+ */
+export interface ListAsks {
+  readonly taken: number;
+  readonly drawn: RefObject<number>;
+}
+
+/**
  * The lịch thiếu case size of the range shown, at the foot of the card of dự kiến (mockup
  * `leadCard`, `missHtml`, `#ask` 7): a button with their count, which opens their list to fill in
- * place. Another screen may ask for the list (`openForecastAt`), before coming here or with the
- * Forecast shown.
+ * place. Another screen may ask for the list, before coming here or with the Forecast shown
+ * (`asks`).
  */
-export function ForecastMissing({ view, range }: { view: ForecastView; range: string }) {
+export function ForecastMissing({
+  view,
+  range,
+  asks: { taken, drawn: held },
+}: {
+  view: ForecastView;
+  range: string;
+  asks: ListAsks;
+}) {
   const { open, setOpen, root, trigger: buttonRef, drawn, layer } = useLayer();
   const count = view.missing.length;
   const panel = useBeside(drawn, () => {
     setOpen(false);
     buttonRef.current?.focus({ preventScroll: true });
   });
+  // Opened as asked, the list still has its button: what Esc, a press outside and a scroll give
+  // the focus back to, as when the button itself was pressed.
   useEffect(() => {
-    const take = () => {
-      if (takeMissingAsk()) setOpen(true);
-    };
-    take();
-    return onForecastAsk(take);
-  }, [setOpen]);
+    if (held.current === taken || count === 0) return;
+    buttonRef.current = root.current?.querySelector('button') ?? null;
+    setOpen(true);
+  }, [taken, held, count, buttonRef, root, setOpen]);
   // The focus goes in as the list opens, and back in once the row it was on is saved and gone.
   useEffect(() => {
     if (drawn && open && !panel.current?.contains(document.activeElement)) {

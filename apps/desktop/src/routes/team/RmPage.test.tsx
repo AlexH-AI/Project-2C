@@ -22,7 +22,7 @@ describe('the failures of the RM page', () => {
   it('says the strips failed in their card, with Thử lại', () => {
     const html = failedWith(new Error('x'), (_, retry) => <CadenceFailed retry={retry} />);
     expect(html).toContain('Không tính được nhịp gặp 8 tuần');
-    expect(html).toContain('Bốn số ở đầu trang vẫn đúng.');
+    expect(html).toContain('Năm số ở đầu trang vẫn đúng.');
     expect(html).toContain('Thử lại</button>');
   });
 });

@@ -44,6 +44,7 @@ test('the pill is on every screen, between the name of the screen and its button
     'Tổng quan',
     'Lịch hẹn',
     'Khách hàng',
+    'Forecast',
     'Báo cáo',
     'Team & nhân sự',
     'Cài đặt',
@@ -136,6 +137,64 @@ test('"Cần làm" counts the sessions passed with no outcome and leads to Lịc
   await expect(pill(page)).toBeFocused();
 });
 
+// D6 (mockup #now, "Cần làm"; luật 3 of Điểm nhấn reads the same count).
+test('"Cần làm" counts the lịch thiếu case size of this week and opens their list on Forecast; asked where there is none, the list stays shut', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  const name = page.getByRole('heading', { level: 1 });
+  await pill(page).click();
+  const missing = panel(page).getByRole('button', { name: /^\d+ lịch tuần này thiếu case size$/ });
+  const count = Number.parseInt(await missing.innerText(), 10);
+  await missing.click();
+  await expect(name).toHaveText('Forecast');
+  await expect(panel(page)).toBeHidden();
+  // The week, the very count on its card, and the list open with the focus in it.
+  await expect(page.getByRole('radio', { name: 'Tuần này' })).toBeChecked();
+  const open = page.getByRole('button', { name: `${count} lịch thiếu case size · điền ngay` });
+  const list = page.getByRole('dialog', { name: 'Lịch thiếu case size' });
+  await expect(list).toBeFocused();
+  await expect(list.getByRole('listitem')).toHaveCount(count);
+  // Esc gives the focus to the button of the list, though no press on it opened the list.
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(open).toBeFocused();
+  // On Forecast itself, from Tháng này: the same.
+  await page.getByRole('radio', { name: 'Tháng này' }).click();
+  await pill(page).click();
+  await missing.click();
+  await expect(list).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+
+  // A team with no lịch has no line. On Tổng quan a team reads "Mọi team", so the line is there,
+  // and Forecast, still on that team, has no list to open: the ask ends there, and must not open
+  // the list once Toàn bộ is picked.
+  await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Team mới' });
+  await dialog.getByRole('textbox', { name: 'Tên team' }).fill('Thử');
+  await dialog.getByRole('button', { name: 'Tạo team' }).click();
+  await nav.getByRole('link', { name: 'Lịch hẹn' }).click();
+  await pickScope(page, { team: 'Thử' });
+  await pill(page).click();
+  await expect(panel(page)).toContainText('Không còn buổi nào chưa ghi kết quả.');
+  await expect(missing).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await pill(page).click();
+  await missing.click();
+  await expect(name).toHaveText('Forecast');
+  await expect(screenSub(page)).toContainText('Thử');
+  await pickScope(page, 'all');
+  await expect(open).toBeVisible();
+  // Past the drawing an ask left waiting would have opened the list with.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+  await expect(list).toHaveCount(0);
+});
+
 test('the pill and its panel follow the scope picked on the toolbar', async ({ page }) => {
   await page.goto('/#/appointments');
   await toOnePm(page);
@@ -198,7 +257,7 @@ test('a narrow window leaves the name out of the pill; the mask hides it in the 
 });
 
 /** The screens whose toolbar follows the scope picked (Tổng quan has its own, every team). */
-const SCOPED = ['Lịch hẹn', 'Khách hàng', 'Báo cáo', 'Team & nhân sự', 'Cài đặt'];
+const SCOPED = ['Lịch hẹn', 'Khách hàng', 'Forecast', 'Báo cáo', 'Team & nhân sự', 'Cài đặt'];
 
 test('once today has none left, a narrow window cuts "kế tiếp …" first, "Hết lịch hôm nay" whole (review #1507)', async ({
   page,
