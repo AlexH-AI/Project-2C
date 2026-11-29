@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react';
+import { setExpectedCaseSize } from '@p2c/db';
+import { formatDayMonth } from '@p2c/domain';
+import { Button, useLayer } from '@p2c/ui';
+import { useAppData, useTables } from '../../data/AppDataContext';
+import { errorMessage, joinParts, t } from '../../i18n';
+import { CustomerName } from '../../shell/NameMask';
+import { personLabel } from '../appointments/appointments-view';
+import { readCaseSize } from '../appointments/outcome-form';
+import { MoneyField } from '../MoneyField';
+import { amountRead, formRefusal, sentenceOnly } from '../money-view';
+import { stageBadge } from '../stage-badge';
+import { LIST, ROWS, useBeside } from './ForecastDays';
+import {
+  onForecastAsk,
+  shortDay,
+  takeMissingAsk,
+  type DayEntry,
+  type ForecastView,
+} from './forecast-view';
+
+/** A number by a name: so many lịch thiếu case size (mockup ui2.css `.count`). */
+export function MissingCount({ count, title }: { count: number; title?: string }) {
+  return (
+    <span
+      title={title}
+      className="inline-grid h-5 min-w-5 flex-none place-items-center rounded-full bg-warn/20 px-1.5 text-xs font-bold text-warn tabular-nums"
+    >
+      {count}
+    </span>
+  );
+}
+
+/**
+ * A lịch thiếu case size and the field that fills it in (mockup `missHtml`, `#states`): the law of
+ * the case size of 6c, above 0. Lưu sends the number, which the Forecast counts at once, the row
+ * going with it; one the command refuses stays in its field with the reason.
+ */
+function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
+  const data = useAppData();
+  const { people } = useTables();
+  const [text, setText] = useState('');
+  const [failure, setFailure] = useState<string>();
+  const size = readCaseSize(text);
+  const rm = people.find((person) => person.id === appointment.rmId);
+  const save = () => {
+    // Nothing typed is the number the lịch has: no command for it.
+    if (!size?.ok) return;
+    try {
+      data.run((db) => setExpectedCaseSize(db, appointment.id, size.amount));
+    } catch (error) {
+      setFailure(errorMessage(error));
+    }
+  };
+  return (
+    <li className="min-w-0">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+        className="flex items-start gap-2 rounded-control-sm px-2 py-1.75"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 font-semibold">
+            <span className="truncate">
+              <CustomerName name={name} />
+            </span>
+            {stageBadge(stage)}
+          </span>
+          <small className="block truncate text-sm text-fg-2">
+            {joinParts([shortDay(appointment.date), appointment.time, rm && personLabel(rm)])}
+          </small>
+        </span>
+        <span className="w-43 flex-none">
+          <MoneyField
+            label={
+              <span className="sr-only">
+                {t('forecast.missing.field', {
+                  date: joinParts([appointment.time, formatDayMonth(appointment.date), name]),
+                })}
+              </span>
+            }
+            value={text}
+            onChange={(value) => {
+              setText(value);
+              setFailure(undefined);
+            }}
+            refusal={
+              failure
+                ? sentenceOnly(failure)
+                : size && !size.ok
+                  ? formRefusal(size, text, {
+                      code: 'notPositive',
+                      message: t('outcome.caseSizePositive'),
+                    })
+                  : undefined
+            }
+            hint={size?.ok ? amountRead(size.amount) : undefined}
+          />
+        </span>
+        <Button type="submit" variant="primary" size="sm" className="mt-1">
+          {t('forecast.missing.save')}
+        </Button>
+      </form>
+    </li>
+  );
+}
+
+/**
+ * The lịch thiếu case size of the range shown, at the foot of the card of dự kiến (mockup
+ * `leadCard`, `missHtml`, `#ask` 7): a button with their count, which opens their list to fill in
+ * place. Another screen may ask for the list (`openForecastAt`), before coming here or with the
+ * Forecast shown.
+ */
+export function ForecastMissing({ view, range }: { view: ForecastView; range: string }) {
+  const { open, setOpen, root, trigger: buttonRef, drawn, layer } = useLayer();
+  const count = view.missing.length;
+  const panel = useBeside(drawn, () => {
+    setOpen(false);
+    buttonRef.current?.focus({ preventScroll: true });
+  });
+  useEffect(() => {
+    const take = () => {
+      if (takeMissingAsk()) setOpen(true);
+    };
+    take();
+    return onForecastAsk(take);
+  }, [setOpen]);
+  // The focus goes in as the list opens, and back in once the row it was on is saved and gone.
+  useEffect(() => {
+    if (drawn && open && !panel.current?.contains(document.activeElement)) {
+      panel.current?.focus({ preventScroll: true });
+    }
+  }, [drawn, open, count, panel]);
+  // With none left there is no list: one asked for then must not open with the next lịch thiếu.
+  useEffect(() => {
+    if (count === 0) setOpen(false);
+  }, [count, setOpen]);
+  if (count === 0) return null;
+  const title = t('forecast.missing.title');
+  return (
+    <span ref={root} className="relative inline-block">
+      <Button
+        size="sm"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={(event) => {
+          buttonRef.current = event.currentTarget;
+          setOpen(!open);
+        }}
+      >
+        {joinParts([t('forecast.lead.missing', { count }), t('forecast.missing.open')])}
+      </Button>
+      {drawn && (
+        <div
+          ref={panel}
+          role="dialog"
+          aria-label={title}
+          tabIndex={-1}
+          {...layer}
+          className={`${LIST} left-0`}
+        >
+          <h3 className="m-0 mx-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-md font-semibold">
+            {title}
+            <small className="text-sm font-normal text-fg-2">
+              {joinParts([t('forecast.ahead.count', { count }), range, t('forecast.missing.now')])}
+            </small>
+          </h3>
+          <ul className={ROWS}>
+            {view.missing.map((entry) => (
+              <Row key={entry.appointment.id} entry={entry} />
+            ))}
+          </ul>
+          <p className="m-0 mx-1 mt-2 text-sm text-fg-2">{t('forecast.missing.note')}</p>
+        </div>
+      )}
+    </span>
+  );
+}

@@ -1433,6 +1433,19 @@ describe('case size dự kiến (D1)', () => {
     expect(sizeOf(id)).toEqual([null, null]);
   });
 
+  // An empty transaction would still write the whole file.
+  it('writes no file for the number the appointment already has', async () => {
+    const { db, book } = await booking();
+    const { id } = book(180_000_000);
+    const persist = vi.fn();
+    const saved = await openDatabase({ bytes: db.export(), persist });
+
+    expect(setExpectedCaseSize(saved, id, 180_000_000).expectedCaseSize).toBe(180_000_000);
+    expect(persist).not.toHaveBeenCalled();
+    setExpectedCaseSize(saved, id, 200_000_000);
+    expect(persist).toHaveBeenCalledTimes(1);
+  });
+
   it('sets a case size only on a live appointment of a live customer', async () => {
     const { db, customer, book } = await booking();
     const deleted = book();

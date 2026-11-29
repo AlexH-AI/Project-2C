@@ -8,9 +8,9 @@ import type { AppointmentStatus } from './model';
 
 /**
  * Record its first outcome (mockup 6c), move it to a new day (6e), edit its outcome (6f), delete it
- * (6g).
+ * (6g), set its case size dự kiến in place (Forecast, mockup forecast.html `missHtml`).
  */
-export const APPOINTMENT_ACTIONS = ['record', 'reschedule', 'edit', 'delete'] as const;
+export const APPOINTMENT_ACTIONS = ['record', 'reschedule', 'edit', 'delete', 'caseSize'] as const;
 export type AppointmentAction = (typeof APPOINTMENT_ACTIONS)[number];
 
 /** Held, cancelled, missed: the statuses an outcome sets, recorded (6c) or edited (6f). */
@@ -24,7 +24,8 @@ const outcome: readonly AppointmentAction[] = ['edit', 'delete'];
 
 /** Every status has its row: a new one does not build until it says what it allows. */
 const ACTIONS: { readonly [S in AppointmentStatus]: readonly AppointmentAction[] } = {
-  SCHEDULED: ['record', 'reschedule', 'delete'],
+  // Only "Đã lên lịch" is in the Forecast; an outcome takes its own number (6c, 6f).
+  SCHEDULED: ['record', 'reschedule', 'delete', 'caseSize'],
   MET: outcome,
   // Closed: a new appointment took its place on the new day (D3); the app never deletes it (#171).
   RESCHEDULED: [],

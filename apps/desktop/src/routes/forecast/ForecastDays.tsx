@@ -18,25 +18,22 @@ import { BADGE, CARD_SKIN, FOCUS, HEADING } from '../classes';
 import { formatAmountCompact as money } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
-import type { DayEntry, ForecastDayView, ForecastView, ForecastWeekRow } from './forecast-view';
+import {
+  cardDetail,
+  daySumText,
+  otherNote,
+  type DayEntry,
+  type ForecastDayView,
+  type ForecastView,
+  type ForecastWeekRow,
+} from './forecast-view';
 
 /** A day by its name: "Thứ Ba 10/11"; `text` writes the date another way. */
 export const dayText = (date: CalendarDate, text = formatDayMonth(date)): string =>
   t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: text });
 
-/** The day the number of a customer lies on, short: "T7 14/11". */
-const shortDay = (date: CalendarDate): string =>
-  t('forecast.day', { weekday: t(`weekday.${weekdayOf(date)}`), date: formatDayMonth(date) });
-
-/** What a day sums to, or why it has no sum (mockup `stripCard`, `gridCard`). */
-function sumText(day: ForecastDayView): string {
-  if (day.off === 'past') return t('forecast.day.past');
-  if (day.off === 'after') return t('forecast.day.after', { month: day.date.month });
-  if (day.entries.length === 0) return t('forecast.day.none');
-  return day.expected > 0 ? money(day.expected) : t('forecast.day.noNumber');
-}
-
-const CARD: Record<ForecastStage, string> = {
+/** The look of a card by the stage of its customer. */
+const STAGE_CARD: Record<ForecastStage, string> = {
   N1: 'appt-card-n1',
   N2: 'appt-card-n2',
   N3: 'appt-card-n3',
@@ -44,6 +41,9 @@ const CARD: Record<ForecastStage, string> = {
 /** The depth of a cell of the lưới by its `heat`: 11 % → 34 % of the gold (mockup `--heat`). */
 const HEAT = ['', 'bg-accent/11', 'bg-accent/17', 'bg-accent/22', 'bg-accent/28', 'bg-accent/34'];
 const BOX = 'rounded-control bg-fill-1 text-left';
+/** The name and the number of a lịch: fainter on a lịch khác, which is not counted. */
+const weight = (entry: DayEntry) =>
+  entry.role === 'other' ? 'font-medium text-fg-2' : 'font-semibold';
 /** The edge of a day: the green one of hôm nay in place of the hairline, never both on one box. */
 const edge = (day: ForecastDayView) =>
   day.today ? 'inset-ring-2 inset-ring-date-today' : 'inset-ring inset-ring-hairline';
@@ -52,25 +52,19 @@ const profile = (entry: DayEntry) =>
 
 /** A lịch as a card under its day; "Mở" grows it into the profile of its customer (VA7b). */
 function Card({ entry }: { entry: DayEntry }) {
-  const { appointment, role, carrier } = entry;
-  const detail =
-    role === 'missing'
-      ? t('forecast.card.missing')
-      : role === 'other' && carrier
-        ? t('forecast.card.other', { date: shortDay(carrier.date) })
-        : money(appointment.expectedCaseSize ?? 0);
+  const { appointment, role } = entry;
   return (
     <a
       href={profile(entry)}
       data-open
       data-role={role}
-      className={`press-card ${CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
+      className={`press-card ${STAGE_CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
     >
-      <b className={`truncate ${role === 'other' ? 'font-medium text-fg-2' : 'font-semibold'}`}>
+      <b className={`truncate ${weight(entry)}`}>
         <CustomerName name={entry.name} />
       </b>
       <span className={`truncate tabular-nums ${role === 'missing' ? 'text-warn' : 'text-fg-2'}`}>
-        {joinParts([appointment.time, detail])}
+        {joinParts([appointment.time, cardDetail(entry)])}
       </span>
     </a>
   );
@@ -96,12 +90,12 @@ function DayList({ day, scope }: { day: ForecastDayView; scope: string }) {
         </small>
       </h3>
       {/* A busy day scrolls in the list, which stays in a window of 1 100 × 700. */}
-      <ul className="m-0 mt-2 grid max-h-90 list-none gap-0.5 overflow-y-auto p-0">
+      <ul className={ROWS}>
         {day.entries.map((entry) => {
-          const { appointment, role, carrier } = entry;
+          const { appointment, role } = entry;
+          const [faded, note] = [weight(entry), otherNote(entry)];
           const rm = people.find((person) => person.id === appointment.rmId);
           const team = teams.find((one) => one.id === rm?.teamId);
-          const faded = role === 'other' ? 'font-medium text-fg-2' : 'font-semibold';
           return (
             <li key={appointment.id}>
               <a
@@ -133,14 +127,7 @@ function DayList({ day, scope }: { day: ForecastDayView; scope: string }) {
                   ) : (
                     money(appointment.expectedCaseSize ?? 0)
                   )}
-                  {role === 'other' && carrier && (
-                    <small className="block text-sm font-normal">
-                      {t('forecast.list.other', {
-                        date: shortDay(carrier.date),
-                        amount: money(carrier.expectedCaseSize ?? 0),
-                      })}
-                    </small>
-                  )}
+                  {note && <small className="block text-sm font-normal">{note}</small>}
                 </span>
                 <Mark of="next" className="size-3.5 flex-none text-fg-3" />
               </a>
@@ -161,6 +148,8 @@ interface DayListState {
   readonly picked: CalendarDate | null;
   /** Opens the list under `button`, the day pressed, or closes the one that day has open. */
   press(day: CalendarDate, button: HTMLButtonElement): void;
+  /** Closes the list as the screen scrolls; the focus goes back to its day, which stays put. */
+  shut(): void;
 }
 
 interface OfDay {
@@ -192,27 +181,60 @@ function DayButton({
   );
 }
 
+/** A list beside what opened it; its rows scroll in the room `useBeside` leaves it. */
+export const LIST =
+  'pop motion-layer absolute top-full z-20 mt-1.5 flex w-108 flex-col rounded-pop px-3 pt-3.5 pb-2.5 text-md font-normal tabular-nums outline-none data-above:top-auto data-above:bottom-full data-above:mt-0 data-above:mb-1.5';
+export const ROWS = 'm-0 mt-2 grid max-h-90 min-h-0 list-none gap-0.5 overflow-y-auto p-0';
+/** Between a list and what opened it (`mt-1.5`), and from it to the edge of the window. */
+const GAP = 6;
+/** The least a list is given, were the window too short for more. */
+const LEAST = 160;
+
+/**
+ * Stands a list beside what opened it, its box (mockup ui2.js `placeBeside`): under it where the
+ * window has the room, else above it when there is more there. Never under the toolbar nor past
+ * the foot of the window: its rows scroll in the room there is, so the page is never longer and
+ * nothing moves under the pointer as it closes. Scrolling the screen closes it (ui2.js §19).
+ */
+export function useBeside(shown: boolean, close: () => void) {
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = panel.current;
+    const of = box?.parentElement?.getBoundingClientRect();
+    if (!box || !of) return;
+    const bar = parseFloat(getComputedStyle(box).getPropertyValue('--toolbar-h')) || 0;
+    const under = window.innerHeight - of.bottom - 2 * GAP;
+    const over = of.top - bar - 2 * GAP;
+    const above = box.offsetHeight > under && over > under;
+    box.toggleAttribute('data-above', above);
+    box.style.maxHeight = `${Math.max(LEAST, above ? over : under)}px`;
+  }, [shown]);
+  const latest = useRef(close);
+  useEffect(() => {
+    latest.current = close;
+  });
+  useEffect(() => {
+    if (!shown) return;
+    // The scroll of the rows of the list does not reach the window.
+    const onScroll = () => latest.current();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [shown]);
+  return panel;
+}
+
 /**
  * The list of the day pressed, beside the button of its day in a box marked `data-day`: what is
- * outside that box is outside the list. Under its day where the screen has the room, else above
- * it (mockup ui2.js `placeBeside`), from the left half to the right: it never makes the page
- * longer, so nothing moves under the pointer as it closes. The focus goes in as it opens, on this
- * day or moved from another.
+ * outside that box is outside the list, which stands from the left half to the right
+ * (`useBeside`). The focus goes in as it opens, on this day or moved from another.
  */
 function DayPanel({ day, list, index, scope }: OfDay & { index: number; scope: string }) {
   const shown = isAt(list, day) && list.drawn;
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useBeside(shown, list.shut);
   const { open } = list;
-  useLayoutEffect(() => {
-    const box = panel.current;
-    const [screen, of] = [box?.closest('main'), box?.parentElement];
-    if (!box || !screen || !of) return;
-    const room = screen.getBoundingClientRect().bottom - of.getBoundingClientRect().bottom;
-    box.toggleAttribute('data-above', box.offsetHeight > room);
-  }, [shown]);
   useEffect(() => {
-    if (shown && open) panel.current?.focus();
-  }, [shown, open]);
+    if (shown && open) panel.current?.focus({ preventScroll: true });
+  }, [shown, open, panel]);
   if (!shown) return null;
   return (
     <div
@@ -221,7 +243,7 @@ function DayPanel({ day, list, index, scope }: OfDay & { index: number; scope: s
       aria-label={dayText(day.date, formatDate(day.date))}
       tabIndex={-1}
       {...list.layer}
-      className={`pop motion-layer absolute top-full z-20 mt-1.5 w-108 rounded-pop data-above:top-auto data-above:bottom-full data-above:mt-0 data-above:mb-1.5 px-3 pt-3.5 pb-2.5 text-md font-normal tabular-nums outline-none ${index < 3 ? 'left-0' : 'right-0'}`}
+      className={`${LIST} ${index < 3 ? 'left-0' : 'right-0'}`}
     >
       <DayList day={day} scope={scope} />
     </div>
@@ -249,7 +271,7 @@ function Strip({ week, list, scope }: OfDays & { week: ForecastWeekRow }) {
             <span
               className={`whitespace-nowrap tabular-nums ${day.off ? 'text-sm leading-5.5 font-medium' : 'text-title leading-tight font-semibold'}`}
             >
-              {sumText(day)}
+              {daySumText(day)}
             </span>
           </>
         );
@@ -336,7 +358,7 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
                     )}
                     <Cell day={day}>
                       <b className="relative text-md font-semibold whitespace-nowrap">
-                        {sumText(day)}
+                        {daySumText(day)}
                       </b>
                       <small className="relative text-xs whitespace-nowrap">
                         {t('forecast.ahead.count', { count: day.entries.length })}
@@ -351,9 +373,9 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
                   <span className={`${CELL} ${day.off ? 'hatch' : ''} ${edge(day)}`}>
                     <Cell day={day}>
                       {day.off ? (
-                        <small className="text-xs whitespace-nowrap">{sumText(day)}</small>
+                        <small className="text-xs whitespace-nowrap">{daySumText(day)}</small>
                       ) : (
-                        <b className="text-md font-normal text-fg-3">{sumText(day)}</b>
+                        <b className="text-md font-normal text-fg-3">{daySumText(day)}</b>
                       )}
                     </Cell>
                   </span>
@@ -401,6 +423,10 @@ export function ForecastDays({
       boxRef.current = button.closest<HTMLSpanElement>('[data-day]');
       setPicked(day);
       setOpen(true);
+    },
+    shut: () => {
+      setOpen(false);
+      dayRef.current?.focus({ preventScroll: true });
     },
   };
   const week = view.mode === 'week';

@@ -283,21 +283,20 @@ export function rescheduleAppointment(
 /**
  * Sets, changes or clears (null) the case size dự kiến of a booked appointment in place, as the
  * Forecast fills it in (golden D mục 4 điểm 9; F17, F20): stamped anew only when the number
- * changes, the same number writing nothing.
+ * changes. The same number opens no transaction, an empty one still writing the whole file.
  */
 export function setExpectedCaseSize(
   db: Database,
   id: string,
   amount: Money | null,
 ): AppointmentRecord {
-  return db.transaction(() => {
-    const row = liveAppointment(db, id);
-    // Only "Đã lên lịch" is in the Forecast; an outcome takes its own number (6c, 6f).
-    if (row.status !== 'SCHEDULED') throw new DbError('APPOINTMENT_NOT_SCHEDULED');
-    const expectedCaseSize = caseSize(db, amount);
-    if (expectedCaseSize === row.expectedCaseSize) return toAppointment(db, row);
-    return toAppointment(db, { ...row, ...writeAppointment(db, row, { expectedCaseSize }) });
-  });
+  const row = liveAppointment(db, id);
+  if (!canAppointment(row.status, 'caseSize')) throw new DbError('APPOINTMENT_NOT_SCHEDULED');
+  const expectedCaseSize = caseSize(db, amount);
+  if (expectedCaseSize === row.expectedCaseSize) return toAppointment(db, row);
+  return db.transaction(() =>
+    toAppointment(db, { ...row, ...writeAppointment(db, row, { expectedCaseSize }) }),
+  );
 }
 
 /**

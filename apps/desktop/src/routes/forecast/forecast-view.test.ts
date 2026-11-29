@@ -18,13 +18,20 @@ import {
 } from '../../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import {
+  cardDetail,
+  daySumText,
   forecastMode,
   forecastView,
+  inForecastNote,
   kpiShare,
+  onForecastAsk,
   openForecastAt,
+  otherNote,
   runwayBar,
+  takeMissingAsk,
   weekLabel,
   type ForecastDayView,
+  type ForecastTableRow,
   type ForecastViewData,
 } from './forecast-view';
 
@@ -244,6 +251,148 @@ describe('forecastView, the days under the two cards (mockup `#days`)', () => {
   });
 });
 
+describe('the words of a day and of a lịch (mockup `stripCard`, `gridCard`, `dayHtml`)', () => {
+  const { weeks } = forecastView(DATA, ALL, 'month', FORECAST_TODAY);
+  const day = (date: number) =>
+    weeks
+      .flatMap((week) => week.days)
+      .find((one) => one.date.day === date && one.date.month === 3)!;
+
+  it('a day sums to its dự kiến, or says why it has none', () => {
+    // 12/03 gone by; 14/03 200; 19/03 `fc-11` alone, thiếu case size; 22/03 nothing.
+    expect([12, 14, 19, 22].map((date) => daySumText(day(date)))).toEqual([
+      'đã qua',
+      '200 tr',
+      'chưa có số',
+      '—',
+    ]);
+    const april = forecastView(DATA, ALL, 'month', d(23, 4)).weeks.at(-1)!.days.at(-1)!;
+    expect(daySumText(april)).toBe('tháng 5');
+  });
+
+  it('a card reads its number, that it has none, or the day its customer counts at', () => {
+    const [carrying, other] = day(14).entries;
+    const missing = day(16).entries.find((entry) => entry.role === 'missing')!;
+
+    expect([carrying, missing, other].map((entry) => cardDetail(entry!))).toEqual([
+      '200 tr',
+      'thiếu case size',
+      'theo lịch T3 20/03',
+    ]);
+    expect([otherNote(carrying!), otherNote(other!)]).toEqual([null, 'tính ở T3 20/03: 250 tr']);
+    expect([carrying, missing, other].map((entry) => inForecastNote(entry!))).toEqual([
+      'tính ở ngày này',
+      'chưa tính: thiếu case size',
+      'không cộng: KH tính theo số ở lịch T3 20/03',
+    ]);
+  });
+});
+
+describe('forecastView, the bảng Team → RM (mockup `#table`)', () => {
+  const golden = (id: string) => FORECAST_GOLDEN_CASES.find((one) => one.id === id)!.expected;
+  const progress = (id: string) =>
+    FORECAST_PROGRESS_GOLDEN_CASES.find((one) => one.id === id)!.expected;
+  /** A row against its rows of mục 2.1 (the week, the month) and, when given, of mục 2.2. */
+  const expectRow = (row: ForecastTableRow, week: string, month: string, kpi?: string) => {
+    const { expected, N1, N2, N3 } = golden(week);
+    expect([row.week, row.byStage, row.month, row.missing]).toEqual([
+      expected,
+      { N1, N2, N3 },
+      golden(month).expected,
+      golden(month).missing,
+    ]);
+    if (!kpi) return;
+    const { achieved, forecastMonth, landing, target, percent } = progress(kpi);
+    expect([row.achieved, row.month, row.landing, row.target]).toEqual([
+      achieved,
+      forecastMonth,
+      landing,
+      target,
+    ]);
+    expect(row.percent === null ? null : formatPercentage(row.percent)).toBe(percent);
+  };
+  const { table } = forecastView(DATA, ALL, 'week', FORECAST_TODAY);
+  const [teamA, teamB] = table!.teams;
+
+  it('F07, F08, F13, F14, F30, F31: a row a team, by name', () => {
+    expect(table!.teams.map((team) => team.name)).toEqual(['Team A', 'Team B']);
+    expectRow(teamA!, 'F07', 'F13', 'F30');
+    expectRow(teamB!, 'F08', 'F14', 'F31');
+  });
+
+  it('F03 – F06, F09 – F12, F32, F33: under a team its RM by name, none with a KPI', () => {
+    // Hà leads Team A and is no RM: no row.
+    expect(table!.teams.map((team) => team.rms.map((one) => one.name))).toEqual([
+      ['An', 'Bình'],
+      ['Chi', 'Dũng'],
+    ]);
+    expectRow(teamA!.rms[0]!, 'F03', 'F09', 'F32');
+    expectRow(teamA!.rms[1]!, 'F04', 'F10');
+    expectRow(teamB!.rms[0]!, 'F05', 'F11');
+    expectRow(teamB!.rms[1]!, 'F06', 'F12', 'F33');
+    expect(teamB!.rms[1]!.achieved).toBe(-80 * MILLION);
+  });
+
+  it('F01, F02, F29: Tổng is the sum of the teams, each the sum of its RM (Kiểm cộng)', () => {
+    expectRow(table!.total, 'F01', 'F02', 'F29');
+    const keys = ['week', 'month', 'achieved', 'missing'] as const;
+    const sum = (rows: readonly ForecastTableRow[], key: (typeof keys)[number]) =>
+      rows.reduce((total, row) => total + row[key], 0);
+    for (const key of keys) {
+      expect(sum(table!.teams, key)).toBe(table!.total[key]);
+      for (const team of table!.teams) expect(sum(team.rms, key)).toBe(team[key]);
+    }
+  });
+
+  it('a team: that team alone, and Tổng is the team with its KPI', () => {
+    const own = forecastView(DATA, TEAM_A, 'week', FORECAST_TODAY).table!;
+
+    expect(own.teams.map((team) => team.id)).toEqual(['team-a']);
+    expectRow(own.total, 'F07', 'F13', 'F30');
+  });
+
+  it('an RM has no table: its lịch to the end of the month, by day (mockup `rmTable`)', () => {
+    const an = forecastView(DATA, rm('re-an'), 'week', FORECAST_TODAY);
+
+    expect(an.table).toBeNull();
+    // F09: three lịch mang số and `fc-03`, a lịch khác; `fc-22` is of a customer of Chi.
+    expect(an.schedule.map((entry) => [entry.appointment.id, entry.role, entry.name])).toEqual([
+      ['fc-01', 'carrying', 'KH 51'],
+      ['fc-02', 'carrying', 'KH 52'],
+      ['fc-03', 'other', 'KH 52'],
+      ['fc-22', 'carrying', 'KH 66'],
+    ]);
+    expect(forecastView(DATA, ALL, 'week', FORECAST_TODAY).schedule).toEqual([]);
+  });
+});
+
+describe('forecastView, the lịch thiếu case size of the range shown (mockup `missHtml`)', () => {
+  const ids = (mode: 'week' | 'month', data = DATA) =>
+    forecastView(data, ALL, mode, FORECAST_TODAY).missing.map((entry) => entry.appointment.id);
+
+  it('F01, F02: by day, each with the name of its customer', () => {
+    expect([ids('week'), ids('month')]).toEqual([['fc-08'], ['fc-08', 'fc-11']]);
+    expect(forecastView(DATA, ALL, 'week', FORECAST_TODAY).missing[0]!.name).toBe('KH 55');
+  });
+
+  it('F17, F18: one filled in is counted at once and leaves the list', () => {
+    const at = '2029-03-13T03:00:00.000Z';
+    const filled = {
+      ...DATA,
+      appointments: DATA.appointments.map((one) =>
+        one.id === 'fc-08'
+          ? { ...one, expectedCaseSize: 300 * MILLION, expectedCaseSizeAt: at }
+          : one,
+      ),
+    };
+
+    expect([ids('week', filled), ids('month', filled)]).toEqual([[], ['fc-11']]);
+    const expected = (mode: 'week' | 'month') =>
+      forecastView(filled, ALL, mode, FORECAST_TODAY).lead.expected / MILLION;
+    expect([expected('week'), expected('month')]).toEqual([920, 1_720]);
+  });
+});
+
 describe('forecastView, the month against its KPI (golden D mục 2.2)', () => {
   it.each(FORECAST_PROGRESS_GOLDEN_CASES)('$id', ({ id, expected }) => {
     const { progress } = progressView(id);
@@ -270,9 +419,10 @@ describe('forecastView, the month against its KPI (golden D mục 2.2)', () => {
       '210',
     ]);
     // F34: the screen names the team whose KPI is not there, and adds no part.
-    expect(kpi('F34')).toEqual({ kind: 'incomplete', missing: ['Team B'] });
+    // The button "Đặt KPI" opens the first team short of its own.
+    expect(kpi('F34')).toEqual({ kind: 'incomplete', missing: ['Team B'], setAt: 'team-b' });
     expect(kpi('F32')).toEqual({ kind: 'rm' });
-    expect(kpi('F41')).toEqual({ kind: 'unset' });
+    expect(kpi('F41')).toEqual({ kind: 'unset', missing: [], setAt: 'team-a' });
     // A team of its own without its KPI: "Chưa đặt KPI", as the month no team has one for.
     const teamB = forecastView(
       { ...DATA, teamTargets: TEAM_TARGETS_D.slice(0, 1) },
@@ -280,7 +430,7 @@ describe('forecastView, the month against its KPI (golden D mục 2.2)', () => {
       'month',
       FORECAST_TODAY,
     );
-    expect(teamB.kpi).toEqual({ kind: 'unset' });
+    expect(teamB.kpi).toEqual({ kind: 'unset', missing: [], setAt: 'team-b' });
   });
 
   it('counts the lịch mang số to the end of the month, on both sides of the switch', () => {
@@ -373,5 +523,25 @@ describe('openForecastAt', () => {
     openForecastAt('week');
     // A later visit from the sidebar asks for nothing: the side of the run stays.
     expect([forecastMode(), forecastMode()]).toEqual(['week', 'week']);
+  });
+
+  it('opens it at the list of lịch thiếu case size, which the screen takes once', () => {
+    openForecastAt('month');
+    expect(takeMissingAsk()).toBe(false);
+    openForecastAt('week', true);
+    expect([forecastMode(), takeMissingAsk(), takeMissingAsk()]).toEqual(['week', true, false]);
+  });
+
+  // The screen may be the one shown (the viên "Lưu ý" is on every screen).
+  it('tells a screen that is open, until it closes', () => {
+    const told: string[] = [];
+    const close = onForecastAsk(() => told.push(forecastMode()));
+
+    openForecastAt('month');
+    openForecastAt('week', true);
+    close();
+    openForecastAt('month');
+    expect(told).toEqual(['month', 'week']);
+    expect(takeMissingAsk()).toBe(false);
   });
 });

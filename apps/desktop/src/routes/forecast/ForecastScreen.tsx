@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   FORECAST_STAGES,
   formatDate,
@@ -8,7 +8,7 @@ import {
   type CalendarDate,
   type Money,
 } from '@p2c/domain';
-import { Button, Count, Mark, Segmented, StateNote } from '@p2c/ui';
+import { Button, Count, DialogFocusFallback, Mark, Segmented, StateNote } from '@p2c/ui';
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t } from '../../i18n';
 import { askCommand } from '../../shell/palette-commands';
@@ -21,15 +21,19 @@ import { CARD_SKIN, HEADING } from '../classes';
 import { formatAmountCompact } from '../money-view';
 import { KPI_STEP, kpiText } from '../overview/overview-view';
 import { Boundary } from '../team/Boundary';
+import { TeamDialog } from '../team/TeamDialogs';
+import { groupByTeam } from '../team/team-view';
 import { dayText as day, ForecastDays } from './ForecastDays';
+import { ForecastMissing } from './ForecastMissing';
+import { ForecastTable } from './ForecastTable';
 import {
   forecastMode,
   forecastView,
   kpiShare,
+  onForecastAsk,
   openForecastAt,
   runwayBar,
   weekLabel,
-  type ForecastMode,
   type ForecastView,
   type RunwayPart,
 } from './forecast-view';
@@ -96,6 +100,14 @@ function Lead({ view, today }: { view: ForecastView; today: CalendarDate }) {
   const label = t(`forecast.lead.${side}`, { month: today.month });
   const stages = FORECAST_STAGES.map((key) => ({ key, amount: lead.byStage[key] }));
   const listed = lead.carrying + lead.missing + lead.other;
+  // The last lịch thiếu filled in: its list went with the focus in it, which this line takes.
+  const foot = useRef<HTMLParagraphElement>(null);
+  const had = useRef(lead.missing);
+  useEffect(() => {
+    const emptied = had.current > 0 && lead.missing === 0;
+    had.current = lead.missing;
+    if (emptied && document.activeElement === document.body) foot.current?.focus();
+  }, [lead.missing]);
   return (
     <section aria-label={label} className={`${CARD_SKIN} flex flex-col items-start px-5.5 py-5`}>
       <h2 className={`m-0 ${LABEL}`}>
@@ -127,16 +139,27 @@ function Lead({ view, today }: { view: ForecastView; today: CalendarDate }) {
         ))}
       </ul>
       <p className="m-0 mt-2.5 text-sm text-fg-3">{t('forecast.lead.law')}</p>
-      {/* D5b turns the count into the button that lists them, to fill in place. */}
-      <p
-        // At the foot of the card, which is as tall as the đường băng beside it.
-        className={`m-0 mt-auto flex items-center gap-1.5 pt-3.5 text-sm tabular-nums ${lead.missing > 0 ? 'text-warn' : 'text-fg-2'}`}
-      >
-        {lead.missing === 0 && <Mark of="check" className="size-3.5 flex-none text-ok" />}
-        {lead.missing > 0
-          ? t('forecast.lead.missing', { count: lead.missing })
-          : t(listed > 0 ? 'forecast.lead.complete' : 'forecast.lead.none')}
-      </p>
+      {/* At the foot of the card, which is as tall as the đường băng beside it. */}
+      <div className="mt-auto pt-3.5">
+        {lead.missing > 0 ? (
+          <ForecastMissing
+            view={view}
+            range={t('sep.range', {
+              from: formatDayMonth(range.start),
+              to: formatDayMonth(range.end),
+            })}
+          />
+        ) : (
+          <p
+            ref={foot}
+            tabIndex={-1}
+            className="m-0 flex items-center gap-1.5 text-sm text-fg-2 outline-none"
+          >
+            <Mark of="check" className="size-3.5 flex-none text-ok" />
+            {t(listed > 0 ? 'forecast.lead.complete' : 'forecast.lead.none')}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
@@ -154,8 +177,17 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
 const NUMBER = 'block text-2xl leading-tight font-semibold whitespace-nowrap tabular-nums';
 const UNIT = 'text-md font-medium text-fg-2';
 
-/** What stands at "KPI tháng": the KPI, or why the góc nhìn has none (mockup `#kpi`). */
-function Kpi({ view, scope, month }: { view: ForecastView; scope: string; month: number }) {
+interface OfKpi {
+  view: ForecastView;
+  /** Opens Sửa team, where the KPI tháng of the team is entered (mockup `#ask` 10). */
+  onKpi: (teamId: string) => void;
+}
+
+/**
+ * What stands at "KPI tháng": the KPI, or why the góc nhìn has none and the button that sets the
+ * one missing (mockup `#kpi`).
+ */
+function Kpi({ view, scope, month, onKpi }: OfKpi & { scope: string; month: number }) {
   const { kpi } = view;
   if (kpi.kind === 'set') {
     return (
@@ -172,7 +204,7 @@ function Kpi({ view, scope, month }: { view: ForecastView; scope: string; month:
       </>
     );
   }
-  // The button "Đặt KPI" of the mockup is D5b's: the words alone stand here.
+  const { setAt } = kpi.kind === 'rm' ? { setAt: null } : kpi;
   return (
     <>
       <b className="block text-lg leading-8 font-control text-fg-2">
@@ -183,6 +215,11 @@ function Kpi({ view, scope, month }: { view: ForecastView; scope: string; month:
         <span className={SUB}>
           {t('forecast.kpi.missing', { name: kpi.missing.join(t('sep.list')), month })}
         </span>
+      )}
+      {setAt && (
+        <Button size="sm" className="mt-1" onClick={() => onKpi(setAt)}>
+          {kpi.kind === 'unset' ? t('forecast.kpi.set', { month }) : t('forecast.table.setKpi')}
+        </Button>
       )}
     </>
   );
@@ -221,15 +258,7 @@ function Pace({ view: { pace, sunday } }: { view: ForecastView }) {
 }
 
 /** Đường băng of the month: đã đạt, then what is expected, against the KPI (mockup `runCard`). */
-function Runway({
-  view,
-  today,
-  scope,
-}: {
-  view: ForecastView;
-  today: CalendarDate;
-  scope: string;
-}) {
+function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; scope: string }) {
   const { achieved, forecastMonth: ahead, landing, target, percent, gap } = view.progress;
   const bar = runwayBar(view);
   const month = periodOf('month', today);
@@ -240,7 +269,7 @@ function Runway({
   return (
     <section aria-labelledby="forecast-runway" className={`${CARD_SKIN} px-5.5 py-4.5`}>
       <div className="mb-3.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h2 id="forecast-runway" className={HEADING}>
+        <h2 id="forecast-runway" tabIndex={-1} className={HEADING}>
           {t('forecast.runway', { month: formatPeriodValue(month) })}
         </h2>
         <span className="text-xs text-fg-3">{t('forecast.runway.meta')}</span>
@@ -278,7 +307,7 @@ function Runway({
           </span>
         </Figure>
         <Figure label={t('forecast.kpi')}>
-          <Kpi view={view} scope={scope} month={today.month} />
+          <Kpi view={view} scope={scope} month={today.month} onKpi={onKpi} />
         </Figure>
       </div>
       <div className="relative pt-6">
@@ -334,10 +363,11 @@ function Runway({
 }
 
 /**
- * Forecast (spec Phase 6 §6.3 D4, D5a; mockup forecast.html `leadCard`, `runCard`, `#kpi`,
- * `#days`, `#states`): for the góc nhìn picked, Dự kiến of the week or of the month from hôm nay,
- * by the switch, the đường băng of the month against its KPI, then the days of the week or of the
- * month (`ForecastDays`). Always the current week and month: no period to pick.
+ * Forecast (spec Phase 6 §6.3 D4, D5a, D5b; mockup forecast.html `leadCard`, `runCard`, `#kpi`,
+ * `#days`, `#table`, `#states`): for the góc nhìn picked, Dự kiến of the week or of the month
+ * from hôm nay, by the switch, the đường băng of the month against its KPI, the days of the week or
+ * of the month (`ForecastDays`), then the bảng Team → RM (`ForecastTable`). Always the current
+ * week and month: no period to pick.
  */
 export function ForecastScreen() {
   return (
@@ -364,8 +394,12 @@ function ForecastBody() {
   const data = useTables();
   const today = useToday();
   const { picked } = useScopeState();
-  const [mode, setMode] = useState<ForecastMode>(forecastMode);
+  // The side of the switch is the one last asked for, by the switch or by another screen.
+  const mode = useSyncExternalStore(onForecastAsk, forecastMode);
   const view = useMemo(() => forecastView(data, picked, mode, today), [data, picked, mode, today]);
+  const [kpiTeam, setKpiTeam] = useState<string | null>(null);
+  const edited = groupByTeam(data.teams, data.people).teams.find((one) => one.team.id === kpiTeam);
+  const closeKpi = () => setKpiTeam(null);
   const { start, end } = view.range;
   const scope = scopeName(picked, data.teams, data.people);
 
@@ -386,10 +420,7 @@ function ForecastBody() {
             { value: 'month', label: t('forecast.thisMonth') },
           ]}
           value={mode}
-          onChange={(next) => {
-            openForecastAt(next);
-            setMode(next);
-          }}
+          onChange={(next) => openForecastAt(next)}
         />
         <span className="text-sm text-fg-2 tabular-nums max-xl:hidden">
           {joinParts([
@@ -401,7 +432,7 @@ function ForecastBody() {
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
       <div className="grid grid-cols-12 gap-4 *:col-span-12 xl:*:first:col-span-4 xl:*:last:col-span-8">
         <Lead view={view} today={today} />
-        <Runway view={view} today={today} scope={scope} />
+        <Runway view={view} today={today} scope={scope} onKpi={setKpiTeam} />
       </div>
       {view.empty ? (
         <section className={CARD_SKIN}>
@@ -425,9 +456,24 @@ function ForecastBody() {
           />
         </section>
       ) : (
-        // Its list of a day closes as the switch turns: each side has its own days.
-        <ForecastDays key={mode} view={view} scope={scope} month={today.month} />
+        <>
+          {/* Its list of a day closes as the switch turns: each side has its own days. */}
+          <ForecastDays key={mode} view={view} scope={scope} month={today.month} />
+          <ForecastTable view={view} whole={picked.kind === 'all'} onKpi={setKpiTeam} />
+        </>
       )}
+      {/* A KPI just set took its button "Đặt KPI" away: the focus goes to the đường băng. */}
+      <DialogFocusFallback value={() => document.getElementById('forecast-runway')}>
+        {edited && (
+          <TeamDialog
+            team={edited.team}
+            lead={edited.lead?.name}
+            rm={edited.rm}
+            onClose={closeKpi}
+            onSaved={closeKpi}
+          />
+        )}
+      </DialogFocusFallback>
     </>
   );
 }
