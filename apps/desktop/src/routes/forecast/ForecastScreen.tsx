@@ -5,7 +5,6 @@ import {
   formatDayMonth,
   formatPeriodValue,
   periodOf,
-  weekdayOf,
   type CalendarDate,
   type Money,
 } from '@p2c/domain';
@@ -22,6 +21,7 @@ import { CARD_SKIN, HEADING } from '../classes';
 import { formatAmountCompact } from '../money-view';
 import { KPI_STEP, kpiText } from '../overview/overview-view';
 import { Boundary } from '../team/Boundary';
+import { dayText as day, ForecastDays } from './ForecastDays';
 import {
   forecastMode,
   forecastView,
@@ -38,13 +38,16 @@ const LABEL = 'text-sm font-control text-fg-2';
 const SUB = 'block truncate text-xs text-fg-3 tabular-nums';
 const STRONG = 'font-semibold text-fg';
 const KEYS = 'm-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-sm text-fg-2 tabular-nums';
-/** The colour of each part of a bar, and of its key under it (mockup `.run-bar`, `.run-keys`). */
+/**
+ * The colour of each part of a bar, and of its key under it (mockup `.run-bar`, `.run-keys`); the
+ * weeks to come are struck through.
+ */
 const FILL: Record<RunwayPart['key'], string> = {
   achieved: 'bg-accent',
   N1: 'bg-n1',
   N2: 'bg-n2',
   N3: 'bg-n3',
-  rest: 'bg-accent/24',
+  rest: 'hatch bg-accent/24',
 };
 
 /** A number that runs to its new value ("Đếm"), its unit set smaller beside it. */
@@ -331,10 +334,10 @@ function Runway({
 }
 
 /**
- * Forecast, part 1 (spec Phase 6 §6.3 D4; mockup forecast.html `leadCard`, `runCard`, `#kpi`,
- * `#states`): for the góc nhìn picked, Dự kiến of the week or of the month from hôm nay, by the
- * switch, and the đường băng of the month against its KPI. Always the current week and month: no
- * period to pick.
+ * Forecast (spec Phase 6 §6.3 D4, D5a; mockup forecast.html `leadCard`, `runCard`, `#kpi`,
+ * `#days`, `#states`): for the góc nhìn picked, Dự kiến of the week or of the month from hôm nay,
+ * by the switch, the đường băng of the month against its KPI, then the days of the week or of the
+ * month (`ForecastDays`). Always the current week and month: no period to pick.
  */
 export function ForecastScreen() {
   return (
@@ -363,8 +366,6 @@ function ForecastBody() {
   const { picked } = useScopeState();
   const [mode, setMode] = useState<ForecastMode>(forecastMode);
   const view = useMemo(() => forecastView(data, picked, mode, today), [data, picked, mode, today]);
-  const day = (date: CalendarDate, text: string) =>
-    t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: text });
   const { start, end } = view.range;
   const scope = scopeName(picked, data.teams, data.people);
 
@@ -402,7 +403,7 @@ function ForecastBody() {
         <Lead view={view} today={today} />
         <Runway view={view} today={today} scope={scope} />
       </div>
-      {view.empty && (
+      {view.empty ? (
         <section className={CARD_SKIN}>
           <StateNote
             size="screen"
@@ -423,6 +424,9 @@ function ForecastBody() {
             }
           />
         </section>
+      ) : (
+        // Its list of a day closes as the switch turns: each side has its own days.
+        <ForecastDays key={mode} view={view} scope={scope} month={today.month} />
       )}
     </>
   );

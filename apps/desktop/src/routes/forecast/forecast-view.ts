@@ -1,17 +1,27 @@
 import {
+  addDays,
   addMoney,
+  byName,
+  calendarDate,
   closeRatePercent,
   compareDates,
   customPeriod,
+  daysBetween,
   forecast,
   forecastMonth,
   forecastWeek,
+  formatIsoDate,
   formatPercentage,
+  MAX_YEAR,
   monthProgress,
   scopeTarget,
+  weekdayOf,
   type CalendarDate,
+  type Customer,
   type ForecastAppointment,
   type ForecastData,
+  type ForecastEntry,
+  type ForecastFigures,
   type ForecastStage,
   type Money,
   type MonthProgress,
@@ -48,6 +58,7 @@ export const weekLabel = (sunday: boolean): string =>
 
 /** The tables the screen reads (`Tables`), or the rows of a golden. */
 export interface ForecastViewData extends ForecastData<ForecastAppointment> {
+  readonly customers: readonly Pick<Customer, 'id' | 'stage' | 'name'>[];
   readonly teams: readonly Pick<Team, 'id' | 'name'>[];
   readonly policies: readonly Policy[];
   readonly teamTargets: readonly TeamTarget[];
@@ -61,6 +72,35 @@ export interface ForecastTotals {
   readonly carrying: number;
   readonly missing: number;
   readonly other: number;
+}
+
+/** A lịch trong Forecast on its day, with the name of its customer. */
+export interface DayEntry extends ForecastEntry<ForecastAppointment> {
+  readonly name: string;
+}
+
+/** A day of the dải tuần or of the lưới tháng (mockup forecast.html `#days`). */
+export interface ForecastDayView {
+  readonly date: CalendarDate;
+  /** Struck through, with nothing to open: a day gone by, or one after the month (the lưới). */
+  readonly off: 'past' | 'after' | null;
+  readonly today: boolean;
+  /** Dự kiến of the day: the numbers of its lịch mang số. */
+  readonly expected: Money;
+  /** Its lịch trong Forecast, by hour (one with none first), then by name. */
+  readonly entries: readonly DayEntry[];
+  /** A lịch thiếu case size is among them: the orange dot. */
+  readonly missing: boolean;
+  /** How deep its cell is, by its share of the day with the most: 0 with no number, else 1 → 5. */
+  readonly heat: number;
+}
+
+/** A week, Monday → Saturday: its days, their dự kiến, and what the row is called. */
+export interface ForecastWeekRow {
+  readonly days: readonly ForecastDayView[];
+  readonly total: Money;
+  /** The week of the switch, by its name; else a week that runs into the month after. */
+  readonly tag: 'week' | 'nextWeek' | 'after' | null;
 }
 
 /**
@@ -101,9 +141,14 @@ export interface ForecastView {
   /** The range of the switch and its Forecast. */
   readonly range: Period;
   readonly lead: ForecastTotals;
-  /** The last day of Forecast tháng, and whether no lịch trong Forecast is left up to it. */
+  /**
+   * The last day of Forecast tháng, and whether no lịch trong Forecast is left up to it, nor in
+   * the range shown: the week may run past the month (F27), or be the one after it on a Sunday.
+   */
   readonly monthEnd: CalendarDate;
   readonly empty: boolean;
+  /** Under the two cards: the week of the switch, or each week of the month from that one. */
+  readonly weeks: readonly ForecastWeekRow[];
   /** The lịch mang số from hôm nay to the end of the month. */
   readonly monthCarrying: number;
   /** Of dự kiến tháng: the days of the week of the switch in the month, by stage; then the rest. */
@@ -152,14 +197,18 @@ export function forecastView(
   const { appointments, customers, people, policies, teams, teamTargets: targets } = data;
   const records = { appointments, customers, people, policies, teams, targets };
   const progress = monthProgress(records, today)(scope);
+  // The law of the Sunday is `forecastWeek`'s: its week starts after hôm nay on that day alone.
+  const sunday = compareDates(weekRange.start, today) > 0;
+  const range = mode === 'week' ? weekRange : monthRange;
+  const lead = mode === 'week' ? week : month;
   return {
     mode,
-    // The law of the Sunday is `forecastWeek`'s: its week starts after hôm nay on that day alone.
-    sunday: compareDates(weekRange.start, today) > 0,
-    range: mode === 'week' ? weekRange : monthRange,
-    lead: mode === 'week' ? week : month,
+    sunday,
+    range,
+    lead,
     monthEnd: monthRange.end,
-    empty: month.carrying + month.missing + month.other === 0,
+    empty: [month, lead].every((one) => one.carrying + one.missing + one.other === 0),
+    weeks: weekRows(figures(range, scope), customers, weekRange.start, range.end, today, sunday),
     monthCarrying: month.carrying,
     inWeek: inWeek.byStage,
     rest: addMoney(month.expected, -inWeek.expected),
@@ -167,6 +216,69 @@ export function forecastView(
     kpi: kpiState(records, scope, progress, today),
     pace: paceState(progress, scope, week.expected),
   };
+}
+
+const LAST_DAY = calendarDate(MAX_YEAR, 12, 31);
+
+/**
+ * The weeks from the one `first` is in to the one `end` is in, each Monday → Saturday (D-c: no
+ * Sunday), with the lịch of `figures` on their days. A day after `end` is struck through, as one
+ * before hôm nay; one after the last day the app has is left out.
+ */
+function weekRows(
+  { carrying, missing, other }: ForecastFigures<ForecastAppointment>,
+  customers: ForecastViewData['customers'],
+  first: CalendarDate,
+  end: CalendarDate,
+  today: CalendarDate,
+  sunday: boolean,
+): ForecastWeekRow[] {
+  const names = new Map(customers.map((customer) => [customer.id, customer.name]));
+  const byDay = new Map<string, DayEntry[]>();
+  for (const entry of [...carrying, ...missing, ...other]) {
+    const key = formatIsoDate(entry.appointment.date);
+    const name = names.get(entry.appointment.customerId) ?? '';
+    byDay.set(key, [...(byDay.get(key) ?? []), { ...entry, name }]);
+  }
+  const sumOf = (entries: readonly DayEntry[]): Money =>
+    entries.reduce(
+      (sum, { role, appointment }) =>
+        role === 'carrying' ? addMoney(sum, appointment.expectedCaseSize ?? 0) : sum,
+      0,
+    );
+  const top = Math.max(1, ...[...byDay.values()].map(sumOf));
+  const monday = addDays(first, 1 - weekdayOf(first));
+  const rows: ForecastWeekRow[] = [];
+  for (let week = 0; week * 7 <= daysBetween(monday, end); week++) {
+    const days: ForecastDayView[] = [];
+    for (let day = week * 7; day < week * 7 + 6 && day <= daysBetween(monday, LAST_DAY); day++) {
+      const date = addDays(monday, day);
+      const off =
+        compareDates(date, today) < 0 ? 'past' : compareDates(date, end) > 0 ? 'after' : null;
+      const entries = [...(byDay.get(formatIsoDate(date)) ?? [])].sort(
+        (a, b) =>
+          (a.appointment.time ?? '').localeCompare(b.appointment.time ?? '') ||
+          byName(a.name, b.name),
+      );
+      const expected = sumOf(entries);
+      days.push({
+        date,
+        off,
+        today: compareDates(date, today) === 0,
+        expected,
+        entries,
+        missing: entries.some((entry) => entry.role === 'missing'),
+        heat: expected > 0 ? Math.ceil((5 * expected) / top) : 0,
+      });
+    }
+    rows.push({
+      days,
+      total: days.reduce((sum, day) => addMoney(sum, day.expected), 0),
+      tag:
+        week === 0 ? (sunday ? 'nextWeek' : 'week') : days.at(-1)?.off === 'after' ? 'after' : null,
+    });
+  }
+  return rows;
 }
 
 function kpiState(

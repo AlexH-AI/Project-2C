@@ -1587,6 +1587,28 @@ export const vi = {
   'forecast.empty': 'Chưa có lịch hẹn nào từ hôm nay tới {date}',
   'forecast.empty.next':
     'Forecast cộng case size dự kiến của các lịch Đã lên lịch với KH đang ở N3, N2, N1. Đặt lịch hẹn và điền case size dự kiến để có số ở đây.',
+  'forecast.days.week': 'Tuần này theo ngày',
+  'forecast.days.nextWeek': 'Tuần sau theo ngày',
+  'forecast.days.week.meta':
+    'Thứ Hai → Thứ Bảy · bấm tên ngày để xem cả ngày, bấm một thẻ để mở hồ sơ KH',
+  'forecast.days.month': 'Tháng {month} theo tuần',
+  'forecast.days.month.meta':
+    'Thứ Hai → Thứ Bảy, không có Chủ Nhật · ô càng đậm thì ngày đó càng nhiều tiền · bấm một ô để xem các lịch của ngày',
+  'forecast.days.total': 'Cả tuần',
+  'forecast.day.past': 'đã qua',
+  'forecast.day.after': 'tháng {month}',
+  'forecast.day.noNumber': 'chưa có số',
+  'forecast.day.none': '—',
+  'forecast.day.open': 'Xem {count} lịch của {date}',
+  'forecast.row.week': 'tuần này',
+  'forecast.row.nextWeek': 'tuần sau',
+  'forecast.row.after': 'sang tháng {month}',
+  'forecast.card.missing': 'thiếu case size',
+  'forecast.card.other': 'theo lịch {date}',
+  'forecast.list.expected': '{amount} dự kiến',
+  'forecast.list.other': 'tính ở {date}: {amount}',
+  'forecast.list.note':
+    'Bấm một dòng để mở hồ sơ KH. Chỉ gồm lịch Đã lên lịch của KH đang ở N3 / N2 / N1.',
   'forecast.error.title': 'Không đọc được dữ liệu để tính Forecast',
   'forecast.error.help':
     'Dữ liệu đã lưu không bị ảnh hưởng. Bấm Thử lại; nếu lỗi lặp lại, gửi chi tiết kỹ thuật dưới đây cho người hỗ trợ.',

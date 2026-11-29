@@ -1,4 +1,11 @@
-import { calendarDate, customPeriod, formatPercentage, type Scope } from '@p2c/domain';
+import {
+  calendarDate,
+  compareDates,
+  customPeriod,
+  formatDayMonth,
+  formatPercentage,
+  type Scope,
+} from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import {
   APPOINTMENT_ROWS_D,
@@ -17,6 +24,7 @@ import {
   openForecastAt,
   runwayBar,
   weekLabel,
+  type ForecastDayView,
   type ForecastViewData,
 } from './forecast-view';
 
@@ -72,6 +80,167 @@ describe('forecastView, the number of the switch (golden D mục 2.1)', () => {
     expect([dung.empty, dung.monthEnd]).toEqual([true, d(30, 4)]);
     // Chi on Monday 19/03 has `fc-11` (thiếu case size), `fc-21` (lịch khác), `fc-24`: not empty.
     expect(forecastView(DATA, rm('re-chi'), 'week', d(19, 3)).empty).toBe(false);
+  });
+});
+
+describe('forecastView, the days under the two cards (mockup `#days`)', () => {
+  const dates = (days: readonly ForecastDayView[]) => days.map((day) => formatDayMonth(day.date));
+  const amounts = (days: readonly ForecastDayView[]) => days.map((day) => day.expected / MILLION);
+  /** Each card of a day: its lịch, what it is, and for a lịch khác the day its number lies on. */
+  const cards = (day: ForecastDayView) =>
+    day.entries.map(({ appointment, role, carrier }) =>
+      role === 'other' ? `${appointment.id} → ${formatDayMonth(carrier!.date)}` : appointment.id,
+    );
+
+  it('F01: the dải tuần has six columns, Monday → Saturday, and a card for each lịch', () => {
+    const { weeks } = forecastView(DATA, ALL, 'week', FORECAST_TODAY);
+
+    expect(weeks).toHaveLength(1);
+    const { days, total, tag } = weeks[0]!;
+    expect(dates(days)).toEqual(['12/03', '13/03', '14/03', '15/03', '16/03', '17/03']);
+    // Monday 12/03 is gone by, `fc-14` with it; hôm nay is the column of 13/03.
+    expect(days.map((day) => day.off)).toEqual(['past', null, null, null, null, null]);
+    expect(days.map((day) => day.today)).toEqual([false, true, false, false, false, false]);
+    // The five lịch mang số, each on its day; `fc-03`, `fc-04`, `fc-06` faded, `fc-08` thiếu.
+    expect(amounts(days)).toEqual([0, 90, 200, 150, 120, 60]);
+    expect(days.map(cards)).toEqual([
+      [],
+      ['fc-09'],
+      ['fc-01', 'fc-06 → 20/03'],
+      ['fc-02', 'fc-04 → 16/03'],
+      ['fc-05', 'fc-08'],
+      ['fc-03 → 15/03', 'fc-10'],
+    ]);
+    expect(days[4]!.entries.map((entry) => [entry.name, entry.role])).toEqual([
+      ['KH 53', 'carrying'],
+      ['KH 55', 'missing'],
+    ]);
+    expect(days.map((day) => day.missing)).toEqual([false, false, false, false, true, false]);
+    expect([total, tag]).toEqual([620 * MILLION, 'week']);
+  });
+
+  // F15, F16: the list of one day is the column of that day.
+  it.each(FORECAST_GOLDEN_CASES.filter((one) => one.view === 'day'))(
+    '$id: the list of one day',
+    ({ today, start, scope, expected }) => {
+      const { days } = forecastView(DATA, scope, 'week', today).weeks[0]!;
+      const day = days.find((one) => compareDates(one.date, start) === 0)!;
+      const count = (role: string) => day.entries.filter((entry) => entry.role === role).length;
+      const ofStage = (stage: string) =>
+        day.entries
+          .filter((entry) => entry.role === 'carrying' && entry.stage === stage)
+          .reduce((sum, entry) => sum + entry.appointment.expectedCaseSize!, 0);
+
+      expect({
+        expected: day.expected,
+        N1: ofStage('N1'),
+        N2: ofStage('N2'),
+        N3: ofStage('N3'),
+        carrying: count('carrying'),
+        missing: count('missing'),
+        other: count('other'),
+      }).toEqual(expected);
+    },
+  );
+
+  it('F15: a lịch khác reads its own number and the one its customer counts at', () => {
+    const day = forecastView(DATA, ALL, 'week', FORECAST_TODAY).weeks[0]!.days[2]!;
+    const other = day.entries[1]!;
+
+    expect([other.appointment.id, other.appointment.expectedCaseSize]).toEqual([
+      'fc-06',
+      200 * MILLION,
+    ]);
+    expect([other.carrier!.date, other.carrier!.expectedCaseSize]).toEqual([
+      d(20, 3),
+      250 * MILLION,
+    ]);
+  });
+
+  it('F02: the lưới tháng runs from this week, a row a week, with no Sunday', () => {
+    const { weeks } = forecastView(DATA, ALL, 'month', FORECAST_TODAY);
+
+    // 18/03 and 25/03, the Sundays, have no cell.
+    expect(weeks.map((week) => dates(week.days))).toEqual([
+      ['12/03', '13/03', '14/03', '15/03', '16/03', '17/03'],
+      ['19/03', '20/03', '21/03', '22/03', '23/03', '24/03'],
+      ['26/03', '27/03', '28/03', '29/03', '30/03', '31/03'],
+    ]);
+    const days = weeks.flatMap((week) => week.days);
+    expect(days.filter((day) => day.off).map((day) => [formatDayMonth(day.date), day.off])).toEqual(
+      [['12/03', 'past']],
+    );
+    expect(weeks.map((week) => [week.total / MILLION, week.tag])).toEqual([
+      [620, 'week'],
+      [250, null],
+      [550, null],
+    ]);
+    expect(weeks.map((week) => amounts(week.days))).toEqual([
+      [0, 90, 200, 150, 120, 60],
+      [0, 250, 0, 0, 0, 0],
+      [0, 220, 130, 0, 160, 40],
+    ]);
+    // The orange dot: `fc-08` on 16/03, `fc-11` on 19/03.
+    expect(dates(days.filter((day) => day.missing))).toEqual(['16/03', '19/03']);
+    // The deepest cell is the day with the most (20/03, 250); a day with no number has no depth.
+    const heat = (date: string) => days.find((day) => formatDayMonth(day.date) === date)!.heat;
+    expect([heat('20/03'), heat('14/03'), heat('17/03'), heat('19/03'), heat('22/03')]).toEqual([
+      5, 4, 2, 0, 0,
+    ]);
+  });
+
+  it('strikes the days after the month in the lưới, never in the dải tuần', () => {
+    // Monday 23/04: the second row is 30/04 → 05/05, of which April has the Monday alone.
+    const { weeks } = forecastView(DATA, ALL, 'month', d(23, 4));
+    expect(weeks.map((week) => week.tag)).toEqual(['week', 'after']);
+    expect(weeks[1]!.days.map((day) => day.off)).toEqual([
+      null,
+      'after',
+      'after',
+      'after',
+      'after',
+      'after',
+    ]);
+    expect(amounts(weeks[1]!.days)).toEqual([100, 0, 0, 0, 0, 0]);
+
+    // F27: the week of 30/04 runs to 05/05, and 02/05 is a day of it as any other.
+    const [week] = forecastView(DATA, ALL, 'week', d(30, 4)).weeks;
+    expect(week!.days.map((day) => day.off)).toEqual([null, null, null, null, null, null]);
+    expect(amounts(week!.days)).toEqual([100, 0, 200, 0, 0, 0]);
+  });
+
+  it('F24, F25: on a Sunday both start at the week after, "tuần sau"', () => {
+    const sunday = d(18, 3);
+    const [week] = forecastView(DATA, ALL, 'week', sunday).weeks;
+    expect([dates(week!.days)[0], week!.tag, week!.total]).toEqual([
+      '19/03',
+      'nextWeek',
+      250 * MILLION,
+    ]);
+    expect(week!.days.every((day) => day.off === null && !day.today)).toBe(true);
+
+    const rows = forecastView(DATA, ALL, 'month', sunday).weeks;
+    expect(rows.map((row) => [dates(row.days)[0], row.tag])).toEqual([
+      ['19/03', 'nextWeek'],
+      ['26/03', null],
+    ]);
+  });
+
+  it('is empty only when the range shown has no lịch either (the week may run past the month)', () => {
+    // Monday 30/04 without `fc-28`: April has nothing left for An, the week has `fc-29` on 02/05.
+    const data = {
+      ...DATA,
+      appointments: DATA.appointments.filter((appointment) => appointment.id !== 'fc-28'),
+    };
+    const an = (mode: 'week' | 'month') => forecastView(data, rm('re-an'), mode, d(30, 4));
+
+    expect([an('week').empty, an('week').lead.carrying]).toEqual([false, 1]);
+    expect(an('month').empty).toBe(true);
+    expect(
+      an('month')
+        .weeks.flatMap((week) => week.days)
+        .some((day) => day.entries.length),
+    ).toBe(false);
   });
 });
 
