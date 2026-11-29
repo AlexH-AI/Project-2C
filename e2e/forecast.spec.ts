@@ -7,6 +7,7 @@ import {
   recordMoves,
   screenSub,
   seededNames,
+  tabKey,
 } from './support';
 
 // D4a, D4b, D5a (spec Phase 6 §6.3; mockup forecast.html `leadCard`, `runCard`, `#kpi`, `#days`,
@@ -27,6 +28,17 @@ const GRID = 'Tháng 9 theo tuần';
 /** A day with lịch, as its button reads: its name, what it sums to, and in the lưới how many. */
 const dayButton = (page: Page, card: string, day: string) =>
   lead(page, card).getByRole('button', { name: new RegExp(`^${day}`) });
+/** The edge of a day, as drawn; and the green of hôm nay as a browser writes it. */
+const edge = (day: ReturnType<typeof dayButton>) =>
+  day.evaluate((node) => getComputedStyle(node).boxShadow);
+const todayGreen = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--date-today)';
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  });
 /** The line under the đường băng, whichever the seed of the day gives: the nhịp, or why none. */
 const PACE = /Nhịp cần mỗi tuần|Đã đạt KPI tháng|chưa đủ một tuần/;
 
@@ -188,9 +200,17 @@ test('Tháng này shows the lưới from this week; a day opens its list, a row 
   const today = dayButton(page, GRID, 'Thứ Ba 15/09');
   await expect(today).toHaveAccessibleName(/^Thứ Ba 15\/09 .+ \d+ lịch/);
   await expect(today).toHaveAttribute('aria-expanded', 'false');
+  // Hôm nay has the green edge, the other days the hairline.
+  const green = await todayGreen(page);
+  expect(await edge(today)).toContain(green);
+  expect(await edge(dayButton(page, GRID, 'Thứ Tư 16/09'))).not.toContain(green);
+  const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await pageHeight();
   await today.click();
   const list = page.getByRole('dialog', { name: 'Thứ Ba 15/09/2026' });
   await expect(list).toBeFocused();
+  // With no room under its day the list stands above it: the page is no longer for it.
+  expect(await pageHeight()).toBe(before);
   await expect(today).toHaveAttribute('aria-expanded', 'true');
   await expect(list.getByRole('heading')).toContainText(/\d+ lịch · Toàn bộ$/);
   const rows = list.getByRole('link');
@@ -210,12 +230,26 @@ test('Tháng này shows the lưới from this week; a day opens its list, a row 
   await expect(list).toHaveCount(0);
   const next = page.getByRole('dialog', { name: 'Thứ Tư 16/09/2026' });
   await expect(next).toBeVisible();
-  // A press outside the days closes it.
-  await runway(page).getByRole('heading').click();
+  // A press outside the list closes it, among the days too: a struck cell, the name of a row.
+  await grid.getByText('đã qua', { exact: true }).click();
   await expect(next).toHaveCount(0);
+  await today.click();
+  await expect(list).toBeVisible();
+  await grid.getByText('21/09 – 26/09').click();
+  await expect(list).toHaveCount(0);
+  // So does the focus going past its last row, to the day after.
+  await today.click();
+  await rows.last().focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(dayButton(page, GRID, 'Thứ Tư 16/09')).toBeFocused();
+  await expect(list).toHaveCount(0);
 
   await today.click();
-  const name = (await rows.first().innerText()).split('\n')[0]!.replace(/\s*N[123]$/, '');
+  // The first line of a row is its hour when it has one, then the customer and its stage.
+  const name = (await rows.first().innerText())
+    .split('\n')
+    .find((line) => !/^\d\d:\d\d$/.test(line))!
+    .replace(/\s*N[123]$/, '');
   await rows.first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hồ sơ khách hàng');
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
@@ -250,7 +284,8 @@ test('Tuần này shows the dải tuần, a card a lịch; a card opens the prof
     Number(counted[1]) + Number(counted[2] ?? 0) + Number(missing?.[1] ?? 0),
   );
 
-  // The head of a day opens the same list as its cell of the lưới.
+  // The head of a day opens the same list as its cell of the lưới; that of hôm nay is green.
+  expect(await edge(dayButton(page, STRIP, 'Thứ Ba 15/09'))).toContain(await todayGreen(page));
   await dayButton(page, STRIP, 'Thứ Ba 15/09').click();
   await expect(page.getByRole('dialog', { name: 'Thứ Ba 15/09/2026' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -280,7 +315,7 @@ test('with the names masked, neither the cards nor the list of a day show a full
   await expect(list).toBeVisible();
   expect(await fullNamesShown(page, names)).toEqual([]);
   // The first letters stand for the name, on a card and in the list.
-  const initials = /^(\p{Lu}\. )+\p{Lu}\./u;
+  const initials = /(\p{Lu}\. )+\p{Lu}\./u;
   await expect(lead(page, STRIP).getByRole('link').first()).toHaveText(initials);
   await expect(list.getByRole('link').first()).toHaveText(initials);
 });

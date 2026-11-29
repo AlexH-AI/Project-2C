@@ -120,12 +120,12 @@ Tuần cuối tháng có thể chạy sang tháng sau: các ngày đó vẫn thu
 
 ## Danh sách lịch của một ngày
 
-Bấm tên một ngày ở dải tuần, hoặc một ô có lịch ở lưới tháng, để mở danh sách lịch của ngày đó ngay dưới chỗ bấm. Mỗi dòng ghi giờ, KH, nhóm, RM, team và case size.
+Bấm tên một ngày ở dải tuần, hoặc một ô có lịch ở lưới tháng, để mở danh sách lịch của ngày đó ngay dưới chỗ bấm (phía trên, khi phía dưới hết chỗ). Mỗi dòng ghi giờ, KH, nhóm, RM, team và case size.
 
 - Lịch thiếu case size có nhãn cam "thiếu case size".
 - Lịch không mang số ghi số của chính nó, và dưới đó "tính ở … : …" là ngày và số mà KH được tính.
 
-Bấm một dòng để mở hồ sơ KH (bấm **← Forecast** ở hồ sơ để quay lại). Bấm một ngày khác để chuyển danh sách sang ngày đó; nhấn Esc hoặc bấm ra ngoài để đóng.
+Bấm một dòng để mở hồ sơ KH (bấm **← Forecast** ở hồ sơ để quay lại). Bấm một ngày khác để chuyển danh sách sang ngày đó; nhấn Esc hoặc bấm ra ngoài danh sách để đóng.
 
 Danh sách chỉ gồm lịch được tính trong Forecast: lịch **Dự kiến** từ hôm nay của KH đang ở N3, N2, N1. Lịch khác vẫn xem được ở màn Lịch hẹn.
 

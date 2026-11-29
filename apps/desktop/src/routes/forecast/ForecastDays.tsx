@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   compareDates,
   formatDate,
@@ -41,10 +41,12 @@ const CARD: Record<ForecastStage, string> = {
   N2: 'appt-card-n2',
   N3: 'appt-card-n3',
 };
-/** The depth of a cell of the lưới by its `heat`: 5 % → 34 % of the gold (mockup `--heat`). */
+/** The depth of a cell of the lưới by its `heat`: 11 % → 34 % of the gold (mockup `--heat`). */
 const HEAT = ['', 'bg-accent/11', 'bg-accent/17', 'bg-accent/22', 'bg-accent/28', 'bg-accent/34'];
-const BOX = 'rounded-control bg-fill-1 text-left inset-ring inset-ring-hairline';
-const TODAY = 'inset-ring-2 inset-ring-date-today';
+const BOX = 'rounded-control bg-fill-1 text-left';
+/** The edge of a day: the green one of hôm nay in place of the hairline, never both on one box. */
+const edge = (day: ForecastDayView) =>
+  day.today ? 'inset-ring-2 inset-ring-date-today' : 'inset-ring inset-ring-hairline';
 const profile = (entry: DayEntry) =>
   routeToHash({ screen: 'customer', id: entry.appointment.customerId });
 
@@ -191,13 +193,23 @@ function DayButton({
 }
 
 /**
- * The list of the day pressed, under it and inside the card: from the left half to the right. The
- * focus goes in as it opens, on this day or moved from another.
+ * The list of the day pressed, beside the button of its day in a box marked `data-day`: what is
+ * outside that box is outside the list. Under its day where the screen has the room, else above
+ * it (mockup ui2.js `placeBeside`), from the left half to the right: it never makes the page
+ * longer, so nothing moves under the pointer as it closes. The focus goes in as it opens, on this
+ * day or moved from another.
  */
 function DayPanel({ day, list, index, scope }: OfDay & { index: number; scope: string }) {
   const shown = isAt(list, day) && list.drawn;
   const panel = useRef<HTMLDivElement>(null);
   const { open } = list;
+  useLayoutEffect(() => {
+    const box = panel.current;
+    const [screen, of] = [box?.closest('main'), box?.parentElement];
+    if (!box || !screen || !of) return;
+    const room = screen.getBoundingClientRect().bottom - of.getBoundingClientRect().bottom;
+    box.toggleAttribute('data-above', box.offsetHeight > room);
+  }, [shown]);
   useEffect(() => {
     if (shown && open) panel.current?.focus();
   }, [shown, open]);
@@ -209,7 +221,7 @@ function DayPanel({ day, list, index, scope }: OfDay & { index: number; scope: s
       aria-label={dayText(day.date, formatDate(day.date))}
       tabIndex={-1}
       {...list.layer}
-      className={`pop motion-layer absolute top-full z-20 mt-1.5 w-108 rounded-pop px-3 pt-3.5 pb-2.5 text-md font-normal tabular-nums outline-none ${index % 6 < 3 ? 'left-0' : 'right-0'}`}
+      className={`pop motion-layer absolute top-full z-20 mt-1.5 w-108 rounded-pop data-above:top-auto data-above:bottom-full data-above:mt-0 data-above:mb-1.5 px-3 pt-3.5 pb-2.5 text-md font-normal tabular-nums outline-none ${index < 3 ? 'left-0' : 'right-0'}`}
     >
       <DayList day={day} scope={scope} />
     </div>
@@ -241,10 +253,10 @@ function Strip({ week, list, scope }: OfDays & { week: ForecastWeekRow }) {
             </span>
           </>
         );
-        const look = `flex w-full flex-col items-start gap-px px-2.5 py-2 ${BOX} ${day.today ? TODAY : ''}`;
+        const look = `flex w-full flex-col items-start gap-px px-2.5 py-2 ${BOX} ${edge(day)}`;
         return (
           <div key={formatDayMonth(day.date)} className="flex min-w-0 flex-col gap-1.5">
-            <div className="relative">
+            <span data-day className="relative block">
               {day.entries.length > 0 ? (
                 <DayButton day={day} list={list} className={look}>
                   {head}
@@ -253,7 +265,7 @@ function Strip({ week, list, scope }: OfDays & { week: ForecastWeekRow }) {
                 <div className={`${look} ${day.off ? 'hatch' : ''}`}>{head}</div>
               )}
               <DayPanel day={day} list={list} index={index} scope={scope} />
-            </div>
+            </span>
             {day.entries.map((entry) => (
               <Card key={entry.appointment.id} entry={entry} />
             ))}
@@ -309,12 +321,12 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
               <b className="block font-semibold text-fg">
                 {t('sep.range', { from: formatDayMonth(first), to: formatDayMonth(last) })}
               </b>
-              {week.tag ? t(`forecast.row.${week.tag}`, { month: last.month }) : ' '}
+              {week.tag ? t(`forecast.row.${week.tag}`, { month: last.month }) : '\u00a0'}
             </span>
             {week.days.map((day, index) => (
-              <span key={day.date.day} className="relative min-w-0 flex-1 basis-0">
+              <span key={day.date.day} data-day className="relative min-w-0 flex-1 basis-0">
                 {day.entries.length > 0 ? (
-                  <DayButton day={day} list={list} className={`${CELL} ${day.today ? TODAY : ''}`}>
+                  <DayButton day={day} list={list} className={`${CELL} ${edge(day)}`}>
                     <i aria-hidden="true" className={`absolute inset-0 ${HEAT[day.heat]}`} />
                     {day.missing && (
                       <i
@@ -336,7 +348,7 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
                     </Cell>
                   </DayButton>
                 ) : (
-                  <span className={`${CELL} ${day.off ? 'hatch' : ''} ${day.today ? TODAY : ''}`}>
+                  <span className={`${CELL} ${day.off ? 'hatch' : ''} ${edge(day)}`}>
                     <Cell day={day}>
                       {day.off ? (
                         <small className="text-xs whitespace-nowrap">{sumText(day)}</small>
@@ -374,9 +386,9 @@ export function ForecastDays({
   /** The month of hôm nay. */
   month: number;
 }) {
-  // Esc, a press outside the days and the focus going elsewhere close the list, the focus back
-  // on its day (`useLayer`); a press on another day moves it there.
-  const { open, setOpen, close, root, trigger: dayRef, drawn, layer } = useLayer();
+  // Esc, a press outside the list and the focus going elsewhere close it, the focus back on its
+  // day (`useLayer`, whose box is that of the day pressed); a press on another day moves it there.
+  const { open, setOpen, close, root: boxRef, trigger: dayRef, drawn, layer } = useLayer();
   const [picked, setPicked] = useState<CalendarDate | null>(null);
   const list: DayListState = {
     open,
@@ -386,6 +398,7 @@ export function ForecastDays({
     press: (day, button) => {
       if (open && picked !== null && compareDates(picked, day) === 0) return close();
       dayRef.current = button;
+      boxRef.current = button.closest<HTMLSpanElement>('[data-day]');
       setPicked(day);
       setOpen(true);
     },
@@ -403,13 +416,11 @@ export function ForecastDays({
           {t(week ? 'forecast.days.week.meta' : 'forecast.days.month.meta')}
         </span>
       </div>
-      <span ref={root} className="block">
-        {week ? (
-          view.weeks[0] && <Strip week={view.weeks[0]} list={list} scope={scope} />
-        ) : (
-          <Grid weeks={view.weeks} list={list} scope={scope} />
-        )}
-      </span>
+      {week ? (
+        view.weeks[0] && <Strip week={view.weeks[0]} list={list} scope={scope} />
+      ) : (
+        <Grid weeks={view.weeks} list={list} scope={scope} />
+      )}
     </section>
   );
 }
