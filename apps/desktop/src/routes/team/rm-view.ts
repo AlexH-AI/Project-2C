@@ -9,6 +9,8 @@ import {
   calendarDate,
   compareDates,
   daysBetween,
+  forecast,
+  forecastWeek,
   formatDayMonth,
   isRm,
   weekdayOf,
@@ -17,8 +19,9 @@ import {
   type Period,
   type Person,
 } from '@p2c/domain';
-import { t } from '../../i18n';
+import { joinParts, t } from '../../i18n';
 import { customerBoard, type CustomerCard } from '../customers/customers-view';
+import type { Figure } from '../KpiFigure';
 import { kpiTiles, type KpiTile } from '../overview/overview-view';
 
 /** What the RM page reads: the tables of the app. */
@@ -46,6 +49,11 @@ export interface RmView {
   readonly rm: Person;
   /** Doanh số, Tổng số HĐ, Tỷ lệ hủy, Tỷ lệ chốt of the period, each with how it is worked out. */
   readonly stats: readonly KpiTile[];
+  /**
+   * Forecast tuần, the fifth number (D6): dự kiến of the RM for this week, whatever the period
+   * picked; under it the days of the week, then its lịch thiếu case size when it has any.
+   */
+  readonly forecastWeek: Figure;
   /** N4 → N1 and the closed ones, each list longest unmet first, the ones never met last. */
   readonly open: readonly RmCustomer[];
   readonly closed: readonly RmCustomer[];
@@ -153,8 +161,9 @@ const sooner = (a: AppointmentRecord, b: AppointmentRecord): boolean => {
 
 /**
  * The RM page of `rmId` (spec Phase 6 §5, mockup search-rm-team.html `#rm`): the four numbers of
- * `period` as Tổng quan works them out, for this RM alone, and the customers whose profile names
- * this RM, as the Customers screen shows them in the scope of that RM. Null when `rmId` is no RM.
+ * `period` as Tổng quan works them out, for this RM alone, Forecast tuần as the domain does, and the
+ * customers whose profile names this RM, as the Customers screen shows them in the scope of that
+ * RM. Null when `rmId` is no RM.
  */
 export function rmView(
   data: RmData,
@@ -168,6 +177,9 @@ export function rmView(
   const stats = kpiTiles(data, period, scope, today).filter((tile) =>
     (RM_STATS as readonly string[]).includes(tile.key),
   );
+  const week = forecastWeek(today);
+  const weekly = forecast(data, today)(week, scope);
+  const missing = weekly.missing.length;
   const board = customerBoard(data, scope);
   const mine = new Set(data.customers.filter((c) => c.rmId === rmId).map((c) => c.id));
   const met = new Map<string, CalendarDate>();
@@ -207,6 +219,16 @@ export function rmView(
   return {
     rm,
     stats,
+    forecastWeek: {
+      label: t('team.forecastWeek'),
+      kind: 'money',
+      amount: weekly.expected,
+      negative: false,
+      formula: joinParts([
+        days(week.start, week.end),
+        missing > 0 && t('forecast.lead.missing', { count: missing }),
+      ]),
+    },
     open: ordered(PIPELINE_STAGES.flatMap((stage) => board.open[stage])),
     closed: ordered(CLOSED_STAGES.flatMap((stage) => board.closed[stage])),
   };

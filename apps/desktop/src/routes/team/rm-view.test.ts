@@ -11,6 +11,12 @@ import {
 } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import {
+  APPOINTMENT_ROWS_D,
+  CUSTOMER_ROWS_D,
+  FORECAST_TODAY,
+  POLICIES_D,
+} from '../../../../../packages/domain/src/golden/forecast.fixture';
+import {
   APPOINTMENTS_B,
   CUSTOMERS_B,
   PEOPLE,
@@ -93,6 +99,55 @@ describe('rmView, the four numbers of the period (golden B)', () => {
   it('is null for an id that is no RM: unknown, or a TL', () => {
     expect(rmView(GOLDEN_B, 'nobody', JAN_2028, after)).toBeNull();
     expect(rmView(GOLDEN_B, 'tl-ha', JAN_2028, after)).toBeNull();
+  });
+});
+
+describe('rmView, Forecast tuần (golden D, hôm nay 13/03/2029)', () => {
+  const customers = CUSTOMER_ROWS_D.filter((row) => !row.deleted).map((row) => row.customer);
+  const GOLDEN_D = {
+    people: PEOPLE,
+    customers: customers.map(record),
+    // Each with its own hour and stamps, which pick the lịch mang số.
+    appointments: APPOINTMENT_ROWS_D.filter(
+      (row) => !row.deleted && customers.some((c) => c.id === row.appointment.customerId),
+    ).map((row) => ({ ...asRecord(row.appointment), ...row.appointment })),
+    policies: POLICIES_D,
+    // The first transition every customer has: the list of the page sorts by it.
+    transitions: customers.map((c) => ({
+      id: `tr-${c.id}`,
+      customerId: c.id,
+      from: null,
+      to: c.stage,
+      date: calendarDate(2029, 1, 2),
+      appointmentId: null,
+    })),
+  };
+  const MILLION = 1_000_000;
+  const week = (rmId: string, today = FORECAST_TODAY, kind: 'month' | 'year' = 'month') =>
+    rmView(GOLDEN_D, rmId, periodOf(kind, today), today)!.forecastWeek;
+
+  it('F03, F04: dự kiến of this week for the RM, the days of the week under it', () => {
+    expect(week('re-an')).toEqual({
+      label: 'Forecast tuần',
+      kind: 'money',
+      amount: 350 * MILLION,
+      negative: false,
+      formula: '13/03 – 17/03',
+    });
+    expect(week('re-binh').amount).toBe(120 * MILLION);
+  });
+
+  it('F05, F06: a lịch thiếu case size is counted after the days; an RM with no lịch reads 0', () => {
+    expect(week('re-chi')).toMatchObject({
+      amount: 150 * MILLION,
+      formula: '13/03 – 17/03 · 1 lịch thiếu case size',
+    });
+    expect(week('re-dung')).toMatchObject({ amount: 0, formula: '13/03 – 17/03' });
+  });
+
+  it('is of this week whatever the period, and of the week after on a Sunday', () => {
+    expect(week('re-an', FORECAST_TODAY, 'year').amount).toBe(350 * MILLION);
+    expect(week('re-an', calendarDate(2029, 3, 18)).formula).toMatch(/^19\/03 – 24\/03/);
   });
 });
 

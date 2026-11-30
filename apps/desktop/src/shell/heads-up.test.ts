@@ -1,8 +1,14 @@
 import type { AppointmentRecord } from '@p2c/db';
 import type { CalendarDate, Person } from '@p2c/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  APPOINTMENT_ROWS_D,
+  CUSTOMER_ROWS_D,
+  FORECAST_GOLDEN_CASES,
+} from '../../../../packages/domain/src/golden/forecast.fixture';
+import { PEOPLE } from '../../../../packages/domain/src/golden/metrics.fixture';
 import type { BackgroundJob, JobKind } from './background-jobs';
-import { headsUp, leftText, pillText, shownJobs, watchMinute } from './heads-up';
+import { headsUp, leftText, missingCaseSize, pillText, shownJobs, watchMinute } from './heads-up';
 
 const day = (month: number, dayOfMonth: number): CalendarDate => ({
   year: 2026,
@@ -107,6 +113,29 @@ describe('headsUp', () => {
       'unrecorded',
     ]);
     expect(late.unrecorded).toBe(5);
+  });
+});
+
+describe('missingCaseSize, the line of "Cần làm" (golden D mục 2.1)', () => {
+  // Scenario D as the app reads it: no deleted appointment, none of a deleted customer.
+  const customers = CUSTOMER_ROWS_D.filter((row) => !row.deleted).map((row) => row.customer);
+  const appointments = APPOINTMENT_ROWS_D.filter(
+    (row) => !row.deleted && customers.some((c) => c.id === row.appointment.customerId),
+  ).map((row) => row.appointment);
+
+  // Toàn bộ and RM Chi have one, RM An and RM Dũng none: no line for them. F24 is a Sunday.
+  it.each([
+    ['F01', 1],
+    ['F05', 1],
+    ['F03', 0],
+    ['F06', 0],
+    ['F24', 1],
+  ])('%s: %i lịch thiếu case size, the count of Forecast tuần for the scope', (id, count) => {
+    const golden = FORECAST_GOLDEN_CASES.find((one) => one.id === id)!;
+    expect(golden.expected.missing).toBe(count);
+    expect(
+      missingCaseSize({ people: PEOPLE, customers, appointments }, golden.scope, golden.today),
+    ).toEqual({ count, nextWeek: id === 'F24' });
   });
 
   it('keeps an appointment due this very minute as the next, with no minute left', () => {

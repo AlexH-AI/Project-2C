@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { formatDate, formatLocalTime, fromLocalDate, weekdayOf, type Scope } from '@p2c/domain';
 import { Button, Mark, NavIcon, useLayer, type NavIconName } from '@p2c/ui';
-import { useDatabase, useTables } from '../data/AppDataContext';
+import { useDatabase, useTables, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { createdToast } from '../routes/appointments/appointment-form';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../routes/appointments/appointments-view';
 import { OutcomeDialog } from '../routes/appointments/OutcomeDialog';
 import { BADGE } from '../routes/classes';
+import { openForecastAt } from '../routes/forecast/forecast-view';
 import {
   jobPercent,
   jobPillText,
@@ -24,6 +25,7 @@ import {
 import {
   headsUp,
   leftText,
+  missingCaseSize,
   pillText,
   shownJobs,
   watchMinute,
@@ -137,6 +139,12 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
     () => headsUp(appointments, people, scope, now),
     [appointments, people, scope, now],
   );
+  // By the day, not the minute: the Forecast reads every appointment.
+  const today = useToday();
+  const missing = useMemo(
+    () => missingCaseSize({ appointments, customers, people }, scope, today),
+    [appointments, customers, people, scope, today],
+  );
   const narrow = useSyncExternalStore(onResize, narrowNow, () => false);
   const masked = useMasked();
   const { open, setOpen, close, root, trigger: pill, drawn, layer } = useLayer();
@@ -216,6 +224,7 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
         >
           <TodayPanel
             view={view}
+            missing={missing}
             label={label}
             now={now}
             jobs={jobs}
@@ -250,12 +259,14 @@ const ROW_END: Partial<Record<HeadsUpState, string>> = { next: `${BADGE} text-in
 /**
  * The panel of today (mockup `#now`, "Bảng hôm nay"): every appointment of the day by time, the
  * next one on a light gold, one passed with no outcome with "Ghi kết quả" (dialog 6c); "Cần làm"
- * leads to Lịch hẹn; "Việc chạy nền", the jobs running and the latest ended, Thử lại by a failure;
+ * leads to Lịch hẹn, and to the lịch thiếu case size on Forecast (D6); "Việc chạy nền", the jobs
+ * running and the latest ended, Thử lại by a failure;
  * a long list of them scrolls, so the panel stays in a window of 1 100 × 700 (review of PR 1505).
  * Masked names show masked.
  */
 function TodayPanel({
   view,
+  missing,
   label,
   now,
   jobs,
@@ -265,6 +276,8 @@ function TodayPanel({
   onClose,
 }: {
   view: HeadsUpView;
+  /** The lịch thiếu case size of Forecast tuần, for the scope of the pill. */
+  missing: ReturnType<typeof missingCaseSize>;
   /** The scope as the toolbar names it. */
   label: string;
   now: Date;
@@ -296,6 +309,10 @@ function TodayPanel({
     date: formatDate(today),
   });
   const heading = 'm-0 mb-1.5 flex items-baseline gap-2 text-sm font-semibold';
+  const go = (screen: 'appointments' | 'forecast') => {
+    onClose();
+    navigate(routeToHash({ screen }));
+  };
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const next = list.current?.querySelector<HTMLElement>('[data-next]');
@@ -315,10 +332,12 @@ function TodayPanel({
         </small>
       </h2>
       {rows.length === 0 && <p className="m-0 text-sm text-fg-2">{t('headsUp.todayNone')}</p>}
-      {/* A busy day scrolls in the panel, which opens on the next one. */}
+      {/* A busy day scrolls in the panel, which opens on the next one. 360 px: the two buttons of
+          "Cần làm" take two lines with the type of macOS, and the panel still ends inside a
+          window of 1 100 × 700 (WebKit, PR 1630). */}
       <ul
         ref={list}
-        className="relative -mx-2 my-0 flex max-h-100 list-none flex-col overflow-y-auto px-2"
+        className="relative -mx-2 my-0 flex max-h-90 list-none flex-col overflow-y-auto px-2"
       >
         {rows.map((row, index) => {
           const a = row.appointment;
@@ -360,18 +379,30 @@ function TodayPanel({
       </ul>
       <hr className="my-2.5 border-0 border-t border-hairline" />
       <h2 className={heading}>{t('headsUp.todo')}</h2>
-      {view.unrecorded > 0 ? (
-        <Button
-          size="sm"
-          onClick={() => {
-            onClose();
-            navigate(routeToHash({ screen: 'appointments' }));
-          }}
-        >
-          {t('headsUp.unrecorded', { count: view.unrecorded })}
-        </Button>
-      ) : (
+      {view.unrecorded + missing.count === 0 ? (
         <p className="m-0 text-sm text-fg-2">{t('headsUp.unrecordedNone')}</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {view.unrecorded > 0 && (
+            <Button size="sm" onClick={() => go('appointments')}>
+              {t('headsUp.unrecorded', { count: view.unrecorded })}
+            </Button>
+          )}
+          {missing.count > 0 && (
+            <Button
+              size="sm"
+              onClick={() => {
+                // The week and its list are asked for first: Forecast opens on them.
+                openForecastAt('week', true);
+                go('forecast');
+              }}
+            >
+              {t(missing.nextWeek ? 'headsUp.missingNext' : 'headsUp.missing', {
+                count: missing.count,
+              })}
+            </Button>
+          )}
+        </div>
       )}
       <hr className="my-2.5 border-0 border-t border-hairline" />
       <h2 className={heading}>{t('jobs.title')}</h2>

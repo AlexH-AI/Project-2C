@@ -3,18 +3,21 @@ import {
   addDays,
   canShift,
   customPeriod,
+  forecast,
+  forecastWeek,
   formatIsoMonth,
   formatPeriodValue,
   isInPeriod,
   isPipelineStage,
   isRm,
   maxFee,
-  periodMetrics,
   periodOf,
+  policyMetrics,
   shift,
   type CalendarDate,
   type Customer,
-  type MetricsData,
+  type ForecastAppointment,
+  type ForecastData,
   type Money,
   type Period,
   type Person,
@@ -121,16 +124,27 @@ export interface TeamBrief {
   readonly revenue: Money;
   /** Số HĐ: Tổng số HĐ, policies issued less policies cancelled. */
   readonly net: number;
+  /** Forecast tuần: dự kiến of the team for `week`, this week (D6). */
+  readonly forecast: Money;
+  readonly week: Period;
+}
+
+/** What the top of a team reads: the live records of the Forecast, and the policies. */
+export interface TeamBriefData extends ForecastData<ForecastAppointment> {
+  readonly policies: readonly Policy[];
 }
 
 /**
- * Doanh số and Số HĐ of the team for the month running, up to today: Team & nhân sự has no period
- * to pick (mockup `#team`, "Ba số"). Forecast tuần comes with D6.
+ * Doanh số and Số HĐ of the team for the month running, up to today, and its Forecast tuần: Team &
+ * nhân sự has no period to pick (mockup `#team`, "Ba số"). Neither counts RF, so the screen reads
+ * no stage transition for them.
  */
-export function teamBrief(data: MetricsData, teamId: string, today: CalendarDate): TeamBrief {
+export function teamBrief(data: TeamBriefData, teamId: string, today: CalendarDate): TeamBrief {
+  const scope = { kind: 'team', teamId } as const;
   const month = customPeriod(periodOf('month', today).start, today);
-  const { revenue, netCount } = periodMetrics(data, month, { kind: 'team', teamId });
-  return { revenue, net: netCount };
+  const { revenue, netCount } = policyMetrics(data, month, scope);
+  const week = forecastWeek(today);
+  return { revenue, net: netCount, forecast: forecast(data, today)(week, scope).expected, week };
 }
 
 /** At most this many customers of the trash are named in mockup 9b; the others are counted. */

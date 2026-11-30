@@ -127,7 +127,6 @@ export function TeamDialog({
   const [target] = useState(() => targetField(teamTargets, team?.id, data.today()));
   const [targetText, setTargetText] = useState(target.text);
   const [targetError, setTargetError] = useState<string>();
-  const leadText = lead ?? t('team.noLead');
   const kpi = targetChange(target, targetText);
 
   const save = () => {
@@ -160,7 +159,7 @@ export function TeamDialog({
           ? t('team.editSub', {
               team: team.name,
               rm,
-              name: lead ? t('rmPage.lead', { name: lead }) : leadText,
+              name: lead ? t('rmPage.lead', { name: lead }) : t('team.noLead'),
             })
           : t('team.newSub')
       }
@@ -179,7 +178,7 @@ export function TeamDialog({
         <TeamTop
           small
           team={{ name: normalizeText(name) || t('team.nameLabel'), color, icon }}
-          lead={lead ?? <span className="font-normal text-fg-3">{leadText}</span>}
+          lead={lead}
         />
       </figure>
       <TextField

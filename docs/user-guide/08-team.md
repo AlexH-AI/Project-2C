@@ -21,6 +21,8 @@ Chỉ RM có chỉ số. TL, IS, BD, BDM là **người phối hợp** trong l�
 - Khung **Team** bên trái liệt kê các team, mỗi team ghi "TL · … RM" hoặc "chưa có TL · … RM". Bấm một team để xem bên phải.
 - Khung **Người hỗ trợ** liệt kê IS / BD / BDM, mỗi người có nút **Sửa**.
 - Bên phải: tên team, TL (kèm **Sửa**) hoặc "chưa có TL" kèm **+ Thêm TL**; nút **Đổi tên team** và **Xóa team**.
+- Dưới tên team là ba số của team: **Doanh số** và **Số HĐ** của tháng đang chạy tới hôm nay, và **Forecast tuần**, doanh số dự kiến từ hôm nay tới hết Thứ Bảy tuần này (hôm nay Chủ Nhật thì là tuần sau), kèm khoảng ngày. Màn này không có bộ chọn kỳ nên ba số không đổi theo kỳ. Cách tính Forecast: [12. Forecast](12-forecast.md).
+- Bấm tên một RM trong bảng để mở trang của RM đó. Ô **Forecast tuần** ở đầu trang cũng là tuần này, dù viên kỳ trên thanh công cụ đang ở kỳ nào; dưới số là khoảng ngày và số lịch thiếu case size của tuần, nếu có.
 
 Bảng thành viên chỉ liệt kê RM của team. Bấm tiêu đề cột để sắp xếp; chọn team khác, bảng vẫn sắp theo cột đã chọn:
 

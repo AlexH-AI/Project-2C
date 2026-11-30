@@ -1,12 +1,17 @@
 import type { AppointmentRecord } from '@p2c/db';
 import {
   compareDates,
+  forecast,
+  forecastWeek,
   formatDayMonth,
   formatLocalTime,
   fromLocalDate,
   minuteOfDay,
   scopeMatcher,
   weekdayOf,
+  type CalendarDate,
+  type ForecastAppointment,
+  type ForecastData,
   type Person,
   type Scope,
 } from '@p2c/domain';
@@ -88,6 +93,23 @@ export function headsUp(
       .sort(byWhen)
       .map((appointment) => ({ appointment, state: stateOf(appointment) })),
     unrecorded,
+  };
+}
+
+/**
+ * The line of lịch thiếu case size of "Cần làm" (D6, mockup `#now`), for the scope picked: those
+ * of Forecast tuần as the domain lists them, so the count is the one Forecast opens on, and the one
+ * luật 3 of Điểm nhấn reads. On a Sunday that week is the next one (`nextWeek`).
+ */
+export function missingCaseSize(
+  data: ForecastData<ForecastAppointment>,
+  scope: Scope,
+  today: CalendarDate,
+): { readonly count: number; readonly nextWeek: boolean } {
+  const week = forecastWeek(today);
+  return {
+    count: forecast(data, today)(week, scope).missing.length,
+    nextWeek: compareDates(week.start, today) > 0,
   };
 }
 

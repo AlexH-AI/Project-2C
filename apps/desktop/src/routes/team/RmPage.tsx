@@ -12,7 +12,6 @@ import {
 } from '@p2c/domain';
 import {
   Button,
-  Count,
   DataTable,
   PeriodPill,
   Segmented,
@@ -28,13 +27,8 @@ import { ScreenBar } from '../../shell/ScreenBar';
 import { isReturning, navigate } from '../../shell/useRoute';
 import { BADGE, CARD, CARD_SKIN, CELL_NAME, HEADING, LINK, ROOMY } from '../classes';
 import { CustomerFormDialog } from '../customers/CustomerDialogs';
-import {
-  KPI_STEP,
-  kpiText,
-  viewingLine,
-  viewingText,
-  type KpiTile,
-} from '../overview/overview-view';
+import { KpiFigure, type Figure } from '../KpiFigure';
+import { viewingLine, viewingText } from '../overview/overview-view';
 import { PERIOD_LABELS } from '../period-labels';
 import { stageBadge } from '../stage-badge';
 import { Boundary } from './Boundary';
@@ -208,33 +202,11 @@ const columnsOf = (
   },
 ];
 
-/** One of the four numbers of the period, with how it is worked out (mockup `#rm`). */
-function Stat({ tile }: { tile: KpiTile }) {
+/** One of the five numbers at the top, with how it is worked out (mockup `#rm`). */
+function Stat({ figure }: { figure: Figure }) {
   return (
-    <section aria-label={tile.label} className={`${CARD_SKIN} flex flex-col gap-1.5 ${ROOMY}`}>
-      <h3 className="m-0 text-sm font-normal text-fg-2">{tile.label}</h3>
-      <p
-        className={`m-0 text-2xl leading-tight font-semibold tabular-nums ${tile.negative ? 'text-danger' : ''}`}
-      >
-        <Count
-          value={tile.amount}
-          step={KPI_STEP[tile.kind]}
-          write={(amount) => {
-            const { value, unit, unitSpaced } = kpiText(tile.kind, amount);
-            return (
-              <>
-                {value}
-                {unit && (
-                  <small className="text-md font-medium text-fg-3">
-                    {unitSpaced ? ` ${unit}` : unit}
-                  </small>
-                )}
-              </>
-            );
-          }}
-        />
-      </p>
-      {tile.formula && <p className="m-0 text-xs text-fg-2 tabular-nums">{tile.formula}</p>}
+    <section aria-label={figure.label} className={`${CARD_SKIN} flex flex-col gap-1.5 ${ROOMY}`}>
+      <KpiFigure figure={figure} />
     </section>
   );
 }
@@ -275,7 +247,8 @@ export function CadenceFailed({ retry }: { retry: () => void }) {
 
 /**
  * The page of an RM (spec Phase 6 §5, mockup search-rm-team.html `#rm`): the four numbers of the
- * period of its pill, then the customers whose profile names this RM, longest unmet first. A
+ * period of its pill and Forecast tuần, always of this week (D6), then the customers whose profile
+ * names this RM, longest unmet first. A
  * customer opens by "Mở"; the way back draws the page as it was left. A page of no RM never comes
  * here: the shell takes it to Team & nhân sự (`resolveRoute`).
  */
@@ -364,10 +337,12 @@ function RmPageBody({ id }: { id: string }) {
           {t('person.edit')}
         </Button>
       </section>
-      <div data-part className="grid grid-cols-4 gap-3">
+      {/* Five in a row, three under 1 280 px (mockup `.rm-stats`, @container 1240). */}
+      <div data-part className="grid grid-cols-5 gap-3 max-xl:grid-cols-3">
         {stats.map((tile) => (
-          <Stat key={tile.key} tile={tile} />
+          <Stat key={tile.key} figure={tile} />
         ))}
+        <Stat figure={view.forecastWeek} />
       </div>
       <section aria-labelledby="rm-page-list" className={`${CARD} flex flex-col gap-3`}>
         <div className="flex flex-wrap items-center gap-2">
