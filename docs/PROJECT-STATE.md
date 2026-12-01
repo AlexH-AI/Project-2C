@@ -869,7 +869,7 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
 - 2026-12-01 (Home PC, ordinary session, Opus): **Neon in place of Codex at phase-close reviews** (ADR-0001 appendix M16, G1).
   - The OWNER bought Google AI Pro "để cho các round deep review sắp tới thay thế cho Codex". Claude built a trial: Gemini 4 Neon (Antigravity IDE, Auto permissions, rules in the prompt only, as the OWNER chose) reran Codex's run 6 brief at `5b1328a`. Claude's grading (`docs/reviews/2026-12-01-thu-neon-chay-lai-luot-6.md`): 28 / 29 findings right (Codex run 6: 8), DR6-178 found (graded too low), 13 right findings outside the 35 DR6 families of run 6.
   - On the three findings still on `main` that block release under K48, the OWNER chose "Ghi sổ, ra Issue sửa": T-547 #1633 (NER6-A1, A5), T-548 #1634 (NER6-A6); ledger PR #1635. The nine non-blocking findings are not in the ledger yet.
-  - The OWNER then asked for the appendix ("Soạn phụ lục"); this entry and M16 come in its PR.
+  - The OWNER then asked for the appendix ("Soạn phụ lục"). Claude drafted M16 in PR #1636; the OWNER approved it the same day: "Duyệt G1".
 
 ## Next decision
 

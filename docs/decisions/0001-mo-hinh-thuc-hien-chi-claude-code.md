@@ -268,9 +268,9 @@ Owner 25/11/2026, chat ở Home PC, sau đợt 5b của `auto-issues` (PR #1505,
 
 `CLAUDE.md` bước 4, skill `review-pr` §3, §3.B, §4, §5, skill `auto-issues` (mô tả, §2, §3.2–§3.4b, §4, §5), `.claude/rules/ci.md`, `tools/auto-wait*`, `tools/session-core.mjs` (chỉ export `REVIEWERS`) và `docs/PROJECT-STATE.md` sửa theo phụ lục này.
 
-## Phụ lục — Neon thay Codex ở review đóng phase (M16 — đề xuất G1, chờ Owner duyệt · PR này)
+## Phụ lục — Neon thay Codex ở review đóng phase (M16 — Accepted G1, Owner quyết 01/12/2026 · PR #1636)
 
-Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về là để cho các round deep review sắp tới thay thế cho Codex"; sau bài thử, khi Claude hỏi có soạn phụ lục cho Neon thay Codex không: "Soạn phụ lục". Đổi bên review ngoài Claude là cổng G1 như M4 … M7, M10, M13.
+Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về là để cho các round deep review sắp tới thay thế cho Codex"; sau bài thử, khi Claude hỏi có soạn phụ lục cho Neon thay Codex không: "Soạn phụ lục". Đổi bên review ngoài Claude là cổng G1 như M4 … M7, M10, M13. Claude soạn phụ lục này trong PR #1636; Owner duyệt cùng ngày: "Duyệt G1".
 
 - **Bài thử** (01/12/2026, bản chấm `docs/reviews/2026-12-01-thu-neon-chay-lai-luot-6.md`, báo cáo gốc `docs/reviews/raw/2026-12-01/neon/`): Gemini 4 Neon trong Antigravity IDE (gói Google AI Pro của Owner) làm lại đúng đề Codex lượt 6 (SHA `5b1328a`, gói A–F, prompt Codex chỉ đổi phần riêng). Claude chấm theo tổng hợp lượt 6 với tiêu chí đặt trước khi chạy:
   - 28 / 29 phát hiện đúng (Codex lượt 6: 8); 1 không xác nhận được (≈ 3 %);
