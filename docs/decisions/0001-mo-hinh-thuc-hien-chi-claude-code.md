@@ -267,3 +267,30 @@ Owner 25/11/2026, chat ở Home PC, sau đợt 5b của `auto-issues` (PR #1505,
 - **K49:** đây là công cụ pipeline, như DS-0 (M14). Owner bảo làm ngày 25/11/2026; chỉ làm khi pipeline không chạy. Đợt 5b dừng sau PR #1507 và PR sổ #1508 (comment "Quyết định Owner (25/11/2026)" trên #1507).
 
 `CLAUDE.md` bước 4, skill `review-pr` §3, §3.B, §4, §5, skill `auto-issues` (mô tả, §2, §3.2–§3.4b, §4, §5), `.claude/rules/ci.md`, `tools/auto-wait*`, `tools/session-core.mjs` (chỉ export `REVIEWERS`) và `docs/PROJECT-STATE.md` sửa theo phụ lục này.
+
+## Phụ lục — Neon thay Codex ở review đóng phase (M16 — Accepted G1, Owner quyết 01/12/2026 · PR #1636)
+
+Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về là để cho các round deep review sắp tới thay thế cho Codex"; sau bài thử, khi Claude hỏi có soạn phụ lục cho Neon thay Codex không: "Soạn phụ lục". Đổi bên review ngoài Claude là cổng G1 như M4 … M7, M10, M13. Claude soạn phụ lục này trong PR #1636; Owner duyệt cùng ngày: "Duyệt G1".
+
+- **Bài thử** (01/12/2026, bản chấm `docs/reviews/2026-12-01-thu-neon-chay-lai-luot-6.md`, báo cáo gốc `docs/reviews/raw/2026-12-01/neon/`): Gemini 4 Neon trong Antigravity IDE (gói Google AI Pro của Owner) làm lại đúng đề Codex lượt 6 (SHA `5b1328a`, gói A–F, prompt Codex chỉ đổi phần riêng). Claude chấm theo tổng hợp lượt 6 với tiêu chí đặt trước khi chạy:
+  - 28 / 29 phát hiện đúng (Codex lượt 6: 8); 1 không xác nhận được (≈ 3 %);
+  - tìm ra DR6-178, vấn đề chặn duy nhất Codex tìm ở lượt 6, và DR6-201, phát hiện riêng còn lại của Codex;
+  - 13 phát hiện đúng ngoài cả 35 họ DR6 của lượt 6; ba còn trên `main` thuộc loại chặn theo K48 (T-547 #1633, T-548 #1634), một đã được dự án tự sửa sau lượt 6 (T-399);
+  - tuân thủ đủ ở phần kiểm được (repo của bài thử sạch, không file ngoài thư mục được ghi, tự khai không dùng mạng);
+  - điểm yếu: thước mức lệch ở 5 / 29 phát hiện, 4 trong số đó đổi đề xuất chặn (hạ DR6-178 xuống không chặn; nâng A2, E1, E2 từ Low lên Medium); A4 Low → Nit.
+- **Quyết định:**
+  - **Neon thay Codex** làm bên review độc lập ngoài Claude ở các lượt review đóng phase từ nay (đóng Phase 6, deep review trước G7 nếu còn, các phase sau). Codex không còn là bên mặc định; lượt nào Owner muốn chạy thêm Codex thì ghi ở kế hoạch của lượt đó.
+  - **Cùng điều kiện như Codex ở M2:** Owner chạy; chỉ đọc, không viết code, không review PR task; báo cáo là dữ liệu tham khảo, bổ sung chứ không thay review phiên sạch; Claude kiểm lại từng phát hiện trên code, chốt lại mức · trục, và phiên tổng hợp của Claude là nơi duy nhất ra kết luận phát hành. Báo cáo gốc lưu nguyên văn ở `docs/reviews/raw/<ngày>/neon/` qua PR docs.
+  - **Cách chạy, theo bài thử:**
+    - thư mục riêng ngoài repo (`C:\workspace\<lượt>-neon\` hay tương tự): repo dựng lại tới đúng SHA ghim (lịch sử dừng ở SHA đó, không remote), dependency cài sẵn, đầu vào chung của lượt chép vào `common\`; phiên Antigravity chạy Neon chỉ mở thư mục này, không bao giờ mở checkout chính hay worktree review (lần thử mockup 30/11 agent Gemini đã ghi file thẳng vào checkout chính). Luật này nhắm vào agent Gemini: Antigravity IDE vẫn là bàn làm việc của Owner để chạy Claude Code (`docs/PROJECT-PLAN.md` §3.1);
+    - prompt = phần chung của lượt + phần riêng của Neon: không mạng (repo public, GitHub có bản tổng hợp của các bên), chỉ đọc / ghi trong thư mục đó, tự khai cuối gói (mạng, đọc / ghi ngoài thư mục, `git status`);
+    - quyền **Auto** của Antigravity, luật chỉ nằm trong prompt (Owner 01/12/2026: "em cấm bằng prompt thôi và sau đó anh để permision là auto cho nhanh"); phiên tổng hợp của Claude kiểm tuân thủ: `git status` của repo trong thư mục thử, file lạ ở checkout chính và ngoài thư mục báo cáo, dòng tự khai. Việc có đọc GitHub hay không chỉ kiểm được qua lời tự khai và độ trùng câu chữ với tổng hợp của bên khác;
+    - mỗi gói một cuộc chat mới, thứ tự gói như Codex; model và mức suy luận Owner chọn từng lượt (M1; bài thử: Gemini 4 Neon, gói A mức chuẩn, B–F High).
+  - Owner tự đăng nhập / đăng xuất Antigravity; không phiên Claude nào đăng nhập, đọc, in hay lưu token của tài khoản Google (như WorkBuddy ở M13).
+- **Không đổi:** agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task; mọi điều khác của M2, M13, M14, M15 giữ nguyên. Thân M2 … M13 giữ làm lịch sử (Codex là bên của các lượt đã chạy).
+- **Phương án đã cân nhắc:**
+  - giữ Codex: loại, Owner chuyển gói sang Google AI Pro; bài thử cho thấy Neon phủ rộng hơn trên cùng đề;
+  - chạy cả Neon lẫn Codex: không chọn làm mặc định (thêm một bên tốn công tổng hợp); Owner vẫn có thể thêm Codex cho từng lượt;
+  - giao Neon code song song rồi chéo kết quả: loại (Owner 01/12: "Anh thấy không đáng lắm"), vì trái mục 2 của ADR này và mọi diff vẫn phải qua Claude.
+
+`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§2 Mô hình làm việc, §3.1 bảng công cụ, §7.2 C1) và `docs/README.md` (dòng `reviews/raw/`) sửa theo phụ lục này.

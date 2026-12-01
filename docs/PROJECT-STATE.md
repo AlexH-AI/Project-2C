@@ -22,7 +22,7 @@ GitHub is the source of truth for Home PC <-> Office laptop continuity.
 
 ## Execution model
 
-Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex joins only as an independent reviewer at phase close, ADR-0001 appendix M2); since 2026-10-17 Claude may use subagents / Workflow when the OWNER turns them on (ADR-0001 appendix M8); the OWNER picks the model and effort for each session (ADR-0001 appendix M1, 2026-09-29; before: Opus 5.5, effort medium). Claude works autonomously except at OWNER approval gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
+Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex joins only as an independent reviewer at phase close, ADR-0001 appendix M2; from 2026-12-01 Gemini 4 Neon takes Codex's place there, appendix M16); since 2026-10-17 Claude may use subagents / Workflow when the OWNER turns them on (ADR-0001 appendix M8); the OWNER picks the model and effort for each session (ADR-0001 appendix M1, 2026-09-29; before: Opus 5.5, effort medium). Claude works autonomously except at OWNER approval gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
 
 ## Current OWNER decisions
 
@@ -866,6 +866,10 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
          - Option not chosen: "Issue docs riêng".
     - **Decided by Claude while writing the Issue:** T-545 #1609 is `risk:low` and `ready-for-agent` (its files are outside the "không tự sửa" fence of `auto-issues`, so it runs in the pipeline, unlike DS-16 and DS-22), with no build label and nothing in "Bị chặn bởi". Budget by `classifyFile` of `tools/size-report-core.mjs`: ≈ 10–20 product lines / ≈ 50–80 test lines.
   - Run 6 queue (`auto-issues`, Fable): #1595 (T-533, records these decisions) → #1609 (T-545, DS-27) → #1596 (D2a) → #1597 (D2b) → #1598 (D3) → #1599 (D4) → #1600 (D5a) → #1601 (D5b) → #1602 (D6) → #1603 (D7) → #1604 (D8a) → #1605 (D8b) → #1606 (D8c). T-526 #1570 (DS-22) is done: PR #1594 merged on 28/11/2026. Run 6b (E1 … E6) has no Issues yet.
+- 2026-12-01 (Home PC, ordinary session, Opus): **Neon in place of Codex at phase-close reviews** (ADR-0001 appendix M16, G1).
+  - The OWNER bought Google AI Pro "để cho các round deep review sắp tới thay thế cho Codex". Claude built a trial: Gemini 4 Neon (Antigravity IDE, Auto permissions, rules in the prompt only, as the OWNER chose) reran Codex's run 6 brief at `5b1328a`. Claude's grading (`docs/reviews/2026-12-01-thu-neon-chay-lai-luot-6.md`): 28 / 29 findings right (Codex run 6: 8), DR6-178 found (graded too low), 13 right findings outside the 35 DR6 families of run 6.
+  - On the three findings still on `main` that block release under K48, the OWNER chose "Ghi sổ, ra Issue sửa": T-547 #1633 (NER6-A1, A5), T-548 #1634 (NER6-A6); ledger PR #1635. The nine non-blocking findings are not in the ledger yet.
+  - The OWNER then asked for the appendix ("Soạn phụ lục"). Claude drafted M16 in PR #1636; the OWNER approved it the same day: "Duyệt G1".
 
 ## Next decision
 
