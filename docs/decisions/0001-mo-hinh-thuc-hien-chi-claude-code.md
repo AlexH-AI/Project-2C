@@ -272,12 +272,12 @@ Owner 25/11/2026, chat ở Home PC, sau đợt 5b của `auto-issues` (PR #1505,
 
 Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về là để cho các round deep review sắp tới thay thế cho Codex"; sau bài thử, khi Claude hỏi có soạn phụ lục cho Neon thay Codex không: "Soạn phụ lục". Đổi bên review ngoài Claude là cổng G1 như M4 … M7, M10, M13. Claude soạn phụ lục này trong PR #1636; Owner duyệt cùng ngày: "Duyệt G1".
 
-- **Bài thử** (01/12/2026, bản chấm `docs/reviews/2026-12-01-thu-neon-chay-lai-luot-6.md`, báo cáo gốc `docs/reviews/raw/2026-12-01/neon/`): Gemini 4 Neon trong Antigravity IDE (gói Google AI Pro của Owner) làm lại đúng đề Codex lượt 6 (SHA `5b1328a`, gói A–F, prompt Codex chỉ đổi phần riêng). Claude chấm theo tổng hợp lượt 6 với tiêu chí đặt trước khi chạy:
+- **Bài thử** (01/12/2026, bản chấm `docs/reviews/2026-12-01-thu-neon-chay-lai-luot-6.md`, báo cáo gốc `docs/reviews/raw/2026-12-01/neon/`): Gemini 4 Neon trong Antigravity IDE (gói Google AI Pro của Owner) làm lại đúng đề Codex lượt 6 (SHA `5b1328a`, gói A–F; prompt Codex với phần riêng viết lại cho Neon, phần chung chỉ đổi đường dẫn và hai câu về Neon). Claude chấm theo tổng hợp lượt 6 với tiêu chí đặt trước khi chạy:
   - 28 / 29 phát hiện đúng (Codex lượt 6: 8); 1 không xác nhận được (≈ 3 %);
   - tìm ra DR6-178, vấn đề chặn duy nhất Codex tìm ở lượt 6, và DR6-201, phát hiện riêng còn lại của Codex;
   - 13 phát hiện đúng ngoài cả 35 họ DR6 của lượt 6; ba còn trên `main` thuộc loại chặn theo K48 (T-547 #1633, T-548 #1634), một đã được dự án tự sửa sau lượt 6 (T-399);
   - tuân thủ đủ ở phần kiểm được (repo của bài thử sạch, không file ngoài thư mục được ghi, tự khai không dùng mạng);
-  - điểm yếu: thước mức lệch ở 5 / 29 phát hiện, 4 trong số đó đổi đề xuất chặn (hạ DR6-178 xuống không chặn; nâng A2, E1, E2 từ Low lên Medium); A4 Low → Nit.
+  - điểm yếu: thước mức lệch ở 5 / 29 phát hiện, 3 trong số đó đổi đề xuất chặn (hạ DR6-178 xuống không chặn; nâng E1, E2 từ Low lên Medium); A2 Medium thay Low · D (vẫn chặn), A4 Low → Nit.
 - **Quyết định:**
   - **Neon thay Codex** làm bên review độc lập ngoài Claude ở các lượt review đóng phase từ nay (đóng Phase 6, deep review trước G7 nếu còn, các phase sau). Codex không còn là bên mặc định; lượt nào Owner muốn chạy thêm Codex thì ghi ở kế hoạch của lượt đó.
   - **Cùng điều kiện như Codex ở M2:** Owner chạy; chỉ đọc, không viết code, không review PR task; báo cáo là dữ liệu tham khảo, bổ sung chứ không thay review phiên sạch; Claude kiểm lại từng phát hiện trên code, chốt lại mức · trục, và phiên tổng hợp của Claude là nơi duy nhất ra kết luận phát hành. Báo cáo gốc lưu nguyên văn ở `docs/reviews/raw/<ngày>/neon/` qua PR docs.
@@ -293,4 +293,41 @@ Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về l�
   - chạy cả Neon lẫn Codex: không chọn làm mặc định (thêm một bên tốn công tổng hợp); Owner vẫn có thể thêm Codex cho từng lượt;
   - giao Neon code song song rồi chéo kết quả: loại (Owner 01/12: "Anh thấy không đáng lắm"), vì trái mục 2 của ADR này và mọi diff vẫn phải qua Claude.
 
-`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§2 Mô hình làm việc, §3.1 bảng công cụ, §7.2 C1) và `docs/README.md` (dòng `reviews/raw/`) sửa theo phụ lục này.
+`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§2 Mô hình làm việc, §3.1 bảng công cụ, §7.2 C1), `docs/README.md` (dòng `reviews/raw/`) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
+
+## Phụ lục — Neon review tham khảo từng PR của pipeline `auto-issues` (M17 — đề xuất G1 + G4, chờ Owner duyệt · PR này)
+
+Owner 01/12/2026, chat ở Home PC: "cập nhật rule mới "Antigravity terms of service" đã cho phép gọi AGY từ harness khác như Claude vậy anh có thể đưa Neon vào review song song mỗi task viết PR xong cho skill auto-issue không?"; sau hai bài thử: "Soạn M17". Đổi bước của quy trình một task và của `auto-issues` là cổng G1 (như M15); đưa Antigravity CLI vào pipeline là G4 (công cụ mới; dùng gói Google AI Pro Owner đã có, không tốn thêm).
+
+- **Điều khoản** (đọc 01/12/2026, các trang không ghi ngày): mục 6 của Antigravity Terms và FAQ cho phép chạy Antigravity CLI nguyên bản ở chế độ headless (`agy -p`), kể cả "calling it as a tool or subagent from another harness"; vẫn cấm dùng token / quyền của Antigravity bên trong phần mềm khác, dùng làm proxy model, chia sẻ tài khoản. Vi phạm chỉ khóa quyền dùng Antigravity. Bài X của Varun Mohan (phụ trách Antigravity) ngày 01/12/2026 nói cùng ý.
+- **Bài thử** (01/12/2026, `docs/reviews/2026-12-01-thu-neon-review-pr.md`, báo cáo gốc `docs/reviews/raw/2026-12-01/neon-pr/`): phiên Claude gọi `agy -p` cho Neon review lại PR #1628, #1630 ở đúng head vòng review đầu, đầu vào như phiên review sạch lúc đó.
+  - Neon tìm ra mục chặn duy nhất của Claude (#1628: nhãn ẩn của ô tiền lộ tên KH khi che tên); trùng 7 / 13 ý của REVIEW vòng đầu; thêm 9 phát hiện đúng Claude không có (8 kiểm trên code, 1 Neon đo); 0 phát hiện sai.
+  - Thước "chặn" lệch: Neon xếp chặn 7 mục, Claude 1; kết luận `CHANGES` của Neon ở #1630 sai (Claude `PASS` đúng).
+  - Mỗi PR ≈ 15–18 phút. Hai lần chạy song song hết hạn mức Google AI Pro sau ≈ 12 phút (mở lại sau ≈ 13 phút); chạy lần lượt thì xong, tiếp tục đúng chỗ dở bằng `--conversation`.
+  - Tuân thủ: repo thử sạch, tự khai không mạng, không comment / review nào mới trên hai PR.
+- **Quyết định đề xuất:**
+  - **Vai trò: người review thứ hai, chỉ tham khảo, không phải cổng merge.** `REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review sạch của Claude đăng (ADR-0017, M15); cổng merge (`merge-pr`) không đổi. Báo cáo của Neon mang dòng đầu `REVIEW-NEON:`, không bao giờ mở đầu bằng `REVIEW:`, nên không công cụ nào đọc nhầm.
+  - **Đọc báo cáo của Neon sau khi tự kết luận:** phiên review của Claude làm đủ review của mình trước, rồi mới đọc báo cáo Neon (nếu đã có), kiểm từng phát hiện trên code, chốt mức · trục · chặn theo thước của dự án, và ghi phát hiện đúng vào REVIEW (mục chặn, hay ghi chú có nhãn đích, kèm "nguồn: Neon"); phát hiện sai hay chưa kiểm được ghi một dòng. Kết luận của Neon không tự thành `CHANGES`.
+  - **Phạm vi:** mọi PR code của `auto-issues` (không PR chỉ docs, không PR sổ), ở mỗi head mới, như review của Claude (M15). Lựa chọn của Owner ở G1, bên dưới.
+  - **Thời điểm:** phiên điều phối giao Neon cùng lúc với review của Claude và CI. Mỗi lúc chỉ một lần Neon chạy (hạn mức); head mới thay head cũ thì bỏ lần chạy của head cũ. Review của Claude không chờ Neon quá **10 phút** sau khi xong phần của mình; Neon chưa xong thì REVIEW ghi "Neon: chưa có", và báo cáo tới muộn được kiểm ở bước PR sổ (ghi chú) hay ở review của head sau. Hết hạn mức: chờ rồi tiếp tục bằng `--conversation`; quá 2 lần thì bỏ Neon cho head đó, REVIEW ghi lý do.
+  - **Cách chạy** (theo bài thử):
+    - `agy -p "<đọc PROMPT.md>" --sandbox --dangerously-skip-permissions --project neon-review --print-timeout <mốc>`, chạy từ thư mục riêng `C:\workspace\neon-review\pr-<N>-<head>\` ngoài repo: repo dựng tới đúng head (không remote), dependency cài sẵn, đầu vào chép sẵn (Issue, comment của Issue, thân PR, diff), `PROMPT.md` từ khuôn chung;
+    - prompt: chỉ đọc / ghi trong thư mục đó, không sửa repo, không dùng mạng, không đọc comment hay REVIEW của PR trên GitHub (giữ độc lập ở các vòng sau), tự khai cuối phiên;
+    - project Antigravity `neon-review` có luật deny chặn mọi lệnh ghi lên GitHub (`gh pr|issue comment|review|merge|close|reopen|edit|create`, `gh api`, `git push`), để Neon không đăng được `REVIEW:` hay "Quyết định Owner (…)" dưới tài khoản của Owner; đã thử: có `--project` thì bị chặn, không có thì không. `--sandbox` trên máy Owner chặn ghi file ngoài thư mục nhưng **không chặn mạng** (đã thử);
+    - quyền của Claude Code: luật `PowerShell(agy -p * --sandbox *)` trong `.claude/settings.local.json` của máy, do Owner thêm (Claude không tự nới quyền của mình); chỉ lệnh có `--sandbox` được chạy không qua bộ kiểm;
+    - sau mỗi lần chạy, phiên điều phối kiểm: repo thử sạch; trên PR không có comment, review hay push mới trong lúc Neon chạy; dòng tự khai. Lệch thì dừng pipeline và báo Owner.
+  - **`agy` phải là bản gốc** (điều kiện của điều khoản): không cài công cụ vá `agy` (đã gỡ `free-antigravity-cli`, gói vá `agy.exe` để đi qua proxy, ngày 01/12/2026). Owner tự đăng nhập; không phiên Claude nào đọc, in hay lưu token (như M13, M16).
+  - **Máy:** chỉ máy đã dựng (Home PC: `agy` 1.5.20, project `neon-review`, luật quyền). Máy khác (Office Laptop) chưa dựng thì pipeline chạy không có Neon, REVIEW ghi "Neon: máy chưa dựng".
+- **Thay câu:** M2 và M16 ghi bên review ngoài Claude "không review PR task": thêm ngoại lệ cho Neon theo phụ lục này (chỉ tham khảo, qua `auto-issues`). Thân M2, M16 giữ làm lịch sử. Các điều khác của M2, M11, M15, M16 không đổi.
+- **Phương án đã cân nhắc:**
+  - Neon làm cổng merge (`REVIEW-NEON: CHANGES` chặn): loại, thước chặn lệch (7 so với 1; #1630 `CHANGES` sai);
+  - chạy nhiều Neon song song: loại, hạn mức hết sau ≈ 12 phút;
+  - để Neon tự đọc PR trên GitHub: loại, ở vòng sau nó đọc được REVIEW của Claude (mất độc lập); đầu vào chép sẵn đủ;
+  - không chặn lệnh ghi GitHub, chỉ dựa vào prompt: loại, `merge-pr` và `auto-issues` tin comment theo tài khoản, Neon đăng được dưới tên Owner;
+  - không dùng `--dangerously-skip-permissions` (Neon chỉ đọc file): loại, Neon cần chạy test / probe (phần lớn phát hiện của bài thử là CONFIRMED nhờ chạy).
+- **Lựa chọn của Owner ở G1** (mặc định Claude đề xuất ghi trước):
+  1. Phạm vi: **mọi PR code (đề xuất)** hay chỉ `risk:med` / `risk:high` (bớt hạn mức và lượt Claude kiểm phát hiện của Neon).
+  2. Review của Claude chờ Neon tối đa **10 phút (đề xuất)** sau khi xong phần của mình, hay không chờ (báo cáo Neon luôn kiểm ở PR sổ).
+- **Việc kéo theo, sau khi duyệt:** một Issue công cụ pipeline (K49: chỉ làm khi pipeline không chạy, như DS-0 ở M14 và M15): skill `auto-issues` (bước giao Neon, kiểm sau chạy, xử lý hạn mức), skill `review-pr` (đọc báo cáo Neon sau khi tự kết luận, ghi vào REVIEW), một lệnh `tools/` dựng thư mục và chạy / tiếp tục `agy` kèm test, khuôn prompt; `CLAUDE.md` bước 4.
+
+`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§3.1 dòng Gemini 4 Neon) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
