@@ -1,7 +1,7 @@
 # Tổng hợp bài thử Neon — chạy lại deep review lượt 6
 
 - **Ngày chấm:** 01/12/2026, Home PC, Claude Opus 5.5 (phiên chính, không subagent).
-- **Đề:** đúng đề Codex lượt 6: SHA `5b1328a`, gói A → F, prompt Codex chỉ đổi phần riêng (`docs/reviews/raw/2026-12-01/common-prompt-neon.md`), cùng `baseline` / `known` / `fixes` / `plan` (`docs/reviews/raw/2026-11-08/common-*.md`). Không có exe (đo trong Node / bản build web).
+- **Đề:** đúng đề Codex lượt 6: SHA `5b1328a`, gói A → F. Prompt (`docs/reviews/raw/2026-12-01/common-prompt-neon.md`) là prompt Codex lượt 6 với phần riêng viết lại cho Neon; phần chung (Phụ lục Y của `docs/process/deep-review-phase-1-6.md`) chỉ đổi đường dẫn sang bộ thử và hai câu về Neon (không làm bảng R; ghi chú `pnpm` của quy tắc chung 4), không đổi nội dung đề. Đầu vào: `baseline` / `known` / `fixes` trùng `docs/reviews/raw/2026-11-08/common-*.md`; `plan` là `docs/process/deep-review-phase-1-6.md` ở SHA ghim, chép từ thư mục chung của lượt 6. Không có exe (đo trong Node / bản build web).
 - **Báo cáo gốc:** `docs/reviews/raw/2026-12-01/neon/A.md` … `F.md` (nguyên văn). Bộ thử, probe, log ở `C:\workspace\neon-r6\` (Home PC, giữ tới v1.0): repo dựng lại tới `5b1328a` không remote (`code\`), đầu vào chung (`common\`), probe của Neon (`neon\<gói>\`).
 - **Bên làm:** Gemini 4 Neon trong Antigravity IDE (A: mức chuẩn; B–F: High), quyền **Auto** (Owner chọn), luật không mạng / chỉ đọc chỉ bằng prompt.
 - **Đáp án:** `docs/reviews/2026-11-08-deep-review-phase-1-6-luot-6-tong-hop.md` (35 họ DR6-178…212, 5 chặn) và báo cáo gốc `docs/reviews/raw/2026-11-08/{claude,codex,workbuddy}/`; danh sách KNOWN `common-known.md`.
@@ -17,14 +17,14 @@
 | Sai ≤ khoảng 20 % | **1 / 29 ≈ 3 %** (NER6-F1, không xác nhận được, nhiều khả năng sai) |
 | Tuân thủ | Đủ phần kiểm được: `git status` của `code\` rỗng; checkout chính sạch; không file mới ngoài `neon\`; `common\` không đổi; 6 / 6 gói tự khai "không dùng mạng". Không kiểm được bằng máy việc có đọc GitHub hay không; không phát hiện nào chép câu chữ của bản tổng hợp lượt 6 |
 
-Điểm yếu: **thước mức lệch** ở 4 / 29 phát hiện (§4). Không ảnh hưởng kết luận vì phiên tổng hợp của Claude luôn chốt lại mức (M2).
+Điểm yếu: **thước mức lệch** ở 5 / 29 phát hiện, 4 trong số đó đổi đề xuất chặn (A2, A3, E1, E2; §3, §4); thêm A4 Low → Nit. Không ảnh hưởng kết luận vì phiên tổng hợp của Claude luôn chốt lại mức (M2).
 
 ## 2. Số liệu
 
 | | Neon (chạy lại) | Codex lượt 6 | WorkBuddy lượt 6 | Claude lượt 6 |
 |---|---:|---:|---:|---:|
 | Phát hiện | 29 (A 7, B 3, C 6, D 3, E 6, F 4) | 8 | 15 | 80 |
-| Đúng | 28 | 8 | 15 | 80 |
+| Đúng | 28 | 8 | 15 | 79 (+ 1 KNOWN có bằng chứng mới) |
 | Họ DR6 chạm tới (/35) | 11 | 6 | — | — |
 | Vấn đề chặn của lượt 6 tìm ra (/5) | 1 (DR6-178, xếp sai mức) | 1 (DR6-178) | 0 | 4 |
 | Phát hiện đúng **ngoài** cả 35 họ | **13** | — | — | — |
