@@ -106,7 +106,7 @@ Bảng dưới là bản tóm tắt; định nghĩa đầy đủ, vai trò tính
 | **Antigravity IDE** | ✅ (bàn làm việc) | Owner mở terminal chạy Claude Code; không phải nơi lưu trạng thái. Agent Gemini của Antigravity chỉ chạy review đóng phase, trong thư mục riêng ngoài repo (dòng Gemini 4 Neon dưới). |
 | **OpenCode Go** | ⚠️ Chỉ làm **AI runtime của sản phẩm** (C2) | **Không** dùng `opencode` CLI để viết/review code. |
 | **Codex** (CLI / Astra) | ⚠️ Chỉ review độc lập khi đóng phase (30/09 – 01/12/2026, ADR-0001 M2; từ M16 không còn là bên mặc định) | Owner chạy; **không viết code**, không review PR task. Báo cáo bổ sung, không thay review phiên sạch; Claude kiểm lại từng phát hiện. |
-| **Gemini 4 Neon** (agent của Antigravity, gói Google AI Pro) | ⚠️ Chỉ review độc lập khi đóng phase (từ 01/12/2026, ADR-0001 M16); đề xuất M17: review tham khảo từng PR code của `auto-issues` qua Antigravity CLI (`agy -p`), không là cổng merge | Owner chạy trong thư mục riêng ngoài repo, không mở checkout chính hay worktree review; **không viết code**, không review PR task. Cùng điều kiện như Codex: Claude kiểm lại từng phát hiện, chốt mức và ra kết luận. |
+| **Gemini 4 Neon** (agent của Antigravity, gói Google AI Pro) | ⚠️ Chỉ review độc lập khi đóng phase (từ 01/12/2026, ADR-0001 M16); từ M17 (01/12/2026): review tham khảo từng PR code của `auto-issues` qua Antigravity CLI (`agy -p`), không là cổng merge | Owner chạy trong thư mục riêng ngoài repo, không mở checkout chính hay worktree review; **không viết code**, không review PR task. Cùng điều kiện như Codex: Claude kiểm lại từng phát hiện, chốt mức và ra kết luận. |
 | Muse Code, Cursor | ❌ | Dành cho Project-2. |
 
 ### 3.2 Mô hình một agent — ưu, nhược, cách bù

@@ -295,9 +295,9 @@ Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về l�
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§2 Mô hình làm việc, §3.1 bảng công cụ, §7.2 C1), `docs/README.md` (dòng `reviews/raw/`) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
-## Phụ lục — Neon review tham khảo từng PR của pipeline `auto-issues` (M17 — đề xuất G1 + G4, chờ Owner duyệt · PR này)
+## Phụ lục — Neon review tham khảo từng PR của pipeline `auto-issues` (M17 — Accepted G1 + G4, Owner quyết 01/12/2026 · PR #1638)
 
-Owner 01/12/2026, chat ở Home PC: "cập nhật rule mới "Antigravity terms of service" đã cho phép gọi AGY từ harness khác như Claude vậy anh có thể đưa Neon vào review song song mỗi task viết PR xong cho skill auto-issue không?"; sau hai bài thử: "Soạn M17". Đổi bước của quy trình một task và của `auto-issues` là cổng G1 (như M15); đưa Antigravity CLI vào pipeline là G4 (công cụ mới; dùng gói Google AI Pro Owner đã có, không tốn thêm).
+Owner 01/12/2026, chat ở Home PC: "cập nhật rule mới "Antigravity terms of service" đã cho phép gọi AGY từ harness khác như Claude vậy anh có thể đưa Neon vào review song song mỗi task viết PR xong cho skill auto-issue không?"; sau hai bài thử: "Soạn M17". Đổi bước của quy trình một task và của `auto-issues` là cổng G1 (như M15); đưa Antigravity CLI vào pipeline là G4 (công cụ mới; dùng gói Google AI Pro Owner đã có, không tốn thêm). Claude soạn phụ lục này trong PR #1638; Owner duyệt cùng ngày, cả hai lựa chọn theo đề xuất: "Duyệt như đề xuất".
 
 - **Điều khoản** (đọc 01/12/2026, các trang không ghi ngày): mục 6 của Antigravity Terms và FAQ cho phép chạy Antigravity CLI nguyên bản ở chế độ headless (`agy -p`), kể cả "calling it as a tool or subagent from another harness"; vẫn cấm dùng token / quyền của Antigravity bên trong phần mềm khác, dùng làm proxy model, chia sẻ tài khoản. Vi phạm chỉ khóa quyền dùng Antigravity. Bài X của Varun Mohan (phụ trách Antigravity) ngày 01/12/2026 nói cùng ý.
 - **Bài thử** (01/12/2026, `docs/reviews/2026-12-01-thu-neon-review-pr.md`, báo cáo gốc `docs/reviews/raw/2026-12-01/neon-pr/`): phiên Claude gọi `agy -p` cho Neon review lại PR #1628, #1630 ở đúng head vòng review đầu, đầu vào như phiên review sạch lúc đó.
@@ -308,7 +308,7 @@ Owner 01/12/2026, chat ở Home PC: "cập nhật rule mới "Antigravity terms 
 - **Quyết định đề xuất:**
   - **Vai trò: người review thứ hai, chỉ tham khảo, không phải cổng merge.** `REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review sạch của Claude đăng (ADR-0017, M15); cổng merge (`merge-pr`) không đổi. Báo cáo của Neon mang dòng đầu `REVIEW-NEON:`, không bao giờ mở đầu bằng `REVIEW:`, nên không công cụ nào đọc nhầm.
   - **Đọc báo cáo của Neon sau khi tự kết luận:** phiên review của Claude làm đủ review của mình trước, rồi mới đọc báo cáo Neon (nếu đã có), kiểm từng phát hiện trên code, chốt mức · trục · chặn theo thước của dự án, và ghi phát hiện đúng vào REVIEW (mục chặn, hay ghi chú có nhãn đích, kèm "nguồn: Neon"); phát hiện sai hay chưa kiểm được ghi một dòng. Kết luận của Neon không tự thành `CHANGES`.
-  - **Phạm vi:** mọi PR code của `auto-issues` (không PR chỉ docs, không PR sổ), ở mỗi head mới, như review của Claude (M15). Lựa chọn của Owner ở G1, bên dưới.
+  - **Phạm vi:** mọi PR code của `auto-issues` (không PR chỉ docs, không PR sổ), ở mỗi head mới, như review của Claude (M15). Owner chọn ở G1, bên dưới.
   - **Thời điểm:** phiên điều phối giao Neon cùng lúc với review của Claude và CI. Mỗi lúc chỉ một lần Neon chạy (hạn mức); head mới thay head cũ thì bỏ lần chạy của head cũ. Review của Claude không chờ Neon quá **10 phút** sau khi xong phần của mình; Neon chưa xong thì REVIEW ghi "Neon: chưa có", và báo cáo tới muộn được kiểm ở bước PR sổ (ghi chú) hay ở review của head sau. Hết hạn mức: chờ rồi tiếp tục bằng `--conversation`; quá 2 lần thì bỏ Neon cho head đó, REVIEW ghi lý do.
   - **Cách chạy** (theo bài thử):
     - `agy -p "<đọc PROMPT.md>" --sandbox --dangerously-skip-permissions --project neon-review --print-timeout <mốc>`, chạy từ thư mục riêng `C:\workspace\neon-review\pr-<N>-<head>\` ngoài repo: repo dựng tới đúng head (không remote), dependency cài sẵn, đầu vào chép sẵn (Issue, comment của Issue, thân PR, diff), `PROMPT.md` từ khuôn chung;
@@ -325,9 +325,9 @@ Owner 01/12/2026, chat ở Home PC: "cập nhật rule mới "Antigravity terms 
   - để Neon tự đọc PR trên GitHub: loại, ở vòng sau nó đọc được REVIEW của Claude (mất độc lập); đầu vào chép sẵn đủ;
   - không chặn lệnh ghi GitHub, chỉ dựa vào prompt: loại, `merge-pr` và `auto-issues` tin comment theo tài khoản, Neon đăng được dưới tên Owner;
   - không dùng `--dangerously-skip-permissions` (Neon chỉ đọc file): loại, Neon cần chạy test / probe (phần lớn phát hiện của bài thử là CONFIRMED nhờ chạy).
-- **Lựa chọn của Owner ở G1** (mặc định Claude đề xuất ghi trước):
-  1. Phạm vi: **mọi PR code (đề xuất)** hay chỉ `risk:med` / `risk:high` (bớt hạn mức và lượt Claude kiểm phát hiện của Neon).
-  2. Review của Claude chờ Neon tối đa **10 phút (đề xuất)** sau khi xong phần của mình, hay không chờ (báo cáo Neon luôn kiểm ở PR sổ).
+- **Lựa chọn của Owner ở G1** (01/12/2026, "Duyệt như đề xuất"):
+  1. Phạm vi: **mọi PR code**. Phương án không chọn: chỉ `risk:med` / `risk:high` (bớt hạn mức và lượt Claude kiểm phát hiện của Neon).
+  2. Review của Claude chờ Neon tối đa **10 phút** sau khi xong phần của mình. Phương án không chọn: không chờ, báo cáo Neon luôn kiểm ở PR sổ.
 - **Việc kéo theo, sau khi duyệt:** một Issue công cụ pipeline (K49: chỉ làm khi pipeline không chạy, như DS-0 ở M14 và M15): skill `auto-issues` (bước giao Neon, kiểm sau chạy, xử lý hạn mức), skill `review-pr` (đọc báo cáo Neon sau khi tự kết luận, ghi vào REVIEW), một lệnh `tools/` dựng thư mục và chạy / tiếp tục `agy` kèm test, khuôn prompt; `CLAUDE.md` bước 4.
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§3.1 dòng Gemini 4 Neon) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
