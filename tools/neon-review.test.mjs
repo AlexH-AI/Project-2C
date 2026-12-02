@@ -1,6 +1,14 @@
 /* global process, setTimeout */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +30,9 @@ const REPORT = [
 // scenario the quota runs out (JSON with the id on stdout, or none: the id comes from the list),
 // else the review ends with the report of the scenario. Never the real agy.
 const FAKE_AGY = `
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, linkSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 const [scenario, ...args] = process.argv.slice(2);
 const log = 'out/agy-calls.log';
 // Whether a variable reached agy: only true / false, never a value.
@@ -43,7 +53,26 @@ if (scenario.startsWith('quota') && !args.includes('--conversation')) {
 }
 writeFileSync('out/report.md', scenario === 'unfinished' ? 'ĐANG LÀM\\n' : ${JSON.stringify(REPORT)});
 if (scenario === 'dirty') writeFileSync('code/a.txt', 'changed');
-if (scenario === 'remote') appendFileSync('code/.git/config', '[remote "x"]\\n\\turl = http://x.invalid\\n');
+if (scenario === 'remote') execFileSync('git', ['-C', 'code', 'remote', 'add', 'x', 'http://x.invalid']);
+// What a Neon gone wrong could do to fool or use the checks after the run (review #1651): a
+// command git runs on status, a file hidden from status, a link out of the folder.
+if (scenario === 'fsmonitor') {
+  writeFileSync('out/fsm.sh', '#!/bin/sh\\necho ran > "' + resolve('..', 'fsmonitor-ran').replace(/\\\\/g, '/') + '"\\n');
+  execFileSync('git', ['-C', 'code', 'config', 'core.fsmonitor', resolve('out/fsm.sh').replace(/\\\\/g, '/')]);
+}
+if (scenario === 'skipworktree') {
+  writeFileSync('code/a.txt', 'changed');
+  execFileSync('git', ['-C', 'code', 'update-index', '--skip-worktree', 'a.txt']);
+}
+if (scenario === 'hardlink') {
+  writeFileSync('../victim.txt', 'original');
+  linkSync('../victim.txt', 'out/comment.md');
+}
+if (scenario === 'linkedreport') {
+  writeFileSync('../outside.md', readFileSync('out/report.md'));
+  unlinkSync('out/report.md');
+  linkSync('../outside.md', 'out/report.md');
+}
 console.log(JSON.stringify({ conversation_id: '${ID}', status: 'SUCCESS' }));
 `;
 const NOW = Date.parse('2026-12-02T08:30:00Z');
@@ -182,6 +211,10 @@ describe('start', SLOW, () => {
       `${runDir()}\\out\\report.md`,
     );
     expect(state()).toMatchObject({ pr: 7, issue: 5, head, base, status: 'starting', pid: null });
+    // The git folder of code\ sits beside the run folder, out of what Neon can write to.
+    expect(readFileSync(join(code, '.git'), 'utf8')).toMatch(/^gitdir: /);
+    const same = (path) => realpathSync.native(path).toLowerCase();
+    expect(same(git(code, 'rev-parse', '--absolute-git-dir'))).toBe(same(`${runDir()}.git`));
   });
 
   it('refuses a root inside a worktree of the repo, a PR not open, a PR closing no Issue', () => {
@@ -323,7 +356,7 @@ describe('runWorker', SLOW, () => {
       Array(3).fill({ token: false, askpass: false, path: true }),
     );
     expect(calls()[1].slice(-2)).toEqual(['--conversation', ID]);
-    const file = join(runDir(), 'out', 'comment.md');
+    const file = join(`${runDir()}.worker`, 'comment.md');
     expect(state()).toMatchObject({ status: 'done', commentUrl: file });
     expect(readFileSync(file, 'utf8')).toMatch(/^REVIEW-NEON: CHANGES\n/);
     expect(comments).toEqual([]);
@@ -359,6 +392,46 @@ describe('runWorker', SLOW, () => {
     const after = JSON.parse(readFileSync(join(deps.root, `${started}.json`), 'utf8'));
     expect(after).toMatchObject({ status: 'stale', reason: `head moved to ${base.slice(0, 7)}` });
     expect(comments).toEqual([]);
+  });
+
+  it('checks code\\ with its own git folder: no command git config names, no file hidden (review #1651)', async () => {
+    await run('fsmonitor');
+    expect(existsSync(join(deps.root, 'fsmonitor-ran'))).toBe(false);
+    expect(state()).toMatchObject({ status: 'done' });
+    rmSync(deps.root, { recursive: true });
+    await run('skipworktree');
+    expect(state()).toMatchObject({
+      status: 'failed',
+      reason: 'code\\ có file giấu khỏi git status',
+    });
+  });
+
+  it('writes its own files out of the run folder, and reads no report linked to a file outside', async () => {
+    await run('hardlink', true);
+    expect(readFileSync(join(tmp, 'neon-review', 'victim.txt'), 'utf8')).toBe('original');
+    expect(state().commentUrl).toBe(join(`${runDir()}.worker`, 'comment.md'));
+    expect(existsSync(join(`${runDir()}.worker`, 'agy-1.out.txt'))).toBe(true);
+    rmSync(deps.root, { recursive: true });
+    await run('linkedreport');
+    expect(state()).toMatchObject({ status: 'failed', reason: 'out\\report.md là một liên kết' });
+    expect(comments).toEqual([]);
+  });
+
+  it('stays stopped: a stop written while it runs is never written over (review #1651)', async () => {
+    deps.install = async () => {
+      writeFileSync(`${runDir()}.json`, JSON.stringify({ ...state(), status: 'stopped' }));
+    };
+    await run('ok');
+    expect(state()).toMatchObject({ status: 'stopped' });
+    expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
+  });
+
+  it('asks whether a pid is alive only for a run going on (review #1651)', async () => {
+    await run('ok');
+    let asked = 0;
+    deps.alive = (pid) => (asked++, pidAlive(pid));
+    expect(start({ pr: 7, dryRun: true }, deps)).toBe(0);
+    expect(asked).toBe(0);
   });
 
   it('fails when the dependencies do not install, and never runs agy', async () => {

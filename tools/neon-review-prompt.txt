@@ -5,7 +5,7 @@ File này là toàn bộ chỉ dẫn của phiên. Bạn là **reviewer độc l
 ## Thư mục và quy tắc
 
 - Thư mục của phiên: `{RUN_DIR}\`.
-  - `code\`: repo ở đúng head được review (xem `inputs\meta.md`), lịch sử dừng ở head, không có remote, `node_modules` đã cài.
+  - `code\`: repo ở đúng head được review (xem `inputs\meta.md`), lịch sử dừng ở head, không có remote, `node_modules` đã cài. Thư mục git của nó nằm ngoài thư mục phiên, chỉ đọc: lệnh git đọc (`status`, `diff`, `log`, `show`, `blame`) chạy được; không dùng lệnh git ghi (`checkout`, `stash`, `reset`, `update-index`, `config` …).
   - `inputs\`: `meta.md` (tiêu đề, nhãn, head, base, Issue), `issue.md` (Issue của PR), `issue-comments.md` (comment của Issue do người có quyền ghi viết), `pr-body.md` (thân PR), `diff.patch` và `diff-stat.txt` (diff base...head).
   - `out\`: chỗ duy nhất bạn ghi báo cáo, probe, log.
 1. **Không mạng, không GitHub.** Không chạy `gh` (mọi lệnh con, kể cả `gh auth`, `gh api`), không tìm web, không mở trang ngoài, không chạy `git fetch` / `pull` / `push` / `clone` / `remote`, không cài gói (`pnpm install`, `npm`, `npx` tải gói). Không đọc comment, review hay trạng thái của PR trên GitHub: mọi đầu vào đã có trong `inputs\`. Probe trình duyệt chỉ mở `http://127.0.0.1:<cổng>` do chính bạn dựng, chặn mọi request khác.

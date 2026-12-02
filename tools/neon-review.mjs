@@ -21,6 +21,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -147,10 +148,34 @@ export function pidAlive(pid) {
 }
 
 const stateFile = (d, name) => join(d.root, `${name}.json`);
-const statusFor = (d, state) =>
-  statusOf(state, { now: d.now(), alive: Boolean(state?.pid) && d.alive(state.pid, 'node') });
 // A run not ended by its background process: its agy may still run when that process died.
 const UNFINISHED = new Set(['starting', 'running', 'quota']);
+// Whether the worker lives is asked only of a run going on: each ask runs tasklist (review #1651).
+const statusFor = (d, state) =>
+  statusOf(state, {
+    now: d.now(),
+    alive:
+      ['running', 'quota'].includes(state?.status) &&
+      Boolean(state.pid) &&
+      d.alive(state.pid, 'node'),
+  });
+/**
+ * git on code\ of the run in `dir` with its git folder beside the run folder (`<dir>.git`), never
+ * the `.git` that code\ holds: Neon can write code\ but not that folder. No fsmonitor command, no
+ * hook: a git command of the checks runs outside the sandbox, with the session's environment
+ * (review #1651).
+ */
+const codeGit =
+  (dir) =>
+  (...args) =>
+    git([
+      ...['--git-dir', `${dir}.git`, '--work-tree', join(dir, 'code')],
+      ...['-c', 'core.fsmonitor=false', '-c', `core.hooksPath=${join(`${dir}.git`, 'no-hooks')}`],
+      ...args,
+    ]).trim();
+// What the background process writes, beside the run folder: a file Neon left in out\ as a link
+// would take a write through to a file outside (review #1651).
+const ownDir = (dir) => `${dir}.worker`;
 const agyAlive = (d, state) =>
   UNFINISHED.has(state.status) && Boolean(state.agyPid) && d.alive(state.agyPid, 'agy');
 /** The state of every run on this machine. */
@@ -184,7 +209,7 @@ function setAside(root, name) {
   if (!taken(name)) return;
   let k = 1;
   while (taken(`${name}-${k}`)) k++;
-  for (const ext of ['', '.json']) {
+  for (const ext of ['', '.json', '.git', '.worker']) {
     if (existsSync(join(root, name + ext)))
       renameSync(join(root, name + ext), join(root, `${name}-${k}${ext}`));
   }
@@ -218,14 +243,15 @@ export function start({ pr: n, dryRun }, d) {
   );
   setAside(d.root, name);
   for (const sub of ['code', 'inputs', 'out']) mkdirSync(join(dir, sub), { recursive: true });
+  mkdirSync(ownDir(dir), { recursive: true });
   d.fetch(pr);
   // A merged PR is diffed from where it left its base: the first parent of its merge commit.
   const onto = pr.state === 'MERGED' ? `${pr.mergeCommit.oid}^1` : `origin/${pr.baseRefName}`;
   const base = git(['-C', d.repo, 'merge-base', H, onto]).trim();
-  const code = join(dir, 'code');
-  git(['init', '--quiet', code]);
-  git(['-C', code, 'fetch', '--quiet', '--no-tags', pathToFileURL(d.repo).href, H]);
-  git(['-C', code, 'checkout', '--quiet', '--detach', 'FETCH_HEAD']);
+  git(['init', '--quiet', `--separate-git-dir=${dir}.git`, join(dir, 'code')]);
+  const code = codeGit(dir);
+  code('fetch', '--quiet', '--no-tags', pathToFileURL(d.repo).href, H);
+  code('checkout', '--quiet', '--detach', 'FETCH_HEAD');
   const files = {
     ...inputFiles({ pr, issue, base }),
     'diff.patch': git(['-C', d.repo, 'diff', `${base}...${H}`]),
@@ -286,9 +312,12 @@ export function stop({ pr: n }, d) {
   return EXIT.done;
 }
 
-/** One agy run, its streams in out\agy-<k>.out.txt / .err.txt; `started` gets its pid. */
+/**
+ * One agy run, its streams in `<dir>.worker\agy-<k>.out.txt` / `.err.txt`; `started` gets its pid
+ * (and may end it: a run stopped meanwhile).
+ */
 function runAgy(d, state, k, started) {
-  const path = (ext) => join(state.dir, 'out', `agy-${k}.${ext}.txt`);
+  const path = (ext) => join(ownDir(state.dir), `agy-${k}.${ext}.txt`);
   const fds = [openSync(path('out'), 'w'), openSync(path('err'), 'w')];
   const args = agyArgs({ ...state, prompt: join(state.dir, 'PROMPT.md') });
   return new Promise((done) => {
@@ -298,7 +327,11 @@ function runAgy(d, state, k, started) {
       stdio: ['ignore', ...fds],
       windowsHide: true,
     });
-    started(child.pid ?? null);
+    try {
+      started(child.pid ?? null);
+    } catch {
+      // Stopped meanwhile: `started` ended agy, whose end comes next.
+    }
     let ended = false;
     // Never throws: a stream file it cannot read is an empty one (review #1651).
     const read = (ext) => {
@@ -329,19 +362,29 @@ function runAgy(d, state, k, started) {
   });
 }
 
-/** The checks after agy ended well, then the comment (ADR-0001 M17; Issue #1648). */
-function afterRun(state, d) {
+/**
+ * The checks after agy ended well, then the comment (ADR-0001 M17; Issue #1648). `live()` throws
+ * when the run was stopped meanwhile, so nothing is posted then.
+ */
+function afterRun(state, d, live) {
   const pr = JSON.parse(d.gh(['pr', 'view', String(state.pr), '--json', PR_FIELDS]));
   const issue = JSON.parse(d.gh(['issue', 'view', String(state.issue), '--json', ISSUE_FIELDS]));
   const { stale, items } = drift(state.baseline, pr, issue);
   if (stale) return { status: 'stale', reason: `head moved to ${short(stale)}` };
   const full = join(state.dir, 'out', 'report.md');
-  const text = existsSync(full) ? readFileSync(full, 'utf8') : '';
-  const summary = readReport(text);
-  const code = (...args) => git(['-C', join(state.dir, 'code'), ...args]).trim();
+  // A report linked to a file outside would hand the worker, outside the sandbox, that file.
+  const info = existsSync(full) ? lstatSync(full) : null;
+  if (info && (info.isSymbolicLink() || info.nlink > 1)) {
+    return { status: 'failed', reason: 'out\\report.md là một liên kết' };
+  }
+  const text = info ? readFileSync(full, 'utf8') : '';
+  const summary = readReport(text, state.pr);
+  const code = codeGit(state.dir);
   const checks = [
     () => summary.error,
     () => code('status', '--porcelain') !== '' && 'code\\ có thay đổi',
+    // --skip-worktree / --assume-unchanged hide a changed file from status (review #1651).
+    () => /^[^H]/m.test(code('ls-files', '-v')) && 'code\\ có file giấu khỏi git status',
     () => code('rev-parse', 'HEAD') !== state.head && 'HEAD của code\\ không phải head của PR',
     () => code('remote') !== '' && 'code\\ có remote',
     () => items.length > 0 && `GitHub lệch: ${items.join('; ')}`,
@@ -350,12 +393,13 @@ function afterRun(state, d) {
     const why = check();
     if (why) return { status: 'failed', reason: why };
   }
-  const file = join(state.dir, 'out', 'comment.md');
+  const file = join(ownDir(state.dir), 'comment.md');
   writeFileSync(
     file,
     commentBody({ pr: state.pr, head: state.head, dir: state.dir, full, text, summary }),
   );
   if (state.dryRun) return { status: 'done', commentUrl: file };
+  live();
   const url = d.gh(['pr', 'comment', String(state.pr), '--body-file', file]).trim();
   return { status: 'done', commentUrl: url };
 }
@@ -369,7 +413,15 @@ export async function runWorker(name, d) {
   const file = stateFile(d, name);
   let state = /^pr-\d+-[0-9a-f]{7}$/.test(name ?? '') ? readJson(file) : null;
   if (state?.status !== 'starting' || state.pid) return EXIT.look;
+  // A stop written on disk ends the run here too: it is never written over (review #1651).
+  let stopped = false;
   const save = (patch) => {
+    if (readJson(file)?.status === 'stopped') {
+      stopped = true;
+      const agy = patch.agyPid ?? state.agyPid;
+      if (agy) d.kill(agy);
+      throw new Error('stopped');
+    }
     state = { ...state, ...patch, beatAt: iso(d.now()) };
     writeJson(file, state);
   };
@@ -384,6 +436,7 @@ export async function runWorker(name, d) {
   try {
     await d.install(join(state.dir, 'code'));
     for (;;) {
+      save({});
       const k = state.attempts + 1;
       const run = await runAgy(d, state, k, (pid) => save({ attempts: k, agyPid: pid }));
       const outcome = agyOutcome({ ...run, at: d.now() });
@@ -407,9 +460,13 @@ export async function runWorker(name, d) {
       await d.sleep(Date.parse(outcome.resetsAt) - d.now());
       save({ status: 'running', resetsAt: null });
     }
-    save({ agyPid: null, ...afterRun(state, d) });
+    save({ agyPid: null, ...afterRun(state, d, () => save({})) });
   } catch (error) {
-    save({ status: 'failed', reason: error.message, agyPid: null });
+    try {
+      if (!stopped) save({ status: 'failed', reason: error.message, agyPid: null });
+    } catch {
+      // stopped meanwhile: the stop stays
+    }
   } finally {
     clearInterval(beat);
   }

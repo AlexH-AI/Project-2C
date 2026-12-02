@@ -115,7 +115,9 @@ export function fillTemplate(template, values) {
 const MINUTE = 60000;
 // The quota gives "Resets in 13m4s"; without it, try again after this long.
 const QUOTA_WAIT_MS = 15 * MINUTE;
-const UNIT_MS = { h: 60 * MINUTE, m: MINUTE, s: 1000 };
+// Every unit of a Go duration ("13m4s", "500ms", "1m30.5s"): ms before m (review #1651).
+const UNIT_MS = { h: 60 * MINUTE, m: MINUTE, s: 1000, ms: 1, us: 1e-3, µs: 1e-3, ns: 1e-6 };
+const DURATION_PART = /(\d+(?:\.\d+)?)(ms|us|µs|ns|h|m|s)/g;
 
 const parse = (text) => {
   try {
@@ -141,9 +143,9 @@ export function agyOutcome({ code, stdout, stderr, at }) {
   // A code other than 429 (401: signed out) is not the quota, whatever the status says.
   const code429 = error?.error_code ?? (error?.status === 'RESOURCE_EXHAUSTED' ? 429 : null);
   if (error?.retryable === true && code429 === 429) {
-    const resets = /Resets in ((?:\d+[hms])+)/.exec(stderr)?.[1];
+    const resets = /Resets in ((?:\d+(?:\.\d+)?(?:ms|us|µs|ns|h|m|s))+)/.exec(stderr)?.[1];
     const wait = resets
-      ? [...resets.matchAll(/(\d+)([hms])/g)].reduce((ms, [, n, u]) => ms + n * UNIT_MS[u], MINUTE)
+      ? [...resets.matchAll(DURATION_PART)].reduce((ms, [, n, u]) => ms + n * UNIT_MS[u], MINUTE)
       : QUOTA_WAIT_MS;
     return { status: 'quota', resetsAt: new Date(at + wait).toISOString(), conversationId };
   }
@@ -178,11 +180,13 @@ function declared(lines, label) {
 }
 
 /**
- * The verdict of `out\report.md` and its counts: findings (`ID: NEON-<N>-<k>` blocks) and those
- * Neon calls blocking (`Chặn: có`); or `{ error }` when it is not finished (first line not
- * REVIEW-NEON: PASS | CHANGES) or a self-declared line is missing, says used, or not clean.
+ * The verdict of `out\report.md` of PR `pr` and its counts: findings (the ids `NEON-<pr>-<k>` it
+ * names, however a block is written) and those Neon calls blocking (`Chặn: có` lines); or
+ * `{ error }` when it is not finished (first line not REVIEW-NEON: PASS | CHANGES), a self-declared
+ * line is missing, says used, or not clean, or more lines block than there are findings (a shape
+ * not read: the comment would hide findings from the review of Claude, review #1651).
  */
-export function readReport(raw) {
+export function readReport(raw, pr) {
   const text = raw
     .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
@@ -194,13 +198,14 @@ export function readReport(raw) {
     const value = declared(lines, label);
     if (value === null || !passes(value)) return { error: `tự khai thiếu hay sai: "${label}"` };
   }
-  // A block as the prompt shows it, or as list items in bold (`- **ID:** NEON-…`, run of #1645).
-  const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^\s*(?:[-+]\s+)?/, ''));
-  return {
-    verdict,
-    findings: plain.filter((l) => /^ID: NEON-\d+-\d+\s*$/.test(l)).length,
-    blocking: plain.filter((l) => /^Chặn: có(?=\s|$)/.test(l)).length,
-  };
+  // A line as the prompt shows it, or in bold, a list, a heading, a quote or a table (run of #1645).
+  const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
+  const findings = new Set(text.match(new RegExp(`\\bNEON-${pr}-\\d+\\b`, 'g'))).size;
+  const blocking = plain.filter((l) => /^Chặn: có(?=\s|$)/.test(l)).length;
+  if (blocking > findings) {
+    return { error: `báo cáo lệch khuôn: ${blocking} dòng "Chặn: có", ${findings} phát hiện` };
+  }
+  return { verdict, findings, blocking };
 }
 
 const firstLine = (body) => body.normalize('NFC').split('\n')[0];
@@ -265,6 +270,8 @@ export function drift(base, pr, issue) {
 
 // GitHub refuses a comment over 65,536 characters; room is kept for its own counting.
 export const COMMENT_MAX = 60000;
+// The zero-width space put after an @ so that GitHub mentions nobody.
+const ZWSP = String.fromCharCode(0x200b);
 
 /**
  * The comment the run posts on the PR (Owner 02/12/2026): `REVIEW-NEON: <verdict>`, a line with
@@ -278,7 +285,12 @@ export function commentBody({ pr, head, dir, full, text, summary, limit = COMMEN
   const top =
     `REVIEW-NEON: ${verdict}\nPR #${pr}, head \`${short(head)}\`. Phát hiện: ${findings} ` +
     `(Neon xếp chặn: ${blocking}). Thư mục: ${dir}.\n\n`;
-  const report = nl(text).replace(/(^|[^\w`/])@(?=[A-Za-z0-9])/g, '$1@\u200b');
+  // Code (a fenced block, a code span) stays as written: GitHub mentions nobody there, and a
+  // command copied from the comment must still run (review #1651).
+  const report = nl(text).replace(
+    /(```[\s\S]*?```|`[^`\n]*`)|(^|[^\w`/])@(?=[A-Za-z0-9])/gm,
+    (match, code, before) => code ?? `${before}@${ZWSP}`,
+  );
   if (top.length + report.length <= limit) return top + report;
   const tail = `\n\n… bản đầy đủ ở ${full}`;
   return top + report.slice(0, limit - top.length - tail.length).trimEnd() + tail;

@@ -117,6 +117,13 @@ describe('agyOutcome', () => {
     );
   });
 
+  it('reads every unit Go prints a duration in, ms and a part of a second too (review #1651)', () => {
+    const at = (resets) => agyOutcome({ code: 1, stdout: '', stderr: quotaError(resets), at: AT });
+    expect(at('500ms').resetsAt).toBe('2026-12-01T06:00:50.500Z');
+    expect(at('1m30.5s').resetsAt).toBe('2026-12-01T06:02:20.500Z');
+    expect(at('2µs').resetsAt).toBe('2026-12-01T06:00:50.000Z');
+  });
+
   it('waits 15 min when RESOURCE_EXHAUSTED says nothing of when it reopens', () => {
     const stderr = 'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}\n';
     expect(agyOutcome({ code: 1, stdout: '', stderr, at: AT })).toEqual({
@@ -242,8 +249,8 @@ const report = (first = 'REVIEW-NEON: CHANGES', self = SELF) =>
 
 describe('readReport', () => {
   it('reads the verdict, the findings and those Neon calls blocking', () => {
-    expect(readReport(report())).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
-    expect(readReport(`\uFEFF${report('REVIEW-NEON: PASS').replace(/\n/g, '\r\n')}`)).toEqual({
+    expect(readReport(report(), 7)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+    expect(readReport(`\uFEFF${report('REVIEW-NEON: PASS').replace(/\n/g, '\r\n')}`, 7)).toEqual({
       verdict: 'PASS',
       findings: 3,
       blocking: 2,
@@ -256,27 +263,49 @@ describe('readReport', () => {
     const text = report()
       .replace(finding(1, 'có'), bullets(1, 'có'))
       .replace(finding(2, 'không'), bullets(2, 'không'));
-    expect(readReport(text)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+    expect(readReport(text, 7)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+  });
+
+  it('counts the findings of the PR by their ids, in a heading, a numbered item, a quote or a table (review #1651)', () => {
+    const shapes = [
+      '### ID: NEON-7-1',
+      '1. ID: NEON-7-2',
+      '> ID: NEON-7-3',
+      '| ID: NEON-7-4 | x |',
+    ];
+    const blocks = shapes.map((id) => `${id}\n${id.replace(/ID: NEON-7-\d+/, 'Chặn: có')}\n`);
+    const text = report()
+      .replace(/```\nID[\s\S]*?```\n/g, '')
+      .replace(
+        '# Báo cáo',
+        `# Báo cáo\n\n${blocks.join('\n')}\nNhư NEON-7-2, và NEON-1630-1 của PR khác.`,
+      );
+    expect(readReport(text, 7)).toEqual({ verdict: 'CHANGES', findings: 4, blocking: 4 });
+  });
+
+  it('fails a report with more blocking items than findings: its shape was not read (review #1651)', () => {
+    const text = report().replace(/ID: NEON-7-\d+/g, 'Mã: x');
+    expect(readReport(text, 7).error).toMatch(/^báo cáo lệch khuôn/);
   });
 
   it('reads the self-declared lines at the end, not a line quoting the template above (review #1651)', () => {
     const quoted = '- `Mạng / GitHub / web:` không dùng | đã dùng (gì)';
     const used = ['- `Mạng / GitHub / web:` đã dùng (curl https://example.com)', ...SELF.slice(1)];
     const text = report(undefined, used).replace('# Báo cáo', `# Báo cáo\n\n${quoted}`);
-    expect(readReport(text).error).toMatch(/Mạng \/ GitHub \/ web/);
+    expect(readReport(text, 7).error).toMatch(/Mạng \/ GitHub \/ web/);
   });
 
   it('takes the git status line in each shape the trial reports wrote it', () => {
     const git = '- `git -C code status --short cuối phiên:`';
     for (const shape of [`${git}\n\`\`\`\n(rỗng)\n\`\`\``, `${git}\n  (rỗng)`, `${git} rỗng`]) {
-      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape])), shape).toMatchObject({
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7), shape).toMatchObject({
         verdict: 'CHANGES',
       });
     }
   });
 
   it('fails a report not finished or with a self-declaration missing, used, or not clean', () => {
-    const error = (text) => readReport(text).error;
+    const error = (text) => readReport(text, 7).error;
     expect(error(report('ĐANG LÀM'))).toMatch(/^báo cáo chưa xong/);
     expect(error(report('REVIEW: PASS'))).toMatch(/^báo cáo chưa xong/);
     expect(error(report(undefined, SELF.slice(1)))).toMatch(/Mạng \/ GitHub \/ web/);
@@ -386,6 +415,14 @@ describe('commentBody', () => {
   it('mentions nobody: an @name outside code gets a zero-width space after the @', () => {
     const body = commentBody({ ...at, text: 'see @p2c/domain, `@p2c/db` and a@b.c', summary });
     expect(body).toContain('see @\u200bp2c/domain, `@p2c/db` and a@b.c');
+  });
+
+  it('leaves code as it is, so a command copied from the comment still runs (review #1651)', () => {
+    const code =
+      'run `pnpm --filter @p2c/db test`\n```text\npnpm --filter @p2c/ui test\n```\nthen @me';
+    expect(commentBody({ ...at, text: code, summary })).toContain(
+      'run `pnpm --filter @p2c/db test`\n```text\npnpm --filter @p2c/ui test\n```\nthen @\u200bme',
+    );
   });
 
   it('changes neither the latest REVIEW nor the review wait when it comes after the REVIEW', () => {
