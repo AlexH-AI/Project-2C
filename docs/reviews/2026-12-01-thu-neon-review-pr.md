@@ -29,11 +29,11 @@ Mục đích: xem Neon (Gemini 4 Neon qua `agy -p` headless, gọi từ phiên C
 
 **Tổng:** Claude vòng đầu 13 mục; Neon trùng 7 (≈ 54 %), gồm mục chặn duy nhất; Neon thêm 8 phát hiện đúng mà Claude không có, đã kiểm trên code, và 1 theo số đo của Neon (Claude chưa chạy lại). Thước "chặn" lệch: Neon xếp chặn 7 mục, Claude 1; kết luận `CHANGES` của Neon ở #1630 sai (Claude `PASS` đúng): mục chặn duy nhất Neon nêu ở đó, NEON-1630-1 (Medium · E), Claude xếp Low · E, không chặn (sổ ghi chú, PR #1639).
 
-**Hạn mức Google AI Pro:** hai lần chạy song song hết hạn mức sau ≈ 12 phút ("Individual quota reached", mở lại sau ≈ 13 phút); chạy lần lượt thì mỗi PR xong trong một khung hạn mức. Tiếp tục đúng chỗ dở bằng `--conversation <id>`.
+**Hạn mức Google AI Pro:** hai lần chạy song song hết hạn mức sau ≈ 12 phút ("Individual quota reached", mở lại sau ≈ 13 phút); chạy lần lượt thì hai phần còn lại (≈ 5,5 và 2,6 phút) xong trong một khung hạn mức; chưa thử một PR chạy trọn một mình. Tiếp tục đúng chỗ dở bằng `--conversation <id>`.
 
 ## Hệ quả cho thiết kế (M17)
 
 - Neon là người review thứ hai tham khảo, không phải cổng: phiên review của Claude kết luận trước, rồi đọc báo cáo Neon, kiểm từng phát hiện và chốt mức; `REVIEW-NEON` không bao giờ thay `REVIEW:`.
-- Mỗi lúc chỉ một lần Neon chạy (hạn mức); hết hạn mức thì chờ và tiếp tục bằng `--conversation`, review của Claude không chờ Neon quá một mốc.
+- Mỗi lúc chỉ một lần Neon chạy (hạn mức); hết hạn mức thì chờ và tiếp tục bằng `--conversation`, review của Claude không chờ Neon quá một mốc. (Owner đổi 02/12/2026: phiên điều phối luôn chờ đủ REVIEW của Claude và báo cáo Neon, không trần thời gian; ADR-0001 phụ lục M17.)
 - Luôn `--project neon-review`; phiên điều phối kiểm sau mỗi lần chạy: `code\` sạch, không comment / review / push mới trên PR.
 - Phát hiện đúng của Neon mà Claude không có (ở đây 8 đã kiểm, 1 theo số đo của Neon) là phần giá trị chính; phát hiện Low / Nit vào sổ như mọi ghi chú.
