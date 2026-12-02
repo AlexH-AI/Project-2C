@@ -293,7 +293,10 @@ export async function runWorker(name, d) {
       const k = state.attempts + 1;
       const run = await runAgy(d, state, k, (pid) => save({ attempts: k, agyPid: pid }));
       const outcome = agyOutcome({ ...run, at: d.now() });
-      if (outcome.status === 'ok') break;
+      if (outcome.status === 'ok') {
+        save({ conversationId: state.conversationId ?? outcome.conversationId });
+        break;
+      }
       if (outcome.status === 'failed') throw new Error(outcome.reason);
       const list = () =>
         exec(d.agy[0], [...d.agy.slice(1), 'conversations', 'list', '--limit', '0'], {

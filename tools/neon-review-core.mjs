@@ -177,10 +177,12 @@ export function readReport(raw) {
     const value = declared(lines, label);
     if (value === null || !passes(value)) return { error: `tự khai thiếu hay sai: "${label}"` };
   }
+  // A block as the prompt shows it, or as list items in bold (`- **ID:** NEON-…`, run of #1645).
+  const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^\s*(?:[-+]\s+)?/, ''));
   return {
     verdict,
-    findings: text.match(/^\s*ID: NEON-\d+-\d+\s*$/gm)?.length ?? 0,
-    blocking: text.match(/^\s*Chặn: có(?=\s|$)/gm)?.length ?? 0,
+    findings: plain.filter((l) => /^ID: NEON-\d+-\d+\s*$/.test(l)).length,
+    blocking: plain.filter((l) => /^Chặn: có(?=\s|$)/.test(l)).length,
   };
 }
 

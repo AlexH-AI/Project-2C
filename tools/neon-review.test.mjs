@@ -298,6 +298,7 @@ describe('runWorker', SLOW, () => {
   it('runs only a run that start has just registered', async () => {
     expect(await runWorker('pr-7-0000000', deps)).toBe(3);
     await run('ok');
+    expect(state()).toMatchObject({ status: 'done', attempts: 1, conversationId: ID });
     expect(await runWorker(name(), deps)).toBe(3);
   });
 });

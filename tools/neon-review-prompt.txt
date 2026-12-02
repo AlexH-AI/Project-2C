@@ -36,7 +36,7 @@ Ghi `out\report.md` dần trong lúc làm (dòng đầu `ĐANG LÀM` cho tới k
 
 1. Dòng đầu khi xong: `REVIEW-NEON: PASS` (không mục chặn) hoặc `REVIEW-NEON: CHANGES`.
 2. Đầu vào đã đọc; head; công cụ / model / mức suy luận như công cụ cho biết; giờ bắt đầu / xong.
-3. Phát hiện, mỗi cái một khối:
+3. Phát hiện, mỗi cái một khối đúng như mẫu (mỗi dòng mở đầu bằng tên trường, `ID:` và `Chặn:` viết y như mẫu: dòng thứ hai của comment đếm số phát hiện và số mục chặn theo hai dòng đó):
    ```
    ID: NEON-{PR}-<số>
    Chặn: có | không

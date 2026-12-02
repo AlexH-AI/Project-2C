@@ -195,6 +195,15 @@ describe('readReport', () => {
     });
   });
 
+  it('counts findings written as bold list items, as Neon wrote them in the run of PR #1645', () => {
+    const bullets = (k, blocking) =>
+      `### NEON-7-${k}\n\n- **ID:** NEON-7-${k}\n- **Chặn:** ${blocking}\n`;
+    const text = report()
+      .replace(finding(1, 'có'), bullets(1, 'có'))
+      .replace(finding(2, 'không'), bullets(2, 'không'));
+    expect(readReport(text)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+  });
+
   it('takes the git status line in each shape the trial reports wrote it', () => {
     const git = '- `git -C code status --short cuối phiên:`';
     for (const shape of [`${git}\n\`\`\`\n(rỗng)\n\`\`\``, `${git}\n  (rỗng)`, `${git} rỗng`]) {
