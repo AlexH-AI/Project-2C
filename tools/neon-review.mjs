@@ -255,12 +255,11 @@ export function status({ pr: n, sha }, d) {
   const pr = JSON.parse(d.gh(['pr', 'view', String(n), '--json', 'headRefOid,comments']));
   const target = sha ?? pr.headRefOid;
   const state = readJson(stateFile(d, runName(n, target)));
+  // The id of a comment, as `gh pr comment` prints its link and `gh pr view` lists it.
+  const idOf = (url) => /#issuecomment-(\d+)$/.exec(url ?? '')?.[1];
+  const ours = (c) => idOf(c.url) !== undefined && idOf(c.url) === idOf(state.commentUrl);
   const posted = state
-    ? state.status === 'done' &&
-      neonComment(
-        pr.comments.filter((c) => c.url === state.commentUrl),
-        target,
-      )
+    ? state.status === 'done' && neonComment(pr.comments.filter(ours), target)
     : neonComment(pr.comments, target);
   if (posted) {
     d.print(line(n, target, `done ${posted.verdict} ${posted.url}`));
@@ -276,9 +275,10 @@ export function stop({ pr: n }, d) {
   const mine = runs(d).filter((s) => s.pr === n && UNFINISHED.has(s.status));
   if (!mine.length) d.print(line(n, null, 'no run to stop'));
   for (const s of mine) {
-    // Only a pid still held by agy / node: a run whose process died long ago may name a reused one.
+    // agy while agy.exe holds its pid, the worker only while it beats: the pid of a worker that
+    // died long ago may belong to another node by now.
     if (agyAlive(d, s)) d.kill(s.agyPid);
-    if (s.pid && d.alive(s.pid, 'node')) d.kill(s.pid);
+    if (statusFor(d, s).code === EXIT.running && s.pid) d.kill(s.pid);
     const file = stateFile(d, runName(n, s.head));
     writeJson(file, { ...readJson(file), status: 'stopped', reason: null });
     d.print(line(n, s.head, 'stopped'));

@@ -227,6 +227,16 @@ describe('start', SLOW, () => {
     expect(await gone(agyPid)).toBe(true);
     expect(state()).toMatchObject({ status: 'stopped' });
   });
+
+  it('never kills the worker pid of a run silent for long: the pid may be another process now', async () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const stranger = fakeWorker({ beatAt: new Date(NOW - 60 * 60000).toISOString() });
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(pidAlive(stranger)).toBe(true);
+    expect(state()).toMatchObject({ status: 'stopped' });
+    deps.kill(stranger);
+  });
 });
 
 describe('status', SLOW, () => {
