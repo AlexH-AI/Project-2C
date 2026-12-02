@@ -35,9 +35,9 @@ Không thêm luật cho `worker` (lệnh nội bộ). Luật `PowerShell(agy -p 
 - Một lần chạy cho head `H` của PR `N`:
   - `pr-<N>-<sha7>\code\`: repo tới đúng `H` (fetch từ checkout chính, không remote), `pnpm install --frozen-lockfile` do tiến trình nền chạy trước `agy`;
   - `pr-<N>-<sha7>\inputs\`: `meta.md`, `issue.md`, `issue-comments.md` (chỉ comment của OWNER / MEMBER / COLLABORATOR), `pr-body.md`, `diff.patch`, `diff-stat.txt`;
-  - `pr-<N>-<sha7>\PROMPT.md` từ khuôn `tools/neon-review-prompt.txt`; `pr-<N>-<sha7>\out\`: báo cáo `report.md`, probe, log `agy-<k>.out.txt` / `.err.txt`, thân comment `comment.md`;
-  - file trạng thái `pr-<N>-<sha7>.json` **bên cạnh** thư mục, không ở trong: `--sandbox` chỉ chặn ghi ra ngoài thư mục chạy, nên mọi thứ dùng để phán xét hay dừng lần chạy (head, mốc GitHub lúc `start`, pid, id cuộc chat) nằm ngoài tầm ghi của Neon.
-- Lần chạy cũ của cùng head (lỗi, đã dừng, dry-run) được dời sang `pr-<N>-<sha7>-<k>` khi `start` lại. Mỗi lần chạy có `node_modules` riêng: dọn tay các thư mục cũ khi cần chỗ.
+  - `pr-<N>-<sha7>\PROMPT.md` từ khuôn `tools/neon-review-prompt.txt`; `pr-<N>-<sha7>\out\`: báo cáo `report.md`, probe và log của Neon;
+  - **bên cạnh** thư mục, không ở trong (`--sandbox` chỉ chặn ghi ra ngoài thư mục chạy, nên Neon không ghi được chúng): file trạng thái `pr-<N>-<sha7>.json` (head, mốc GitHub lúc `start`, pid, id cuộc chat); thư mục git của `code\`, `pr-<N>-<sha7>.git\` (`code\.git` chỉ là file trỏ tới nó; mọi lệnh kiểm truyền `--git-dir` / `--work-tree`, tắt `core.fsmonitor` và hook, nên một lệnh Neon cài vào cấu hình git không chạy được ngoài sandbox; review PR #1651); thư mục của tiến trình nền `pr-<N>-<sha7>.worker\`: log `agy-<k>.out.txt` / `.err.txt`, thân comment `comment.md` (một file Neon để sẵn trong `out\` dưới dạng liên kết không kéo được lệnh ghi ra ngoài).
+- Lần chạy cũ của cùng head (lỗi, đã dừng, dry-run) được dời sang `pr-<N>-<sha7>-<k>` (cùng file và thư mục bên cạnh) khi `start` lại. Mỗi lần chạy có `node_modules` riêng: dọn tay các thư mục cũ khi cần chỗ.
 - Mỗi lúc một lần chạy trên máy (hạn mức): `start` ra mã 3 khi còn lần chạy dở; `stop <N>` dừng tiến trình nền và cây tiến trình `agy` của PR đó.
 
 ## 5. Thử nhanh
@@ -48,7 +48,7 @@ node tools/neon-review.mjs status 1645
 ```
 
 - `start` in `NEON #1645 @<sha7>: started` (mã 0) rồi thoát; tiến trình nền chạy tiếp.
-- `status`: mã 2 `running (lần k)` hay `quota: mở lại lúc …` khi đang chạy; mã 0 `done (dry-run): …\out\comment.md` khi xong; mã 1 kèm lý do khi lỗi. Bản dry-run không đăng gì lên PR.
+- `status`: mã 2 `running (lần k)` hay `quota: mở lại lúc …` khi đang chạy; mã 0 `done (dry-run): …\pr-1645-<sha7>.worker\comment.md` khi xong; mã 1 kèm lý do khi lỗi. Bản dry-run không đăng gì lên PR.
 - Dừng giữa chừng: `node tools/neon-review.mjs stop 1645`.
 
 ## 6. Đề xuất G6 (Owner duyệt 02/12/2026; (e) duyệt 03/12/2026)
