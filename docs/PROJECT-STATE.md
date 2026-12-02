@@ -874,6 +874,7 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
   - The OWNER asked, after the Antigravity terms allowed calling `agy` from other harnesses, whether Neon could review each PR in parallel. Claude checked the official terms and FAQ, found the local `agy` patched by the community package `free-antigravity-cli` (proxy, against the terms); the OWNER chose "Gỡ và xóa": the package, its leftover folder and three old `agy.exe` copies are gone, `agy` 1.5.20 is the original build.
   - The OWNER added the Claude Code rule `PowerShell(agy -p * --sandbox *)` himself; `--sandbox` turned out to block writes outside the folder but not the network. On the OWNER's question about scope, an Antigravity project `neon-review` with deny rules for GitHub writes was set up by the OWNER ("thử đi"); tested: blocked with `--project`, free without.
   - Trial on PR #1628, #1630 ("Thử hai PR cũ"): `docs/reviews/2026-12-01-thu-neon-review-pr.md`. The OWNER then asked for the appendix ("Soạn M17").
+- 2026-12-02 (Home PC, ordinary session, Opus): tightening the Neon run setup is **gate G6** ("Tính là G6"; Low / S note of review round 1 on PR #1638: the three deny rules of the Antigravity project `neon-review` do not cover every GitHub write, and the Claude Code rule does not require `--project neon-review`). The M17 tooling Issue drafts the tighter rules and stops at G6; the OWNER approves and edits his own setup (ADR-0001 appendix M17).
 
 ## Next decision
 
