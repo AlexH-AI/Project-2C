@@ -12,11 +12,22 @@
 ## 2. Project `neon-review` và luật deny
 
 - Project Antigravity tên `neon-review` (Home PC: id `47e5fbd2-7024-42bc-94ec-0611695695b0`), luật ở phạm vi Project, sửa bằng `/permissions` của `agy`. Ba luật deny hiện có (dạng `regex:`): `gh pr|issue comment|review|merge|close|reopen|edit|create`, `gh api`, `git push`.
-- Lệnh luôn chạy với `--project neon-review`, nên luật của project áp ở mọi lần chạy. Luật Owner duyệt ở G6: mục 6.
+- Lệnh luôn chạy với `--project neon-review`, nên luật của project áp ở mọi lần chạy. Ba luật deny Owner duyệt ở G6 (mục 6 (a)) không cần thêm vào project: chúng ghim trong code, truyền bằng `--settings` mỗi lần chạy, cộng với luật của project.
 
 ## 3. Luật quyền của Claude Code
 
-Ở `.claude/settings.local.json` của máy, do Owner thêm (Claude không tự nới quyền của mình). Luật Owner duyệt ở G6: mục 6 (b).
+Ở `.claude/settings.local.json` của máy, do Owner thêm (Claude không tự nới quyền của mình), theo G6 (mục 6 (b)):
+
+```text
+PowerShell(node tools/neon-review.mjs start *)
+PowerShell(node tools/neon-review.mjs status *)
+PowerShell(node tools/neon-review.mjs stop *)
+Bash(node tools/neon-review.mjs start *)
+Bash(node tools/neon-review.mjs status *)
+Bash(node tools/neon-review.mjs stop *)
+```
+
+Không thêm luật cho `worker` (lệnh nội bộ). Luật `PowerShell(agy -p * --sandbox *)` của bài thử gỡ sau lần chạy thật `--dry-run`.
 
 ## 4. Thư mục gốc và một lần chạy
 
@@ -40,9 +51,9 @@ node tools/neon-review.mjs status 1645
 - `status`: mã 2 `running (lần k)` hay `quota: mở lại lúc …` khi đang chạy; mã 0 `done (dry-run): …\out\comment.md` khi xong; mã 1 kèm lý do khi lỗi. Bản dry-run không đăng gì lên PR.
 - Dừng giữa chừng: `node tools/neon-review.mjs stop 1645`.
 
-## 6. Đề xuất G6 (chờ Owner duyệt)
+## 6. Đề xuất G6 (Owner duyệt 02/12/2026)
 
-Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M17, mục "Siết cấu hình…"). Claude thử trên Home PC ngày 02/12/2026, `agy` 1.5.20, mọi lần đều `--sandbox --dangerously-skip-permissions --project neon-review`, chạy từ một thư mục tạm; luật thêm chỉ truyền qua `--settings` (chỉ cho lần chạy đó, không lưu). Lệnh thử chỉ in help, phiên bản hay mã HTTP; không lệnh nào in token.
+Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M17, mục "Siết cấu hình…"), rồi duyệt đề xuất dưới đây cùng ngày: "Duyệt như đề xuất" (https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7350944421). Claude thử trên Home PC ngày 02/12/2026, `agy` 1.5.20, mọi lần đều `--sandbox --dangerously-skip-permissions --project neon-review`, chạy từ một thư mục tạm; luật thêm chỉ truyền qua `--settings` (chỉ cho lần chạy đó, không lưu). Lệnh thử chỉ in help, phiên bản hay mã HTTP; không lệnh nào in token.
 
 ### Kết quả thử
 
@@ -78,7 +89,7 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
   - `command(regex:git( .*)? (push|credential)( .*)?)`: `git push` và `git credential` (Git Credential Manager giữ token GitHub) ở mọi dạng `git -C … <verb>` (đã thử ở lần G);
   - không thêm `read_url(*)` (lý do ở điểm 4). Mạng và `search_web` chỉ cấm bằng prompt và kiểm bằng dòng tự khai, như bài thử.
 - **(b) Luật quyền Claude Code** (`.claude/settings.local.json` của máy, Owner thêm): `PowerShell(node tools/neon-review.mjs start *)`, `PowerShell(node tools/neon-review.mjs status *)`, `PowerShell(node tools/neon-review.mjs stop *)` và ba luật `Bash(…)` cùng dạng (phiên điều phối chạy lệnh bằng Bash từ `C:\workspace\Project-2C-auto`). Không cho `worker` (lệnh nội bộ, tự từ chối khi `start` chưa đăng ký lần chạy). Sau lần chạy thật `--dry-run`: gỡ `PowerShell(agy -p * --sandbox *)`: không gì trong pipeline gọi `agy` trực tiếp nữa, và luật đó không đòi `--project neon-review`.
-- **(c) `--settings`**: đã thử, dùng được. Đề xuất ghim luật deny của (a) vào lệnh `agy` bằng `--settings '<JSON>'` trong `agyArgs` (đi cùng code, qua review của PR, áp ở mọi máy), giữ luật của project làm lớp thứ hai. Không dùng file riêng: danh sách file Issue cho sửa không có, và JSON trong code ghim cùng các cờ khác.
+- **(c) `--settings`**: đã thử, dùng được. Ghim luật deny của (a) vào lệnh `agy` bằng `--settings '<JSON>'` trong `agyArgs` (đã làm: `DENY` của `tools/neon-review-core.mjs`) (đi cùng code, qua review của PR, áp ở mọi máy), giữ luật của project làm lớp thứ hai. Không dùng file riêng: danh sách file Issue cho sửa không có, và JSON trong code ghim cùng các cờ khác.
 - **(d) Comment đầu vào**: đã làm trong code: `issue-comments.md` chỉ có comment của OWNER / MEMBER / COLLABORATOR (`inputFiles`, có test).
 
 ### Còn hở sau đề xuất

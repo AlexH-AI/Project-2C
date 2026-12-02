@@ -232,6 +232,16 @@ describe('runWorker', SLOW, () => {
       expect(args.join(' ')).toMatch(
         / --sandbox --dangerously-skip-permissions --project neon-review /,
       );
+      // The deny rules the Owner approved at G6 (02/12/2026), on top of the project's.
+      expect(JSON.parse(args[args.indexOf('--settings') + 1])).toEqual({
+        permissions: {
+          deny: [
+            'command(gh)',
+            'command(regex:gh( .*)?)',
+            'command(regex:git( .*)? (push|credential)( .*)?)',
+          ],
+        },
+      });
     }
     expect(first).not.toContain('--conversation');
     expect(second.slice(-2)).toEqual(['--conversation', ID]);

@@ -37,11 +37,24 @@ export const runName = (pr, sha) => `pr-${pr}-${short(sha)}`;
 export const runTag = (name, now) =>
   `neon-review ${name} ${new Date(now).toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
 
+// The deny rules the Owner approved at G6 (02/12/2026; docs/setup/neon-review.md §6), on top of
+// those of the project neon-review: any gh typed as such, git push and git credential (the store
+// of the GitHub token). They catch a command as typed, not one wrapped or chained: inside the
+// sandbox gh cannot read its config, which is what stops it there.
+const DENY = {
+  permissions: {
+    deny: [
+      'command(gh)',
+      'command(regex:gh( .*)?)',
+      'command(regex:git( .*)? (push|credential)( .*)?)',
+    ],
+  },
+};
 // The agy command (ADR-0001 M17), pinned here: the CLI takes no agy flag, model and effort are
 // agy's defaults on the machine (M1). JSON output gives the conversation id, to go on with it.
 const AGY_FLAGS = [
   ...['--sandbox', '--dangerously-skip-permissions', '--project', 'neon-review'],
-  ...['--print-timeout', '120m', '--output-format', 'json'],
+  ...['--settings', JSON.stringify(DENY), '--print-timeout', '120m', '--output-format', 'json'],
 ];
 const RESUME =
   'Hạn mức đã mở lại: làm tiếp lần review đang dở cho xong, đúng theo PROMPT.md của thư mục này.';
