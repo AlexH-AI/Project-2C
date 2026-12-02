@@ -75,6 +75,31 @@ describe('highlightText: the samples of the table (spec Phase 6 §8)', () => {
     ).toBe('Tỷ lệ hủy 5.4%, giảm 3.2 điểm % | 4 hủy ÷ 74 phát hành · cả Tháng 09/2026 là 8.6%');
   });
 
+  it('luật 1 and 7, boundary (a): a change of 0.95 is written "1 điểm %", either way', () => {
+    // The threshold of `highlights` (D7a) says a change from 0.95 on, rounded to one decimal:
+    // the sentence rounds the same way, so the smallest change it ever writes is "1".
+    const few = { numerator: 1, denominator: 16 }; // 6.25%
+    const many = { numerator: 45, denominator: 625 }; // 7.2%
+    // In one division of whole numbers, as `metricDeltas` takes it: exactly 0.95, or -0.95.
+    const between = (now: typeof few, before: typeof few) =>
+      ((now.numerator * before.denominator - before.numerator * now.denominator) * 100) /
+      (now.denominator * before.denominator);
+    expect(between(many, few)).toBe(0.95);
+    const main = (now: typeof few, before: typeof few) =>
+      say({
+        kind: 'cancelRate',
+        rate: now,
+        points: between(now, before),
+        cancelled: now.numerator,
+        issued: now.denominator,
+        previous: customPeriod(d(1, 10), d(10, 10)),
+        wholePrevious: false,
+        previousRate: before,
+      }).split(' | ')[0];
+    expect(main(many, few)).toBe('Tỷ lệ hủy 7.2%, tăng 1 điểm %');
+    expect(main(few, many)).toBe('Tỷ lệ hủy 6.3%, giảm 1 điểm %');
+  });
+
   it('luật 1 and 7: the days before of another year carry their year; a week, a day', () => {
     const before = (previous: Period, wholePrevious: boolean) =>
       say({
