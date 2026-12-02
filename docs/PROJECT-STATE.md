@@ -22,7 +22,7 @@ GitHub is the source of truth for Home PC <-> Office laptop continuity.
 
 ## Execution model
 
-Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex joins only as an independent reviewer at phase close, ADR-0001 appendix M2; from 2026-12-01 Gemini 4 Neon takes Codex's place there, appendix M16; appendix M17, same day: Neon also reviews each code PR of `auto-issues`, advisory only); since 2026-10-17 Claude may use subagents / Workflow when the OWNER turns them on (ADR-0001 appendix M8); the OWNER picks the model and effort for each session (ADR-0001 appendix M1, 2026-09-29; before: Opus 5.5, effort medium). Claude works autonomously except at OWNER approval gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
+Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex joins only as an independent reviewer at phase close, ADR-0001 appendix M2; from 2026-12-01 Gemini 4 Neon takes Codex's place there, appendix M16; appendix M17, same day, amended 2026-12-02: Neon also reviews each code PR of `auto-issues` in parallel with Claude's review; the orchestrator waits for both and Claude checks Neon's findings); since 2026-10-17 Claude may use subagents / Workflow when the OWNER turns them on (ADR-0001 appendix M8); the OWNER picks the model and effort for each session (ADR-0001 appendix M1, 2026-09-29; before: Opus 5.5, effort medium). Claude works autonomously except at OWNER approval gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
 
 ## Current OWNER decisions
 
@@ -875,6 +875,9 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
   - The OWNER added the Claude Code rule `PowerShell(agy -p * --sandbox *)` himself; `--sandbox` turned out to block writes outside the folder but not the network. On the OWNER's question about scope, an Antigravity project `neon-review` with deny rules for GitHub writes was set up by the OWNER ("thử đi"); tested: blocked with `--project`, free without.
   - Trial on PR #1628, #1630 ("Thử hai PR cũ"): `docs/reviews/2026-12-01-thu-neon-review-pr.md`. The OWNER then asked for the appendix ("Soạn M17").
 - 2026-12-02 (Home PC, ordinary session, Opus): tightening the Neon run setup is **gate G6** ("Tính là G6"; Low / S note of review round 1 on PR #1638: the three deny rules of the Antigravity project `neon-review` do not cover every GitHub write, and the Claude Code rule does not require `--project neon-review`). The M17 tooling Issue drafts the tighter rules and stops at G6; the OWNER approves and edits his own setup (ADR-0001 appendix M17).
+- 2026-12-02 (Home PC, ordinary session, Opus): **the `auto-issues` orchestrator always waits for both reviews** (ADR-0001 appendix M17 amended in a PR after #1638): "anh muốn Neon làm review song song cùng Opus/Fable 5.2 trong auto-issue, orchestrator sẽ đợi tới khi có cả 2 kết quả review, orchestrator đọc, và đưa ra kết luận. Luôn đợi đủ cả 2 kết quả trả về rồi mới ra quyết định tiếp theo". This replaces the 10-minute choice of 2026-12-01.
+  - Claude asked two follow-ups. The OWNER chose "Phiên review kiểm": the review session holding the PR checks Neon's extra findings on the code and posts the final REVIEW; the orchestrator decides only on that REVIEW and CI.
+  - And "Chờ, lỗi thì dừng": no time cap; on quota, wait and resume; an error that does not clear stops the pipeline and asks the OWNER; the pipeline runs only on a machine with Neon set up (today the Home PC). Takes effect once the M17 tooling Issue is merged, after G6.
 
 ## Next decision
 
