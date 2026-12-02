@@ -142,6 +142,15 @@ export type {
   TargetData,
   TargetGap,
 } from './forecast';
+export { highlights } from './highlights';
+export type {
+  Highlight,
+  HighlightParams,
+  HighlightRule,
+  HighlightTarget,
+  HighlightTone,
+  HighlightsData,
+} from './highlights';
 export { byName } from './name-order';
 export {
   collapseSpaces,
