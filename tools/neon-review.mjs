@@ -324,7 +324,8 @@ function realDeps() {
       (win ? 'C:\\workspace\\neon-review' : join(homedir(), 'neon-review')),
     repo,
     agy: ['agy'],
-    gh: (args) => exec('gh', args, { timeout: 60000 }),
+    // From the repo: gh takes the repo from its folder, and the caller may be anywhere.
+    gh: (args) => exec('gh', args, { cwd: repo, timeout: 60000 }),
     // The base and the PR's head as GitHub has them, open or merged: the head may be from the
     // other machine, and merge-base needs the base of today.
     fetch: (pr) =>

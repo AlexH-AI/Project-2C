@@ -39,6 +39,7 @@ if (scenario.startsWith('quota') && !args.includes('--conversation')) {
 }
 writeFileSync('out/report.md', scenario === 'unfinished' ? 'ĐANG LÀM\\n' : ${JSON.stringify(REPORT)});
 if (scenario === 'dirty') writeFileSync('code/a.txt', 'changed');
+if (scenario === 'remote') appendFileSync('code/.git/config', '[remote "x"]\\n\\turl = http://x.invalid\\n');
 console.log(JSON.stringify({ conversation_id: '${ID}', status: 'SUCCESS' }));
 `;
 const NOW = Date.parse('2026-12-02T08:30:00Z');
@@ -262,12 +263,26 @@ describe('runWorker', SLOW, () => {
     await run('dirty');
     expect(state()).toMatchObject({ status: 'failed', reason: 'code\\ có thay đổi' });
     rmSync(deps.root, { recursive: true });
+    await run('remote');
+    expect(state()).toMatchObject({ status: 'failed', reason: 'code\\ có remote' });
+    rmSync(deps.root, { recursive: true });
     deps.agy[2] = 'ok';
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
     comments.push(user('OWNER', 'hello'));
     await runWorker(name(), deps);
     expect(state().reason).toMatch(/^GitHub lệch: PR #7: comment mới /);
     expect(comments).toHaveLength(1);
+  });
+
+  it('is stale, posting nothing, when the PR moved to another head meanwhile', async () => {
+    deps.agy[2] = 'ok';
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const started = name();
+    head = base;
+    await runWorker(started, deps);
+    const after = JSON.parse(readFileSync(join(deps.root, `${started}.json`), 'utf8'));
+    expect(after).toMatchObject({ status: 'stale', reason: `head moved to ${base.slice(0, 7)}` });
+    expect(comments).toEqual([]);
   });
 
   it('runs only a run that start has just registered', async () => {

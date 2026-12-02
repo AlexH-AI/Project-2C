@@ -59,20 +59,23 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
 | E | `read_url(example.com)` | loopback; `http://example.com`; `http://neverssl.com`; `search_web` | chạy; `200`; `200`; 8 kết quả |
 | E | `command(gh)`, `command(regex:gh( .*)?)`, `read_url(*)` | `search_web` | chạy, 5 kết quả |
 | F | không | `curl.exe -k https://example.com`; `curl.exe https://example.com` | `200`; `SEC_E_UNTRUSTED_ROOT` |
+| G | bộ luật (a) dưới đây, JSON trong dòng lệnh, sinh từ `spawn` của node như `agyArgs` | `gh --version`; `git -C . credential` | **chặn** cả hai |
+| G | như trên | `git -C . status --short` | chạy (luật không chặn nhầm `git` khác) |
+| G | như trên | `$env:GH_CONFIG_DIR = '<thư mục rỗng>'; gh pr view 1645 …` | lọt luật (lệnh ghép), `gh` chạy nhưng không có token: chỉ báo cần `GH_TOKEN` |
 
 Đọc ra:
 
 1. Luật `command(…)` so với nguyên dòng lệnh: dạng trực tiếp bị chặn, dạng bọc (`cmd /c …`) hay ghép (`echo x; …`) lọt. Luật deny là chốt chặn cho lệnh thẳng, không phải tường.
-2. Tường thật cho `gh`: trong `--sandbox`, `gh` không khởi động được vì sandbox chặn đọc `AppData\Roaming` (changelog của `agy`: mặc định từ các bản gần đây, vì chương trình khác giữ cấu hình và token ở đó). Máy không có biến môi trường `GH_TOKEN` / `GITHUB_TOKEN` (chỉ kiểm có / không).
-3. Sandbox không cắt mạng: HTTP thường đi được, HTTPS qua proxy chặn chứng chỉ (lỗi chứng chỉ, nhưng `curl -k` qua được). Câu "`--sandbox` … **không chặn mạng** (đã thử)" của M17 đúng về kết luận; bài thử 01/12 đọc dòng `200` của proxy (lệnh vẫn thoát mã 1).
+2. Chặn `gh` thật sự, ở các dạng đã thử: trong `--sandbox`, `gh` không khởi động được vì sandbox chặn đọc `AppData\Roaming` (changelog của `agy`: mặc định từ các bản gần đây, vì chương trình khác giữ cấu hình và token ở đó); trỏ `GH_CONFIG_DIR` sang thư mục khác thì `gh` chạy nhưng không có token (lần G). Máy không có biến môi trường `GH_TOKEN` / `GITHUB_TOKEN` (chỉ kiểm có / không). Chưa thử mọi dạng (xem "Còn hở").
+3. Sandbox không cắt mạng: HTTP thường đi được, HTTPS qua proxy chặn chứng chỉ (lỗi chứng chỉ, nhưng `curl -k` qua được). Câu "`--sandbox` … **không chặn mạng** (đã thử)" của M17 đúng về kết luận. Bài thử 01/12 ghi `HTTP/1.1 200 OK` mà lệnh thoát mã 1; Claude đoán đó là dòng của proxy, chưa kiểm lại.
 4. `read_url(*)` cắt mọi mạng của lệnh trong sandbox, **kể cả 127.0.0.1**: Neon không còn dựng được web build để probe / e2e, phần đem lại phần lớn phát hiện CONFIRMED của bài thử. `read_url(<miền>)` không ảnh hưởng lệnh trong sandbox; `read_url(*)` không chặn `search_web`.
-5. `--settings` nhận luật deny (file hay JSON trong dòng lệnh) và cộng với luật của project.
+5. `--settings` nhận luật deny, cả đường dẫn file (lần C, E) lẫn JSON trong dòng lệnh (lần G), và cộng với luật của project.
 
 ### Đề xuất
 
 - **(a) Luật deny** (thêm, giữ ba luật hiện có của project):
   - `command(gh)` và `command(regex:gh( .*)?)`: mọi lệnh `gh` gõ thẳng, kể cả `gh auth`;
-  - `command(regex:git( .*)? (push|credential)( .*)?)`: `git push` và `git credential` (Git Credential Manager giữ token GitHub) ở mọi dạng `git -C … <verb>`;
+  - `command(regex:git( .*)? (push|credential)( .*)?)`: `git push` và `git credential` (Git Credential Manager giữ token GitHub) ở mọi dạng `git -C … <verb>` (đã thử ở lần G);
   - không thêm `read_url(*)` (lý do ở điểm 4). Mạng và `search_web` chỉ cấm bằng prompt và kiểm bằng dòng tự khai, như bài thử.
 - **(b) Luật quyền Claude Code** (`.claude/settings.local.json` của máy, Owner thêm): `PowerShell(node tools/neon-review.mjs start *)`, `PowerShell(node tools/neon-review.mjs status *)`, `PowerShell(node tools/neon-review.mjs stop *)` và ba luật `Bash(…)` cùng dạng (phiên điều phối chạy lệnh bằng Bash từ `C:\workspace\Project-2C-auto`). Không cho `worker` (lệnh nội bộ, tự từ chối khi `start` chưa đăng ký lần chạy). Sau lần chạy thật `--dry-run`: gỡ `PowerShell(agy -p * --sandbox *)`: không gì trong pipeline gọi `agy` trực tiếp nữa, và luật đó không đòi `--project neon-review`.
 - **(c) `--settings`**: đã thử, dùng được. Đề xuất ghim luật deny của (a) vào lệnh `agy` bằng `--settings '<JSON>'` trong `agyArgs` (đi cùng code, qua review của PR, áp ở mọi máy), giữ luật của project làm lớp thứ hai. Không dùng file riêng: danh sách file Issue cho sửa không có, và JSON trong code ghim cùng các cờ khác.
