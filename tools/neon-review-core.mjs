@@ -59,6 +59,16 @@ const AGY_FLAGS = [
 const RESUME =
   'Hạn mức đã mở lại: làm tiếp lần review đang dở cho xong, đúng theo PROMPT.md của thư mục này.';
 
+// What agy never gets of the environment (G6 (e), Owner 03/12/2026, review #1651): the Claude Code
+// session that ran `start` holds its messaging token and socket, the Owner's email and account,
+// and git's askpass; Neon runs every command unasked and its report is posted on a public repo.
+const UNSAFE_ENV =
+  /^(?:CLAUDE|ANTHROPIC_|GH_|GITHUB_|GIT_)|TOKEN|SECRET|PASSWORD|API_KEY|CREDENTIAL|^SSH_(?:ASKPASS|AUTH_SOCK)$/i;
+
+/** The environment for every agy command: `env` without the variables UNSAFE_ENV names. */
+export const agyEnv = (env) =>
+  Object.fromEntries(Object.entries(env).filter(([name]) => !UNSAFE_ENV.test(name)));
+
 /** The arguments of one agy run: the first reads PROMPT.md, the next go on in the conversation. */
 export function agyArgs({ tag, prompt, conversationId }) {
   if (!conversationId)
@@ -122,8 +132,11 @@ const parse = (text) => {
  * id of the conversation, to go on with `--conversation`, comes from the JSON on stdout.
  */
 export function agyOutcome({ code, stdout, stderr, at }) {
-  const conversationId = parse(stdout.trim())?.conversation_id ?? null;
-  if (code === 0) return { status: 'ok', conversationId };
+  const json = parse(stdout.trim());
+  const conversationId = json?.conversation_id ?? null;
+  // Exit 0 with an end other than SUCCESS in the JSON is an error too (review #1651).
+  if (code === 0 && (json?.status ?? 'SUCCESS') === 'SUCCESS')
+    return { status: 'ok', conversationId };
   const error = parse(/^AGY_ERROR: (.*)$/m.exec(stderr)?.[1] ?? '');
   // A code other than 429 (401: signed out) is not the quota, whatever the status says.
   const code429 = error?.error_code ?? (error?.status === 'RESOURCE_EXHAUSTED' ? 429 : null);
@@ -134,7 +147,7 @@ export function agyOutcome({ code, stdout, stderr, at }) {
       : QUOTA_WAIT_MS;
     return { status: 'quota', resetsAt: new Date(at + wait).toISOString(), conversationId };
   }
-  const line = /^error: (.*)$/m.exec(stderr)?.[1];
+  const line = /^error: (.*)$/m.exec(stderr)?.[1] ?? json?.error;
   return { status: 'failed', reason: `agy exit ${code}${line ? `: ${line}` : ''}`, conversationId };
 }
 
@@ -145,9 +158,13 @@ const SELF = [
   ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?$/.test(v)],
 ];
 
-/** The value of a self-declared line: the rest of it, and lines under it up to a blank or item. */
+/**
+ * The value of a self-declared line: the rest of it, and lines under it up to a blank or item. The
+ * last line with the label: the template puts the three at the end, and the report may quote one
+ * above (review #1651).
+ */
 function declared(lines, label) {
-  const at = lines.findIndex((l) => l.includes(`${label}:`));
+  const at = lines.findLastIndex((l) => l.includes(`${label}:`));
   if (at < 0) return null;
   const rest = [lines[at].slice(lines[at].indexOf(`${label}:`) + label.length + 1)];
   for (const line of lines.slice(at + 1)) {

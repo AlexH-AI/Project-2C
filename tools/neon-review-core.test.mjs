@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { reviewState } from './auto-wait-core.mjs';
 import {
   COMMENT_MAX,
+  agyEnv,
   agyOutcome,
   baseline,
   commentBody,
@@ -155,6 +156,60 @@ describe('agyOutcome', () => {
       null,
     );
   });
+
+  it('reads an end that is not SUCCESS in the JSON as an error, even on exit 0 (review #1651)', () => {
+    const at = (stdout, stderr) => agyOutcome({ code: 0, stdout, stderr, at: AT });
+    expect(at(json('ERROR'), quotaError('13m4s'))).toMatchObject({ status: 'quota' });
+    expect(at(json('ERROR', { error: 'boom' }), '')).toEqual({
+      status: 'failed',
+      reason: 'agy exit 0: boom',
+      conversationId: ID,
+    });
+  });
+});
+
+describe('agyEnv', () => {
+  it('drops what names an account, a token or a way into the app or git, in any letter case', () => {
+    const env = Object.fromEntries(
+      [
+        'CLAUDE_CODE_MESSAGING_TOKEN',
+        'CLAUDE_CODE_USER_EMAIL',
+        'claudecode',
+        'Claude_PID',
+        'ANTHROPIC_BASE_URL',
+        'GH_CONFIG_DIR',
+        'GITHUB_TOKEN',
+        'GIT_ASKPASS',
+        'git_dir',
+        'npm_config__authToken',
+        'MY_SECRET_X',
+        'DB_PASSWORD',
+        'GEMINI_API_KEY',
+        'AWS_CREDENTIALS_FILE',
+        'SSH_ASKPASS',
+        'SSH_AUTH_SOCK',
+        'PATH',
+        'Path',
+        'SystemRoot',
+        'USERPROFILE',
+        'APPDATA',
+        'LOCALAPPDATA',
+        'TEMP',
+        'SSH_CLIENT',
+      ].map((name) => [name, 'x']),
+    );
+    expect(Object.keys(agyEnv(env))).toEqual([
+      'PATH',
+      'Path',
+      'SystemRoot',
+      'USERPROFILE',
+      'APPDATA',
+      'LOCALAPPDATA',
+      'TEMP',
+      'SSH_CLIENT',
+    ]);
+    expect(env.CLAUDE_CODE_MESSAGING_TOKEN).toBe('x');
+  });
 });
 
 describe('conversationFromList', () => {
@@ -202,6 +257,13 @@ describe('readReport', () => {
       .replace(finding(1, 'có'), bullets(1, 'có'))
       .replace(finding(2, 'không'), bullets(2, 'không'));
     expect(readReport(text)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+  });
+
+  it('reads the self-declared lines at the end, not a line quoting the template above (review #1651)', () => {
+    const quoted = '- `Mạng / GitHub / web:` không dùng | đã dùng (gì)';
+    const used = ['- `Mạng / GitHub / web:` đã dùng (curl https://example.com)', ...SELF.slice(1)];
+    const text = report(undefined, used).replace('# Báo cáo', `# Báo cáo\n\n${quoted}`);
+    expect(readReport(text).error).toMatch(/Mạng \/ GitHub \/ web/);
   });
 
   it('takes the git status line in each shape the trial reports wrote it', () => {

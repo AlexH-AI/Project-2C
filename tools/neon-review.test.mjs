@@ -3,9 +3,9 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gitEnv } from './git-files.mjs';
-import { pidAlive, runWorker, start, status, stop } from './neon-review.mjs';
+import { execAsync, pidAlive, runWorker, start, status, stop } from './neon-review.mjs';
 
 const ID = 'c0febe42-1556-4507-9de8-3c9ded023672';
 const REPORT = [
@@ -25,6 +25,10 @@ const FAKE_AGY = `
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 const [scenario, ...args] = process.argv.slice(2);
 const log = 'out/agy-calls.log';
+// Whether a variable reached agy: only true / false, never a value.
+const has = (name) => Object.keys(process.env).some((k) => k.toUpperCase() === name);
+const seen = { token: has('CLAUDE_CODE_MESSAGING_TOKEN'), askpass: has('GIT_ASKPASS'), path: has('PATH') };
+appendFileSync('out/agy-env.log', JSON.stringify(seen) + '\\n');
 if (args[0] === 'conversations') {
   const prompt = JSON.parse(readFileSync(log, 'utf8').split('\\n')[0])[1];
   console.log('${ID}  1 KB  2026-12-02 15:31  idle    ' + prompt.slice(0, 59) + '…');
@@ -95,17 +99,26 @@ const calls = () =>
     .trim()
     .split('\n')
     .map(JSON.parse);
-// A background process standing in for the worker, claiming the run as the worker does.
-const fakeWorker = () => {
+const sleeper = () => {
   const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], {
     detached: true,
     stdio: 'ignore',
   });
   child.unref();
-  const file = `${runDir()}.json`;
-  const beatAt = new Date(NOW).toISOString();
-  writeFileSync(file, JSON.stringify({ ...state(), status: 'running', pid: child.pid, beatAt }));
   return child.pid;
+};
+const gone = async (pid) => {
+  for (let i = 0; i < 50 && pidAlive(pid); i++) await new Promise((r) => setTimeout(r, 100));
+  return !pidAlive(pid);
+};
+// A background process standing in for the worker, claiming the run as the worker does; with
+// `agyPid`, the agy it runs.
+const fakeWorker = (patch = {}) => {
+  const pid = sleeper();
+  const beatAt = new Date(NOW).toISOString();
+  const claimed = { ...state(), status: 'running', pid, beatAt, ...patch };
+  writeFileSync(`${runDir()}.json`, JSON.stringify(claimed));
+  return pid;
 };
 
 beforeEach(() => {
@@ -201,20 +214,50 @@ describe('start', SLOW, () => {
     expect(stop({ pr: 7 }, deps)).toBe(0);
     expect(out.at(-1)).toBe('NEON #7: no run to stop');
   });
+
+  it('counts an agy still running after its background process died: busy, and stop ends it (review #1651)', async () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const agyPid = sleeper();
+    const pid = fakeWorker({ agyPid });
+    deps.kill(pid);
+    expect(await gone(pid)).toBe(true);
+    expect(status({ pr: 7, sha: null }, deps)).toBe(1);
+    expect(start({ pr: 8, dryRun: false }, deps)).toBe(3);
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    expect(await gone(agyPid)).toBe(true);
+    expect(state()).toMatchObject({ status: 'stopped' });
+  });
 });
 
 describe('status', SLOW, () => {
-  it('is none before a run, failed once the background process is gone, done once posted', async () => {
+  const posted = () => user('OWNER', `REVIEW-NEON: PASS\nPR #7, head \`${head.slice(0, 7)}\`. x`);
+
+  it('is none before a run, failed once the background process is gone, done from a comment alone', async () => {
     expect(status({ pr: 7, sha: null }, deps)).toBe(4);
+    comments.push(posted());
+    expect(status({ pr: 7, sha: null }, deps)).toBe(0);
+    comments.length = 0;
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
     const pid = fakeWorker();
     deps.kill(pid);
-    for (let i = 0; i < 50 && pidAlive(pid); i++) await new Promise((r) => setTimeout(r, 100));
+    expect(await gone(pid)).toBe(true);
     expect(status({ pr: 7, sha: null }, deps)).toBe(1);
     expect(out.at(-1)).toBe(`NEON #7 @${head.slice(0, 7)}: failed: tiến trình nền mất`);
-    comments.push(user('OWNER', `REVIEW-NEON: PASS\nPR #7, head \`${head.slice(0, 7)}\`. x`));
-    expect(status({ pr: 7, sha: null }, deps)).toBe(0);
     expect(status({ pr: 7, sha: base }, deps)).toBe(4);
+  });
+
+  it('goes by the state file of the head: a REVIEW-NEON it did not post never makes it done (review #1651)', () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const file = `${runDir()}.json`;
+    const failed = { ...state(), status: 'failed', reason: 'GitHub lệch: …' };
+    writeFileSync(file, JSON.stringify(failed));
+    comments.push(posted());
+    expect(status({ pr: 7, sha: null }, deps)).toBe(1);
+    writeFileSync(file, JSON.stringify({ ...failed, status: 'done', commentUrl: 'elsewhere' }));
+    expect(status({ pr: 7, sha: null }, deps)).toBe(1);
+    writeFileSync(file, JSON.stringify({ ...failed, status: 'done', commentUrl: posted().url }));
+    expect(status({ pr: 7, sha: null }, deps)).toBe(0);
+    expect(out.at(-1)).toBe(`NEON #7 @${head.slice(0, 7)}: done PASS ${posted().url}`);
   });
 });
 
@@ -255,7 +298,20 @@ describe('runWorker', SLOW, () => {
   });
 
   it('finds the conversation in the list when agy gave no id; a dry run only writes the comment', async () => {
-    await run('quota-list', true);
+    // A messaging token and git's askpass as the Claude Code session has them: agy never sees them.
+    vi.stubEnv('CLAUDE_CODE_MESSAGING_TOKEN', 'not-a-real-token');
+    vi.stubEnv('GIT_ASKPASS', 'not-a-real-askpass');
+    try {
+      await run('quota-list', true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const env = readFileSync(join(runDir(), 'out', 'agy-env.log'), 'utf8')
+      .trim()
+      .split('\n');
+    expect(env.map(JSON.parse)).toEqual(
+      Array(3).fill({ token: false, askpass: false, path: true }),
+    );
     expect(calls()[1].slice(-2)).toEqual(['--conversation', ID]);
     const file = join(runDir(), 'out', 'comment.md');
     expect(state()).toMatchObject({ status: 'done', commentUrl: file });
@@ -295,10 +351,35 @@ describe('runWorker', SLOW, () => {
     expect(comments).toEqual([]);
   });
 
+  it('fails when the dependencies do not install, and never runs agy', async () => {
+    deps.install = async () => {
+      throw new Error('pnpm install --frozen-lockfile --silent: over 30 min');
+    };
+    await run('ok');
+    expect(state()).toMatchObject({
+      status: 'failed',
+      reason: 'pnpm install --frozen-lockfile --silent: over 30 min',
+    });
+    expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
+  });
+
   it('runs only a run that start has just registered', async () => {
     expect(await runWorker('pr-7-0000000', deps)).toBe(3);
     await run('ok');
     expect(state()).toMatchObject({ status: 'done', attempts: 1, conversationId: ID });
     expect(await runWorker(name(), deps)).toBe(3);
+  });
+});
+
+describe('execAsync', SLOW, () => {
+  it('gives the output, and past its time limit ends the process and fails (review #1651)', async () => {
+    const node = (code) => [process.execPath, ['-e', code]];
+    await expect(execAsync(...node('console.log("ok")'), { timeoutMs: 20_000 })).resolves.toBe(
+      'ok\n',
+    );
+    const pidFile = join(tmp, 'pid.txt');
+    const hang = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setTimeout(() => {}, 60000)`;
+    await expect(execAsync(...node(hang), { timeoutMs: 1500 })).rejects.toThrow(/over 0\.025 min/);
+    expect(await gone(Number(readFileSync(pidFile, 'utf8')))).toBe(true);
   });
 });

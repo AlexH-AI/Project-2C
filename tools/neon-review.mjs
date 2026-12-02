@@ -1,4 +1,4 @@
-/* global process, setInterval, clearInterval, setTimeout, URL */
+/* global process, setInterval, clearInterval, setTimeout, clearTimeout, URL, Buffer */
 // One Neon review of a PR head (T-550, ADR-0001 appendix M17), run by the orchestrating session of
 // auto-issues (.claude/skills/auto-issues); machine setup and G6: docs/setup/neon-review.md.
 //
@@ -37,6 +37,7 @@ import {
   EXIT,
   USAGE,
   agyArgs,
+  agyEnv,
   agyOutcome,
   baseline,
   commentBody,
@@ -70,9 +71,55 @@ const readJson = (path) => {
   }
 };
 const writeJson = (path, value) => {
-  writeFileSync(`${path}.tmp`, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(`${path}.tmp`, path);
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  writeFileSync(`${path}.tmp`, text);
+  try {
+    renameSync(`${path}.tmp`, path);
+  } catch {
+    // Windows refuses the rename while another program holds the file (an antivirus): write it.
+    writeFileSync(path, text);
+  }
 };
+// How long the dependencies may take to install, and agy to list its conversations.
+const INSTALL_MS = 30 * 60000;
+const LIST_MS = 2 * 60000;
+
+/** Ends a process and the processes it started. */
+function killTree(pid) {
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
+  } else if (pidAlive(-pid)) process.kill(-pid, 'SIGKILL');
+  else if (pidAlive(pid)) process.kill(pid, 'SIGKILL');
+}
+
+/**
+ * Run a command without holding the event loop (the beat of the background process goes on) and
+ * give its stdout; fail with its stderr, and past `timeoutMs` end it and its children and fail.
+ */
+export function execAsync(cmd, args, { timeoutMs, ...options }) {
+  return new Promise((done, fail) => {
+    const child = spawn(cmd, args, { windowsHide: true, ...options });
+    const out = [];
+    const err = [];
+    child.stdout.on('data', (chunk) => out.push(chunk));
+    child.stderr.on('data', (chunk) => err.push(chunk));
+    const what = `${cmd} ${args.slice(0, 2).join(' ')}`.trim();
+    const timer = setTimeout(() => {
+      killTree(child.pid);
+      fail(new Error(`${what}: over ${timeoutMs / 60000} min`));
+    }, timeoutMs);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const text = (chunks) => Buffer.concat(chunks).toString('utf8');
+      if (code === 0) done(text(out));
+      else fail(new Error(`${what}: ${text(err).trim() || `exit ${code}`}`));
+    });
+  });
+}
 
 /** Run a command and return its stdout; throw with its stderr. */
 function exec(cmd, args, options = {}) {
@@ -101,15 +148,24 @@ export function pidAlive(pid) {
 
 const stateFile = (d, name) => join(d.root, `${name}.json`);
 const statusFor = (d, state) =>
-  statusOf(state, { now: d.now(), alive: Boolean(state?.pid) && d.alive(state.pid) });
-/** The runs still going on this machine: one at a time, for the quota (M17). */
-function going(d) {
+  statusOf(state, { now: d.now(), alive: Boolean(state?.pid) && d.alive(state.pid, 'node') });
+// A run not ended by its background process: its agy may still run when that process died.
+const UNFINISHED = new Set(['starting', 'running', 'quota']);
+const agyAlive = (d, state) =>
+  UNFINISHED.has(state.status) && Boolean(state.agyPid) && d.alive(state.agyPid, 'agy');
+/** The state of every run on this machine. */
+function runs(d) {
   if (!existsSync(d.root)) return [];
   return readdirSync(d.root)
     .filter((file) => /^pr-\d+-[0-9a-f]{7}\.json$/.test(file))
     .map((file) => readJson(join(d.root, file)))
-    .filter((state) => state && statusFor(d, state).code === EXIT.running);
+    .filter(Boolean);
 }
+/**
+ * The runs still going on this machine, one at a time for the quota (M17): its background process
+ * alive, or its agy alive after that process died (review #1651).
+ */
+const going = (d) => runs(d).filter((s) => statusFor(d, s).code === EXIT.running || agyAlive(d, s));
 
 /** A path as the disk names it (long names, not 8.3), from its nearest folder that exists. */
 function real(path) {
@@ -190,25 +246,39 @@ export function start({ pr: n, dryRun }, d) {
   return EXIT.done;
 }
 
+/**
+ * The state file of the head decides (review #1651): done only with the very comment the run
+ * posted, so a REVIEW-NEON written by anything else never reads as done. A comment alone counts
+ * only when this machine has no run of that head.
+ */
 export function status({ pr: n, sha }, d) {
   const pr = JSON.parse(d.gh(['pr', 'view', String(n), '--json', 'headRefOid,comments']));
   const target = sha ?? pr.headRefOid;
-  const posted = neonComment(pr.comments, target);
+  const state = readJson(stateFile(d, runName(n, target)));
+  const posted = state
+    ? state.status === 'done' &&
+      neonComment(
+        pr.comments.filter((c) => c.url === state.commentUrl),
+        target,
+      )
+    : neonComment(pr.comments, target);
   if (posted) {
     d.print(line(n, target, `done ${posted.verdict} ${posted.url}`));
     return EXIT.done;
   }
-  const { code, text } = statusFor(d, readJson(stateFile(d, runName(n, target))));
+  const { code, text } = statusFor(d, state);
   d.print(line(n, target, text));
   return code;
 }
 
+/** Stops the runs of the PR not ended yet: their agy and its children, then the worker. */
 export function stop({ pr: n }, d) {
-  const runs = going(d).filter((s) => s.pr === n);
-  if (!runs.length) d.print(line(n, null, 'no run to stop'));
-  for (const s of runs) {
-    // agy first: the probes it started (vitest, Edge, a server) are its children.
-    for (const pid of [s.agyPid, s.pid]) if (pid) d.kill(pid);
+  const mine = runs(d).filter((s) => s.pr === n && UNFINISHED.has(s.status));
+  if (!mine.length) d.print(line(n, null, 'no run to stop'));
+  for (const s of mine) {
+    // Only a pid still held by agy / node: a run whose process died long ago may name a reused one.
+    if (agyAlive(d, s)) d.kill(s.agyPid);
+    if (s.pid && d.alive(s.pid, 'node')) d.kill(s.pid);
     const file = stateFile(d, runName(n, s.head));
     writeJson(file, { ...readJson(file), status: 'stopped', reason: null });
     d.print(line(n, s.head, 'stopped'));
@@ -224,17 +294,35 @@ function runAgy(d, state, k, started) {
   return new Promise((done) => {
     const child = spawn(d.agy[0], [...d.agy.slice(1), ...args], {
       cwd: state.dir,
+      env: agyEnv(process.env),
       stdio: ['ignore', ...fds],
       windowsHide: true,
     });
     started(child.pid ?? null);
     let ended = false;
+    // Never throws: a stream file it cannot read is an empty one (review #1651).
+    const read = (ext) => {
+      try {
+        return readFileSync(path(ext), 'utf8');
+      } catch {
+        return '';
+      }
+    };
     const end = (code, error) => {
       if (ended) return;
       ended = true;
-      fds.forEach(closeSync);
-      const err = error ? `error: ${error.message}\n` : readFileSync(path('err'), 'utf8');
-      done({ code, stdout: readFileSync(path('out'), 'utf8'), stderr: err });
+      for (const fd of fds) {
+        try {
+          closeSync(fd);
+        } catch {
+          // already closed
+        }
+      }
+      done({
+        code,
+        stdout: read('out'),
+        stderr: error ? `error: ${error.message}\n` : read('err'),
+      });
     };
     child.on('error', (error) => end(-1, error));
     child.on('close', (code) => end(code));
@@ -286,9 +374,15 @@ export async function runWorker(name, d) {
     writeJson(file, state);
   };
   save({ status: 'running', pid: process.pid });
-  const beat = setInterval(() => save({}), BEAT_MS);
+  const beat = setInterval(() => {
+    try {
+      save({});
+    } catch {
+      // The next beat writes again: a failed write must not end the process (review #1651).
+    }
+  }, BEAT_MS);
   try {
-    d.install(join(state.dir, 'code'));
+    await d.install(join(state.dir, 'code'));
     for (;;) {
       const k = state.attempts + 1;
       const run = await runAgy(d, state, k, (pid) => save({ attempts: k, agyPid: pid }));
@@ -299,11 +393,15 @@ export async function runWorker(name, d) {
       }
       if (outcome.status === 'failed') throw new Error(outcome.reason);
       const list = () =>
-        exec(d.agy[0], [...d.agy.slice(1), 'conversations', 'list', '--limit', '0'], {
+        execAsync(d.agy[0], [...d.agy.slice(1), 'conversations', 'list', '--limit', '0'], {
           cwd: state.dir,
+          env: agyEnv(process.env),
+          timeoutMs: LIST_MS,
         });
       const id =
-        state.conversationId ?? outcome.conversationId ?? conversationFromList(list(), state.tag);
+        state.conversationId ??
+        outcome.conversationId ??
+        conversationFromList(await list(), state.tag);
       if (!id) throw new Error('không lấy được id cuộc chat để tiếp tục');
       save({ status: 'quota', resetsAt: outcome.resetsAt, conversationId: id, agyPid: null });
       await d.sleep(Date.parse(outcome.resetsAt) - d.now());
@@ -333,19 +431,29 @@ function realDeps() {
     // other machine, and merge-base needs the base of today.
     fetch: (pr) =>
       git(['-C', repo, 'fetch', '-q', 'origin', pr.baseRefName, `pull/${pr.number}/head`]),
-    install: (cwd) => exec('pnpm install --frozen-lockfile --silent', [], { cwd, shell: true }),
+    install: (cwd) =>
+      execAsync('pnpm install --frozen-lockfile --silent', [], {
+        cwd,
+        shell: true,
+        timeoutMs: INSTALL_MS,
+      }),
     spawnWorker: (name) =>
       spawn(process.execPath, [fileURLToPath(import.meta.url), 'worker', name], {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
       }).unref(),
-    alive: pidAlive,
-    // The whole tree: agy's own children too. Elsewhere the worker leads its process group.
-    kill: (pid) =>
-      win
-        ? spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true })
-        : pidAlive(-pid) && process.kill(-pid, 'SIGKILL'),
+    // Alive and still that program (`node` for the worker, `agy`): Windows reuses pids.
+    alive: (pid, image) => {
+      if (!win) return pidAlive(pid);
+      const rows = spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      }).stdout;
+      return (rows ?? '').toLowerCase().includes(`"${image}.exe","${pid}"`);
+    },
+    // The whole tree: agy's own children too.
+    kill: killTree,
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, Math.max(0, ms))),
     print: (text) => process.stdout.write(`${text}\n`),
