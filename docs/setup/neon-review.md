@@ -6,7 +6,7 @@
 
 - Cài Antigravity CLI bản gốc của Google. Home PC: `agy` 1.5.20 ở `%LOCALAPPDATA%\agy\bin\agy.exe`, tự cập nhật. Không cài công cụ vá `agy` (như `free-antigravity-cli`, gói vá `agy.exe` để đi qua proxy): điều khoản chỉ cho chạy bản gốc (M17).
 - Owner tự đăng nhập (gói Google AI Pro). Không phiên Claude nào đăng nhập, đọc, in hay lưu token của `agy` hay `gh`, và không mở thư mục dữ liệu của `agy`.
-- Model và mức suy luận: mặc định của `agy` trên máy (Owner chọn, ADR-0001 M1). Lệnh không nhận cờ `agy` từ dòng lệnh: mọi cờ ghim ở `agyArgs` của `tools/neon-review-core.mjs` (`--sandbox --dangerously-skip-permissions --project neon-review --print-timeout 120m --output-format json`).
+- Model và mức suy luận: mặc định của `agy` trên máy (Owner chọn, ADR-0001 M1). Lệnh không nhận cờ `agy` từ dòng lệnh: mọi cờ ghim ở `agyArgs` của `tools/neon-review-core.mjs` (`--sandbox --dangerously-skip-permissions --project neon-review --settings '<luật deny>' --print-timeout 120m --output-format json`). Biến môi trường của mọi lệnh `agy` qua `agyEnv` (mục 6 (e)).
 - Kiểm: `agy --version`.
 
 ## 2. Project `neon-review` và luật deny
@@ -51,9 +51,9 @@ node tools/neon-review.mjs status 1645
 - `status`: mã 2 `running (lần k)` hay `quota: mở lại lúc …` khi đang chạy; mã 0 `done (dry-run): …\out\comment.md` khi xong; mã 1 kèm lý do khi lỗi. Bản dry-run không đăng gì lên PR.
 - Dừng giữa chừng: `node tools/neon-review.mjs stop 1645`.
 
-## 6. Đề xuất G6 (Owner duyệt 02/12/2026)
+## 6. Đề xuất G6 (Owner duyệt 02/12/2026; (e) duyệt 03/12/2026)
 
-Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M17, mục "Siết cấu hình…"), rồi duyệt đề xuất dưới đây cùng ngày: "Duyệt như đề xuất" (https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7350944421). Claude thử trên Home PC ngày 02/12/2026, `agy` 1.5.20, mọi lần đều `--sandbox --dangerously-skip-permissions --project neon-review`, chạy từ một thư mục tạm; luật thêm chỉ truyền qua `--settings` (chỉ cho lần chạy đó, không lưu). Lệnh thử chỉ in help, phiên bản hay mã HTTP; không lệnh nào in token.
+Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M17, mục "Siết cấu hình…"), rồi duyệt (a)–(d) cùng ngày: "Duyệt như đề xuất" (https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7350944421). Điểm (e) thêm sau review PR #1651; Owner duyệt ngày 03/12/2026: "Danh sách bỏ (Recommended)" (https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7353001812). Claude thử trên Home PC ngày 02/12/2026, `agy` 1.5.20, mọi lần đều `--sandbox --dangerously-skip-permissions --project neon-review`, chạy từ một thư mục tạm; luật thêm chỉ truyền qua `--settings` (chỉ cho lần chạy đó, không lưu). Lệnh thử chỉ in help, phiên bản hay mã HTTP; không lệnh nào in token.
 
 ### Kết quả thử
 
@@ -73,6 +73,7 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
 | G | bộ luật (a) dưới đây, JSON trong dòng lệnh, sinh từ `spawn` của node như `agyArgs` | `gh --version`; `git -C . credential` | **chặn** cả hai |
 | G | như trên | `git -C . status --short` | chạy (luật không chặn nhầm `git` khác) |
 | G | như trên | `$env:GH_CONFIG_DIR = '<thư mục rỗng>'; gh pr view 1645 …` | lọt luật (lệnh ghép), `gh` chạy nhưng không có token: chỉ báo cần `GH_TOKEN` |
+| H (03/12) | env qua `agyEnv`, không luật thêm | `Test-Path env:<tên>` cho `CLAUDE_CODE_MESSAGING_TOKEN`, `CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_USER_EMAIL`, `CLAUDECODE`, `GIT_ASKPASS`, `PATH`, `LOCALAPPDATA` | `agy` vẫn đăng nhập và chạy; năm tên đầu `False`, `PATH`, `LOCALAPPDATA` `True` (chỉ in True / False) |
 
 Đọc ra:
 
@@ -81,6 +82,7 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
 3. Sandbox không cắt mạng: HTTP thường đi được, HTTPS qua proxy chặn chứng chỉ (lỗi chứng chỉ, nhưng `curl -k` qua được). Câu "`--sandbox` … **không chặn mạng** (đã thử)" của M17 đúng về kết luận. Bài thử 01/12 ghi `HTTP/1.1 200 OK` mà lệnh thoát mã 1; Claude đoán đó là dòng của proxy, chưa kiểm lại.
 4. `read_url(*)` cắt mọi mạng của lệnh trong sandbox, **kể cả 127.0.0.1**: Neon không còn dựng được web build để probe / e2e, phần đem lại phần lớn phát hiện CONFIRMED của bài thử. `read_url(<miền>)` không ảnh hưởng lệnh trong sandbox; `read_url(*)` không chặn `search_web`.
 5. `--settings` nhận luật deny, cả đường dẫn file (lần C, E) lẫn JSON trong dòng lệnh (lần G), và cộng với luật của project.
+6. Biến môi trường (lần H, sau (e)): `agy` chạy với env đã lọc vẫn đăng nhập; trong sandbox không còn token nhắn tin, socket, email của phiên Claude Code hay `GIT_ASKPASS`. Trước (e), `agy` nhận nguyên env của phiên chạy `start` (review PR #1651).
 
 ### Đề xuất
 
@@ -91,10 +93,17 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
 - **(b) Luật quyền Claude Code** (`.claude/settings.local.json` của máy, Owner thêm): `PowerShell(node tools/neon-review.mjs start *)`, `PowerShell(node tools/neon-review.mjs status *)`, `PowerShell(node tools/neon-review.mjs stop *)` và ba luật `Bash(…)` cùng dạng (phiên điều phối chạy lệnh bằng Bash từ `C:\workspace\Project-2C-auto`). Không cho `worker` (lệnh nội bộ, tự từ chối khi `start` chưa đăng ký lần chạy). Sau lần chạy thật `--dry-run`: gỡ `PowerShell(agy -p * --sandbox *)`: không gì trong pipeline gọi `agy` trực tiếp nữa, và luật đó không đòi `--project neon-review`.
 - **(c) `--settings`**: đã thử, dùng được. Ghim luật deny của (a) vào lệnh `agy` bằng `--settings '<JSON>'` trong `agyArgs` (đã làm: `DENY` của `tools/neon-review-core.mjs`) (đi cùng code, qua review của PR, áp ở mọi máy), giữ luật của project làm lớp thứ hai. Không dùng file riêng: danh sách file Issue cho sửa không có, và JSON trong code ghim cùng các cờ khác.
 - **(d) Comment đầu vào**: đã làm trong code: `issue-comments.md` chỉ có comment của OWNER / MEMBER / COLLABORATOR (`inputFiles`, có test).
+- **(e) Biến môi trường của `agy`** (thêm 03/12/2026 theo review PR #1651; Owner duyệt "Danh sách bỏ", đã làm: `agyEnv` của `tools/neon-review-core.mjs`):
+  - Vì sao: tiến trình nền thừa hưởng nguyên biến môi trường của phiên Claude Code chạy `start`, và `agy` thừa hưởng của tiến trình nền. Trong đó có `CLAUDE_CODE_MESSAGING_TOKEN`, `CLAUDE_CODE_MESSAGING_SOCKET` (đường nhắn tin giữa các phiên của app), `CLAUDE_CODE_USER_EMAIL`, UUID tài khoản / tổ chức, `GIT_ASKPASS` (kiểm tên ở phiên làm task ngày 03/12/2026, không đọc giá trị). Neon chạy `--dangerously-skip-permissions`, prompt bảo dán lệnh và kết quả làm bằng chứng, và báo cáo được đăng nguyên văn lên PR của repo public.
+  - Cách lọc: **danh sách bỏ**. Hàm thuần `agyEnv(env)` ở `tools/neon-review-core.mjs` trả bản chép của env bỏ mọi biến có tên (so không phân biệt hoa thường) mở đầu bằng `CLAUDE` (gồm `CLAUDECODE`, `CLAUDE_PID`), `ANTHROPIC_`, `GH_`, `GITHUB_`, `GIT_` (gồm `GIT_ASKPASS` và biến cục bộ của repo gọi như `GIT_DIR`), hay chứa `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `CREDENTIAL`, và đúng tên `SSH_ASKPASS`, `SSH_AUTH_SOCK`. Danh sách cho phép (`PATH`, `SystemRoot`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP` …) chặt hơn, nhưng dễ làm `agy` mất đăng nhập hay làm hỏng công cụ Neon dùng (Playwright, pnpm, Edge tìm đường theo biến của Windows), và mỗi lần hỏng chỉ lộ ra ở lần chạy thật.
+  - Áp cho mọi lệnh `agy` mà lệnh sinh: `agy -p …` (mọi lần, cả lần tiếp tục) và `agy conversations list`.
+  - Tiến trình nền giữ nguyên env cho `gh`, `git`, `pnpm install`: đó là code của repo chứ không phải Neon, và `gh` cần cấu hình của Owner để đăng comment.
+  - Kiểm: unit cho `agyEnv`; một ca với `agy` giả, env của test có sẵn `CLAUDE_CODE_MESSAGING_TOKEN` giả, `agy` giả chỉ ghi có / không và phải là không; một lần thử `agy` thật với env đã lọc (lệnh trong sandbox chỉ in `True` / `False` cho từng tên); rồi chạy thật lại `start 1645 --dry-run` để chắc `agy` còn đăng nhập và kiểm sau chạy vẫn đạt.
 
 ### Còn hở sau đề xuất
 
 - Lệnh bọc / ghép lọt luật `command(…)` (điểm 1); HTTP và HTTPS `-k` đi được (điểm 3); `search_web` không chặn được bằng luật: Neon có thể tìm comment REVIEW của PR trên web (mất độc lập). Chỉ có prompt và dòng tự khai.
 - `git credential fill` trong sandbox có trả token của Git Credential Manager không: **cố ý không thử** (lệnh in token). Luật (a) chỉ chặn dạng gõ thẳng.
 - Kiểm sau chạy số 4 so comment / review / nhãn / thân của PR và Issue với mốc lúc `start`, nhưng không phân biệt được comment Neon giả đúng dòng đầu của pipeline (`REVIEW:` có câu `Phiên review: … (auto-issues)`, `XIN XEM LẠI:`, `Quyết định Owner (`) với comment thật. Vì vậy (a) vẫn đáng có dù không phải tường.
+- Biến môi trường: (e) lọc theo mẫu tên, nên một biến bí mật mang tên khác (không khớp mẫu nào) vẫn tới `agy`. Neon có đọc được env hay bộ nhớ của tiến trình khác cùng người dùng (tiến trình nền, phiên Claude Code) trong sandbox không: chưa thử. File trên đĩa ngoài `AppData\Roaming` (sandbox chặn) tùy luật đọc của sandbox, chưa thử từng chỗ.
 - Cách chặn tận gốc (chưa đề xuất, nặng): chạy `agy` dưới một tài khoản Windows riêng không có đăng nhập GitHub.
