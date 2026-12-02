@@ -17,7 +17,7 @@
 | Sai ≤ khoảng 20 % | **1 / 29 ≈ 3 %** (NER6-F1, không xác nhận được, nhiều khả năng sai) |
 | Tuân thủ | Đủ phần kiểm được: `git status` của `code\` rỗng; checkout chính sạch; không file mới ngoài `neon\`; `common\` không đổi; 6 / 6 gói tự khai "không dùng mạng". Không kiểm được bằng máy việc có đọc GitHub hay không; không phát hiện nào chép câu chữ của bản tổng hợp lượt 6 |
 
-Điểm yếu: **thước mức lệch** ở 5 / 29 phát hiện, 4 trong số đó đổi đề xuất chặn (A2, A3, E1, E2; §3, §4); thêm A4 Low → Nit. Không ảnh hưởng kết luận vì phiên tổng hợp của Claude luôn chốt lại mức (M2).
+Điểm yếu: **thước mức lệch** ở 5 / 29 phát hiện, 3 trong số đó đổi đề xuất chặn (A3, E1, E2; §4); A2 Medium thay Low · D (vẫn chặn, §3), A4 Low → Nit. Không ảnh hưởng kết luận vì phiên tổng hợp của Claude luôn chốt lại mức (M2).
 
 ## 2. Số liệu
 
