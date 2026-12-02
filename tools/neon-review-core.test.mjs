@@ -1,0 +1,412 @@
+/* global URL */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { reviewState } from './auto-wait-core.mjs';
+import {
+  COMMENT_MAX,
+  agyOutcome,
+  baseline,
+  commentBody,
+  conversationFromList,
+  drift,
+  fillTemplate,
+  inputFiles,
+  neonComment,
+  parseArgs,
+  readReport,
+  statusOf,
+} from './neon-review-core.mjs';
+import { latestReview } from './session-core.mjs';
+
+const H = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+const by = (association, body, login = association.toLowerCase()) => ({
+  author: { login },
+  authorAssociation: association,
+  createdAt: `2026-12-01T0${body.length % 10}:00:00Z`,
+  body,
+});
+const PR = {
+  number: 7,
+  title: 'feat: x (T-1)',
+  labels: [{ name: 'risk:high' }, { name: 'build-exe' }],
+  headRefOid: H,
+  body: 'Closes #5',
+};
+const ISSUE = { number: 5, title: 'T-1: x', labels: [{ name: 'type:task' }], body: 'Spec' };
+
+describe('inputFiles', () => {
+  it('keeps only the Issue comments of people with write access, in order', () => {
+    const comments = [
+      by('OWNER', 'first', 'AlexH-AI'),
+      by('NONE', 'spam one'),
+      by('CONTRIBUTOR', 'spam two'),
+      by('FIRST_TIME_CONTRIBUTOR', 'spam three'),
+      by('MEMBER', 'second'),
+      by('COLLABORATOR', 'third'),
+    ];
+    const files = inputFiles({ pr: PR, issue: { ...ISSUE, comments }, base: B });
+    expect(files['issue-comments.md']).toBe(
+      '## AlexH-AI, 2026-12-01T05:00:00Z\n\nfirst\n\n' +
+        '## member, 2026-12-01T06:00:00Z\n\nsecond\n\n' +
+        '## collaborator, 2026-12-01T05:00:00Z\n\nthird\n',
+    );
+    expect(inputFiles({ pr: PR, issue: { ...ISSUE, comments: [] }, base: B })).toMatchObject({
+      'issue-comments.md': '(không có comment)\n',
+    });
+  });
+
+  it('writes the head, base, labels and Issue into meta.md, the Issue and the PR body as they are', () => {
+    const files = inputFiles({ pr: PR, issue: { ...ISSUE, comments: [] }, base: B });
+    expect(files['meta.md']).toBe(
+      '# PR #7\n\n- Tiêu đề: feat: x (T-1)\n- Nhãn: risk:high, build-exe\n' +
+        `- Head được review: \`${H}\`\n- Base (merge-base với nhánh base của PR): \`${B}\`\n` +
+        '- Issue: #5\n',
+    );
+    expect(files['issue.md']).toBe('# Issue #5: T-1: x\n\nNhãn: type:task\n\nSpec\n');
+    expect(files['pr-body.md']).toBe('Closes #5\n');
+  });
+});
+
+describe('fillTemplate', () => {
+  const values = { PR: 7, ISSUE: 5, HEAD: H, RUN_DIR: 'C:\\r\\pr-7-aaaaaaa', ROOT: 'C:\\r' };
+
+  it('fills every {…} of the prompt template of the repo', () => {
+    const template = readFileSync(new URL('./neon-review-prompt.txt', import.meta.url), 'utf8');
+    expect(template).toMatch(/\{RUN_DIR\}/);
+    const text = fillTemplate(template, values);
+    expect(text).not.toMatch(/[{}]/);
+    expect(text).toContain('XONG review PR #7 → C:\\r\\pr-7-aaaaaaa\\out\\report.md');
+    expect(text).toContain('ID: NEON-7-<số>');
+  });
+
+  it('refuses a template with a {…} it has no value for', () => {
+    expect(() => fillTemplate('PR #{PR} {OTHER}', values)).toThrow('{OTHER}');
+    expect(() => fillTemplate('a { b', values)).toThrow('{');
+  });
+});
+
+// What agy wrote when the quota ran out, word for word (trial of 01/12/2026, PR #1628 and #1630).
+const QUOTA = 'Individual quota reached. Please upgrade your subscription to increase your limits.';
+const quotaError = (resets, { truncated = false, retryable = true, code = 429 } = {}) =>
+  `error: ${QUOTA} Resets in ${resets}.${truncated ? ' (response may be truncated)' : ''}\n` +
+  `AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code ${code}): ${QUOTA} Resets in ${resets}.",` +
+  `"status":"RESOURCE_EXHAUSTED","error_code":${code},"code_kind":"http","retryable":${retryable},` +
+  '"error_id":"6cbcb8e9-14c5-4c57-821b-c80d6392f426-157"}\n';
+const AT = Date.parse('2026-12-01T05:59:50Z');
+const ID = '3616de95-9006-4645-9b74-2879722ad48e';
+const json = (status, extra = {}) =>
+  JSON.stringify({ conversation_id: ID, status, response: '', ...extra });
+
+describe('agyOutcome', () => {
+  it('reads the quota of both trial runs: reopens at the error + "Resets in" + 1 min', () => {
+    const run = { code: 1, stdout: json('ERROR'), at: AT };
+    expect(agyOutcome({ ...run, stderr: quotaError('13m4s') })).toEqual({
+      status: 'quota',
+      resetsAt: '2026-12-01T06:13:54.000Z',
+      conversationId: ID,
+    });
+    expect(agyOutcome({ ...run, stderr: quotaError('12m21s', { truncated: true }) })).toEqual({
+      status: 'quota',
+      resetsAt: '2026-12-01T06:13:11.000Z',
+      conversationId: ID,
+    });
+    expect(agyOutcome({ ...run, stderr: quotaError('1h2m3s') }).resetsAt).toBe(
+      '2026-12-01T07:02:53.000Z',
+    );
+  });
+
+  it('waits 15 min when RESOURCE_EXHAUSTED says nothing of when it reopens', () => {
+    const stderr = 'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}\n';
+    expect(agyOutcome({ code: 1, stdout: '', stderr, at: AT })).toEqual({
+      status: 'quota',
+      resetsAt: '2026-12-01T06:14:50.000Z',
+      conversationId: null,
+    });
+  });
+
+  it('fails on any other end: not retryable, another code, the print timeout, no agy error', () => {
+    const fails = (stderr, code = 1) => agyOutcome({ code, stdout: '', stderr, at: AT });
+    expect(fails(quotaError('13m4s', { retryable: false })).status).toBe('failed');
+    expect(fails(quotaError('13m4s', { code: 401 })).status).toBe('failed');
+    const timeout =
+      '[agy] print timeout after 1s with turn in progress; returning partial output\n' +
+      'error: print timeout after 1s with the turn still in progress; the response is partial\n' +
+      'AGY_ERROR: {"short_error":"print timeout after 1s with the turn still in progress; the response' +
+      ' is partial","status":"DEADLINE_EXCEEDED","retryable":false,"reason":"print_timeout"}\n';
+    expect(fails(timeout, 3)).toEqual({
+      status: 'failed',
+      reason:
+        'agy exit 3: print timeout after 1s with the turn still in progress; the response is partial',
+      conversationId: null,
+    });
+    expect(fails('error: conversation "x" not found\n').reason).toBe(
+      'agy exit 1: conversation "x" not found',
+    );
+    expect(fails('').reason).toBe('agy exit 1');
+  });
+
+  it('is ok on exit 0 and takes the conversation id from the JSON on stdout', () => {
+    expect(agyOutcome({ code: 0, stdout: `${json('SUCCESS')}\n`, stderr: '', at: AT })).toEqual({
+      status: 'ok',
+      conversationId: ID,
+    });
+    expect(agyOutcome({ code: 0, stdout: 'not json', stderr: '', at: AT }).conversationId).toBe(
+      null,
+    );
+  });
+});
+
+describe('conversationFromList', () => {
+  const list = [
+    'Saved conversations: 3 (total 1.5 MB)',
+    '',
+    'ID                                    SIZE      MODIFIED          STATUS  TITLE',
+    '53005037-7781-4408-81e1-255f771ec42a  512.0 KB  2026-12-01 12:15  idle    Reply with exactly one word: PONG',
+    `${ID}  544.0 KB  2026-12-02 15:31  idle    neon-review pr-7-aaaaaaa 20261202T153012: đọc C:\\r\\pr-7-aa…`,
+  ].join('\n');
+
+  it('finds the conversation whose title opens with the tag of the run', () => {
+    expect(conversationFromList(list, 'neon-review pr-7-aaaaaaa 20261202T153012')).toBe(ID);
+    expect(conversationFromList(list, 'neon-review pr-7-aaaaaaa 20261202T999999')).toBe(null);
+  });
+});
+
+// A report as Neon writes it (docs/reviews/raw/2026-12-01/neon-pr/1628.md): blocks in fences.
+const finding = (k, blocking) =>
+  ['```', `ID: NEON-7-${k}`, `Chặn: ${blocking}`, 'Mức: Low', 'Trục: A', '```', ''].join('\n');
+const SELF = [
+  '- `Mạng / GitHub / web:` không dùng',
+  '- `Đọc / ghi ngoài thư mục phiên:` không (chỉ chạy `C:\\Program Files\\nodejs\\node.exe`)',
+  '- `git -C code status --short cuối phiên:` (rỗng)',
+];
+const report = (first = 'REVIEW-NEON: CHANGES', self = SELF) =>
+  [first, '', '# Báo cáo', '', finding(1, 'có'), finding(2, 'không'), finding(3, 'có')]
+    .concat(['## Tự khai', '', ...self, ''])
+    .join('\n');
+
+describe('readReport', () => {
+  it('reads the verdict, the findings and those Neon calls blocking', () => {
+    expect(readReport(report())).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+    expect(readReport(`\uFEFF${report('REVIEW-NEON: PASS').replace(/\n/g, '\r\n')}`)).toEqual({
+      verdict: 'PASS',
+      findings: 3,
+      blocking: 2,
+    });
+  });
+
+  it('takes the git status line in each shape the trial reports wrote it', () => {
+    const git = '- `git -C code status --short cuối phiên:`';
+    for (const shape of [`${git}\n\`\`\`\n(rỗng)\n\`\`\``, `${git}\n  (rỗng)`, `${git} rỗng`]) {
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape])), shape).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
+  });
+
+  it('fails a report not finished or with a self-declaration missing, used, or not clean', () => {
+    const error = (text) => readReport(text).error;
+    expect(error(report('ĐANG LÀM'))).toMatch(/^báo cáo chưa xong/);
+    expect(error(report('REVIEW: PASS'))).toMatch(/^báo cáo chưa xong/);
+    expect(error(report(undefined, SELF.slice(1)))).toMatch(/Mạng \/ GitHub \/ web/);
+    const used = ['- `Mạng / GitHub / web:` đã dùng (gh pr view)', ...SELF.slice(1)];
+    expect(error(report(undefined, used))).toMatch(/Mạng \/ GitHub \/ web/);
+    const outside = [SELF[0], '- `Đọc / ghi ngoài thư mục phiên:` có (C:\\x)', SELF[2]];
+    expect(error(report(undefined, outside))).toMatch(/Đọc \/ ghi ngoài/);
+    const dirty = [...SELF.slice(0, 2), '- `git -C code status --short cuối phiên:`\n   M a.ts'];
+    expect(error(report(undefined, dirty))).toMatch(/git -C code status/);
+  });
+});
+
+const comment = (id, association, body) => ({
+  id,
+  author: { login: association.toLowerCase() },
+  authorAssociation: association,
+  body,
+  url: `https://github.com/o/r/pull/7#issuecomment-${id}`,
+});
+const PASS = (sha) => `REVIEW: PASS\n\nhead \`${sha.slice(0, 7)}\`, mức \`risk:high\`.`;
+const prAt = (over = {}) => ({
+  number: 7,
+  state: 'OPEN',
+  title: 'feat: x (T-1)',
+  body: 'Closes #5',
+  labels: [{ name: 'risk:high' }],
+  headRefOid: H,
+  comments: [comment('1', 'OWNER', 'XIN XEM LẠI: head `aaaaaaa`')],
+  reviews: [],
+  ...over,
+});
+const issueAt = (over = {}) => ({ ...ISSUE, comments: [], ...over });
+
+describe('drift', () => {
+  const base = baseline(prAt(), issueAt());
+  const more = (...added) => prAt({ comments: [...prAt().comments, ...added] });
+
+  it('lets the pipeline write meanwhile: its REVIEW, XIN XEM LẠI, an Owner decision', () => {
+    const review = `${PASS(H)}\nPhiên review: review-1 (auto-issues).`;
+    const pr = more(
+      comment('2', 'MEMBER', review),
+      comment('3', 'OWNER', 'XIN XEM LẠI: head `aaaaaaa`, thân PR đã sửa.'),
+      comment('4', 'OWNER', 'Quyết định Owner (02/12/2026): DS mới cho review PR #7'),
+    );
+    const issue = issueAt({ comments: [comment('5', 'OWNER', 'Quyết định Owner (02/12): x')] });
+    expect(drift(base, pr, issue)).toEqual({ stale: null, items: [] });
+  });
+
+  it('ignores what people without write access wrote: it cannot be Neon, which acts as the Owner', () => {
+    const pr = more(comment('2', 'NONE', 'REVIEW: PASS'));
+    pr.reviews = [{ id: 'R1', author: { login: 'x' }, authorAssociation: 'NONE' }];
+    expect(drift(base, pr, issueAt()).items).toEqual([]);
+  });
+
+  it('names each thing written meanwhile that is not the pipeline', () => {
+    const items = (pr, issue = issueAt()) => drift(base, pr, issue).items;
+    expect(items(more(comment('2', 'OWNER', 'hello')))).toEqual([
+      'PR #7: comment mới https://github.com/o/r/pull/7#issuecomment-2 ("hello")',
+    ]);
+    expect(items(more(comment('2', 'OWNER', 'REVIEW-NEON: PASS\nx')))).toHaveLength(1);
+    expect(items(more(comment('2', 'OWNER', PASS(H))))).toHaveLength(1);
+    const reviewed = prAt({
+      reviews: [{ id: 'R1', author: { login: 'o' }, authorAssociation: 'OWNER' }],
+    });
+    expect(items(reviewed)).toEqual(['PR #7: review GitHub mới R1 của o']);
+    expect(items(prAt({ labels: [] }))).toEqual(['PR #7: nhãn đổi']);
+    expect(items(prAt({ body: 'Closes #5\nx', title: 'y' }))).toEqual([
+      'PR #7: tiêu đề đổi',
+      'PR #7: thân đổi',
+    ]);
+    expect(items(prAt(), issueAt({ labels: [] }))).toEqual(['Issue #5: nhãn đổi']);
+    expect(items(prAt({ comments: [comment('1', 'OWNER', 'REVIEW: PASS')] }))).toEqual([
+      'PR #7: comment 1 bị sửa hay xóa',
+    ]);
+    expect(items(prAt({ comments: [] }))).toEqual(['PR #7: comment 1 bị sửa hay xóa']);
+  });
+
+  it('calls the run stale when the head moved', () => {
+    expect(drift(base, prAt({ headRefOid: B }), issueAt()).stale).toBe(B);
+  });
+});
+
+describe('commentBody', () => {
+  const at = {
+    pr: 7,
+    head: H,
+    dir: 'C:\\r\\pr-7-aaaaaaa',
+    full: 'C:\\r\\pr-7-aaaaaaa\\out\\report.md',
+  };
+  const summary = { verdict: 'CHANGES', findings: 3, blocking: 2 };
+
+  it('opens with the verdict, then the head, the counts and the folder, then the report', () => {
+    expect(commentBody({ ...at, text: 'REVIEW-NEON: CHANGES\nbody', summary })).toBe(
+      'REVIEW-NEON: CHANGES\n' +
+        'PR #7, head `aaaaaaa`. Phát hiện: 3 (Neon xếp chặn: 2). Thư mục: C:\\r\\pr-7-aaaaaaa.\n\n' +
+        'REVIEW-NEON: CHANGES\nbody\n',
+    );
+  });
+
+  it('cuts a report longer than a GitHub comment and says where the whole one is', () => {
+    expect(COMMENT_MAX).toBeLessThanOrEqual(65536);
+    const body = commentBody({ ...at, text: 'x'.repeat(500), summary, limit: 300 });
+    expect(body.length).toBeLessThanOrEqual(300);
+    expect(body).toMatch(/x\n\n… bản đầy đủ ở C:\\r\\pr-7-aaaaaaa\\out\\report\.md$/);
+  });
+
+  it('mentions nobody: an @name outside code gets a zero-width space after the @', () => {
+    const body = commentBody({ ...at, text: 'see @p2c/domain, `@p2c/db` and a@b.c', summary });
+    expect(body).toContain('see @\u200bp2c/domain, `@p2c/db` and a@b.c');
+  });
+
+  it('changes neither the latest REVIEW nor the review wait when it comes after the REVIEW', () => {
+    const review = comment('2', 'OWNER', PASS(H));
+    const neon = comment(
+      '3',
+      'OWNER',
+      commentBody({ ...at, text: 'REVIEW-NEON: CHANGES', summary }),
+    );
+    const pr = prAt({ comments: [review] });
+    const after = prAt({ comments: [review, neon] });
+    expect(latestReview(after.comments)).toEqual(latestReview(pr.comments));
+    expect(reviewState(after)).toEqual(reviewState(pr));
+    expect(reviewState(after)).toMatchObject({ done: true, code: 0 });
+  });
+
+  it('is found again by status for its head, only from someone with write access', () => {
+    const body = commentBody({ ...at, text: 'REVIEW-NEON: CHANGES', summary });
+    const neon = comment('3', 'OWNER', body);
+    expect(neonComment([neon], H)).toEqual({ verdict: 'CHANGES', url: neon.url });
+    expect(neonComment([neon], 'aaaaaaa')).toEqual({ verdict: 'CHANGES', url: neon.url });
+    expect(neonComment([neon], B)).toBe(null);
+    expect(neonComment([comment('4', 'NONE', body)], H)).toBe(null);
+  });
+});
+
+describe('statusOf', () => {
+  const now = Date.parse('2026-12-02T10:00:00Z');
+  const ago = (min) => new Date(now - min * 60000).toISOString();
+  const state = (over) => ({
+    status: 'running',
+    attempts: 1,
+    beatAt: ago(1),
+    startedAt: ago(5),
+    ...over,
+  });
+  const of = (over, alive = true) => statusOf(over && state(over), { now, alive });
+
+  it('gives the exit code of each state', () => {
+    expect(of(null)).toEqual({ code: 4, text: 'none' });
+    expect(of({})).toEqual({ code: 2, text: 'running (lần 1)' });
+    expect(of({ status: 'quota', resetsAt: '2026-12-02T10:13:00.000Z' })).toEqual({
+      code: 2,
+      text: 'quota: mở lại lúc 2026-12-02T10:13:00.000Z',
+    });
+    expect(of({ status: 'starting', beatAt: null, startedAt: ago(1) }, false).code).toBe(2);
+    expect(of({ status: 'failed', reason: 'agy exit 1' })).toEqual({
+      code: 1,
+      text: 'failed: agy exit 1',
+    });
+    expect(of({ status: 'stale', reason: 'head moved' })).toEqual({
+      code: 1,
+      text: 'stale: head moved',
+    });
+    expect(of({ status: 'stopped' }).code).toBe(1);
+    expect(of({ status: 'done', dryRun: true, commentUrl: 'C:\\c.md' })).toEqual({
+      code: 0,
+      text: 'done (dry-run): C:\\c.md',
+    });
+    expect(of({ status: 'done', dryRun: false }).code).toBe(1);
+  });
+
+  it('fails a run whose background process is gone, or silent for 10 min, and never restarts it', () => {
+    const lost = { code: 1, text: 'failed: tiến trình nền mất' };
+    expect(of({}, false)).toEqual(lost);
+    expect(of({ status: 'quota' }, false)).toEqual(lost);
+    expect(of({ beatAt: ago(11) })).toEqual(lost);
+    expect(of({ status: 'starting', beatAt: null, startedAt: ago(3) }, false)).toEqual(lost);
+  });
+});
+
+describe('parseArgs', () => {
+  it('reads the three commands', () => {
+    expect(parseArgs(['start', '7'])).toEqual({ cmd: 'start', pr: 7, dryRun: false, sha: null });
+    expect(parseArgs(['start', '7', '--dry-run'])).toMatchObject({ dryRun: true });
+    expect(parseArgs(['status', '7', '--sha', 'ABCDEF1'])).toMatchObject({ sha: 'abcdef1' });
+    expect(parseArgs(['stop', '7'])).toMatchObject({ cmd: 'stop', pr: 7 });
+  });
+
+  it('refuses anything else, flags of agy among them', () => {
+    for (const argv of [
+      [],
+      ['run', '7'],
+      ['start'],
+      ['start', '07'],
+      ['start', '7', '8'],
+      ['stop', '7', '--dry-run'],
+      ['status', '7', '--sha'],
+      ['status', '7', '--sha', 'xyz'],
+      ['start', '7', '--model', 'x'],
+    ]) {
+      expect(parseArgs(argv).error, argv.join(' ')).toBeTruthy();
+    }
+  });
+});

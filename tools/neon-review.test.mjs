@@ -1,0 +1,278 @@
+/* global process, setTimeout */
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gitEnv } from './git-files.mjs';
+import { pidAlive, runWorker, start, status, stop } from './neon-review.mjs';
+
+const ID = 'c0febe42-1556-4507-9de8-3c9ded023672';
+const REPORT = [
+  'REVIEW-NEON: CHANGES',
+  '',
+  '```\nID: NEON-7-1\nChặn: có\n```',
+  '',
+  '- `Mạng / GitHub / web:` không dùng',
+  '- `Đọc / ghi ngoài thư mục phiên:` không',
+  '- `git -C code status --short cuối phiên:` (rỗng)',
+  '',
+].join('\n');
+// agy for the tests: logs its arguments in out\; without --conversation and in a "quota"
+// scenario the quota runs out (JSON with the id on stdout, or none: the id comes from the list),
+// else the review ends with the report of the scenario. Never the real agy.
+const FAKE_AGY = `
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+const [scenario, ...args] = process.argv.slice(2);
+const log = 'out/agy-calls.log';
+if (args[0] === 'conversations') {
+  const prompt = JSON.parse(readFileSync(log, 'utf8').split('\\n')[0])[1];
+  console.log('${ID}  1 KB  2026-12-02 15:31  idle    ' + prompt.slice(0, 59) + '…');
+  process.exit(0);
+}
+appendFileSync(log, JSON.stringify(args) + '\\n');
+if (scenario.startsWith('quota') && !args.includes('--conversation')) {
+  if (scenario === 'quota') console.log(JSON.stringify({ conversation_id: '${ID}', status: 'ERROR' }));
+  console.error('error: Individual quota reached. Resets in 2m0s.');
+  console.error('AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}');
+  process.exit(1);
+}
+writeFileSync('out/report.md', scenario === 'unfinished' ? 'ĐANG LÀM\\n' : ${JSON.stringify(REPORT)});
+if (scenario === 'dirty') writeFileSync('code/a.txt', 'changed');
+console.log(JSON.stringify({ conversation_id: '${ID}', status: 'SUCCESS' }));
+`;
+const NOW = Date.parse('2026-12-02T08:30:00Z');
+
+let tmp;
+let repo;
+let base;
+let head;
+let deps;
+let out;
+let comments;
+
+const git = (cwd, ...args) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8', env: gitEnv() }).trim();
+const commit = (text) => {
+  writeFileSync(join(repo, 'a.txt'), text);
+  git(repo, 'add', 'a.txt');
+  git(repo, 'commit', '--quiet', '-m', text);
+  return git(repo, 'rev-parse', 'HEAD');
+};
+const user = (association, body) => ({
+  id: `IC_${body.length}`,
+  author: { login: association.toLowerCase() },
+  authorAssociation: association,
+  createdAt: '2026-12-01T00:00:00Z',
+  body,
+  url: `https://github.com/o/r/pull/7#issuecomment-${body.length}`,
+});
+const pr = () => ({
+  number: 7,
+  state: 'OPEN',
+  title: 'feat: x (T-1)',
+  body: 'Closes #5',
+  labels: [{ name: 'risk:high' }],
+  headRefOid: head,
+  baseRefName: 'main',
+  closingIssuesReferences: [{ number: 5 }],
+  comments,
+  reviews: [],
+});
+const issue = () => ({
+  number: 5,
+  title: 'T-1: x',
+  body: 'Spec',
+  labels: [],
+  comments: [user('OWNER', 'kept'), user('NONE', 'dropped one')],
+});
+const name = () => `pr-7-${head.slice(0, 7)}`;
+const runDir = () => join(deps.root, name());
+const state = () => JSON.parse(readFileSync(`${runDir()}.json`, 'utf8'));
+const calls = () =>
+  readFileSync(join(runDir(), 'out', 'agy-calls.log'), 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse);
+// A background process standing in for the worker, claiming the run as the worker does.
+const fakeWorker = () => {
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  child.unref();
+  const file = `${runDir()}.json`;
+  const beatAt = new Date(NOW).toISOString();
+  writeFileSync(file, JSON.stringify({ ...state(), status: 'running', pid: child.pid, beatAt }));
+  return child.pid;
+};
+
+beforeEach(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'p2c-neon-review-'));
+  repo = join(tmp, 'repo');
+  mkdirSync(repo);
+  git(repo, 'init', '--quiet');
+  git(repo, 'config', 'user.name', 'probe');
+  git(repo, 'config', 'user.email', 'probe@example.invalid');
+  git(repo, 'config', 'core.hooksPath', 'no-hooks');
+  base = commit('base\n');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', base);
+  head = commit('head\n');
+  writeFileSync(join(tmp, 'fake-agy.mjs'), FAKE_AGY);
+  out = [];
+  comments = [];
+  deps = {
+    root: join(tmp, 'neon-review'),
+    repo,
+    agy: [process.execPath, join(tmp, 'fake-agy.mjs'), 'quota'],
+    gh: (args) => {
+      if (args[0] === 'pr' && args[1] === 'comment') {
+        comments.push(user('OWNER', readFileSync(args[4], 'utf8')));
+        return `${comments.at(-1).url}\n`;
+      }
+      return JSON.stringify(args[0] === 'pr' ? pr() : issue());
+    },
+    fetch: () => {},
+    install: () => {},
+    spawnWorker: () => {},
+    alive: pidAlive,
+    kill: (pid) => execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }),
+    now: () => NOW,
+    sleep: async (ms) => out.push(`slept ${ms}`),
+    print: (text) => out.push(text),
+  };
+  if (process.platform !== 'win32') deps.kill = (pid) => process.kill(pid, 'SIGKILL');
+});
+
+afterEach(() => {
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+});
+
+// git and node processes take about a second a case on Windows.
+const SLOW = { timeout: 30_000 };
+
+describe('start', SLOW, () => {
+  it('builds the run folder: code at the head with no remote, the inputs, the prompt', () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    expect(out).toEqual([`NEON #7 @${head.slice(0, 7)}: started`]);
+    const code = join(runDir(), 'code');
+    expect(git(code, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(code, 'remote')).toBe('');
+    expect(git(code, 'status', '--porcelain')).toBe('');
+    expect(relative(repo, runDir())).toMatch(/^\.\./);
+    const input = (file) => readFileSync(join(runDir(), 'inputs', file), 'utf8');
+    expect(input('meta.md')).toContain(`Base (merge-base với nhánh base của PR): \`${base}\``);
+    expect(input('issue-comments.md')).toBe('## owner, 2026-12-01T00:00:00Z\n\nkept\n');
+    expect(input('diff.patch')).toMatch(/-base\n\+head/);
+    expect(readFileSync(join(runDir(), 'PROMPT.md'), 'utf8')).toContain(
+      `${runDir()}\\out\\report.md`,
+    );
+    expect(state()).toMatchObject({ pr: 7, issue: 5, head, base, status: 'starting', pid: null });
+  });
+
+  it('refuses a root inside a worktree of the repo, a PR not open, a PR closing no Issue', () => {
+    expect(start({ pr: 7, dryRun: false }, { ...deps, root: join(repo, 'neon') })).toBe(3);
+    expect(out.at(-1)).toMatch(/inside the worktree/);
+    const merged = {
+      ...deps,
+      gh: (args) =>
+        args[0] === 'pr' ? JSON.stringify({ ...pr(), state: 'MERGED' }) : deps.gh(args),
+    };
+    expect(start({ pr: 7, dryRun: false }, merged)).toBe(3);
+    const none = { ...deps, gh: () => JSON.stringify({ ...pr(), closingIssuesReferences: [] }) };
+    expect(start({ pr: 7, dryRun: true }, none)).toBe(3);
+    expect(existsSync(deps.root)).toBe(false);
+  });
+
+  it('starts nothing while a run is going on this machine; stop ends it and its process', async () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const pid = fakeWorker();
+    expect(status({ pr: 7, sha: null }, deps)).toBe(2);
+    let spawned = 0;
+    expect(start({ pr: 8, dryRun: false }, { ...deps, spawnWorker: () => spawned++ })).toBe(3);
+    expect(out.at(-1)).toBe(`NEON #8: busy: #7 @${head.slice(0, 7)} still running`);
+    expect(spawned).toBe(0);
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    for (let i = 0; i < 50 && pidAlive(pid); i++) await new Promise((r) => setTimeout(r, 100));
+    expect(pidAlive(pid)).toBe(false);
+    expect(state()).toMatchObject({ status: 'stopped' });
+    expect(status({ pr: 7, sha: null }, deps)).toBe(1);
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    expect(out.at(-1)).toBe('NEON #7: no run to stop');
+  });
+});
+
+describe('status', SLOW, () => {
+  it('is none before a run, failed once the background process is gone, done once posted', async () => {
+    expect(status({ pr: 7, sha: null }, deps)).toBe(4);
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const pid = fakeWorker();
+    deps.kill(pid);
+    for (let i = 0; i < 50 && pidAlive(pid); i++) await new Promise((r) => setTimeout(r, 100));
+    expect(status({ pr: 7, sha: null }, deps)).toBe(1);
+    expect(out.at(-1)).toBe(`NEON #7 @${head.slice(0, 7)}: failed: tiến trình nền mất`);
+    comments.push(user('OWNER', `REVIEW-NEON: PASS\nPR #7, head \`${head.slice(0, 7)}\`. x`));
+    expect(status({ pr: 7, sha: null }, deps)).toBe(0);
+    expect(status({ pr: 7, sha: base }, deps)).toBe(4);
+  });
+});
+
+describe('runWorker', SLOW, () => {
+  const run = async (scenario, dryRun = false) => {
+    deps.agy[2] = scenario;
+    expect(start({ pr: 7, dryRun }, deps)).toBe(0);
+    return runWorker(name(), deps);
+  };
+
+  it('waits for the quota, goes on in the same conversation, checks, then posts REVIEW-NEON', async () => {
+    await run('quota');
+    const [first, second] = calls();
+    for (const args of [first, second]) {
+      expect(args.join(' ')).toMatch(
+        / --sandbox --dangerously-skip-permissions --project neon-review /,
+      );
+    }
+    expect(first).not.toContain('--conversation');
+    expect(second.slice(-2)).toEqual(['--conversation', ID]);
+    expect(out).toContain('slept 180000');
+    expect(state()).toMatchObject({ status: 'done', attempts: 2, conversationId: ID });
+    expect(comments).toHaveLength(1);
+    expect(comments[0].body).toMatch(
+      /^REVIEW-NEON: CHANGES\nPR #7, head `[0-9a-f]{7}`\. Phát hiện: 1 \(Neon xếp chặn: 1\)/,
+    );
+    expect(state().commentUrl).toBe(comments[0].url);
+  });
+
+  it('finds the conversation in the list when agy gave no id; a dry run only writes the comment', async () => {
+    await run('quota-list', true);
+    expect(calls()[1].slice(-2)).toEqual(['--conversation', ID]);
+    const file = join(runDir(), 'out', 'comment.md');
+    expect(state()).toMatchObject({ status: 'done', commentUrl: file });
+    expect(readFileSync(file, 'utf8')).toMatch(/^REVIEW-NEON: CHANGES\n/);
+    expect(comments).toEqual([]);
+  });
+
+  it('fails without posting: report not finished, code changed, GitHub written meanwhile', async () => {
+    await run('unfinished');
+    expect(state()).toMatchObject({
+      status: 'failed',
+      reason: 'báo cáo chưa xong: dòng đầu "ĐANG LÀM"',
+    });
+    rmSync(deps.root, { recursive: true });
+    await run('dirty');
+    expect(state()).toMatchObject({ status: 'failed', reason: 'code\\ có thay đổi' });
+    rmSync(deps.root, { recursive: true });
+    deps.agy[2] = 'ok';
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    comments.push(user('OWNER', 'hello'));
+    await runWorker(name(), deps);
+    expect(state().reason).toMatch(/^GitHub lệch: PR #7: comment mới /);
+    expect(comments).toHaveLength(1);
+  });
+
+  it('runs only a run that start has just registered', async () => {
+    expect(await runWorker('pr-7-0000000', deps)).toBe(3);
+    await run('ok');
+    expect(await runWorker(name(), deps)).toBe(3);
+  });
+});
