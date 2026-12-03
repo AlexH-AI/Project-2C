@@ -1,13 +1,15 @@
 ---
 name: auto-issues
-description: Run the Project-2C Issue queue unattended (ADR-0001 appendices M11, M15). An orchestrating session kept going by /goal opens four child sessions (coding-ses1/2 in the main checkout, review-1/2 in the review worktrees), gives each Issue to a cleared coding session, has a cleared review session run review-pr on each new head while CI runs, sends CHANGES and red CI back to the same coding session (in one message when both) until PASS with green CI, merges at any risk, has the review notes PR written, then proposes Issues from the OPEN notes and stops for the Owner. Use when the Owner's /goal or message names auto-issues.
+description: Run the Project-2C Issue queue unattended (ADR-0001 appendices M11, M15, M17). An orchestrating session kept going by /goal opens four child sessions (coding-ses1/2 in the main checkout, review-1/2 in the review worktrees), gives each Issue to a cleared coding session, has a cleared review session run review-pr on each new head while CI and a Neon review run, waits for both reviews of the head and has the review session check Neon's findings into a final REVIEW, sends CHANGES and red CI back to the same coding session (in one message when both) until a final PASS with green CI, merges at any risk, has the review notes PR written, then proposes Issues from the OPEN notes and stops for the Owner. Use when the Owner's /goal or message names auto-issues.
 ---
 
-# Pipeline auto-issues (ADR-0001 phụ lục M11, M15)
+# Pipeline auto-issues (ADR-0001 phụ lục M11, M15, M17)
 
 Một **phiên điều phối** chạy hàng đợi Issue, mỗi lần một Issue, qua **4 phiên con** thật trong sidebar. Phiên điều phối không viết code, không review, không sửa file. Nó giao việc, chờ, đọc trạng thái từ GitHub, merge và hỏi Owner.
 
 Review chạy song song với CI (Owner quyết 25/11/2026, M15): mỗi head mới được giao review ngay, không chờ CI xanh. Phiên con vẫn chạy lần lượt: không bao giờ một phiên code và một phiên review cùng chạy, nên phiên code không push khi review đang chạy. Chỉ CI chạy song song với phiên con.
+
+Neon review song song mỗi head của PR code (Owner quyết 01–02/12/2026, M17): phiên điều phối giao Neon (`tools/neon-review.mjs`) cùng lúc với review của Claude và CI, rồi luôn chờ đủ `REVIEW:` của Claude và báo cáo `REVIEW-NEON:` của cùng head. Báo cáo có phát hiện thì phiên review đã đăng REVIEW đó kiểm từng mục trên code và đăng **REVIEW cuối**. Phiên điều phối chỉ quyết bước tiếp (gửi sửa, chờ CI, merge) trên REVIEW cuối. Neon là tiến trình nền, không phải phiên con: nó chạy cả khi một phiên con đang chạy. PR chỉ docs và PR sổ không có Neon.
 
 Pipeline có hai quyền riêng (Owner quyết 01/11/2026):
 - merge PR mọi mức risk do pipeline làm ra (`merge-pr --owner`);
@@ -16,7 +18,7 @@ Pipeline có hai quyền riêng (Owner quyết 01/11/2026):
 Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, review phiên sạch bằng `review-pr`, merge qua `tools/merge-pr.mjs`, cổng G1–G7.
 
 **Rào "không tự sửa"** (Owner mở rộng ngày 02/11/2026). Pipeline merge PR mà Owner không xem, nên nó không tự sửa chính nó, cổng merge, cổng review hay luật chung của các cổng đó. Issue hay PR chạm một file dưới đây do Owner làm, review và merge theo cách thường (§1, §4):
-- pipeline: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/neon-review*` (Neon review mỗi PR, ADR-0001 phụ lục M17; khuôn prompt `tools/neon-review-prompt.txt` cũng thuộc rào);
+- pipeline: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/neon-review*` (Neon review mỗi PR, ADR-0001 phụ lục M17; khuôn prompt `tools/neon-review-prompt.txt` cũng thuộc rào), `tools/git-files*` (`gitEnv`, môi trường của mọi lệnh `git` của `neon-review`, gồm bước kiểm `code\` sau chạy);
 - cổng merge, tức công cụ phiên điều phối chạy cùng các module chúng import: `tools/merge-pr*`, `tools/pr-status*`, `tools/pr-core*`, `tools/session-core*`, `tools/session-io*`;
 - cổng review, tức những gì phiên review chạy hay đọc làm luật: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/*.md` (Claude Code tự nạp khi phiên đọc file khớp `paths:` của chúng; Owner thêm ngày 02/11/2026, T-338), `tools/notes-for*`, `tools/notes-core*`, hook `.claude/hooks/review-pr-hint.mjs` và `tools/review-hint-core*`;
 - luật chung mọi phiên nạp: `CLAUDE.md` ở gốc repo, nơi ghi mức review và luật merge (`CLAUDE.md` của package không tính); `.claude/settings.json`, nơi đăng ký hook ở trên.
@@ -30,16 +32,16 @@ Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, re
 | `review-1` | `C:\workspace\Project-2C-review` | `review-pr`, rồi PR sổ của review đó |
 | `review-2` | `C:\workspace\Project-2C-review-2` | như `review-1` |
 
-Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs` và `tools/merge-pr.mjs` từ worktree riêng `C:\workspace\Project-2C-auto`. Worktree này detached ở `origin/main` và chỉ đọc, như worktree review. Lý do:
+Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs`, `tools/merge-pr.mjs` và `tools/neon-review.mjs` từ worktree riêng `C:\workspace\Project-2C-auto`. Worktree này detached ở `origin/main` và chỉ đọc, như worktree review. Lý do:
 - phiên code sửa file ngay trên checkout chính, kể cả `tools/`;
 - lúc merge, checkout chính còn ở nhánh của PR. Chạy `merge-pr` từ đó thì cổng merge là bản chưa merge của chính PR.
 
-`merge-pr` vẫn dọn đúng checkout chính, vì nó lấy checkout chính từ `git worktree list`. Ba công cụ chỉ dùng module có sẵn của Node, nên worktree này không cần `pnpm install`.
+`merge-pr` vẫn dọn đúng checkout chính, vì nó lấy checkout chính từ `git worktree list`. Bốn công cụ chỉ dùng module có sẵn của Node, nên worktree này không cần `pnpm install` (`neon-review` cài dependency trong thư mục chạy của nó, ngoài repo).
 
 ## Owner chạy thế nào
 
 1. Lưu trữ 4 phiên cũ `coding-ses1`, `Coding-ses2`, `review-1`, `review-2`. Pipeline tự mở 4 phiên con mới cùng tên, vì app chỉ cho `/clear` phiên do chính phiên điều phối mở.
-2. Mở một phiên mới ở `C:\workspace\Project-2C`, chế độ quyền **auto**; phiên con theo chế độ của phiên này. Checkout chính phải sạch và ở `main`. Trong lúc pipeline chạy, không phiên nào khác làm ở checkout chính hay ở hai worktree review.
+2. Mở một phiên mới ở `C:\workspace\Project-2C`, chế độ quyền **auto**; phiên con theo chế độ của phiên này. Checkout chính phải sạch và ở `main`. Trong lúc pipeline chạy, không phiên nào khác làm ở checkout chính hay ở hai worktree review. Chỉ chạy ở máy đã dựng Neon theo `docs/setup/neon-review.md` (Home PC; M17), không chạy ở máy chưa dựng.
 3. Gõ đúng một dòng:
 
    ```text
@@ -59,6 +61,8 @@ Chỉ lượt Owner gõ `/goal` được mở phiên con. Lượt do lệnh nề
    - `C:/workspace/Project-2C-review` và `C:/workspace/Project-2C-review-2`: `status --porcelain` rỗng.
    - `C:/workspace/Project-2C-auto`: chưa có thì `git -C C:/workspace/Project-2C worktree add --detach ../Project-2C-auto origin/main`, có rồi thì `git -C C:/workspace/Project-2C-auto checkout --detach origin/main`.
    - `gh auth status` thành công.
+   - Máy đã dựng Neon (M17: pipeline chỉ chạy ở máy đã dựng): `command -v agy` ra một đường dẫn (chỉ tìm, không chạy `agy`: pipeline không gọi `agy` trực tiếp), và trong `C:/workspace/Project-2C-auto`, `node tools/neon-review.mjs status <P>` ra mã 0, 1, 2 hay 4, với `<P>` là PR mới nhất đã merge (`gh pr list --state merged --limit 1 --json number`). Mã 3 là đọc lỗi, mã 64 là lệnh sai.
+   - Không còn lần chạy Neon dở của đợt trước: `grep -lE '"status": "(starting|running|quota)"' C:/workspace/neon-review/own/pr-*.json` (gốc khác khi máy đặt `NEON_REVIEW_ROOT`) không ra file nào; thư mục chưa có cũng là sạch. Mỗi file ra là một lần chạy chưa do tiến trình nền của nó kết thúc, `pr-<P>-<sha7>.json`. Lần chạy của đúng head hiện tại của PR mà pipeline làm tiếp (kiểm đầu ở nhánh của PR đó) và `node tools/neon-review.mjs status <P>` ra mã 2 thì giữ: đó là Neon của head đang dở. Còn lại hỏi Owner (§5): "Dừng các lần chạy đó (`node tools/neon-review.mjs stop <P>`) rồi chạy tiếp" / "Dừng pipeline". Không hỏi được thì `AUTO: DỪNG — còn lần chạy Neon dở: <file>`.
 2. **Hàng đợi.**
    - Lệnh `/goal` có danh sách thì dùng danh sách đó. Không có thì lấy các Issue mở có nhãn `type:task` và `ready-for-agent` của milestone đang mở, xếp theo số. Có nhiều milestone thì hỏi Owner.
    - Một Issue chỉ tới lượt khi mọi Issue trong ô "Bị chặn bởi" của nó đã đóng. Issue bị chặn bởi một Issue khác trong hàng thì lùi xuống sau Issue kế. Issue bị chặn bởi một Issue còn mở nằm ngoài hàng thì bỏ khỏi hàng và báo Owner: pipeline không làm Issue ngoài hàng, nên Issue đó không bao giờ tới lượt.
@@ -94,8 +98,10 @@ Nhịp thừa là chuyện thường: lệnh chờ cũ xong muộn, nhắc của
    - PR sổ của PR đó đã merge, hoặc PR có comment `Sổ ghi chú: không đổi … (auto-issues)`.
 2. **PR của Issue:** `gh issue view <I> --json state,closedByPullRequestsReferences` cho số PR `N`, dù PR còn mở hay đã merge.
 3. **Trạng thái PR** (khi có `N`), chạy trong `C:/workspace/Project-2C-auto`:
-   - `node tools/pr-status.mjs <N>`: trạng thái, head `H`, REVIEW mới nhất kèm SHA, mức;
+   - `node tools/pr-status.mjs <N>`: trạng thái, head `H`, REVIEW mới nhất kèm SHA, mức, dòng `neon` (báo cáo Neon của `H`, REVIEW cuối), dòng `files` (`docs-only yes` là **PR chỉ docs**: không Neon, M17; còn lại là **PR code**);
    - `node tools/auto-wait.mjs review <N> --once`: REVIEW cho `H`. Mã 0 là PASS @`H`, mã 1 là CHANGES @`H`, mã 2 là **chưa có REVIEW hợp lệ cho `H`**: chưa có REVIEW nào, REVIEW mới nhất của head khác, hoặc có comment `XIN XEM LẠI` cho `H` mới hơn REVIEW mới nhất (§3.4);
+   - `node tools/auto-wait.mjs review <N> --final --once`: **REVIEW cuối** của `H` (M17). Mã 0 là PASS cuối, mã 1 là CHANGES cuối, mã 2 là chưa có REVIEW cuối. REVIEW cuối là REVIEW hợp lệ mới nhất của `H` khi: PR chỉ docs; hoặc nó có dòng `Neon: đã kiểm …` và `H` đã có báo cáo Neon; hoặc báo cáo Neon của `H` ghi `Phát hiện: 0`. Báo cáo Neon là comment mà dòng đầu là `REVIEW-NEON:` và dòng hai nêu head `H` (của người có quyền ghi);
+   - PR code: `node tools/auto-wait.mjs neon <N> --once`: lần chạy Neon của `H`, đọc qua `node tools/neon-review.mjs status` (file trạng thái quyết định: khi máy có lần chạy của `H`, chỉ comment do chính lần chạy đó đăng mới tính). Mã 0 là **Neon xong**: báo cáo của `H` đã đăng (dòng ra nêu số phát hiện); mã 1 là **Neon lỗi**: lần chạy lỗi, đã dừng, hay head đã đổi khi nó xong; mã 2 là **Neon đang chạy** hay chờ hạn mức; mã 3 với dòng `no Neon run for @<sha7>` là **`H` chưa có lần chạy**, mã 3 dòng khác là lần đọc lỗi (đọc lại một lần);
    - `node tools/auto-wait.mjs ci <N> --once`: CI của `H`. Mã 0 là **xanh** (mọi check xong, kể cả job có check đến muộn như exe); mã 1 là **đỏ**, tức đã có một check đỏ, dù check khác còn chạy (head đó không merge được nữa); mã 2 là **đang chạy** (gồm cả chưa có check nào);
    - PR đã merge: `node tools/auto-wait.mjs title "record the notes of the PR <N> review" --once` cho PR sổ: chưa có (mã 2), hoặc số `L` và trạng thái (đang mở / đã merge);
    - PR đã merge, chưa có PR sổ: `gh pr view <N> --json comments --jq '[.comments[].body] | {ds: ([.[] | select(startswith("REVIEW:"))] | last // "" | contains("đích: DS mới")), decided: any(.[]; split("\n")[0] | startswith("Quyết định Owner (") and contains("): DS mới cho review PR #<N>"))}'` cho hai điều kiện của hàng `đích: DS mới` trong bảng bước: `ds` là REVIEW mới nhất có dòng `đích: DS mới`, `decided` là đã có comment quyết định (§5, "DS mới lúc merge").
@@ -103,19 +109,33 @@ Nhịp thừa là chuyện thường: lệnh chờ cũ xong muộn, nhắc của
    - `list_sessions {"linked": true}`: phiên đang chạy hay rảnh, `lastActivityAt`;
    - phiên rảnh: `list_events` (limit 6) để đọc dòng `AUTO-CHILD:` cuối, gồm thẻ việc và kết quả.
    - Phiên code của PR là phiên ghi trong dòng `Phiên code: …` của thân PR. Phiên review đã PASS là phiên ghi trong câu `Phiên review: …` của comment PASS **mới nhất** của PR. Một PR có thể có nhiều PASS (PASS rồi CI đỏ, head mới, PASS lại); chỉ PASS mới nhất tính.
+   - Phiên review của REVIEW @`H` (nhận §3.2b) là phiên ghi trong câu `Phiên review: …` của REVIEW mới nhất @`H`.
 
-**Luật review song song với CI** (M15; head `H`; ví dụ thứ tự sự kiện ở dưới bảng):
+**Điều phối Neon** (M17), ngay sau khi đọc trạng thái, trước bảng bước. Việc này không tính là bước của nhịp và không giao việc cho phiên con, nên vẫn làm khi một phiên review đang chạy: Neon chạy song song với review của Claude. Làm khi đủ ba điều:
+- Issue đang làm có PR `N` mở, là PR code, head `H`;
+- `neon <N> --once` ra mã 3 `no Neon run for @<sha7 của H>`: `H` chưa có lần chạy;
+- không phiên code nào đang chạy việc của `N`, và dòng `AUTO-CHILD` cuối của phiên code giữ `N` không phải `CẦN OWNER` / `KHÔNG ĐỒNG Ý` còn chờ câu trả lời (sau dòng đó chưa có tin nào của phiên điều phối). Phiên code ghi thân PR và comment trong lượt của nó, trước dòng `AUTO-CHILD` (§3.0). Một lần ghi sau lúc `start` (thân PR, comment ngoài REVIEW, `XIN XEM LẠI`, quyết định Owner) làm bước kiểm sau chạy thấy GitHub lệch, và lần chạy lỗi.
 
-1. Chưa có REVIEW hợp lệ cho `H` và không phiên review nào đang review `H` → giao review ngay, dù CI đang chạy, xanh hay đỏ.
-2. Có REVIEW cho `H` thì đi theo CI:
+Làm, trong `C:/workspace/Project-2C-auto`: `node tools/neon-review.mjs stop <N>` (dừng lần chạy của head cũ của cùng PR nếu còn; `H` chưa có lần chạy nên không mất gì), rồi `node tools/neon-review.mjs start <N>`. Không bao giờ `stop <N>` khi `H` đã có lần chạy: lệnh dừng mọi lần chạy dở của PR, kể cả của `H`.
+- `start` mã 0 (`started`): Neon của `H` đã giao. Lần chạy tự dựng thư mục, cài dependency, chạy `agy`, chờ hạn mức nếu hết, kiểm sau chạy và đăng `REVIEW-NEON:` lên PR.
+- `start` mã 3 với dòng `busy: #<P> @… still running`: lần chạy của PR khác chưa xong (mỗi lúc một lần trên máy, vì hạn mức): `H` chờ lượt (hàng "Neon chờ lượt" của bảng). Pipeline chạy một Issue mỗi lúc nên việc này hiếm.
+- `start` mã 3 với lý do khác, hay mã 64: Neon lỗi, hỏi Owner như §5 "Neon lỗi".
+
+Mã của `neon-review` khác mã của `auto-wait neon`: `status` ra 0 xong, 1 lỗi / head đã đổi / đã dừng, 2 đang chạy hay chờ hạn mức, 3 đọc lỗi, 4 chưa có lần chạy; `start` ra 0 đã chạy, 3 bận hay từ chối. Bảng bước chỉ đọc `auto-wait neon`.
+
+**Luật review song song với CI và Neon** (M15, bản M17; head `H`; ví dụ thứ tự sự kiện ở dưới bảng):
+
+1. Chưa có REVIEW hợp lệ cho `H` và không phiên review nào đang review `H` → giao review ngay, dù CI đang chạy, xanh hay đỏ, và dù Neon của `H` đang chạy hay đã xong.
+2. Chỉ quyết bước tiếp trên **REVIEW cuối** của `H`, rồi đi theo CI. REVIEW của Claude chưa qua bước kiểm Neon thì chưa làm gì: `PASS` chưa merge, `CHANGES` chưa gửi phiên code, CI đỏ cũng chờ REVIEW cuối. PR code: chờ tới khi có cả REVIEW của Claude lẫn báo cáo Neon của `H` (không trần thời gian); báo cáo có phát hiện thì phiên review đã đăng REVIEW đó kiểm và đăng REVIEW cuối (§3.2b). Trên REVIEW cuối:
    - PASS, CI xanh → merge (§4);
    - PASS, CI đang chạy → chờ CI;
-   - PASS, CI đỏ → §3.3. Phiên code push head mới, PASS @`H` hết giá trị, luật 1 giao review lại ở phiên sạch;
+   - PASS, CI đỏ → §3.3. Phiên code push head mới, PASS @`H` hết giá trị, luật 1 giao review lại ở phiên sạch (và Neon chạy cho head mới);
    - CHANGES, CI xanh hay đang chạy → §3.4 ngay, không chờ CI;
    - CHANGES, CI đỏ → một tin gộp §3.4b.
-3. CI đỏ mà review của `H` còn chạy → chờ review xong rồi gửi một tin theo luật 2. Không giao gì cho phiên code khi review đang chạy, nên nó không push giữa lúc review.
-4. Mục chặn không cần đổi file (chỉ ở thân PR, hay Owner bác mục chặn) → phiên code sửa thân PR, comment `XIN XEM LẠI`, không commit rỗng; luật 1 giao review lại cùng `H` ở phiên sạch (§3.4, §5).
-5. Cổng merge không đổi: `merge-pr` vẫn tự kiểm CI xanh trên head và SHA của `REVIEW: PASS` mới nhất trùng head.
+3. CI đỏ mà review của `H` còn chạy, hay REVIEW của `H` chưa là REVIEW cuối → chờ REVIEW cuối rồi gửi một tin theo luật 2. Không giao gì cho phiên code khi review đang chạy, nên nó không push giữa lúc review.
+4. Mục chặn không cần đổi file (chỉ ở thân PR, hay Owner bác mục chặn) → phiên code sửa thân PR, comment `XIN XEM LẠI`, không commit rỗng; luật 1 giao review lại cùng `H` ở phiên sạch (§3.4, §5). Neon không chạy lại (code không đổi, Owner quyết 02/12/2026): phiên review sạch kiểm báo cáo Neon sẵn có của `H`.
+5. Cổng merge: `merge-pr` tự kiểm CI xanh trên head và SHA của `REVIEW: PASS` mới nhất trùng head; với PR code của pipeline (thân có dòng `Phiên code: … (auto-issues)`), nó còn chặn khi PASS đó chưa là REVIEW cuối (M17).
+6. Neon lỗi (`neon --once` mã 1) → hỏi Owner trước mọi bước khác của PR đó (§5 "Neon lỗi"): lỗi không tự hết, như bước kiểm sau chạy thấy GitHub lệch, có thể là dấu Neon đã ghi lên GitHub. Hết hạn mức không phải lỗi: lần chạy tự chờ rồi chạy tiếp.
 
 **Bảng bước** (làm theo hàng đầu tiên khớp; `I` = Issue, `N` = PR, `H` = head):
 
@@ -123,16 +143,20 @@ Nhịp thừa là chuyện thường: lệnh chờ cũ xong muộn, nhắc của
 |---|---|---|
 | Đợt này đã in dòng kết thúc | Không làm nhịp: in lại đúng dòng đó (§7) | — |
 | Phiên con rảnh; dòng `AUTO-CHILD` cuối là `CẦN OWNER` hoặc `KHÔNG ĐỒNG Ý`; sau dòng đó chưa có tin nhắn nào của phiên điều phối | Hỏi Owner (§5), gửi câu trả lời về phiên đó | giữ lệnh đang chạy |
+| PR mở, PR code; **Neon lỗi** (`neon --once` mã 1), hay `start` của điều phối Neon từ chối vì lý do khác `busy` | Hỏi Owner (§5, "Neon lỗi"), dù phiên con đang chạy: hỏi không giao việc cho phiên con | giữ lệnh đang chạy |
 | Một phiên con đang chạy | Không giao gì. Hàng này giữ phiên con chạy lần lượt: CI đỏ trong lúc review của `H` còn chạy thì chờ review xong, rồi gửi một tin (luật 3, ví dụ V4) | giữ lệnh đang chạy. Không có thì đặt lệnh của việc đó ("Chờ", bên dưới). Lệnh đó (trừ `sleep`) chạy với `--once` mà ra khác 2 thì nó sẽ xong ngay, thường vì kết quả đã lên GitHub mà phiên con chưa xong lượt: đặt `sleep --timeout 1` thay cho nó |
 | Phiên con rảnh; dòng cuối không phải `AUTO-CHILD`; việc gần nhất của nó chưa có kết quả trên GitHub | Nhắc một lần: "Kết thúc lượt bằng đúng một dòng AUTO-CHILD theo brief". Đã nhắc mà vẫn vậy thì hỏi Owner | lệnh của việc đó |
 | Phiên con rảnh; dòng `AUTO-CHILD` cuối báo một kết quả (PR, head mới, `XIN XEM LẠI`, REVIEW, PR sổ) mà GitHub chưa thấy. GitHub đã thấy khi: có PR đóng `I`; head của PR là `X` hay đã đổi tiếp; có comment `XIN XEM LẠI` cho `H`, kể cả khi đã có REVIEW mới hơn nó (V7); có REVIEW nêu SHA đó; có PR sổ | Không giao lại. Lần đầu chỉ chờ. Lần sau vẫn chưa thấy thì tìm nguyên nhân (PR thiếu `Closes #<I>`, push chưa lên, comment `XIN XEM LẠI` thiếu hay sai dòng đầu, tiêu đề PR sổ sai) và nhắc phiên con sửa; vẫn không được thì hỏi Owner. Riêng head mới (`ĐÃ PUSH @<X>`) mà head của PR vẫn là `H`: `node tools/auto-wait.mjs fix <N> --not <H> --once` ra `branch at <X>` là nhánh đã ở `X` mà PR chưa theo. Nguyên nhân này không nhắc phiên con: lệnh chờ tự ra mã 3 `PR head stale` sau 3 phút, rồi làm theo §4 (head của PR kẹt) | head mới, `XIN XEM LẠI`: `fix <N> --not <H> --timeout 15`, giữ lệnh đang chạy nếu đúng là lệnh này (đặt lại thì đếm 3 phút từ đầu); kết quả khác: `sleep --timeout 1` |
 | Chưa có PR; không phiên code nào giữ `I` | `/clear` phiên code ít dùng gần nhất, gửi §3.1 | `pr <I> --timeout 15` |
-| PR mở, chưa có REVIEW hợp lệ cho `H` (`review --once` mã 2) | `/clear` phiên review ít dùng gần nhất, gửi §3.2. CI đang chạy, xanh hay đỏ đều giao (luật 1) | `review <N> --timeout 15` |
-| PR mở, `REVIEW: PASS` @`H`, CI xanh | Merge (§4). Merge xong thì làm tiếp nhịp ngay. `merge-pr` từ chối thì làm theo §4 rồi kết thúc nhịp: head chỉ đổi khi phiên code push, và PR mở lại vẫn giữ check cũ đã xong, nên đọc lại ngay sẽ ra hàng này lần nữa | `merge-pr` từ chối: lệnh §4 nêu (`fix <N> --not <H>`, `ci <N> --since <T>` hoặc `sleep --timeout 1`); merge xong: — |
-| PR mở, `REVIEW: PASS` @`H`, CI đang chạy | Không giao gì: chờ CI (luật 2) | `ci <N> --timeout 15` |
-| PR mở, `REVIEW: PASS` @`H`, CI đỏ | Gửi §3.3 cho phiên code của PR. Head mới làm PASS @`H` mất giá trị: hàng "chưa có REVIEW hợp lệ" sẽ giao review lại ở phiên sạch | `fix <N> --not <H> --timeout 15` |
-| PR mở, `REVIEW: CHANGES` @`H`, CI đỏ | Gửi tin gộp §3.4b cho phiên code của PR (luật 2) | `fix <N> --not <H> --timeout 15` |
-| PR mở, `REVIEW: CHANGES` @`H`, CI xanh hay đang chạy | Gửi §3.4 cho phiên code của PR ngay, không chờ CI (luật 2) | `fix <N> --not <H> --timeout 15` |
+| PR mở, chưa có REVIEW hợp lệ cho `H` (`review --once` mã 2) | `/clear` phiên review ít dùng gần nhất, gửi §3.2. CI đang chạy, xanh hay đỏ, Neon đang chạy hay đã xong, đều giao (luật 1) | `review <N> --timeout 15` |
+| PR mở, PR code; **Neon đang chạy** hay chờ hạn mức (`neon --once` mã 2) | Không giao gì: chờ đủ hai kết quả (M17), dù REVIEW của `H` là `PASS` hay `CHANGES` và CI đỏ hay xanh (luật 2, 3) | `neon <N> --timeout 15` |
+| PR mở, PR code; `H` chưa có lần chạy Neon (`neon --once` mã 3, `no Neon run`): **Neon chờ lượt**, vì `start` của điều phối Neon báo `busy` | Không giao gì | `sleep --timeout 5` |
+| PR mở, PR code; REVIEW hợp lệ @`H` chưa là REVIEW cuối (`review --once` mã 0 hay 1, `review --final --once` mã 2); Neon xong (`neon --once` mã 0): báo cáo của `H` có phát hiện, hay số phát hiện không đọc được | Gửi §3.2b cho phiên review của REVIEW @`H`, không `/clear`. Phiên đó không còn (đã bị `/clear` cho việc khác): giao review lại ở phiên sạch theo §3.2, nó tự kiểm báo cáo. Phiên đó đã nhận §3.2b cho `H` mà REVIEW mới nhất vẫn chưa là REVIEW cuối: nhắc một lần ("REVIEW cuối cần dòng `Neon: đã kiểm …` ở đoạn mở đầu"), vẫn vậy thì hỏi Owner | `review <N> --final --timeout 15` |
+| PR mở, REVIEW cuối là PASS @`H` (`review --final --once` mã 0), CI xanh | Merge (§4). Merge xong thì làm tiếp nhịp ngay. `merge-pr` từ chối thì làm theo §4 rồi kết thúc nhịp: head chỉ đổi khi phiên code push, và PR mở lại vẫn giữ check cũ đã xong, nên đọc lại ngay sẽ ra hàng này lần nữa | `merge-pr` từ chối: lệnh §4 nêu (`fix <N> --not <H>`, `ci <N> --since <T>` hoặc `sleep --timeout 1`); merge xong: — |
+| PR mở, REVIEW cuối là PASS @`H`, CI đang chạy | Không giao gì: chờ CI (luật 2) | `ci <N> --timeout 15` |
+| PR mở, REVIEW cuối là PASS @`H`, CI đỏ | Gửi §3.3 cho phiên code của PR. Head mới làm PASS @`H` mất giá trị: hàng "chưa có REVIEW hợp lệ" sẽ giao review lại ở phiên sạch | `fix <N> --not <H> --timeout 15` |
+| PR mở, REVIEW cuối là CHANGES @`H` (`review --final --once` mã 1), CI đỏ | Gửi tin gộp §3.4b cho phiên code của PR (luật 2) | `fix <N> --not <H> --timeout 15` |
+| PR mở, REVIEW cuối là CHANGES @`H`, CI xanh hay đang chạy | Gửi §3.4 cho phiên code của PR ngay, không chờ CI (luật 2) | `fix <N> --not <H> --timeout 15` |
 | PR đã merge; chưa có PR sổ; comment REVIEW mới nhất của `N` có dòng `đích: DS mới`; trên `N` chưa có comment `Quyết định Owner (…): DS mới cho review PR #<N>` | Hỏi Owner tên DS mới (§5, "DS mới lúc merge"), đăng comment quyết định (Owner chọn dừng thì không đăng), rồi làm tiếp nhịp ngay: hàng dưới gửi §3.5 kèm quyết định | — |
 | PR đã merge; chưa có PR sổ; chưa phiên review nào có dòng `AUTO-CHILD` cuối là kết quả của §3.5 cho `N` | Gửi §3.5 cho phiên review đã PASS, kèm quyết định DS mới nếu có (comment `Quyết định Owner (…): DS mới cho review PR #<N>`) | `title "record the notes of the PR <N> review" --timeout 15` |
 | PR sổ đang mở | Merge PR sổ (§4) | — |
@@ -141,7 +165,9 @@ Nhịp thừa là chuyện thường: lệnh chờ cũ xong muộn, nhắc của
 
 Các hàng giao việc theo PR (review, PASS + CI đỏ, CHANGES) không cần điều kiện "chưa giao" riêng. Việc đã giao thì phiên nhận việc hoặc đang chạy, hoặc dòng cuối của nó đã khớp một trong các hàng phía trên. Hàng review không giao hai lần cho cùng `H`: review đang chạy thì hàng "Một phiên con đang chạy" khớp trước; review xong thì `review --once` ra mã 0 hay 1. Comment `XIN XEM LẠI` chỉ làm `H` cần review lại khi nó mới hơn REVIEW mới nhất, nên CHANGES của lần review lại (mới hơn comment đó) không gây review thêm lần nữa.
 
-**Ví dụ thứ tự sự kiện** (phút tính từ lúc push `H`; CI mỗi head 25–40 phút, review 15–25 phút):
+Các hàng PASS / CHANGES chỉ khớp trên REVIEW cuối. Với PR code, các hàng Neon ở trên chúng giữ cho chúng chỉ khớp khi Neon đã xong (`neon --once` mã 0), nên một comment `REVIEW-NEON:` không do lần chạy của máy này đăng không mở đường merge. Ba hàng Neon (đang chạy, chờ lượt, gửi §3.2b) và hàng "Neon lỗi" không khớp với PR chỉ docs: với PR đó, REVIEW cuối là REVIEW hợp lệ mới nhất, và bảng chạy như M15.
+
+**Ví dụ thứ tự sự kiện** (phút tính từ lúc push `H`; CI mỗi head 25–40 phút, review 15–25 phút, Neon 15–18 phút):
 
 - **V1, review xong trước, PASS (luật 1, 2):** phút 0, phiên code rảnh với `PR #<N> @H` → giao review. Phút 20 `REVIEW: PASS` @`H`, `ci --once` mã 2 → hàng "PASS, CI đang chạy", đặt `ci <N>`. Phút 35 CI xanh → merge.
 - **V2, CI xong trước, PASS:** phút 0 giao review. Phút 30 CI xanh, review còn chạy → hàng "Một phiên con đang chạy", không làm gì. Phút 32 PASS → merge ngay.
@@ -150,6 +176,16 @@ Các hàng giao việc theo PR (review, PASS + CI đỏ, CHANGES) không cần �
 - **V5, PASS trước, CI đỏ sau (luật 2):** phút 20 PASS, chờ CI. Phút 24 một check đỏ (`ci` báo đỏ ngay, không chờ check khác) → §3.3. Phiên code push `H2` → PASS @`H` hết giá trị → giao review `H2` ở phiên sạch.
 - **V6, CHANGES, CI đỏ khi phiên code đang sửa:** phút 20 CHANGES, CI còn chạy → §3.4. Phút 23 Verify đỏ, phiên code đang chạy → không giao gì. Trước khi push, phiên code đọc lại check của `H` (§3.4) và sửa luôn check đỏ trong cùng lần push.
 - **V7, mục chặn chỉ ở thân PR (luật 4):** phút 20 CHANGES @`H`, chỉ cần sửa thân PR. Phiên code sửa thân, đăng comment `XIN XEM LẠI` cho `H` (§3.4), rảnh với `XIN XEM LẠI @H` → `review --once` mã 2 → giao review lại `H` ở phiên sạch. CI của `H` đã xanh nên PASS là merge ngay, không chạy CI lại.
+
+V1–V7 là thứ tự của M15. Với PR code, mỗi hàng PASS / CHANGES ở trên chỉ tới khi REVIEW đó là REVIEW cuối; các ví dụ dưới là phần Neon (M17):
+
+- **V12, Neon xong trước review:** phút 0 phiên code rảnh với `PR #<N> @H` → điều phối Neon `start`, rồi bảng giao review. Phút 17 `REVIEW-NEON:` @`H`, 4 phát hiện; review còn chạy → "Một phiên con đang chạy". Phút 22 phiên review tự kết luận xong, thấy báo cáo đã có, kiểm 4 mục và đăng một REVIEW cuối (`Neon: đã kiểm …`, §3.2) → hàng PASS / CHANGES theo CI.
+- **V13, review xong trước, Neon có phát hiện:** phút 20 `REVIEW: CHANGES` @`H` với `Neon: chưa có báo cáo`; `neon --once` mã 2 → hàng "Neon đang chạy", đặt `neon <N>`. Phút 25 `REVIEW-NEON:` 5 phát hiện → `review --final --once` mã 2 → gửi §3.2b cho phiên review đó, đặt `review <N> --final`. Phút 33 REVIEW cuối CHANGES (mục của Claude và mục Neon đã kiểm) → §3.4, một vòng sửa nhận cả hai.
+- **V14, CHANGES chờ Neon:** như V13, nhưng CI đỏ ở phút 22. Phút 20–25 không gửi gì cho phiên code: CHANGES chưa là REVIEW cuối (luật 2, 3). Phút 33 REVIEW cuối CHANGES, CI đỏ → một tin gộp §3.4b.
+- **V15, PASS và CI xanh chờ Neon:** phút 20 PASS @`H` (`Neon: chưa có báo cáo`), phút 30 CI xanh, Neon còn chạy → không merge, chờ `neon <N>`. Phút 34 `REVIEW-NEON: PASS`, `Phát hiện: 0` → PASS của Claude là REVIEW cuối → merge. Báo cáo có phát hiện thì đi như V13.
+- **V16, hết hạn mức giữa chừng:** phút 12 lần chạy hết hạn mức, `neon --once` mã 2 với dòng `quota: mở lại lúc …`. Hàng "Neon đang chạy" giữ lệnh `neon <N> --timeout 15`, đặt lại mỗi lần hết giờ; thời gian này không tính vào "Chờ lâu" (M17: không trần). Hạn mức mở lại thì lần chạy tự tiếp tục cùng cuộc chat rồi đăng báo cáo.
+- **V17, `XIN XEM LẠI` cùng head:** REVIEW cuối CHANGES @`H` (đã kiểm Neon), mục chặn chỉ ở thân PR → phiên code sửa thân, đăng `XIN XEM LẠI` (Neon của `H` đã xong nên không lần chạy nào thấy lần ghi này) → `review --once` mã 2 → giao review lại ở phiên sạch. Điều phối Neon không `start` (`H` đã có lần chạy, `neon --once` mã 0). Phiên review sạch tự kết luận rồi kiểm báo cáo sẵn có của `H`, đăng REVIEW với `Neon: đã kiểm` → REVIEW cuối → merge khi CI xanh.
+- **V18, head mới khi Neon của head cũ còn chạy:** Neon của `H` đang chạy thì head đổi sang `H2` (Owner push lên nhánh, PR mở lại sau head kẹt ở §4). Nhịp kế: `neon --once` cho `H2` mã 3, phiên code rảnh → `stop <N>` dừng lần chạy của `H`, `start <N>` cho `H2`; bảng giao review `H2`. Lần chạy của `H` nếu kịp xong trước `stop` thì thấy head đã đổi, ra `stale`, không đăng gì. Trong luồng thường phiên code không push khi Neon của head nó còn chạy, vì nó chỉ nhận việc sửa sau REVIEW cuối.
 
 **Ví dụ DS mới lúc merge** (§5; phát lại các PR thật, như thể REVIEW đã ghi theo dạng `đích: DS mới` của `review-pr` §4):
 
@@ -178,15 +214,18 @@ Các hàng giao việc theo PR (review, PASS + CI đỏ, CHANGES) không cần �
   - phiên con đang trả lời brief chờ (ngay sau khi mở ở §1): `sleep --timeout 1`;
   - phiên code làm Issue `I`, chưa có PR: `pr <I> --timeout 15`;
   - phiên code sửa PR `N` (CI đỏ, CHANGES, tin gộp, `main` đi trước, câu trả lời của Owner): `fix <N> --not <H> --timeout 15`. Lệnh xong khi phiên code push (head khác `H`) hoặc comment `XIN XEM LẠI` cho `H`, để review bắt đầu ngay, không chờ CI của head mới. Không dùng `ci <N> --not <H>`: lệnh đó chỉ xong khi CI của head mới cũng xong;
-  - phiên review review PR `N`: `review <N> --timeout 15`. Lúc review chạy, kết quả CI không đổi bước kế (luật 3), nên không cần chờ CI cùng lúc;
-  - PASS @`H`, chờ CI (không phiên con nào chạy): `ci <N> --timeout 15`. Lệnh xong ngay khi có một check đỏ, không chờ các check còn lại;
+  - phiên review review PR `N`: `review <N> --timeout 15`. Lúc review chạy, kết quả CI không đổi bước kế (luật 3), nên không cần chờ CI cùng lúc. Lệnh xong ở REVIEW đầu tiên của `H`, dù đã là REVIEW cuối hay chưa: nhịp sau đọc Neon;
+  - REVIEW của `H` đã có, Neon của `H` đang chạy hay chờ hạn mức (không phiên con nào chạy): `neon <N> --timeout 15`. Lệnh xong khi báo cáo đã đăng (0), khi lần chạy lỗi (1), hay khi `H` không có lần chạy (3, head vừa đổi);
+  - Neon chờ lượt: `sleep --timeout 5`;
+  - phiên review kiểm báo cáo Neon (§3.2b): `review <N> --final --timeout 15`;
+  - REVIEW cuối là PASS @`H`, chờ CI (không phiên con nào chạy): `ci <N> --timeout 15`. Lệnh xong ngay khi có một check đỏ, không chờ các check còn lại;
   - phiên review viết PR sổ cho `N`: `title "record the notes of the PR <N> review" --timeout 15`;
   - việc của §6: `sleep --timeout 5`.
 - **Mã thoát `AUTO-WAIT`:**
   - 0 / 1: làm nhịp như thường;
   - 2 (hết giờ): làm nhịp như thường, rồi xét luật chờ lâu ở dưới;
-  - 3: đọc lý do. Rõ cách xử lý thì làm (ví dụ PR đã merge thì đi tiếp theo bảng; `PR head stale: branch at <sha7>` của `fix --not` hay `ci --not` thì làm theo §4, head của PR kẹt), không rõ thì hỏi Owner. Với `--once`, mã 3 còn có nghĩa là lần đọc lỗi: đọc lại một lần trước khi kết luận.
-- **Chờ lâu cho cùng một việc:** cộng `--timeout` của các lệnh chờ liền nhau cho cùng một việc mà sau đó không có gì đổi (điều lệnh chờ của việc đó đợi chưa tới, phiên con chưa có dòng `AUTO-CHILD` mới cho việc đó). Việc là cái lệnh chờ nêu: review của `H`, CI của `H`, việc sửa sau `H`, PR của `I`. CI xong trong lúc review của `H` còn chạy không đặt lại bộ đếm của review; sau PASS, bộ đếm của CI bắt đầu từ 0. Tính lệnh hết giờ (mã 2) và **mọi lệnh `sleep`**: `sleep --timeout 1` của hàng "Một phiên con đang chạy" (lệnh của việc sẽ xong ngay, phiên con vẫn chạy), `sleep` chờ nhãn `build-mac` của §4 và `sleep` của §6. Tổng tới 60 phút thì hỏi Owner (Tiếp tục chờ / Dừng), dù phiên con còn chạy hay đã rảnh; Owner chọn chờ tiếp thì đếm lại từ 0. Luật tính theo tổng thời gian, không theo số lần hết giờ: trần ngắn là để nhịp sớm gặp phiên con đã rảnh, không để hỏi Owner sớm. Trước khi hỏi, kiểm và nêu trong câu hỏi:
+  - 3: đọc lý do. Rõ cách xử lý thì làm (ví dụ PR đã merge thì đi tiếp theo bảng; `PR head stale: branch at <sha7>` của `fix --not` hay `ci --not` thì làm theo §4, head của PR kẹt; `no Neon run for @<sha7>` của `neon` thì điều phối Neon ở nhịp đó), không rõ thì hỏi Owner. Với `--once`, mã 3 còn có nghĩa là lần đọc lỗi: đọc lại một lần trước khi kết luận.
+- **Chờ lâu cho cùng một việc:** cộng `--timeout` của các lệnh chờ liền nhau cho cùng một việc mà sau đó không có gì đổi (điều lệnh chờ của việc đó đợi chưa tới, phiên con chưa có dòng `AUTO-CHILD` mới cho việc đó). Việc là cái lệnh chờ nêu: review của `H`, REVIEW cuối của `H`, Neon của `H`, CI của `H`, việc sửa sau `H`, PR của `I`. CI xong trong lúc review của `H` còn chạy không đặt lại bộ đếm của review; sau PASS, bộ đếm của CI bắt đầu từ 0. Tính lệnh hết giờ (mã 2) và **mọi lệnh `sleep`**: `sleep --timeout 1` của hàng "Một phiên con đang chạy" (lệnh của việc sẽ xong ngay, phiên con vẫn chạy), `sleep` chờ nhãn `build-mac` của §4, `sleep` của hàng "Neon chờ lượt" và `sleep` của §6. **Không tính chờ Neon** khi lần chạy của `H` đang chạy hay chờ hạn mức (`neon --once` mã 2): M17 không đặt trần cho Neon; lần chạy treo tự lỗi (`agy` chạy tối đa 120 phút mỗi lần, tiến trình nền im 10 phút là mất), và Neon lỗi thì hỏi Owner. Tổng tới 60 phút thì hỏi Owner (Tiếp tục chờ / Dừng), dù phiên con còn chạy hay đã rảnh; Owner chọn chờ tiếp thì đếm lại từ 0. Luật tính theo tổng thời gian, không theo số lần hết giờ: trần ngắn là để nhịp sớm gặp phiên con đã rảnh, không để hỏi Owner sớm. Trước khi hỏi, kiểm và nêu trong câu hỏi:
   - PR có `Closes #<I>` không;
   - `mergeable` của PR: có xung đột thì workflow `pull_request` không chạy;
   - check nào treo;
@@ -205,7 +244,8 @@ Brief gửi bằng `SendMessage`, với `to` là id `local_…` của phiên con
 Bạn là phiên con `<tên>` của pipeline auto-issues (ADR-0001 phụ lục M11, `.claude/skills/auto-issues/SKILL.md` §3). Không có Owner ngồi ở phiên này: phiên điều phối giao việc qua tin nhắn và đọc dòng cuối của bạn.
 - Không gọi AskUserQuestion, không chờ ai trả lời. Cần Owner quyết (cổng G1–G7 của CLAUDE.md, spec mâu thuẫn, test chấp nhận không làm được) → dừng việc đó, không đoán; kết thúc lượt bằng `AUTO-CHILD: <thẻ> CẦN OWNER — <câu hỏi>; phương án: <a> / <b>; đề xuất: <x>`.
 - Không merge, không /handoff, không bật Auto-fix hay auto-merge, không đổi nhánh của worktree review.
-- Không sửa file trong rào "không tự sửa" của pipeline: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của package không tính), `.claude/settings.json`, `.claude/skills/auto-issues/**`, `.claude/skills/review-pr/**`, `.claude/hooks/review-pr-hint.mjs`, `.claude/rules/*.md`, `docs/process/REVIEW-CHECKLIST.md`, `tools/{auto-wait,neon-review,merge-pr,pr-status,pr-core,session-core,session-io,notes-for,notes-core,review-hint-core}*`. Việc cần sửa một file trong đó thì dừng và báo `CẦN OWNER` như trên.
+- Không sửa file trong rào "không tự sửa" của pipeline: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của package không tính), `.claude/settings.json`, `.claude/skills/auto-issues/**`, `.claude/skills/review-pr/**`, `.claude/hooks/review-pr-hint.mjs`, `.claude/rules/*.md`, `docs/process/REVIEW-CHECKLIST.md`, `tools/{auto-wait,neon-review,git-files,merge-pr,pr-status,pr-core,session-core,session-io,notes-for,notes-core,review-hint-core}*`. Việc cần sửa một file trong đó thì dừng và báo `CẦN OWNER` như trên.
+- Mọi lần ghi lên PR và Issue (thân, nhãn, comment) nằm trong lượt được giao, trước dòng `AUTO-CHILD`; sau dòng đó không ghi gì tới tin giao việc kế. Neon review head mới ngay sau dòng đó (ADR-0001 phụ lục M17), và bước kiểm sau khi Neon chạy coi mọi lần ghi khác lúc đó là GitHub lệch.
 - Dòng cuối cùng của mỗi lượt là đúng một dòng `AUTO-CHILD: <thẻ> <kết quả>` theo việc được giao. `<thẻ>` chép đúng thẻ ở dòng `[auto-issues]` của tin nhắn giao việc: `[Issue #<số>]`, `[PR #<số>]` hoặc `[Sổ]`.
 ```
 
@@ -241,6 +281,17 @@ Bạn ở worktree `<đường dẫn>`, context sạch. Chạy skill `review-pr`
 - Trước khi kết luận, đọc các comment `Quyết định Owner (…)` trên PR và Issue. Mục Owner đã quyết là không chặn thì không tính là chặn. Đó là quyết định của Owner, không phải comment review cũ, nên quy tắc ở §0 của skill (không đọc comment review cũ trước khi có kết luận) không cấm việc này.
 - CI của head có thể còn chạy hay đã đỏ: review chạy song song với CI (ADR-0001 phụ lục M15). Không chờ CI, không chạy lại `pnpm verify`; CI đỏ không phải mục chặn, CI xanh không phải lý do PASS (review-pr §3, §B). Đọc lại trạng thái CI ngay trước khi đăng comment và ghi vào đoạn mở đầu.
 - Head đã có REVIEW và một comment `XIN XEM LẠI` mới hơn (phiên code chỉ sửa thân PR, hay theo quyết định Owner): vẫn review đầy đủ như thường, đăng REVIEW mới nêu đúng head đó.
+- Neon (ADR-0001 phụ lục M17; review-pr §5, đoạn "Kiểm báo cáo Neon"): PR code có Neon review song song. Tự kết luận xong ba trục trước, rồi mới đọc báo cáo Neon của head. Đã có báo cáo thì kiểm nó ngay và đăng một REVIEW cuối, không đăng hai lần; đoạn mở đầu có dòng `Neon: đã kiểm …`. Chưa có thì đăng REVIEW như thường với dòng "Neon: chưa có báo cáo cho `<sha7>`": phiên điều phối gửi báo cáo cho bạn khi nó có. PR chỉ docs: dòng `Neon: không áp dụng (PR chỉ docs)`.
+Dòng cuối: `AUTO-CHILD: [PR #<N>] REVIEW PASS @<sha7>`, `AUTO-CHILD: [PR #<N>] REVIEW CHANGES @<sha7>` hoặc `AUTO-CHILD: [PR #<N>] CẦN OWNER — …`.
+```
+
+### 3.2b Kiểm báo cáo Neon (phiên review của REVIEW @`H`, không `/clear`)
+
+Gửi khi REVIEW hợp lệ @`H` chưa là REVIEW cuối và Neon của `H` đã xong với phát hiện (bảng ở §2). Không có dòng `review PR #<N>`: đây không phải một review mới, nên hook không gợi ý `review-pr` lại.
+
+```text
+[auto-issues] [PR #<N>] Kiểm báo cáo Neon @<sha7> (<link comment REVIEW-NEON>).
+Bạn đã đăng REVIEW @<sha7> của PR này (<link comment REVIEW>); báo cáo Neon của cùng head vừa có, <n> phát hiện. Làm theo review-pr §5, đoạn "Kiểm báo cáo Neon", ở worktree `<đường dẫn>`: `git rev-parse HEAD` phải là `<sha40>`, khác thì `git fetch origin` và `git checkout --detach <sha40>`. Đọc thân báo cáo, không chỉ dòng `Phát hiện:` (bộ đếm có thể hụt). Đăng REVIEW cuối cho head đó: một comment REVIEW đầy đủ (mọi mục của REVIEW trước của bạn, cùng các mục Neon đã kiểm), đoạn mở đầu có câu `Phiên review: <tên> (auto-issues).` và dòng `Neon: đã kiểm …`. Không gỡ mục chặn nào của mình; CHANGES khi còn ít nhất một mục chặn. Đọc lại trạng thái CI ngay trước khi đăng. Không merge, không sửa file, không commit.
 Dòng cuối: `AUTO-CHILD: [PR #<N>] REVIEW PASS @<sha7>`, `AUTO-CHILD: [PR #<N>] REVIEW CHANGES @<sha7>` hoặc `AUTO-CHILD: [PR #<N>] CẦN OWNER — …`.
 ```
 
@@ -282,7 +333,7 @@ Dòng cuối: `AUTO-CHILD: [PR #<N>] ĐÃ PUSH @<sha7>`, `AUTO-CHILD: [PR #<N>] 
 
 ```text
 [auto-issues] [PR #<N>] Đã merge (`<sha7>` trên `main`). Viết PR sổ cho review của PR này, như PR #940:
-- Đọc mọi comment REVIEW của PR #<N>, mọi vòng, kể cả vòng do phiên review kia viết hay do bạn viết trước một lần `/clear`. Lấy ghi chú không chặn của tất cả, như sổ đã ghi cho nhóm review #917.
+- Đọc mọi comment REVIEW của PR #<N>, mọi vòng, kể cả vòng do phiên review kia viết hay do bạn viết trước một lần `/clear`. Lấy ghi chú không chặn của tất cả, như sổ đã ghi cho nhóm review #917, kể cả mục ghi `nguồn: Neon (NEON-<N>-<k>)` của REVIEW cuối (ADR-0001 phụ lục M17): ghi như mọi ghi chú, nhãn đích theo đề xuất của REVIEW. Dòng của mục "## Neon" (phát hiện sai hay không kiểm được) không vào sổ. Comment `REVIEW-NEON:` không phải REVIEW: không lấy mục từ nó.
 - Worktree riêng: `git -C C:/workspace/Project-2C fetch origin`, rồi `git -C C:/workspace/Project-2C worktree add ../Project-2C-notes-<N> -b docs/T-<số>-review-notes-<N> origin/main`. Làm trong đó, không làm ở worktree review hay checkout chính.
 - Chỉ sửa `docs/state/review-notes.md`, theo đoạn đầu của sổ:
   - ghi chú không chặn mới vào OPEN. Đối chiếu sổ trước khi ghi một mục là MỚI; mỗi mục nêu ít nhất một đường dẫn file trong backtick. Gắn nhãn đích theo đề xuất của comment REVIEW (skill `review-pr` §4; luật ở đầu mục OPEN của sổ, ADR-0001 phụ lục M14). Comment thiếu đề xuất thì tự chọn theo ba bậc của `review-pr` §4: Issue đang mở phụ trách file đó → `[T-… #…]`; việc dự kiến cùng loại trong spec → `[<tên việc>]`; Issue dọn sổ cùng loại → `[DS-…]`;
@@ -327,7 +378,7 @@ Dòng cuối: `AUTO-CHILD: [PR #<N>] ĐÃ PUSH @<sha7>` hoặc `AUTO-CHILD: [PR 
 Chỉ phiên điều phối merge, luôn bằng `node tools/merge-pr.mjs`. Lệnh chạy từ `C:/workspace/Project-2C-auto`, sau khi đưa worktree đó về `origin/main` mới nhất: `git -C C:/workspace/Project-2C fetch origin`, rồi `git -C C:/workspace/Project-2C-auto checkout --detach origin/main`. Như vậy cổng merge là bản đã duyệt trên `main`. Trước khi merge, phiên code của PR phải đang rảnh, tức không còn push.
 
 - **PR chạm file trong rào "không tự sửa"** (đầu skill; xem bằng `gh pr diff <N> --name-only`): không merge, hỏi Owner (§5). Owner review và merge theo cách thường.
-- **PR task:** `node tools/merge-pr.mjs <N>`, thêm `--owner` khi mức là med / high (theo nhãn `risk:*`, hoặc mức đã nâng trong REVIEW). `--owner` dùng quyền pipeline của M11, và để lại comment "Merged on Owner request".
+- **PR task:** chỉ trên REVIEW cuối PASS của head (§2; PR code: Neon đã xong), `node tools/merge-pr.mjs <N>`, thêm `--owner` khi mức là med / high (theo nhãn `risk:*`, hoặc mức đã nâng trong REVIEW). `--owner` dùng quyền pipeline của M11, và để lại comment "Merged on Owner request". Với PR code của pipeline, `merge-pr` tự chặn khi `REVIEW: PASS` mới nhất chưa là REVIEW cuối (M17); dòng `neon` của `pr-status` nêu báo cáo Neon của head và REVIEW cuối.
 - **PR chỉ sửa `docs/state/review-notes.md`** (PR sổ, PR gắn nhãn sổ): merge ngay bằng `node tools/merge-pr.mjs <L>`, không cần REVIEW (T-215). PR đó sửa thêm file khác thì không merge, hỏi Owner.
 - **`merge-pr` từ chối:**
   - `main` có commit code sau bản CI đã test: gửi §3.8 cho phiên code của PR, lệnh chờ `fix <N> --not <H> --timeout 15`. Head đổi, nên bảng ở §2 giao review lại ở phiên sạch, song song với CI của head mới.
@@ -335,6 +386,7 @@ Chỉ phiên điều phối merge, luôn bằng `node tools/merge-pr.mjs`. Lện
   - Thiếu nhãn `build-mac`: `gh pr edit <N> --add-label build-mac`. Gắn nhãn là `macos.yml` build ngay, không đóng / mở lại PR; head không đổi nên PASS vẫn còn giá trị. Lệnh chờ: `sleep --timeout 1`, để GitHub kịp tạo run của nhãn (`ci` đặt ngay có thể báo xanh theo các check cũ). Nhịp sau, check Mac đang chạy trên head nên bảng ở §2 ra hàng "PASS, CI đang chạy" (`ci <N>` không `--since` chờ mọi run của head xong, kể cả run `macos.yml`), rồi hàng merge. Không dùng `ci --since`: nó chỉ nhận run của `ci.yml`. Thiếu cả hai nhãn: gắn cả hai, rồi làm như dòng `build-exe` (`ci --since` vẫn chờ run `macos.yml` đang chạy).
   - Head chưa có check Mac (`no Build macOS app (Apple chip) check`): GitHub chưa tạo run của nhãn, chờ `sleep --timeout 1` như dòng trên. Run Mac của head chỉ có bản bị bỏ qua (`was only skipped`): `gh pr edit <N> --remove-label build-mac`, rồi `gh pr edit <N> --add-label build-mac`, và chờ như dòng trên. Đóng / mở lại PR không build bản Mac.
   - CI không ghi notice `Tested base`: đóng, mở lại PR và chờ CI như dưới.
+  - `REVIEW chưa qua bước kiểm Neon (ADR-0001 M17)`: bảng ở §2 lẽ ra chưa ra hàng merge. Đọc lại trạng thái một lần; vẫn vậy thì hỏi Owner.
   - Đóng, mở lại PR và chờ CI: `gh pr close <N>`; `gh pr view <N> --json closedAt --jq .closedAt` cho mốc `T`, giờ của GitHub (đọc trước khi mở lại); `gh pr reopen <N>`; rồi lệnh nền `node tools/auto-wait.mjs ci <N> --since <T> --timeout 15`. PR mở lại vẫn giữ các check cũ đã xong tới khi GitHub tạo workflow run mới; `--since` chờ một run tạo từ mốc `T` trở đi, nên `ci` không báo xong theo run cũ.
   - Lý do khác: hỏi Owner.
 - **Head của PR kẹt:** `fix <N> --not <H>` (hay `ci <N> --not <H>`) ra mã 3 `PR head stale: branch at <X>` khi nhánh của PR trên GitHub đã ở `X` được 3 phút mà head của PR vẫn là `H`. GitHub đã lỡ sự kiện push (`synchronize`), nên head không đổi và CI không chạy cho tới khi PR được mở lại (PR #1070). `gh pr close <N>`, rồi `gh pr reopen <N>`; lệnh chờ `sleep --timeout 1`. Mở lại thì head của PR thành `X`, chưa có check nào của lần trước, nên nhịp sau bảng ở §2 giao review `X` ở phiên sạch, song song với CI của `X`.
@@ -351,7 +403,14 @@ Chỉ phiên điều phối merge, luôn bằng `node tools/merge-pr.mjs`. Lện
 - phiên con dừng hai lần không có dòng `AUTO-CHILD`; kết quả phiên con báo mà GitHub vẫn không thấy sau khi đã nhắc;
 - chờ cho cùng một việc tới 60 phút mà không có gì đổi (§2, "Chờ");
 - xác nhận hàng đợi ở lượt đầu; duyệt đề xuất gom sổ (§6);
-- PR task vừa merge mà comment REVIEW mới nhất đề xuất DS mới (§2, "DS mới lúc merge" ở dưới).
+- PR task vừa merge mà comment REVIEW mới nhất đề xuất DS mới (§2, "DS mới lúc merge" ở dưới);
+- Neon lỗi (ở dưới); còn lần chạy Neon dở ở kiểm đầu (§1).
+
+**Neon lỗi** (M17: lỗi không tự hết thì dừng, hỏi Owner): `neon --once` mã 1 cho head `H` của PR code, hay `start` từ chối vì lý do khác `busy`.
+
+1. Câu hỏi trích nguyên văn dòng của `node tools/neon-review.mjs status <N>` (như `failed: GitHub lệch: …`, `failed: tự khai thiếu hay sai: …`, `failed: agy exit 1: …`) hay dòng của `start`, và nêu thư mục của lần chạy: `C:\workspace\neon-review\pr-<N>-<sha7>\` (báo cáo, probe ở `out\`), log ở `C:\workspace\neon-review\own\pr-<N>-<sha7>.worker\`.
+2. Phương án: "Chạy lại Neon cho head này" / "Dừng pipeline". Lý do là `GitHub lệch` (có thể Neon đã ghi lên GitHub dưới tài khoản Owner): "Dừng pipeline" là phương án đề xuất, câu hỏi nói rõ điều đó; lý do khác: "Chạy lại" là đề xuất.
+3. Owner chọn chạy lại: đăng comment quyết định như "Cách hỏi" (bước kiểm sau chạy bỏ qua comment `Quyết định Owner (…)`), rồi trong `C:/workspace/Project-2C-auto`: `node tools/neon-review.mjs start <N>` (lần chạy lỗi của cùng head được dời sang `pr-<N>-<sha7>-<k>`, giữ để xem). `start` báo `busy` thì chờ lượt như §2; từ chối lần nữa thì hỏi lại với dòng mới. Lệnh chờ: `neon <N> --timeout 15`.
 
 **DS mới lúc merge** (Owner quyết 26/11/2026, T-513 #1520). Trước đây phiên viết PR sổ đọc hết REVIEW rồi mới dừng `CẦN OWNER` để hỏi tên DS (đợt 25/11: PR #1511, #1513). Nay phiên điều phối hỏi ngay sau khi merge, trước khi giao §3.5:
 
@@ -413,6 +472,7 @@ Bảng này nối tiếp hàng "Hết hàng đợi" của §2. Các hàng đầu
 ## 8. Phiên điều phối không làm
 
 - Không sửa file, không commit, không review. Không chạy `pnpm` ở checkout chính khi phiên code đang làm việc ở đó.
+- Không gọi `agy` trực tiếp, không đọc hay kiểm phát hiện của Neon: Neon chỉ qua `node tools/neon-review.mjs start|status|stop` (M17), phát hiện do phiên review kiểm (§3.2, §3.2b).
 - Không đổi nhánh của checkout chính; `merge-pr` làm phần đó sau khi merge.
 - Không mở phiên con nào ngoài 4 phiên trên. Không lưu trữ hay xóa phiên con.
 - Không ghi HANDOFF; Owner chạy `/handoff` khi rời máy. Quyết định Owner nằm ở comment trên PR / Issue.

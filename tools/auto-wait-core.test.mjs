@@ -5,6 +5,7 @@ import {
   ciState,
   fixState,
   heldFor,
+  neonState,
   parseArgs,
   prForIssue,
   report,
@@ -156,6 +157,56 @@ describe('parseArgs', () => {
   it('reads once with --once: no time to wait', () => {
     expect(parseArgs(['review', '941', '--once'])).toMatchObject({ mode: 'review', timeoutMin: 0 });
     expect(parseArgs(['title', 'x', '--once', '--every', '30']).timeoutMin).toBe(0);
+  });
+
+  it('reads review --final, a flag of review only (ADR-0001 M17)', () => {
+    expect(parseArgs(['review', '941', '--final'])).toEqual({
+      mode: 'review',
+      target: 941,
+      timeoutMin: 45,
+      everySec: 60,
+      not: null,
+      sha: null,
+      final: true,
+    });
+    expect(parseArgs(['review', '941', '--final', '--once', '--sha', HEAD])).toMatchObject({
+      final: true,
+      timeoutMin: 0,
+      sha: HEAD,
+    });
+    expect(parseArgs(['review', '941']).final).toBeUndefined();
+    for (const argv of [
+      ['ci', '941', '--final'],
+      ['fix', '941', '--not', 'abc1234', '--final'],
+      ['neon', '941', '--final'],
+      ['pr', '941', '--final'],
+      ['review', '941', '--final', '942'],
+    ]) {
+      expect(parseArgs(argv).error, argv.join(' ')).toMatch(/\S/);
+    }
+  });
+
+  it('reads neon, with --sha and --once only (ADR-0001 M17)', () => {
+    expect(parseArgs(['neon', '941'])).toEqual({
+      mode: 'neon',
+      target: 941,
+      timeoutMin: 45,
+      everySec: 60,
+      not: null,
+      sha: null,
+    });
+    expect(parseArgs(['neon', '941', '--sha', 'ABC1234']).sha).toBe('abc1234');
+    expect(parseArgs(['neon', '941', '--once']).timeoutMin).toBe(0);
+    expect(parseArgs(['neon', '941', '--timeout', '15']).timeoutMin).toBe(15);
+    for (const argv of [
+      ['neon'],
+      ['neon', 'x'],
+      ['neon', '941', '--not', 'abc1234'],
+      ['neon', '941', '--since', '2026-11-02T10:56:33Z'],
+      ['neon', '941', '--sha'],
+    ]) {
+      expect(parseArgs(argv).error, argv.join(' ')).toMatch(/\S/);
+    }
   });
 });
 
@@ -719,6 +770,142 @@ describe('reviewState', () => {
   it('stops on a verdict it cannot read or a PR no longer open', () => {
     expect(reviewState(pr({ comments: [review('MAYBE', 'abc1234')] })).code).toBe(EXIT.look);
     expect(reviewState(pr({ state: 'MERGED' })).code).toBe(EXIT.look);
+  });
+});
+
+// A REVIEW of the pipeline with its Neon line, and a Neon report (ADR-0001 M17).
+const reviewWith = (verdict, neon) => ({
+  authorAssociation: 'OWNER',
+  body: `REVIEW: ${verdict}\n\nPR #941, head \`abc1234\`, mức \`low\`.\n${neon}`,
+});
+const PENDING = 'Neon: chưa có báo cáo cho `abc1234`.';
+const CHECKED = 'Neon: đã kiểm REVIEW-NEON `abc1234` (link), thêm 1 mục, 0 mục sai.';
+const neonOf = (findings, sha = 'abc1234') => ({
+  authorAssociation: 'OWNER',
+  url: 'https://github.com/o/r/pull/941#issuecomment-9',
+  body: `REVIEW-NEON: CHANGES\nPR #941, head \`${sha}\`. Phát hiện: ${findings} (Neon xếp chặn: 1). Thư mục: x.\n\n# Báo cáo`,
+});
+
+describe('reviewState --final (ADR-0001 M17)', () => {
+  const code = { files: () => [{ path: 'tools/a.mjs' }] };
+  const final = (comments, more = {}) =>
+    reviewState(pr({ comments }), { final: true, ...code, ...more });
+
+  it('waits while the REVIEW of the head is not the final one', () => {
+    expect(final([reviewWith('CHANGES', PENDING)])).toEqual({
+      done: false,
+      text: 'REVIEW CHANGES @abc1234 is not final: no REVIEW-NEON of the head yet',
+    });
+    expect(final([reviewWith('PASS', PENDING), neonOf(3)])).toEqual({
+      done: false,
+      text: 'REVIEW PASS @abc1234 is not final: REVIEW-NEON has 3 finding(s), not checked yet',
+    });
+    // Without --final, the same REVIEW is done as before.
+    expect(reviewState(pr({ comments: [reviewWith('PASS', PENDING)] })).code).toBe(EXIT.done);
+  });
+
+  it('is done on the final REVIEW: PASS good, CHANGES bad', () => {
+    expect(final([reviewWith('PASS', PENDING), neonOf(0)])).toEqual({
+      done: true,
+      code: EXIT.done,
+      text: 'REVIEW PASS @abc1234, level low, final',
+    });
+    expect(final([neonOf(3), reviewWith('CHANGES', CHECKED)])).toMatchObject({
+      done: true,
+      code: EXIT.bad,
+    });
+  });
+
+  it('takes the latest REVIEW of a docs-only PR, reading the files only then', () => {
+    let reads = 0;
+    const files = () => {
+      reads += 1;
+      return [{ path: 'docs/a.md' }];
+    };
+    const docs = [reviewWith('PASS', 'Neon: không áp dụng (PR chỉ docs).')];
+    expect(final(docs, { files })).toMatchObject({ done: true, code: EXIT.done });
+    expect(reads).toBe(1);
+    expect(final([reviewWith('PASS', PENDING), neonOf(0)], { files })).toMatchObject({
+      done: true,
+    });
+    expect(reads).toBe(1);
+  });
+
+  it('keeps the other waits of review', () => {
+    expect(final([])).toEqual({ done: false, text: 'no REVIEW yet' });
+    expect(final([neonOf(0), reviewWith('PASS', CHECKED), again('abc1234')]).done).toBe(false);
+  });
+});
+
+describe('neonState (ADR-0001 M17)', () => {
+  // What `node tools/neon-review.mjs status <N> --sha <sha>` gives: exit code and state.
+  const status = (code, text) => (sha) => {
+    status.asked = sha;
+    return { code, text };
+  };
+
+  it('is done and good once the REVIEW-NEON of the head is on the PR', () => {
+    const url = 'https://github.com/o/r/pull/941#issuecomment-9';
+    expect(
+      neonState(pr({ comments: [neonOf(2)] }), { status: status(0, `done CHANGES ${url}`) }),
+    ).toEqual({
+      done: true,
+      code: EXIT.done,
+      text: `REVIEW-NEON CHANGES @abc1234, 2 finding(s): ${url}`,
+    });
+    expect(status.asked).toBe(HEAD);
+    // The comment not read yet: what the status says.
+    expect(neonState(pr(), { status: status(0, `done PASS ${url}`) })).toEqual({
+      done: true,
+      code: EXIT.done,
+      text: `@abc1234 done PASS ${url}`,
+    });
+  });
+
+  it('is done and bad when the run of the head failed, went stale or was stopped', () => {
+    for (const text of ['failed: GitHub lệch: …', 'stale: head moved to 1234567', 'stopped']) {
+      expect(neonState(pr(), { status: status(1, text) })).toEqual({
+        done: true,
+        code: EXIT.bad,
+        text: `@abc1234 ${text}`,
+      });
+    }
+  });
+
+  it('waits while the run goes on or waits for the quota', () => {
+    for (const text of ['running (lần 1)', 'quota: mở lại lúc 2026-12-03T10:00:00.000Z']) {
+      expect(neonState(pr(), { status: status(2, text) })).toEqual({
+        done: false,
+        text: `@abc1234 ${text}`,
+      });
+    }
+  });
+
+  it('says to look when the head has no run', () => {
+    expect(neonState(pr(), { status: status(4, 'none') })).toEqual({
+      done: true,
+      code: EXIT.look,
+      text: 'no Neon run for @abc1234',
+    });
+  });
+
+  it('takes a status it cannot read for a failed read, for waitFor to count', () => {
+    expect(() => neonState(pr(), { status: status(3, 'error: gh failed') })).toThrow(
+      'neon-review status: exit 3: error: gh failed',
+    );
+  });
+
+  it('asks of the SHA given, and stops for a PR no longer open', () => {
+    neonState(pr(), { sha: OLD.slice(0, 7), status: status(2, 'running (lần 1)') });
+    expect(status.asked).toBe(OLD.slice(0, 7));
+    const never = () => {
+      throw new Error('not asked');
+    };
+    expect(neonState(pr({ state: 'MERGED' }), { status: never })).toEqual({
+      done: true,
+      code: EXIT.look,
+      text: 'PR #941 is MERGED',
+    });
   });
 });
 

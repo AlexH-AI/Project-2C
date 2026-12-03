@@ -737,6 +737,121 @@ describe('mergeBlockers', () => {
   });
 });
 
+describe('mergeBlockers: the Neon check of a PR of auto-issues (ADR-0001 M17)', () => {
+  const SESSION = 'Phiên code: coding-ses1 (auto-issues)';
+  const PIPELINE = `Closes #1\n\n## Thay đổi\n\n…\n\n${SESSION}\n`;
+  const pass = (neon) => ({
+    authorAssociation: 'OWNER',
+    body: `REVIEW: PASS\n\nPR #9, head \`abc1234\`, mức \`risk:low\`.${neon ? `\n${neon}` : ''}\n\n## Spec\n…`,
+  });
+  const PENDING = 'Neon: chưa có báo cáo cho `abc1234`.';
+  const CHECKED = 'Neon: đã kiểm REVIEW-NEON `abc1234` (link), thêm 2 mục, 1 mục sai.';
+  const report = (findings, sha = 'abc1234') => ({
+    authorAssociation: 'OWNER',
+    url: 'https://github.com/o/r/pull/9#issuecomment-1',
+    body: `REVIEW-NEON: CHANGES\nPR #9, head \`${sha}\`. Phát hiện: ${findings} (Neon xếp chặn: 1). Thư mục: x.\n\n…`,
+  });
+  const NOT_CHECKED = 'REVIEW chưa qua bước kiểm Neon (ADR-0001 M17)';
+
+  it('stops a PASS of the head whose Neon report was not checked, naming the report', () => {
+    expect(
+      mergeBlockers(pr({ body: PIPELINE, comments: [pass(PENDING), report(3)] }), ctx()),
+    ).toEqual([
+      `${NOT_CHECKED}: REVIEW-NEON của head abc1234 có 3 phát hiện, chưa có REVIEW nào ghi "Neon: đã kiểm".`,
+    ]);
+    for (const comments of [[pass(PENDING)], [pass(null)], [pass(PENDING), report(0, '1111111')]]) {
+      expect(mergeBlockers(pr({ body: PIPELINE, comments }), ctx())).toEqual([
+        `${NOT_CHECKED}: chưa có REVIEW-NEON của head abc1234.`,
+      ]);
+    }
+    // "đã kiểm" with no report of the head: fails closed.
+    expect(mergeBlockers(pr({ body: PIPELINE, comments: [pass(CHECKED)] }), ctx())).toEqual([
+      `${NOT_CHECKED}: chưa có REVIEW-NEON của head abc1234.`,
+    ]);
+  });
+
+  it('lets the final REVIEW through: report checked, or no finding in it', () => {
+    for (const comments of [
+      [report(3), pass(CHECKED)],
+      [pass(PENDING), report(3), pass(CHECKED)],
+      [pass(PENDING), report(0)],
+    ]) {
+      expect(mergeBlockers(pr({ body: PIPELINE, comments }), ctx())).toEqual([]);
+    }
+  });
+
+  it('stops a PASS followed by a XIN XEM LẠI of the head', () => {
+    const again = {
+      authorAssociation: 'OWNER',
+      body: 'XIN XEM LẠI: head `abc1234` (auto-issues). Thân PR đã sửa.',
+    };
+    expect(
+      mergeBlockers(pr({ body: PIPELINE, comments: [report(1), pass(CHECKED), again] }), ctx()),
+    ).toEqual([
+      `${NOT_CHECKED}: XIN XEM LẠI cho head abc1234 sau REVIEW mới nhất, review lại ở phiên sạch.`,
+    ]);
+  });
+
+  it('changes nothing for a PR outside the pipeline', () => {
+    for (const body of [
+      undefined,
+      '',
+      'Closes #1',
+      // The line quoted, not the PR's own.
+      'Thân PR của pipeline có dòng `Phiên code: coding-ses1 (auto-issues)`.',
+      `> ${SESSION}`,
+      'Phiên code: coding-ses1',
+    ]) {
+      expect(
+        mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
+        body,
+      ).toEqual([]);
+    }
+  });
+
+  it('reads the line however the body was written', () => {
+    for (const body of [
+      `Closes #1\r\n\r\n${SESSION}\r\n`,
+      SESSION.normalize('NFD'),
+      `${SESSION}  `,
+    ]) {
+      expect(
+        mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
+        JSON.stringify(body),
+      ).toEqual([expect.stringContaining(NOT_CHECKED)]);
+    }
+  });
+
+  it('asks no Neon report of a docs-only PR of the pipeline (M17 scope)', () => {
+    const files = [{ path: 'docs/design/x.md' }];
+    for (const neon of [null, 'Neon: không áp dụng (PR chỉ docs).']) {
+      expect(
+        mergeBlockers(
+          pr({ files, body: PIPELINE, comments: [pass(neon)], statusCheckRollup: [] }),
+          ctx(),
+        ),
+      ).toEqual([]);
+    }
+    // A file under docs/ that CI takes for code is code: Neon reviews it.
+    expect(
+      mergeBlockers(
+        pr({ files: [{ path: CODE_DOCS[0] }], body: PIPELINE, comments: [pass(null)] }),
+        ctx(),
+      ),
+    ).toEqual([`${NOT_CHECKED}: chưa có REVIEW-NEON của head abc1234.`]);
+  });
+
+  it('says only what blocks first: a REVIEW that is not a PASS of the head', () => {
+    const changes = {
+      authorAssociation: 'OWNER',
+      body: 'REVIEW: CHANGES\n\nPR #9, head `abc1234`, mức `risk:low`.',
+    };
+    expect(mergeBlockers(pr({ body: PIPELINE, comments: [changes] }), ctx())).toEqual([
+      'Latest REVIEW is CHANGES, not PASS.',
+    ]);
+  });
+});
+
 describe('needsExe', () => {
   it('is true for Rust, toolchain, dependencies and build configuration', () => {
     for (const path of [

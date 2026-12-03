@@ -2,28 +2,44 @@
 // over, so the auto-issues pipeline (.claude/skills/auto-issues, ADR-0001 appendix M11) waits the
 // same way every time. No I/O here: unit-tested in auto-wait-core.test.mjs.
 
+import { EXIT as NEON } from './neon-review-core.mjs';
 import { prFiles, prList } from './pr-core.mjs';
-import { REVIEWERS, checkCounts, checksSummary, latestReview } from './session-core.mjs';
+import {
+  askedAgain,
+  checkCounts,
+  checksSummary,
+  finalReview,
+  latestReview,
+  neonReport,
+  sameSha,
+} from './session-core.mjs';
 
 /** Exit codes: done and good, done and bad, timed out, look at it, usage. */
 export const EXIT = { done: 0, bad: 1, timeout: 2, look: 3, usage: 64 };
 
 export const USAGE =
   'usage: node tools/auto-wait.mjs pr <issue> | ci <N> [--not <sha>] [--since <time>] |' +
-  ' fix <N> --not <sha> | review <N> [--sha <sha>] | title <text> | sleep' +
-  '   [--timeout <min> | --once] [--every <s>]';
+  ' fix <N> --not <sha> | review <N> [--sha <sha>] [--final] | neon <N> [--sha <sha>] |' +
+  ' title <text> | sleep   [--timeout <min> | --once] [--every <s>]';
 
 // What each mode waits on: an Issue number, a PR number, a title text, nothing.
-const TARGETS = { pr: 'issue', ci: 'PR', fix: 'PR', review: 'PR', title: 'text', sleep: null };
-// Flags of one mode only: --not / --sha take a SHA, --since a time. --timeout / --every go with
-// every mode. fix cannot do without its --not.
-const MODE_FLAGS = { ci: ['--not', '--since'], fix: ['--not'], review: ['--sha'] };
-
-// The first line of the comment that asks a clean session to review the same head again, once
-// the coding session had nothing but the PR body to change, or the Owner overruled what blocked
-// (ADR-0001 M15, auto-issues §3.4, §5): `XIN XEM LẠI: head \`<sha7>\` …`. It does not open with
-// "REVIEW", so nothing that reads REVIEW comments takes it for one.
-export const REVIEW_AGAIN = 'XIN XEM LẠI:';
+const TARGETS = {
+  pr: 'issue',
+  ci: 'PR',
+  fix: 'PR',
+  review: 'PR',
+  neon: 'PR',
+  title: 'text',
+  sleep: null,
+};
+// Flags of one mode only: --not / --sha take a SHA, --since a time, --final nothing. --timeout /
+// --every go with every mode. fix cannot do without its --not.
+const MODE_FLAGS = {
+  ci: ['--not', '--since'],
+  fix: ['--not'],
+  review: ['--sha', '--final'],
+  neon: ['--sha'],
+};
 const LIMITS = { '--timeout': ['timeoutMin', 1, 120], '--every': ['everySec', 30, 600] };
 // Reads of GitHub stay at least this far apart (#942), the last one before the deadline too.
 const MIN_EVERY_MS = LIMITS['--every'][1] * 1000;
@@ -47,7 +63,7 @@ export const STALE_HEAD_MS = 3 * 60000;
 export function parseArgs(argv) {
   const [mode, ...rest] = argv;
   if (!Object.hasOwn(TARGETS, mode ?? '')) return { error: `unknown mode "${mode ?? ''}"` };
-  // `since` is there only when given.
+  // `since` and `final` are there only when given.
   const options = { mode, target: null, timeoutMin: 45, everySec: 60, not: null, sha: null };
   const positional = [];
   const flags = new Set();
@@ -62,6 +78,10 @@ export function parseArgs(argv) {
     if (arg === '--once' && mode !== 'sleep') continue;
     if (!Object.hasOwn(LIMITS, arg) && !(MODE_FLAGS[mode] ?? []).includes(arg)) {
       return { error: `${mode} does not take ${arg}` };
+    }
+    if (arg === '--final') {
+      options.final = true;
+      continue;
     }
     const value = rest[++i];
     if (value === undefined) return { error: `${arg} needs a value` };
@@ -105,8 +125,6 @@ export function parseArgs(argv) {
 }
 
 const short = (sha) => sha.slice(0, 7);
-// A REVIEW comment names 7 or more digits of a SHA, gh gives all 40: one is a prefix of the other.
-const sameSha = (a, b) => a.startsWith(b) || b.startsWith(a);
 const notOpen = (pr) =>
   pr.state === 'OPEN'
     ? null
@@ -160,28 +178,6 @@ function awaitPush(pr, branch, what) {
         text: `PR head stale: branch at ${at}, head still ${head} (GitHub missed the push)`,
       }
     : { done: false, text: `head still ${head}, branch at ${at}: waiting for the PR to follow` };
-}
-
-// A first line "XIN XEM LẠI: … head `<sha>` …"; the body is read in NFC, so the accents match
-// however the comment was typed.
-const AGAIN_LINE = new RegExp(`^${REVIEW_AGAIN}.*\\bhead \`([0-9a-f]{7,40})\``, 'u');
-
-/**
- * True when a XIN XEM LẠI for `sha` by someone with write access came after the latest REVIEW
- * (any head) by such a person: the review of that head is to be done again in a clean session.
- * gh lists comments oldest first.
- */
-function askedAgain(comments, sha) {
-  let review = -1;
-  let asked = -1;
-  comments.forEach((c, i) => {
-    if (!REVIEWERS.has(c.authorAssociation)) return;
-    const first = c.body.normalize('NFC').split('\n')[0];
-    if (first.startsWith('REVIEW:')) review = i;
-    const named = AGAIN_LINE.exec(first)?.[1];
-    if (named && sameSha(named, sha)) asked = i;
-  });
-  return asked > review;
 }
 
 // The workflow whose runs are CI's. macos.yml makes a pull_request run too, for every push and
@@ -316,13 +312,16 @@ export function fixState(pr, { not, branch = () => null }) {
 
 /**
  * The latest REVIEW comment, once it names `sha` (default: the head) and no XIN XEM LẠI for that
- * head came after it (askedAgain).
+ * head came after it (askedAgain). With `final`, only once it is the final REVIEW of that head
+ * (finalReview, ADR-0001 M17): `files()` gives the PR's files, read only when the REVIEW is not
+ * final otherwise, since a docs-only PR gets no Neon review.
  */
-export function reviewState(pr, { sha = null } = {}) {
+export function reviewState(pr, { sha = null, final = false, files = () => [] } = {}) {
   const stop = notOpen(pr);
   if (stop) return stop;
   const target = sha ?? pr.headRefOid;
-  const review = latestReview(pr.comments ?? []);
+  const comments = pr.comments ?? [];
+  const review = latestReview(comments);
   if (!review) return { done: false, text: 'no REVIEW yet' };
   if (!review.sha || !sameSha(review.sha, target)) {
     return {
@@ -330,17 +329,54 @@ export function reviewState(pr, { sha = null } = {}) {
       text: `latest REVIEW is for ${review.sha ?? 'no head'}, waiting for ${short(target)}`,
     };
   }
-  if (askedAgain(pr.comments, target)) {
+  if (askedAgain(comments, target)) {
     return {
       done: false,
       text: `XIN XEM LẠI @${short(target)} after the latest REVIEW: waiting for a new one`,
     };
   }
+  if (final && !finalReview(comments, target) && !prFiles({ ...pr, files: files() }).docsOnly) {
+    const report = neonReport(comments, target);
+    const why = report
+      ? `REVIEW-NEON has ${report.findings ?? 'an unread count of'} finding(s), not checked yet`
+      : 'no REVIEW-NEON of the head yet';
+    return {
+      done: false,
+      text: `REVIEW ${review.verdict} @${review.sha} is not final: ${why}`,
+    };
+  }
   const level = review.level ? `, level ${review.level}` : '';
-  const text = `REVIEW ${review.verdict} @${review.sha}${level}`;
+  const text = `REVIEW ${review.verdict} @${review.sha}${level}${final ? ', final' : ''}`;
   if (/^PASS\b/.test(review.verdict)) return { done: true, code: EXIT.done, text };
   if (/^CHANGES\b/.test(review.verdict)) return { done: true, code: EXIT.bad, text };
   return { done: true, code: EXIT.look, text };
+}
+
+/**
+ * The Neon review of the head, or of `sha` (ADR-0001 M17), as `node tools/neon-review.mjs status`
+ * reads it: `status(sha)` gives its exit code and state. Its state file decides, not the comments
+ * alone: only the REVIEW-NEON its own run posted counts while this machine has a run of that head
+ * (review #1651). Done and good once that report is on the PR; bad when the run failed, went stale
+ * or was stopped; something to look at when the head has no run; a wait while the run goes on or
+ * waits for the quota. Any other exit (a read that failed) is thrown, for waitFor to count.
+ */
+export function neonState(pr, { sha = null, status }) {
+  const stop = notOpen(pr);
+  if (stop) return stop;
+  const target = sha ?? pr.headRefOid;
+  const at = `@${short(target)}`;
+  const { code, text } = status(target);
+  if (code === NEON.done) {
+    const report = neonReport(pr.comments ?? [], target);
+    const found =
+      report &&
+      `REVIEW-NEON ${report.verdict} ${at}, ${report.findings ?? '?'} finding(s): ${report.url}`;
+    return { done: true, code: EXIT.done, text: found || `${at} ${text}` };
+  }
+  if (code === NEON.failed) return { done: true, code: EXIT.bad, text: `${at} ${text}` };
+  if (code === NEON.running) return { done: false, text: `${at} ${text}` };
+  if (code === NEON.none) return { done: true, code: EXIT.look, text: `no Neon run for ${at}` };
+  throw new Error(`neon-review status: exit ${code}: ${text}`);
 }
 
 /** The open PR that closes `issue`, from `gh pr list --json closingIssuesReferences`. */

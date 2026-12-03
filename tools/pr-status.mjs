@@ -3,12 +3,14 @@
 //
 //   node tools/pr-status.mjs <N>
 //
-// head SHA, base (stacked or not), labels, latest REVIEW and the SHA it names, CI and the base
-// it tested, PRs stacked on this branch, docs-only or not, and what tools/merge-pr.mjs would say.
+// head SHA, base (stacked or not), labels, latest REVIEW and the SHA it names, the Neon report of
+// the head and whether that REVIEW is the final one (ADR-0001 M17), CI and the base it tested, PRs
+// stacked on this branch, docs-only or not, and what tools/merge-pr.mjs would say.
 
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  isPipelinePr,
   mergeBlockers,
   prFiles,
   prList,
@@ -16,7 +18,7 @@ import {
   testedBaseOf,
   verifyRunId,
 } from './pr-core.mjs';
-import { checksSummary, latestReview } from './session-core.mjs';
+import { checksSummary, finalReview, latestReview, neonReport } from './session-core.mjs';
 import { run as runIn } from './session-io.mjs';
 
 const ghText = (args) => runIn('gh', args, { timeout: 30000 });
@@ -28,9 +30,12 @@ const ghLines = (path, jq) =>
 const NAMES = '.filename, (.previous_filename // empty)';
 
 // `files` comes from REST instead: `gh pr view --json files` gives the first 100 only (DR6-57).
+// `body` tells a PR of the auto-issues pipeline (isPipelinePr): without it merge-pr would never ask
+// for its final REVIEW.
 const FIELDS = [
   'number',
   'title',
+  'body',
   'state',
   'isDraft',
   'baseRefName',
@@ -117,6 +122,25 @@ export const loadedBlockers = (loaded, { owner, mode }) =>
   mergeBlockers(loaded.pr, { ...loaded, owner, mode });
 
 /**
+ * The Neon line of the status (ADR-0001 M17): the head's REVIEW-NEON, the final REVIEW of the head
+ * (finalReview), and whether merge-pr asks for it (a PR of the pipeline).
+ */
+function neonText(pr, { docsOnly, notesOnly }) {
+  if (notesOnly) return 'not needed (review notes only)';
+  if (docsOnly) return 'not needed (docs-only)';
+  const head = pr.headRefOid.slice(0, 7);
+  const report = neonReport(pr.comments, pr.headRefOid);
+  const posted = report
+    ? `REVIEW-NEON ${report.verdict} @${report.sha}, ${report.findings ?? '?'} finding(s): ${report.url}`
+    : `no REVIEW-NEON for ${head}`;
+  const final = finalReview(pr.comments, pr.headRefOid)?.verdict ?? 'none yet';
+  const asks = isPipelinePr(pr.body)
+    ? 'auto-issues PR: merge-pr needs it'
+    : 'not an auto-issues PR: merge-pr does not ask for it';
+  return `${posted} · final REVIEW: ${final} (${asks})`;
+}
+
+/**
  * Status lines of loadPr's result; `withVerdict` adds what merge-pr would say under risk:low
  * rules.
  */
@@ -158,6 +182,7 @@ export function formatStatus(loaded, { withVerdict = true } = {}) {
     `  head     ${head}`,
     `  labels   ${labels} · risk ${riskLevel(pr.labels, review) ?? 'unknown'}`,
     `  review   ${reviewText}`,
+    `  neon     ${neonText(pr, { docsOnly, notesOnly })}`,
     `  ci       ${checksSummary(pr.statusCheckRollup ?? [])}${docsOnly ? ' (docs-only: CI not needed)' : ''}`,
     `  tested   ${tested}`,
     `  files    ${pr.changedFiles} changed, ${pr.files.length} read · docs-only ${docsOnly ? 'yes' : 'no'}`,

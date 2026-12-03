@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { commentBody } from './neon-review-core.mjs';
 import {
   HOOK_LIMIT,
   baseAfterWrite,
   checkBody,
   checkWrite,
   checksSummary,
+  finalReview,
   fitOutput,
   latestReview,
+  neonReport,
   pickHandoffIssue,
 } from './session-core.mjs';
 
@@ -135,7 +138,12 @@ describe('latestReview', () => {
       comment('looks fine'),
       comment('REVIEW: PASS (kèm ghi chú)\nPR #5, head `b37132d`, mức `low`.'),
     ]);
-    expect(review).toEqual({ verdict: 'PASS (kèm ghi chú)', sha: 'b37132d', level: 'low' });
+    expect(review).toEqual({
+      verdict: 'PASS (kèm ghi chú)',
+      sha: 'b37132d',
+      level: 'low',
+      neon: null,
+    });
   });
 
   it('returns null when nobody reviewed yet', () => {
@@ -147,7 +155,38 @@ describe('latestReview', () => {
       verdict: 'PASS',
       sha: null,
       level: null,
+      neon: null,
     });
+  });
+
+  it('reads the Neon line of the opening paragraph (ADR-0001 M17)', () => {
+    const neon = (line) =>
+      latestReview([comment(`REVIEW: PASS\n\nPR #5, head \`b37132d\`, mức \`low\`.\n${line}`)])
+        .neon;
+    expect(neon('Neon: đã kiểm REVIEW-NEON `b37132d` (link), thêm 2 mục, 1 mục sai.')).toBe(
+      'checked',
+    );
+    expect(neon('Neon: chưa có báo cáo cho `b37132d`.')).toBe('pending');
+    expect(neon('Neon: không áp dụng (PR chỉ docs).')).toBeNull();
+    expect(neon('')).toBeNull();
+    // However its accents were typed.
+    expect(neon('Neon: đã kiểm REVIEW-NEON `b37132d`.'.normalize('NFD'))).toBe('checked');
+    // Only a line that opens with it, and only above the first section.
+    expect(neon('Ghi chú. Neon: đã kiểm REVIEW-NEON `b37132d`.')).toBeNull();
+    expect(neon('\n## Correctness\nNeon: đã kiểm REVIEW-NEON `b37132d`.')).toBeNull();
+    // The first Neon line counts.
+    expect(neon('Neon: chưa có báo cáo cho `b37132d`.\nNeon: đã kiểm REVIEW-NEON `b37132d`.')).toBe(
+      'pending',
+    );
+  });
+
+  it('never takes a REVIEW-NEON report for a REVIEW (ADR-0001 M17)', () => {
+    const reviewed = [comment('REVIEW: CHANGES\nPR #5, head `b37132d`, mức `low`.')];
+    const neon = comment(
+      'REVIEW-NEON: PASS\nPR #5, head `b37132d`. Phát hiện: 0 (Neon xếp chặn: 0).',
+    );
+    expect(latestReview([...reviewed, neon])).toEqual(latestReview(reviewed));
+    expect(latestReview([neon])).toBeNull();
   });
 
   it('takes no SHA of fewer than 7 hex characters: it would match many heads (DR6-64 S3)', () => {
@@ -167,7 +206,7 @@ describe('latestReview', () => {
       comment('REVIEW: PASS\nPR #5, head `aaaaaaa`, mức `low`.', 'MEMBER'),
       comment('Anh xem: REVIEW: CHANGES ở trên là của head cũ `bbbbbbb`.'),
     ]);
-    expect(review).toEqual({ verdict: 'PASS', sha: 'aaaaaaa', level: 'low' });
+    expect(review).toEqual({ verdict: 'PASS', sha: 'aaaaaaa', level: 'low', neon: null });
   });
 
   it('reads a level written as risk:<level>', () => {
@@ -184,7 +223,138 @@ describe('latestReview', () => {
       comment('REVIEW: PASS\nPR #5, head `ccccccc`, mức `low`.', 'NONE'),
       { body: 'REVIEW: PASS\nPR #5, head `ddddddd`, mức `low`.' },
     ]);
-    expect(review).toEqual({ verdict: 'CHANGES', sha: 'aaaaaaa', level: 'low' });
+    expect(review).toEqual({ verdict: 'CHANGES', sha: 'aaaaaaa', level: 'low', neon: null });
+  });
+});
+
+// A head and a REVIEW / REVIEW-NEON / XIN XEM LẠI of the auto-issues pipeline (ADR-0001 M17).
+const H = 'abc1234def5678abc1234def5678abc1234def56';
+const OLD = '0110000aaaa1111bbbb2222cccc3333dddd44444';
+const say = (body, authorAssociation = 'OWNER', url = 'https://github.com/o/r/pull/9#c') => ({
+  body,
+  authorAssociation,
+  url,
+});
+const reviewOf = (verdict, sha, neon = null) =>
+  say(
+    `REVIEW: ${verdict}\n\nPR #9, head \`${sha.slice(0, 7)}\`, mức \`high\`.` +
+      (neon ? `\n${neon}` : ''),
+  );
+const PENDING = 'Neon: chưa có báo cáo cho `abc1234`.';
+const CHECKED = 'Neon: đã kiểm REVIEW-NEON `abc1234` (link), thêm 1 mục, 0 mục sai.';
+const neonOf = (verdict, sha, findings, who = 'OWNER', url = 'https://github.com/o/r/pull/9#n') =>
+  say(
+    `REVIEW-NEON: ${verdict}\nPR #9, head \`${sha.slice(0, 7)}\`. Phát hiện: ${findings} ` +
+      `(Neon xếp chặn: 0). Thư mục: C:\\workspace\\neon-review\\pr-9-${sha.slice(0, 7)}.\n\n# Báo cáo`,
+    who,
+    url,
+  );
+const againOf = (sha) =>
+  say(`XIN XEM LẠI: head \`${sha.slice(0, 7)}\` (auto-issues). Thân PR đã sửa.`);
+
+describe('neonReport', () => {
+  it('takes the newest REVIEW-NEON of the head: verdict, findings of line two, SHA, link', () => {
+    const comments = [
+      neonOf('CHANGES', H, 3, 'OWNER', 'u1'),
+      neonOf('PASS', H, 2, 'MEMBER', 'u2'),
+      reviewOf('PASS', H),
+    ];
+    expect(neonReport(comments, H)).toEqual({
+      verdict: 'PASS',
+      findings: 2,
+      sha: 'abc1234',
+      url: 'u2',
+    });
+    expect(neonReport(comments, 'abc1234')).toMatchObject({ url: 'u2' });
+  });
+
+  it('counts only a report of someone with write access, of that head, opening the comment', () => {
+    for (const comments of [
+      [],
+      [neonOf('PASS', H, 0, 'NONE')],
+      [neonOf('PASS', H, 0, 'CONTRIBUTOR')],
+      [neonOf('PASS', OLD, 0)],
+      [say(`Anh xem báo cáo:\n${neonOf('PASS', H, 0).body}`)],
+      [say('REVIEW-NEON: MAYBE\nPR #9, head `abc1234`. Phát hiện: 0.')],
+      // The head only further down: line two names it.
+      [say('REVIEW-NEON: PASS\nPR #9.\nhead `abc1234`. Phát hiện: 0.')],
+    ]) {
+      expect(neonReport(comments, H), JSON.stringify(comments)).toBeNull();
+    }
+  });
+
+  it('gives no count when line two has none', () => {
+    const comments = [say('REVIEW-NEON: CHANGES\nPR #9, head `abc1234`.')];
+    expect(neonReport(comments, H)).toMatchObject({ verdict: 'CHANGES', findings: null });
+  });
+
+  it('reads the comment tools/neon-review.mjs posts', () => {
+    const body = commentBody({
+      pr: 9,
+      head: H,
+      dir: 'C:\\workspace\\neon-review\\pr-9-abc1234',
+      full: 'C:\\workspace\\neon-review\\own\\pr-9-abc1234.worker\\report.md',
+      text: 'REVIEW-NEON: CHANGES\n\n### NEON-9-1\nChặn: có\n',
+      summary: { verdict: 'CHANGES', findings: 1, blocking: 1 },
+    });
+    expect(neonReport([say(body, 'OWNER', 'u')], H)).toEqual({
+      verdict: 'CHANGES',
+      findings: 1,
+      sha: 'abc1234',
+      url: 'u',
+    });
+  });
+});
+
+describe('finalReview', () => {
+  it('takes the latest REVIEW of the head of a docs-only PR, with no Neon (M17 scope)', () => {
+    for (const neon of [null, 'Neon: không áp dụng (PR chỉ docs).']) {
+      const comments = [reviewOf('PASS', H, neon)];
+      expect(finalReview(comments, H, { docsOnly: true })).toEqual(latestReview(comments));
+    }
+    expect(finalReview([reviewOf('PASS', OLD)], H, { docsOnly: true })).toBeNull();
+    expect(finalReview([], H, { docsOnly: true })).toBeNull();
+  });
+
+  it('waits for the report of the head and its check, a REVIEW of Claude alone is not final', () => {
+    // (1) The review session posted first, Neon still runs.
+    const first = [reviewOf('CHANGES', H, PENDING)];
+    expect(finalReview(first, H)).toBeNull();
+    // (2) The report has no finding: the REVIEW of Claude is the final one.
+    const none = [...first, neonOf('PASS', H, 0)];
+    expect(finalReview(none, H)).toEqual(latestReview(none));
+    // (3) It has findings, not checked yet.
+    const some = [...first, neonOf('CHANGES', H, 3)];
+    expect(finalReview(some, H)).toBeNull();
+    // (4) The review session checked them and posted again.
+    const checked = [...some, reviewOf('CHANGES', H, CHECKED)];
+    expect(finalReview(checked, H)).toEqual(latestReview(checked));
+    expect(finalReview(checked, H.slice(0, 7))).toEqual(latestReview(checked));
+  });
+
+  it('takes a REVIEW that checked the report when the report came first', () => {
+    const comments = [neonOf('PASS', H, 2), reviewOf('PASS', H, CHECKED)];
+    expect(finalReview(comments, H)).toEqual(latestReview(comments));
+  });
+
+  it('keeps nothing of an older head, or of a head asked to be reviewed again', () => {
+    const checked = [neonOf('PASS', OLD, 1), reviewOf('PASS', OLD, CHECKED)];
+    // (5) A new head: the REVIEW and the report of the old one are spent.
+    expect(finalReview(checked, H)).toBeNull();
+    expect(finalReview([...checked, neonOf('PASS', H, 0)], H)).toBeNull();
+    // (6) XIN XEM LẠI of the same head, after its final REVIEW: none until a new REVIEW of it.
+    const again = [neonOf('PASS', H, 1), reviewOf('CHANGES', H, CHECKED), againOf(H)];
+    expect(finalReview(again, H)).toBeNull();
+    const reviewed = [...again, reviewOf('PASS', H, CHECKED)];
+    expect(finalReview(reviewed, H)).toEqual(latestReview(reviewed));
+  });
+
+  it('fails closed: "checked" with no report of the head, a count it cannot read', () => {
+    expect(finalReview([reviewOf('PASS', H, CHECKED)], H)).toBeNull();
+    const unread = say('REVIEW-NEON: PASS\nPR #9, head `abc1234`.');
+    expect(finalReview([unread, reviewOf('PASS', H, PENDING)], H)).toBeNull();
+    // A report by someone without write access is no report.
+    expect(finalReview([reviewOf('PASS', H), neonOf('PASS', H, 0, 'NONE')], H)).toBeNull();
   });
 });
 
