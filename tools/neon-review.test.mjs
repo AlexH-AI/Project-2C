@@ -40,12 +40,20 @@ const has = (name) => Object.keys(process.env).some((k) => k.toUpperCase() === n
 const seen = { token: has('CLAUDE_CODE_MESSAGING_TOKEN'), askpass: has('GIT_ASKPASS'), path: has('PATH') };
 appendFileSync('out/agy-env.log', JSON.stringify(seen) + '\\n');
 if (args[0] === 'conversations') {
+  // quota-none: the quota ran out before agy made a conversation, so none is listed.
+  if (scenario === 'quota-none') process.exit(0);
   const prompt = JSON.parse(readFileSync(log, 'utf8').split('\\n')[0])[1];
   console.log('${ID}  1 KB  2026-12-02 15:31  idle    ' + prompt.slice(0, 59) + '…');
   process.exit(0);
 }
 appendFileSync(log, JSON.stringify(args) + '\\n');
-if (scenario.startsWith('quota') && !args.includes('--conversation')) {
+const first = readFileSync(log, 'utf8').trim().split('\\n').length === 1;
+if (scenario === 'quota-none' && first) {
+  console.error('error: Individual quota reached. Resets in 2m0s.');
+  console.error('AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}');
+  process.exit(1);
+}
+if (scenario.startsWith('quota') && scenario !== 'quota-none' && !args.includes('--conversation')) {
   if (scenario === 'quota') console.log(JSON.stringify({ conversation_id: '${ID}', status: 'ERROR' }));
   console.error('error: Individual quota reached. Resets in 2m0s.');
   console.error('AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}');
@@ -190,6 +198,7 @@ beforeEach(() => {
     },
     home: join(tmp, 'home'),
     localAppData: null,
+    appData: join(tmp, 'home', 'AppData', 'Roaming'),
     fetch: () => {},
     install: () => {},
     spawnWorker: () => {},
@@ -237,6 +246,9 @@ describe('start', SLOW, () => {
   it('refuses a root inside a worktree of the repo, a PR not open, a PR closing no Issue', () => {
     expect(start({ pr: 7, dryRun: false }, { ...deps, root: join(repo, 'neon') })).toBe(3);
     expect(out.at(-1)).toMatch(/inside the worktree/);
+    // agy is denied writing the profile (G6 (g)): a run in it could not write its report.
+    expect(start({ pr: 7, dryRun: false }, { ...deps, root: join(deps.home, 'neon') })).toBe(3);
+    expect(out.at(-1)).toMatch(/inside the home folder/);
     const merged = {
       ...deps,
       gh: (args) =>
@@ -373,6 +385,10 @@ describe('runWorker', SLOW, () => {
           `write_file(${slash(repo)})`,
           `write_file(${slash(tmp)}/home/.gemini)`,
           `read_file(${slash(tmp)}/home/.claude)`,
+          // G6 (g), 03/12/2026: the whole profile; the data of the Claude app and of gh.
+          `write_file(${slash(tmp)}/home)`,
+          `read_file(${slash(tmp)}/home/AppData/Roaming/Claude)`,
+          `read_file(${slash(tmp)}/home/AppData/Roaming/GitHub CLI)`,
         ]),
       );
     }
@@ -407,6 +423,16 @@ describe('runWorker', SLOW, () => {
     expect(state()).toMatchObject({ status: 'done', commentUrl: file });
     expect(readFileSync(file, 'utf8')).toMatch(/^REVIEW-NEON: CHANGES\n/);
     expect(comments).toEqual([]);
+  });
+
+  it('runs the prompt again after the quota when agy made no conversation to go on with (Owner 03/12/2026)', async () => {
+    await run('quota-none');
+    const [first, second] = calls();
+    expect(first).not.toContain('--conversation');
+    expect(second).not.toContain('--conversation');
+    expect(second[1]).toBe(first[1]);
+    expect(out).toContain('slept 180000');
+    expect(state()).toMatchObject({ status: 'done', attempts: 2, conversationId: ID });
   });
 
   it('fails without posting: report not finished, code changed, GitHub written meanwhile', async () => {

@@ -272,10 +272,13 @@ export function start({ pr: n, dryRun }, d) {
   const worktrees = git(['-C', d.repo, 'worktree', 'list', '--porcelain'])
     .match(/^worktree .+$/gm)
     .map((w) => real(w.slice(9)));
-  const inside = worktrees.map((w) => relative(w, real(dir)));
-  if (inside.some((rel) => rel === '' || !(rel.startsWith('..') || isAbsolute(rel)))) {
-    return refuse(`${dir} is inside the worktree of the repo`);
-  }
+  const within = (folder) => {
+    const rel = relative(folder, real(dir));
+    return rel === '' || !(rel.startsWith('..') || isAbsolute(rel));
+  };
+  if (worktrees.some(within)) return refuse(`${dir} is inside the worktree of the repo`);
+  // agy is denied writing the profile (G6 (g)): there Neon could not write its report.
+  if (within(real(d.home))) return refuse(`${dir} is inside the home folder`);
   const issue = JSON.parse(
     d.gh(['issue', 'view', String(closes[0].number), '--json', ISSUE_FIELDS]),
   );
@@ -305,6 +308,7 @@ export function start({ pr: n, dryRun }, d) {
     worktrees,
     home: real(d.home),
     localAppData: d.localAppData && real(d.localAppData),
+    appData: d.appData && real(d.appData),
   });
   // Everything the run is judged by stays in own\, denied to agy's file tools.
   writeJson(stateFile(d, name), {
@@ -500,11 +504,12 @@ export async function runWorker(name, d) {
           env: agyEnv(process.env),
           timeoutMs: LIST_MS,
         });
+      // No id: the quota ran out before agy made a conversation, so the prompt runs again after
+      // the wait (Owner 03/12/2026, M17 "chờ không trần").
       const id =
         state.conversationId ??
         outcome.conversationId ??
         conversationFromList(await list(), state.tag);
-      if (!id) throw new Error('không lấy được id cuộc chat để tiếp tục');
       save({ status: 'quota', resetsAt: outcome.resetsAt, conversationId: id, agyPid: null });
       await d.sleep(Date.parse(outcome.resetsAt) - d.now());
       save({ status: 'running', resetsAt: null });
@@ -534,6 +539,8 @@ function realDeps() {
     // Where the file rules of G6 (f) point: the logins in the profile, the program of agy.
     home: homedir(),
     localAppData: process.env.LOCALAPPDATA ?? null,
+    // The data of the Claude app and of gh (G6 (g)).
+    appData: process.env.APPDATA ?? null,
     // From the repo: gh takes the repo from its folder, and the caller may be anywhere.
     gh: (args) => exec('gh', args, { cwd: repo, timeout: 60000 }),
     // The base and the PR's head as GitHub has them, open or merged: the head may be from the

@@ -185,6 +185,7 @@ describe('fileRules', () => {
         worktrees: ['C:/workspace/Project-2C', 'C:/workspace/Project-2C-review'],
         home: 'C:\\Users\\Duong Hoang',
         localAppData: 'C:\\Users\\Duong Hoang\\AppData\\Local',
+        appData: 'C:\\Users\\Duong Hoang\\AppData\\Roaming',
       }),
     ).toEqual([
       'write_file(C:/workspace/neon-review/own)',
@@ -192,16 +193,22 @@ describe('fileRules', () => {
       'write_file(C:/workspace/Project-2C-review)',
       'write_file(C:/Users/Duong Hoang/.gemini)',
       'write_file(C:/Users/Duong Hoang/AppData/Local/agy)',
+      // G6 (g), 03/12/2026: the whole profile, where git, the shells and the sessions run code
+      // from (~\.gitconfig, profiles, %APPDATA%\npm, Startup).
+      'write_file(C:/Users/Duong Hoang)',
       'read_file(C:/Users/Duong Hoang/.claude)',
       'read_file(C:/Users/Duong Hoang/.claude.json)',
       'read_file(C:/Users/Duong Hoang/.ssh)',
       'read_file(C:/Users/Duong Hoang/.git-credentials)',
+      // G6 (g): the data of the Claude app and of gh, which agy's file tools read (probe N3a).
+      'read_file(C:/Users/Duong Hoang/AppData/Roaming/Claude)',
+      'read_file(C:/Users/Duong Hoang/AppData/Roaming/GitHub CLI)',
     ]);
   });
 
-  it('goes into --settings after the command rules, and leaves out LOCALAPPDATA when unknown', () => {
+  it('goes into --settings after the command rules, and leaves out LOCALAPPDATA, APPDATA when unknown', () => {
     const rules = fileRules({ own: 'C:/r/own', worktrees: [], home: 'C:/u' });
-    expect(rules).not.toContain('write_file(undefined/agy)');
+    expect(rules.filter((rule) => rule.includes('undefined') || rule.includes('null'))).toEqual([]);
     const args = agyArgs({ tag: 't', prompt: 'p', conversationId: null, files: rules });
     const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
     expect(deny.slice(0, 3)).toEqual([

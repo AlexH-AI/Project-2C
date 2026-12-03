@@ -52,13 +52,19 @@ const DENY_COMMANDS = [
  * own file tools write anywhere (docs/setup/neon-review.md §6, run I). Deny writing `own` (the
  * state, git folder and files of the worker), every worktree of the repo, the settings and the
  * program of agy; deny reading (and so writing) what holds the logins of Claude Code, SSH and git.
- * A rule matches only an absolute path with its drive letter and `/` (runs J1–J4); a rule on a
- * folder covers what is in it, so never on a folder holding the run's own (J5).
+ * G6 (g), Owner 03/12/2026: deny writing the whole profile, where git, the shells and the sessions
+ * run code from (runs N1, N3b: the terminal still writes %TEMP%), and reading the data of the
+ * Claude app and of gh, which agy's file tools read (N3a). A rule matches only an absolute path
+ * with its drive letter and `/` (runs J1–J4); a rule on a folder covers what is in it, so never on
+ * a folder holding the run's own (J5): `start` refuses a root in the profile.
  */
-export function fileRules({ own, worktrees, home, localAppData }) {
+export function fileRules({ own, worktrees, home, localAppData, appData }) {
   const path = (p) => p.replace(/\\/g, '/').replace(/\/$/, '');
-  const write = [own, ...worktrees, `${home}/.gemini`, localAppData && `${localAppData}/agy`];
-  const read = ['.claude', '.claude.json', '.ssh', '.git-credentials'].map((f) => `${home}/${f}`);
+  const write = [own, ...worktrees, `${home}/.gemini`, localAppData && `${localAppData}/agy`, home];
+  const read = [
+    ...['.claude', '.claude.json', '.ssh', '.git-credentials'].map((f) => `${home}/${f}`),
+    ...(appData ? ['Claude', 'GitHub CLI'].map((f) => `${appData}/${f}`) : []),
+  ];
   return [
     ...write.filter(Boolean).map((p) => `write_file(${path(p)})`),
     ...read.map((p) => `read_file(${path(p)})`),
