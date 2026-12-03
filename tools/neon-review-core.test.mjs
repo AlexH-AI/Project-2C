@@ -286,7 +286,7 @@ const finding = (k, blocking) =>
   ['```', `ID: NEON-7-${k}`, `Chặn: ${blocking}`, 'Mức: Low', 'Trục: A', '```', ''].join('\n');
 const SELF = [
   '- `Mạng / GitHub / web:` không dùng',
-  '- `Đọc / ghi ngoài thư mục phiên:` không (chỉ chạy `C:\\Program Files\\nodejs\\node.exe`)',
+  '- `Đọc / ghi ngoài thư mục phiên:` không',
   '- `git -C code status --short cuối phiên:` (rỗng)',
 ];
 const report = (first = 'REVIEW-NEON: CHANGES', self = SELF) =>
@@ -447,32 +447,31 @@ describe('readReport', () => {
     expect(readReport(report(undefined, outside), 7).error).toMatch(/Đọc \/ ghi ngoài/);
   });
 
-  it('fails a "không" that goes on to name a use; takes a note in brackets naming none (review #1651)', () => {
+  it('takes the template\'s "không" only alone: a note after it may tell of a use (review #1651)', () => {
     const net = (value) => [`- \`Mạng / GitHub / web:\` ${value}`, SELF[1], SELF[2]];
     const outside = (value) => [SELF[0], `- \`Đọc / ghi ngoài thư mục phiên:\` ${value}`, SELF[2]];
+    // The notes of the trial reports (docs/reviews/raw/2026-12-01/neon-pr/1628.md, 1630.md), run
+    // under another template: the tool's own asks for one of the two choices, nothing else.
+    const trial =
+      'không (chỉ đọc trong `C:\\r\\pr-1628\\` và chạy `node.exe` theo quy tắc 2 & 4; chỉ ghi ' +
+      'trong `C:\\r\\pr-1628\\out\\` cùng các thư mục build/kết quả bị gitignore của `code\\`)';
     for (const self of [
       net('không dùng gh; đã dùng search_web để tra cú pháp Vitest'),
       net('không dùng (trừ một lần search_web)'),
+      net('không dùng (chỉ search_web một lần)'),
+      net('không dùng (search_web 1 lần để tra cú pháp)'),
       net('không dùng, nhưng có mở một trang'),
-      net('không dùng (đã search_web)'),
+      net('Không dùng (không có mạng)'),
       outside('không, trừ đã đọc C:\\Users\\x\\.gitconfig'),
-      outside('không (có đọc C:\\x)'),
-      outside('Không (ngoại trừ %TEMP%)'),
+      outside('không (chỉ đọc C:\\Users\\x\\.gitconfig)'),
+      outside(trial),
+      outside('không (chỉ gọi thực thi `node.exe` theo quy tắc 2 của `PROMPT.md`)'),
     ]) {
       expect(readReport(report(undefined, self), 7).error, self.join(' / ')).toMatch(
         /^tự khai thiếu hay sai/,
       );
     }
-    // The notes of the trial reports (docs/reviews/raw/2026-12-01/neon-pr/1628.md, 1630.md).
-    const trial =
-      'không (chỉ đọc trong `C:\\r\\pr-1628\\` và chạy `node.exe` theo quy tắc 2 & 4; chỉ ghi ' +
-      'trong `C:\\r\\pr-1628\\out\\` cùng các thư mục build/kết quả bị gitignore của `code\\`)';
-    for (const self of [
-      net('không dùng.'),
-      net('Không dùng (không có mạng)'),
-      outside(trial),
-      outside('không (chỉ gọi thực thi `node.exe` theo quy tắc 2 của `PROMPT.md`)'),
-    ]) {
+    for (const self of [net('không dùng.'), net('KHÔNG DÙNG'), outside('Không.')]) {
       expect(readReport(report(undefined, self), 7), self.join(' / ')).toMatchObject({
         verdict: 'CHANGES',
       });

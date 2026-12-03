@@ -187,17 +187,12 @@ export function agyOutcome({ code, stdout, stderr, at }) {
 // After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
 // "| không"; a table's | may follow.
 const BLOCKING_YES = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
-// A word in a note that tells of something done, or an exception: "đã", "có" (but "không có"),
-// "trừ", "nhưng". Unicode word edges, as for BLOCKING_YES.
-const DID = /(?<![\p{L}\p{N}])(?:đã|trừ|nhưng|(?<!không\s+)có)(?![\p{L}\p{N}])/iu;
 /**
- * The template's "no" alone, in any letter case: with at most a note in brackets naming nothing
- * done, and a full stop. Never its other choice, or a use told after it (review #1651).
+ * The template's "no" alone, in any letter case, and a full stop: never its other choice, nor a
+ * note after it, which may tell of a use no list of words catches ("(chỉ search_web một lần)",
+ * review #1651). The template asks for one of the two choices, nothing else.
  */
-const only = (choice) => (v) => {
-  const note = new RegExp(`^${choice}\\s*(?:\\(([\\s\\S]*)\\))?\\s*[.;]?$`, 'iu').exec(v);
-  return Boolean(note) && !DID.test(note[1] ?? '');
-};
+const only = (choice) => (v) => new RegExp(`^${choice}\\.?$`, 'iu').test(v);
 // The three lines Neon declares at the end of its report, and the only values that pass.
 const SELF = [
   ['Mạng / GitHub / web', only('không dùng')],
