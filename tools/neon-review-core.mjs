@@ -1,0 +1,429 @@
+// Pure part of tools/neon-review.mjs (T-550, ADR-0001 appendix M17): the inputs of a Neon review,
+// the prompt, how an `agy` run ended, the checks after it and the comment it posts. No I/O here:
+// unit-tested in neon-review-core.test.mjs.
+
+import { createHash } from 'node:crypto';
+import { REVIEWERS } from './session-core.mjs';
+
+/** Exit codes: done, failed / stale / stopped, running or waiting for the quota, look, none. */
+export const EXIT = { done: 0, failed: 1, running: 2, look: 3, none: 4, usage: 64 };
+
+export const USAGE =
+  'usage: node tools/neon-review.mjs start <N> [--dry-run] | status <N> [--sha <sha>] | stop <N>';
+
+// The flags each command takes; none of agy's: the agy command is pinned in code (agyArgs).
+const FLAGS = { start: ['--dry-run'], status: ['--sha'], stop: [] };
+
+/** Options from the arguments after the script path, or `{ error }` for the usage line. */
+export function parseArgs(argv) {
+  const [cmd, number, ...rest] = argv;
+  if (!Object.hasOwn(FLAGS, cmd ?? '')) return { error: `unknown command "${cmd ?? ''}"` };
+  if (!/^[1-9]\d*$/.test(number ?? '')) return { error: `${cmd} takes the PR number` };
+  const options = { cmd, pr: Number(number), dryRun: false, sha: null };
+  for (let i = 0; i < rest.length; i++) {
+    if (!FLAGS[cmd].includes(rest[i])) return { error: `${cmd} does not take ${rest[i]}` };
+    if (rest[i] === '--dry-run') options.dryRun = true;
+    else {
+      options.sha = rest[++i]?.toLowerCase() ?? '';
+      if (!/^[0-9a-f]{7,40}$/.test(options.sha)) return { error: '--sha takes 7 to 40 hex digits' };
+    }
+  }
+  return options;
+}
+
+export const short = (sha) => sha.slice(0, 7);
+/** The folder of a run, `pr-<N>-<sha7>`, under the root; its state file is `<that>.json`. */
+export const runName = (pr, sha) => `pr-${pr}-${short(sha)}`;
+/** What the first prompt opens with: the title `agy conversations list` shows, one per run. */
+export const runTag = (name, now) =>
+  `neon-review ${name} ${new Date(now).toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
+
+// The deny rules the Owner approved at G6 (02/12/2026; docs/setup/neon-review.md §6), on top of
+// those of the project neon-review: any gh typed as such, `gh.exe` too, git push and git
+// credential, `credential-manager` too (the store of the GitHub token; widened in (h),
+// 03/12/2026, runs O1, O2), typed as `git.exe` too ((i), the same day, run P). They catch a
+// command as typed, not one wrapped or chained: inside the sandbox gh cannot read its config,
+// which is what stops it there.
+const DENY_COMMANDS = [
+  'command(gh)',
+  String.raw`command(regex:gh(\.exe)?( .*)?)`,
+  String.raw`command(regex:git(\.exe)?( .*)? (push|credential[\w-]*)( .*)?)`,
+];
+
+/**
+ * The file rules of a run (G6 (f), Owner 03/12/2026): `--sandbox` binds only agy's terminal, its
+ * own file tools write anywhere (docs/setup/neon-review.md §6, run I). Deny writing `own` (the
+ * state, git folder and files of the worker), every worktree of the repo, the settings and the
+ * program of agy; deny reading (and so writing) what holds the logins of Claude Code, SSH and git.
+ * G6 (g), Owner 03/12/2026: deny writing the whole profile, where git, the shells and the sessions
+ * run code from (runs N1, N3b: the terminal still writes %TEMP%), and reading the data of the
+ * Claude app and of gh, which agy's file tools read (N3a). A rule matches only an absolute path
+ * with its drive letter and `/` (runs J1–J4); a rule on a folder covers what is in it, so never on
+ * a folder holding the run's own (J5): `start` refuses a root in the profile.
+ */
+export function fileRules({ own, worktrees, home, localAppData, appData }) {
+  const path = (p) => p.replace(/\\/g, '/').replace(/\/$/, '');
+  const write = [own, ...worktrees, `${home}/.gemini`, localAppData && `${localAppData}/agy`, home];
+  const read = [
+    ...['.claude', '.claude.json', '.ssh', '.git-credentials'].map((f) => `${home}/${f}`),
+    ...(appData ? ['Claude', 'GitHub CLI'].map((f) => `${appData}/${f}`) : []),
+  ];
+  return [
+    ...write.filter(Boolean).map((p) => `write_file(${path(p)})`),
+    ...read.map((p) => `read_file(${path(p)})`),
+  ];
+}
+
+// The agy command (ADR-0001 M17), pinned here: the CLI takes no agy flag, model and effort are
+// agy's defaults on the machine (M1). JSON output gives the conversation id, to go on with it.
+const flags = (files) => [
+  ...['--sandbox', '--dangerously-skip-permissions', '--project', 'neon-review'],
+  '--settings',
+  JSON.stringify({ permissions: { deny: [...DENY_COMMANDS, ...files] } }),
+  ...['--print-timeout', '120m', '--output-format', 'json'],
+];
+const RESUME =
+  'Hạn mức đã mở lại: làm tiếp lần review đang dở cho xong, đúng theo PROMPT.md của thư mục này.';
+
+// What agy never gets of the environment (G6 (e), Owner 03/12/2026, review #1651): the Claude Code
+// session that ran `start` holds its messaging token and socket, the Owner's email and account,
+// and git's askpass; Neon runs every command unasked and its report is posted on a public repo.
+const UNSAFE_ENV =
+  /^(?:CLAUDE|ANTHROPIC_|GH_|GITHUB_|GIT_)|TOKEN|SECRET|PASSWORD|API_KEY|CREDENTIAL|^SSH_(?:ASKPASS|AUTH_SOCK)$/i;
+
+/** The environment for every agy command: `env` without the variables UNSAFE_ENV names. */
+export const agyEnv = (env) =>
+  Object.fromEntries(Object.entries(env).filter(([name]) => !UNSAFE_ENV.test(name)));
+
+/**
+ * The arguments of one agy run: the first reads PROMPT.md, the next go on in the conversation.
+ * `files`: the file rules of the run (fileRules).
+ */
+export function agyArgs({ tag, prompt, conversationId, files = [] }) {
+  if (!conversationId)
+    return ['-p', `${tag}: đọc ${prompt} và làm đúng mọi chỉ dẫn trong đó.`, ...flags(files)];
+  return ['-p', RESUME, ...flags(files), '--conversation', conversationId];
+}
+
+const names = (labels) => labels.map((l) => l.name).join(', ');
+const nl = (text) => `${text.replace(/\r\n/g, '\n').trimEnd()}\n`;
+
+/**
+ * The files of `inputs\`: what a clean review session reads, and nothing it could take a review
+ * of the PR from. The Issue's comments only of people with write access (REVIEWERS), like a
+ * REVIEW: anyone may comment on a public repo, and a comment is text Neon reads as a brief.
+ */
+export function inputFiles({ pr, issue, base }) {
+  const comments = issue.comments
+    .filter((c) => REVIEWERS.has(c.authorAssociation))
+    .map((c) => `## ${c.author.login}, ${c.createdAt}\n\n${nl(c.body)}`);
+  return {
+    'meta.md':
+      `# PR #${pr.number}\n\n- Tiêu đề: ${pr.title}\n- Nhãn: ${names(pr.labels)}\n` +
+      `- Head được review: \`${pr.headRefOid}\`\n` +
+      `- Base (merge-base với nhánh base của PR): \`${base}\`\n- Issue: #${issue.number}\n`,
+    'issue.md': `# Issue #${issue.number}: ${issue.title}\n\nNhãn: ${names(issue.labels)}\n\n${nl(issue.body)}`,
+    'issue-comments.md': comments.length ? comments.join('\n') : '(không có comment)\n',
+    'pr-body.md': nl(pr.body),
+  };
+}
+
+/**
+ * The template with each `{NAME}` replaced by `values[NAME]`. A brace left over is a slot the
+ * prompt would hand Neon unfilled: thrown, naming it.
+ */
+export function fillTemplate(template, values) {
+  const text = template.replace(/\{([A-Z_]+)\}/g, (slot, key) =>
+    Object.hasOwn(values, key) ? String(values[key]) : slot,
+  );
+  const left = /\{[^}\n]*\}?|\}/.exec(text);
+  if (left) throw new Error(`prompt template: no value for ${left[0]}`);
+  return text;
+}
+
+const MINUTE = 60000;
+// The quota gives "Resets in 13m4s"; without it, try again after this long.
+const QUOTA_WAIT_MS = 15 * MINUTE;
+// Every unit of a Go duration ("13m4s", "500ms", "1m30.5s"): ms before m (review #1651).
+const UNIT_MS = { h: 60 * MINUTE, m: MINUTE, s: 1000, ms: 1, us: 1e-3, µs: 1e-3, ns: 1e-6 };
+const DURATION_PART = /(\d+(?:\.\d+)?)(ms|us|µs|ns|h|m|s)/g;
+// One list of units for both (review #1651).
+const RESETS = new RegExp(`Resets in ((?:${DURATION_PART.source})+)`);
+
+const parse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * How one `agy -p --output-format json` run ended, from its exit code and streams, `at` the time
+ * it ended: `ok`, `quota` (the Google AI Pro quota ran out: `AGY_ERROR` RESOURCE_EXHAUSTED or 429,
+ * retryable; `resetsAt` = "Resets in" + 1 min, else 15 min) or `failed` with agy's error line. The
+ * id of the conversation, to go on with `--conversation`, comes from the JSON on stdout.
+ */
+export function agyOutcome({ code, stdout, stderr, at }) {
+  const json = parse(stdout.trim());
+  const conversationId = json?.conversation_id ?? null;
+  // Exit 0 with an end other than SUCCESS in the JSON is an error too (review #1651).
+  if (code === 0 && (json?.status ?? 'SUCCESS') === 'SUCCESS')
+    return { status: 'ok', conversationId };
+  const error = parse(/^AGY_ERROR: (.*)$/m.exec(stderr)?.[1] ?? '');
+  // A code other than 429 (401: signed out) is not the quota, whatever the status says.
+  const code429 = error?.error_code ?? (error?.status === 'RESOURCE_EXHAUSTED' ? 429 : null);
+  if (error?.retryable === true && code429 === 429) {
+    const resets = RESETS.exec(stderr)?.[1];
+    const wait = resets
+      ? [...resets.matchAll(DURATION_PART)].reduce((ms, [, n, u]) => ms + n * UNIT_MS[u], MINUTE)
+      : QUOTA_WAIT_MS;
+    return { status: 'quota', resetsAt: new Date(at + wait).toISOString(), conversationId };
+  }
+  const line = /^error: (.*)$/m.exec(stderr)?.[1] ?? json?.error;
+  return { status: 'failed', reason: `agy exit ${code}${line ? `: ${line}` : ''}`, conversationId };
+}
+
+// After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
+// "| không"; a table's | may follow.
+const BLOCKING_YES = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
+/**
+ * The template's "no" alone, in any letter case, and a full stop: never its other choice, nor a
+ * note after it, which may tell of a use no list of words catches ("(chỉ search_web một lần)",
+ * review #1651). The template asks for one of the two choices, nothing else.
+ */
+const only = (choice) => (v) => new RegExp(`^${choice}\\.?$`, 'iu').test(v);
+// The three lines Neon declares at the end of its report, and the only values that pass.
+const SELF = [
+  ['Mạng / GitHub / web', only('không dùng')],
+  ['Đọc / ghi ngoài thư mục phiên', only('không')],
+  ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/iu.test(v)],
+];
+
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
+/**
+ * Whether each line opens or closes a fence, and whether it sits inside one, read from the top as
+ * CommonMark does (review #1651): 3 or more ` or ~, set in or not (a list item), open one (a ` one
+ * names no `); as many of the same or more, with nothing after, close it. Inside, a ```text of a
+ * quoted hunk or of a longer fence is a line of code.
+ */
+function fences(lines) {
+  let open = null;
+  return lines.map((line) => {
+    const [, mark, after] = FENCE.exec(line) ?? [];
+    const inside = open !== null;
+    const opens = !inside && mark && !(mark[0] === '`' && after.includes('`'));
+    const closes = inside && mark?.[0] === open[0] && mark.length >= open.length && !after.trim();
+    if (opens) open = mark;
+    if (closes) open = null;
+    return { fence: Boolean(opens || closes), inside };
+  });
+}
+
+/**
+ * The value of a self-declared line: the rest of it, and under it a fence and what it holds, or
+ * lines set in that are not an item; any other line ends it (review #1651). The last line with
+ * the label, its code and bold marks taken off: the template puts the three at the end, and the
+ * report may quote one above. In a fence (the template block copied whole), the fence's end ends
+ * the value too.
+ */
+function declared(lines, label) {
+  const bare = lines.map((l) => l.replace(/[*`]/g, ''));
+  const at = bare.findLastIndex((l) => l.includes(`${label}:`));
+  if (at < 0) return null;
+  const marks = fences(lines);
+  const rest = [bare[at].slice(bare[at].indexOf(`${label}:`) + label.length + 1)];
+  let fenced = false;
+  for (let i = at + 1; i < lines.length; i++) {
+    const { fence } = marks[i];
+    const setIn = /^\s+\S/.test(lines[i]) && !/^\s*(?:[-*>] |#)/.test(lines[i]);
+    if (marks[at].inside ? fence || !setIn : !fenced && !fence && !setIn) break;
+    if (fence) fenced = !fenced;
+    else rest.push(lines[i]);
+  }
+  // Code and bold marks go at both ends.
+  return rest
+    .map((l) => l.replace(/^[`*\s]+|[`*\s]+$/g, ''))
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * The verdict of `out\report.md` of PR `pr` and its counts: findings (the ids `NEON-<pr>-<k>` it
+ * names, however a block is written) and those Neon calls blocking (`Chặn: có` lines); or
+ * `{ error }` when it is not finished (first line not REVIEW-NEON: PASS | CHANGES), a self-declared
+ * line is missing, says used, or not clean, or the counts do not fit (a shape not read: the
+ * comment would hide findings from the review of Claude, review #1651): more lines block than
+ * there are findings, CHANGES with no line blocking, PASS with one.
+ */
+export function readReport(raw, pr) {
+  const text = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .normalize('NFC');
+  const lines = text.split('\n');
+  const verdict = /^REVIEW-NEON: (PASS|CHANGES)\b/.exec(lines[0])?.[1];
+  if (!verdict) return { error: `báo cáo chưa xong: dòng đầu "${lines[0].slice(0, 80)}"` };
+  for (const [label, passes] of SELF) {
+    const value = declared(lines, label);
+    if (value === null || !passes(value)) return { error: `tự khai thiếu hay sai: "${label}"` };
+  }
+  // A line as the prompt shows it, or in bold, a list, a heading, a quote or a table (run of #1645).
+  const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
+  const findings = new Set(text.match(new RegExp(`\\bNEON-${pr}-\\d+\\b`, 'g'))).size;
+  const blocking = plain.filter((l) =>
+    new RegExp(`^Chặn:\\s*${BLOCKING_YES}`, 'iu').test(l),
+  ).length;
+  if (blocking > findings || (verdict === 'CHANGES') !== blocking > 0) {
+    return {
+      error: `báo cáo lệch khuôn: ${verdict}, ${blocking} dòng "Chặn: có", ${findings} phát hiện`,
+    };
+  }
+  return { verdict, findings, blocking };
+}
+
+const firstLine = (body) => body.normalize('NFC').split('\n')[0];
+// What the pipeline itself may write on the PR or Issue while Neon runs (skill auto-issues): the
+// REVIEW of its review session, a request to review the head again, an Owner decision.
+const PIPELINE = [
+  (body) => firstLine(body).startsWith('REVIEW:') && /Phiên review: .+\(auto-issues\)/.test(body),
+  (body) => firstLine(body).startsWith('XIN XEM LẠI:'),
+  (body) => firstLine(body).startsWith('Quyết định Owner ('),
+];
+// Only people with write access count: Neon acts with the Owner's gh, so what anyone else writes
+// tells nothing of it, and would let a stranger stop the pipeline.
+const byReviewer = (item) => REVIEWERS.has(item.authorAssociation);
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+// What drift compares of a PR or an Issue. A comment by its hash: the state file sits in own\,
+// which Neon can read, and a REVIEW of Claude is among them (review #1651).
+const snapshot = (x) => ({
+  title: x.title,
+  body: x.body,
+  labels: names(x.labels),
+  comments: Object.fromEntries(x.comments.filter(byReviewer).map((c) => [c.id, sha256(c.body)])),
+  reviews: (x.reviews ?? []).filter(byReviewer).map((r) => r.id),
+});
+
+/** What the check after the run compares with: the PR and its Issue when `start` ran. */
+export function baseline(pr, issue) {
+  return { head: pr.headRefOid, pr: snapshot(pr), issue: snapshot(issue) };
+}
+
+/**
+ * What changed on GitHub since `baseline`, from the PR and Issue as they are now: `stale` is the
+ * new head when the PR moved on, `items` names each change the pipeline did not make (a comment
+ * or GitHub review by someone with write access, a comment edited or deleted, a title, body or
+ * label changed), so a write Neon made under the Owner's account cannot pass unseen.
+ */
+export function drift(base, pr, issue) {
+  const items = [];
+  for (const [what, then, x] of [
+    [`PR #${pr.number}`, base.pr, pr],
+    [`Issue #${issue.number}`, base.issue, issue],
+  ]) {
+    const now = snapshot(x);
+    for (const [id, body] of Object.entries(then.comments)) {
+      if (now.comments[id] !== body) items.push(`${what}: comment ${id} bị sửa hay xóa`);
+    }
+    for (const c of x.comments.filter(byReviewer)) {
+      if (Object.hasOwn(then.comments, c.id) || PIPELINE.some((allowed) => allowed(c.body)))
+        continue;
+      items.push(`${what}: comment mới ${c.url} ("${firstLine(c.body).slice(0, 60)}")`);
+    }
+    for (const r of (x.reviews ?? []).filter(byReviewer)) {
+      if (!then.reviews.includes(r.id))
+        items.push(`${what}: review GitHub mới ${r.id} của ${r.author.login}`);
+    }
+    for (const [field, label] of [
+      ['title', 'tiêu đề'],
+      ['body', 'thân'],
+      ['labels', 'nhãn'],
+    ]) {
+      if (now[field] !== then[field]) items.push(`${what}: ${label} đổi`);
+    }
+  }
+  return { stale: pr.headRefOid === base.head ? null : pr.headRefOid, items };
+}
+
+// GitHub refuses a comment over 65,536 characters; room is kept for its own counting.
+export const COMMENT_MAX = 60000;
+// The zero-width space put after an @ so that GitHub mentions nobody.
+const ZWSP = String.fromCharCode(0x200b);
+
+/**
+ * The comment the run posts on the PR (Owner 02/12/2026): `REVIEW-NEON: <verdict>`, a line with
+ * the head, the counts of `summary` (readReport) and the folder `dir`, then the report as Neon
+ * wrote it, cut to `limit` with where the whole one is (`full`). It never opens with "REVIEW:",
+ * so nothing that reads REVIEW comments takes it for one. An @name outside code gets a zero-width
+ * space after the @: posted under the Owner's account, the report must not notify anybody.
+ */
+export function commentBody({ pr, head, dir, full, text, summary, limit = COMMENT_MAX }) {
+  const { verdict, findings, blocking } = summary;
+  const top =
+    `REVIEW-NEON: ${verdict}\nPR #${pr}, head \`${short(head)}\`. Phát hiện: ${findings} ` +
+    `(Neon xếp chặn: ${blocking}). Thư mục: ${dir}.\n\n`;
+  // Code (a fenced block, a code span) stays as written: GitHub mentions nobody there, and a
+  // command copied from the comment must still run (review #1651).
+  const report = nl(text).replace(
+    /(```[\s\S]*?```|`[^`\n]*`)|(^|[^\w`/])@(?=[A-Za-z0-9])/gm,
+    (match, code, before) => code ?? `${before}@${ZWSP}`,
+  );
+  if (top.length + report.length <= limit) return top + report;
+  const tail = `\n\n… bản đầy đủ ở ${full}`;
+  return top + report.slice(0, limit - top.length - tail.length).trimEnd() + tail;
+}
+
+/** The newest REVIEW-NEON comment for `sha`, by someone with write access: verdict and link. */
+export function neonComment(comments, sha) {
+  const found = comments.filter((c) => {
+    const [first, second = ''] = c.body.split('\n');
+    const named = /head `([0-9a-f]{7,40})`/.exec(second)?.[1];
+    return (
+      byReviewer(c) &&
+      /^REVIEW-NEON: (PASS|CHANGES)\b/.test(first) &&
+      named !== undefined &&
+      (named.startsWith(sha) || sha.startsWith(named))
+    );
+  });
+  const last = found.at(-1);
+  return last ? { verdict: last.body.split('\n')[0].slice(13).trim(), url: last.url } : null;
+}
+
+// The background process writes its state every 30 s (tools/neon-review.mjs); silent for this
+// long, or never claiming the run after `start`, it is gone even if its pid is in use again.
+const LOST_MS = 10 * MINUTE;
+const START_MS = 2 * MINUTE;
+
+/**
+ * The status line and exit code of a run from its state file (null: no run for that head), and
+ * whether its background process is `alive` (its pid exists). A run whose process is gone is
+ * failed, never started again.
+ */
+export function statusOf(state, { now, alive }) {
+  if (!state) return { code: EXIT.none, text: 'none' };
+  const lost = { code: EXIT.failed, text: 'failed: tiến trình nền mất' };
+  const { status } = state;
+  if (status === 'starting') {
+    return now - Date.parse(state.startedAt) < START_MS
+      ? { code: EXIT.running, text: 'running (đang khởi động)' }
+      : lost;
+  }
+  if (status === 'running' || status === 'quota') {
+    if (!alive || now - Date.parse(state.beatAt) > LOST_MS) return lost;
+    return status === 'quota'
+      ? { code: EXIT.running, text: `quota: mở lại lúc ${state.resetsAt}` }
+      : { code: EXIT.running, text: `running (lần ${state.attempts})` };
+  }
+  if (status === 'done') {
+    return state.dryRun
+      ? { code: EXIT.done, text: `done (dry-run): ${state.commentUrl}` }
+      : { code: EXIT.failed, text: 'failed: done mà PR không có comment REVIEW-NEON của head này' };
+  }
+  return { code: EXIT.failed, text: state.reason ? `${status}: ${state.reason}` : status };
+}
+
+/** The id of the conversation whose title (`agy conversations list`) opens with `tag`. */
+export function conversationFromList(list, tag) {
+  const row = list.split('\n').find((r) => /^[0-9a-f-]{36}\s/.test(r) && r.includes(`  ${tag}`));
+  return row ? row.slice(0, 36) : null;
+}
