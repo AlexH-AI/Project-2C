@@ -30,7 +30,7 @@ export function parseArgs(argv) {
   return options;
 }
 
-const short = (sha) => sha.slice(0, 7);
+export const short = (sha) => sha.slice(0, 7);
 /** The folder of a run, `pr-<N>-<sha7>`, under the root; its state file is `<that>.json`. */
 export const runName = (pr, sha) => `pr-${pr}-${short(sha)}`;
 /** What the first prompt opens with: the title `agy conversations list` shows, one per run. */
@@ -38,13 +38,14 @@ export const runTag = (name, now) =>
   `neon-review ${name} ${new Date(now).toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
 
 // The deny rules the Owner approved at G6 (02/12/2026; docs/setup/neon-review.md §6), on top of
-// those of the project neon-review: any gh typed as such, git push and git credential (the store
-// of the GitHub token). They catch a command as typed, not one wrapped or chained: inside the
+// those of the project neon-review: any gh typed as such, `gh.exe` too, git push and git
+// credential, `credential-manager` too (the store of the GitHub token; widened in (h),
+// 03/12/2026, runs O1, O2). They catch a command as typed, not one wrapped or chained: inside the
 // sandbox gh cannot read its config, which is what stops it there.
 const DENY_COMMANDS = [
   'command(gh)',
-  'command(regex:gh( .*)?)',
-  'command(regex:git( .*)? (push|credential)( .*)?)',
+  String.raw`command(regex:gh(\.exe)?( .*)?)`,
+  String.raw`command(regex:git( .*)? (push|credential[\w-]*)( .*)?)`,
 ];
 
 /**
@@ -144,6 +145,8 @@ const QUOTA_WAIT_MS = 15 * MINUTE;
 // Every unit of a Go duration ("13m4s", "500ms", "1m30.5s"): ms before m (review #1651).
 const UNIT_MS = { h: 60 * MINUTE, m: MINUTE, s: 1000, ms: 1, us: 1e-3, µs: 1e-3, ns: 1e-6 };
 const DURATION_PART = /(\d+(?:\.\d+)?)(ms|us|µs|ns|h|m|s)/g;
+// One list of units for both (review #1651).
+const RESETS = new RegExp(`Resets in ((?:${DURATION_PART.source})+)`);
 
 const parse = (text) => {
   try {
@@ -169,7 +172,7 @@ export function agyOutcome({ code, stdout, stderr, at }) {
   // A code other than 429 (401: signed out) is not the quota, whatever the status says.
   const code429 = error?.error_code ?? (error?.status === 'RESOURCE_EXHAUSTED' ? 429 : null);
   if (error?.retryable === true && code429 === 429) {
-    const resets = /Resets in ((?:\d+(?:\.\d+)?(?:ms|us|µs|ns|h|m|s))+)/.exec(stderr)?.[1];
+    const resets = RESETS.exec(stderr)?.[1];
     const wait = resets
       ? [...resets.matchAll(DURATION_PART)].reduce((ms, [, n, u]) => ms + n * UNIT_MS[u], MINUTE)
       : QUOTA_WAIT_MS;
@@ -182,31 +185,36 @@ export function agyOutcome({ code, stdout, stderr, at }) {
 // After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
 // "| không"; a table's | may follow.
 const CO = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
-// The three lines Neon declares at the end of its report, and the only values that pass: never
-// the template copied with its other choice still there (review #1651).
+// The three lines Neon declares at the end of its report, and the only values that pass, in any
+// letter case: never the template copied with its other choice still there (review #1651).
 const SELF = [
-  ['Mạng / GitHub / web', (v) => /^không dùng\b/.test(v) && !/\|\s*đã dùng/.test(v)],
-  ['Đọc / ghi ngoài thư mục phiên', (v) => /^không\b/.test(v) && !/\|\s*có/.test(v)],
-  ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/.test(v)],
+  ['Mạng / GitHub / web', (v) => /^không dùng\b/iu.test(v) && !/\|\s*đã dùng/iu.test(v)],
+  ['Đọc / ghi ngoài thư mục phiên', (v) => /^không\b/iu.test(v) && !/\|\s*có/iu.test(v)],
+  ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/iu.test(v)],
 ];
 
 /**
- * The value of a self-declared line: the rest of it, and lines under it up to a blank or item. The
- * last line with the label: the template puts the three at the end, and the report may quote one
- * above (review #1651).
+ * The value of a self-declared line: the rest of it, and under it a fence and what it holds, or
+ * lines set in that are not an item; any other line ends it (review #1651). The last line with
+ * the label: the template puts the three at the end, and the report may quote one above.
  */
 function declared(lines, label) {
   const at = lines.findLastIndex((l) => l.includes(`${label}:`));
   if (at < 0) return null;
   const rest = [lines[at].slice(lines[at].indexOf(`${label}:`) + label.length + 1)];
+  let fenced = false;
   for (const line of lines.slice(at + 1)) {
-    if (!line.trim() || /^\s*(?:[-*] |#)/.test(line)) break;
+    const fence = /^\s*```/.test(line);
+    const setIn = /^\s+\S/.test(line) && !/^\s*(?:[-*>] |#)/.test(line);
+    if (!fenced && !fence && !setIn) break;
+    if (fence) fenced = !fenced;
     rest.push(line);
   }
-  // A fence line goes before the marks are taken off, with any language it names (review #1651).
+  // A fence line goes before the marks are taken off, with any language it names; code and bold
+  // marks go at both ends.
   return rest
     .filter((l) => !/^\s*```/.test(l))
-    .map((l) => l.replace(/^[`*\s]+|\s+$/g, ''))
+    .map((l) => l.replace(/^[`*\s]+|[`*\s]+$/g, ''))
     .filter(Boolean)
     .join('\n');
 }
@@ -215,8 +223,9 @@ function declared(lines, label) {
  * The verdict of `out\report.md` of PR `pr` and its counts: findings (the ids `NEON-<pr>-<k>` it
  * names, however a block is written) and those Neon calls blocking (`Chặn: có` lines); or
  * `{ error }` when it is not finished (first line not REVIEW-NEON: PASS | CHANGES), a self-declared
- * line is missing, says used, or not clean, or more lines block than there are findings (a shape
- * not read: the comment would hide findings from the review of Claude, review #1651).
+ * line is missing, says used, or not clean, or the counts do not fit (a shape not read: the
+ * comment would hide findings from the review of Claude, review #1651): more lines block than
+ * there are findings, CHANGES with no line blocking, PASS with one.
  */
 export function readReport(raw, pr) {
   const text = raw
@@ -234,8 +243,10 @@ export function readReport(raw, pr) {
   const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
   const findings = new Set(text.match(new RegExp(`\\bNEON-${pr}-\\d+\\b`, 'g'))).size;
   const blocking = plain.filter((l) => new RegExp(`^Chặn:\\s*${CO}`, 'iu').test(l)).length;
-  if (blocking > findings) {
-    return { error: `báo cáo lệch khuôn: ${blocking} dòng "Chặn: có", ${findings} phát hiện` };
+  if (blocking > findings || (verdict === 'CHANGES') !== blocking > 0) {
+    return {
+      error: `báo cáo lệch khuôn: ${verdict}, ${blocking} dòng "Chặn: có", ${findings} phát hiện`,
+    };
   }
   return { verdict, findings, blocking };
 }

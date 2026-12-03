@@ -29,6 +29,7 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -53,8 +54,14 @@ import {
   readReport,
   runName,
   runTag,
+  short,
   statusOf,
 } from './neon-review-core.mjs';
+
+// Windows runs a program named bare from the working folder before PATH unless this is set in the
+// caller: agy runs from the run folder, which Neon writes, so an agy.exe it left there would run
+// outside the sandbox (review #1651). Set before any spawn of this process and its children.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
 const PR_FIELDS =
   'number,state,title,body,labels,headRefOid,baseRefName,mergeCommit,closingIssuesReferences,comments,reviews';
@@ -64,7 +71,6 @@ const TEMPLATE = new URL('./neon-review-prompt.txt', import.meta.url);
 const BEAT_MS = 30000;
 
 const iso = (ms) => new Date(ms).toISOString();
-const short = (sha) => sha.slice(0, 7);
 const line = (n, sha, text) => `NEON #${n}${sha ? ` @${short(sha)}` : ''}: ${text}`;
 const readJson = (path) => {
   try {
@@ -199,8 +205,11 @@ const codeGit =
         },
       },
     ).trim();
-// How far the start of a process may be from when the worker wrote it down after spawning it.
+// How far the start of a process may be from when the worker wrote it down.
 const SPAWN_SLACK_MS = 60000;
+/** The process of `pid` began when the worker wrote it down (`at`), not later: still the same. */
+const sameStart = (d, pid, at) =>
+  Math.abs((d.startedAt(pid) ?? -Infinity) - Date.parse(at)) <= SPAWN_SLACK_MS;
 /**
  * The agy of a run still alive: agy.exe holds its pid and began when the worker started it, not
  * later (a restart, then the IDE's agy taking that pid, review #1651).
@@ -209,8 +218,7 @@ const agyAlive = (d, state) =>
   UNFINISHED.has(state.status) &&
   Boolean(state.agyPid) &&
   d.alive(state.agyPid, 'agy') &&
-  Math.abs((d.startedAt(state.agyPid) ?? -Infinity) - Date.parse(state.agyStartedAt)) <=
-    SPAWN_SLACK_MS;
+  sameStart(d, state.agyPid, state.agyStartedAt);
 /** The state of every run on this machine. */
 function runs(d) {
   if (!existsSync(ownRoot(d))) return [];
@@ -352,10 +360,11 @@ export function stop({ pr: n }, d) {
   const mine = runs(d).filter((s) => s.pr === n && UNFINISHED.has(s.status));
   if (!mine.length) d.print(line(n, null, 'no run to stop'));
   for (const s of mine) {
-    // agy while agy.exe holds its pid, the worker only while it beats: the pid of a worker that
-    // died long ago may belong to another node by now.
+    // agy while agy.exe holds its pid, the worker only while it beats and began when it claimed
+    // the run: the pid of a worker that died may belong to another node by now (review #1651).
     if (agyAlive(d, s)) d.kill(s.agyPid);
-    if (statusFor(d, s).code === EXIT.running && s.pid) d.kill(s.pid);
+    const worker = statusFor(d, s).code === EXIT.running && s.pid;
+    if (worker && sameStart(d, s.pid, s.pidStartedAt)) d.kill(s.pid);
     const file = stateFile(d, runName(n, s.head));
     writeJson(file, { ...readJson(file), status: 'stopped', reason: null });
     d.print(line(n, s.head, 'stopped'));
@@ -444,10 +453,14 @@ function afterRun(state, d, live) {
     const why = check();
     if (why) return { status: 'failed', reason: why };
   }
+  // The report as posted, where the comment points for the whole of it: own\, which no later run
+  // of Neon writes (review #1651).
+  const kept = join(state.worker, 'report.md');
+  writeFileSync(kept, text);
   const file = join(state.worker, 'comment.md');
   writeFileSync(
     file,
-    commentBody({ pr: state.pr, head: state.head, dir: state.dir, full, text, summary }),
+    commentBody({ pr: state.pr, head: state.head, dir: state.dir, full: kept, text, summary }),
   );
   if (state.dryRun) return { status: 'done', commentUrl: file };
   live();
@@ -476,7 +489,7 @@ export async function runWorker(name, d) {
     state = { ...state, ...patch, beatAt: iso(d.now()) };
     writeJson(file, state);
   };
-  save({ status: 'running', pid: process.pid });
+  save({ status: 'running', pid: process.pid, pidStartedAt: iso(d.now()) });
   const beat = setInterval(() => {
     try {
       save({});
@@ -523,6 +536,17 @@ export async function runWorker(name, d) {
     }
   } finally {
     clearInterval(beat);
+    // The copied dependencies (~340 MB a run) go when the run ends, however it ends; the report,
+    // probes and logs stay. rmSync takes a junction in them away, never what it points at.
+    try {
+      rmSync(join(state.dir, 'code', 'node_modules'), {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+      });
+    } catch {
+      // a file still held: left for a cleanup by hand
+    }
   }
   return EXIT.done;
 }

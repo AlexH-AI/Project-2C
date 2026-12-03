@@ -183,26 +183,26 @@ describe('fileRules', () => {
       fileRules({
         own: 'C:\\workspace\\neon-review\\own',
         worktrees: ['C:/workspace/Project-2C', 'C:/workspace/Project-2C-review'],
-        home: 'C:\\Users\\Duong Hoang',
-        localAppData: 'C:\\Users\\Duong Hoang\\AppData\\Local',
-        appData: 'C:\\Users\\Duong Hoang\\AppData\\Roaming',
+        home: 'C:\\Users\\Owner Name',
+        localAppData: 'C:\\Users\\Owner Name\\AppData\\Local',
+        appData: 'C:\\Users\\Owner Name\\AppData\\Roaming',
       }),
     ).toEqual([
       'write_file(C:/workspace/neon-review/own)',
       'write_file(C:/workspace/Project-2C)',
       'write_file(C:/workspace/Project-2C-review)',
-      'write_file(C:/Users/Duong Hoang/.gemini)',
-      'write_file(C:/Users/Duong Hoang/AppData/Local/agy)',
+      'write_file(C:/Users/Owner Name/.gemini)',
+      'write_file(C:/Users/Owner Name/AppData/Local/agy)',
       // G6 (g), 03/12/2026: the whole profile, where git, the shells and the sessions run code
       // from (~\.gitconfig, profiles, %APPDATA%\npm, Startup).
-      'write_file(C:/Users/Duong Hoang)',
-      'read_file(C:/Users/Duong Hoang/.claude)',
-      'read_file(C:/Users/Duong Hoang/.claude.json)',
-      'read_file(C:/Users/Duong Hoang/.ssh)',
-      'read_file(C:/Users/Duong Hoang/.git-credentials)',
+      'write_file(C:/Users/Owner Name)',
+      'read_file(C:/Users/Owner Name/.claude)',
+      'read_file(C:/Users/Owner Name/.claude.json)',
+      'read_file(C:/Users/Owner Name/.ssh)',
+      'read_file(C:/Users/Owner Name/.git-credentials)',
       // G6 (g): the data of the Claude app and of gh, which agy's file tools read (probe N3a).
-      'read_file(C:/Users/Duong Hoang/AppData/Roaming/Claude)',
-      'read_file(C:/Users/Duong Hoang/AppData/Roaming/GitHub CLI)',
+      'read_file(C:/Users/Owner Name/AppData/Roaming/Claude)',
+      'read_file(C:/Users/Owner Name/AppData/Roaming/GitHub CLI)',
     ]);
   });
 
@@ -213,8 +213,9 @@ describe('fileRules', () => {
     const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
     expect(deny.slice(0, 3)).toEqual([
       'command(gh)',
-      'command(regex:gh( .*)?)',
-      'command(regex:git( .*)? (push|credential)( .*)?)',
+      // G6 (h), 03/12/2026: gh.exe and git credential-manager too (runs O1, O2).
+      String.raw`command(regex:gh(\.exe)?( .*)?)`,
+      String.raw`command(regex:git( .*)? (push|credential[\w-]*)( .*)?)`,
     ]);
     expect(deny.slice(3)).toEqual(rules);
   });
@@ -295,8 +296,8 @@ const report = (first = 'REVIEW-NEON: CHANGES', self = SELF) =>
 describe('readReport', () => {
   it('reads the verdict, the findings and those Neon calls blocking', () => {
     expect(readReport(report(), 7)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
-    expect(readReport(`\uFEFF${report('REVIEW-NEON: PASS').replace(/\n/g, '\r\n')}`, 7)).toEqual({
-      verdict: 'PASS',
+    expect(readReport(`\uFEFF${report().replace(/\n/g, '\r\n')}`, 7)).toEqual({
+      verdict: 'CHANGES',
       findings: 3,
       blocking: 2,
     });
@@ -356,6 +357,33 @@ describe('readReport', () => {
         verdict: 'CHANGES',
       });
     }
+  });
+
+  it('takes a clean self-declaration in capitals, in code or bold, with a line right under it (review #1651)', () => {
+    const git = '- `git -C code status --short cuối phiên:`';
+    const shapes = [
+      ['- `Mạng / GitHub / web:` Không dùng', SELF[1], `${git} (Rỗng)`],
+      [SELF[0], SELF[1], `${git} \`(rỗng)\``],
+      [SELF[0], SELF[1], `${git} **(rỗng)**`],
+      [SELF[0], SELF[1], `${SELF[2]}\nXONG review PR #7 → C:\\r\\out\\report.md`],
+      [SELF[0], SELF[1], `${SELF[2]}\n---`],
+    ];
+    for (const self of shapes) {
+      expect(readReport(report(undefined, self), 7), self.join(' / ')).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
+  });
+
+  it('fails a verdict its blocking lines do not match: CHANGES with none, PASS with one (review #1651)', () => {
+    const none = report().replace(/Chặn: có/g, 'Chặn: không');
+    expect(readReport(none, 7).error).toMatch(/^báo cáo lệch khuôn/);
+    expect(readReport(report('REVIEW-NEON: PASS'), 7).error).toMatch(/^báo cáo lệch khuôn/);
+    expect(readReport(none.replace('REVIEW-NEON: CHANGES', 'REVIEW-NEON: PASS'), 7)).toEqual({
+      verdict: 'PASS',
+      findings: 3,
+      blocking: 0,
+    });
   });
 
   it('fails a self-declaration copied from the template with both choices (review #1651)', () => {

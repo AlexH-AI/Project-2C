@@ -1,12 +1,14 @@
-/* global process, setTimeout */
+/* global process, setTimeout, URL */
 import { execFileSync, spawn } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -59,6 +61,8 @@ if (scenario.startsWith('quota') && scenario !== 'quota-none' && !args.includes(
   console.error('AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}');
   process.exit(1);
 }
+// A review that takes a while: a stop arrives before it writes anything.
+if (scenario === 'slow') await new Promise((done) => setTimeout(done, 5000));
 writeFileSync('out/report.md', scenario === 'unfinished' ? 'ĐANG LÀM\\n' : ${JSON.stringify(REPORT)});
 if (scenario === 'dirty') writeFileSync('code/a.txt', 'changed');
 if (scenario === 'remote') execFileSync('git', ['-C', 'code', 'remote', 'add', 'x', 'http://x.invalid']);
@@ -166,7 +170,7 @@ const gone = async (pid) => {
 const fakeWorker = (patch = {}) => {
   const pid = sleeper();
   const beatAt = new Date(NOW).toISOString();
-  const claimed = { ...state(), status: 'running', pid, beatAt, ...patch };
+  const claimed = { ...state(), status: 'running', pid, pidStartedAt: beatAt, beatAt, ...patch };
   writeFileSync(own('.json'), JSON.stringify(claimed));
   return pid;
 };
@@ -322,6 +326,46 @@ describe('start', SLOW, () => {
     expect(state()).toMatchObject({ status: 'stopped' });
     deps.kill(stranger);
   });
+
+  it('never kills a node that took the pid of a worker gone a moment ago: it began later (review #1651)', async () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const hoursAgo = new Date(NOW - 3 * 3600000).toISOString();
+    const stranger = fakeWorker({ pidStartedAt: hoursAgo });
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(pidAlive(stranger)).toBe(true);
+    expect(state()).toMatchObject({ status: 'stopped' });
+    deps.kill(stranger);
+  });
+});
+
+describe('the folder it runs in', SLOW, () => {
+  // Windows takes a program named bare from the working folder before PATH, unless this variable
+  // is set in the caller: a run folder, which Neon writes, could hold an agy.exe.
+  it.runIf(process.platform === 'win32')(
+    'takes no program from the working folder once loaded (review #1651)',
+    () => {
+      const dir = join(tmp, 'run');
+      mkdirSync(dir);
+      const system = join(process.env.SystemRoot, 'System32', 'hostname.exe');
+      copyFileSync(system, join(dir, 'neon-probe-cmd.exe'));
+      const url = new URL('./neon-review.mjs', import.meta.url).href;
+      const script = `import(${JSON.stringify(url)}).then(async () => {
+        const { spawnSync } = await import('node:child_process');
+        console.log(spawnSync('neon-probe-cmd', [], { cwd: process.cwd() }).error?.code ?? 'ran');
+      });`;
+      const env = { ...process.env };
+      for (const name of Object.keys(env)) {
+        if (name.toUpperCase() === 'NODEFAULTCURRENTDIRECTORYINEXEPATH') delete env[name];
+      }
+      const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+        cwd: dir,
+        env,
+        encoding: 'utf8',
+      });
+      expect(out.trim()).toBe('ENOENT');
+    },
+  );
 });
 
 describe('status', SLOW, () => {
@@ -370,13 +414,14 @@ describe('runWorker', SLOW, () => {
       expect(args.join(' ')).toMatch(
         / --sandbox --dangerously-skip-permissions --project neon-review /,
       );
-      // The deny rules the Owner approved at G6 (02/12/2026), on top of the project's, then the
-      // file rules of the run (G6 (f), 03/12/2026): own\, the repo's worktree, agy, the logins.
+      // The deny rules the Owner approved at G6 (02/12/2026, widened in (h) 03/12/2026), on top of
+      // the project's, then the file rules of the run (G6 (f), (g)): own\, the repo's worktree,
+      // agy, the logins, the profile.
       const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
       expect(deny.slice(0, 3)).toEqual([
         'command(gh)',
-        'command(regex:gh( .*)?)',
-        'command(regex:git( .*)? (push|credential)( .*)?)',
+        String.raw`command(regex:gh(\.exe)?( .*)?)`,
+        String.raw`command(regex:git( .*)? (push|credential[\w-]*)( .*)?)`,
       ]);
       const slash = (path) => realpathSync.native(path).replace(/\\/g, '/');
       expect(deny).toEqual(
@@ -509,6 +554,66 @@ describe('runWorker', SLOW, () => {
     await run('ok');
     expect(state()).toMatchObject({ status: 'stopped' });
     expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
+  });
+
+  it('posts nothing when a stop comes during the checks after the run (review #1651)', async () => {
+    deps.agy[2] = 'ok';
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const gh = deps.gh;
+    deps.gh = (args) => {
+      if (args[0] === 'issue')
+        writeFileSync(own('.json'), JSON.stringify({ ...state(), status: 'stopped' }));
+      return gh(args);
+    };
+    await runWorker(name(), deps);
+    expect(state()).toMatchObject({ status: 'stopped' });
+    expect(comments).toEqual([]);
+  });
+
+  it('ends agy at once when a stop comes as it starts (review #1651)', async () => {
+    const killed = [];
+    const kill = deps.kill;
+    deps.kill = (pid) => (killed.push(pid), kill(pid));
+    // The stop lands just after agy is spawned: its log file is open by then.
+    let stopped = false;
+    deps.now = () => {
+      if (!stopped && existsSync(join(own('.worker'), 'agy-1.out.txt'))) {
+        stopped = true;
+        writeFileSync(own('.json'), JSON.stringify({ ...state(), status: 'stopped' }));
+      }
+      return NOW;
+    };
+    await run('slow');
+    expect(state()).toMatchObject({ status: 'stopped' });
+    expect(killed).toHaveLength(1);
+    expect(existsSync(join(runDir(), 'out', 'report.md'))).toBe(false);
+    expect(comments).toEqual([]);
+  });
+
+  it('removes the copied dependencies when it ends, nothing a link in them points at (review #1651)', async () => {
+    writeFileSync(join(repo, '.gitignore'), 'node_modules\n');
+    git(repo, 'add', '.gitignore');
+    git(repo, 'commit', '--quiet', '-m', 'ignore');
+    head = git(repo, 'rev-parse', 'HEAD');
+    const kept = join(tmp, 'kept');
+    mkdirSync(kept);
+    writeFileSync(join(kept, 'k.txt'), 'kept');
+    deps.install = async (cwd) => {
+      mkdirSync(join(cwd, 'node_modules', 'x'), { recursive: true });
+      writeFileSync(join(cwd, 'node_modules', 'x', 'index.js'), 'x');
+      symlinkSync(kept, join(cwd, 'node_modules', 'linked'), 'junction');
+    };
+    await run('ok', true);
+    expect(state()).toMatchObject({ status: 'done' });
+    expect(existsSync(join(runDir(), 'code', 'node_modules'))).toBe(false);
+    expect(readFileSync(join(kept, 'k.txt'), 'utf8')).toBe('kept');
+    expect(existsSync(join(runDir(), 'out', 'report.md'))).toBe(true);
+  });
+
+  it('keeps the report it posts in own\\, where no later run of Neon writes (review #1651)', async () => {
+    await run('ok', true);
+    const report = readFileSync(join(runDir(), 'out', 'report.md'), 'utf8');
+    expect(readFileSync(join(own('.worker'), 'report.md'), 'utf8')).toBe(report);
   });
 
   it('asks whether a pid is alive only for a run going on (review #1651)', async () => {
