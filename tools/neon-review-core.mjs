@@ -184,7 +184,7 @@ export function agyOutcome({ code, stdout, stderr, at }) {
 
 // After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
 // "| không"; a table's | may follow.
-const CO = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
+const BLOCKING_YES = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
 // The three lines Neon declares at the end of its report, and the only values that pass, in any
 // letter case: never the template copied with its other choice still there (review #1651).
 const SELF = [
@@ -193,27 +193,32 @@ const SELF = [
   ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/iu.test(v)],
 ];
 
+const FENCE = /^\s*```/;
 /**
  * The value of a self-declared line: the rest of it, and under it a fence and what it holds, or
  * lines set in that are not an item; any other line ends it (review #1651). The last line with
- * the label: the template puts the three at the end, and the report may quote one above.
+ * the label, its code and bold marks taken off: the template puts the three at the end, and the
+ * report may quote one above. In a fence (the template block copied whole), the fence's end ends
+ * the value too.
  */
 function declared(lines, label) {
-  const at = lines.findLastIndex((l) => l.includes(`${label}:`));
+  const bare = lines.map((l) => l.replace(/[*`]/g, ''));
+  const at = bare.findLastIndex((l) => l.includes(`${label}:`));
   if (at < 0) return null;
-  const rest = [lines[at].slice(lines[at].indexOf(`${label}:`) + label.length + 1)];
+  const rest = [bare[at].slice(bare[at].indexOf(`${label}:`) + label.length + 1)];
+  const inside = lines.slice(0, at).filter((l) => FENCE.test(l)).length % 2 === 1;
   let fenced = false;
   for (const line of lines.slice(at + 1)) {
-    const fence = /^\s*```/.test(line);
+    const fence = FENCE.test(line);
     const setIn = /^\s+\S/.test(line) && !/^\s*(?:[-*>] |#)/.test(line);
-    if (!fenced && !fence && !setIn) break;
+    if (inside ? fence || !setIn : !fenced && !fence && !setIn) break;
     if (fence) fenced = !fenced;
     rest.push(line);
   }
   // A fence line goes before the marks are taken off, with any language it names; code and bold
   // marks go at both ends.
   return rest
-    .filter((l) => !/^\s*```/.test(l))
+    .filter((l) => !FENCE.test(l))
     .map((l) => l.replace(/^[`*\s]+|[`*\s]+$/g, ''))
     .filter(Boolean)
     .join('\n');
@@ -242,7 +247,9 @@ export function readReport(raw, pr) {
   // A line as the prompt shows it, or in bold, a list, a heading, a quote or a table (run of #1645).
   const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
   const findings = new Set(text.match(new RegExp(`\\bNEON-${pr}-\\d+\\b`, 'g'))).size;
-  const blocking = plain.filter((l) => new RegExp(`^Chặn:\\s*${CO}`, 'iu').test(l)).length;
+  const blocking = plain.filter((l) =>
+    new RegExp(`^Chặn:\\s*${BLOCKING_YES}`, 'iu').test(l),
+  ).length;
   if (blocking > findings || (verdict === 'CHANGES') !== blocking > 0) {
     return {
       error: `báo cáo lệch khuôn: ${verdict}, ${blocking} dòng "Chặn: có", ${findings} phát hiện`,
@@ -262,7 +269,8 @@ const PIPELINE = [
 // Only people with write access count: Neon acts with the Owner's gh, so what anyone else writes
 // tells nothing of it, and would let a stranger stop the pipeline.
 const byReviewer = (item) => REVIEWERS.has(item.authorAssociation);
-const side = (x) => ({
+// What drift compares of a PR or an Issue.
+const snapshot = (x) => ({
   title: x.title,
   body: x.body,
   labels: names(x.labels),
@@ -272,7 +280,7 @@ const side = (x) => ({
 
 /** What the check after the run compares with: the PR and its Issue when `start` ran. */
 export function baseline(pr, issue) {
-  return { head: pr.headRefOid, pr: side(pr), issue: side(issue) };
+  return { head: pr.headRefOid, pr: snapshot(pr), issue: snapshot(issue) };
 }
 
 /**
@@ -287,7 +295,7 @@ export function drift(base, pr, issue) {
     [`PR #${pr.number}`, base.pr, pr],
     [`Issue #${issue.number}`, base.issue, issue],
   ]) {
-    const now = side(x);
+    const now = snapshot(x);
     for (const [id, body] of Object.entries(then.comments)) {
       if (now.comments[id] !== body) items.push(`${what}: comment ${id} bị sửa hay xóa`);
     }

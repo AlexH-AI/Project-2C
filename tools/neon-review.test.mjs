@@ -510,6 +510,7 @@ describe('runWorker', SLOW, () => {
     const after = JSON.parse(readFileSync(join(deps.root, 'own', `${started}.json`), 'utf8'));
     expect(after).toMatchObject({ status: 'stale', reason: `head moved to ${base.slice(0, 7)}` });
     expect(comments).toEqual([]);
+    expect(existsSync(join(deps.root, started, 'code'))).toBe(false);
   });
 
   it('checks code\\ with its own git folder: no command git config names, no file hidden (review #1651)', async () => {
@@ -556,9 +557,11 @@ describe('runWorker', SLOW, () => {
     expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
   });
 
-  it('posts nothing when a stop comes during the checks after the run (review #1651)', async () => {
+  it('posts nothing when a stop comes during the checks after the run, and kills no pid of the agy gone (review #1651)', async () => {
     deps.agy[2] = 'ok';
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const killed = [];
+    deps.kill = (pid) => killed.push(pid);
     const gh = deps.gh;
     deps.gh = (args) => {
       if (args[0] === 'issue')
@@ -568,6 +571,7 @@ describe('runWorker', SLOW, () => {
     await runWorker(name(), deps);
     expect(state()).toMatchObject({ status: 'stopped' });
     expect(comments).toEqual([]);
+    expect(killed).toEqual([]);
   });
 
   it('ends agy at once when a stop comes as it starts (review #1651)', async () => {
@@ -590,7 +594,7 @@ describe('runWorker', SLOW, () => {
     expect(comments).toEqual([]);
   });
 
-  it('removes the copied dependencies when it ends, nothing a link in them points at (review #1651)', async () => {
+  it('removes code\\ and its git folder once done, nothing a link in them points at; on a failure only the dependencies (review #1651)', async () => {
     writeFileSync(join(repo, '.gitignore'), 'node_modules\n');
     git(repo, 'add', '.gitignore');
     git(repo, 'commit', '--quiet', '-m', 'ignore');
@@ -605,9 +609,19 @@ describe('runWorker', SLOW, () => {
     };
     await run('ok', true);
     expect(state()).toMatchObject({ status: 'done' });
-    expect(existsSync(join(runDir(), 'code', 'node_modules'))).toBe(false);
+    expect(existsSync(join(runDir(), 'code'))).toBe(false);
+    expect(existsSync(own('.git'))).toBe(false);
     expect(readFileSync(join(kept, 'k.txt'), 'utf8')).toBe('kept');
-    expect(existsSync(join(runDir(), 'out', 'report.md'))).toBe(true);
+    for (const file of ['out/report.md', 'inputs/meta.md', 'PROMPT.md']) {
+      expect(existsSync(join(runDir(), file)), file).toBe(true);
+    }
+    rmSync(deps.root, { recursive: true });
+    // What made a run fail stays to be looked at: the changed code\ and the git folder of it.
+    await run('dirty');
+    expect(state()).toMatchObject({ status: 'failed', reason: 'code\\ có thay đổi' });
+    expect(readFileSync(join(runDir(), 'code', 'a.txt'), 'utf8')).toBe('changed');
+    expect(existsSync(own('.git'))).toBe(true);
+    expect(existsSync(join(runDir(), 'code', 'node_modules'))).toBe(false);
   });
 
   it('keeps the report it posts in own\\, where no later run of Neon writes (review #1651)', async () => {

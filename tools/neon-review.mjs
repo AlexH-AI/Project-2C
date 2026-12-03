@@ -207,18 +207,18 @@ const codeGit =
     ).trim();
 // How far the start of a process may be from when the worker wrote it down.
 const SPAWN_SLACK_MS = 60000;
-/** The process of `pid` began when the worker wrote it down (`at`), not later: still the same. */
-const sameStart = (d, pid, at) =>
-  Math.abs((d.startedAt(pid) ?? -Infinity) - Date.parse(at)) <= SPAWN_SLACK_MS;
 /**
- * The agy of a run still alive: agy.exe holds its pid and began when the worker started it, not
- * later (a restart, then the IDE's agy taking that pid, review #1651).
+ * The process the worker wrote down at `at` (itself, or its agy) still holds `pid`: that program
+ * holds it, and began then, not later (Windows reuses pids: a restart, then the IDE's agy or
+ * another node taking it, review #1651).
  */
+const sameProcess = (d, pid, at, image) =>
+  Boolean(pid) &&
+  d.alive(pid, image) &&
+  Math.abs((d.startedAt(pid) ?? -Infinity) - Date.parse(at)) <= SPAWN_SLACK_MS;
+/** The agy of a run not ended yet, still alive. */
 const agyAlive = (d, state) =>
-  UNFINISHED.has(state.status) &&
-  Boolean(state.agyPid) &&
-  d.alive(state.agyPid, 'agy') &&
-  sameStart(d, state.agyPid, state.agyStartedAt);
+  UNFINISHED.has(state.status) && sameProcess(d, state.agyPid, state.agyStartedAt, 'agy');
 /** The state of every run on this machine. */
 function runs(d) {
   if (!existsSync(ownRoot(d))) return [];
@@ -363,8 +363,8 @@ export function stop({ pr: n }, d) {
     // agy while agy.exe holds its pid, the worker only while it beats and began when it claimed
     // the run: the pid of a worker that died may belong to another node by now (review #1651).
     if (agyAlive(d, s)) d.kill(s.agyPid);
-    const worker = statusFor(d, s).code === EXIT.running && s.pid;
-    if (worker && sameStart(d, s.pid, s.pidStartedAt)) d.kill(s.pid);
+    const beats = statusFor(d, s).code === EXIT.running;
+    if (beats && sameProcess(d, s.pid, s.pidStartedAt, 'node')) d.kill(s.pid);
     const file = stateFile(d, runName(n, s.head));
     writeJson(file, { ...readJson(file), status: 'stopped', reason: null });
     d.print(line(n, s.head, 'stopped'));
@@ -482,8 +482,9 @@ export async function runWorker(name, d) {
   const save = (patch) => {
     if (readJson(file)?.status === 'stopped') {
       stopped = true;
-      const agy = patch.agyPid ?? state.agyPid;
-      if (agy) d.kill(agy);
+      // The agy running, or just started (its pid in the patch); none once it ended (review #1651).
+      const { agyPid, agyStartedAt } = { ...state, ...patch };
+      if (sameProcess(d, agyPid, agyStartedAt, 'agy')) d.kill(agyPid);
       throw new Error('stopped');
     }
     state = { ...state, ...patch, beatAt: iso(d.now()) };
@@ -505,6 +506,8 @@ export async function runWorker(name, d) {
       const run = await runAgy(d, state, k, (pid) =>
         save({ attempts: k, agyPid: pid, agyStartedAt: iso(d.now()) }),
       );
+      // agy ended: its pid may soon be another process's.
+      save({ agyPid: null });
       const outcome = agyOutcome({ ...run, at: d.now() });
       if (outcome.status === 'ok') {
         save({ conversationId: state.conversationId ?? outcome.conversationId });
@@ -523,29 +526,33 @@ export async function runWorker(name, d) {
         state.conversationId ??
         outcome.conversationId ??
         conversationFromList(await list(), state.tag);
-      save({ status: 'quota', resetsAt: outcome.resetsAt, conversationId: id, agyPid: null });
+      save({ status: 'quota', resetsAt: outcome.resetsAt, conversationId: id });
       await d.sleep(Date.parse(outcome.resetsAt) - d.now());
       save({ status: 'running', resetsAt: null });
     }
-    save({ agyPid: null, ...afterRun(state, d, () => save({})) });
+    save(afterRun(state, d, () => save({})));
   } catch (error) {
     try {
-      if (!stopped) save({ status: 'failed', reason: error.message, agyPid: null });
+      if (!stopped) save({ status: 'failed', reason: error.message });
     } catch {
       // stopped meanwhile: the stop stays
     }
   } finally {
     clearInterval(beat);
-    // The copied dependencies (~340 MB a run) go when the run ends, however it ends; the report,
-    // probes and logs stay. rmSync takes a junction in them away, never what it points at.
-    try {
-      rmSync(join(state.dir, 'code', 'node_modules'), {
-        recursive: true,
-        force: true,
-        maxRetries: 3,
-      });
-    } catch {
-      // a file still held: left for a cleanup by hand
+    // What a run leaves goes when it ends (review #1651): the copied dependencies (~340 MB)
+    // however it ends; code\ and its git folder (~50 MB) once done or stale, kept to be looked at
+    // otherwise. The report, the inputs and the logs stay. rmSync takes a junction away, never
+    // what it points at.
+    const over = ['done', 'stale'].includes(state.status);
+    const gone = over
+      ? [join(state.dir, 'code'), state.git]
+      : [join(state.dir, 'code', 'node_modules')];
+    for (const path of gone) {
+      try {
+        rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+      } catch {
+        // a file still held: left for a cleanup by hand
+      }
     }
   }
   return EXIT.done;

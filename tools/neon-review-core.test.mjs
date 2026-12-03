@@ -375,6 +375,38 @@ describe('readReport', () => {
     }
   });
 
+  it('reads the template block copied whole in one fence: its closing fence ends the git value (review #1651)', () => {
+    const done = 'XONG review PR #7 → C:\\r\\out\\report.md';
+    const fenced = (git, after) => ['```', SELF[0], SELF[1], git, '```', ...after];
+    const git = '- `git -C code status --short cuối phiên:`';
+    for (const after of [['', done], [done]]) {
+      for (const shape of [fenced(SELF[2], after), fenced(`${git}\n  (rỗng)`, after)]) {
+        expect(readReport(report(undefined, shape), 7), shape.join(' / ')).toMatchObject({
+          verdict: 'CHANGES',
+        });
+      }
+      const dirty = fenced(`${git}\n M a.txt`, after);
+      expect(readReport(report(undefined, dirty), 7).error).toMatch(/git -C code status/);
+    }
+    // A fence left open higher up turns no clean self-declaration into a failure.
+    const open = report().replace('# Báo cáo', '# Báo cáo\n\n```');
+    expect(readReport(open, 7)).toMatchObject({ verdict: 'CHANGES' });
+  });
+
+  it('finds a label in bold, or with the code marks around the command only (review #1651)', () => {
+    const shapes = [
+      ['- **Mạng / GitHub / web**: không dùng', SELF[1], SELF[2]],
+      [SELF[0], SELF[1], '- `git -C code status --short` cuối phiên: (rỗng)'],
+    ];
+    for (const self of shapes) {
+      expect(readReport(report(undefined, self), 7), self.join(' / ')).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
+    const dirty = [SELF[0], SELF[1], '- `git -C code status --short` cuối phiên: M a.txt'];
+    expect(readReport(report(undefined, dirty), 7).error).toMatch(/git -C code status/);
+  });
+
   it('fails a verdict its blocking lines do not match: CHANGES with none, PASS with one (review #1651)', () => {
     const none = report().replace(/Chặn: có/g, 'Chặn: không');
     expect(readReport(none, 7).error).toMatch(/^báo cáo lệch khuôn/);
@@ -524,18 +556,21 @@ describe('commentBody', () => {
     );
   });
 
-  it('changes neither the latest REVIEW nor the review wait when it comes after the REVIEW', () => {
+  it('changes neither the latest REVIEW nor the review wait when it comes after the REVIEW, PASS or CHANGES', () => {
     const review = comment('2', 'OWNER', PASS(H));
-    const neon = comment(
-      '3',
-      'OWNER',
-      commentBody({ ...at, text: 'REVIEW-NEON: CHANGES', summary }),
-    );
     const pr = prAt({ comments: [review] });
-    const after = prAt({ comments: [review, neon] });
-    expect(latestReview(after.comments)).toEqual(latestReview(pr.comments));
-    expect(reviewState(after)).toEqual(reviewState(pr));
-    expect(reviewState(after)).toMatchObject({ done: true, code: 0 });
+    for (const verdict of ['PASS', 'CHANGES']) {
+      const text = `REVIEW-NEON: ${verdict}`;
+      const neon = comment(
+        '3',
+        'OWNER',
+        commentBody({ ...at, text, summary: { ...summary, verdict } }),
+      );
+      const after = prAt({ comments: [review, neon] });
+      expect(latestReview(after.comments), verdict).toEqual(latestReview(pr.comments));
+      expect(reviewState(after), verdict).toEqual(reviewState(pr));
+      expect(reviewState(after), verdict).toMatchObject({ done: true, code: 0 });
+    }
   });
 
   it('is found again by status for its head, only from someone with write access', () => {
