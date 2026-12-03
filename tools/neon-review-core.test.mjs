@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { reviewState } from './auto-wait-core.mjs';
 import {
   COMMENT_MAX,
+  agyArgs,
   agyEnv,
   agyOutcome,
   baseline,
   commentBody,
   conversationFromList,
   drift,
+  fileRules,
   fillTemplate,
   inputFiles,
   neonComment,
@@ -172,6 +174,42 @@ describe('agyOutcome', () => {
       reason: 'agy exit 0: boom',
       conversationId: ID,
     });
+  });
+});
+
+describe('fileRules', () => {
+  it('denies agy writing what judges the run, the repo and agy itself, and reading secrets (G6 (f))', () => {
+    expect(
+      fileRules({
+        own: 'C:\\workspace\\neon-review\\own',
+        worktrees: ['C:/workspace/Project-2C', 'C:/workspace/Project-2C-review'],
+        home: 'C:\\Users\\Duong Hoang',
+        localAppData: 'C:\\Users\\Duong Hoang\\AppData\\Local',
+      }),
+    ).toEqual([
+      'write_file(C:/workspace/neon-review/own)',
+      'write_file(C:/workspace/Project-2C)',
+      'write_file(C:/workspace/Project-2C-review)',
+      'write_file(C:/Users/Duong Hoang/.gemini)',
+      'write_file(C:/Users/Duong Hoang/AppData/Local/agy)',
+      'read_file(C:/Users/Duong Hoang/.claude)',
+      'read_file(C:/Users/Duong Hoang/.claude.json)',
+      'read_file(C:/Users/Duong Hoang/.ssh)',
+      'read_file(C:/Users/Duong Hoang/.git-credentials)',
+    ]);
+  });
+
+  it('goes into --settings after the command rules, and leaves out LOCALAPPDATA when unknown', () => {
+    const rules = fileRules({ own: 'C:/r/own', worktrees: [], home: 'C:/u' });
+    expect(rules).not.toContain('write_file(undefined/agy)');
+    const args = agyArgs({ tag: 't', prompt: 'p', conversationId: null, files: rules });
+    const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
+    expect(deny.slice(0, 3)).toEqual([
+      'command(gh)',
+      'command(regex:gh( .*)?)',
+      'command(regex:git( .*)? (push|credential)( .*)?)',
+    ]);
+    expect(deny.slice(3)).toEqual(rules);
   });
 });
 

@@ -122,7 +122,9 @@ const issue = () => ({
 });
 const name = () => `pr-7-${head.slice(0, 7)}`;
 const runDir = () => join(deps.root, name());
-const state = () => JSON.parse(readFileSync(`${runDir()}.json`, 'utf8'));
+// The state, git folder and files of the worker of the run, in own\ (G6 (f)).
+const own = (ext) => join(deps.root, 'own', `${name()}${ext}`);
+const state = () => JSON.parse(readFileSync(own('.json'), 'utf8'));
 const calls = () =>
   readFileSync(join(runDir(), 'out', 'agy-calls.log'), 'utf8')
     .trim()
@@ -146,7 +148,7 @@ const fakeWorker = (patch = {}) => {
   const pid = sleeper();
   const beatAt = new Date(NOW).toISOString();
   const claimed = { ...state(), status: 'running', pid, beatAt, ...patch };
-  writeFileSync(`${runDir()}.json`, JSON.stringify(claimed));
+  writeFileSync(own('.json'), JSON.stringify(claimed));
   return pid;
 };
 
@@ -175,6 +177,8 @@ beforeEach(() => {
       }
       return JSON.stringify(args[0] === 'pr' ? pr() : issue());
     },
+    home: join(tmp, 'home'),
+    localAppData: null,
     fetch: () => {},
     install: () => {},
     spawnWorker: () => {},
@@ -214,7 +218,7 @@ describe('start', SLOW, () => {
     // The git folder of code\ sits beside the run folder, out of what Neon can write to.
     expect(readFileSync(join(code, '.git'), 'utf8')).toMatch(/^gitdir: /);
     const same = (path) => realpathSync.native(path).toLowerCase();
-    expect(same(git(code, 'rev-parse', '--absolute-git-dir'))).toBe(same(`${runDir()}.git`));
+    expect(same(git(code, 'rev-parse', '--absolute-git-dir'))).toBe(same(own('.git')));
   });
 
   it('refuses a root inside a worktree of the repo, a PR not open, a PR closing no Issue', () => {
@@ -291,7 +295,7 @@ describe('status', SLOW, () => {
 
   it('goes by the state file of the head: a REVIEW-NEON it did not post never makes it done (review #1651)', () => {
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
-    const file = `${runDir()}.json`;
+    const file = own('.json');
     const failed = { ...state(), status: 'failed', reason: 'GitHub lệch: …' };
     writeFileSync(file, JSON.stringify(failed));
     comments.push(posted());
@@ -318,16 +322,23 @@ describe('runWorker', SLOW, () => {
       expect(args.join(' ')).toMatch(
         / --sandbox --dangerously-skip-permissions --project neon-review /,
       );
-      // The deny rules the Owner approved at G6 (02/12/2026), on top of the project's.
-      expect(JSON.parse(args[args.indexOf('--settings') + 1])).toEqual({
-        permissions: {
-          deny: [
-            'command(gh)',
-            'command(regex:gh( .*)?)',
-            'command(regex:git( .*)? (push|credential)( .*)?)',
-          ],
-        },
-      });
+      // The deny rules the Owner approved at G6 (02/12/2026), on top of the project's, then the
+      // file rules of the run (G6 (f), 03/12/2026): own\, the repo's worktree, agy, the logins.
+      const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
+      expect(deny.slice(0, 3)).toEqual([
+        'command(gh)',
+        'command(regex:gh( .*)?)',
+        'command(regex:git( .*)? (push|credential)( .*)?)',
+      ]);
+      const slash = (path) => realpathSync.native(path).replace(/\\/g, '/');
+      expect(deny).toEqual(
+        expect.arrayContaining([
+          `write_file(${slash(join(deps.root, 'own'))})`,
+          `write_file(${slash(repo)})`,
+          `write_file(${slash(tmp)}/home/.gemini)`,
+          `read_file(${slash(tmp)}/home/.claude)`,
+        ]),
+      );
     }
     expect(first).not.toContain('--conversation');
     expect(second.slice(-2)).toEqual(['--conversation', ID]);
@@ -356,7 +367,7 @@ describe('runWorker', SLOW, () => {
       Array(3).fill({ token: false, askpass: false, path: true }),
     );
     expect(calls()[1].slice(-2)).toEqual(['--conversation', ID]);
-    const file = join(`${runDir()}.worker`, 'comment.md');
+    const file = join(own('.worker'), 'comment.md');
     expect(state()).toMatchObject({ status: 'done', commentUrl: file });
     expect(readFileSync(file, 'utf8')).toMatch(/^REVIEW-NEON: CHANGES\n/);
     expect(comments).toEqual([]);
@@ -389,7 +400,7 @@ describe('runWorker', SLOW, () => {
     const started = name();
     head = base;
     await runWorker(started, deps);
-    const after = JSON.parse(readFileSync(join(deps.root, `${started}.json`), 'utf8'));
+    const after = JSON.parse(readFileSync(join(deps.root, 'own', `${started}.json`), 'utf8'));
     expect(after).toMatchObject({ status: 'stale', reason: `head moved to ${base.slice(0, 7)}` });
     expect(comments).toEqual([]);
   });
@@ -409,8 +420,8 @@ describe('runWorker', SLOW, () => {
   it('writes its own files out of the run folder, and reads no report linked to a file outside', async () => {
     await run('hardlink', true);
     expect(readFileSync(join(tmp, 'neon-review', 'victim.txt'), 'utf8')).toBe('original');
-    expect(state().commentUrl).toBe(join(`${runDir()}.worker`, 'comment.md'));
-    expect(existsSync(join(`${runDir()}.worker`, 'agy-1.out.txt'))).toBe(true);
+    expect(state().commentUrl).toBe(join(own('.worker'), 'comment.md'));
+    expect(existsSync(join(own('.worker'), 'agy-1.out.txt'))).toBe(true);
     rmSync(deps.root, { recursive: true });
     await run('linkedreport');
     expect(state()).toMatchObject({ status: 'failed', reason: 'out\\report.md là một liên kết' });
@@ -419,7 +430,7 @@ describe('runWorker', SLOW, () => {
 
   it('stays stopped: a stop written while it runs is never written over (review #1651)', async () => {
     deps.install = async () => {
-      writeFileSync(`${runDir()}.json`, JSON.stringify({ ...state(), status: 'stopped' }));
+      writeFileSync(own('.json'), JSON.stringify({ ...state(), status: 'stopped' }));
     };
     await run('ok');
     expect(state()).toMatchObject({ status: 'stopped' });

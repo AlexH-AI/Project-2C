@@ -41,20 +41,37 @@ export const runTag = (name, now) =>
 // those of the project neon-review: any gh typed as such, git push and git credential (the store
 // of the GitHub token). They catch a command as typed, not one wrapped or chained: inside the
 // sandbox gh cannot read its config, which is what stops it there.
-const DENY = {
-  permissions: {
-    deny: [
-      'command(gh)',
-      'command(regex:gh( .*)?)',
-      'command(regex:git( .*)? (push|credential)( .*)?)',
-    ],
-  },
-};
+const DENY_COMMANDS = [
+  'command(gh)',
+  'command(regex:gh( .*)?)',
+  'command(regex:git( .*)? (push|credential)( .*)?)',
+];
+
+/**
+ * The file rules of a run (G6 (f), Owner 03/12/2026): `--sandbox` binds only agy's terminal, its
+ * own file tools write anywhere (docs/setup/neon-review.md §6, run I). Deny writing `own` (the
+ * state, git folder and files of the worker), every worktree of the repo, the settings and the
+ * program of agy; deny reading (and so writing) what holds the logins of Claude Code, SSH and git.
+ * A rule matches only an absolute path with its drive letter and `/` (runs J1–J4); a rule on a
+ * folder covers what is in it, so never on a folder holding the run's own (J5).
+ */
+export function fileRules({ own, worktrees, home, localAppData }) {
+  const path = (p) => p.replace(/\\/g, '/').replace(/\/$/, '');
+  const write = [own, ...worktrees, `${home}/.gemini`, localAppData && `${localAppData}/agy`];
+  const read = ['.claude', '.claude.json', '.ssh', '.git-credentials'].map((f) => `${home}/${f}`);
+  return [
+    ...write.filter(Boolean).map((p) => `write_file(${path(p)})`),
+    ...read.map((p) => `read_file(${path(p)})`),
+  ];
+}
+
 // The agy command (ADR-0001 M17), pinned here: the CLI takes no agy flag, model and effort are
 // agy's defaults on the machine (M1). JSON output gives the conversation id, to go on with it.
-const AGY_FLAGS = [
+const flags = (files) => [
   ...['--sandbox', '--dangerously-skip-permissions', '--project', 'neon-review'],
-  ...['--settings', JSON.stringify(DENY), '--print-timeout', '120m', '--output-format', 'json'],
+  '--settings',
+  JSON.stringify({ permissions: { deny: [...DENY_COMMANDS, ...files] } }),
+  ...['--print-timeout', '120m', '--output-format', 'json'],
 ];
 const RESUME =
   'Hạn mức đã mở lại: làm tiếp lần review đang dở cho xong, đúng theo PROMPT.md của thư mục này.';
@@ -69,11 +86,14 @@ const UNSAFE_ENV =
 export const agyEnv = (env) =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !UNSAFE_ENV.test(name)));
 
-/** The arguments of one agy run: the first reads PROMPT.md, the next go on in the conversation. */
-export function agyArgs({ tag, prompt, conversationId }) {
+/**
+ * The arguments of one agy run: the first reads PROMPT.md, the next go on in the conversation.
+ * `files`: the file rules of the run (fileRules).
+ */
+export function agyArgs({ tag, prompt, conversationId, files = [] }) {
   if (!conversationId)
-    return ['-p', `${tag}: đọc ${prompt} và làm đúng mọi chỉ dẫn trong đó.`, ...AGY_FLAGS];
-  return ['-p', RESUME, ...AGY_FLAGS, '--conversation', conversationId];
+    return ['-p', `${tag}: đọc ${prompt} và làm đúng mọi chỉ dẫn trong đó.`, ...flags(files)];
+  return ['-p', RESUME, ...flags(files), '--conversation', conversationId];
 }
 
 const names = (labels) => labels.map((l) => l.name).join(', ');
