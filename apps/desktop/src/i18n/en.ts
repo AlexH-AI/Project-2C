@@ -92,6 +92,7 @@ export const en: EnglishMessages = {
     other: '{date} · {scope} · {count} appointments',
   },
   'headsUp.todayNone': 'No appointments today.',
+  'headsUp.caseSize': 'Expected case size {amount}',
   'headsUp.todo': 'To do',
   'headsUp.unrecorded': {
     one: '{count} session with no outcome',

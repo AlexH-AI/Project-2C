@@ -18,6 +18,7 @@ import {
 import { onWake, type WakeEvents } from '../data/today';
 import { joinParts, t } from '../i18n';
 import { withTime } from '../routes/appointments/appointment-form';
+import { formatAmountCompact } from '../routes/money-view';
 import type { BackgroundJob } from './background-jobs';
 
 /** How an appointment of today stands in the panel of "Lưu ý" (mockup search-rm-team.html `#now`). */
@@ -111,6 +112,20 @@ export function missingCaseSize(
     count: forecast(data, today)(week, scope).missing.length,
     nextWeek: compareDates(week.start, today) > 0,
   };
+}
+
+/**
+ * The line under the customer's name of a row of today (mockup `#now`): "Chưa ghi kết quả" on one
+ * passed with no outcome, the expected case size of the next one when it has one, then `who`, the
+ * RM and the team as the panel names them.
+ */
+export function rowLine({ appointment, state }: HeadsUpRow, who: readonly string[]): string {
+  const caseSize = state === 'next' ? appointment.expectedCaseSize : null;
+  return joinParts([
+    state === 'unrecorded' && t('appointments.statusUnrecorded'),
+    caseSize !== null && t('headsUp.caseSize', { amount: formatAmountCompact(caseSize) }),
+    ...who,
+  ]);
 }
 
 /** "còn 25 phút", "còn 1 giờ 25 phút"; "đến giờ" at the minute itself. */

@@ -27,6 +27,7 @@ import {
   leftText,
   missingCaseSize,
   pillText,
+  rowLine,
   shownJobs,
   watchMinute,
   type HeadsUp as HeadsUpView,
@@ -139,15 +140,16 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
     () => headsUp(appointments, people, scope, now),
     [appointments, people, scope, now],
   );
-  // By the day, not the minute: the Forecast reads every appointment.
-  const today = useToday();
-  const missing = useMemo(
-    () => missingCaseSize({ appointments, customers, people }, scope, today),
-    [appointments, customers, people, scope, today],
-  );
   const narrow = useSyncExternalStore(onResize, narrowNow, () => false);
   const masked = useMasked();
   const { open, setOpen, close, root, trigger: pill, drawn, layer } = useLayer();
+  // By the day, not the minute: the Forecast reads every appointment. Only while the panel is
+  // drawn, the one place the count shows (NEON-1630-3).
+  const today = useToday();
+  const missing = useMemo(
+    () => (drawn ? missingCaseSize({ appointments, customers, people }, scope, today) : null),
+    [drawn, appointments, customers, people, scope, today],
+  );
   const panel = useRef<HTMLDivElement>(null);
   const [recording, setRecording] = useState<AppointmentRow | null>(null);
   const toast = useToast();
@@ -213,7 +215,7 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
           under the name of the screen (`shrink-1000` of ScreenBar.tsx): taken from the words, it
           would end them in an ellipsis (Khách hàng at 1 100 px, review of PR 1507). */}
       <span aria-hidden="true" className="w-px shrink-100000" />
-      {drawn && (
+      {drawn && missing && (
         <div
           ref={panel}
           role="dialog"
@@ -341,13 +343,10 @@ function TodayPanel({
       >
         {rows.map((row, index) => {
           const a = row.appointment;
-          const state = view.today[index]!.state;
+          const shown = view.today[index]!;
+          const state = shown.state;
           const status = statusLabel(a, today);
-          const line = joinParts([
-            state === 'unrecorded' ? t('appointments.statusUnrecorded') : '',
-            row.rm ? personLabel(row.rm) : '',
-            row.team?.name ?? '',
-          ]);
+          const line = rowLine(shown, [row.rm ? personLabel(row.rm) : '', row.team?.name ?? '']);
           const left = view.next?.minutesLeft;
           return (
             <li
