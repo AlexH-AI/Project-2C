@@ -199,10 +199,12 @@ export const en: EnglishMessages = {
   },
   'highlights.lead': '{team} leads on Total FYP: {amount}',
   'highlights.lead.level': '{team} lead on Total FYP together: {amount}',
+  'highlights.lead.unnamed': 'Leading Total FYP: {amount}',
   'highlights.and': '{parts} and {name}',
   'highlights.share': '{value} of the Total FYP of all',
   'highlights.closeRate': 'Close rate {value}',
   'highlights.rank': '{team} ranks {number} of {teams} by Total FYP',
+  'highlights.rank.unnamed': 'Rank {number} of {teams} by Total FYP',
   // A money field (G-03b): the words of mockup ngon-ngu-tien-te.html #money, tied to the codes of
   // the reading (ADR-0018 §5); "whole cents" chosen by the Owner 14/11/2026.
   'money.read': '{amount} ({compact})',

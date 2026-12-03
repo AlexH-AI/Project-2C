@@ -9,6 +9,7 @@ import { comparisonWindows, metricDeltas } from './compare';
 import { forecast, forecastWeek, monthProgress, scopeTarget } from './forecast';
 import type { ForecastAppointment, MonthProgressData } from './forecast';
 import type { Scope, StageTransition } from './model';
+import { addMoney } from './money';
 import type { Money } from './money';
 import { compareDates, customPeriod } from './period';
 import type { CalendarDate, Period } from './period';
@@ -141,6 +142,7 @@ function cancelHighlight(
   period: Period,
   scope: Scope,
   today: CalendarDate,
+  over: boolean,
   current: PeriodMetrics,
 ): Highlight | null {
   const { cancelledCount: cancelled, issuedCount: issued, cancelRate: rate } = current;
@@ -161,7 +163,7 @@ function cancelHighlight(
     cancelled,
     issued,
     previous: windows.previous,
-    wholePrevious: compareDates(today, period.end) > 0,
+    wholePrevious: over,
     previousRate: before.cancelRate,
   } as const;
   return points > 0
@@ -209,14 +211,15 @@ function targetHighlight(
   period: Period,
   scope: Scope,
   today: CalendarDate,
+  over: boolean,
   current: PeriodMetrics,
 ): Highlight | null {
   if (period.kind !== 'month') return null;
-  if (compareDates(today, period.end) > 0) {
+  if (over) {
     const target = scopeTarget(data, scope, period.start);
     if (target === null) return null;
     const achieved = current.revenue;
-    const gap = achieved - target;
+    const gap = addMoney(achieved, -target);
     return {
       rule: 4,
       tone: gap >= 0 ? 'ok' : 'accent',
@@ -224,8 +227,9 @@ function targetHighlight(
       params: { kind: 'targetResult', achieved, target, percent: percentOf(achieved, target), gap },
     };
   }
-  const { achieved, target, landing } = monthProgress(data, today)(scope);
-  if (target === null) return null;
+  // `monthProgress` gives a KPI and its gap together: neither is null past this line.
+  const { achieved, target, landing, gap } = monthProgress(data, today)(scope);
+  if (target === null || gap === null) return null;
   const params: HighlightParams =
     achieved >= target
       ? { kind: 'targetReached', achieved, target, over: achieved > target, landing }
@@ -235,7 +239,7 @@ function targetHighlight(
           target,
           percent: percentOf(achieved, target),
           landing,
-          gap: landing - target,
+          gap: gap.kind === 'short' ? -gap.amount : gap.amount,
         };
   const tone = achieved >= target ? 'ok' : 'accent';
   return { rule: 4, tone, target: 'forecastMonth', params };
@@ -298,7 +302,7 @@ export function highlights(
   const over = compareDates(today, period.end) > 0;
   const metricsOf = periodMetricsByScope(data, over ? period : customPeriod(period.start, today));
   const current = metricsOf(scope);
-  const cancel = cancelHighlight(data, period, scope, today, current);
+  const cancel = cancelHighlight(data, period, scope, today, over, current);
   const week = forecastWeek(today);
   const nextWeek = compareDates(week.start, today) > 0;
   const ahead = over ? null : forecast(data, today)(week, scope);
@@ -312,7 +316,7 @@ export function highlights(
       target: 'forecastMissing',
       params: { kind: 'missingCaseSize', count: missing, nextWeek },
     },
-    targetHighlight(data, period, scope, today, current),
+    targetHighlight(data, period, scope, today, over, current),
     ahead !== null &&
       ahead.expected > 0 && {
         rule: 5,

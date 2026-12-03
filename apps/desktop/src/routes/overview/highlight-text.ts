@@ -78,7 +78,7 @@ function beforeText(previous: Period, whole: boolean, period: Period): string {
 /**
  * The words of one Điểm nhấn (D7; the table of spec Phase 6 §8): the numbers as the screen writes
  * them (ADR-0018), teams and RM by name, never a customer's. A team or RM that is gone leaves its
- * name empty, as `scopeName` does.
+ * name empty, as `scopeName` does: luật 2 does not list it, luật 6 has a sentence with no name.
  */
 export function highlightText({ params }: Highlight, view: HighlightView): HighlightText {
   const nameOf = (list: HighlightView['teams'], id: string) =>
@@ -115,9 +115,9 @@ export function highlightText({ params }: Highlight, view: HighlightView): Highl
       };
     case 'unrecorded': {
       const names = params.by === 'team' ? view.teams : view.people;
-      const top = params.top.map(({ id, count }) =>
-        t('highlights.unrecorded.top', { name: nameOf(names, id), count }),
-      );
+      const top = params.top
+        .filter(({ id }) => nameOf(names, id) !== '')
+        .map(({ id, count }) => t('highlights.unrecorded.top', { name: nameOf(names, id), count }));
       return {
         main: t('highlights.unrecorded', { count: params.count }),
         sub: top.length > 0 ? joinParts(top) : t('highlights.unrecorded.todo'),
@@ -185,9 +185,11 @@ export function highlightText({ params }: Highlight, view: HighlightView): Highl
     case 'teamLead': {
       const { teamIds } = params;
       const level = teamIds.length > 1;
+      const team = listed(teamIds.map((id) => nameOf(view.teams, id)).filter(Boolean));
+      const named = level ? 'highlights.lead.level' : 'highlights.lead';
       return {
-        main: t(level ? 'highlights.lead.level' : 'highlights.lead', {
-          team: listed(teamIds.map((id) => nameOf(view.teams, id))),
+        main: t(team ? named : 'highlights.lead.unnamed', {
+          team,
           amount: formatAmountCompact(params.revenue),
         }),
         sub: joinParts([
@@ -196,14 +198,16 @@ export function highlightText({ params }: Highlight, view: HighlightView): Highl
         ]),
       };
     }
-    case 'teamRank':
+    case 'teamRank': {
+      const team = nameOf(view.teams, params.teamId);
       return {
-        main: t('highlights.rank', {
-          team: nameOf(view.teams, params.teamId),
+        main: t(team ? 'highlights.rank' : 'highlights.rank.unnamed', {
+          team,
           number: params.rank,
           teams: params.teams,
         }),
         sub: joinParts([formatAmountCompact(params.revenue), share(params.share)]),
       };
+    }
   }
 }

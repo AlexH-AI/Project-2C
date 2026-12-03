@@ -248,6 +248,31 @@ describe('highlightText: the samples of the table (spec Phase 6 §8)', () => {
     expect(rank(-50, null)).toBe('Sao Mai đứng thứ 1 / 3 về doanh số | -50 tr');
   });
 
+  it('a team or RM that is gone has no name: the sentence leaves no gap where it was', () => {
+    const top = [
+      { id: 't1', count: 5 },
+      { id: 'gone', count: 4 },
+      { id: 't3', count: 3 },
+    ];
+    // A count alone names no one: it is not listed, and with no one left the line says what to do.
+    expect(say({ kind: 'unrecorded', count: 12, by: 'team', top })).toBe(
+      '12 buổi hẹn đã qua chưa ghi kết quả | Sao Mai 5 · Bình Minh 3',
+    );
+    expect(say({ kind: 'unrecorded', count: 4, by: 'rm', top: top.slice(1, 2) })).toBe(
+      '4 buổi hẹn đã qua chưa ghi kết quả | Ghi kết quả để chỉ số của kỳ đủ',
+    );
+    const lead = (teamIds: string[]) =>
+      say({ kind: 'teamLead', teamIds, revenue: 620 * M, share: 40, closeRate: null });
+    expect(lead(['gone'])).toBe('Doanh số dẫn đầu: 620 tr | 40% doanh số toàn bộ · Tỷ lệ chốt —');
+    expect(lead(['gone', 'lost'])).toBe('Doanh số dẫn đầu: 620 tr | 40% doanh số toàn bộ');
+    expect(lead(['gone', 't2'])).toBe(
+      'Hừng Đông cùng dẫn đầu doanh số: 620 tr | 40% doanh số toàn bộ',
+    );
+    expect(
+      say({ kind: 'teamRank', teamId: 'gone', rank: 2, teams: 3, revenue: 450 * M, share: null }),
+    ).toBe('Đứng thứ 2 / 3 về doanh số | 450 tr');
+  });
+
   it('no rule matches: one line', () => {
     expect(noHighlightText()).toBe('Kỳ này không có điểm nào cần lưu ý');
   });
