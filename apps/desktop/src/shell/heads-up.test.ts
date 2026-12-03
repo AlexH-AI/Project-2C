@@ -13,8 +13,8 @@ import {
   headsUp,
   leftText,
   missingCaseSize,
+  nextCaseSize,
   pillText,
-  rowLine,
   shownJobs,
   watchMinute,
 } from './heads-up';
@@ -178,40 +178,26 @@ describe('missingCaseSize, the line of "Cần làm" (golden D mục 2.1)', () =>
   });
 });
 
-describe('rowLine, the line under the name of a row of today (mockup #now)', () => {
-  const WHO = ['RM Hoàng Văn Tùng', 'Sao Mai'];
+describe('nextCaseSize, first on the line under the name of the next one (mockup #now)', () => {
   const SIZED = { expectedCaseSize: 30_000_000, expectedCaseSizeAt: '2026-11-01T02:00:00.000Z' };
-  const lines = (appointments: readonly AppointmentRecord[]) =>
-    headsUp(appointments, people, { kind: 'all' }, NOW).today.map((row) => rowLine(row, WHO));
+  const texts = (appointments: readonly AppointmentRecord[]) =>
+    headsUp(appointments, people, { kind: 'all' }, NOW).today.map(nextCaseSize);
 
   // DS-28 (review of PR 1630): the mockup reads "Case size dự kiến 30 tr · RM … · Sao Mai".
-  it('starts the line of the next one with its expected case size, and only that line', () => {
+  it('reads the expected case size of the next one, and of no other row', () => {
     // Every appointment of the day has a case size: 09:00 met, 10:30 unrecorded, 14:00 next.
-    expect(lines(DAY.map((a) => ({ ...a, ...SIZED })))).toEqual([
-      'RM Hoàng Văn Tùng · Sao Mai',
-      'Chưa ghi kết quả · RM Hoàng Văn Tùng · Sao Mai',
-      'Case size dự kiến 30 tr · RM Hoàng Văn Tùng · Sao Mai',
-      'RM Hoàng Văn Tùng · Sao Mai',
-      'RM Hoàng Văn Tùng · Sao Mai',
-    ]);
+    const sized = DAY.map((a) => ({ ...a, ...SIZED }));
+    expect(texts(sized)).toEqual(['', '', 'Case size dự kiến 30 tr', '', '']);
   });
 
-  it('leaves the line of a next one with no case size as it was', () => {
-    expect(lines(DAY)[2]).toBe('RM Hoàng Văn Tùng · Sao Mai');
-    // No RM, no team to name (an RM removed): the case size alone, or nothing.
-    const [, , next] = headsUp(DAY, people, { kind: 'all' }, NOW).today;
-    expect(rowLine(next!, [])).toBe('');
-    expect(rowLine({ ...next!, appointment: { ...next!.appointment, ...SIZED } }, ['', ''])).toBe(
-      'Case size dự kiến 30 tr',
-    );
+  it('reads nothing for a next one with no case size: its line stays as it was', () => {
+    expect(texts(DAY)).toEqual(['', '', '', '', '']);
   });
 
   it('reads "Expected case size …" in English', () => {
     try {
       setDataCurrency('VND', 'en');
-      expect(lines(DAY.map((a) => ({ ...a, ...SIZED })))[2]).toBe(
-        'Expected case size 30 Mil · RM Hoàng Văn Tùng · Sao Mai',
-      );
+      expect(texts(DAY.map((a) => ({ ...a, ...SIZED })))[2]).toBe('Expected case size 30 Mil');
     } finally {
       setDataCurrency('VND', 'vi');
     }

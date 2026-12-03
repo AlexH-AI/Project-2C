@@ -115,18 +115,13 @@ export function missingCaseSize(
 }
 
 /**
- * The line under the customer's name of a row of today (mockup `#now`): "Chưa ghi kết quả" on one
- * passed with no outcome, the expected case size of the next one when it has one, then `who`, the
- * RM and the team as the panel names them.
+ * "Case size dự kiến 30 tr", first on the line under the name of the next appointment of today
+ * when it has one (mockup `#now`); nothing on any other row.
  */
-export function rowLine({ appointment, state }: HeadsUpRow, who: readonly string[]): string {
-  const caseSize = state === 'next' ? appointment.expectedCaseSize : null;
-  return joinParts([
-    state === 'unrecorded' && t('appointments.statusUnrecorded'),
-    caseSize !== null && t('headsUp.caseSize', { amount: formatAmountCompact(caseSize) }),
-    ...who,
-  ]);
-}
+export const nextCaseSize = ({ appointment, state }: HeadsUpRow): string =>
+  state === 'next' && appointment.expectedCaseSize !== null
+    ? t('headsUp.caseSize', { amount: formatAmountCompact(appointment.expectedCaseSize) })
+    : '';
 
 /** "còn 25 phút", "còn 1 giờ 25 phút"; "đến giờ" at the minute itself. */
 export function leftText(minutes: number): string {

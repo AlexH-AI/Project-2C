@@ -26,8 +26,8 @@ import {
   headsUp,
   leftText,
   missingCaseSize,
+  nextCaseSize,
   pillText,
-  rowLine,
   shownJobs,
   watchMinute,
   type HeadsUp as HeadsUpView,
@@ -140,8 +140,6 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
     () => headsUp(appointments, people, scope, now),
     [appointments, people, scope, now],
   );
-  const narrow = useSyncExternalStore(onResize, narrowNow, () => false);
-  const masked = useMasked();
   const { open, setOpen, close, root, trigger: pill, drawn, layer } = useLayer();
   // By the day, not the minute: the Forecast reads every appointment. Only while the panel is
   // drawn, the one place the count shows (NEON-1630-3).
@@ -150,6 +148,8 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
     () => (drawn ? missingCaseSize({ appointments, customers, people }, scope, today) : null),
     [drawn, appointments, customers, people, scope, today],
   );
+  const narrow = useSyncExternalStore(onResize, narrowNow, () => false);
+  const masked = useMasked();
   const panel = useRef<HTMLDivElement>(null);
   const [recording, setRecording] = useState<AppointmentRow | null>(null);
   const toast = useToast();
@@ -343,10 +343,14 @@ function TodayPanel({
       >
         {rows.map((row, index) => {
           const a = row.appointment;
-          const shown = view.today[index]!;
-          const state = shown.state;
+          const state = view.today[index]!.state;
           const status = statusLabel(a, today);
-          const line = rowLine(shown, [row.rm ? personLabel(row.rm) : '', row.team?.name ?? '']);
+          const line = joinParts([
+            state === 'unrecorded' ? t('appointments.statusUnrecorded') : '',
+            nextCaseSize(view.today[index]!),
+            row.rm ? personLabel(row.rm) : '',
+            row.team?.name ?? '',
+          ]);
           const left = view.next?.minutesLeft;
           return (
             <li
