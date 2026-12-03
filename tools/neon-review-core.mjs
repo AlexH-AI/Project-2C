@@ -2,6 +2,7 @@
 // the prompt, how an `agy` run ended, the checks after it and the comment it posts. No I/O here:
 // unit-tested in neon-review-core.test.mjs.
 
+import { createHash } from 'node:crypto';
 import { REVIEWERS } from './session-core.mjs';
 
 /** Exit codes: done, failed / stale / stopped, running or waiting for the quota, look, none. */
@@ -40,12 +41,13 @@ export const runTag = (name, now) =>
 // The deny rules the Owner approved at G6 (02/12/2026; docs/setup/neon-review.md §6), on top of
 // those of the project neon-review: any gh typed as such, `gh.exe` too, git push and git
 // credential, `credential-manager` too (the store of the GitHub token; widened in (h),
-// 03/12/2026, runs O1, O2). They catch a command as typed, not one wrapped or chained: inside the
-// sandbox gh cannot read its config, which is what stops it there.
+// 03/12/2026, runs O1, O2), typed as `git.exe` too ((i), the same day, run P). They catch a
+// command as typed, not one wrapped or chained: inside the sandbox gh cannot read its config,
+// which is what stops it there.
 const DENY_COMMANDS = [
   'command(gh)',
   String.raw`command(regex:gh(\.exe)?( .*)?)`,
-  String.raw`command(regex:git( .*)? (push|credential[\w-]*)( .*)?)`,
+  String.raw`command(regex:git(\.exe)?( .*)? (push|credential[\w-]*)( .*)?)`,
 ];
 
 /**
@@ -185,15 +187,44 @@ export function agyOutcome({ code, stdout, stderr, at }) {
 // After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
 // "| không"; a table's | may follow.
 const BLOCKING_YES = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
-// The three lines Neon declares at the end of its report, and the only values that pass, in any
-// letter case: never the template copied with its other choice still there (review #1651).
+// A word in a note that tells of something done, or an exception: "đã", "có" (but "không có"),
+// "trừ", "nhưng". Unicode word edges, as for BLOCKING_YES.
+const DID = /(?<![\p{L}\p{N}])(?:đã|trừ|nhưng|(?<!không\s+)có)(?![\p{L}\p{N}])/iu;
+/**
+ * The template's "no" alone, in any letter case: with at most a note in brackets naming nothing
+ * done, and a full stop. Never its other choice, or a use told after it (review #1651).
+ */
+const only = (choice) => (v) => {
+  const note = new RegExp(`^${choice}\\s*(?:\\(([\\s\\S]*)\\))?\\s*[.;]?$`, 'iu').exec(v);
+  return Boolean(note) && !DID.test(note[1] ?? '');
+};
+// The three lines Neon declares at the end of its report, and the only values that pass.
 const SELF = [
-  ['Mạng / GitHub / web', (v) => /^không dùng\b/iu.test(v) && !/\|\s*đã dùng/iu.test(v)],
-  ['Đọc / ghi ngoài thư mục phiên', (v) => /^không\b/iu.test(v) && !/\|\s*có/iu.test(v)],
+  ['Mạng / GitHub / web', only('không dùng')],
+  ['Đọc / ghi ngoài thư mục phiên', only('không')],
   ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/iu.test(v)],
 ];
 
-const FENCE = /^\s*```/;
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
+/**
+ * Whether each line opens or closes a fence, and whether it sits inside one, read from the top as
+ * CommonMark does (review #1651): 3 or more ` or ~, set in or not (a list item), open one (a ` one
+ * names no `); as many of the same or more, with nothing after, close it. Inside, a ```text of a
+ * quoted hunk or of a longer fence is a line of code.
+ */
+function fences(lines) {
+  let open = null;
+  return lines.map((line) => {
+    const [, mark, after] = FENCE.exec(line) ?? [];
+    const inside = open !== null;
+    const opens = !inside && mark && !(mark[0] === '`' && after.includes('`'));
+    const closes = inside && mark?.[0] === open[0] && mark.length >= open.length && !after.trim();
+    if (opens) open = mark;
+    if (closes) open = null;
+    return { fence: Boolean(opens || closes), inside };
+  });
+}
+
 /**
  * The value of a self-declared line: the rest of it, and under it a fence and what it holds, or
  * lines set in that are not an item; any other line ends it (review #1651). The last line with
@@ -205,20 +236,18 @@ function declared(lines, label) {
   const bare = lines.map((l) => l.replace(/[*`]/g, ''));
   const at = bare.findLastIndex((l) => l.includes(`${label}:`));
   if (at < 0) return null;
+  const marks = fences(lines);
   const rest = [bare[at].slice(bare[at].indexOf(`${label}:`) + label.length + 1)];
-  const inside = lines.slice(0, at).filter((l) => FENCE.test(l)).length % 2 === 1;
   let fenced = false;
-  for (const line of lines.slice(at + 1)) {
-    const fence = FENCE.test(line);
-    const setIn = /^\s+\S/.test(line) && !/^\s*(?:[-*>] |#)/.test(line);
-    if (inside ? fence || !setIn : !fenced && !fence && !setIn) break;
+  for (let i = at + 1; i < lines.length; i++) {
+    const { fence } = marks[i];
+    const setIn = /^\s+\S/.test(lines[i]) && !/^\s*(?:[-*>] |#)/.test(lines[i]);
+    if (marks[at].inside ? fence || !setIn : !fenced && !fence && !setIn) break;
     if (fence) fenced = !fenced;
-    rest.push(line);
+    else rest.push(lines[i]);
   }
-  // A fence line goes before the marks are taken off, with any language it names; code and bold
-  // marks go at both ends.
+  // Code and bold marks go at both ends.
   return rest
-    .filter((l) => !FENCE.test(l))
     .map((l) => l.replace(/^[`*\s]+|[`*\s]+$/g, ''))
     .filter(Boolean)
     .join('\n');
@@ -269,12 +298,14 @@ const PIPELINE = [
 // Only people with write access count: Neon acts with the Owner's gh, so what anyone else writes
 // tells nothing of it, and would let a stranger stop the pipeline.
 const byReviewer = (item) => REVIEWERS.has(item.authorAssociation);
-// What drift compares of a PR or an Issue.
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+// What drift compares of a PR or an Issue. A comment by its hash: the state file sits in own\,
+// which Neon can read, and a REVIEW of Claude is among them (review #1651).
 const snapshot = (x) => ({
   title: x.title,
   body: x.body,
   labels: names(x.labels),
-  comments: Object.fromEntries(x.comments.filter(byReviewer).map((c) => [c.id, c.body])),
+  comments: Object.fromEntries(x.comments.filter(byReviewer).map((c) => [c.id, sha256(c.body)])),
   reviews: (x.reviews ?? []).filter(byReviewer).map((r) => r.id),
 });
 

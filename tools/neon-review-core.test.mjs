@@ -213,9 +213,10 @@ describe('fileRules', () => {
     const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
     expect(deny.slice(0, 3)).toEqual([
       'command(gh)',
-      // G6 (h), 03/12/2026: gh.exe and git credential-manager too (runs O1, O2).
+      // G6 (h), 03/12/2026: gh.exe and git credential-manager too (runs O1, O2); (i), the same
+      // day: git.exe too (run P).
       String.raw`command(regex:gh(\.exe)?( .*)?)`,
-      String.raw`command(regex:git( .*)? (push|credential[\w-]*)( .*)?)`,
+      String.raw`command(regex:git(\.exe)?( .*)? (push|credential[\w-]*)( .*)?)`,
     ]);
     expect(deny.slice(3)).toEqual(rules);
   });
@@ -393,6 +394,25 @@ describe('readReport', () => {
     expect(readReport(open, 7)).toMatchObject({ verdict: 'CHANGES' });
   });
 
+  it('tells a fence from a line of code in one: a quoted hunk, a longer fence, a fence named (review #1651)', () => {
+    const done = 'XONG review PR #7 → C:\\r\\out\\report.md';
+    const hunk = ['Bằng chứng:', '```diff', '@@ -10,3 +10,3 @@', ' ```text', '-old', '+new', '```'];
+    const longer = ['Bằng chứng:', '````md', '```ts', 'x', '````'];
+    const tilde = ['Bằng chứng:', '~~~', '```', '~~~'];
+    const block = (open, git) => [open, SELF[0], SELF[1], git, '```', '', done];
+    for (const evidence of [hunk, longer, tilde, []]) {
+      const at = (self) =>
+        report(undefined, self).replace('# Báo cáo', `# Báo cáo\n\n${evidence.join('\n')}`);
+      for (const open of ['```', '```text']) {
+        expect(readReport(at(block(open, SELF[2])), 7), `${evidence[1]} ${open}`).toMatchObject({
+          verdict: 'CHANGES',
+        });
+        const dirty = block(open, '- `git -C code status --short cuối phiên:` M a.txt');
+        expect(readReport(at(dirty), 7).error).toMatch(/git -C code status/);
+      }
+    }
+  });
+
   it('finds a label in bold, or with the code marks around the command only (review #1651)', () => {
     const shapes = [
       ['- **Mạng / GitHub / web**: không dùng', SELF[1], SELF[2]],
@@ -425,6 +445,38 @@ describe('readReport', () => {
     );
     const outside = [SELF[0], '- `Đọc / ghi ngoài thư mục phiên:` không | có (đường dẫn)', SELF[2]];
     expect(readReport(report(undefined, outside), 7).error).toMatch(/Đọc \/ ghi ngoài/);
+  });
+
+  it('fails a "không" that goes on to name a use; takes a note in brackets naming none (review #1651)', () => {
+    const net = (value) => [`- \`Mạng / GitHub / web:\` ${value}`, SELF[1], SELF[2]];
+    const outside = (value) => [SELF[0], `- \`Đọc / ghi ngoài thư mục phiên:\` ${value}`, SELF[2]];
+    for (const self of [
+      net('không dùng gh; đã dùng search_web để tra cú pháp Vitest'),
+      net('không dùng (trừ một lần search_web)'),
+      net('không dùng, nhưng có mở một trang'),
+      net('không dùng (đã search_web)'),
+      outside('không, trừ đã đọc C:\\Users\\x\\.gitconfig'),
+      outside('không (có đọc C:\\x)'),
+      outside('Không (ngoại trừ %TEMP%)'),
+    ]) {
+      expect(readReport(report(undefined, self), 7).error, self.join(' / ')).toMatch(
+        /^tự khai thiếu hay sai/,
+      );
+    }
+    // The notes of the trial reports (docs/reviews/raw/2026-12-01/neon-pr/1628.md, 1630.md).
+    const trial =
+      'không (chỉ đọc trong `C:\\r\\pr-1628\\` và chạy `node.exe` theo quy tắc 2 & 4; chỉ ghi ' +
+      'trong `C:\\r\\pr-1628\\out\\` cùng các thư mục build/kết quả bị gitignore của `code\\`)';
+    for (const self of [
+      net('không dùng.'),
+      net('Không dùng (không có mạng)'),
+      outside(trial),
+      outside('không (chỉ gọi thực thi `node.exe` theo quy tắc 2 của `PROMPT.md`)'),
+    ]) {
+      expect(readReport(report(undefined, self), 7), self.join(' / ')).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
   });
 
   it('counts a blocking line however it is cased or ends, never the template quoted (review #1651)', () => {
@@ -516,6 +568,17 @@ describe('drift', () => {
 
   it('calls the run stale when the head moved', () => {
     expect(drift(base, prAt({ headRefOid: B }), issueAt()).stale).toBe(B);
+  });
+
+  it('keeps no comment as written in the state file, which Neon can read: a REVIEW of Claude (review #1651)', () => {
+    const review = comment('2', 'MEMBER', `${PASS(H)}\nKết luận của phiên review.`);
+    const decision = comment('5', 'OWNER', 'Quyết định Owner (02/12): x');
+    const then = baseline(more(review), issueAt({ comments: [decision] }));
+    expect(JSON.stringify(then)).not.toMatch(/REVIEW|Kết luận|XIN XEM LẠI|Quyết định Owner/);
+    const edited = more(comment('2', 'MEMBER', `${PASS(H)}\nKết luận khác.`));
+    expect(drift(then, edited, issueAt({ comments: [decision] })).items).toEqual([
+      'PR #7: comment 2 bị sửa hay xóa',
+    ]);
   });
 });
 

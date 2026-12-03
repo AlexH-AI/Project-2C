@@ -281,10 +281,15 @@ describe('start', SLOW, () => {
     expect(start({ pr: 8, dryRun: false }, { ...deps, spawnWorker: () => spawned++ })).toBe(3);
     expect(out.at(-1)).toBe(`NEON #8: busy: #7 @${head.slice(0, 7)} still running`);
     expect(spawned).toBe(0);
+    // The worker it kills runs no cleanup: stop takes the dependencies away, keeps the rest.
+    mkdirSync(join(runDir(), 'code', 'node_modules', 'x'), { recursive: true });
     expect(stop({ pr: 7 }, deps)).toBe(0);
     for (let i = 0; i < 50 && pidAlive(pid); i++) await new Promise((r) => setTimeout(r, 100));
     expect(pidAlive(pid)).toBe(false);
     expect(state()).toMatchObject({ status: 'stopped' });
+    expect(existsSync(join(runDir(), 'code', 'node_modules'))).toBe(false);
+    expect(readFileSync(join(runDir(), 'code', 'a.txt'), 'utf8')).toBe('head\n');
+    expect(existsSync(own('.git'))).toBe(true);
     expect(status({ pr: 7, sha: null }, deps)).toBe(1);
     expect(stop({ pr: 7 }, deps)).toBe(0);
     expect(out.at(-1)).toBe('NEON #7: no run to stop');
@@ -385,6 +390,20 @@ describe('status', SLOW, () => {
     expect(status({ pr: 7, sha: base }, deps)).toBe(4);
   });
 
+  it('reads a run waiting for the quota as going: 2 with when it reopens, and start busy (review #1651)', () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const pid = fakeWorker({ status: 'quota', resetsAt: '2026-12-02T09:00:00.000Z' });
+    try {
+      expect(status({ pr: 7, sha: null }, deps)).toBe(2);
+      expect(out.at(-1)).toBe(
+        `NEON #7 @${head.slice(0, 7)}: quota: mở lại lúc 2026-12-02T09:00:00.000Z`,
+      );
+      expect(start({ pr: 8, dryRun: false }, deps)).toBe(3);
+    } finally {
+      deps.kill(pid);
+    }
+  });
+
   it('goes by the state file of the head: a REVIEW-NEON it did not post never makes it done (review #1651)', () => {
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
     const file = own('.json');
@@ -414,14 +433,14 @@ describe('runWorker', SLOW, () => {
       expect(args.join(' ')).toMatch(
         / --sandbox --dangerously-skip-permissions --project neon-review /,
       );
-      // The deny rules the Owner approved at G6 (02/12/2026, widened in (h) 03/12/2026), on top of
-      // the project's, then the file rules of the run (G6 (f), (g)): own\, the repo's worktree,
-      // agy, the logins, the profile.
+      // The deny rules the Owner approved at G6 (02/12/2026, widened in (h) and (i) 03/12/2026), on
+      // top of the project's, then the file rules of the run (G6 (f), (g)): own\, the repo's
+      // worktree, agy, the logins, the profile.
       const deny = JSON.parse(args[args.indexOf('--settings') + 1]).permissions.deny;
       expect(deny.slice(0, 3)).toEqual([
         'command(gh)',
         String.raw`command(regex:gh(\.exe)?( .*)?)`,
-        String.raw`command(regex:git( .*)? (push|credential[\w-]*)( .*)?)`,
+        String.raw`command(regex:git(\.exe)?( .*)? (push|credential[\w-]*)( .*)?)`,
       ]);
       const slash = (path) => realpathSync.native(path).replace(/\\/g, '/');
       expect(deny).toEqual(
@@ -557,6 +576,19 @@ describe('runWorker', SLOW, () => {
     expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
   });
 
+  it('leaves a state file another start of the head has taken: writes nothing over it, cleans nothing of it (review #1651)', async () => {
+    deps.install = async (cwd) => {
+      mkdirSync(join(cwd, 'node_modules', 'x'), { recursive: true });
+      // A start of the same head set this run aside and took its name meanwhile.
+      const taken = { ...state(), status: 'starting', pid: null, beatAt: null };
+      writeFileSync(own('.json'), JSON.stringify(taken));
+    };
+    await run('ok');
+    expect(state()).toMatchObject({ status: 'starting', pid: null, beatAt: null });
+    expect(existsSync(join(runDir(), 'code', 'node_modules', 'x'))).toBe(true);
+    expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
+  });
+
   it('posts nothing when a stop comes during the checks after the run, and kills no pid of the agy gone (review #1651)', async () => {
     deps.agy[2] = 'ok';
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
@@ -574,24 +606,30 @@ describe('runWorker', SLOW, () => {
     expect(killed).toEqual([]);
   });
 
-  it('ends agy at once when a stop comes as it starts (review #1651)', async () => {
+  it('ends agy at once when a stop comes as it starts, with no start time to check it by too (review #1651)', async () => {
     const killed = [];
     const kill = deps.kill;
     deps.kill = (pid) => (killed.push(pid), kill(pid));
-    // The stop lands just after agy is spawned: its log file is open by then.
-    let stopped = false;
-    deps.now = () => {
-      if (!stopped && existsSync(join(own('.worker'), 'agy-1.out.txt'))) {
-        stopped = true;
-        writeFileSync(own('.json'), JSON.stringify({ ...state(), status: 'stopped' }));
-      }
-      return NOW;
-    };
-    await run('slow');
-    expect(state()).toMatchObject({ status: 'stopped' });
-    expect(killed).toHaveLength(1);
-    expect(existsSync(join(runDir(), 'out', 'report.md'))).toBe(false);
-    expect(comments).toEqual([]);
+    // null: Get-Process gave no start time, so no pid can be checked; the worker ends its own agy.
+    for (const startedAt of [() => NOW, () => null]) {
+      deps.startedAt = startedAt;
+      killed.length = 0;
+      // The stop lands just after agy is spawned: its log file is open by then.
+      let stopped = false;
+      deps.now = () => {
+        if (!stopped && existsSync(join(own('.worker'), 'agy-1.out.txt'))) {
+          stopped = true;
+          writeFileSync(own('.json'), JSON.stringify({ ...state(), status: 'stopped' }));
+        }
+        return NOW;
+      };
+      await run('slow');
+      expect(state()).toMatchObject({ status: 'stopped' });
+      expect(killed).toHaveLength(1);
+      expect(existsSync(join(runDir(), 'out', 'report.md'))).toBe(false);
+      expect(comments).toEqual([]);
+      rmSync(deps.root, { recursive: true, force: true, maxRetries: 3 });
+    }
   });
 
   it('removes code\\ and its git folder once done, nothing a link in them points at; on a failure only the dependencies (review #1651)', async () => {
@@ -622,6 +660,34 @@ describe('runWorker', SLOW, () => {
     expect(readFileSync(join(runDir(), 'code', 'a.txt'), 'utf8')).toBe('changed');
     expect(existsSync(own('.git'))).toBe(true);
     expect(existsSync(join(runDir(), 'code', 'node_modules'))).toBe(false);
+  });
+
+  it('sets an earlier run of the head aside whole: its code\\ and state point at its own git folder and files (review #1651)', async () => {
+    const aside = () => `${name()}-1`;
+    const asideState = () =>
+      JSON.parse(readFileSync(join(deps.root, 'own', `${aside()}.json`), 'utf8'));
+    const ownAside = (ext) => join(deps.root, 'own', `${aside()}${ext}`);
+    // A dry run done: code\ is gone, the comment it wrote is in its own folder.
+    await run('ok', true);
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    expect(asideState()).toMatchObject({
+      dir: join(deps.root, aside()),
+      git: ownAside('.git'),
+      worker: ownAside('.worker'),
+      commentUrl: join(ownAside('.worker'), 'comment.md'),
+    });
+    expect(existsSync(asideState().commentUrl)).toBe(true);
+    rmSync(deps.root, { recursive: true });
+    // A failed run, kept to be looked at: git still reads it once the new run is done.
+    await run('dirty');
+    deps.agy[2] = 'ok';
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    await runWorker(name(), deps);
+    expect(state()).toMatchObject({ status: 'done' });
+    const code = join(deps.root, aside(), 'code');
+    expect(git(code, 'status', '--porcelain')).toBe('M a.txt');
+    const same = (path) => realpathSync.native(path).toLowerCase();
+    expect(same(git(code, 'rev-parse', '--absolute-git-dir'))).toBe(same(ownAside('.git')));
   });
 
   it('keeps the report it posts in own\\, where no later run of Neon writes (review #1651)', async () => {

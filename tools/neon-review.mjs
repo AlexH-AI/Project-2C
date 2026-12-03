@@ -30,6 +30,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -248,7 +249,11 @@ function real(path) {
   return join(realpathSync.native(at), ...rest);
 }
 
-/** Keeps an earlier run of the same head (failed, stopped, a dry run) as `<name>-<k>`. */
+/**
+ * Keeps an earlier run of the same head (failed, stopped, a dry run) as `<name>-<k>`, whole: its
+ * code\.git and the paths in its state file name the new names, or git there would read the git
+ * folder of the run that takes the old name (review #1651).
+ */
 function setAside(d, name) {
   const paths = (n) => [join(d.root, n), ...['.json', '.git', '.worker'].map((e) => own(d, n, e))];
   const taken = (n) => paths(n).some((p) => existsSync(p));
@@ -257,6 +262,24 @@ function setAside(d, name) {
   while (taken(`${name}-${k}`)) k++;
   const to = paths(`${name}-${k}`);
   paths(name).forEach((p, i) => existsSync(p) && renameSync(p, to[i]));
+  const [dir, file, gitDir, worker] = to;
+  const dotGit = join(dir, 'code', '.git');
+  // Written in place: git hides the file, and Windows refuses to create a hidden file anew.
+  if (existsSync(dotGit)) {
+    truncateSync(dotGit);
+    writeFileSync(dotGit, `gitdir: ${resolve(gitDir).replace(/\\/g, '/')}\n`, { flag: 'r+' });
+  }
+  const s = readJson(file);
+  if (!s) return;
+  // A dry run's comment is a file in its worker folder.
+  const comment = s.commentUrl === join(s.worker, 'comment.md') ? join(worker, 'comment.md') : null;
+  writeJson(file, {
+    ...s,
+    dir: resolve(dir),
+    git: gitDir,
+    worker,
+    commentUrl: comment ?? s.commentUrl,
+  });
 }
 
 export function start({ pr: n, dryRun }, d) {
@@ -355,6 +378,26 @@ export function status({ pr: n, sha }, d) {
   return code;
 }
 
+/**
+ * What a run leaves goes when it ends (review #1651): the copied dependencies (~340 MB) however
+ * it ends; code\ and its git folder (~50 MB) once done or stale, kept to be looked at otherwise.
+ * The report, the inputs and the logs stay. rmSync takes a junction away, never what it points
+ * at; it tries again while a process just killed still holds a file.
+ */
+function cleanUp(state) {
+  const over = ['done', 'stale'].includes(state.status);
+  const gone = over
+    ? [join(state.dir, 'code'), state.git]
+    : [join(state.dir, 'code', 'node_modules')];
+  for (const path of gone) {
+    try {
+      rmSync(path, { recursive: true, force: true, maxRetries: 10 });
+    } catch {
+      // a file still held: left for a cleanup by hand
+    }
+  }
+}
+
 /** Stops the runs of the PR not ended yet: their agy and its children, then the worker. */
 export function stop({ pr: n }, d) {
   const mine = runs(d).filter((s) => s.pr === n && UNFINISHED.has(s.status));
@@ -367,14 +410,16 @@ export function stop({ pr: n }, d) {
     if (beats && sameProcess(d, s.pid, s.pidStartedAt, 'node')) d.kill(s.pid);
     const file = stateFile(d, runName(n, s.head));
     writeJson(file, { ...readJson(file), status: 'stopped', reason: null });
+    // A worker killed runs no cleanup of its own; one left alive cleans up too (review #1651).
+    cleanUp({ ...s, status: 'stopped' });
     d.print(line(n, s.head, 'stopped'));
   }
   return EXIT.done;
 }
 
 /**
- * One agy run, its streams in `<dir>.worker\agy-<k>.out.txt` / `.err.txt`; `started` gets its pid
- * (and may end it: a run stopped meanwhile).
+ * One agy run, its streams in `<dir>.worker\agy-<k>.out.txt` / `.err.txt`; `started` gets its
+ * child process (and may end it: a run stopped meanwhile).
  */
 function runAgy(d, state, k, started) {
   const path = (ext) => join(state.worker, `agy-${k}.${ext}.txt`);
@@ -388,7 +433,7 @@ function runAgy(d, state, k, started) {
       windowsHide: true,
     });
     try {
-      started(child.pid ?? null);
+      started(child);
     } catch {
       // Stopped meanwhile: `started` ended agy, whose end comes next.
     }
@@ -477,14 +522,20 @@ export async function runWorker(name, d) {
   const file = stateFile(d, name);
   let state = /^pr-\d+-[0-9a-f]{7}$/.test(name ?? '') ? readJson(file) : null;
   if (state?.status !== 'starting' || state.pid) return EXIT.look;
-  // A stop written on disk ends the run here too: it is never written over (review #1651).
+  // A stop written on disk ends the run here too: it is never written over (review #1651). So does
+  // a state file with another pid: a start of the same head set this run aside and took its name
+  // (once a stop could not tell this process, review #1651), so the file and folder are not ours.
   let stopped = false;
+  let taken = false;
+  // The agy this process runs, ended through its own child while that has not exited: no pid or
+  // start time to check, which Get-Process may not give (review #1651).
+  let agy = null;
   const save = (patch) => {
-    if (readJson(file)?.status === 'stopped') {
+    const now = readJson(file);
+    taken ||= Boolean(state.pid) && now !== null && now.pid !== state.pid;
+    if (now?.status === 'stopped' || taken) {
       stopped = true;
-      // The agy running, or just started (its pid in the patch); none once it ended (review #1651).
-      const { agyPid, agyStartedAt } = { ...state, ...patch };
-      if (sameProcess(d, agyPid, agyStartedAt, 'agy')) d.kill(agyPid);
+      if (agy?.pid && agy.exitCode === null && agy.signalCode === null) d.kill(agy.pid);
       throw new Error('stopped');
     }
     state = { ...state, ...patch, beatAt: iso(d.now()) };
@@ -503,9 +554,10 @@ export async function runWorker(name, d) {
     for (;;) {
       save({});
       const k = state.attempts + 1;
-      const run = await runAgy(d, state, k, (pid) =>
-        save({ attempts: k, agyPid: pid, agyStartedAt: iso(d.now()) }),
-      );
+      const run = await runAgy(d, state, k, (child) => {
+        agy = child;
+        save({ attempts: k, agyPid: child.pid ?? null, agyStartedAt: iso(d.now()) });
+      });
       // agy ended: its pid may soon be another process's.
       save({ agyPid: null });
       const outcome = agyOutcome({ ...run, at: d.now() });
@@ -539,21 +591,7 @@ export async function runWorker(name, d) {
     }
   } finally {
     clearInterval(beat);
-    // What a run leaves goes when it ends (review #1651): the copied dependencies (~340 MB)
-    // however it ends; code\ and its git folder (~50 MB) once done or stale, kept to be looked at
-    // otherwise. The report, the inputs and the logs stay. rmSync takes a junction away, never
-    // what it points at.
-    const over = ['done', 'stale'].includes(state.status);
-    const gone = over
-      ? [join(state.dir, 'code'), state.git]
-      : [join(state.dir, 'code', 'node_modules')];
-    for (const path of gone) {
-      try {
-        rmSync(path, { recursive: true, force: true, maxRetries: 3 });
-      } catch {
-        // a file still held: left for a cleanup by hand
-      }
-    }
+    if (!taken) cleanUp(state);
   }
   return EXIT.done;
 }
