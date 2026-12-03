@@ -116,8 +116,8 @@ Nhịp thừa là chuyện thường: lệnh chờ cũ xong muộn, nhắc của
 - `neon <N> --once` ra mã 3 `no Neon run for @<sha7 của H>`: `H` chưa có lần chạy;
 - không phiên code nào đang chạy việc của `N`, và dòng `AUTO-CHILD` cuối của phiên code giữ `N` không phải `CẦN OWNER` / `KHÔNG ĐỒNG Ý` còn chờ câu trả lời (sau dòng đó chưa có tin nào của phiên điều phối). Phiên code ghi thân PR và comment trong lượt của nó, trước dòng `AUTO-CHILD` (§3.0). Một lần ghi sau lúc `start` (thân PR, comment ngoài REVIEW, `XIN XEM LẠI`, quyết định Owner) làm bước kiểm sau chạy thấy GitHub lệch, và lần chạy lỗi.
 
-Làm, trong `C:/workspace/Project-2C-auto`: `node tools/neon-review.mjs stop <N>` (dừng lần chạy của head cũ của cùng PR nếu còn; `H` chưa có lần chạy nên không mất gì), rồi `node tools/neon-review.mjs start <N>`. Không bao giờ `stop <N>` khi `H` đã có lần chạy: lệnh dừng mọi lần chạy dở của PR, kể cả của `H`.
-- `start` mã 0 (`started`): Neon của `H` đã giao. Lần chạy tự dựng thư mục, cài dependency, chạy `agy`, chờ hạn mức nếu hết, kiểm sau chạy và đăng `REVIEW-NEON:` lên PR.
+Làm, trong `C:/workspace/Project-2C-auto`: `node tools/neon-review.mjs stop <N>` (dừng lần chạy của head cũ của cùng PR nếu còn; `H` chưa có lần chạy nên không mất gì), rồi `node tools/neon-review.mjs start <N>`. Không `stop <N>` khi lần chạy của `H` đang chạy hay chờ hạn mức (`neon --once` mã 2) hay đã xong (mã 0): lệnh dừng mọi lần chạy dở của PR, kể cả của `H`. Chỉ `stop` khi `H` chưa có lần chạy, hay lần chạy của `H` đã lỗi (§5 "Neon lỗi").
+- `start` mã 0 (`started`): Neon của `H` đã giao; bảng bước của nhịp này coi `neon --once` là mã 2. Lần chạy tự dựng thư mục, cài dependency, chạy `agy`, chờ hạn mức nếu hết, kiểm sau chạy và đăng `REVIEW-NEON:` lên PR.
 - `start` mã 3 với dòng `busy: #<P> @… still running`: lần chạy của PR khác chưa xong (mỗi lúc một lần trên máy, vì hạn mức): `H` chờ lượt (hàng "Neon chờ lượt" của bảng). Pipeline chạy một Issue mỗi lúc nên việc này hiếm.
 - `start` mã 3 với lý do khác, hay mã 64: Neon lỗi, hỏi Owner như §5 "Neon lỗi".
 
@@ -410,7 +410,7 @@ Chỉ phiên điều phối merge, luôn bằng `node tools/merge-pr.mjs`. Lện
 
 1. Câu hỏi trích nguyên văn dòng của `node tools/neon-review.mjs status <N>` (như `failed: GitHub lệch: …`, `failed: tự khai thiếu hay sai: …`, `failed: agy exit 1: …`) hay dòng của `start`, và nêu thư mục của lần chạy: `C:\workspace\neon-review\pr-<N>-<sha7>\` (báo cáo, probe ở `out\`), log ở `C:\workspace\neon-review\own\pr-<N>-<sha7>.worker\`.
 2. Phương án: "Chạy lại Neon cho head này" / "Dừng pipeline". Lý do là `GitHub lệch` (có thể Neon đã ghi lên GitHub dưới tài khoản Owner): "Dừng pipeline" là phương án đề xuất, câu hỏi nói rõ điều đó; lý do khác: "Chạy lại" là đề xuất.
-3. Owner chọn chạy lại: đăng comment quyết định như "Cách hỏi" (bước kiểm sau chạy bỏ qua comment `Quyết định Owner (…)`), rồi trong `C:/workspace/Project-2C-auto`: `node tools/neon-review.mjs start <N>` (lần chạy lỗi của cùng head được dời sang `pr-<N>-<sha7>-<k>`, giữ để xem). `start` báo `busy` thì chờ lượt như §2; từ chối lần nữa thì hỏi lại với dòng mới. Lệnh chờ: `neon <N> --timeout 15`.
+3. Owner chọn chạy lại: đăng comment quyết định như "Cách hỏi" (bước kiểm sau chạy bỏ qua comment `Quyết định Owner (…)`), rồi trong `C:/workspace/Project-2C-auto`: `node tools/neon-review.mjs stop <N>` (lần chạy mà tiến trình nền đã chết vẫn ghi `running` trong file trạng thái, và `agy` của nó có thể còn chạy: không dừng thì `start` báo `busy` vì chính nó), rồi `node tools/neon-review.mjs start <N>` (lần chạy lỗi của cùng head được dời sang `pr-<N>-<sha7>-<k>`, giữ để xem). `start` báo `busy` vì PR khác thì chờ lượt như §2; từ chối lần nữa thì hỏi lại với dòng mới. Lệnh chờ: `neon <N> --timeout 15`.
 
 **DS mới lúc merge** (Owner quyết 26/11/2026, T-513 #1520). Trước đây phiên viết PR sổ đọc hết REVIEW rồi mới dừng `CẦN OWNER` để hỏi tên DS (đợt 25/11: PR #1511, #1513). Nay phiên điều phối hỏi ngay sau khi merge, trước khi giao §3.5:
 
