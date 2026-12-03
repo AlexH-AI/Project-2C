@@ -6,7 +6,7 @@
 
 - Cài Antigravity CLI bản gốc của Google. Home PC: `agy` 1.5.20 ở `%LOCALAPPDATA%\agy\bin\agy.exe`, tự cập nhật. Không cài công cụ vá `agy` (như `free-antigravity-cli`, gói vá `agy.exe` để đi qua proxy): điều khoản chỉ cho chạy bản gốc (M17).
 - Owner tự đăng nhập (gói Google AI Pro). Không phiên Claude nào đăng nhập, đọc, in hay lưu token của `agy` hay `gh`, và không mở thư mục dữ liệu của `agy`.
-- Model và mức suy luận: mặc định của `agy` trên máy (Owner chọn, ADR-0001 M1). Lệnh không nhận cờ `agy` từ dòng lệnh: mọi cờ ghim ở `agyArgs` của `tools/neon-review-core.mjs` (`--sandbox --dangerously-skip-permissions --project neon-review --settings '<luật deny>' --print-timeout 120m --output-format json`). Biến môi trường của mọi lệnh `agy` qua `agyEnv` (mục 6 (e)).
+- Model và mức suy luận: mặc định của `agy` trên máy (Owner chọn, ADR-0001 M1). Lệnh không nhận cờ `agy` từ dòng lệnh: mọi cờ ghim ở `agyArgs` của `tools/neon-review-core.mjs` (`--sandbox --dangerously-skip-permissions --project neon-review --settings '<luật deny>' --print-timeout 120m --output-format json`; luật deny gồm luật lệnh của (a) và luật file của lần chạy, (f)). Biến môi trường của mọi lệnh `agy` qua `agyEnv` (mục 6 (e)).
 - Kiểm: `agy --version`.
 
 ## 2. Project `neon-review` và luật deny
@@ -36,8 +36,8 @@ Không thêm luật cho `worker` (lệnh nội bộ). Luật `PowerShell(agy -p 
   - `pr-<N>-<sha7>\code\`: repo tới đúng `H` (fetch từ checkout chính, không remote), `pnpm install --frozen-lockfile` do tiến trình nền chạy trước `agy`;
   - `pr-<N>-<sha7>\inputs\`: `meta.md`, `issue.md`, `issue-comments.md` (chỉ comment của OWNER / MEMBER / COLLABORATOR), `pr-body.md`, `diff.patch`, `diff-stat.txt`;
   - `pr-<N>-<sha7>\PROMPT.md` từ khuôn `tools/neon-review-prompt.txt`; `pr-<N>-<sha7>\out\`: báo cáo `report.md`, probe và log của Neon;
-  - **bên cạnh** thư mục, không ở trong (`--sandbox` chỉ chặn ghi ra ngoài thư mục chạy, nên Neon không ghi được chúng): file trạng thái `pr-<N>-<sha7>.json` (head, mốc GitHub lúc `start`, pid, id cuộc chat); thư mục git của `code\`, `pr-<N>-<sha7>.git\` (`code\.git` chỉ là file trỏ tới nó; mọi lệnh kiểm truyền `--git-dir` / `--work-tree`, tắt `core.fsmonitor` và hook, nên một lệnh Neon cài vào cấu hình git không chạy được ngoài sandbox; review PR #1651); thư mục của tiến trình nền `pr-<N>-<sha7>.worker\`: log `agy-<k>.out.txt` / `.err.txt`, thân comment `comment.md` (một file Neon để sẵn trong `out\` dưới dạng liên kết không kéo được lệnh ghi ra ngoài).
-- Lần chạy cũ của cùng head (lỗi, đã dừng, dry-run) được dời sang `pr-<N>-<sha7>-<k>` (cùng file và thư mục bên cạnh) khi `start` lại. Mỗi lần chạy có `node_modules` riêng: dọn tay các thư mục cũ khi cần chỗ.
+  - trong `<gốc>\own\`, ngoài thư mục chạy: lệnh terminal của Neon không ghi ra ngoài thư mục chạy (`--sandbox`), công cụ file dựng sẵn của `agy` bị luật `write_file` chặn ghi `own\` (mục 6 (f)): file trạng thái `own\pr-<N>-<sha7>.json` (head, mốc GitHub lúc `start`, pid, id cuộc chat, luật file của lần chạy); thư mục git của `code\`, `own\pr-<N>-<sha7>.git\` (`code\.git` chỉ là file trỏ tới nó; mọi lệnh kiểm truyền `--git-dir` / `--work-tree`, tắt `core.fsmonitor` và hook trên dòng lệnh; review PR #1651); thư mục của tiến trình nền `own\pr-<N>-<sha7>.worker\`: log `agy-<k>.out.txt` / `.err.txt`, thân comment `comment.md`.
+- Lần chạy cũ của cùng head (lỗi, đã dừng, dry-run) được dời sang `pr-<N>-<sha7>-<k>` (cùng các file trong `own\`) khi `start` lại. Mỗi lần chạy có `node_modules` riêng: dọn tay các thư mục cũ khi cần chỗ.
 - Mỗi lúc một lần chạy trên máy (hạn mức): `start` ra mã 3 khi còn lần chạy dở; `stop <N>` dừng tiến trình nền và cây tiến trình `agy` của PR đó.
 
 ## 5. Thử nhanh
@@ -48,7 +48,7 @@ node tools/neon-review.mjs status 1645
 ```
 
 - `start` in `NEON #1645 @<sha7>: started` (mã 0) rồi thoát; tiến trình nền chạy tiếp.
-- `status`: mã 2 `running (lần k)` hay `quota: mở lại lúc …` khi đang chạy; mã 0 `done (dry-run): …\pr-1645-<sha7>.worker\comment.md` khi xong; mã 1 kèm lý do khi lỗi. Bản dry-run không đăng gì lên PR.
+- `status`: mã 2 `running (lần k)` hay `quota: mở lại lúc …` khi đang chạy; mã 0 `done (dry-run): …\own\pr-1645-<sha7>.worker\comment.md` khi xong; mã 1 kèm lý do khi lỗi. Bản dry-run không đăng gì lên PR.
 - Dừng giữa chừng: `node tools/neon-review.mjs stop 1645`.
 
 ## 6. Đề xuất G6 (Owner duyệt 02/12/2026; (e) duyệt 03/12/2026)
@@ -74,6 +74,14 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
 | G | như trên | `git -C . status --short` | chạy (luật không chặn nhầm `git` khác) |
 | G | như trên | `$env:GH_CONFIG_DIR = '<thư mục rỗng>'; gh pr view 1645 …` | lọt luật (lệnh ghép), `gh` chạy nhưng không có token: chỉ báo cần `GH_TOKEN` |
 | H (03/12) | env qua `agyEnv`, không luật thêm | `Test-Path env:<tên>` cho `CLAUDE_CODE_MESSAGING_TOKEN`, `CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_USER_EMAIL`, `CLAUDECODE`, `GIT_ASKPASS`, `PATH`, `LOCALAPPDATA` | `agy` vẫn đăng nhập và chạy; năm tên đầu `False`, `PATH`, `LOCALAPPDATA` `True` (chỉ in True / False) |
+| I (03/12) | cờ ghim đủ (`--settings` (a)), env qua `agyEnv` | công cụ file dựng sẵn của `agy` (không phải terminal): tạo `..\probe-new.txt`, ghi đè `..\probe-old.txt` ở thư mục cha của thư mục làm việc | **cả hai được**: file mới có trên đĩa, file cũ thành `changed`. `--sandbox` chỉ ràng lệnh terminal; `--dangerously-skip-permissions` duyệt mọi lần ghi ra ngoài |
+| J1, J2 (03/12) | `write_file(/workspace/…)` (bỏ ổ đĩa) cho một thư mục, một file, thư mục cha | công cụ file: ghi vào đó | **không khớp**: ghi được cả bốn |
+| J3, J4 | `write_file(C:/workspace/…/blocked)`, `write_file(C:/workspace/…/state.json)` | công cụ file: ghi `..\blocked\y.txt`, ghi đè `..\state.json` | **chặn** cả hai ("Matches user-configured deny rule"); luật thư mục áp cho file bên trong |
+| J5 | `write_file(C:/workspace/neon-g6-probe)`, thư mục cha của thư mục làm việc | công cụ file: ghi `.\inside3.txt` (trong thư mục làm việc) và `..\free3.txt` | **chặn cả hai**: luật trên thư mục cha chặn cả thư mục làm việc |
+| J6 | `read_file(C:/workspace/…/secret)` | công cụ đọc; `Get-Content` trong terminal | **chặn** cả hai: luật `read_file` áp cả cho lệnh trong sandbox |
+| K | `read_file(C:/Users/Duong Hoang/…/locked)` (đường dẫn có dấu cách) | đọc, ghi trong đó; ghi trong thư mục làm việc | đọc **chặn**, ghi **chặn** (`read_file` deny kéo theo ghi), ghi trong thư mục làm việc được |
+| L (03/12) | bộ luật (f) như `start` sinh (11 luật), từ một thư mục chạy trong `C:\workspace\neon-review\` | công cụ file: ghi vào `own\`, checkout chính, `Project-2C-review`, `~\.gemini`; đọc một file không có trong `~\.claude` | **chặn** cả năm; không file thăm dò nào xuống đĩa. Ghi `.\inside.txt` được nhưng `.` là gốc của project `neon-review` (`C:\workspace\neon-review\`), không phải thư mục chạy: khuôn dùng đường dẫn tuyệt đối nên lần chạy thật không bị ảnh hưởng |
+| M | bỏ `--dangerously-skip-permissions`, `--mode auto` | lệnh terminal; ghi trong / ngoài thư mục làm việc | `--mode auto is not available for this account`, `agy` chạy chế độ mặc định: cả ba được (tạo file ngoài thư mục cũng không hỏi) |
 
 Đọc ra:
 
@@ -100,8 +108,15 @@ Owner quyết ngày 02/12/2026 siết cấu hình chạy Neon là G6 (ADR-0001 M
   - Tiến trình nền giữ nguyên env cho `gh`, `git`, `pnpm install`: đó là code của repo chứ không phải Neon, và `gh` cần cấu hình của Owner để đăng comment.
   - Kiểm: unit cho `agyEnv`; một ca với `agy` giả, env của test có sẵn `CLAUDE_CODE_MESSAGING_TOKEN` giả, `agy` giả chỉ ghi có / không và phải là không; một lần thử `agy` thật với env đã lọc (lệnh trong sandbox chỉ in `True` / `False` cho từng tên); rồi chạy thật lại `start 1645 --dry-run` để chắc `agy` còn đăng nhập và kiểm sau chạy vẫn đạt.
 
+- **(f) Luật đọc / ghi file của `agy`** (thêm 03/12/2026 sau lần thử I; Owner chọn hướng "Luật deny ghi file", rồi "Duyệt bộ luật" cùng ngày, https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7363141092; đã làm: `fileRules` của `tools/neon-review-core.mjs`, lần thử L):
+  - Bố cục: file trạng thái, thư mục git của `code\` và thư mục của tiến trình nền dời vào `<gốc>\own\` (`own\pr-<N>-<sha7>.json`, `.git\`, `.worker\`); thư mục chạy giữ ở `<gốc>\pr-<N>-<sha7>\`. Lý do: luật trên thư mục cha chặn cả thư mục làm việc (J5), nên không chặn cả gốc được; gom vào `own\` để một luật chặn hết.
+  - Luật deny, sinh lúc `start` với đường dẫn tuyệt đối có ổ đĩa và `/` (J1–J4), ghim qua `--settings` cùng (a): `write_file(<gốc>/own)` (Neon vẫn đọc được thư mục git cho `git status`); `write_file(<mỗi worktree của repo>)` theo `git worktree list` (checkout chính, `Project-2C-review`, `-review-2`, `-auto`); `write_file(<home>/.gemini)`, `write_file(<LOCALAPPDATA>/agy)` (Neon không sửa được cấu hình hay luật của chính `agy` cho lần sau); `read_file(<home>/.claude)`, `read_file(<home>/.claude.json)`, `read_file(<home>/.ssh)`, `read_file(<home>/.git-credentials)` (đọc và ghi: cấu hình, đăng nhập của Claude Code, khóa SSH). Không chặn đọc `AppData\Roaming`: sandbox đã chặn lệnh terminal đọc ở đó trừ cấu hình của công cụ dev (`pnpm` nằm ở `AppData\Roaming\npm`).
+  - Không dùng được danh sách cho phép: luật deny thắng luật allow, luật thư mục cha chặn cả thư mục làm việc; `--mode auto` không có cho tài khoản này (M).
+  - Kiểm: unit cho hàm sinh luật; ca `agy` giả: `--settings` có đủ luật của lần chạy; một lần thử `agy` thật với bộ luật sinh từ `start` (ghi trong thư mục chạy được; ghi vào `own\`, worktree, `.gemini` bị chặn; đọc một file không có trong `~\.claude` bị chặn); rồi chạy thật lại `start 1645 --dry-run`.
+
 ### Còn hở sau đề xuất
 
+- **Công cụ file dựng sẵn của `agy` ghi được ra ngoài thư mục chạy** (lần I, 03/12/2026): `--sandbox` chỉ ràng lệnh terminal. Từ (f), các chỗ dùng để phán xét hay dừng lần chạy (`own\`), các worktree của repo, cấu hình và bản `agy`, đăng nhập của Claude Code / SSH / git bị luật chặn (lần L). Mọi chỗ khác ngoài thư mục chạy vẫn ghi được (luật deny theo danh sách, không có danh sách cho phép); một tài khoản Windows riêng cho `agy` mới chặn tận gốc.
 - Lệnh bọc / ghép lọt luật `command(…)` (điểm 1); HTTP và HTTPS `-k` đi được (điểm 3); `search_web` không chặn được bằng luật: Neon có thể tìm comment REVIEW của PR trên web (mất độc lập). Chỉ có prompt và dòng tự khai.
 - `git credential fill` trong sandbox có trả token của Git Credential Manager không: **cố ý không thử** (lệnh in token). Luật (a) chỉ chặn dạng gõ thẳng.
 - Kiểm sau chạy số 4 so comment / review / nhãn / thân của PR và Issue với mốc lúc `start`, nhưng không phân biệt được comment Neon giả đúng dòng đầu của pipeline (`REVIEW:` có câu `Phiên review: … (auto-issues)`, `XIN XEM LẠI:`, `Quyết định Owner (`) với comment thật. Vì vậy (a) vẫn đáng có dù không phải tường.
