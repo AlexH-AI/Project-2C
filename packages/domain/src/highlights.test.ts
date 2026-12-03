@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { ForecastAppointment } from './forecast';
 import { PEOPLE, TEAMS } from './golden/metrics.fixture';
 import { highlights, type Highlight, type HighlightsData } from './highlights';
-import type { Policy, Scope, TeamTarget } from './model';
+import type { Policy, Scope, StageTransition, TeamTarget } from './model';
 import { calendarDate, customPeriod, periodOf } from './period';
 import type { CalendarDate, Period } from './period';
+import type { Rate } from './stats';
 
 const d = (day: number, month: number): CalendarDate => calendarDate(2026, month, day);
 
@@ -59,6 +60,20 @@ const booked = (
   note: '',
   createdAt: '2026-11-01T08:00:00.000Z',
 });
+
+/** A cuộc gặp chuyển RF of an RM: the meeting, met, and the change N3 → N2 it recorded. */
+const rf = (rm: string, date: CalendarDate) => {
+  const appointment: ForecastAppointment = { ...booked(rm, date), status: 'MET', stageAfter: 'N2' };
+  const transition: StageTransition = {
+    id: `tr-${++made}`,
+    customerId: appointment.customerId,
+    from: 'N3',
+    to: 'N2',
+    date,
+    appointmentId: appointment.id,
+  };
+  return { appointment, transition };
+};
 
 const target = (teamId: string, amount: number, month = '2026-11'): TeamTarget => ({
   teamId,
@@ -162,6 +177,9 @@ describe('highlights: luật 1 và 7, Tỷ lệ hủy so với kỳ trước', (
     { cancelledNow: 14, cancelledBefore: 541, change: 0.94, expected: [] },
     { cancelledNow: 14, cancelledBefore: 553, change: -0.98, expected: [7] },
     { cancelledNow: 14, cancelledBefore: 552, change: -0.82, expected: [] },
+    // At the boundary of a fall: 1 hủy ÷ 16 phát hành against 45 ÷ 625, then 2 ÷ 16 against 84 ÷ 625.
+    { cancelledNow: 1, cancelledBefore: 45, change: -0.95, expected: [7] },
+    { cancelledNow: 2, cancelledBefore: 84, change: -0.94, expected: [] },
   ])('a change of $change points: $expected', ({ cancelledNow, cancelledBefore, expected }) => {
     const policies = [
       ...issued('re-an', d(2, 10), 625 - cancelledBefore),
@@ -376,7 +394,7 @@ describe('highlights: luật 6, team dẫn đầu và thứ hạng của team', 
     ...issued('re-chi', d(4, 11), 1, 450),
     ...issued('re-dung', d(5, 11), 1, 310, d(8, 11)),
   ];
-  const lead = (teamIds: string[], revenue: number, share: number, closeRate: null) => ({
+  const lead = (teamIds: string[], revenue: number, share: number, closeRate: Rate | null) => ({
     rule: 6,
     tone: 'accent',
     target: 'teamReport',
@@ -390,6 +408,27 @@ describe('highlights: luật 6, team dẫn đầu và thứ hạng của team', 
   it('teams level in front are both named', () => {
     const level = [...policies, ...issued('re-chi', d(6, 11), 1, 170)];
     expect(run({ policies: level })).toContainEqual(lead(['team-a', 'team-b'], 620, 50, null));
+  });
+
+  it('Tỷ lệ chốt: that of the one team in front, none when teams are level', () => {
+    // Three cuộc gặp chuyển RF of Team A, which issued two policies; Team B has its own too.
+    const met = [
+      rf('re-an', d(2, 11)),
+      rf('re-an', d(3, 11)),
+      rf('re-binh', d(4, 11)),
+      rf('re-chi', d(5, 11)),
+    ];
+    const withRf = {
+      appointments: met.map((one) => one.appointment),
+      transitions: met.map((one) => one.transition),
+    };
+    expect(run({ policies, ...withRf })).toContainEqual(
+      lead(['team-a'], 620, (620 * 100) / 1_070, { numerator: 2, denominator: 3 }),
+    );
+    const level = [...policies, ...issued('re-chi', d(6, 11), 1, 170)];
+    expect(run({ policies: level, ...withRf })).toContainEqual(
+      lead(['team-a', 'team-b'], 620, 50, null),
+    );
   });
 
   it('a team: its rank among the teams', () => {
@@ -413,16 +452,15 @@ describe('highlights: luật 6, team dẫn đầu và thứ hạng của team', 
   });
 
   it('none for an RM, with one team, with no Doanh số, or for a team that is gone', () => {
-    const none = (list: readonly Highlight[] | null) => rules(list)?.includes(6);
-    expect(none(run({ policies }, NOV, AN))).toBe(false);
-    expect(none(run({ policies, teams: TEAMS.slice(0, 1) }))).toBe(false);
-    expect(none(run({ policies, teams: TEAMS.slice(0, 1) }, NOV, TEAM_A))).toBe(false);
-    expect(none(run({}))).toBe(false);
-    expect(none(run({}, NOV, TEAM_A))).toBe(false);
-    expect(none(run({ policies }, NOV, { kind: 'team', teamId: 'team-x' }))).toBe(false);
+    expect(rules(run({ policies }, NOV, AN))).not.toContain(6);
+    expect(rules(run({ policies, teams: TEAMS.slice(0, 1) }))).not.toContain(6);
+    expect(rules(run({ policies, teams: TEAMS.slice(0, 1) }, NOV, TEAM_A))).not.toContain(6);
+    expect(rules(run({}))).not.toContain(6);
+    expect(rules(run({}, NOV, TEAM_A))).not.toContain(6);
+    expect(rules(run({ policies }, NOV, { kind: 'team', teamId: 'team-x' }))).not.toContain(6);
     // A Doanh số below 0 leads nothing, and has no share.
     const lost = issued('re-an', d(20, 10), 1, 50, d(9, 11));
-    expect(none(run({ policies: lost }))).toBe(false);
+    expect(rules(run({ policies: lost }))).not.toContain(6);
     expect(run({ policies: lost }, NOV, TEAM_A)).toContainEqual(
       expect.objectContaining({
         params: {
