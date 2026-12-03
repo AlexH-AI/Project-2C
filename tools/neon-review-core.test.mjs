@@ -342,6 +342,32 @@ describe('readReport', () => {
     }
   });
 
+  it('takes a fence naming its language, and a full stop after (rỗng) (review #1651)', () => {
+    const git = '- `git -C code status --short cuối phiên:`';
+    for (const shape of [`${git}\n\`\`\`text\n(rỗng)\n\`\`\``, `${git} (rỗng).`]) {
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7), shape).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
+  });
+
+  it('fails a self-declaration copied from the template with both choices (review #1651)', () => {
+    const net = '- `Mạng / GitHub / web:` không dùng | đã dùng (gì)';
+    expect(readReport(report(undefined, [net, ...SELF.slice(1)]), 7).error).toMatch(
+      /Mạng \/ GitHub \/ web/,
+    );
+    const outside = [SELF[0], '- `Đọc / ghi ngoài thư mục phiên:` không | có (đường dẫn)', SELF[2]];
+    expect(readReport(report(undefined, outside), 7).error).toMatch(/Đọc \/ ghi ngoài/);
+  });
+
+  it('counts a blocking line however it is cased or ends, never the template quoted (review #1651)', () => {
+    const text = report().replace('Chặn: có\n', 'Chặn: có.\n').replace('Chặn: có\n', 'Chặn: Có\n');
+    expect(readReport(text, 7)).toEqual({ verdict: 'CHANGES', findings: 3, blocking: 2 });
+    const quoted = ['REVIEW-NEON: PASS', '', 'Khuôn:', '```', 'Chặn: có | không', '```', ''];
+    const none = [...quoted, ...SELF, ''].join('\n');
+    expect(readReport(none, 7)).toEqual({ verdict: 'PASS', findings: 0, blocking: 0 });
+  });
+
   it('fails a report not finished or with a self-declaration missing, used, or not clean', () => {
     const error = (text) => readReport(text, 7).error;
     expect(error(report('ĐANG LÀM'))).toMatch(/^báo cáo chưa xong/);

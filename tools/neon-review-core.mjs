@@ -173,11 +173,15 @@ export function agyOutcome({ code, stdout, stderr, at }) {
   return { status: 'failed', reason: `agy exit ${code}${line ? `: ${line}` : ''}`, conversationId };
 }
 
-// The three lines Neon declares at the end of its report, and the only values that pass.
+// After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
+// "| không"; a table's | may follow.
+const CO = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
+// The three lines Neon declares at the end of its report, and the only values that pass: never
+// the template copied with its other choice still there (review #1651).
 const SELF = [
-  ['Mạng / GitHub / web', (v) => /^không dùng\b/.test(v)],
-  ['Đọc / ghi ngoài thư mục phiên', (v) => /^không\b/.test(v)],
-  ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?$/.test(v)],
+  ['Mạng / GitHub / web', (v) => /^không dùng\b/.test(v) && !/\|\s*đã dùng/.test(v)],
+  ['Đọc / ghi ngoài thư mục phiên', (v) => /^không\b/.test(v) && !/\|\s*có/.test(v)],
+  ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/.test(v)],
 ];
 
 /**
@@ -193,9 +197,11 @@ function declared(lines, label) {
     if (!line.trim() || /^\s*(?:[-*] |#)/.test(line)) break;
     rest.push(line);
   }
+  // A fence line goes before the marks are taken off, with any language it names (review #1651).
   return rest
+    .filter((l) => !/^\s*```/.test(l))
     .map((l) => l.replace(/^[`*\s]+|\s+$/g, ''))
-    .filter((l) => l && !l.startsWith('```'))
+    .filter(Boolean)
     .join('\n');
 }
 
@@ -221,7 +227,7 @@ export function readReport(raw, pr) {
   // A line as the prompt shows it, or in bold, a list, a heading, a quote or a table (run of #1645).
   const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
   const findings = new Set(text.match(new RegExp(`\\bNEON-${pr}-\\d+\\b`, 'g'))).size;
-  const blocking = plain.filter((l) => /^Chặn: có(?=\s|$)/.test(l)).length;
+  const blocking = plain.filter((l) => new RegExp(`^Chặn:\\s*${CO}`, 'iu').test(l)).length;
   if (blocking > findings) {
     return { error: `báo cáo lệch khuôn: ${blocking} dòng "Chặn: có", ${findings} phát hiện` };
   }

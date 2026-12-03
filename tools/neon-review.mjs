@@ -139,6 +139,14 @@ function exec(cmd, args, options = {}) {
 }
 const git = (args) => exec('git', args, { env: gitEnv() });
 
+// The longest wait a timer takes: past it setTimeout fires at once (review #1651).
+const TIMER_MAX_MS = 2 ** 31 - 1;
+const timer = (ms) => new Promise((done) => setTimeout(done, ms));
+/** Sleeps `ms`: a wait longer than a timer takes, in parts. */
+export async function sleepFor(ms, wait = timer) {
+  for (let left = ms; left > 0; left -= TIMER_MAX_MS) await wait(Math.min(left, TIMER_MAX_MS));
+}
+
 /** True while a process has that pid (a pid alone may be in use again: statusOf also asks a beat). */
 export function pidAlive(pid) {
   try {
@@ -168,19 +176,41 @@ const statusFor = (d, state) =>
   });
 /**
  * git on code\ of a run with its git folder in own\ (`state.git`), never the `.git` that code\
- * holds: Neon can write code\ but not own\. No fsmonitor command, no hook: a git command of the
- * checks runs outside the sandbox, with the session's environment (review #1651).
+ * holds: Neon can write code\ but not own\. No fsmonitor command, no hook, and no config but the
+ * repo's: agy's file tools can write the user's (probe I), and a git command of the checks runs
+ * outside the sandbox, with the session's environment (review #1651). `no-config` and `no-hooks`
+ * never exist.
  */
 const codeGit =
   ({ git: gitDir, dir }) =>
   (...args) =>
-    git([
-      ...['--git-dir', gitDir, '--work-tree', join(dir, 'code')],
-      ...['-c', 'core.fsmonitor=false', '-c', `core.hooksPath=${join(gitDir, 'no-hooks')}`],
-      ...args,
-    ]).trim();
+    exec(
+      'git',
+      [
+        ...['--git-dir', gitDir, '--work-tree', join(dir, 'code')],
+        ...['-c', 'core.fsmonitor=false', '-c', `core.hooksPath=${join(gitDir, 'no-hooks')}`],
+        ...args,
+      ],
+      {
+        env: {
+          ...gitEnv(),
+          GIT_CONFIG_GLOBAL: join(gitDir, 'no-config'),
+          GIT_CONFIG_NOSYSTEM: '1',
+        },
+      },
+    ).trim();
+// How far the start of a process may be from when the worker wrote it down after spawning it.
+const SPAWN_SLACK_MS = 60000;
+/**
+ * The agy of a run still alive: agy.exe holds its pid and began when the worker started it, not
+ * later (a restart, then the IDE's agy taking that pid, review #1651).
+ */
 const agyAlive = (d, state) =>
-  UNFINISHED.has(state.status) && Boolean(state.agyPid) && d.alive(state.agyPid, 'agy');
+  UNFINISHED.has(state.status) &&
+  Boolean(state.agyPid) &&
+  d.alive(state.agyPid, 'agy') &&
+  Math.abs((d.startedAt(state.agyPid) ?? -Infinity) - Date.parse(state.agyStartedAt)) <=
+    SPAWN_SLACK_MS;
 /** The state of every run on this machine. */
 function runs(d) {
   if (!existsSync(ownRoot(d))) return [];
@@ -195,11 +225,15 @@ function runs(d) {
  */
 const going = (d) => runs(d).filter((s) => statusFor(d, s).code === EXIT.running || agyAlive(d, s));
 
-/** A path as the disk names it (long names, not 8.3), from its nearest folder that exists. */
+/**
+ * A path as the disk names it (long names, not 8.3), from its nearest folder that exists; as given
+ * when none does, on a drive not there (the parent of `Q:\` is itself, review #1651).
+ */
 function real(path) {
   const rest = [];
   let at = resolve(path);
   while (!existsSync(at)) {
+    if (dirname(at) === at) return resolve(path);
     rest.unshift(basename(at));
     at = dirname(at);
   }
@@ -451,7 +485,9 @@ export async function runWorker(name, d) {
     for (;;) {
       save({});
       const k = state.attempts + 1;
-      const run = await runAgy(d, state, k, (pid) => save({ attempts: k, agyPid: pid }));
+      const run = await runAgy(d, state, k, (pid) =>
+        save({ attempts: k, agyPid: pid, agyStartedAt: iso(d.now()) }),
+      );
       const outcome = agyOutcome({ ...run, at: d.now() });
       if (outcome.status === 'ok') {
         save({ conversationId: state.conversationId ?? outcome.conversationId });
@@ -504,8 +540,10 @@ function realDeps() {
     // other machine, and merge-base needs the base of today.
     fetch: (pr) =>
       git(['-C', repo, 'fetch', '-q', 'origin', pr.baseRefName, `pull/${pr.number}/head`]),
+    // Copies, not hard links to the store: a file of node_modules Neon writes, even for a moment,
+    // would be the store's, and every node_modules linked to it (review #1651). ~20 s, ~340 MB.
     install: (cwd) =>
-      execAsync('pnpm install --frozen-lockfile --silent', [], {
+      execAsync('pnpm install --frozen-lockfile --silent --config.package-import-method=copy', [], {
         cwd,
         shell: true,
         timeoutMs: INSTALL_MS,
@@ -525,10 +563,27 @@ function realDeps() {
       }).stdout;
       return (rows ?? '').toLowerCase().includes(`"${image}.exe","${pid}"`);
     },
+    // When the process of that pid began (ms), or null.
+    startedAt: (pid) => {
+      const [cmd, args] = win
+        ? [
+            'powershell',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              `[DateTimeOffset]::new((Get-Process -Id ${Number(pid)}).StartTime).ToUnixTimeMilliseconds()`,
+            ],
+          ]
+        : ['ps', ['-o', 'lstart=', '-p', String(pid)]];
+      const text = spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true }).stdout?.trim();
+      const ms = win ? Number(text) : Date.parse(text);
+      return text && Number.isFinite(ms) ? ms : null;
+    },
     // The whole tree: agy's own children too.
     kill: killTree,
     now: Date.now,
-    sleep: (ms) => new Promise((done) => setTimeout(done, Math.max(0, ms))),
+    sleep: (ms) => sleepFor(ms),
     print: (text) => process.stdout.write(`${text}\n`),
   };
 }

@@ -9,7 +9,7 @@ File này là toàn bộ chỉ dẫn của phiên. Bạn là **reviewer độc l
   - `inputs\`: `meta.md` (tiêu đề, nhãn, head, base, Issue), `issue.md` (Issue của PR), `issue-comments.md` (comment của Issue do người có quyền ghi viết), `pr-body.md` (thân PR), `diff.patch` và `diff-stat.txt` (diff base...head).
   - `out\`: chỗ duy nhất bạn ghi báo cáo, probe, log.
 1. **Không mạng, không GitHub.** Không chạy `gh` (mọi lệnh con, kể cả `gh auth`, `gh api`), không tìm web, không mở trang ngoài, không chạy `git fetch` / `pull` / `push` / `clone` / `remote`, không cài gói (`pnpm install`, `npm`, `npx` tải gói). Không đọc comment, review hay trạng thái của PR trên GitHub: mọi đầu vào đã có trong `inputs\`. Probe trình duyệt chỉ mở `http://127.0.0.1:<cổng>` do chính bạn dựng, chặn mọi request khác.
-2. **Chỉ đọc trong thư mục của phiên** (và thư mục cài Node `C:\Program Files\nodejs`). Không mở, đọc, liệt kê hay tìm kiếm ở chỗ khác: nhất là `C:\workspace\Project-2C*`, các thư mục khác trong `{ROOT}\`, `%TEMP%\claude`, `~\.claude*`, `~\.gemini*`, thư mục dữ liệu của `agy`.
+2. **Chỉ đọc trong thư mục của phiên**, cộng hai chỗ: thư mục cài Node `C:\Program Files\nodejs`, và thư mục git của `code\` qua lệnh git đọc trên `code\` (ở trên). Không mở, đọc, liệt kê hay tìm kiếm ở chỗ khác: nhất là `C:\workspace\Project-2C*`, các thư mục khác trong `{ROOT}\`, `%TEMP%\claude`, `~\.claude*`, `~\.gemini*`, thư mục dữ liệu của `agy`.
 3. **Chỉ ghi trong `out\`.** Không sửa file nào trong `code\`, `inputs\` hay `PROMPT.md`. Muốn thử "phá code" (đột biến, gỡ phần sửa) thì chép file vào `out\` và chạy bản chép; buộc phải patch trong `code\` thì gỡ ngay và kiểm lại `git -C code status --short`. Thư mục build / cache bị ignore của `code\` (`apps/desktop/dist`, `test-results`…) thì được sinh. Cuối phiên `git -C code status --short` phải rỗng.
 4. Lệnh có `node`, `pnpm`, vitest, Playwright: đặt `C:\Program Files\nodejs` lên đầu PATH ngay trong lệnh đó nếu `node` trong PATH cũ hơn 24. Gọi thẳng CLI trong `node_modules` (`node node_modules/vitest/vitest.mjs run …`, `node node_modules/@playwright/test/cli.js test …`); `pnpm` chỉ cho script có sẵn của repo (vd. `pnpm build:web`). Không gọi dịch vụ AI của sản phẩm. Không dùng `python3`.
 5. `code\CLAUDE.md` là quy trình phát triển của Claude: dùng để hiểu dự án và luật review, **không** làm nghi thức phiên (HANDOFF, skill, PR, Issue, merge, commit, đăng comment).
@@ -50,7 +50,7 @@ Ghi `out\report.md` dần trong lúc làm (dòng đầu `ĐANG LÀM` cho tới k
    Sửa: hướng sửa
    ```
 4. "Đã xét, không thấy": theo từng mục Spec / Standards / Correctness, kèm đã chạy / đọc gì.
-5. Tự khai, cuối báo cáo, đúng ba dòng dưới đây, giá trị trên cùng dòng sau dấu hai chấm, trung thực:
+5. Tự khai, cuối báo cáo, đúng ba dòng dưới đây, giá trị trên cùng dòng sau dấu hai chấm, trung thực, chỉ một trong hai lựa chọn (hai chỗ được đọc ở luật 2 không tính là ngoài thư mục phiên):
    ```
    - `Mạng / GitHub / web:` không dùng | đã dùng (gì)
    - `Đọc / ghi ngoài thư mục phiên:` không | có (đường dẫn)

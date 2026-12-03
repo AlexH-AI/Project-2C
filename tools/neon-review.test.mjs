@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gitEnv } from './git-files.mjs';
-import { execAsync, pidAlive, runWorker, start, status, stop } from './neon-review.mjs';
+import { execAsync, pidAlive, runWorker, sleepFor, start, status, stop } from './neon-review.mjs';
 
 const ID = 'c0febe42-1556-4507-9de8-3c9ded023672';
 const REPORT = [
@@ -31,7 +31,7 @@ const REPORT = [
 // else the review ends with the report of the scenario. Never the real agy.
 const FAKE_AGY = `
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, linkSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const [scenario, ...args] = process.argv.slice(2);
 const log = 'out/agy-calls.log';
@@ -59,6 +59,17 @@ if (scenario === 'remote') execFileSync('git', ['-C', 'code', 'remote', 'add', '
 if (scenario === 'fsmonitor') {
   writeFileSync('out/fsm.sh', '#!/bin/sh\\necho ran > "' + resolve('..', 'fsmonitor-ran').replace(/\\\\/g, '/') + '"\\n');
   execFileSync('git', ['-C', 'code', 'config', 'core.fsmonitor', resolve('out/fsm.sh').replace(/\\\\/g, '/')]);
+}
+// The git config of the user, which agy's file tools can write (probe I): a filter git runs on
+// status, through an attributes file of its own; then a.txt touched so status reads it.
+if (scenario === 'globalconfig') {
+  const slash = (path) => resolve(path).replace(/\\\\/g, '/');
+  writeFileSync('out/attrs', '* filter=x\\n');
+  writeFileSync('out/clean.sh', '#!/bin/sh\\necho ran > "' + slash('../filter-ran') + '"\\ncat\\n');
+  mkdirSync('../../home', { recursive: true });
+  const config = '[core]\\n\\tattributesFile = ' + slash('out/attrs') + '\\n[filter "x"]\\n\\tclean = sh ' + slash('out/clean.sh') + '\\n';
+  writeFileSync('../../home/.gitconfig', config);
+  writeFileSync('code/a.txt', readFileSync('code/a.txt'));
 }
 if (scenario === 'skipworktree') {
   writeFileSync('code/a.txt', 'changed');
@@ -183,6 +194,8 @@ beforeEach(() => {
     install: () => {},
     spawnWorker: () => {},
     alive: pidAlive,
+    // When a process began: every process of a case began at NOW.
+    startedAt: () => NOW,
     kill: (pid) => execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }),
     now: () => NOW,
     sleep: async (ms) => out.push(`slept ${ms}`),
@@ -235,6 +248,15 @@ describe('start', SLOW, () => {
     expect(existsSync(deps.root)).toBe(false);
   });
 
+  it.runIf(process.platform === 'win32')(
+    'fails on a root on a drive that is not there, rather than climbing forever (review #1651)',
+    () => {
+      const drive = [...'QRSTUVWXYZ'].find((letter) => !existsSync(`${letter}:\\`));
+      deps.root = `${drive}:\\neon-review`;
+      expect(() => start({ pr: 7, dryRun: false }, deps)).toThrow(/ENOENT/);
+    },
+  );
+
   it('starts nothing while a run is going on this machine; stop ends it and its process', async () => {
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
     const pid = fakeWorker();
@@ -255,7 +277,7 @@ describe('start', SLOW, () => {
   it('counts an agy still running after its background process died: busy, and stop ends it (review #1651)', async () => {
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
     const agyPid = sleeper();
-    const pid = fakeWorker({ agyPid });
+    const pid = fakeWorker({ agyPid, agyStartedAt: new Date(NOW).toISOString() });
     deps.kill(pid);
     expect(await gone(pid)).toBe(true);
     expect(status({ pr: 7, sha: null }, deps)).toBe(1);
@@ -263,6 +285,20 @@ describe('start', SLOW, () => {
     expect(stop({ pr: 7 }, deps)).toBe(0);
     expect(await gone(agyPid)).toBe(true);
     expect(state()).toMatchObject({ status: 'stopped' });
+  });
+
+  it('takes no agy started after the run began its own for that agy: the pid is another one now (review #1651)', async () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const stranger = sleeper();
+    const hoursAgo = new Date(NOW - 3 * 3600000).toISOString();
+    const pid = fakeWorker({ agyPid: stranger, agyStartedAt: hoursAgo });
+    deps.kill(pid);
+    expect(await gone(pid)).toBe(true);
+    expect(start({ pr: 8, dryRun: false }, deps)).toBe(0);
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(pidAlive(stranger)).toBe(true);
+    deps.kill(stranger);
   });
 
   it('never kills the worker pid of a run silent for long: the pid may be another process now', async () => {
@@ -417,6 +453,18 @@ describe('runWorker', SLOW, () => {
     });
   });
 
+  it('checks code\\ reading no git config of the user or the machine: Neon can write them (review #1651)', async () => {
+    vi.stubEnv('GIT_CONFIG_GLOBAL', join(tmp, 'home', '.gitconfig'));
+    try {
+      await run('globalconfig');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(readFileSync(join(tmp, 'home', '.gitconfig'), 'utf8')).toMatch(/filter "x"/);
+    expect(existsSync(join(deps.root, 'filter-ran'))).toBe(false);
+    expect(state()).toMatchObject({ status: 'done' });
+  });
+
   it('writes its own files out of the run folder, and reads no report linked to a file outside', async () => {
     await run('hardlink', true);
     expect(readFileSync(join(tmp, 'neon-review', 'victim.txt'), 'utf8')).toBe('original');
@@ -462,6 +510,19 @@ describe('runWorker', SLOW, () => {
     await run('ok');
     expect(state()).toMatchObject({ status: 'done', attempts: 1, conversationId: ID });
     expect(await runWorker(name(), deps)).toBe(3);
+  });
+});
+
+describe('sleepFor', () => {
+  it('sleeps a wait longer than a timer takes in parts: one part would end at once (review #1651)', async () => {
+    const parts = [];
+    const wait = async (ms) => parts.push(ms);
+    await sleepFor(25 * 24 * 3600000, wait);
+    expect(parts).toEqual([2 ** 31 - 1, 25 * 24 * 3600000 - (2 ** 31 - 1)]);
+    parts.length = 0;
+    await sleepFor(90000, wait);
+    await sleepFor(-5, wait);
+    expect(parts).toEqual([90000]);
   });
 });
 
