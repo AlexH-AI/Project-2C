@@ -1,4 +1,4 @@
-/* global process, setTimeout */
+/* global process, setTimeout, URL */
 // Wait for the next thing the auto-issues pipeline needs (T-335; .claude/skills/auto-issues,
 // ADR-0001 appendix M11). Its orchestrating session runs this in the background, so /goal does not
 // judge the goal while a child session works, and reads one line when the wait is over:
@@ -18,26 +18,38 @@
 //                                                      after its latest REVIEW; a stale head as
 //                                                      with ci --not (ADR-0001 M15)
 //   node tools/auto-wait.mjs review <N> [--sha <sha>]  the latest REVIEW names the head (or <sha>)
-//                                                      and no "XIN XEM LẠI" for it came after
+//                         [--final]                    and no "XIN XEM LẠI" for it came after;
+//                                                      with --final, once it is the final REVIEW
+//                                                      of that head (ADR-0001 M17: its Neon
+//                                                      report checked, or with no finding)
+//   node tools/auto-wait.mjs neon <N> [--sha <sha>]    the Neon review of the head (or <sha>), as
+//                                                      `node tools/neon-review.mjs status` reads
+//                                                      it: its REVIEW-NEON posted (0), the run
+//                                                      failed, stale or stopped (1), no run for
+//                                                      that head (3); waits while it runs or waits
+//                                                      for the quota
 //   node tools/auto-wait.mjs title <text>              an open or merged PR whose title holds it
 //   node tools/auto-wait.mjs sleep                     only the time
 //
 //   --timeout <min>  1 to 120, default 45        --every <s>  30 to 600, default 60
 //   --once           one read, no waiting (exit 2 then means "not yet"): a state within a turn
 //
-// Exit 0 done and good (green / PASS / found), 1 done and bad (red / CHANGES), 2 timed out,
-// 3 look at it (PR no longer open, several PRs close the Issue, five failed reads in a row, the
-// run of a reopened PR cancelled, the PR's head stale behind its branch),
-// 64 usage. The last stdout line is "AUTO-WAIT <mode> <target>: <result>". It polls GitHub, which
+// Exit 0 done and good (green / PASS / found / REVIEW-NEON posted), 1 done and bad (red / CHANGES /
+// Neon run failed), 2 timed out, 3 look at it (PR no longer open, several PRs close the Issue, five
+// failed reads in a row, the run of a reopened PR cancelled, the PR's head stale behind its branch,
+// no Neon run for the head), 64 usage. The last stdout line is "AUTO-WAIT <mode> <target>: <result>". It polls GitHub, which
 // the app asks sessions not to do for CI: the app sends no event when CI turns green or a REVIEW
 // comment lands (ADR-0001 M11). Pure part: auto-wait-core.mjs.
 
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   EXIT,
   USAGE,
   ciState,
   fixState,
   heldFor,
+  neonState,
   parseArgs,
   prForIssue,
   report,
@@ -49,6 +61,27 @@ import { loadPrFiles } from './pr-status.mjs';
 import { run } from './session-io.mjs';
 
 const gh = (args) => JSON.parse(run('gh', args, { timeout: 30000 }));
+
+// The command that reads a Neon run (ADR-0001 M17), next to this script: its state file decides.
+const NEON_REVIEW = fileURLToPath(new URL('./neon-review.mjs', import.meta.url));
+
+/**
+ * One `node tools/neon-review.mjs status <N> --sha <sha>`: its exit code and the state its last line
+ * gives ("NEON #<N> @<sha7>: <state>"). A run that did not end (timed out) has no code: -1.
+ */
+const neonStatus = (number) => (sha) => {
+  const r = spawnSync(process.execPath, [NEON_REVIEW, 'status', String(number), '--sha', sha], {
+    encoding: 'utf8',
+    timeout: 120000,
+    windowsHide: true,
+  });
+  const last = (r.stdout ?? '').trim().split(/\r?\n/).at(-1) ?? '';
+  const state = last.replace(/^NEON #\d+(?: @[0-9a-f]+)?: /, '');
+  return {
+    code: r.status ?? -1,
+    text: state || r.error?.message || r.stderr?.trim() || 'no output',
+  };
+};
 
 // What ciState / reviewState read. Not pr-status's loadPr: it also reads stacked PRs, the base CI
 // tested and main's commits since, 5 + k gh calls a read where one does (review #944).
@@ -119,7 +152,10 @@ const READS = {
     const pr = readPr(target);
     return fixState(pr, { not, branch: branchOf(pr) });
   },
-  review: ({ target, sha }) => reviewState(readPr(target), { sha }),
+  // The files only for --final, when the REVIEW is not final otherwise: as ci reads them.
+  review: ({ target, sha, final }) =>
+    reviewState(readPr(target), { sha, final, files: () => loadPrFiles(target) }),
+  neon: ({ target, sha }) => neonState(readPr(target), { sha, status: neonStatus(target) }),
   title: ({ target }) =>
     titleState(
       gh([

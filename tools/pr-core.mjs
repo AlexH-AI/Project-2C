@@ -2,7 +2,7 @@
 // merged, and how to clean up its branch afterwards. No I/O here, so every rule is
 // unit-tested in pr-core.test.mjs. The rules are CLAUDE.md § "Quy trình một task", step 5.
 
-import { checkCounts, latestReview } from './session-core.mjs';
+import { askedAgain, checkCounts, finalReview, latestReview, neonReport } from './session-core.mjs';
 
 const LEVELS = ['low', 'med', 'high'];
 
@@ -110,6 +110,29 @@ export function testedBaseOf(annotations) {
   return /^[0-9a-f]{40}$/.test(sha ?? '') ? sha : null;
 }
 
+// The line of a PR body that names the coding session of the auto-issues pipeline (skill
+// auto-issues §3.1): a line of its own, not one that quotes it.
+const PIPELINE_LINE = /^Phiên code: \S.*\(auto-issues\)\s*$/mu;
+
+/** True when the PR was made by the auto-issues pipeline: its body names its coding session. */
+export const isPipelinePr = (body) => PIPELINE_LINE.test((body ?? '').normalize('NFC'));
+
+/**
+ * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, finalReview): a XIN XEM LẠI
+ * after it, or the head's REVIEW-NEON missing or not checked.
+ */
+function notFinal(comments, sha) {
+  const head = sha.slice(0, 7);
+  const report = neonReport(comments, sha);
+  let why;
+  if (askedAgain(comments, sha))
+    why = `XIN XEM LẠI cho head ${head} sau REVIEW mới nhất, review lại ở phiên sạch`;
+  else if (!report) why = `chưa có REVIEW-NEON của head ${head}`;
+  else
+    why = `REVIEW-NEON của head ${head} có ${report.findings ?? '?'} phát hiện, chưa có REVIEW nào ghi "Neon: đã kiểm"`;
+  return `REVIEW chưa qua bước kiểm Neon (ADR-0001 M17): ${why}.`;
+}
+
 /** The higher of the PR's risk:* label and the level the REVIEW ran at (a review only raises it). */
 export function riskLevel(labels, review) {
   const found = labels
@@ -140,8 +163,9 @@ export function mergeSteps(pr, { owner, mode }) {
 
 /**
  * Every reason merge-pr must not merge the PR; empty means it may.
- * `pr` is `gh pr view --json` output with `files` read in full (REST) as [{ path, previousPath }],
- * previousPath null unless renamed; `ctx` is { owner,
+ * `pr` is `gh pr view --json` output (with `body`: a PR of the auto-issues pipeline needs the
+ * final REVIEW of its head, ADR-0001 M17) with `files` read in full (REST) as
+ * [{ path, previousPath }], previousPath null unless renamed; `ctx` is { owner,
  * mode: 'squash'|'merge', stacked: numbers of open PRs based on this branch, baseMerged: when
  * base is not main, testedBase: the SHA of the base CI tested (TESTED_BASE), null when unknown,
  * mainSince: the base's commits read since testedBase, as [{ sha, files }], mainTotal: how many
@@ -173,6 +197,10 @@ export function mergeBlockers(
     blockers.push(
       `REVIEW: PASS is for ${review.sha} but head is ${head}: review again in a clean session (P-1).`,
     );
+  // A code PR of the pipeline merges on the final REVIEW of its head only (ADR-0001 M17): one
+  // that went through the Neon check. Any other PR, and a docs-only one (no Neon review), as before.
+  else if (isPipelinePr(pr.body) && !docsOnly && !finalReview(pr.comments, pr.headRefOid))
+    blockers.push(notFinal(pr.comments, pr.headRefOid));
 
   if (!docsOnly) {
     const rollup = pr.statusCheckRollup ?? [];

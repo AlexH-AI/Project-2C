@@ -11,7 +11,9 @@
 //
 // It refuses to merge (exit 1) when the PR is not open or is a draft, not every file of it was
 // read, the latest REVIEW is not PASS for the current head SHA (P-1; a PR that only writes the
-// review notes ledger needs none, T-215), a code PR's CI is not all green or did not note the
+// review notes ledger needs none, T-215), a code PR of the auto-issues pipeline (its body has the
+// line `Phiên code: … (auto-issues)`) whose PASS is not the final REVIEW of the head (ADR-0001 M17:
+// its REVIEW-NEON checked, or with no finding), a code PR's CI is not all green or did not note the
 // base it tested, its files need the exe build without the build-exe label or the macOS build
 // without the build-mac label, a build-mac PR has no macOS build that passed on its head (only
 // skipped runs of macos.yml, or none yet; Mac-6, ADR-0019 §8), the base got code
