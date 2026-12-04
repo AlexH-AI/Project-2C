@@ -30,7 +30,6 @@ export const en: EnglishMessages = {
   'screen.settings': 'Settings',
   'scope.label': 'View',
   'scope.pill': 'View: {name}',
-  'scope.everyTeam': 'All teams',
   'scope.teamName': 'Team {name}',
   'scope.rmName': 'RM {name}',
   'scope.rmCount': '{rm} RM',
@@ -131,6 +130,19 @@ export const en: EnglishMessages = {
   'period.pick': 'Choose a period',
   'period.applies': 'A choice updates the numbers at once',
   'overview.mtdRange': '{range} (MTD)',
+  'overview.flag.mtd': 'MTD',
+  'overview.flag.today': 'today',
+  'overview.flag.toToday': 'to today',
+  'overview.toToday': 'to today, {date}',
+  'overview.flag.over': 'period over',
+  'overview.flag.notStarted': 'not started',
+  'overview.lead.notStartedNext':
+    '{period} starts on {date}. Total FYP and the result metrics are not there yet; the appointments booked in the period still count on the Appointments tile.',
+  'overview.lead.toRunning': 'To the current period',
+  'overview.noRm': '{team} has no RM yet',
+  'overview.noRmNext':
+    'The metrics of a team add up those of its RMs. Add an RM to the team in Team management, or pick another view.',
+  'overview.noRm.all': 'View All',
   // B3: the tiles of part B (mockup tong-quan.html #tiles) and the columns of Báo cáo, in the terms
   // of `CONTEXT.md` § Thuật ngữ tiếng Anh. The other tiles come with Tổng quan (G-12 … G-16).
   'overview.kpi.cancelled': 'Policies cancelled',
@@ -155,6 +167,11 @@ export const en: EnglishMessages = {
   'overview.previousNoIssued': '— 0 policies issued in the previous period, not compared',
   // Điểm nhấn (D7), in the terms of `CONTEXT.md` § Thuật ngữ tiếng Anh.
   'highlights.none': 'Nothing to note in this period',
+  'highlights.title': 'Highlights',
+  'highlights.meta': 'written by the app from the numbers of the period, by rule',
+  'highlights.noneNext':
+    'The sentences here are written by the app from the numbers of the period, by fixed rules.',
+  'highlights.notStartedNext': 'Highlights are written from the numbers the period already has.',
   'highlights.cancelRate.up': 'Cancellation rate {value}, up {diff} points',
   'highlights.cancelRate.down': 'Cancellation rate {value}, down {diff} points',
   'highlights.cancelRate.before': '{range} was {value}',
@@ -356,6 +373,9 @@ export const en: EnglishMessages = {
     "The latest changes were not written to the file because the data folder (its path is in Settings → Data) does not let the user account in use create new files in it. Ask the computer's administrator to give back the right to write to it, then choose Try again. Or close the app and drop the unsaved changes.",
   // The next step of an empty place, and the filter it names (VA3c, mockup components.html 09).
   'filter.clear': 'Clear filter',
+  'appointments.groupFilter': 'Filtering: {group}',
+  'appointments.listNoGroupNext':
+    'Filtering by group: {name}. Clear the filter or view another period.',
   'appointments.dayEmptyNext': 'Pick a day with dots on the calendar to see its appointments.',
   'appointments.dayNoMatch': 'No appointments match on this day.',
   'appointments.dayNoMatchNext':

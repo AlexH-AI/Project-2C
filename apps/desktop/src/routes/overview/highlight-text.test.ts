@@ -19,6 +19,7 @@ import {
 } from '../../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import { en } from '../../i18n/en';
+import { setDataCurrency } from '../../i18n/language';
 import { vi } from '../../i18n/vi';
 import { missingCaseSize } from '../../shell/heads-up';
 import { highlightText, noHighlightText } from './highlight-text';
@@ -116,7 +117,8 @@ describe('highlightText: the samples of the table (spec Phase 6 §8)', () => {
     expect(before(lastYear, false)).toBe('01/01 – 10/11/2025 là 0%');
     expect(before(customPeriod(d(9, 11), d(9, 11)), false)).toBe('09/11 là 0%');
     expect(before(periodOf('week', d(2, 11)), true)).toBe('cả Tuần 02/11 – 08/11/2026 là 0%');
-    expect(before(periodOf('day', d(9, 11)), true)).toBe('cả 09/11/2026 là 0%');
+    // A day by its weekday, as the lead number names the period before (`periodLongName`).
+    expect(before(periodOf('day', d(9, 11)), true)).toBe('cả Thứ Hai 09/11/2026 là 0%');
     expect(before(periodOf('year', calendarDate(2025, 1, 1)), true)).toBe('cả Năm 2025 là 0%');
   });
 
@@ -265,12 +267,49 @@ describe('highlightText: the samples of the table (spec Phase 6 §8)', () => {
       say({ kind: 'teamLead', teamIds, revenue: 620 * M, share: 40, closeRate: null });
     expect(lead(['gone'])).toBe('Doanh số dẫn đầu: 620 tr | 40% doanh số toàn bộ · Tỷ lệ chốt —');
     expect(lead(['gone', 'lost'])).toBe('Doanh số dẫn đầu: 620 tr | 40% doanh số toàn bộ');
-    expect(lead(['gone', 't2'])).toBe(
-      'Hừng Đông cùng dẫn đầu doanh số: 620 tr | 40% doanh số toàn bộ',
-    );
+    // Level with a team that is gone: the one name left reads as one team in front.
+    expect(lead(['gone', 't2'])).toBe('Hừng Đông dẫn đầu doanh số: 620 tr | 40% doanh số toàn bộ');
     expect(
       say({ kind: 'teamRank', teamId: 'gone', rank: 2, teams: 3, revenue: 450 * M, share: null }),
     ).toBe('Đứng thứ 2 / 3 về doanh số | 450 tr');
+  });
+
+  it('in English too, one name left of several level reads as one team', () => {
+    setDataCurrency('VND', 'en');
+    try {
+      const lead = (teamIds: string[]) =>
+        say({ kind: 'teamLead', teamIds, revenue: 620 * M, share: 40, closeRate: null });
+      expect(lead(['gone', 't2'])).toBe(
+        'Hừng Đông leads on Total FYP: 620 Mil | 40% of the Total FYP of all',
+      );
+      expect(lead(['gone', 't2', 't3', 'lost'])).toBe(
+        'Hừng Đông and Bình Minh lead on Total FYP together: 620 Mil | 40% of the Total FYP of all',
+      );
+      expect(lead(['gone', 'lost'])).toBe(
+        'Leading Total FYP: 620 Mil | 40% of the Total FYP of all',
+      );
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  it('luật 6 may have no line under it: teams level, no Doanh số of the whole to share', () => {
+    const highlight: Highlight = {
+      rule: 6,
+      tone: 'accent',
+      target: 'teamReport',
+      params: {
+        kind: 'teamLead',
+        teamIds: ['t1', 't2'],
+        revenue: 100 * M,
+        share: null,
+        closeRate: null,
+      },
+    };
+    expect(highlightText(highlight, { period: NOV, teams: TEAMS_3, people: RMS })).toEqual({
+      main: 'Sao Mai và Hừng Đông cùng dẫn đầu doanh số: 100 tr',
+      sub: '',
+    });
   });
 
   it('no rule matches: one line', () => {

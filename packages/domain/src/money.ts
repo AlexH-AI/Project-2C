@@ -163,6 +163,12 @@ function assertMoney(amount: Money): void {
  * front, before the symbol: `-$1,250.50` (Q4).
  */
 export function formatMoney(amount: Money, currency: CurrencyCode): string {
+  const { number, unit } = fullParts(amount, currency);
+  return unit ? `${number} ${unit}` : number;
+}
+
+/** The full form in two parts: the number with its sign and the symbol before it, what follows. */
+function fullParts(amount: Money, currency: CurrencyCode): { number: string; unit: string } {
   assertMoney(amount);
   const { decimals, symbol, symbolPosition, codeAfter } = CURRENCIES[currency];
   const major = 10 ** decimals;
@@ -172,8 +178,11 @@ export function formatMoney(amount: Money, currency: CurrencyCode): string {
   const whole = groupDigits((magnitude - minor) / major);
   const number = decimals === 0 ? whole : `${whole}.${String(minor).padStart(decimals, '0')}`;
   const before = symbolPosition === 'before' ? symbol : '';
-  const after = `${symbolPosition === 'after' ? ` ${symbol}` : ''}${codeAfter ? ` ${currency}` : ''}`;
-  return `${amount < 0 ? '-' : ''}${before}${number}${after}`;
+  const after = [symbolPosition === 'after' ? symbol : '', codeAfter ? currency : ''];
+  return {
+    number: `${amount < 0 ? '-' : ''}${before}${number}`,
+    unit: after.filter(Boolean).join(' '),
+  };
 }
 
 /** A unit of the compact form: a power of ten of the major unit, and its word (ADR-0018 §9). */
@@ -222,11 +231,34 @@ export function formatMoneyCompact(
   currency: CurrencyCode,
   language: Language,
 ): string {
+  const { number, unit, spaced } = compactMoneyParts(amount, currency, language);
+  return `${number}${spaced ? ' ' : ''}${unit}`;
+}
+
+/** The compact form in its parts, for a screen that sets the unit apart from the number. */
+export interface CompactMoneyParts {
+  /** With its sign, and the symbol that stands before it: `-50`, `1.25`, `$250`. */
+  readonly number: string;
+  /** `K`, `tr`, `tỷ`; under 1,000 what follows the full form (`VNĐ`, `AUD`), or nothing. */
+  readonly unit: string;
+  /** A space between the two: `400 tr`, but `500K`. */
+  readonly spaced: boolean;
+}
+
+/** `formatMoneyCompact` before its parts are joined: a KPI writes the unit smaller (ADR-0018 §4). */
+export function compactMoneyParts(
+  amount: Money,
+  currency: CurrencyCode,
+  language: Language,
+): CompactMoneyParts {
   assertMoney(amount);
   const { decimals, symbol, symbolPosition } = CURRENCIES[currency];
   const major = 10 ** decimals;
   const magnitude = Math.abs(amount);
-  if (magnitude < 1000 * major) return formatMoney(amount, currency);
+  if (magnitude < 1000 * major) {
+    const full = fullParts(amount, currency);
+    return { ...full, spaced: full.unit !== '' };
+  }
 
   const [smallest, ...larger] = COMPACT_UNITS[languageFor(currency, language)];
   const shownIn = ({ exponent, word }: CompactUnit) => ({
@@ -243,8 +275,11 @@ export function formatMoneyCompact(
   const whole = groupDigits((shown.hundredths - fraction) / 100);
   const decimal = String(fraction).padStart(2, '0').replace(/0+$/, '');
   const before = symbolPosition === 'before' ? symbol : '';
-  const space = shown.word.length === 1 ? '' : ' ';
-  return `${amount < 0 ? '-' : ''}${before}${whole}${decimal ? `.${decimal}` : ''}${space}${shown.word}`;
+  return {
+    number: `${amount < 0 ? '-' : ''}${before}${whole}${decimal ? `.${decimal}` : ''}`,
+    unit: shown.word,
+    spaced: shown.word.length > 1,
+  };
 }
 
 /** A difference in the compact form, signed with `−` (U+2212) or `+`; no sign for 0 (ADR-0018 §4). */

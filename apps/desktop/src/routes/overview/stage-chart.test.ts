@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  stageChartLastText,
-  stageChartOption,
-  stageChartSummary,
-  stageChartTable,
-  stagePalette,
-} from './stage-chart';
+import { stageChartOption, stageChartSummary, stageChartTable, stagePalette } from './stage-chart';
 import type { StageChart } from './stage-view';
 
 const CHART: StageChart = {
-  key: 'team-x',
-  team: '<b>Đội</b> & <img src=x onerror=alert(1)>',
   columns: [
     {
       label: 'T2 12',
@@ -49,8 +41,8 @@ const ONE = { N4: 1, N3: 1, N2: 1, N1: 1 };
 type Formatter = (params: { dataIndex: number; seriesName: string; marker: string }[]) => string;
 
 const ALL_SHOWN = ['N4', 'N3', 'N2', 'N1'] as const;
-const tooltipOf = (shown: readonly ('N4' | 'N3' | 'N2' | 'N1')[], dataIndex = 0) => {
-  const option = stageChartOption(CHART, shown);
+const tooltipOf = (shown: readonly ('N4' | 'N3' | 'N2' | 'N1')[], dataIndex = 0, chart = CHART) => {
+  const option = stageChartOption(chart, shown);
   const formatter = (option.tooltip as { formatter: Formatter }).formatter;
   return formatter(shown.map((name) => ({ dataIndex, seriesName: name, marker: `[${name}]` })));
 };
@@ -123,7 +115,7 @@ describe('stageChartOption', () => {
     expect(shownDays(30)).toEqual([1, 5, 10, 15, 20, 25, 30]);
   });
 
-  it('lists N4 to N1 and their total in the tooltip, under the team and the day', () => {
+  it('lists N4 to N1 and their total in the tooltip, under the day', () => {
     const tooltip = tooltipOf(ALL_SHOWN);
 
     expect(tooltip).toContain('12/10/2026 · cuối ngày');
@@ -140,11 +132,12 @@ describe('stageChartOption', () => {
     expect(tooltip).toMatch(/Tổng.*\b5\b/s);
   });
 
-  it('shows a team name as text, never as HTML (F-18)', () => {
-    const tooltip = tooltipOf(ALL_SHOWN);
+  it('shows its heading as text, never as HTML (F-18)', () => {
+    const title = '<b>Ngày</b> & <img src=x onerror=alert(1)>';
+    const tooltip = tooltipOf(ALL_SHOWN, 0, { columns: [{ ...CHART.columns[0]!, title }] });
 
-    expect(tooltip).toContain('&lt;b&gt;Đội&lt;/b&gt; &amp; &lt;img src=x onerror=alert(1)&gt;');
-    expect(tooltip).not.toContain('<b>Đội');
+    expect(tooltip).toContain('&lt;b&gt;Ngày&lt;/b&gt; &amp; &lt;img src=x onerror=alert(1)&gt;');
+    expect(tooltip).not.toContain('<b>Ngày');
     expect(tooltip).not.toContain('<img');
   });
 
@@ -193,23 +186,5 @@ describe('stageChartSummary', () => {
 
   it('says nothing while no mark has numbers: the chart reads "Kỳ chưa bắt đầu" then', () => {
     expect(stageChartSummary({ ...CHART, columns: [CHART.columns[1]!] }, ALL_SHOWN)).toBeNull();
-  });
-});
-
-// Mockup 1b: by a team's name, the numbers its chart ends on, from the row the summary says
-// (review of PR 846).
-describe('stageChartLastText', () => {
-  it('says the stages shown of the last mark with numbers, top first, without the total', () => {
-    expect(stageChartLastText(CHART, ALL_SHOWN)).toBe('N4 1,200 · N3 3 · N2 2 · N1 1');
-    expect(stageChartLastText(CHART, ['N3', 'N1'])).toBe('N3 3 · N1 1');
-    const [first, after] = CHART.columns;
-    const later = { ...first!, values: { N4: 5, N3: 4, N2: 3, N1: 2 } };
-    expect(stageChartLastText({ ...CHART, columns: [first!, later, after!] }, ALL_SHOWN)).toBe(
-      'N4 5 · N3 4 · N2 3 · N1 2',
-    );
-  });
-
-  it('says nothing while no mark has numbers', () => {
-    expect(stageChartLastText({ ...CHART, columns: [CHART.columns[1]!] }, ALL_SHOWN)).toBe('');
   });
 });

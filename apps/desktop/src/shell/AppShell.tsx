@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
-import type { Scope } from '@p2c/domain';
 import { chartsAfterFirstFrame, IconButton, openFrom, riseStep } from '@p2c/ui';
 import { useAppData, useTables } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
@@ -24,11 +23,11 @@ import { HeadsUp } from './HeadsUp';
 import { NameMaskButton } from './NameMask';
 import { SaveWarning } from './SaveWarning';
 import {
+  isPlainPress,
   resolveRoute,
   routeToHash,
   screenTitle,
   sectionOf,
-  teamPickerShown,
   usesScope,
   type Route,
 } from './routes';
@@ -84,8 +83,6 @@ function useScreenFocus(route: Route, name: string, appWindow: AppWindow | undef
   }, [hash, onCustomers]);
   return { heading, main };
 }
-
-const EVERYONE: Scope = { kind: 'all' };
 
 /** A part of a screen for "Hiện": a card, or a block marked `data-part` (a row of controls). */
 const PART = '.card, [data-part]';
@@ -161,8 +158,7 @@ function useOpen(main: RefObject<HTMLElement | null>, hash: string) {
     }
   };
   const onOpen = (event: MouseEvent<HTMLElement>) => {
-    const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-    if (event.defaultPrevented || event.button !== 0 || !plain) return;
+    if (event.defaultPrevented || !isPlainPress(event)) return;
     const link = event.target instanceof Element ? event.target.closest('a') : null;
     const to = link?.getAttribute('href');
     if (!link || !to) return;
@@ -228,7 +224,11 @@ function Shell({ appWindow }: { appWindow?: AppWindow }) {
     (rmId: string | null) => setChoice((current) => ({ ...current, rmInTeam: rmId ?? undefined })),
     [],
   );
-  const scopeState = useMemo(() => ({ picked, scope, pickRm }), [picked, scope, pickRm]);
+  const showAll = useCallback(() => setChoice({ kind: 'all' }), []);
+  const scopeState = useMemo(
+    () => ({ picked, scope, pickRm, showAll }),
+    [picked, scope, pickRm, showAll],
+  );
   const [palette, setPalette] = useState(false);
   usePaletteKey(setPalette);
 
@@ -244,25 +244,13 @@ function Shell({ appWindow }: { appWindow?: AppWindow }) {
         <Toolbar
           title={title}
           heading={heading}
-          headsUp={
-            // A team on Tổng quan reads "Mọi team", every team together (VA4b): "Lưu ý" too.
-            <HeadsUp
-              scope={picked.kind === 'team' && !teamPickerShown(route.screen) ? EVERYONE : picked}
-              label={scopeLabel(picked, teams, people, teamPickerShown(route.screen))}
-            />
-          }
+          headsUp={<HeadsUp scope={picked} label={scopeLabel(picked, teams, people)} />}
           tools={
             <>
               {/* The mask of customer names, at the same place on every screen (VA6a). */}
               <NameMaskButton />
               {usesScope(route.screen) && (
-                <ScopePicker
-                  scope={picked}
-                  teams={teams}
-                  people={people}
-                  teamPicker={teamPickerShown(route.screen)}
-                  onChange={setChoice}
-                />
+                <ScopePicker scope={picked} teams={teams} people={people} onChange={setChoice} />
               )}
               {/* The magnifier opens the command bar on both systems (VA8; Owner 21/11/2026). */}
               <IconButton

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { NUMBER_GOLDEN_ROWS, type NumberGoldenRow } from './golden/so-va-tien-te.fixture';
 import { formatMoneyCompact } from './money';
-import { countFrame, formatBytes, formatNumber, formatPercentage } from './number';
+import {
+  countFrame,
+  formatBytes,
+  formatNumber,
+  formatPercentage,
+  formatSignedNumber,
+} from './number';
 
 // Golden `docs/golden/so-va-tien-te.md` §5 (ADR-0018 §4), through the fixture: the same in both
 // languages. A percentage is golden with its "%", which the interface adds to the number.
@@ -21,6 +27,20 @@ describe('formatNumber', () => {
   it('refuses what is not a count', () => {
     for (const value of [-1, 1.5, Number.NaN])
       expect(() => formatNumber(value)).toThrow(RangeError);
+  });
+});
+
+describe('formatSignedNumber', () => {
+  it('writes a count below 0 with "-" first, thousands grouped (ADR-0018 §4)', () => {
+    expect(formatSignedNumber(-1)).toBe('-1');
+    expect(formatSignedNumber(-1204)).toBe('-1,204');
+    expect(formatSignedNumber(0)).toBe('0');
+    expect(formatSignedNumber(33)).toBe('33');
+  });
+
+  it('refuses what is not a whole number', () => {
+    for (const value of [-1.5, Number.NaN])
+      expect(() => formatSignedNumber(value)).toThrow(RangeError);
   });
 });
 

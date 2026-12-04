@@ -6,6 +6,7 @@ import {
   formatDate,
   formatDayMonth,
   formatDayOfMonth,
+  formatSignedNumber,
   isInPeriod,
   isRm,
   periodMetricsByMark,
@@ -31,7 +32,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { rmOptions, scopeName } from '../../shell/scope';
-import { countedWindow, formatCount, rateText } from '../overview/overview-view';
+import { countedWindow, rateText, type RateKey } from '../overview/overview-view';
 import { eachMark } from '../overview/stage-view';
 import { formatAmountCompact } from '../money-view';
 
@@ -314,8 +315,6 @@ export function reportRows(
 /** The groups of the figure columns, in their order: Lịch hẹn · Kết quả · KH cuối kỳ. */
 type ReportGroup = 'appointments' | 'results' | 'stages';
 
-type RateKey = 'cancelRate' | 'closeRate';
-
 type ReportColumnKey =
   (typeof APPOINTMENT_SUMS)[number] | MetricSum | RateKey | (typeof REPORT_STAGES)[number];
 
@@ -347,7 +346,7 @@ function figureColumn(
   value: (figures: ReportFigures) => number | null,
   format: 'count' | 'money' = 'count',
 ): ReportColumn {
-  const write = format === 'money' ? formatAmountCompact : formatCount;
+  const write = format === 'money' ? formatAmountCompact : formatSignedNumber;
   const text = (figures: ReportFigures) => {
     const figure = value(figures);
     return figure === null ? t('overview.none') : write(figure);

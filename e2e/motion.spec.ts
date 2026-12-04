@@ -135,10 +135,11 @@ test('a new screen is there at once, its parts rise in turn and land within 0.6 
   const rises = await recordMoves(page, 'main [data-rise]');
   const titles = await recordMoves(page, 'h1, [data-slot="screen-sub"]');
   await nav(page, 'Tổng quan').click();
-  // Tổng quan has ten parts: the tile of the appointments, Doanh số and six KPI, two blocks.
+  // Tổng quan has eleven parts: the lead number, Điểm nhấn, six KPI, the tile of the
+  // appointments, two blocks.
   const parts = await rises();
   expect(parts).toEqual(
-    [0, 1, 2, 3, 4, 5, 6, 7, 7, 7].map((step) => [
+    [0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7].map((step) => [
       { ...RISE, start: step * 28, end: step * 28 + 400 },
     ]),
   );
@@ -150,7 +151,7 @@ test('a new screen is there at once, its parts rise in turn and land within 0.6 
   await expect(page.locator('main [data-rise]')).toHaveCount(0);
 
   const scoped = await recordRises(page);
-  await pickScope(page, 'teams');
+  await pickScope(page, { team: 'Sao Mai' });
   expect(await scoped()).toEqual([]);
   const earlier = await recordRises(page);
   await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
@@ -198,8 +199,8 @@ test.describe('the first frame, charts drawn again: on the clock of the machine,
     expect(await marked()).toEqual(expect.arrayContaining(['part', 'h1', 'p']));
     await nav(page, 'Tổng quan').click();
     await expect(heading('Tổng quan')).toBeVisible();
-    // Its ten parts, as when it is reached from any screen.
-    expect((await marked()).filter((one) => one === 'part')).toHaveLength(10);
+    // Its eleven parts, as when it is reached from any screen.
+    expect((await marked()).filter((one) => one === 'part')).toHaveLength(11);
   });
 
   test('a chart drawn again (a stage hidden, another period or scope) is never empty for a frame (T-525 review)', async ({
@@ -221,7 +222,7 @@ test.describe('the first frame, charts drawn again: on the clock of the machine,
     const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
     await block.getByRole('button', { name: /^N4/ }).click();
     await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
-    await pickScope(page, 'teams');
+    await pickScope(page, { team: 'Sao Mai' });
     await pickScope(page, 'all');
     await page.waitForTimeout(300);
     expect(await empty()).toBe(0);
@@ -800,7 +801,7 @@ test.describe('under "Giảm chuyển động"', () => {
         .filter((part) => part.style.getPropertyValue('--rise-step') !== '')
         .map((part) => getComputedStyle(part).transform),
     );
-    expect(parts).toEqual(Array(10).fill('none'));
+    expect(parts).toEqual(Array(11).fill('none'));
 
     const menu = await still('[role="menu"]');
     await scopePill(page).click();

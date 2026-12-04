@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Màn này cho biết số lịch hẹn, Doanh số và 6 chỉ số chính, KH theo nhóm và so sánh giữa các team của một kỳ. Lần mở app đầu tiên trên một máy vào màn này; các lần sau app mở lại màn dùng lần cuối (xem [1. Bắt đầu](01-bat-dau.md#mở-app-bản-máy-tính)).
+Màn này cho biết Doanh số của một kỳ, vài câu **Điểm nhấn** app viết từ số của kỳ, 6 chỉ số chính, số lịch hẹn, KH theo nhóm và so sánh giữa các team. Từ trên xuống: **Doanh số** (số lớn nhất màn) cạnh thẻ Điểm nhấn; một hàng 6 ô chỉ số; ô Lịch hẹn cạnh Khách hàng theo nhóm; cuối là bảng So sánh team. Cửa sổ hẹp thì Điểm nhấn xuống dưới Doanh số và 6 ô xếp ba cột. Lần mở app đầu tiên trên một máy vào màn này; các lần sau app mở lại màn dùng lần cuối (xem [1. Bắt đầu](01-bat-dau.md#mở-app-bản-máy-tính)).
 
 ![Tổng quan, kỳ Tháng 09/2026, góc nhìn Toàn bộ](img/02-tong-quan.png)
 
@@ -16,17 +16,34 @@ Viên **kỳ** trên thanh công cụ, cạnh viên góc nhìn, ghi kỳ đang x
 2. Bấm tên kỳ ở giữa viên để mở bảng **Chọn kỳ**. Chọn loại kỳ: **Ngày**, **Tuần** (Thứ Hai → Chủ nhật), **Tháng**, **Năm** hoặc **Tùy chọn**. Đổi loại kỳ giữ ngày đang xem: đang ở tháng có hôm nay, chọn **Tuần** là ra tuần này.
 3. Với **Tùy chọn**: gõ **Từ ngày** và **Đến ngày** dạng dd/mm/yyyy. Khoảng ngày được nhận khi bấm Enter hoặc khi rời cả hai ô; Tab từ ô này sang ô kia chưa báo lỗi. Kỳ Tùy chọn dài tối đa 3 tháng.
 4. **Hôm nay** trong bảng đưa về kỳ chứa hôm nay và đóng bảng. Đóng bảng: bấm ra ngoài hoặc nhấn Esc.
-5. Chọn góc nhìn ở viên **góc nhìn** bên cạnh (xem [1. Bắt đầu](01-bat-dau.md#sidebar-và-góc-nhìn)).
+5. Chọn góc nhìn ở viên **góc nhìn** bên cạnh: **Toàn bộ**, một team hay một RM (xem [1. Bắt đầu](01-bat-dau.md#sidebar-và-góc-nhìn)).
 
 Đổi kỳ hay góc nhìn là số trên màn đổi ngay, không có nút nào phải bấm thêm.
 
-Dòng dưới tên màn cho biết số trên màn thuộc kỳ và góc nhìn nào, ví dụ "Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Toàn bộ". Tháng đang diễn ra có chữ **(MTD)** (từ ngày 1 tới hôm nay) sau khoảng ngày được tính; năm đang diễn ra cũng ghi khoảng ngày được tính.
+Dòng dưới tên màn cho biết số trên màn thuộc kỳ và góc nhìn nào, ví dụ "Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Toàn bộ". Tháng đang diễn ra có chữ **(MTD)** (từ ngày 1 tới hôm nay) sau khoảng ngày được tính; tuần hay năm đang diễn ra ghi "tới hôm nay dd/mm"; kỳ đã hết ghi "kỳ đã qua", kỳ chưa tới ghi "chưa bắt đầu".
 
-Ở Tổng quan, góc nhìn **Mọi team** cộng mọi team và vẽ mỗi team một biểu đồ; muốn xem một team riêng, dùng màn Báo cáo hoặc góc nhìn RM.
+Chọn một team thì mọi số trên màn là của riêng team đó. Team chưa có RM thì màn chỉ ghi "Team … chưa có RM", kèm nút **Team & nhân sự** (để thêm RM) và **Xem Toàn bộ**.
+
+Nút **+ Lịch hẹn** ở cuối thanh công cụ chuyển sang màn Lịch hẹn và mở hộp đặt lịch (xem [3. Lịch hẹn](03-lich-hen.md)).
+
+## Điểm nhấn
+
+Thẻ **Điểm nhấn** cạnh Doanh số có tối đa 4 câu, app viết từ số của kỳ và góc nhìn đang xem theo luật cố định (không dùng AI), việc cần xử lý đứng trước:
+
+| Câu, ví dụ | Hiện khi | Bấm vào thì mở |
+|---|---|---|
+| "Tỷ lệ hủy 3%, tăng 3 điểm %" (đỏ); "… giảm …" (xanh lá) | Tỷ lệ hủy chênh từ 1 điểm % so với kỳ trước; hoặc kỳ có HĐ hủy mà chưa có HĐ phát hành | Báo cáo, cùng kỳ và góc nhìn |
+| "12 buổi hẹn đã qua chưa ghi kết quả" | Trong kỳ có lịch đã qua ngày mà chưa ghi kết quả | Lịch hẹn ở kỳ đó, danh sách chỉ còn các lịch **Chưa ghi kết quả** (bấm **Bỏ lọc** để xem mọi lịch) |
+| "2 lịch hẹn tuần này thiếu case size" | Kỳ đang diễn ra, từ hôm nay tới Thứ Bảy có lịch của KH N3 / N2 / N1 chưa có case size dự kiến | [Forecast](12-forecast.md), bảng lịch thiếu case size mở sẵn |
+| "Đã đạt 46% mục tiêu tháng" | Kỳ Tháng, góc nhìn Toàn bộ hay một team đã có KPI tháng | Forecast, **Tháng này**; tháng đã qua: Báo cáo của tháng đó |
+| "Tuần này dự kiến 555 tr" | Kỳ đang diễn ra, Forecast tuần lớn hơn 0 | Forecast, **Tuần này** |
+| "Sao Mai dẫn đầu doanh số: 620 tr"; một team: "… đứng thứ 1 / 3 về doanh số" | Góc nhìn Toàn bộ hay một team, có từ 2 team | Báo cáo, cùng kỳ |
+
+Kỳ đã qua chỉ có các câu về số đã đạt. Không luật nào khớp thì thẻ ghi "Kỳ này không có điểm nào cần lưu ý"; kỳ chưa bắt đầu thì ghi "Kỳ chưa bắt đầu". Câu không ghi tên KH.
 
 ## Ô Lịch hẹn
 
-Ô bên trái (ví dụ "Lịch hẹn · cả tháng") đếm **mọi lịch hẹn trong cả kỳ**, kể cả lịch sau hôm nay. Số lớn là "đã gặp / tổng lịch". Bên dưới chia 4 nhóm:
+Ô **Lịch hẹn** (ví dụ "Lịch hẹn · cả tháng"), bên trái Khách hàng theo nhóm, đếm **mọi lịch hẹn trong cả kỳ**, kể cả lịch sau hôm nay. Số lớn là "đã gặp / tổng lịch". Bên dưới chia 4 nhóm:
 
 | Nhóm | Gồm |
 |---|---|
@@ -39,7 +56,7 @@ Một lịch dời là hai bản ghi: lịch cũ tính ở nhóm Dời lịch, l
 
 ## Doanh số và 6 chỉ số của kỳ
 
-Ô **Doanh số** nằm trên cùng, rồi tới 6 ô chỉ số. Dưới mỗi số là một dòng nhỏ ghi phép tính của số đó, hoặc số đó đếm gì:
+**Doanh số** là số chủ đạo, đầu màn: tiêu đề ghi góc nhìn và kỳ kèm một nhãn (**MTD**, "hôm nay", "tới hôm nay", "kỳ đã qua", "chưa bắt đầu"). Dưới nó là hàng 6 ô chỉ số. Dưới mỗi số là một dòng nhỏ ghi phép tính của số đó, hoặc số đó đếm gì:
 
 | Ô | Nghĩa | Dòng nhỏ, ví dụ |
 |---|---|---|
@@ -55,9 +72,11 @@ HĐ hủy tính vào kỳ chứa **ngày hủy**, không phải kỳ phát hành
 
 Với kỳ chưa hết, các chỉ số tính **tới hôm nay**.
 
-Dòng nhỏ cuối mỗi ô so với kỳ trước, **cùng số ngày**: ví dụ hôm nay 15/09, Tháng 09 (MTD) so với 01/08 – 15/08. ▲ là tăng, ▼ là giảm, "=" là bằng; chữ xanh là tốt hơn, chữ đỏ là kém đi, nên **Tỷ lệ hủy tăng là đỏ**. Hai tỷ lệ so bằng **điểm %**. Không so khi kỳ là Tùy chọn, kỳ chưa bắt đầu, hoặc khi một tỷ lệ không có số để chia ở kỳ này hay kỳ trước (0 RF với Tỷ lệ chốt, 0 HĐ phát hành với Tỷ lệ hủy): dòng nhỏ ghi "không so".
+Dòng nhỏ dưới Doanh số và cuối mỗi ô so với kỳ trước. Kỳ đang diễn ra so **cùng số ngày**: ví dụ hôm nay 15/09, Tháng 09 (MTD) so với 01/08 – 15/08. Kỳ đã qua so với **cả** kỳ liền trước ("so với cả Tháng 08/2026"). ▲ là tăng, ▼ là giảm, "=" là bằng; chữ xanh là tốt hơn, chữ đỏ là kém đi, nên **Tỷ lệ hủy tăng là đỏ**. Hai tỷ lệ so bằng **điểm %**. Không so khi kỳ là Tùy chọn, kỳ chưa bắt đầu, hoặc khi một tỷ lệ không có số để chia ở kỳ này hay kỳ trước (0 RF với Tỷ lệ chốt, 0 HĐ phát hành với Tỷ lệ hủy): dòng nhỏ ghi "không so".
 
-Bấm một ô để mở [Báo cáo](07-bao-cao.md) ở cùng kỳ và góc nhìn. Riêng góc nhìn **Mọi team**: Báo cáo không có góc nhìn này, nên mở ở một team (team chọn lần trước ở màn khác, chưa chọn thì team đầu tiên); chọn **Toàn bộ** ở Báo cáo để xem mọi team cạnh nhau.
+Kỳ chưa bắt đầu: Doanh số và 6 ô ghi "—", dưới Doanh số có nút **Về kỳ đang chạy**; ô Lịch hẹn vẫn đếm lịch đã đặt trong kỳ.
+
+Bấm một ô để mở [Báo cáo](07-bao-cao.md) ở cùng kỳ và góc nhìn; số của Báo cáo bằng số của ô.
 
 Định nghĩa đầy đủ các chỉ số ở [11. Thuật ngữ](11-thuat-ngu.md#hợp-đồng-và-chỉ-số).
 
@@ -75,7 +94,7 @@ Trình đọc màn hình (ví dụ Narrator) đọc được số của biểu �
 
 ![Bảng So sánh team](img/02-tong-quan-so-sanh-team.png)
 
-Bảng **So sánh team** (góc nhìn Toàn bộ và Mọi team) đặt các team cạnh nhau: Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỷ lệ chốt; dòng **Tổng** cộng mọi team (Tỷ lệ chốt dòng Tổng = tổng HĐ phát hành ÷ tổng RF, không lấy trung bình).
+Bảng **So sánh team** (góc nhìn Toàn bộ và một team) đặt các team cạnh nhau: Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỷ lệ chốt; dòng **Tổng** cộng mọi team (Tỷ lệ chốt dòng Tổng = tổng HĐ phát hành ÷ tổng RF, không lấy trung bình).
 
 Bấm một team để xem các RM của team ngay bên dưới; bấm lại để thu. Bảng không so với kỳ trước. Góc nhìn RM không có bảng này.
 

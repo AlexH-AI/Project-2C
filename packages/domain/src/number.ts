@@ -14,6 +14,15 @@ export function formatNumber(count: number): string {
 }
 
 /**
+ * A whole number that may be below 0, as Tổng số HĐ with more cancelled than issued: `-` first,
+ * as for money (ADR-0018 §4): `-1,204`.
+ */
+export function formatSignedNumber(count: number): string {
+  if (!Number.isSafeInteger(count)) throw new RangeError(`Not a whole number: ${count}`);
+  return count < 0 ? `-${groupDigits(-count)}` : groupDigits(count);
+}
+
+/**
  * The number of a percentage, without the `%` sign, which the interface adds: one decimal and no
  * `.0`, thousands grouped: `66.7`, `100`, `-2.4`, `1,234.6`. Rounds half away from zero; a value
  * that rounds to zero is `0`, never `-0`.

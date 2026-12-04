@@ -386,7 +386,7 @@ test('after midnight "Hôm nay" goes to the new month, and the numbers are of it
   // 15 days and 2 minutes on, the app left open: its day is 01/10/2026, and September has ended.
   await page.clock.fastForward(15 * DAY + 2 * MINUTE);
   await expect(label).toHaveText('Tháng 09/2026');
-  await expect(viewing).toHaveText('Tháng 09/2026 · Toàn bộ');
+  await expect(viewing).toHaveText('Tháng 09/2026 · kỳ đã qua · Toàn bộ');
   const layer = await periodLayer(page);
   await layer.getByRole('button', { name: 'Hôm nay' }).click();
   await expect(label).toHaveText('Tháng 10/2026');

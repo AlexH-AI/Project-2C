@@ -103,7 +103,13 @@ export function usesScope(screen: Route['screen']): boolean {
   );
 }
 
-/** Tổng quan counts every team together in the Team scope (spec Phase 4 §4.3): no team to pick. */
-export function teamPickerShown(screen: Route['screen']): boolean {
-  return screen !== 'overview';
-}
+/** What a press on a link tells of itself: its button and the modifier keys held. */
+type Press = Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>;
+
+/**
+ * A plain press, the one that changes the screen in this window: the main button, no modifier
+ * key. Any other is the browser's (another tab or window), and what a link asks of the screen it
+ * opens must not wait for a later visit.
+ */
+export const isPlainPress = (event: Press): boolean =>
+  event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);

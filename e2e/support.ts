@@ -366,18 +366,14 @@ export const teamRow = (page: Page, name: string) =>
     .filter({ has: page.getByText(`Team ${name}`, { exact: true }) });
 
 /**
- * Sets the scope in the menu of the toolbar: everyone (`all`); every team together, on Tổng quan
- * (`teams`); the whole team `team`, or its RM `rm`.
+ * Sets the scope in the menu of the toolbar, the same on every screen: everyone (`all`), the
+ * whole team `team`, or its RM `rm`.
  */
-export async function pickScope(
-  page: Page,
-  scope: 'all' | 'teams' | { team: string; rm?: string },
-) {
+export async function pickScope(page: Page, scope: 'all' | { team: string; rm?: string }) {
   const menu = scopeMenu(page);
   await scopePill(page).click();
-  if (typeof scope === 'string') {
-    const name = scope === 'all' ? 'Toàn bộ' : 'Mọi team';
-    await menu.getByRole('menuitemradio', { name, exact: true }).click();
+  if (scope === 'all') {
+    await menu.getByRole('menuitemradio', { name: 'Toàn bộ', exact: true }).click();
   } else {
     const row = teamRow(page, scope.team);
     if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
@@ -388,7 +384,7 @@ export async function pickScope(
 
 /**
  * Sets the scope to the first RM by name of the team `team`. One team is open at a time, so the
- * rows of the choice are "Toàn bộ", then "Cả team" ("Mọi team" on Tổng quan), then its RM.
+ * rows of the choice are "Toàn bộ", then "Cả team", then its RM.
  */
 export async function pickFirstRm(page: Page, team = 'Bình Minh') {
   const menu = scopeMenu(page);

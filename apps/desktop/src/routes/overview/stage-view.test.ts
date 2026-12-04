@@ -2,7 +2,6 @@ import {
   listCustomers,
   listPeople,
   listStageTransitions,
-  listTeams,
   openDatabase,
   seedDemoData,
 } from '@p2c/db';
@@ -17,7 +16,7 @@ import {
   type Scope,
 } from '@p2c/domain';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { PEOPLE } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import {
   CHART_GOLDEN_CASES,
   CHART_GOLDEN_PERIOD,
@@ -32,7 +31,6 @@ const DATA: StageData = {
   customers: SNAPSHOT_CUSTOMERS.filter((row) => !row.deleted).map((row) => row.customer),
   transitions: SNAPSHOT_CUSTOMERS.flatMap((row) => row.transitions),
   people: PEOPLE,
-  teams: TEAMS,
 };
 const ALL: Scope = { kind: 'all' };
 /** Seeding the demo data takes seconds, more under coverage on a busy machine. */
@@ -47,11 +45,10 @@ const n4ToN1 = ({ N4, N3, N2, N1 }: Record<'N4' | 'N3' | 'N2' | 'N1', number>) =
 
 describe('stageBlock — chart of week 11/01 – 17/01 (golden S10–S13)', () => {
   const block = stageBlock(DATA, CHART_GOLDEN_PERIOD, ALL, SNAPSHOT_TODAY);
-  const [chart] = block.charts;
+  const { chart } = block;
 
   it('draws one chart of seven columns, Monday to Sunday', () => {
-    expect(block.charts).toHaveLength(1);
-    expect(chart!.columns.map((column) => column.label)).toEqual([
+    expect(chart.columns.map((column) => column.label)).toEqual([
       'T2 11',
       'T3 12',
       'T4 13',
@@ -63,13 +60,13 @@ describe('stageBlock — chart of week 11/01 – 17/01 (golden S10–S13)', () =
   });
 
   it('gives each column the snapshot at the end of its day, after today none', () => {
-    const values = chart!.columns.map((column) => column.values);
+    const values = chart.columns.map((column) => column.values);
     expect(values.slice(0, 3)).toEqual(CHART_GOLDEN_CASES.slice(0, 3).map((c) => c.expected));
     expect(values.slice(3)).toEqual([null, null, null, null]);
   });
 
   it('marks today and titles each column with the day it was taken', () => {
-    expect(chart!.columns.map((column) => column.today)).toEqual([
+    expect(chart.columns.map((column) => column.today)).toEqual([
       false,
       false,
       true,
@@ -78,7 +75,7 @@ describe('stageBlock — chart of week 11/01 – 17/01 (golden S10–S13)', () =
       false,
       false,
     ]);
-    expect(chart!.columns[2]!.title).toBe('13/01/2027 · cuối ngày');
+    expect(chart.columns[2]!.title).toBe('13/01/2027 · cuối ngày');
   });
 
   it('shows in the four tiles the last column drawn, taken today', () => {
@@ -92,7 +89,7 @@ describe('stageBlock', () => {
 
   it('fills the tiles with the snapshot of the period, its last drawn column (S03)', () => {
     const block = stageBlock(DATA, january, ALL, SNAPSHOT_TODAY);
-    const columns = block.charts[0]!.columns;
+    const columns = block.chart.columns;
     const lastDrawn = columns.findLast((column) => column.values !== null)!;
 
     expect(block.tiles).toEqual(n4ToN1(golden('S03').expected));
@@ -107,25 +104,27 @@ describe('stageBlock', () => {
 
     expect(block.tiles).toEqual(n4ToN1(golden('S01').expected));
     expect(block.note).toBe('ảnh chụp cuối ngày 31/12/2026');
-    expect(block.charts[0]!.columns.every((column) => column.values !== null)).toBe(true);
+    expect(block.chart.columns.every((column) => column.values !== null)).toBe(true);
   });
 
   it('draws the chart of the RM picked (S06)', () => {
     const block = stageBlock(DATA, january, { kind: 'rm', rmId: 're-an' }, SNAPSHOT_TODAY);
-    expect(block.charts).toHaveLength(1);
     expect(block.tiles).toEqual(n4ToN1(golden('S06').expected));
   });
 
-  it('adds every team up in the tiles and draws one chart per team (S03, S08, S09)', () => {
-    const block = stageBlock(DATA, january, { kind: 'team', teamId: 'team-a' }, SNAPSHOT_TODAY);
-
-    expect(block.tiles).toEqual(n4ToN1(golden('S03').expected));
-    expect(block.note).toBe('ảnh chụp cuối ngày 13/01/2027 (hôm nay) · cộng 2 team');
-    expect(block.charts.map((chart) => chart.team)).toEqual(['Team A', 'Team B']);
-    const lastDrawn = block.charts.map(
-      (chart) => chart.columns.findLast((column) => column.values !== null)!.values,
-    );
-    expect(lastDrawn).toEqual([golden('S08').expected, golden('S09').expected].map(n4ToN1));
+  it('a team picked has its own tiles and its one chart, not every team (S08, S09; G3 đợt c 6)', () => {
+    for (const [teamId, id] of [
+      ['team-a', 'S08'],
+      ['team-b', 'S09'],
+    ] as const) {
+      const block = stageBlock(DATA, january, { kind: 'team', teamId }, SNAPSHOT_TODAY);
+      const expected = n4ToN1(golden(id).expected);
+      expect(block.tiles).toEqual(expected);
+      expect(block.note).toBe('ảnh chụp cuối ngày 13/01/2027 (hôm nay)');
+      expect(block.chart.columns.findLast((column) => column.values !== null)!.values).toEqual(
+        expected,
+      );
+    }
   });
 
   it('has no numbers before the period starts: tiles "—", every column empty', () => {
@@ -134,13 +133,13 @@ describe('stageBlock', () => {
 
     expect(block.tiles).toBeNull();
     expect(block.note).toBeNull();
-    expect(block.charts[0]!.columns).toHaveLength(28);
-    expect(block.charts[0]!.columns.every((column) => column.values === null)).toBe(true);
+    expect(block.chart.columns).toHaveLength(28);
+    expect(block.chart.columns.every((column) => column.values === null)).toBe(true);
   });
 
   it('names a year by its months and a month by its days', () => {
     const year = stageBlock(DATA, periodOf('year', SNAPSHOT_TODAY), ALL, SNAPSHOT_TODAY);
-    const columns = year.charts[0]!.columns;
+    const columns = year.chart.columns;
     expect(columns.map((column) => column.label)).toEqual(
       Array.from({ length: 12 }, (_, index) => `T${index + 1}`),
     );
@@ -149,7 +148,7 @@ describe('stageBlock', () => {
     expect(columns[0]!.values).toEqual(year.tiles);
     expect(columns[1]!.values).toBeNull();
 
-    const month = stageBlock(DATA, january, ALL, SNAPSHOT_TODAY).charts[0]!.columns;
+    const month = stageBlock(DATA, january, ALL, SNAPSHOT_TODAY).chart.columns;
     expect(month.map((column) => column.label).slice(0, 3)).toEqual(['01', '02', '03']);
   });
 
@@ -160,7 +159,7 @@ describe('stageBlock', () => {
         { kind: 'custom', start: calendarDate(2026, from, 15), end: calendarDate(2027, to, 10) },
         ALL,
         SNAPSHOT_TODAY,
-      ).charts[0]!.columns.map((column) => column.label);
+      ).chart.columns.map((column) => column.label);
 
     expect(custom(11, 1)).toEqual(['11/2026', '12/2026', '01/2027']);
     expect(custom(12, 1).slice(0, 2)).toEqual(['15/12', '16/12']);
@@ -173,7 +172,7 @@ describe('stageBlock', () => {
       { kind: 'custom', start: calendarDate(2026, 11, 30), end: calendarDate(2027, 3, 1) },
       ALL,
       SNAPSHOT_TODAY,
-    ).charts[0]!.columns.map((column) => column.label);
+    ).chart.columns.map((column) => column.label);
 
     expect(labels).toEqual(['11/2026', '12/2026', '01/2027', '02/2027', '03/2027']);
   });
@@ -220,14 +219,13 @@ describe('stageBlock on the demo data: each column equals the snapshot of its da
       customers: listCustomers(db),
       transitions: listStageTransitions(db),
       people: listPeople(db),
-      teams: listTeams(db),
     };
   }, SEEDING);
 
   it.each(Object.entries(PERIODS))('%s, every scope', (_, period) => {
     const scopes: readonly Scope[] = [
       ALL,
-      { kind: 'team', teamId: data.teams[0]!.id },
+      { kind: 'team', teamId: data.people.find((person) => person.teamId)!.teamId! },
       { kind: 'rm', rmId: data.people.find((person) => person.role === 'RM')!.id },
     ];
     const alone = (scope: Scope) =>
@@ -239,14 +237,8 @@ describe('stageBlock on the demo data: each column equals the snapshot of its da
       });
     for (const scope of scopes) {
       const block = stageBlock(data, period, scope, TODAY);
-      const charts = block.charts.map((chart) => chart.columns.map((column) => column.values));
-      // The Team scope of Tổng quan draws one chart per team.
-      const expected =
-        scope.kind === 'team'
-          ? data.teams.map((team) => alone({ kind: 'team', teamId: team.id }))
-          : [alone(scope)];
-
-      expect(charts, scope.kind).toEqual(expected);
+      const drawn = block.chart.columns.map((column) => column.values);
+      expect(drawn, scope.kind).toEqual(alone(scope));
     }
   });
 });

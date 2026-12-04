@@ -1045,10 +1045,9 @@ test('renaming the team shown first keeps it shown, on Team and in the scope of 
   await expect(page.getByRole('heading', { name: 'Xuân Thu', exact: true })).toBeVisible();
   await expect(teamButton(page, 'Xuân Thu')).toHaveAttribute('aria-pressed', 'true');
 
-  // Every team together on Tổng quan: on Khách hàng the first one, Hừng Đông, then an RM of it.
-  await page.getByRole('link', { name: 'Tổng quan' }).click();
-  await pickScope(page, 'teams');
+  // On Khách hàng the team Hừng Đông, then an RM of it.
   await page.getByRole('link', { name: 'Khách hàng' }).click();
+  await pickScope(page, { team: 'Hừng Đông' });
   const strip = page.getByRole('region', { name: 'RM của team Hừng Đông' });
   const chip = strip.getByRole('button').nth(1);
   const rm = (await chip.locator('span').first().textContent())!;

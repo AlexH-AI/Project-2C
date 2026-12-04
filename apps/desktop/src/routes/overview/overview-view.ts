@@ -7,12 +7,15 @@ import {
   comparisonWindows,
   customPeriod,
   formatNumber,
+  formatSignedNumber,
   formatDate,
   formatDayMonth,
   formatPercentage,
   formatPeriodValue,
+  isInPeriod,
   metricDeltas,
   periodMetrics,
+  weekdayOf,
   type CalendarDate,
   type MetricDeltas,
   type MetricsData,
@@ -27,9 +30,9 @@ import {
 import { joinParts, t } from '../../i18n';
 import { scopeName } from '../../shell/scope';
 import type { FilterSelection } from '../applied-filter';
-import { formatAmountCompact } from '../money-view';
+import { amountCompactParts, formatAmountCompact } from '../money-view';
 
-/** Doanh số (until D8 makes it the lead number), then the six tiles of tong-quan.html `#tiles`. */
+/** Doanh số, the lead number (`#hero`), then the six tiles of tong-quan.html `#tiles`. */
 export type KpiKey =
   'revenue' | 'net' | 'cancelRate' | 'closeRate' | 'rf' | 'submitted' | 'caseSize';
 
@@ -57,8 +60,11 @@ export interface KpiText {
   readonly unitSpaced: boolean;
 }
 
-/** A tile of Tổng quan (mockup tong-quan.html `#tiles`, `#states`): its number, written. */
-export interface KpiTile extends KpiText {
+/**
+ * A number of Tổng quan (mockup tong-quan.html `#hero`, `#tiles`, `#states`); what shows it
+ * writes it by `kpiText` of its kind and amount.
+ */
+export interface KpiTile {
   readonly key: KpiKey;
   readonly label: string;
   readonly kind: KpiKind;
@@ -77,31 +83,23 @@ export interface KpiTile extends KpiText {
   readonly formula: string | null;
 }
 
-/** A count that may be below 0 (Tổng số HĐ): "-" first, as for money (ADR-0018 §4). */
-export const formatCount = (count: number): string =>
-  count < 0 ? `-${formatNumber(-count)}` : formatNumber(count);
+/** A percentage with its sign: `66.7%`. */
+export const percentText = (value: number): string =>
+  `${formatPercentage(value)}${t('overview.percentUnit')}`;
 
 /** A rate in a table cell: `66.7%`, or "—" with nothing to divide by (§4.1, golden B). */
 export const rateText = (rate: Rate | null): string =>
-  rate
-    ? `${formatPercentage(closeRatePercent(rate))}${t('overview.percentUnit')}`
-    : t('overview.none');
-
-/**
- * `400 tr` → `400` + `tr`, `500K` → `500` + `K`, `0 VNĐ` → `0` + `VNĐ`: the unit is what follows
- * the last digit, set smaller beside the number.
- */
-function splitUnit(text: string): KpiText {
-  const end = text.search(/\d\D*$/) + 1;
-  const after = text.slice(end);
-  return { value: text.slice(0, end), unit: after.trimStart(), unitSpaced: after.startsWith(' ') };
-}
+  rate ? percentText(closeRatePercent(rate)) : t('overview.none');
 
 /** A number of a tile, at rest or a frame of "Đếm": the unit is always the unit of that number. */
 export function kpiText(kind: KpiKind, amount: number | null): KpiText {
   if (amount === null) return { value: t('overview.none'), unit: '', unitSpaced: false };
-  if (kind === 'money') return splitUnit(formatAmountCompact(amount));
-  if (kind === 'count') return { value: formatCount(amount), unit: '', unitSpaced: false };
+  if (kind === 'money') {
+    // `400 tr`, `500K`, `0 VNĐ`: the unit is set smaller beside the number.
+    const { number, unit, spaced } = amountCompactParts(amount);
+    return { value: number, unit, unitSpaced: spaced };
+  }
+  if (kind === 'count') return { value: formatSignedNumber(amount), unit: '', unitSpaced: false };
   return { value: formatPercentage(amount), unit: t('overview.percentUnit'), unitSpaced: false };
 }
 
@@ -118,8 +116,35 @@ function delta(
     : { tone: rise === 'good' ? 'bad' : 'good', text: t('overview.down', { value }) };
 }
 
-/** The previous window as the tiles name it; its year only when it differs from the period's. */
-function windowText(window: Period, period: Period): string {
+/** A day with its weekday: `Thứ Bảy 14/11`, the date as `written` (`formatDayMonth`, `formatDate`). */
+export const dayText = (date: CalendarDate, written: string): string =>
+  t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: written });
+
+/** As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates. */
+function periodName(period: Period): string {
+  const value = formatPeriodValue(period);
+  if (period.kind === 'month') return t('period.monthLabel', { value });
+  if (period.kind === 'year') return t('period.yearLabel', { value });
+  return value;
+}
+
+/**
+ * A period by what it is (mockup tong-quan.html, `longName`): `Tuần 09/11 – 15/11/2026`,
+ * `Thứ Hai 09/11/2026`; a month, a year and a range as the picker names them.
+ */
+export function periodLongName(period: Period): string {
+  if (period.kind === 'week') return t('highlights.weekName', { value: formatPeriodValue(period) });
+  if (period.kind === 'day') return dayText(period.start, formatDate(period.start));
+  return periodName(period);
+}
+
+/**
+ * What the period on screen is compared with, as the lead number, the tiles and Điểm nhấn say it:
+ * the `whole` period before by its name (`cả Tháng 09/2026`), else its days, their year only when
+ * it differs from the period's.
+ */
+export function comparedText(window: Period, period: Period, whole: boolean): string {
+  if (whole) return t('highlights.cancelRate.whole', { period: periodLongName(window) });
   const sameYear = window.start.year === period.start.year && window.end.year === period.start.year;
   if (compareDates(window.start, window.end) === 0) {
     return sameYear ? formatDayMonth(window.start) : formatDate(window.start);
@@ -134,6 +159,14 @@ export function countedWindow(period: Period, today: CalendarDate): Period | nul
   return compareDates(today, period.end) < 0 ? customPeriod(period.start, today) : period;
 }
 
+/** Where the period stands today, on the lead number (mockup `flagOf`): `MTD`, `kỳ đã qua`… */
+export function periodFlag(period: Period, today: CalendarDate): string {
+  if (compareDates(today, period.start) < 0) return t('overview.flag.notStarted');
+  if (compareDates(today, period.end) > 0) return t('overview.flag.over');
+  if (period.kind === 'month') return t('overview.flag.mtd');
+  return t(period.kind === 'day' ? 'overview.flag.today' : 'overview.flag.toToday');
+}
+
 function notComparedReason(period: Period, today: CalendarDate): string {
   if (compareDates(today, period.start) < 0) return t('overview.notCompared.notStarted');
   if (period.kind === 'custom') return t('overview.notCompared.custom');
@@ -141,23 +174,25 @@ function notComparedReason(period: Period, today: CalendarDate): string {
 }
 
 /**
- * Doanh số and the six tiles of `#tiles` for `period` and `scope` viewed on `today` (spec Phase 4
- * §4.1, §4.2; Phase 6 §4.4): counted up to today, each against the previous window when there is
- * one, each with how it is worked out or what it counts.
+ * Doanh số, the lead number, and the six tiles of `#tiles` for `period` and `scope` viewed on
+ * `today` (spec Phase 4 §4.1, §4.2; Phase 6 §4.4): counted up to today, each against the previous
+ * window when there is one (C01 – C11: the whole period before once this one is over), each with
+ * how it is worked out or what it counts.
  */
 export function kpiTiles(
   data: MetricsData,
   period: Period,
   scope: Scope,
   today: CalendarDate,
-): KpiTile[] {
+): [lead: KpiTile, ...tiles: KpiTile[]] {
   const counted = countedWindow(period, today);
   const windows = comparisonWindows(period, today);
   const current = counted && periodMetrics(data, counted, scope);
   const previous = windows && periodMetrics(data, windows.previous, scope);
   const deltas = current && previous && metricDeltas(current, previous);
+  const over = compareDates(today, period.end) > 0;
   const note = windows
-    ? t('overview.comparedWith', { value: windowText(windows.previous, period) })
+    ? t('overview.comparedWith', { value: comparedText(windows.previous, period, over) })
     : notComparedReason(period, today);
   const met =
     counted && appointmentCounts(data.appointments, counted, scope, data.people, today).met;
@@ -176,7 +211,6 @@ export function kpiTiles(
       label: t(`overview.kpi.${key}`),
       kind,
       amount,
-      ...kpiText(kind, amount),
       negative: amount !== null && amount < 0,
       delta: deltas && delta(deltas[metric], write),
       note,
@@ -226,7 +260,7 @@ export function kpiTiles(
   ];
 }
 
-type RateKey = 'cancelRate' | 'closeRate';
+export type RateKey = 'cancelRate' | 'closeRate';
 
 /** How a tile of a rate reads its rate, its change and its division, and why it may have none. */
 interface RateSpec {
@@ -288,7 +322,7 @@ function rateTile(
   } as const;
   if (!rate) {
     const note = current && previous ? t(spec.none) : comparedNote;
-    return { ...base, amount: null, ...kpiText('percent', null), delta: null, note };
+    return { ...base, amount: null, delta: null, note };
   }
   const points = deltas && spec.points(deltas);
   const roundsToZero = points !== null && formatPercentage(points) === '0';
@@ -296,7 +330,6 @@ function rateTile(
   return {
     ...base,
     amount,
-    ...kpiText('percent', amount),
     delta:
       points === null
         ? null
@@ -309,16 +342,13 @@ function rateTile(
   };
 }
 
-/** The scope the numbers are counted for: the Team scope of Tổng quan adds up every team (§4.3). */
-export const metricsScope = (scope: Scope): Scope =>
-  scope.kind === 'team' ? { kind: 'all' } : scope;
-
 /** The period and scope the numbers on screen are for (mockup 1a–1c), as the screen names them. */
 export interface ViewingText {
   readonly period: string;
   /** A month in progress, its last day included, is counted month to date (§4.2 C02). */
   readonly mtd: boolean;
-  /** The days counted when the month or year is in progress; null otherwise. */
+  /** Between the period and the scope: the days counted of a month or year in progress (Báo
+   *  cáo), where the period stands (Tổng quan); null with nothing to say. */
   readonly range: string | null;
   readonly scope: string;
 }
@@ -337,23 +367,33 @@ export function viewingText(
     period: periodName(period),
     mtd: inProgress && period.kind === 'month',
     range: inProgress ? formatPeriodValue(customPeriod(period.start, today)) : null,
-    scope: scopeText(scope, people, teams),
+    scope: scopeName(scope, teams, people),
   };
 }
 
-/** As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates. */
-function periodName(period: Period): string {
-  const value = formatPeriodValue(period);
-  if (period.kind === 'month') return t('period.monthLabel', { value });
-  if (period.kind === 'year') return t('period.yearLabel', { value });
-  return value;
+/**
+ * What the line under the name of Tổng quan says (mockup tong-quan.html `subLine`): a month in
+ * progress as Báo cáo says it, its days counted; any other period by what it is
+ * (`periodLongName`), then where it stands: counted to today, over, not started.
+ */
+export function overviewViewing(
+  selection: FilterSelection,
+  today: CalendarDate,
+  people: readonly Person[],
+  teams: readonly Team[],
+): ViewingText {
+  const viewing = viewingText(selection, today, people, teams);
+  if (viewing.mtd) return viewing;
+  const { period } = selection;
+  const counting = period.kind !== 'day' && isInPeriod(today, period);
+  return {
+    ...viewing,
+    period: periodLongName(period),
+    range: counting
+      ? t('overview.toToday', { date: formatDayMonth(today) })
+      : periodFlag(period, today),
+  };
 }
-
-/** The Team scope of Tổng quan is every team (§4.3); the others are named as everywhere. */
-const scopeText = (scope: Scope, people: readonly Person[], teams: readonly Team[]): string =>
-  scope.kind === 'team'
-    ? t('overview.scopeTeams', { teams: teams.length })
-    : scopeName(scope, teams, people);
 
 /**
  * The line under the name of Tổng quan and Báo cáo, on the toolbar (mockup app-shell.html

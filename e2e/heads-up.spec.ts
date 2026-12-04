@@ -197,9 +197,8 @@ test('"Cần làm" counts the lịch thiếu case size of this week and opens th
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
 
-  // A team with no lịch has no line. On Tổng quan a team reads "Mọi team", so the line is there,
-  // and Forecast, still on that team, has no list to open: the ask ends there, and must not open
-  // the list once Toàn bộ is picked.
+  // A team with no lịch has no line, on Tổng quan as on every screen: the count is of the scope
+  // Forecast opens on, so no ask reaches a Forecast with no list to open.
   await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
   await page.getByRole('button', { name: '+ Team' }).click();
   const dialog = page.getByRole('dialog', { name: 'Team mới' });
@@ -212,16 +211,17 @@ test('"Cần làm" counts the lịch thiếu case size of this week and opens th
   await expect(missing).toHaveCount(0);
   await page.keyboard.press('Escape');
   await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expect(screenSub(page)).toContainText('Team Thử');
+  await pill(page).click();
+  await expect(panel(page).getByRole('heading', { name: /^Hôm nay/ })).toContainText('Team Thử');
+  await expect(missing).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Toàn bộ picked there: the line is back, and still opens the list.
+  await pickScope(page, 'all');
   await pill(page).click();
   await missing.click();
   await expect(name).toHaveText('Forecast');
-  await expect(screenSub(page)).toContainText('Thử');
-  await pickScope(page, 'all');
-  await expect(open).toBeVisible();
-  // Past the drawing an ask left waiting would have opened the list with.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
-  await expect(open).toHaveAttribute('aria-expanded', 'false');
-  await expect(list).toHaveCount(0);
+  await expect(list.getByRole('listitem')).toHaveCount(count);
 });
 
 test('the pill and its panel follow the scope picked on the toolbar', async ({ page }) => {
@@ -237,17 +237,16 @@ test('the pill and its panel follow the scope picked on the toolbar', async ({ p
   for (const row of teams) expect(row).toContain('Sao Mai');
   await page.keyboard.press('Escape');
 
-  // Tổng quan counts every team together, as its pill says: so does "Lưu ý".
+  // Tổng quan keeps the team picked, as its pill says: so does "Lưu ý".
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })
     .getByRole('link', { name: 'Tổng quan' })
     .click();
-  await pickScope(page, 'teams');
   await pill(page).click();
-  await expect(panel(page).getByRole('heading', { name: /^Hôm nay/ })).toContainText('Mọi team');
-  expect(
-    new Set((await rows(page).allTextContents()).map((row) => /· ([^·]+)$/.exec(row)?.[1])),
-  ).not.toEqual(new Set(['Sao Mai']));
+  await expect(panel(page).getByRole('heading', { name: /^Hôm nay/ })).toContainText(
+    'Team Sao Mai',
+  );
+  expect(await rows(page).allTextContents()).toEqual(teams);
 });
 
 test('a narrow window leaves the name out of the pill; the mask hides it in the pill and the panel', async ({

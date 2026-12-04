@@ -42,14 +42,6 @@ export function pinChoice(choice: ScopeChoice, scope: Scope): ScopeChoice {
 }
 
 /**
- * A click on a kind of scope. The kind already chosen keeps its team or RM; compare with the
- * choice, not the resolved scope, which shows everyone while there is no team or RM to pick.
- */
-export function chooseKind(choice: ScopeChoice, kind: Scope['kind']): ScopeChoice {
-  return kind === choice.kind ? choice : { kind };
-}
-
-/**
  * The scope the screens filter by once an RM is picked within the team. An RM no longer in the
  * team (moved, deleted) counts as none picked.
  */

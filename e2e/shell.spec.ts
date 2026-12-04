@@ -294,11 +294,15 @@ test('Tổng quan and Báo cáo: the scope pill, then the period pill, then the 
   await page.keyboard.press('Escape');
 
   // Tổng quan has "Lưu ý" (VA9), the eye of the name mask (VA6a), the magnifier (VA8), the two
-  // pills and no main button yet (D8).
+  // pills and, last, its main button "+ Lịch hẹn" (D8a), inside the narrowest window.
   await nav(page).getByRole('link', { name: 'Tổng quan' }).click();
   await expect(toolbar(page).getByRole('button', { name: /^Góc nhìn: / })).toBeVisible();
   await expect(period).toBeVisible();
-  await expect(toolbar(page).getByRole('button')).toHaveCount(7);
+  await expect(toolbar(page).getByRole('button')).toHaveCount(8);
+  const book = await box(toolbar(page).getByRole('button', { name: '+ Lịch hẹn' }));
+  const pill = await box(period);
+  expect(book.x).toBeGreaterThanOrEqual(pill.x + pill.width);
+  expect(book.x + book.width).toBeLessThanOrEqual(1100);
   await expect(sub(page)).toHaveText('Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Toàn bộ');
 });
 

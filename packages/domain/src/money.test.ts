@@ -13,6 +13,7 @@ import {
 import { LANGUAGES, type Language } from './language';
 import {
   addMoney,
+  compactMoneyParts,
   CURRENCIES,
   CURRENCY_CODES,
   formatMoney,
@@ -402,6 +403,41 @@ describe('parseMoney past the golden', () => {
       return Date.now() - started;
     });
     expect(Math.min(...runs)).toBeLessThan(20);
+  });
+});
+
+describe('compactMoneyParts', () => {
+  it('gives the number and its unit apart, and whether a space stands between (ADR-0018 §4, Q5)', () => {
+    const parts = (amount: number, language: Language = 'vi') =>
+      compactMoneyParts(amount, 'VND', language);
+    expect(parts(500_000)).toEqual({ number: '500', unit: 'K', spaced: false });
+    expect(parts(1_250_000_000)).toEqual({ number: '1.25', unit: 'tỷ', spaced: true });
+    expect(parts(-50_000_000)).toEqual({ number: '-50', unit: 'tr', spaced: true });
+    expect(parts(0)).toEqual({ number: '0', unit: 'VNĐ', spaced: true });
+    expect(parts(400_000_000, 'en')).toEqual({ number: '400', unit: 'Mil', spaced: true });
+    // Money with cents: the symbol goes with the number, the code after it is the unit.
+    expect(compactMoneyParts(125_000, 'USD', 'en')).toEqual({
+      number: '$1.25',
+      unit: 'K',
+      spaced: false,
+    });
+    expect(compactMoneyParts(25_050, 'USD', 'en')).toEqual({
+      number: '$250.50',
+      unit: '',
+      spaced: false,
+    });
+    expect(compactMoneyParts(25_050, 'AUD', 'en')).toEqual({
+      number: '$250.50',
+      unit: 'AUD',
+      spaced: true,
+    });
+  });
+
+  it.each(LANGUAGES)('joined, is the compact form of every golden row in %s', (language) => {
+    for (const row of COMPACT_GOLDEN_ROWS) {
+      const { number, unit, spaced } = compactMoneyParts(row.amount, row.currency, language);
+      expect(`${number}${spaced ? ' ' : ''}${unit}`).toBe(expectedIn(row, language));
+    }
   });
 });
 
