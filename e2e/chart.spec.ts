@@ -117,7 +117,8 @@ test('switching screens 10 times keeps one chart and logs no errors', async ({ p
     await expect(chart.locator('svg')).toHaveCount(1);
   }
 
-  await expect(page.locator('[_echarts_instance_]')).toHaveCount(1);
+  // The stage chart and the cumulative line of the lead number, one of each.
+  await expect(page.locator('[_echarts_instance_]')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
 

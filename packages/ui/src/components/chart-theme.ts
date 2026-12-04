@@ -48,6 +48,20 @@ export function chartTheme(readToken: TokenReader, palette: readonly string[] = 
       },
     },
     valueAxis: axis,
+    // A line (the cumulative line of Tổng quan): a dot on it is rimmed in the page colour, and a
+    // label by a point is a small pill, a number marked `{b|…}` in the text colour, bold.
+    line: {
+      itemStyle: { borderColor: token('--bg-0'), borderWidth: 2 },
+      label: {
+        color: text2,
+        backgroundColor: token('--bg-2'),
+        borderColor: borderStrong,
+        borderWidth: 1,
+        borderRadius: 8,
+        padding: [3, 9],
+        rich: { b: { color: token('--text'), fontWeight: 650 } },
+      },
+    },
     // A tooltip stays in the box of its chart, and a name with no space breaks inside it instead
     // of running out of the window (DR6-183).
     tooltip: {

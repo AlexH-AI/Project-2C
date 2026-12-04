@@ -52,4 +52,16 @@ describe('chartTheme', () => {
   it('ignores the whitespace getComputedStyle keeps around custom properties', () => {
     expect(chartTheme((name) => ` value${name} `).color[0]).toBe('value--accent');
   });
+
+  it('rims the dot of a line in the page colour and writes its label as a small pill, the number bold', () => {
+    const { line } = chartTheme(read);
+
+    expect(line.itemStyle).toEqual({ borderColor: 'value--bg-0', borderWidth: 2 });
+    expect(line.label).toMatchObject({
+      color: 'value--text-2',
+      backgroundColor: 'value--bg-2',
+      borderColor: 'value--border-strong',
+      rich: { b: { color: 'value--text', fontWeight: 650 } },
+    });
+  });
 });

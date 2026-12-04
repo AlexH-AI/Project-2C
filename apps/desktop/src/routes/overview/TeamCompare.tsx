@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { t } from '../../i18n';
 import { FOCUS, HEADING, PANEL } from '../classes';
-import type { CompareRow, TeamCompareView } from './team-compare-view';
+import type { CompareCell, CompareRow, TeamCompareView } from './team-compare-view';
 
 const HEADERS = [
   t('overview.compare.met'),
@@ -9,26 +9,45 @@ const HEADERS = [
   t('overview.kpi.submitted'),
   t('overview.kpi.caseSize'),
   t('overview.kpi.issued'),
+  t('overview.kpi.cancelled'),
   t('overview.kpi.revenue'),
   t('overview.kpi.closeRate'),
+  t('overview.kpi.cancelRate'),
 ];
 
-const CELL = 'border-b border-border px-2.5 py-2';
+// The table of numbers of mockup components.html 05 (`.tbl` of ui2.css): headers as written, a
+// hairline under each row, a 0 fainter, Tổng under a rule of its own.
+const CELL = 'border-b border-hairline px-3 py-2.5';
+const HEAD = 'border-b border-hairline px-3 py-2 text-xs font-semibold whitespace-nowrap text-fg-3';
 /** A figure stays on one line; a name breaks, even one with no space (DR6-148). */
-const FIGURE = `${CELL} whitespace-nowrap text-right`;
+const FIGURE = `${CELL} relative whitespace-nowrap text-right`;
 const NAME = `${CELL} text-left wrap-anywhere`;
+const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
+const LOOK = { zero: 'text-fg-3', negative: 'text-danger' } as const;
 
-function Figures({ row }: { row: CompareRow }) {
-  return row.cells.map((cell, index) => (
-    <td key={HEADERS[index]} className={FIGURE}>
-      {cell}
+function Figure({ cell, look = '' }: { cell: CompareCell; look?: string }) {
+  const rest = 1 - (cell.bar ?? 0);
+  return (
+    <td className={`${FIGURE} ${cell.look ? LOOK[cell.look] : ''} ${look}`}>
+      {/* Behind Doanh số of a team, its share of the best team's (mockup `.bar`). */}
+      {cell.bar !== undefined && (
+        <span aria-hidden="true" className="absolute inset-x-2 inset-y-1.5 flex">
+          <i className="rounded-control-sm bg-accent-soft" style={{ flex: cell.bar }} />
+          <i style={{ flex: rest }} />
+        </span>
+      )}
+      <span className="relative">{cell.text}</span>
     </td>
-  ));
+  );
 }
 
+const Figures = ({ row, look }: { row: CompareRow; look?: string }) =>
+  row.cells.map((cell, index) => <Figure key={HEADERS[index]} cell={cell} look={look} />);
+
 /**
- * So sánh team (mockup overview.html 1a): teams by name, a click opens the team's RM right under
- * it and a second click closes them. No sorting by column, to keep each team and its RM together.
+ * The table closing Tổng quan (mockup tong-quan.html `cmpCard`). For everyone, So sánh team: teams
+ * by name, a click opens the team's RM right under it and a second click closes them; no sorting
+ * by column, to keep each team and its RM together. For one team, its RM by name.
  */
 export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -38,28 +57,35 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
       if (!after.delete(teamId)) after.add(teamId);
       return after;
     });
-  const title = t('overview.compare.title');
+  const rmRow = (rm: CompareRow, inset = '') => (
+    <tr key={rm.key} className="text-fg-2 hover:bg-fill-1">
+      <th scope="row" className={`${NAME} font-normal ${inset}`}>
+        {rm.name}
+      </th>
+      <Figures row={rm} />
+    </tr>
+  );
 
   return (
-    <section aria-label={title} className={PANEL}>
+    <section aria-label={view.title} className={PANEL}>
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className={HEADING}>{title}</h2>
+        <h2 className={HEADING}>{view.title}</h2>
         {view.range && (
           <span className="text-xs text-fg-3 tabular-nums">
             {view.range}
             {mtd && ` ${t('overview.compare.mtd')}`}
           </span>
         )}
-        <span className="ml-auto text-xs text-fg-3">{t('overview.compare.hint')}</span>
+        <span className="ml-auto text-xs text-fg-3 tabular-nums">{view.hint}</span>
       </div>
-      <table aria-label={title} className="w-full border-collapse text-sm">
+      <table aria-label={view.title} className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            {[t('overview.compare.team'), ...HEADERS].map((header, index) => (
+            {[view.head, ...HEADERS].map((header, index) => (
               <th
                 key={header}
                 scope="col"
-                className={`border-b border-border px-2.5 py-1.5 text-xs font-semibold tracking-wider whitespace-nowrap text-fg-3 uppercase ${index ? 'text-right' : 'text-left'}`}
+                className={`${HEAD} ${index ? 'text-right' : 'text-left'}`}
               >
                 {header}
               </th>
@@ -73,7 +99,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
               <Fragment key={team.key}>
                 <tr
                   onClick={() => toggle(team.key)}
-                  className={`cursor-pointer ${expanded ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+                  className={`cursor-pointer font-semibold ${expanded ? 'bg-fill-1' : 'hover:bg-fill-1'}`}
                 >
                   <th scope="row" className={`${NAME} font-semibold`}>
                     {/* The arrow by the first line of a name that breaks (DR6-148). */}
@@ -97,27 +123,16 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
                   </th>
                   <Figures row={team} />
                 </tr>
-                {expanded &&
-                  team.rms.map((rm) => (
-                    <tr key={rm.key} className="bg-surface-0 text-fg-2">
-                      <th scope="row" className={`${NAME} pl-8.5 font-normal`}>
-                        {rm.name}
-                      </th>
-                      <Figures row={rm} />
-                    </tr>
-                  ))}
+                {expanded && team.rms.map((rm) => rmRow(rm, 'pl-9.5'))}
               </Fragment>
             );
           })}
-          <tr className="font-semibold">
-            <th scope="row" className={`${NAME} border-t border-t-border-strong`}>
+          {view.rms.map((rm) => rmRow(rm))}
+          <tr>
+            <th scope="row" className={`${NAME} ${TOTAL}`}>
               {view.total.name}
             </th>
-            {view.total.cells.map((cell, index) => (
-              <td key={HEADERS[index]} className={`${FIGURE} border-t border-t-border-strong`}>
-                {cell}
-              </td>
-            ))}
+            <Figures row={view.total} look={TOTAL} />
           </tr>
         </tbody>
       </table>

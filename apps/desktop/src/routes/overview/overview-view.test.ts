@@ -31,6 +31,7 @@ import {
   overviewViewing,
   periodFlag,
   periodLongName,
+  strongParts,
   viewingLine,
   viewingText,
   type KpiTile,
@@ -358,13 +359,13 @@ describe('kpiTiles', () => {
   it('names the one-day window before with its year only when it is another year', () => {
     const newYear = d(2027, 1, 1);
     const firstOfFeb = d(2027, 2, 1);
-    expect(kpiTiles(EMPTY, periodOf('month', newYear), ALL, newYear)[0]!.note).toBe(
+    expect(kpiTiles(EMPTY, periodOf('month', newYear), ALL, newYear)[1]!.note).toBe(
       'so với 01/12/2026',
     );
-    expect(kpiTiles(EMPTY, periodOf('day', newYear), ALL, newYear)[0]!.note).toBe(
+    expect(kpiTiles(EMPTY, periodOf('day', newYear), ALL, newYear)[1]!.note).toBe(
       'so với 31/12/2026',
     );
-    expect(kpiTiles(EMPTY, periodOf('month', firstOfFeb), ALL, firstOfFeb)[0]!.note).toBe(
+    expect(kpiTiles(EMPTY, periodOf('month', firstOfFeb), ALL, firstOfFeb)[1]!.note).toBe(
       'so với 01/01',
     );
   });
@@ -561,8 +562,42 @@ describe('the lead number, Doanh số (mockup tong-quan.html #hero)', () => {
       'so với cả Tuần 22/02 – 28/02/2027',
     );
     expect(lead(periodOf('day', d(2027, 3, 9)), today).note).toBe('so với cả Thứ Hai 08/03/2027');
-    // One in progress, with the same number of days before (C01, C02).
-    expect(lead(periodOf('month', today), today).note).toBe('so với 01/02 – 15/02');
+  });
+
+  it('one in progress says what the days before are: as many days, yesterday, the same day a year before', () => {
+    const today = d(2027, 3, 15);
+    const note = (kind: 'day' | 'week' | 'month' | 'year') =>
+      lead(periodOf(kind, today), today).note;
+
+    expect(note('month')).toBe('so với 01/02 – 15/02, cùng số ngày của tháng trước');
+    expect(note('week')).toBe('so với 08/03, cùng số ngày của tuần trước');
+    expect(note('day')).toBe('so với hôm qua 14/03');
+    expect(note('year')).toBe('so với 01/01 – 15/03/2026, cùng ngày tháng của năm trước');
+    // The tiles keep the days alone, and a range that is not compared its reason.
+    expect(kpiTiles(GOLDEN, periodOf('month', today), ALL, today)[1]!.note).toBe(
+      'so với 01/02 – 15/02',
+    );
+    const range = customPeriod(d(2027, 3, 1), d(2027, 3, 20));
+    expect(lead(range, today).note).toBe('Kỳ Tùy chọn không so với kỳ trước');
+  });
+
+  it('marks the two amounts of "FYP phát hành − FYP hủy" to be written bold', () => {
+    const tile = kpiTiles(GOLDEN, periodOf('month', MTD_VIEWING_DATE), ALL, MTD_VIEWING_DATE)[0]!;
+
+    expect(tile.formula).toBe('FYP phát hành 900 tr − FYP hủy 0 VNĐ');
+    expect(strongParts(tile.formula!, tile.strong!)).toEqual([
+      { text: 'FYP phát hành ', strong: false },
+      { text: '900 tr', strong: true },
+      { text: ' − FYP hủy ', strong: false },
+      { text: '0 VNĐ', strong: true },
+    ]);
+    // The same amount twice is found twice; a piece that is not there is passed over.
+    expect(strongParts('a 0 − b 0', ['0', '0']).filter((part) => part.strong)).toHaveLength(2);
+    expect(strongParts('a 0 − b', ['7', '0'])).toEqual([
+      { text: 'a ', strong: false },
+      { text: '0', strong: true },
+      { text: ' − b', strong: false },
+    ]);
   });
 
   it('before the period starts it is "—", not compared, while its appointments still count', () => {

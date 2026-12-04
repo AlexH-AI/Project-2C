@@ -4,6 +4,7 @@ import { Chart } from '@p2c/ui';
 import { t } from '../../i18n';
 import { HEADING, PANEL } from '../classes';
 import { stageBadge } from '../stage-badge';
+import { ChartBoundary } from './CumulativeLine';
 import {
   stageChartOption,
   stageChartSummary,
@@ -43,7 +44,7 @@ export function StageBlock({ block }: { block: StageBlockView }) {
         {block.note && <span className="text-xs text-fg-3 tabular-nums">{block.note}</span>}
       </div>
       {/* Two in a row under 1 280 px, where the block has 7 of the 12 columns: a tile then holds
-          its number beside "đang ẩn". */}
+          its number beside "đang ẩn", which gives way, cut short, to a number of four digits. */}
       <div className="grid grid-cols-4 gap-2.5 max-xl:grid-cols-2">
         {CHART_STAGES.map((stage) => {
           const off = hidden.has(stage);
@@ -56,7 +57,11 @@ export function StageBlock({ block }: { block: StageBlockView }) {
               className={`flex cursor-pointer items-baseline gap-2.5 rounded-control border border-t-3 border-border px-3 pt-2 pb-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${TOP[stage]} ${off ? 'border-dashed bg-surface-1' : 'bg-surface-2'}`}
             >
               {stageBadge(stage)}
-              {off && <span className="text-xs text-fg-3">{t('overview.stages.hidden')}</span>}
+              {off && (
+                <span className="min-w-0 truncate text-xs text-fg-3">
+                  {t('overview.stages.hidden')}
+                </span>
+              )}
               <b
                 className={`ml-auto text-xl tabular-nums ${off || !block.tiles ? 'font-medium text-fg-3' : 'font-semibold'}`}
               >
@@ -66,7 +71,9 @@ export function StageBlock({ block }: { block: StageBlockView }) {
           );
         })}
       </div>
-      <StageChartBox chart={block.chart} shown={shown} palette={palette} />
+      <ChartBoundary title={t('overview.stages.error')} next={t('overview.stages.errorNext')}>
+        <StageChartBox chart={block.chart} shown={shown} palette={palette} />
+      </ChartBoundary>
     </section>
   );
 }
