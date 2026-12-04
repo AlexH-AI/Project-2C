@@ -143,6 +143,7 @@ export const en: EnglishMessages = {
   'overview.noRmNext':
     'The metrics of a team add up those of its RMs. Add an RM to the team in Team management, or pick another view.',
   'overview.noRm.all': 'View All',
+  'overview.error.title': 'The data of the Overview could not be read',
   // B3: the tiles of part B (mockup tong-quan.html #tiles) and the columns of Báo cáo, in the terms
   // of `CONTEXT.md` § Thuật ngữ tiếng Anh. The other tiles come with Tổng quan (G-12 … G-16).
   'overview.kpi.cancelled': 'Policies cancelled',

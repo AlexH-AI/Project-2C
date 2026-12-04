@@ -167,7 +167,7 @@ test('"Cần làm" counts the sessions passed with no outcome and leads to Lịc
 });
 
 // D6 (mockup #now, "Cần làm"; luật 3 of Điểm nhấn reads the same count).
-test('"Cần làm" counts the lịch thiếu case size of this week and opens their list on Forecast; asked where there is none, the list stays shut', async ({
+test('"Cần làm" counts the lịch thiếu case size of this week and opens their list on Forecast; a team with none has no line', async ({
   page,
 }) => {
   await page.goto('/#/reports');

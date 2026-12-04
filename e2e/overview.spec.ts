@@ -10,6 +10,7 @@ import {
   scopeMenu,
   scopePill,
   screenSub,
+  sticksOut,
   trackConsoleErrors,
 } from './support';
 
@@ -453,8 +454,62 @@ test('a period over is compared with the whole period before; one not started ha
   await n4.click();
   await expect(n4).toHaveAttribute('aria-pressed', 'true');
 
-  await lead.getByRole('button', { name: 'Về kỳ đang chạy' }).click();
+  // The button goes with its press: the focus is handed to the heading of the lead number.
+  await lead.getByRole('button', { name: 'Về kỳ đang chạy' }).press('Enter');
   await expect(viewing).toHaveText('Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Toàn bộ');
+  await expect(lead.getByRole('heading')).toBeFocused();
+});
+
+test('the four stage tiles hold their number at the narrowest window and at 1 280 px, with stages hidden too', async ({
+  page,
+}) => {
+  await openOverview(page);
+  const tiles = page.getByRole('region', { name: 'Khách hàng theo nhóm' }).getByRole('button');
+  await expect(tiles).toHaveCount(4);
+  const held = async (when: string) => {
+    for (const width of [1100, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const tile of await tiles.all()) {
+        expect(await sticksOut(tile), `${when} at ${width}`).toEqual([]);
+      }
+    }
+  };
+  await held('every stage shown');
+  await tiles.nth(0).click();
+  await tiles.nth(1).click();
+  await expect(tiles.nth(1)).toContainText('đang ẩn');
+  await held('N4 and N3 hidden');
+});
+
+test('a Tổng quan that fails to draw says so in its own words; Thử lại draws it again', async ({
+  page,
+}) => {
+  // The screen writes its dates with `padStart`, which the app shell never calls: breaking it
+  // while the hash is `#/overview` makes this screen alone throw as it renders (as forecast.spec.ts).
+  await page.addInitScript(() => {
+    const pad = String.prototype.padStart;
+    String.prototype.padStart = function (this: string, ...args: Parameters<typeof pad>) {
+      const fixed = (window as { p2cRenderFixed?: boolean }).p2cRenderFixed;
+      if (location.hash === '#/overview' && !fixed) throw new Error('e2e: overview render failure');
+      return pad.apply(this, args);
+    };
+  });
+  // Opened from another screen: the data is read at startup, under another hash.
+  await page.goto('/#/customers');
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert.getByRole('heading')).toHaveText('Không đọc được dữ liệu để tính Tổng quan');
+  await expect(alert).toContainText('Dữ liệu đã lưu không bị ảnh hưởng. Bấm Thử lại;');
+  await expect(alert.locator('code')).toHaveText('Error: e2e: overview render failure');
+  // The sidebar and the toolbar stay.
+  await expect(nav.getByRole('link', { name: 'Báo cáo' })).toBeVisible();
+
+  await page.evaluate(() => ((window as { p2cRenderFixed?: boolean }).p2cRenderFixed = true));
+  await alert.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Doanh số' })).toBeVisible();
 });
 
 test('a team with no RM gives the screen to saying so, with the way to Team & nhân sự and to Toàn bộ', async ({
@@ -474,9 +529,10 @@ test('a team with no RM gives the screen to saying so, with the way to Team & nh
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Team Ban Mai chưa có RM']);
   await expect(main.getByRole('button', { name: 'Team & nhân sự' })).toBeVisible();
-  await main.getByRole('button', { name: 'Xem Toàn bộ' }).click();
+  await main.getByRole('button', { name: 'Xem Toàn bộ' }).press('Enter');
   await expect(scopePill(page)).toHaveText('Toàn bộ');
-  await expect(page.getByRole('region', { name: 'Doanh số' })).toBeVisible();
+  // The button went with the screen it stood on: the focus is on the heading of the lead number.
+  await expect(page.getByRole('region', { name: 'Doanh số' }).getByRole('heading')).toBeFocused();
 });
 
 test('So sánh team: a team opens its RM by name, closes again, and the RM scope has no table', async ({

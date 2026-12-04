@@ -1,10 +1,10 @@
 import { formatNumber, type AppointmentCounts, type PeriodKind } from '@p2c/domain';
 import { Count } from '@p2c/ui';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { t } from '../../i18n';
 import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
-import { CARD_SKIN, ROOMY } from '../classes';
+import { CARD_SKIN, FOCUS, ROOMY } from '../classes';
 import { KpiFigure } from '../KpiFigure';
 import { KPI_STEP, kpiText, type KpiTile } from './overview-view';
 
@@ -86,22 +86,29 @@ function Change({ tile, className }: { tile: KpiTile; className: string }) {
  * `title`, the largest number of the screen, red below 0; `flag` says where the period stands
  * (MTD, kỳ đã qua…). Under it "FYP phát hành − FYP hủy", then its change against the period
  * before. Before the period starts it is "—" over `notStarted`. The line of its days comes with D8b.
+ * `heading` takes the focus when a button of the screen went with its press.
  */
 export function LeadNumber({
   tile,
   title,
   flag,
   notStarted,
+  heading,
 }: {
   tile: KpiTile;
   title: string;
   flag: string;
   notStarted: ReactNode;
+  heading: Ref<HTMLHeadingElement>;
 }) {
   const look = tile.amount === null ? 'text-fg-3' : tile.negative ? 'text-danger' : 'text-accent';
   return (
     <section aria-label={tile.label} className={`${CARD_SKIN} flex flex-col px-5.5 py-5`}>
-      <h2 className="m-0 text-sm font-control wrap-anywhere text-fg-2">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className={`m-0 rounded-control-sm text-sm font-control wrap-anywhere text-fg-2 ${FOCUS}`}
+      >
         {title} <span className="label-fill rounded-chip px-2 text-xs font-normal">{flag}</span>
       </h2>
       <p className={`lead-number m-0 mt-1 tabular-nums ${look}`}>

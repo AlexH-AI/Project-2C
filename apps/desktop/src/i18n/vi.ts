@@ -1161,6 +1161,9 @@ export const vi = {
   'overview.noRmNext':
     'Chỉ số của một team cộng từ các RM của team. Thêm RM vào team ở Team & nhân sự, hoặc chọn góc nhìn khác.',
   'overview.noRm.all': 'Xem Toàn bộ',
+  // The screen failed to draw (mockup #states, "Lỗi đọc dữ liệu: cả màn"); under it, the sentence
+  // of `forecast.error.help`, the same for both screens.
+  'overview.error.title': 'Không đọc được dữ liệu để tính Tổng quan',
   'overview.appointments.day': 'Lịch hẹn · trong ngày',
   'overview.appointments.week': 'Lịch hẹn · cả tuần',
   'overview.appointments.month': 'Lịch hẹn · cả tháng',

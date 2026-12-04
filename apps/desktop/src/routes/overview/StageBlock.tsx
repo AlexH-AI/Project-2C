@@ -42,7 +42,9 @@ export function StageBlock({ block }: { block: StageBlockView }) {
         <h2 className={HEADING}>{title}</h2>
         {block.note && <span className="text-xs text-fg-3 tabular-nums">{block.note}</span>}
       </div>
-      <div className="grid grid-cols-4 gap-2.5">
+      {/* Two in a row under 1 280 px, where the block has 7 of the 12 columns: a tile then holds
+          its number beside "đang ẩn". */}
+      <div className="grid grid-cols-4 gap-2.5 max-xl:grid-cols-2">
         {CHART_STAGES.map((stage) => {
           const off = hidden.has(stage);
           return (
@@ -56,7 +58,7 @@ export function StageBlock({ block }: { block: StageBlockView }) {
               {stageBadge(stage)}
               {off && <span className="text-xs text-fg-3">{t('overview.stages.hidden')}</span>}
               <b
-                className={`ml-auto text-2xl tabular-nums ${off || !block.tiles ? 'font-medium text-fg-3' : 'font-semibold'}`}
+                className={`ml-auto text-xl tabular-nums ${off || !block.tiles ? 'font-medium text-fg-3' : 'font-semibold'}`}
               >
                 {block.tiles ? formatNumber(block.tiles[stage]) : t('overview.none')}
               </b>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { appointmentCounts, formatDate, highlights, periodOf, todayPeriod } from '@p2c/domain';
 import { Button, StateNote } from '@p2c/ui';
 import { useTables, useToday } from '../data/AppDataContext';
@@ -14,6 +14,7 @@ import { Highlights } from './overview/Highlights';
 import { AppointmentsTile, KpiCard, LeadNumber } from './overview/OverviewTiles';
 import { StageBlock } from './overview/StageBlock';
 import { TeamCompare } from './overview/TeamCompare';
+import { Boundary } from './team/Boundary';
 import { kpiTiles, overviewViewing, periodFlag, periodLongName } from './overview/overview-view';
 import { stageBlock } from './overview/stage-view';
 import { teamCompare } from './overview/team-compare-view';
@@ -26,13 +27,47 @@ const TEAM = routeToHash({ screen: 'team' });
  * six tiles of `#tiles`; appointments beside customers by stage; So sánh team last. All for the
  * period of its pill and the scope picked, everyone, a team or an RM; it opens on the current
  * month. A tile opens Báo cáo at the period viewed, a sentence of Điểm nhấn the screen it points
- * to; the scope picked is shared. "+ Lịch hẹn" books on Lịch hẹn, as the command bar does.
+ * to; the scope picked is shared. "+ Lịch hẹn" books on Lịch hẹn, as the command bar does. A
+ * screen that fails to draw says so in its own words (mockup `#states`, "Lỗi đọc dữ liệu: cả
+ * màn"), in place of the note of the shell; **Thử lại** draws it again.
  */
 export function Overview() {
+  return (
+    <Boundary
+      fallback={(error, retry) => (
+        <StateNote
+          size="screen"
+          tone="error"
+          icon="alert"
+          heading={2}
+          title={t('overview.error.title')}
+          next={t('forecast.error.help')}
+          action={<Button onClick={retry}>{t('jobs.retry')}</Button>}
+          detail={{ label: t('storage.technicalDetail'), text: String(error) }}
+        />
+      )}
+    >
+      <OverviewBody />
+    </Boundary>
+  );
+}
+
+function OverviewBody() {
   const today = useToday();
   const { picked, showAll } = useScopeState();
   const data = useTables();
   const [period, setPeriod] = useState(() => periodOf('month', today));
+  // "Về kỳ đang chạy" and "Xem Toàn bộ" go with their press: the focus, left on nothing, is
+  // handed to the heading of the lead number, which says the period and scope now shown.
+  const leadHeading = useRef<HTMLHeadingElement>(null);
+  const [handed, setHanded] = useState(0);
+  useEffect(() => {
+    if (handed > 0) leadHeading.current?.focus();
+  }, [handed]);
+  const thenLead = (act: () => void) => () => {
+    act();
+    setHanded((count) => count + 1);
+  };
 
   const viewing = overviewViewing({ period, scope: picked }, today, data.people, data.teams);
   const counts = useMemo(
@@ -90,7 +125,7 @@ export function Overview() {
             action={
               <>
                 <Button onClick={() => navigate(TEAM)}>{t('screen.team')}</Button>
-                <Button variant="quiet" onClick={showAll}>
+                <Button variant="quiet" onClick={thenLead(showAll)}>
                   {t('overview.noRm.all')}
                 </Button>
               </>
@@ -107,6 +142,7 @@ export function Overview() {
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
       <div className="grid grid-cols-12 gap-4 *:col-span-12 xl:*:first:col-span-8 xl:*:last:col-span-4">
         <LeadNumber
+          heading={leadHeading}
           tile={lead}
           title={joinParts([lead.label, viewing.scope, periodLongName(period)])}
           flag={periodFlag(period, today)}
@@ -120,7 +156,7 @@ export function Overview() {
                 date: formatDate(period.start),
               })}
               action={
-                <Button size="sm" onClick={() => setPeriod(todayPeriod(period, today))}>
+                <Button size="sm" onClick={thenLead(() => setPeriod(todayPeriod(period, today)))}>
                   {t('overview.lead.toRunning')}
                 </Button>
               }
