@@ -845,6 +845,13 @@ export const vi = {
   'period.applies': 'Chọn là số cập nhật ngay',
   'period.monthLabel': 'Tháng {value}',
   'period.yearLabel': 'Năm {value}',
+  'period.monthName': 'Tháng {value}',
+  'period.previousYear': 'Năm trước',
+  'period.nextYear': 'Năm sau',
+  'period.previousMonth': 'Tháng trước',
+  'period.nextMonth': 'Tháng sau',
+  'period.customNote':
+    'Kỳ Tùy chọn tối đa 3 tháng, không so với kỳ trước và không có phần dự kiến.',
   'appointments.summary': '{total} lịch · {met} đã gặp',
   'appointments.summaryUnrecorded': '{total} lịch · {met} đã gặp · {unrecorded} chưa ghi kết quả',
   'appointments.viewingTeam': 'Cả team {team}',

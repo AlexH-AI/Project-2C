@@ -29,7 +29,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { scopeName } from '../../shell/scope';
-import type { FilterSelection } from '../applied-filter';
+import type { PeriodScope } from '../period-scope';
 import { amountCompactParts, formatAmountCompact } from '../money-view';
 
 /** Doanh số, the lead number (`#hero`), then the six tiles of tong-quan.html `#tiles`. */
@@ -380,7 +380,7 @@ export interface ViewingText {
 }
 
 export function viewingText(
-  { period, scope }: FilterSelection,
+  { period, scope }: PeriodScope,
   today: CalendarDate,
   people: readonly Person[],
   teams: readonly Team[],
@@ -403,7 +403,7 @@ export function viewingText(
  * (`periodLongName`), then where it stands: counted to today, over, not started.
  */
 export function overviewViewing(
-  selection: FilterSelection,
+  selection: PeriodScope,
   today: CalendarDate,
   people: readonly Person[],
   teams: readonly Team[],

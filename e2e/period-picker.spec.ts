@@ -8,7 +8,8 @@ const TODAY = ANCHOR_MORNING;
 
 /**
  * Tổng quan with the layer of its period pill open: the pill has ‹ › and the name of the period,
- * the layer (`picker`) the kinds, the custom dates and "Hôm nay". A step or a kind leaves it open.
+ * the layer (`picker`) the kinds, the periods of the kind viewed or the custom dates, and "Hôm
+ * nay". A step or a kind leaves it open; a period picked or "Hôm nay" closes it.
  */
 async function openPicker(page: Page) {
   await page.clock.setFixedTime(TODAY);
@@ -30,6 +31,139 @@ test('opens on the current month', async ({ page }) => {
   await expect(kinds.getByRole('radio', { checked: true })).toHaveText('Tháng');
   await expect(label).toHaveText('Tháng 09/2026');
   await expect(label).toHaveCSS('font-variant-numeric', 'tabular-nums');
+});
+
+// T-544: the panel lists the periods of the kind viewed (mockup tong-quan.html `periodBody`).
+// A month of another year is one ‹ of the panel and one press away, with no ‹ › of the pill.
+for (const screen of ['overview', 'reports'] as const) {
+  test(`${screen}: March of last year is picked from the grid of months, and the numbers follow`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(TODAY);
+    await page.goto(`/#/${screen}`);
+    const label = periodName(page);
+    const figures =
+      screen === 'overview'
+        ? page.getByRole('region', { name: 'Lịch hẹn · cả tháng' })
+        : page.getByRole('table', { name: 'Tổng hợp' });
+    await expect(label).toHaveText('Tháng 09/2026');
+    const september = await figures.textContent();
+
+    const picker = await periodLayer(page);
+    const months = picker.getByRole('group', { name: '2026' });
+    await expect(months.getByRole('button')).toHaveCount(12);
+    await expect(months.getByRole('button', { pressed: true })).toHaveText('Tháng 9');
+    // The month of today is ringed, chosen or not.
+    await expect(months.getByRole('button', { name: 'Tháng 9' })).toHaveAttribute(
+      'aria-current',
+      'date',
+    );
+    // ‹ of the panel turns its page only: the period stays until a month is picked.
+    await picker.getByRole('button', { name: 'Năm trước' }).click();
+    const lastYear = picker.getByRole('group', { name: '2025' });
+    await expect(lastYear.getByRole('button', { pressed: true })).toHaveCount(0);
+    await expect(lastYear.locator('[aria-current]')).toHaveCount(0);
+    await expect(label).toHaveText('Tháng 09/2026');
+
+    await lastYear.getByRole('button', { name: 'Tháng 3', exact: true }).click();
+    await expect(picker).toBeHidden();
+    await expect(label).toHaveText('Tháng 03/2025');
+    await expect(label).toBeFocused();
+    await expect(screenSub(page)).toContainText('Tháng 03/2025');
+    await expect(figures).not.toHaveText(september ?? '');
+
+    // "Hôm nay" of the panel is the way back.
+    await (await periodLayer(page)).getByRole('button', { name: 'Hôm nay' }).click();
+    await expect(label).toHaveText('Tháng 09/2026');
+    await expect(figures).toHaveText(september ?? '');
+  });
+}
+
+test('the panel lists the weeks and the days of a month, and every year', async ({ page }) => {
+  const { kinds, label, picker, next } = await openPicker(page);
+
+  await kinds.getByRole('radio', { name: 'Tuần' }).click();
+  const weeks = picker.getByRole('group', { name: 'Tháng 09/2026' });
+  await expect(weeks.getByRole('button')).toHaveText([
+    '31/08 – 06/09',
+    '07/09 – 13/09',
+    '14/09 – 20/09',
+    '21/09 – 27/09',
+    '28/09 – 04/10',
+  ]);
+  await expect(weeks.getByRole('button', { pressed: true })).toHaveText('14/09 – 20/09');
+  await weeks.getByRole('button', { name: '21/09 – 27/09' }).click();
+  await expect(picker).toBeHidden();
+  await expect(label).toHaveText('21/09 – 27/09/2026');
+
+  // A day: the calendar of its month under T2 … CN, the 1st under its weekday (a Tuesday).
+  await periodLayer(page);
+  await kinds.getByRole('radio', { name: 'Ngày' }).click();
+  await expect(label).toHaveText('21/09/2026');
+  const days = picker.getByRole('group', { name: 'Tháng 09/2026' });
+  await expect(days.getByRole('button')).toHaveCount(30);
+  await expect(days.getByRole('button', { pressed: true })).toHaveAccessibleName('21/09/2026');
+  await expect(days.locator('[aria-current="date"]')).toHaveAccessibleName('15/09/2026');
+  const [tuesday, first] = await Promise.all([
+    days.getByText('T3', { exact: true }).boundingBox(),
+    days.getByRole('button', { name: '01/09/2026' }).boundingBox(),
+  ]);
+  expect(first!.x).toBeCloseTo(tuesday!.x, 0);
+  // ‹ › of the pill move the period, and the page of the panel follows it.
+  await picker.getByRole('button', { name: 'Tháng sau' }).click();
+  await expect(picker.getByRole('group', { name: 'Tháng 10/2026' })).toBeVisible();
+  await next.click();
+  await expect(label).toHaveText('22/09/2026');
+  await expect(days.getByRole('button', { pressed: true })).toHaveAccessibleName('22/09/2026');
+  await picker.getByRole('button', { name: 'Tháng trước' }).click();
+  await picker.getByRole('button', { name: '31/08/2026' }).click();
+  await expect(label).toHaveText('31/08/2026');
+
+  // The years: 1900–2100 in one list, open on the year viewed.
+  await periodLayer(page);
+  await kinds.getByRole('radio', { name: 'Năm' }).click();
+  const years = picker.getByRole('group', { name: 'Năm' });
+  await expect(years.getByRole('button')).toHaveCount(201);
+  await expect(years.getByRole('button', { pressed: true })).toHaveText('2026');
+  await expect(years.getByRole('button', { pressed: true })).toBeInViewport();
+  await expect(picker.getByRole('button', { name: 'Năm trước' })).toHaveCount(0);
+  await years.getByRole('button', { name: '2024' }).click();
+  await expect(label).toHaveText('Năm 2024');
+});
+
+test('the arrows move among the periods of the panel, Enter picks, Esc gives the focus back', async ({
+  page,
+}) => {
+  const { label, picker } = await openPicker(page);
+  const month = (name: string) => picker.getByRole('button', { name, exact: true });
+
+  // One period is in the Tab order, the one chosen; the arrows go from it.
+  await expect(picker.locator('button[aria-pressed][tabindex="0"]')).toHaveText('Tháng 9');
+  await month('Tháng 9').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(month('Tháng 10')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(month('Tháng 7')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(month('Tháng 12')).toBeFocused();
+  // No move past the last month.
+  await page.keyboard.press('ArrowDown');
+  await expect(month('Tháng 12')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(month('Tháng 1')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(label).toBeFocused();
+  await expect(label).toHaveText('Tháng 09/2026');
+
+  await periodLayer(page);
+  await month('Tháng 9').focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  await expect(label).toHaveText('Tháng 08/2026');
+  await expect(label).toBeFocused();
 });
 
 // Tổng quan takes today from the app (T-109): the e2e build pins it to Tuesday 15/09/2026.
@@ -66,6 +200,11 @@ test('custom range edits start and end and refuses a start after the end', async
   const end = picker.getByRole('textbox', { name: 'Đến ngày' });
   await expect(start).toHaveValue('01/09/2026');
   await expect(end).toHaveValue('30/09/2026');
+  // In the panel each date is under its label, and a note says what a custom range goes without.
+  await expect(picker.locator('label')).toHaveText(['Từ ngày', 'Đến ngày']);
+  await expect(picker).toContainText(
+    'Kỳ Tùy chọn tối đa 3 tháng, không so với kỳ trước và không có phần dự kiến.',
+  );
 
   await end.fill('10/09/2026');
   await end.press('Enter');
@@ -147,7 +286,8 @@ test('a custom date is refused once the focus leaves both date fields, not on Ta
 async function expectCapRefused(picker: Locator, label: Locator, shown: string) {
   const start = picker.getByRole('textbox', { name: 'Từ ngày' });
   const end = picker.getByRole('textbox', { name: 'Đến ngày' });
-  const tooLong = picker.getByText('Kỳ Tùy chọn tối đa 3 tháng');
+  // Exact: the panel of the pill says the cap in its note too.
+  const tooLong = picker.getByText('Kỳ Tùy chọn tối đa 3 tháng', { exact: true });
 
   await start.fill('01/01/2026');
   await end.fill('01/04/2026');
@@ -354,10 +494,13 @@ test('"Hôm nay" goes back to the period containing today and stays enabled at y
   await expect(label).toHaveText('Năm 2026');
 });
 
-test('the appointments screen has the "Hôm nay" button too', async ({ page }) => {
+test('the appointments screen keeps its picker in the screen, with "Hôm nay"', async ({ page }) => {
   await page.clock.setFixedTime(TODAY);
   await page.goto('/#/appointments');
   const picker = page.getByRole('group', { name: 'Kỳ thống kê' });
+  // No pill on its toolbar, and so no panel: the kinds, ‹ › and the dates are in the screen.
+  await expect(periodPill(page)).toHaveCount(0);
+  await expect(picker.getByRole('radiogroup', { name: 'Loại kỳ' })).toBeVisible();
 
   await picker.getByRole('button', { name: 'Kỳ sau' }).click();
   await expect(picker.getByRole('status')).toHaveText('Tháng 10/2026');

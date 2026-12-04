@@ -14,7 +14,7 @@ Component React thuần trình bày (ADR-0013): nhận dữ liệu và nhãn qua
 - Chặn style lách token: `scripts/token-guard.ts` + `scripts/check-tokens.ts` (`pnpm lint:tokens`, chạy trong `pnpm verify`): không màu / độ dài thô, không `style` inline (trừ `flex` đọc từ dữ liệu), không giá trị tuỳ ý của Tailwind; không ký hiệu / dấu nối viết cứng (tập ký hiệu đọc từ `apps/desktop/src/i18n/vi.ts` lúc chạy, dạng không bắt ghi ở "Limits" của `token-guard.ts`).
 - Bảng: `src/components/DataTable.tsx` (TanStack Table) + phần thuần `table-view.ts` (tiêu đề, dòng hiện, chân bảng) + so sánh ô `compare-cells.ts`.
 - Biểu đồ: `src/components/Chart.tsx` (ECharts) + màu series từ token `chart-theme.ts`.
-- Chọn kỳ: `src/components/PeriodPicker.tsx` + nhãn `PeriodPicker.label.ts`; viên kỳ của thanh công cụ `PeriodPill.tsx` (‹ ›, tên kỳ mở `PeriodPicker` trong lớp nổi).
+- Chọn kỳ: `src/components/PeriodPicker.tsx` + nhãn `PeriodPicker.label.ts`; viên kỳ của thanh công cụ `PeriodPill.tsx` (‹ ›, tên kỳ mở bảng `PeriodPanel.tsx` trong lớp nổi; phần thuần `period-panel.ts`).
 - Menu và lớp nổi của thanh công cụ (VA4b, `app-shell.html` `#toolbar`): `src/components/Menu.tsx` (`MenuButton`: viên mở menu; `MenuRows`: các dòng, `menuitemradio` / dòng mở dòng con; `useLayer`: đóng bằng Esc, bấm ra ngoài; `useLayerState`: mở / đang đóng / đóng) + phím `menu-keys.ts`.
 - Chuyển động (VA7a, VA7b, `chuyen-dong.html`, ADR-0013 phụ lục 14/11/2026): CSS ở mục "Motion" cuối `theme.css` (Hiện `[data-rise]`, Trượt `[data-glide]`, lớp nổi `motion-layer`, hộp thoại `motion-dialog`, ô lệnh `motion-palette` (VA8), thông báo `motion-toast`, nhấn thẻ `press-card`, mũi tên dòng menu `motion-turn`, Mở `::view-transition-*(open)` theo `data-open` của `<html>`; một khối `prefers-reduced-motion` tắt hết); phần thuần `src/components/motion.ts` (`riseStep`, `layerState`, `calmMotion`, `glide`, `GONE_MS`, Đếm `counter`, Mở `openFrom`); hook `src/components/motion-hooks.tsx` (`useGlide`, `useCount`, `Count`). Khung hình của Đếm: `countFrame` của `@p2c/domain`. Hiện chạy ở vỏ app (`useRise` của `AppShell`): phần của màn là thẻ (`.card`) hay khối gắn `data-part`. Mở chạy ở vỏ app (`useOpen` của `AppShell`): link gắn `data-open` (`"row"`: nở từ dòng của bảng).
 - Form / hộp thoại: `Dialog`, `TextField` (dòng dưới ô: `field-notes.ts`), `SelectField`, `Choices`, `Segmented`, `Button` (nút chỉ có icon của thanh công cụ: `IconButton`, kính lúp và con mắt, VA8); huy hiệu `StageBadge`, `PolicyBadge`; dấu vẽ của ô (✕ của dòng lỗi, mũi tên ô chọn): `FieldMarks.tsx`.
@@ -38,8 +38,9 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/components/FieldMarks.tsx` — MARKS, Mark, ErrorMark, ListArrow
 - `src/components/Menu.tsx` — useLayerState, useLayer, LAYER, type MenuRow, MenuRows, MenuButton
 - `src/components/NavIcon.tsx` — type NavIconName, NavIcon
+- `src/components/PeriodPanel.tsx` — type PeriodPanelLabels, PeriodPanel
 - `src/components/PeriodPicker.label.ts` — type PeriodLabelTemplates, periodLabel
-- `src/components/PeriodPicker.tsx` — type PeriodPickerLabels, PeriodStep, PeriodPicker
+- `src/components/PeriodPicker.tsx` — type PeriodPickerLabels, PeriodStep, CustomDates, PeriodKinds, PeriodPicker
 - `src/components/PeriodPill.tsx` — PeriodPill
 - `src/components/PolicyBadge.tsx` — PolicyBadge
 - `src/components/Segmented.tsx` — type SegmentedOption, Segmented
@@ -55,7 +56,8 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/components/menu-keys.ts` — menuMove
 - `src/components/motion-hooks.tsx` — useGlide, useCount, Count
 - `src/components/motion.ts` — RISE_STEPS, riseStep, calmMotion, type LayerState, layerState, GONE_MS, glide, COUNT_MS, type CountClock, type Counter, counter, openFrom
+- `src/components/period-panel.ts` — panelAnchor, type PanelCell, type PanelPage, panelPage, gridMove
 - `src/components/show-more.ts` — SHOW_MORE_STEP, type ShowMoreFoot, showMore
 - `src/components/table-view.ts` — type ColumnSorting, sorts, rowState, tableView
-- `src/index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices
+- `src/index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPanel, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices
 <!-- codemap:end -->

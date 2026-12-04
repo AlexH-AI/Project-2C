@@ -8,7 +8,7 @@ import { scopeName } from '../../shell/scope';
 import { useScopeState } from '../../shell/ScopeContext';
 import { useToast } from '../../shell/Toasts';
 import { HEADING, PANEL } from '../classes';
-import { FilterBar } from '../FilterBar';
+import { ViewingBar } from '../ViewingBar';
 import { viewingText } from '../overview/overview-view';
 import { ExportNoticeLine, useReportExport } from './ReportExport';
 import { ReportTable, type ReportLead } from './ReportTable';
@@ -72,7 +72,7 @@ export function ReportsScreen() {
   return (
     <>
       {/* Xuất Excel, the main button of the screen, is on the toolbar (app-shell.html #toolbar). */}
-      <FilterBar
+      <ViewingBar
         period={period}
         onPeriod={setPeriod}
         today={today}

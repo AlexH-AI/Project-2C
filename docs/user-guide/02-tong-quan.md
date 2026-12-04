@@ -14,9 +14,15 @@ Viên **kỳ** trên thanh công cụ, cạnh viên góc nhìn, ghi kỳ đang x
 
 1. Dùng hai nút mũi tên ‹ › (**Kỳ trước** / **Kỳ sau**) ở hai đầu viên để lùi / tiến một kỳ.
 2. Bấm tên kỳ ở giữa viên để mở bảng **Chọn kỳ**. Chọn loại kỳ: **Ngày**, **Tuần** (Thứ Hai → Chủ nhật), **Tháng**, **Năm** hoặc **Tùy chọn**. Đổi loại kỳ giữ ngày đang xem: đang ở tháng có hôm nay, chọn **Tuần** là ra tuần này.
-3. Với **Tùy chọn**: gõ **Từ ngày** và **Đến ngày** dạng dd/mm/yyyy. Khoảng ngày được nhận khi bấm Enter hoặc khi rời cả hai ô; Tab từ ô này sang ô kia chưa báo lỗi. Kỳ Tùy chọn dài tối đa 3 tháng.
-4. **Hôm nay** trong bảng đưa về kỳ chứa hôm nay và đóng bảng. Đóng bảng: bấm ra ngoài hoặc nhấn Esc.
-5. Chọn góc nhìn ở viên **góc nhìn** bên cạnh: **Toàn bộ**, một team hay một RM (xem [1. Bắt đầu](01-bat-dau.md#sidebar-và-góc-nhìn)).
+3. Dưới hàng loại kỳ là các kỳ của loại đó, bấm một kỳ là xem kỳ đó và bảng đóng:
+   - **Tháng**: 12 tháng của một năm; hai nút ‹ › cạnh số năm lật sang năm khác.
+   - **Tuần**: các tuần của một tháng, ghi "dd/mm – dd/mm"; **Ngày**: lịch của một tháng. Hai nút ‹ › cạnh "Tháng mm/yyyy" lật sang tháng khác.
+   - **Năm**: danh sách năm, cuộn để tìm năm khác.
+
+   Kỳ đang xem có nền vàng nhạt; kỳ chứa hôm nay có viền xanh. ‹ › trong bảng chỉ lật trang của bảng, kỳ chưa đổi cho tới khi bấm một kỳ. Bằng bàn phím: Tab tới kỳ đang chọn, phím mũi tên đi giữa các kỳ, Enter chọn.
+4. Với **Tùy chọn**: gõ **Từ ngày** và **Đến ngày** dạng dd/mm/yyyy. Khoảng ngày được nhận khi bấm Enter hoặc khi rời cả hai ô; Tab từ ô này sang ô kia chưa báo lỗi. Kỳ Tùy chọn dài tối đa 3 tháng, không so với kỳ trước và không có phần dự kiến.
+5. **Hôm nay** trong bảng đưa về kỳ chứa hôm nay và đóng bảng. Đóng bảng mà không đổi kỳ: bấm ra ngoài hoặc nhấn Esc.
+6. Chọn góc nhìn ở viên **góc nhìn** bên cạnh: **Toàn bộ**, một team hay một RM (xem [1. Bắt đầu](01-bat-dau.md#sidebar-và-góc-nhìn)).
 
 Đổi kỳ hay góc nhìn là số trên màn đổi ngay, không có nút nào phải bấm thêm.
 

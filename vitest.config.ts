@@ -18,7 +18,7 @@ export default defineConfig({
         'apps/desktop/src/shell/*.ts',
         'apps/desktop/src/routes/**/*-view.ts',
         'apps/desktop/src/routes/**/*-form.ts',
-        'apps/desktop/src/routes/applied-filter.ts',
+        'apps/desktop/src/routes/period-scope.ts',
         'apps/desktop/src/routes/classes.ts',
         'apps/desktop/src/routes/customers/customer-search.ts',
         'apps/desktop/src/routes/overview/highlight-text.ts',

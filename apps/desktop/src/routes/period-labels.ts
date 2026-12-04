@@ -1,8 +1,8 @@
-import type { PeriodPickerLabels } from '@p2c/ui';
+import type { PeriodPanelLabels } from '@p2c/ui';
 import { t } from '../i18n';
 
-/** Labels of the shared period picker (Lịch hẹn) and period pill (Tổng quan, Báo cáo). */
-export const PERIOD_LABELS: PeriodPickerLabels = {
+/** Labels of the shared period picker (Lịch hẹn) and period pill (Tổng quan, Báo cáo, trang RM). */
+export const PERIOD_LABELS: PeriodPanelLabels = {
   title: t('period.title'),
   kinds: {
     group: t('period.kinds'),
@@ -25,4 +25,12 @@ export const PERIOD_LABELS: PeriodPickerLabels = {
   applies: t('period.applies'),
   monthLabel: t('period.monthLabel'),
   yearLabel: t('period.yearLabel'),
+  weekdays: ([1, 2, 3, 4, 5, 6, 7] as const).map((weekday) => t(`weekday.${weekday}`)),
+  monthName: t('period.monthName'),
+  range: t('sep.range'),
+  previousYear: t('period.previousYear'),
+  nextYear: t('period.nextYear'),
+  previousMonth: t('period.previousMonth'),
+  nextMonth: t('period.nextMonth'),
+  customNote: t('period.customNote'),
 };

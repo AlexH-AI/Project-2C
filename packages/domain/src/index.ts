@@ -34,6 +34,7 @@ export {
   parseDate,
   parseQuickDate,
   periodOf,
+  periodsIn,
   reportMarks,
   shift,
   switchKind,

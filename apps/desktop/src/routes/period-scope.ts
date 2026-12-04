@@ -4,7 +4,7 @@ import { compareDates, type Period, type Scope } from '@p2c/domain';
  * The period and scope the numbers of Tổng quan and Báo cáo are counted for. One picked on the
  * toolbar applies at once: there is no "Lọc" (ADR-0013 appendix 11/11/2026 §5).
  */
-export interface FilterSelection {
+export interface PeriodScope {
   readonly period: Period;
   readonly scope: Scope;
 }
@@ -24,5 +24,5 @@ function sameScope(a: Scope, b: Scope): boolean {
 }
 
 /** The same period and scope, whether or not the same objects. */
-export const sameSelection = (a: FilterSelection, b: FilterSelection): boolean =>
+export const samePeriodScope = (a: PeriodScope, b: PeriodScope): boolean =>
   samePeriod(a.period, b.period) && sameScope(a.scope, b.scope);

@@ -3,7 +3,7 @@ import { useAppData } from '../../data/AppDataContext';
 import { t } from '../../i18n';
 import { useJobs } from '../../shell/background-jobs';
 import { OpenFolderButton } from '../SettingsDataFile';
-import { sameSelection, type FilterSelection } from '../applied-filter';
+import { samePeriodScope, type PeriodScope } from '../period-scope';
 import {
   exportFailedHelp,
   exportReport,
@@ -33,11 +33,11 @@ export type ExportNotice =
  * numbers shown are no longer those of the file it names. Back on that period and scope, it shows
  * again.
  */
-export function useReportExport(shown: FilterSelection) {
+export function useReportExport(shown: PeriodScope) {
   const data = useAppData();
   const jobs = useJobs();
   const busy = useSyncExternalStore(jobs.subscribe, () => jobs.busy('export'));
-  const [last, setLast] = useState<{ notice: ExportNotice; for: FilterSelection } | null>(null);
+  const [last, setLast] = useState<{ notice: ExportNotice; for: PeriodScope } | null>(null);
 
   const write = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
     const path = await data.exportFile(name, bytes);
@@ -73,7 +73,9 @@ export function useReportExport(shown: FilterSelection) {
   };
   // By value: the same period and scope picked again are new objects.
   const notice =
-    last && (last.notice.kind === 'failed' || sameSelection(last.for, shown)) ? last.notice : null;
+    last && (last.notice.kind === 'failed' || samePeriodScope(last.for, shown))
+      ? last.notice
+      : null;
   return { busy, notice, run };
 }
 
