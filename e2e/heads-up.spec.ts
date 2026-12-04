@@ -118,6 +118,35 @@ test('a press opens the panel of today: by time, the next one on gold, Ghi kết
   await expect(eye).toBeFocused();
 });
 
+// DS-28 (mockup #now, the row `ag next`: "Case size dự kiến 30 tr · RM … · Sao Mai").
+test('the next appointment reads its expected case size first under the name, and no other row does', async ({
+  page,
+}) => {
+  await page.goto('/#/appointments');
+  // Booked for 13:30 today with a case size: the seed books none from 11:00 to 14:00, so at 13:00
+  // it is the next one.
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill('K-');
+  await dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
+  await dialog.getByRole('textbox', { name: /^Ngày/ }).fill('15/9');
+  await dialog.getByRole('textbox', { name: /^Giờ/ }).fill('13:30');
+  await dialog.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+  await dialog.getByRole('textbox', { name: /^Case size dự kiến/ }).fill('45 tr');
+  await dialog.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+  await expect(dialog).toHaveCount(0);
+  await toOnePm(page);
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: 13:30 .+ · còn 30 phút$/);
+  const [, name] = /^Lưu ý: 13:30 (.+) · còn 30 phút$/.exec(
+    (await pill(page).getAttribute('aria-label'))!,
+  )!;
+  await pill(page).click();
+  // Right after the name, then the RM and the team, as before.
+  await expect(nextRow(page)).toContainText(`13:30${name}Case size dự kiến 45 tr · RM `);
+  await expect(nextRow(page)).toHaveText(/Case size dự kiến 45 tr · RM [^·]+ · [^·]+còn 30 phút$/);
+  await expect(rows(page).filter({ hasText: 'Case size dự kiến' })).toHaveCount(1);
+});
+
 test('"Cần làm" counts the sessions passed with no outcome and leads to Lịch hẹn', async ({
   page,
 }) => {

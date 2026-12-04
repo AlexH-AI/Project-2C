@@ -7,8 +7,17 @@ import {
   FORECAST_GOLDEN_CASES,
 } from '../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE } from '../../../../packages/domain/src/golden/metrics.fixture';
+import { setDataCurrency } from '../i18n/language';
 import type { BackgroundJob, JobKind } from './background-jobs';
-import { headsUp, leftText, missingCaseSize, pillText, shownJobs, watchMinute } from './heads-up';
+import {
+  headsUp,
+  leftText,
+  missingCaseSize,
+  nextCaseSize,
+  pillText,
+  shownJobs,
+  watchMinute,
+} from './heads-up';
 
 const day = (month: number, dayOfMonth: number): CalendarDate => ({
   year: 2026,
@@ -114,29 +123,6 @@ describe('headsUp', () => {
     ]);
     expect(late.unrecorded).toBe(5);
   });
-});
-
-describe('missingCaseSize, the line of "Cần làm" (golden D mục 2.1)', () => {
-  // Scenario D as the app reads it: no deleted appointment, none of a deleted customer.
-  const customers = CUSTOMER_ROWS_D.filter((row) => !row.deleted).map((row) => row.customer);
-  const appointments = APPOINTMENT_ROWS_D.filter(
-    (row) => !row.deleted && customers.some((c) => c.id === row.appointment.customerId),
-  ).map((row) => row.appointment);
-
-  // Toàn bộ and RM Chi have one, RM An and RM Dũng none: no line for them. F24 is a Sunday.
-  it.each([
-    ['F01', 1],
-    ['F05', 1],
-    ['F03', 0],
-    ['F06', 0],
-    ['F24', 1],
-  ])('%s: %i lịch thiếu case size, the count of Forecast tuần for the scope', (id, count) => {
-    const golden = FORECAST_GOLDEN_CASES.find((one) => one.id === id)!;
-    expect(golden.expected.missing).toBe(count);
-    expect(
-      missingCaseSize({ people: PEOPLE, customers, appointments }, golden.scope, golden.today),
-    ).toEqual({ count, nextWeek: id === 'F24' });
-  });
 
   it('keeps an appointment due this very minute as the next, with no minute left', () => {
     const at = headsUp(DAY, people, { kind: 'all' }, new Date(2026, 10, 10, 14, 0));
@@ -166,6 +152,55 @@ describe('missingCaseSize, the line of "Cần làm" (golden D mục 2.1)', () =>
       today: [],
       unrecorded: 0,
     });
+  });
+});
+
+describe('missingCaseSize, the line of "Cần làm" (golden D mục 2.1)', () => {
+  // Scenario D as the app reads it: no deleted appointment, none of a deleted customer.
+  const customers = CUSTOMER_ROWS_D.filter((row) => !row.deleted).map((row) => row.customer);
+  const appointments = APPOINTMENT_ROWS_D.filter(
+    (row) => !row.deleted && customers.some((c) => c.id === row.appointment.customerId),
+  ).map((row) => row.appointment);
+
+  // Toàn bộ and RM Chi have one, RM An and RM Dũng none: no line for them. F24 is a Sunday.
+  it.each([
+    ['F01', 1],
+    ['F05', 1],
+    ['F03', 0],
+    ['F06', 0],
+    ['F24', 1],
+  ])('%s: %i lịch thiếu case size, the count of Forecast tuần for the scope', (id, count) => {
+    const golden = FORECAST_GOLDEN_CASES.find((one) => one.id === id)!;
+    expect(golden.expected.missing).toBe(count);
+    expect(
+      missingCaseSize({ people: PEOPLE, customers, appointments }, golden.scope, golden.today),
+    ).toEqual({ count, nextWeek: id === 'F24' });
+  });
+});
+
+describe('nextCaseSize, first on the line under the name of the next one (mockup #now)', () => {
+  const SIZED = { expectedCaseSize: 30_000_000, expectedCaseSizeAt: '2026-11-01T02:00:00.000Z' };
+  const texts = (appointments: readonly AppointmentRecord[]) =>
+    headsUp(appointments, people, { kind: 'all' }, NOW).today.map(nextCaseSize);
+
+  // DS-28 (review of PR 1630): the mockup reads "Case size dự kiến 30 tr · RM … · Sao Mai".
+  it('reads the expected case size of the next one, and of no other row', () => {
+    // Every appointment of the day has a case size: 09:00 met, 10:30 unrecorded, 14:00 next.
+    const sized = DAY.map((a) => ({ ...a, ...SIZED }));
+    expect(texts(sized)).toEqual(['', '', 'Case size dự kiến 30 tr', '', '']);
+  });
+
+  it('reads nothing for a next one with no case size: its line stays as it was', () => {
+    expect(texts(DAY)).toEqual(['', '', '', '', '']);
+  });
+
+  it('reads "Expected case size …" in English', () => {
+    try {
+      setDataCurrency('VND', 'en');
+      expect(texts(DAY.map((a) => ({ ...a, ...SIZED })))[2]).toBe('Expected case size 30 Mil');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 

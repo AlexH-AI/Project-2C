@@ -104,6 +104,7 @@ export const vi = {
   'headsUp.today': 'Hôm nay',
   'headsUp.todayMeta': '{date} · {scope} · {count} lịch',
   'headsUp.todayNone': 'Hôm nay không có lịch hẹn nào.',
+  'headsUp.caseSize': 'Case size dự kiến {amount}',
   'headsUp.todo': 'Cần làm',
   'headsUp.unrecorded': '{count} buổi chưa ghi kết quả',
   'headsUp.unrecordedNone': 'Không còn buổi nào chưa ghi kết quả.',

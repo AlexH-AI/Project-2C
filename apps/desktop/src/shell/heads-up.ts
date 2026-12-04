@@ -18,6 +18,7 @@ import {
 import { onWake, type WakeEvents } from '../data/today';
 import { joinParts, t } from '../i18n';
 import { withTime } from '../routes/appointments/appointment-form';
+import { formatAmountCompact } from '../routes/money-view';
 import type { BackgroundJob } from './background-jobs';
 
 /** How an appointment of today stands in the panel of "Lưu ý" (mockup search-rm-team.html `#now`). */
@@ -112,6 +113,15 @@ export function missingCaseSize(
     nextWeek: compareDates(week.start, today) > 0,
   };
 }
+
+/**
+ * "Case size dự kiến 30 tr", first on the line under the name of the next appointment of today
+ * when it has one (mockup `#now`); nothing on any other row.
+ */
+export const nextCaseSize = ({ appointment, state }: HeadsUpRow): string =>
+  state === 'next' && appointment.expectedCaseSize !== null
+    ? t('headsUp.caseSize', { amount: formatAmountCompact(appointment.expectedCaseSize) })
+    : '';
 
 /** "còn 25 phút", "còn 1 giờ 25 phút"; "đến giờ" at the minute itself. */
 export function leftText(minutes: number): string {
