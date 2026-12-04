@@ -272,6 +272,45 @@ async function onBrightestGlass(page: Page) {
   });
 }
 
+// D8b (review of PR 1664): the pill of the change is its colour mixed into --bg-0, not a tint let
+// through to the card; a 0 of the table is --text-3, one step lighter on a row with a fill of its
+// own, the team that is open and the row under the pointer.
+test('Tổng quan reads 4.5:1 on its fills: the pill of the change, a 0 on an open team and on a row under the pointer', async ({
+  page,
+}) => {
+  await asExe(page);
+  await page.goto('/#/overview');
+  const pill = region(page, 'Doanh số').locator('span', { hasText: /^[▲▼=]/ });
+  const table = page.getByRole('table', { name: 'So sánh team' });
+  const team = table
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: 'Hừng Đông' }) });
+  await team.getByRole('button').click();
+  await expect(team.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  // An RM of the team with a 0 in a column of numbers, as the team itself has.
+  const rm = table
+    .getByRole('row')
+    .filter({ hasNot: page.getByRole('button') })
+    .filter({ has: page.getByRole('cell', { name: '0', exact: true }) })
+    .first();
+  await expect(team.getByRole('cell', { name: '0', exact: true }).first()).toBeVisible();
+
+  const measure = async (on: string) => {
+    await page.mouse.move(0, 0);
+    expect(await lowestContrast(pill), `the pill, ${on}`).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    expect(await lowestContrast(team), `the open team, ${on}`).toBeGreaterThanOrEqual(
+      TEXT_CONTRAST,
+    );
+    await rm.hover();
+    expect(await lowestContrast(rm), `an RM under the pointer, ${on}`).toBeGreaterThanOrEqual(
+      TEXT_CONTRAST,
+    );
+  };
+  await measure('the solid window');
+  await onBrightestGlass(page);
+  await measure('glass');
+});
+
 // The gold tint on the material of a card: --text-2 and --text-3 are under 4.5:1 there, as on the
 // chosen row; --text-3 reads at 4.5:1 on the card itself (ADR-0013 appendix 11/11/2026 §7; review
 // of PR 1402), each over the brightest glass of macOS too (review #1418).

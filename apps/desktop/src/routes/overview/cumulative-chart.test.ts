@@ -30,10 +30,11 @@ const view = (
 interface Point {
   value: number;
   symbol?: string;
-  label?: { formatter: () => string };
+  label?: { align: string; formatter: () => string };
 }
 interface Series {
   id: string;
+  showAllSymbol?: boolean;
   data: (number | Point | null)[];
 }
 interface Axis {
@@ -81,6 +82,30 @@ describe('cumulativeChartOption', () => {
     const end = series.end!.map((point, index) => (point === null ? null : index));
     expect(end.filter((index) => index !== null)).toEqual([4]);
     expect((series.end![4] as Point).label!.formatter()).toBe('Dự kiến cuối tháng {b|400 tr}');
+  });
+
+  // A year labels the 15th of each month only, and a line of that many days draws a point only
+  // where the axis has a label (review of PR 1664): the two points drawn are asked for outright.
+  it('draws the dot of today and the last point expected whatever day the axis labels', () => {
+    const series = cumulativeChartOption(view(NOVEMBER, 30), NOVEMBER).series as Series[];
+
+    expect(Object.fromEntries(series.map((s) => [s.id, s.showAllSymbol]))).toEqual({
+      previous: undefined,
+      current: true,
+      expected: undefined,
+      end: true,
+    });
+  });
+
+  it('writes the label of the last point expected towards the middle of the chart', () => {
+    const align = (shown: CumulativeView) =>
+      (seriesOf(shown).end!.find((point) => point !== null) as Point).label!.align;
+
+    // The last point on day 5 of 31 (a year viewed in January): the label runs to its right.
+    expect(align(view(NOVEMBER, 30))).toBe('left');
+    // On the last day of the month: to its left.
+    const late = Array.from({ length: 29 }, () => 100 * MILLION);
+    expect(align(view(NOVEMBER, 30, { current: late }))).toBe('right');
   });
 
   it('leaves out what is not there: nothing expected, no period before', () => {

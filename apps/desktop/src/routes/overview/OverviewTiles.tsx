@@ -16,10 +16,12 @@ const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-md font-medium text-fg-3';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
 const TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
-/** The change of the lead number, a small pill tinted by its tone (mockup `.delta`). */
+/**
+ * The change of the lead number, a small pill (mockup `.delta`): its fill is its own colour mixed
+ * into --bg-0 (`label-fill`), which reads 4.5:1 where a tint let through to the card does not.
+ */
 const PILL =
-  'mr-2 inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
-const PILL_TONE = { good: 'bg-ok/16', bad: 'bg-danger/16', same: 'bg-fg-2/16' } as const;
+  'label-fill mr-2 inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
 /**
  * The link of a tile covers the whole of it (out of the flow, over the card, which is `relative`),
  * so a press anywhere on the tile opens it, and it takes no room of its own there (review of PR 1473); its focus
@@ -82,9 +84,7 @@ function Change({ tile, className, pill }: { tile: KpiTile; className: string; p
   const tone = tile.delta?.tone ?? 'same';
   return (
     <p className={`m-0 ${className}`}>
-      {tile.delta && pill && (
-        <span className={`${PILL} ${PILL_TONE[tone]} ${TONE[tone]}`}>{tile.delta.text}</span>
-      )}
+      {tile.delta && pill && <span className={`${PILL} ${TONE[tone]}`}>{tile.delta.text}</span>}
       {tile.delta && !pill && <span className={TONE[tone]}>{tile.delta.text} </span>}
       {tile.note}
     </p>

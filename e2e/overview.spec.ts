@@ -508,6 +508,25 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
   // The change is a pill of its own beside the sentence.
   await expect(lead.locator('span', { hasText: /^[▲▼=]/ })).toHaveCSS('display', 'inline-flex');
 
+  // A year: what is expected ends with the running month. Its last point is on no day the axis
+  // labels (the 15th of each month), and is drawn with its label all the same, inside the chart.
+  const kinds = await periodLayer(page);
+  await kinds.getByRole('radio', { name: 'Năm' }).click();
+  await expect(line).toHaveAccessibleName(
+    'Doanh số cộng dồn theo ngày: Năm nay, phần dự kiến, Năm trước',
+  );
+  const yearPin = line.locator('svg text', { hasText: 'Dự kiến hết tháng 09/2026' });
+  await expect(yearPin).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const [pin, chart] = await Promise.all([yearPin.boundingBox(), line.boundingBox()]);
+      return pin!.x >= chart!.x && pin!.x + pin!.width <= chart!.x + chart!.width;
+    })
+    .toBe(true);
+  await kinds.getByRole('radio', { name: 'Tháng' }).click();
+  await page.keyboard.press('Escape');
+  await expect(periodName(page)).toHaveText('Tháng 09/2026');
+
   // August is over: by name against July, nothing expected.
   await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
   await expect(line).toHaveAccessibleName(

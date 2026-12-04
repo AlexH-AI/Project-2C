@@ -24,11 +24,16 @@ const FIGURE = `${CELL} relative whitespace-nowrap text-right`;
 const NAME = `${CELL} text-left wrap-anywhere`;
 const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
 const LOOK = { zero: 'text-fg-3', negative: 'text-danger' } as const;
+/**
+ * On the fill of a team that is open, a 0 is one step lighter, as `row-hover` makes it on a row
+ * under the pointer: --text-3 is under 4.5:1 there (review of PR 1664).
+ */
+const LIT = { ...LOOK, zero: 'text-fg-2' } as const;
 
-function Figure({ cell, look = '' }: { cell: CompareCell; look?: string }) {
+function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; lit?: boolean }) {
   const rest = 1 - (cell.bar ?? 0);
   return (
-    <td className={`${FIGURE} ${cell.look ? LOOK[cell.look] : ''} ${look}`}>
+    <td className={`${FIGURE} ${cell.look ? (lit ? LIT : LOOK)[cell.look] : ''} ${look}`}>
       {/* Behind Doanh số of a team, its share of the best team's (mockup `.bar`). */}
       {cell.bar !== undefined && (
         <span aria-hidden="true" className="absolute inset-x-2 inset-y-1.5 flex">
@@ -41,8 +46,8 @@ function Figure({ cell, look = '' }: { cell: CompareCell; look?: string }) {
   );
 }
 
-const Figures = ({ row, look }: { row: CompareRow; look?: string }) =>
-  row.cells.map((cell, index) => <Figure key={HEADERS[index]} cell={cell} look={look} />);
+const Figures = ({ row, look, lit }: { row: CompareRow; look?: string; lit?: boolean }) =>
+  row.cells.map((cell, index) => <Figure key={HEADERS[index]} cell={cell} look={look} lit={lit} />);
 
 /**
  * The table closing Tổng quan (mockup tong-quan.html `cmpCard`). For everyone, So sánh team: teams
@@ -58,7 +63,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
       return after;
     });
   const rmRow = (rm: CompareRow, inset = '') => (
-    <tr key={rm.key} className="text-fg-2 hover:bg-fill-1">
+    <tr key={rm.key} className="row-hover text-fg-2">
       <th scope="row" className={`${NAME} font-normal ${inset}`}>
         {rm.name}
       </th>
@@ -100,7 +105,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
               <Fragment key={team.key}>
                 <tr
                   onClick={() => toggle(team.key)}
-                  className={`cursor-pointer font-semibold ${expanded ? 'bg-fill-1' : 'hover:bg-fill-1'}`}
+                  className={`cursor-pointer font-semibold ${expanded ? 'bg-fill-1' : 'row-hover'}`}
                 >
                   <th scope="row" className={`${NAME} font-semibold`}>
                     {/* The arrow by the first line of a name that breaks (DR6-148). */}
@@ -122,7 +127,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
                       {team.name}
                     </button>
                   </th>
-                  <Figures row={team} />
+                  <Figures row={team} lit={expanded} />
                 </tr>
                 {expanded && team.rms.map((rm) => rmRow(rm, 'pl-9.5'))}
               </Fragment>

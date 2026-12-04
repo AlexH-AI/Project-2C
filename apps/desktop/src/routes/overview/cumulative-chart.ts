@@ -49,7 +49,9 @@ const amount = (value: Money) => `<b>${formatAmountCompact(value)}</b>`;
  * The cumulative line of Doanh số (mockup tong-quan.html `#hero`, ui2.css `.cum`): the period
  * before faint and whole, this one solid with a dot on its last day, what is expected dotted to a
  * hollow point with its label. Series colours come from `CUMULATIVE_PALETTE`; the colours of the
- * dot's rim and of the label from the theme of a line.
+ * dot's rim and of the label from the theme of a line. The two points are drawn on whatever day
+ * they fall (`showAllSymbol`): left to itself, a line of a year draws a point only on a day the
+ * axis labels, the 15th of a month.
  */
 export function cumulativeChartOption(view: CumulativeView, period: Period): ChartOption {
   const { current, expected, previous, names, pin } = view;
@@ -60,6 +62,8 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
     Array.from({ length: view.length }, (_, day) => values[day - from] ?? null);
   const end = expected && pin ? today + expected.length - 1 : -1;
   const pinText = pin ? `${pin.text} {b|${pin.amount}}` : '';
+  // Towards the middle of the chart: a year viewed in January ends what is expected near the left.
+  const pinAlign = end < view.length / 2 ? ('left' as const) : ('right' as const);
 
   return {
     grid: { left: 8, right: 12, top: 30, bottom: 4, containLabel: true },
@@ -131,6 +135,7 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
         type: 'line',
         id: 'current',
         symbol: 'none',
+        showAllSymbol: true,
         lineStyle: { width: 2.5 },
         areaStyle: { opacity: 0.14 },
         data: spread<Money | { value: Money; symbol: string; symbolSize: number }>(
@@ -152,6 +157,7 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
         type: 'line',
         id: 'end',
         symbol: 'circle',
+        showAllSymbol: true,
         symbolSize: 8,
         silent: true,
         itemStyle: { color: 'transparent', borderColor: 'auto', borderWidth: 2 },
@@ -164,7 +170,7 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
                   label: {
                     show: true,
                     position: 'top' as const,
-                    align: 'right' as const,
+                    align: pinAlign,
                     distance: 10,
                     formatter: () => pinText,
                   },
