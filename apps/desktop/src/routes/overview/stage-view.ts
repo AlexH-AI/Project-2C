@@ -16,10 +16,8 @@ import {
   type Person,
   type Scope,
   type StageTransition,
-  type Team,
 } from '@p2c/domain';
 import { t } from '../../i18n';
-import { metricsScope } from './overview-view';
 
 /** The four open stages Tổng quan shows, top of the stack first (spec Phase 4 §2.7). */
 export const CHART_STAGES = ['N4', 'N3', 'N2', 'N1'] as const;
@@ -30,7 +28,6 @@ export interface StageData {
   readonly customers: readonly Customer[];
   readonly transitions: readonly StageTransition[];
   readonly people: readonly Person[];
-  readonly teams: readonly Team[];
 }
 
 /** One column of the chart: the snapshot at the end of its mark (§2.8). */
@@ -46,19 +43,16 @@ export interface StageColumn {
 }
 
 export interface StageChart {
-  readonly key: string;
-  /** The team of a Team scope chart; null for the single chart of Toàn bộ / RM. */
-  readonly team: string | null;
   readonly columns: readonly StageColumn[];
 }
 
-/** Khách hàng theo nhóm of Tổng quan (mockup overview.html 1a–1c, 1e). */
+/** Khách hàng theo nhóm of Tổng quan (mockup tong-quan.html `#blocks`; overview.html 1a, 1c, 1e). */
 export interface StageBlockView {
   /** The four tiles, the snapshot of the whole period; null before the period starts ("—"). */
   readonly tiles: StageValues | null;
   /** "ảnh chụp cuối ngày …" beside the heading; null before the period starts. */
   readonly note: string | null;
-  readonly charts: readonly StageChart[];
+  readonly chart: StageChart;
 }
 
 /**
@@ -105,8 +99,7 @@ function markLabel(mark: Period, period: Period): string {
 
 /**
  * Customers by stage for `period` viewed on `today` (spec Phase 4 §2, §4.3): the four tiles and the
- * stacked chart of how they moved. The Team scope of Tổng quan adds every team up in the tiles and
- * draws one chart per team.
+ * stacked chart of how they moved, for everyone, the team or the RM picked.
  */
 export function stageBlock(
   data: StageData,
@@ -118,41 +111,25 @@ export function stageBlock(
   const marks = chartMarks(period).map((mark) => ({ mark, date: snapshotDate(mark, today) }));
   const days = marks.map(({ date }) => date);
   // Every column in one pass over the transitions.
-  const chart = (key: string, team: string | null, chartScope: Scope): StageChart => {
-    const snapshots = eachMark(days, (present) => series(present, chartScope));
-    return {
-      key,
-      team,
-      columns: marks.map(({ mark, date }, index) => {
+  const snapshots = eachMark(days, (present) => series(present, scope));
+  const date = snapshotDate(period, today);
+  return {
+    tiles: date && fourOf(series([date], scope)[0]!),
+    note:
+      date &&
+      t(compareDates(date, today) === 0 ? 'overview.stages.takenToday' : 'overview.stages.taken', {
+        date: formatDate(date),
+      }),
+    chart: {
+      columns: marks.map(({ mark, date: day }, index) => {
         const snapshot = snapshots[index];
         return {
           label: markLabel(mark, period),
-          title: t('overview.stages.endOfDay', { date: formatDate(date ?? mark.end) }),
+          title: t('overview.stages.endOfDay', { date: formatDate(day ?? mark.end) }),
           values: snapshot ? fourOf(snapshot) : null,
           today: isInPeriod(today, mark),
         };
       }),
-    };
+    },
   };
-
-  const date = snapshotDate(period, today);
-  const teams = scope.kind === 'team';
-  const counted = metricsScope(scope);
-  return {
-    tiles: date && fourOf(series([date], counted)[0]!),
-    note: date && stageNote(date, today, teams ? data.teams.length : null),
-    charts: teams
-      ? data.teams.map((team) => chart(team.id, team.name, { kind: 'team', teamId: team.id }))
-      : [chart('all', null, counted)],
-  };
-}
-
-function stageNote(date: CalendarDate, today: CalendarDate, teams: number | null): string {
-  const taken =
-    compareDates(date, today) === 0
-      ? t('overview.stages.takenToday', { date: formatDate(date) })
-      : t('overview.stages.taken', { date: formatDate(date) });
-  return teams === null
-    ? taken
-    : `${taken} ${t('sep.dot')} ${t('overview.stages.teams', { teams })}`;
 }

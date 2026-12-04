@@ -1,7 +1,6 @@
 import type { Person, Team } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import {
-  chooseKind,
   narrowScope,
   pinChoice,
   rmOptions,
@@ -94,30 +93,6 @@ describe('pinChoice', () => {
       kind: 'team',
       id: 't1',
     });
-  });
-});
-
-describe('chooseKind', () => {
-  it('keeps the team or RM picked when its kind is clicked again', () => {
-    expect(chooseKind({ kind: 'team', id: 't2' }, 'team')).toEqual({ kind: 'team', id: 't2' });
-  });
-
-  it('drops the team or RM picked when another kind is clicked', () => {
-    expect(chooseKind({ kind: 'team', id: 't2' }, 'rm')).toEqual({ kind: 'rm' });
-  });
-
-  it('drops the RM picked within the team when another kind is clicked', () => {
-    expect(chooseKind({ kind: 'team', id: 't1', rmInTeam: 're1' }, 'all')).toEqual({
-      kind: 'all',
-    });
-    expect(chooseKind({ kind: 'team', id: 't1', rmInTeam: 're1' }, 'rm')).toEqual({ kind: 'rm' });
-  });
-
-  it('takes Everyone while a Team choice with no team to pick already shows everyone', () => {
-    const choice: ScopeChoice = { kind: 'team' };
-    expect(resolveScope(choice, [], people)).toEqual({ kind: 'all' });
-    // Otherwise the scope jumps to Team as soon as a team is created.
-    expect(resolveScope(chooseKind(choice, 'all'), teams, people)).toEqual({ kind: 'all' });
   });
 });
 

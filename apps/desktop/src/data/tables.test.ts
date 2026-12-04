@@ -8,7 +8,6 @@ import {
 } from '@p2c/db';
 import { calendarDate, periodOf } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
-import { stageBlock } from '../routes/overview/stage-view';
 import { teamCompare } from '../routes/overview/team-compare-view';
 import { readTables } from './tables';
 
@@ -36,15 +35,11 @@ describe('readTables orders names as the screens show them', () => {
     expect(tables.customers.map((customer) => customer.name)).toEqual(BY_NAME);
   });
 
-  it('one order in the Góc nhìn picker, the charts of Tổng quan and So sánh team', async () => {
+  it('one order in the Góc nhìn picker and So sánh team of Tổng quan', async () => {
     const tables = readTables(await database());
     const period = periodOf('month', TODAY);
-    const scope = { kind: 'team', teamId: tables.teams[0]!.id } as const;
 
     expect(tables.teams.map((team) => team.name)).toEqual(BY_NAME);
-    expect(stageBlock(tables, period, scope, TODAY).charts.map((chart) => chart.team)).toEqual(
-      BY_NAME,
-    );
     expect(teamCompare(tables, period, TODAY).teams.map((team) => team.name)).toEqual(BY_NAME);
   });
 });

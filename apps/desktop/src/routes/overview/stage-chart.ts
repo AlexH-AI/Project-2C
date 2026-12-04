@@ -67,16 +67,12 @@ export function stageChartOption(chart: StageChart, shown: readonly ChartStage[]
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
-      // Text only, every string escaped: a team name never becomes HTML (F-18).
+      // Text only, every string escaped (F-18).
       formatter: (params: unknown) => {
         const list = (Array.isArray(params) ? params : [params]) as TooltipParam[];
         const column = chart.columns[list[0]?.dataIndex ?? 0];
         if (!column) return '';
-        const title =
-          chart.team === null
-            ? column.title
-            : `${t('overview.stages.team', { name: chart.team })} ${t('sep.dot')} ${column.title}`;
-        const heading = `<div>${encodeHtml(title)}</div>`;
+        const heading = `<div>${encodeHtml(column.title)}</div>`;
         const values = column.values;
         if (!values) return heading;
         const markers = new Map(
@@ -186,12 +182,4 @@ export function stageChartSummary(chart: StageChart, shown: readonly ChartStage[
   const last = lastNumbers(chart, shown);
   if (!last) return null;
   return t('overview.stages.chartSummary', { mark: last.title, values: joinParts(last.parts) });
-}
-
-/**
- * "N3 90 · N2 44 · N1 22" by a team's name (mockup 1b): the numbers its chart ends on, as the
- * summary says them, without the total. Empty while no mark has numbers.
- */
-export function stageChartLastText(chart: StageChart, shown: readonly ChartStage[]): string {
-  return joinParts(lastNumbers(chart, shown)?.parts.slice(0, -1) ?? []);
 }

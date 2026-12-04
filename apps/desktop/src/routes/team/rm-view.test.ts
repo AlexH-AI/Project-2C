@@ -34,6 +34,13 @@ import {
   rmView,
   type RmCustomer,
 } from './rm-view';
+import { kpiText, type KpiTile } from '../overview/overview-view';
+
+/** A number as its card writes it, the unit joined: `650tr`. */
+const written = ({ kind, amount }: Pick<KpiTile, 'kind' | 'amount'>) => {
+  const { value, unit } = kpiText(kind, amount);
+  return `${value}${unit}`;
+};
 
 const record = (customer: Customer): CustomerRecord => ({
   ...customer,
@@ -69,7 +76,7 @@ describe('rmView, the four numbers of the period (golden B)', () => {
 
     expect(view.rm.name).toBe('Chi');
     expect(
-      view.stats.map(({ label, value, unit, formula }) => [label, `${value}${unit}`, formula]),
+      view.stats.map(({ label, formula, ...stat }) => [label, written(stat), formula]),
     ).toEqual([
       ['Doanh số', '650tr', 'FYP phát hành 930 tr − FYP hủy 280 tr'],
       ['Tổng số HĐ', '2', '3 phát hành − 1 hủy'],
@@ -81,7 +88,7 @@ describe('rmView, the four numbers of the period (golden B)', () => {
   it('another period gives its own numbers: 02/2028, below 0 (G35)', () => {
     const view = rmView(GOLDEN_B, 're-chi', periodOf('month', calendarDate(2028, 2, 1)), after)!;
 
-    expect(view.stats.map(({ value, unit, negative }) => [`${value}${unit}`, negative])).toEqual([
+    expect(view.stats.map((stat) => [written(stat), stat.negative])).toEqual([
       ['-400tr', true],
       ['-1', true],
       ['—', false],

@@ -1,11 +1,12 @@
 import { formatNumber, type AppointmentCounts, type PeriodKind } from '@p2c/domain';
 import { Count } from '@p2c/ui';
+import type { ReactNode, Ref } from 'react';
 import { t } from '../../i18n';
-import { routeToHash } from '../../shell/routes';
+import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
-import { CARD_SKIN, ROOMY } from '../classes';
+import { CARD_SKIN, FOCUS, ROOMY } from '../classes';
 import { KpiFigure } from '../KpiFigure';
-import type { KpiTile } from './overview-view';
+import { KPI_STEP, kpiText, type KpiTile } from './overview-view';
 
 const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY}`;
 const LABEL = 'text-sm text-fg-2';
@@ -70,36 +71,88 @@ export function AppointmentsTile({
   );
 }
 
+/** The change against the period before, green for the better and red for the worse, or why none. */
+function Change({ tile, className }: { tile: KpiTile; className: string }) {
+  return (
+    <p className={`m-0 ${className}`}>
+      {tile.delta && <span className={TONE[tile.delta.tone]}>{tile.delta.text} </span>}
+      {tile.note}
+    </p>
+  );
+}
+
 /**
- * One KPI (mockup tong-quan.html `#tiles`, `#states`): under its number how it is worked out or
- * what it counts, then its change against the previous window, green for the better and red for
- * the worse, or why there is none. The number and how it is worked out are `KpiFigure`, as on the
- * page of an RM; the line of the change under them changes at once. The whole tile opens Báo
- * cáo at the period and scope viewed (`onOpen` keeps the period). Doanh số, until D8 makes it the
- * lead number, spans the row (`wide`).
+ * The lead number (mockup tong-quan.html `#hero`): Doanh số of the scope and period named in
+ * `title`, the largest number of the screen, red below 0; `flag` says where the period stands
+ * (MTD, kỳ đã qua…). Under it "FYP phát hành − FYP hủy", then its change against the period
+ * before. Before the period starts it is "—" over `notStarted`. The line of its days comes with D8b.
+ * `heading` takes the focus when a button of the screen went with its press.
  */
-export function KpiCard({
+export function LeadNumber({
   tile,
-  wide,
-  onOpen,
+  title,
+  flag,
+  notStarted,
+  heading,
 }: {
   tile: KpiTile;
-  wide: boolean;
-  onOpen: () => void;
+  title: string;
+  flag: string;
+  notStarted: ReactNode;
+  heading: Ref<HTMLHeadingElement>;
 }) {
+  const look = tile.amount === null ? 'text-fg-3' : tile.negative ? 'text-danger' : 'text-accent';
   return (
-    <section aria-label={tile.label} className={`${TILE} ${wide ? 'col-span-3' : ''}`}>
-      <KpiFigure figure={tile} />
-      <p className={`m-0 ${FOOT}`}>
-        {tile.delta && <span className={TONE[tile.delta.tone]}>{tile.delta.text} </span>}
-        {tile.note}
+    <section aria-label={tile.label} className={`${CARD_SKIN} flex flex-col px-5.5 py-5`}>
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className={`m-0 rounded-control-sm text-sm font-control wrap-anywhere text-fg-2 ${FOCUS}`}
+      >
+        {title} <span className="label-fill rounded-chip px-2 text-xs font-normal">{flag}</span>
+      </h2>
+      <p className={`lead-number m-0 mt-1 tabular-nums ${look}`}>
+        <Count
+          value={tile.amount}
+          step={KPI_STEP[tile.kind]}
+          write={(amount) => {
+            const { value, unit, unitSpaced } = kpiText(tile.kind, amount);
+            return (
+              <>
+                {value}
+                {unit && <small className="text-fg-2">{unitSpaced ? ` ${unit}` : unit}</small>}
+              </>
+            );
+          }}
+        />
       </p>
+      {tile.formula && <p className="m-0 mt-2 text-md text-fg-2 tabular-nums">{tile.formula}</p>}
+      {tile.amount === null ? (
+        notStarted
+      ) : (
+        <Change tile={tile} className="mt-2.5 text-sm text-fg-2 tabular-nums" />
+      )}
+    </section>
+  );
+}
+
+/**
+ * One KPI (mockup tong-quan.html `#tiles`, `#states`): under its number how it is worked out or
+ * what it counts, then its change against the previous window, or why there is none. The number
+ * and how it is worked out are `KpiFigure`, as on the page of an RM; the line of the change under
+ * them changes at once. The whole tile opens Báo cáo at the period and scope viewed (`onOpen`
+ * keeps the period; the scope is shared).
+ */
+export function KpiCard({ tile, onOpen }: { tile: KpiTile; onOpen: () => void }) {
+  return (
+    <section aria-label={tile.label} className={TILE}>
+      <KpiFigure figure={tile} />
+      <Change tile={tile} className={FOOT} />
       <a
         href={REPORTS}
         onClick={(event) => {
           // Only a plain press goes to Báo cáo here: the period must not wait for a later visit.
-          const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-          if (event.button === 0 && plain) onOpen();
+          if (isPlainPress(event)) onOpen();
         }}
         aria-label={t('overview.kpiOpen', { label: tile.label })}
         className={OPEN}

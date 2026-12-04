@@ -1,10 +1,7 @@
 import {
-  compareDates,
   formatDayMonth,
   formatNumber,
   formatPercentage,
-  formatPeriodValue,
-  weekdayOf,
   type CalendarDate,
   type Highlight,
   type Money,
@@ -14,7 +11,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { formatAmountCompact } from '../money-view';
-import { rateText } from './overview-view';
+import { comparedText, dayText, percentText as percent, rateText } from './overview-view';
 
 /** The period on screen, and the teams and people a sentence names. */
 export interface HighlightView {
@@ -32,47 +29,18 @@ export interface HighlightText {
 /** The one line of the card when no rule matches (spec Phase 6 §8, "Luật chung"). */
 export const noHighlightText = (): string => t('highlights.none');
 
-const percent = (value: number) => `${formatPercentage(value)}${t('overview.percentUnit')}`;
-
 /** Đã đạt against the target, as the runway writes it: `1.38 tỷ / 3 tỷ`. */
 const against = (achieved: Money, target: Money) =>
   `${formatAmountCompact(achieved)}${t('sep.slash')}${formatAmountCompact(target)}`;
 
 /** `Thứ Bảy 14/11`. */
-const dayName = (date: CalendarDate) =>
-  `${t(`weekdayLong.${weekdayOf(date)}`)} ${formatDayMonth(date)}`;
+const dayName = (date: CalendarDate) => dayText(date, formatDayMonth(date));
 
 /** `Sao Mai`, `Sao Mai và Hừng Đông`, `Sao Mai, Hừng Đông và Bình Minh`. */
 function listed(names: readonly string[]): string {
   const last = names.at(-1) ?? '';
   const list = names.slice(0, -1).join(t('sep.list'));
   return list ? t('highlights.and', { parts: list, name: last }) : last;
-}
-
-/**
- * The days Tỷ lệ hủy is compared with: the whole period before by its name (`cả Tháng 09/2026`),
- * else the days themselves, their year only when it is not that of the period on screen, as the
- * tiles write "so với …".
- */
-function beforeText(previous: Period, whole: boolean, period: Period): string {
-  if (whole) {
-    const value = formatPeriodValue(previous);
-    const name =
-      previous.kind === 'month'
-        ? t('period.monthLabel', { value })
-        : previous.kind === 'year'
-          ? t('period.yearLabel', { value })
-          : previous.kind === 'week'
-            ? t('highlights.weekName', { value })
-            : value;
-    return t('highlights.cancelRate.whole', { period: name });
-  }
-  const { start, end } = previous;
-  if (start.year !== period.start.year || end.year !== period.start.year) {
-    return formatPeriodValue(previous);
-  }
-  if (compareDates(start, end) === 0) return formatDayMonth(start);
-  return t('sep.range', { from: formatDayMonth(start), to: formatDayMonth(end) });
 }
 
 /**
@@ -99,7 +67,8 @@ export function highlightText({ params }: Highlight, view: HighlightView): Highl
             issued: formatNumber(issued),
           }),
           t('highlights.cancelRate.before', {
-            range: beforeText(params.previous, params.wholePrevious, view.period),
+            // The days as the lead number and the tiles write "so với …".
+            range: comparedText(params.previous, view.period, params.wholePrevious),
             value: rateText(params.previousRate),
           }),
         ]),
@@ -184,17 +153,21 @@ export function highlightText({ params }: Highlight, view: HighlightView): Highl
     }
     case 'teamLead': {
       const { teamIds } = params;
-      const level = teamIds.length > 1;
-      const team = listed(teamIds.map((id) => nameOf(view.teams, id)).filter(Boolean));
-      const named = level ? 'highlights.lead.level' : 'highlights.lead';
+      const names = teamIds.map((id) => nameOf(view.teams, id)).filter(Boolean);
+      // By the names left to say: one of several level reads as one team in front.
+      const key =
+        names.length > 1
+          ? 'highlights.lead.level'
+          : names.length === 1
+            ? 'highlights.lead'
+            : 'highlights.lead.unnamed';
       return {
-        main: t(team ? named : 'highlights.lead.unnamed', {
-          team,
-          amount: formatAmountCompact(params.revenue),
-        }),
+        main: t(key, { team: listed(names), amount: formatAmountCompact(params.revenue) }),
+        // No Tỷ lệ chốt for several level, and no share with no Doanh số of the whole: the line
+        // may be empty, and the card then writes none.
         sub: joinParts([
           share(params.share),
-          !level && t('highlights.closeRate', { value: rateText(params.closeRate) }),
+          teamIds.length === 1 && t('highlights.closeRate', { value: rateText(params.closeRate) }),
         ]),
       };
     }

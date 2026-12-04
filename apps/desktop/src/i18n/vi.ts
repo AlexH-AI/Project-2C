@@ -36,10 +36,8 @@ export const vi = {
   'screen.settings': 'Cài đặt',
   'scope.label': 'Góc nhìn',
   'scope.all': 'Toàn bộ',
-  // The pill of the toolbar and its menu (mockup app-shell.html #toolbar). "Mọi team": the Team
-  // scope of Tổng quan, which adds up every team (spec Phase 4 §4.3).
+  // The pill of the toolbar and its menu (mockup app-shell.html #toolbar).
   'scope.pill': 'Góc nhìn: {name}',
-  'scope.everyTeam': 'Mọi team',
   'scope.teamName': 'Team {name}',
   'scope.rmName': 'RM {name}',
   'scope.rmCount': '{rm} RM',
@@ -888,6 +886,9 @@ export const vi = {
   'appointments.listNoMatchNext': 'Đang lọc Phối hợp: {name}. Bỏ lọc hoặc xem kỳ khác.',
   'appointments.toThisMonth': 'Về tháng này',
   'filter.clear': 'Bỏ lọc',
+  // D8a: the list on one group, as a sentence of Điểm nhấn opens Lịch hẹn (luật 2).
+  'appointments.groupFilter': 'Đang lọc: {group}',
+  'appointments.listNoGroupNext': 'Đang lọc nhóm {name}. Bỏ lọc hoặc xem kỳ khác.',
   'appointments.list': 'Danh sách lịch hẹn',
   'appointments.date': 'Ngày',
   'appointments.time': 'Giờ',
@@ -1145,7 +1146,24 @@ export const vi = {
   'error.INVALID_MONTH': 'Tháng không hợp lệ.',
   // The line under the name of Tổng quan and Báo cáo: the days counted of a month in progress.
   'overview.mtdRange': '{range} (MTD)',
-  'overview.scopeTeams': 'Mọi team ({teams} team)',
+  // D8a: the lead number, Doanh số (mockup tong-quan.html #hero, #states): where the period stands
+  // today, beside its name; a period not started; a team with no RM yet.
+  'overview.flag.mtd': 'MTD',
+  'overview.flag.today': 'hôm nay',
+  'overview.flag.toToday': 'tới hôm nay',
+  'overview.toToday': 'tới hôm nay {date}',
+  'overview.flag.over': 'kỳ đã qua',
+  'overview.flag.notStarted': 'chưa bắt đầu',
+  'overview.lead.notStartedNext':
+    '{period} bắt đầu từ {date}. Doanh số và các chỉ số kết quả chưa có; lịch hẹn đã đặt trong kỳ vẫn đếm ở ô Lịch hẹn.',
+  'overview.lead.toRunning': 'Về kỳ đang chạy',
+  'overview.noRm': '{team} chưa có RM',
+  'overview.noRmNext':
+    'Chỉ số của một team cộng từ các RM của team. Thêm RM vào team ở Team & nhân sự, hoặc chọn góc nhìn khác.',
+  'overview.noRm.all': 'Xem Toàn bộ',
+  // The screen failed to draw (mockup #states, "Lỗi đọc dữ liệu: cả màn"); under it, the sentence
+  // of `forecast.error.help`, the same for both screens.
+  'overview.error.title': 'Không đọc được dữ liệu để tính Tổng quan',
   'overview.appointments.day': 'Lịch hẹn · trong ngày',
   'overview.appointments.week': 'Lịch hẹn · cả tuần',
   'overview.appointments.month': 'Lịch hẹn · cả tháng',
@@ -1190,7 +1208,6 @@ export const vi = {
   'overview.stages.title': 'Khách hàng theo nhóm',
   'overview.stages.taken': 'ảnh chụp cuối ngày {date}',
   'overview.stages.takenToday': 'ảnh chụp cuối ngày {date} (hôm nay)',
-  'overview.stages.teams': 'cộng {teams} team',
   'overview.stages.weekMark': '{weekday} {date}',
   'overview.stages.yearMark': 'T{month}',
   'overview.stages.endOfDay': '{date} · cuối ngày',
@@ -1201,9 +1218,7 @@ export const vi = {
   // What describes a chart (Owner 26/10/2026): its last mark with numbers, then where the table is.
   'overview.stages.chartSummary': '{mark}: {values}. Số liệu từng mốc ở bảng ngay sau.',
   'overview.stages.hidden': 'đang ẩn',
-  'overview.stages.team': 'Team {name}',
   'overview.stages.chart': 'Diễn biến khách hàng theo nhóm',
-  'overview.stages.teamChart': 'Diễn biến khách hàng theo nhóm · Team {name}',
   'overview.stages.notStarted': 'Kỳ chưa bắt đầu',
   'overview.compare.title': 'So sánh team',
   'overview.compare.hint': 'bấm một team để xem RM',
@@ -1217,6 +1232,11 @@ export const vi = {
   // Điểm nhấn (D7): the sentences of the table of rules approved at G2 on 13/11/2026 (spec Phase 6
   // phản hồi §8; mockup tong-quan.html #highlights): a main line, and the parts of the line under it.
   'highlights.none': 'Kỳ này không có điểm nào cần lưu ý',
+  // D8a: the card (mockup #highlights, `hlCard`).
+  'highlights.title': 'Điểm nhấn',
+  'highlights.meta': 'app viết từ số của kỳ, theo luật',
+  'highlights.noneNext': 'Các câu ở đây do app viết từ số của kỳ, theo luật cố định.',
+  'highlights.notStartedNext': 'Điểm nhấn viết từ số đã có của kỳ.',
   'highlights.cancelRate.up': 'Tỷ lệ hủy {value}, tăng {diff} điểm %',
   'highlights.cancelRate.down': 'Tỷ lệ hủy {value}, giảm {diff} điểm %',
   'highlights.cancelRate.before': '{range} là {value}',

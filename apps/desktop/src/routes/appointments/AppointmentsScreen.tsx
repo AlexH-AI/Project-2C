@@ -38,7 +38,7 @@ import { useScopeState } from '../../shell/ScopeContext';
 import { viewingTrail } from '../../shell/screen-bar';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { useToast } from '../../shell/Toasts';
-import { ALERT, CARD, CELL_NAME, FOCUS, HEADING, LINK } from '../classes';
+import { ALERT, BADGE, CARD, CELL_NAME, FOCUS, HEADING, LINK } from '../classes';
 import { PERIOD_LABELS } from '../period-labels';
 import { AppointmentAi } from './AppointmentAi';
 import { AppointmentDialog } from './AppointmentDialog';
@@ -52,11 +52,14 @@ import {
   APPOINTMENT_GROUPS,
   appointmentRows,
   appointmentsByRm,
+  appointmentsOpened,
+  appointmentsOpening,
   dateTone,
   dayBoard,
   dayLabel,
   DATE_TONE_CELL,
   DOT_ORDER,
+  GROUP_LABEL,
   groupTotal,
   monthGrid,
   outcomeText,
@@ -64,6 +67,7 @@ import {
   pickDay,
   rescheduleLinks,
   revealCreated,
+  rowsOfGroup,
   statusLabel,
   summaryText,
   yearGrid,
@@ -90,8 +94,16 @@ export function AppointmentsScreen() {
   const data = useTables();
   const { picked, scope, pickRm } = useScopeState();
   const toast = useToast();
-  const [period, setPeriod] = useState(() => periodOf('month', today));
-  const [day, setDay] = useState(today);
+  // A sentence of Điểm nhấn opens the screen at its period, the list on one group (luật 2), for
+  // the scope of Tổng quan: the whole team, whatever RM was picked within it here before.
+  const [opening] = useState(() => appointmentsOpening(today));
+  const [period, setPeriod] = useState(opening.period);
+  const [day, setDay] = useState(() => dayIn(opening.period, today));
+  const [group, setGroup] = useState(opening.group);
+  useEffect(() => {
+    appointmentsOpened();
+    if (opening.group) pickRm(null);
+  }, [opening, pickRm]);
   const [coordinator, setCoordinator] = useState<CoordinatorFilter>('any');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState<{ from?: AppointmentRow } | null>(null);
@@ -152,6 +164,7 @@ export function AppointmentsScreen() {
     scope !== picked && scope.kind === 'rm'
       ? data.people.find((person) => person.id === scope.rmId)
       : undefined;
+  const listed = useMemo(() => rowsOfGroup(inPeriod, group, today), [inPeriod, group, today]);
   const yearCells = useMemo(
     () => yearGrid(period.start.year, rows, today),
     [period.start.year, rows, today],
@@ -280,21 +293,28 @@ export function AppointmentsScreen() {
   };
   const filtered = coordinator !== 'any';
   const filter = coordinatorOptions.find((option) => option.value === coordinator)?.label ?? '';
+  const groupName = group && t(GROUP_LABEL[group]);
+  const clearFilters = () => {
+    setCoordinator('any');
+    setGroup(null);
+  };
   const where = { period: periodLabel(period, PERIOD_LABELS) };
   const emptyList = (
     <StateNote
       size="table"
-      icon={filtered ? 'search' : 'calendar'}
-      title={t(filtered ? 'appointments.listNoMatch' : 'appointments.listEmpty', where)}
+      icon={filtered || group ? 'search' : 'calendar'}
+      title={t(filtered || group ? 'appointments.listNoMatch' : 'appointments.listEmpty', where)}
       next={
-        filtered
-          ? t('appointments.listNoMatchNext', { name: filter })
-          : t('appointments.listEmptyNext')
+        groupName
+          ? t('appointments.listNoGroupNext', { name: groupName })
+          : filtered
+            ? t('appointments.listNoMatchNext', { name: filter })
+            : t('appointments.listEmptyNext')
       }
       action={
         <>
-          {filtered ? (
-            <Button size="sm" onClick={thenList(() => setCoordinator('any'))}>
+          {filtered || group ? (
+            <Button size="sm" onClick={thenList(clearFilters)}>
               {t('filter.clear')}
             </Button>
           ) : (
@@ -407,20 +427,33 @@ export function AppointmentsScreen() {
         />
       </div>
       <section aria-labelledby="appointments-list" className={CARD}>
-        <h2 id="appointments-list" className={`${HEADING} mb-2`}>
-          {t('appointments.list')}
-        </h2>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 id="appointments-list" className={HEADING}>
+            {t('appointments.list')}
+          </h2>
+          {/* The one group the list keeps, as a sentence of Điểm nhấn opened it, and its way out. */}
+          {groupName && (
+            <>
+              <span className={`${BADGE} text-fg-2`}>
+                {t('appointments.groupFilter', { group: groupName })}
+              </span>
+              <Button size="sm" variant="quiet" onClick={thenList(() => setGroup(null))}>
+                {t('filter.clear')}
+              </Button>
+            </>
+          )}
+        </div>
         <DataTable
           ref={list}
           label={t('appointments.list')}
           columns={columns}
-          rows={inPeriod}
+          rows={listed}
           empty={emptyList}
           getRowId={(r) => r.appointment.id}
           selectedId={selected?.appointment.id}
           initialSort={{ id: 'date', desc: true }}
           moreLabels={tableMore('appointments')}
-          resetKey={JSON.stringify([period, scope, coordinator])}
+          resetKey={JSON.stringify([period, scope, coordinator, group])}
         />
       </section>
       <DialogFocusFallback value={toDetail}>

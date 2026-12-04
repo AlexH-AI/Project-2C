@@ -94,10 +94,8 @@ async function addPolicy(page: Page, day: string, fyp: string, issued?: [string,
 async function figures(page: Page) {
   await gotoScreen(page, '/#/overview');
   // No "Lọc" anywhere: a scope picked is the one the numbers are for.
-  await pickScope(page, 'teams');
-  await expect(screenSub(page)).toContainText(
-    'Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Mọi team',
-  );
+  await pickScope(page, 'all');
+  await expect(screenSub(page)).toContainText('Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Toàn bộ');
   const compared = page
     .getByRole('table', { name: 'So sánh team' })
     .getByRole('row')

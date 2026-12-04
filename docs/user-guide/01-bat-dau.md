@@ -187,11 +187,10 @@ Trên thanh công cụ của các màn Tổng quan, Lịch hẹn, Khách hàng v
 | **Toàn bộ** | Mọi team, mọi RM |
 | Một team, rồi **Cả team** | Team đó. Bấm tên team (kèm số RM) để mở các dòng của team; bấm lại để thu. Mỗi lúc chỉ một team mở |
 | Một team, rồi tên một RM | RM đó |
-| **Mọi team** (chỉ ở Tổng quan) | Mọi team cạnh nhau. Tổng quan không xem riêng một team: ở đó team chỉ mở ra các RM |
 
 Chọn xong là màn đổi ngay, không có nút nào phải bấm thêm. Đóng menu mà không chọn: bấm ra ngoài hoặc nhấn Esc. Bằng bàn phím: ↑ ↓ (Home / End về đầu / cuối) để di chuyển, Enter để chọn hoặc mở một team.
 
-Góc nhìn là cách xem dữ liệu, không phải tài khoản đăng nhập: ai dùng app cũng xem và sửa được mọi dữ liệu. Góc nhìn chọn ở một màn giữ nguyên khi chuyển sang màn khác; đang chọn một team mà sang Tổng quan thì viên ghi **Mọi team**, quay lại màn khác vẫn là team đó.
+Góc nhìn là cách xem dữ liệu, không phải tài khoản đăng nhập: ai dùng app cũng xem và sửa được mọi dữ liệu. Góc nhìn chọn ở một màn giữ nguyên khi chuyển sang màn khác, cả Tổng quan.
 
 Ở Lịch hẹn và Khách hàng, khi góc nhìn là Team, phía trên có hàng RM của team (kèm số đếm). Bấm một RM để chỉ xem RM đó, bấm lại để bỏ; **Cả team** xem cả team.
 

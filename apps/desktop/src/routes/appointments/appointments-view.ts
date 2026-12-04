@@ -302,6 +302,45 @@ export function rescheduleLinks(
   };
 }
 
+/** What Lịch hẹn opens on: its period, and the one group its list keeps (null: every group). */
+export interface AppointmentsOpening {
+  readonly period: Period;
+  readonly group: AppointmentGroup | null;
+}
+
+/** What another screen asked Lịch hẹn to open on, until Lịch hẹn has opened on it. */
+let asked: AppointmentsOpening | null = null;
+
+/**
+ * Lịch hẹn opens at `period`, its list on the appointments of `group`: what a sentence of Điểm
+ * nhấn asks for before going there (luật 2: "Chưa ghi kết quả" of the period viewed), as
+ * `openReportAt` of Báo cáo. The scope is the one picked, shared by every screen.
+ */
+export function openAppointmentsAt(period: Period, group: AppointmentGroup): void {
+  asked = { period, group };
+}
+
+/**
+ * What Lịch hẹn opens on: what was asked for, else the month of today and every group. Read as
+ * the screen is first drawn; `appointmentsOpened` then forgets it, so the sidebar opens the screen
+ * as before.
+ */
+export const appointmentsOpening = (today: CalendarDate): AppointmentsOpening =>
+  asked ?? { period: periodOf('month', today), group: null };
+
+/** Lịch hẹn is open: a later visit opens on the month of today again, every group listed. */
+export function appointmentsOpened(): void {
+  asked = null;
+}
+
+/** The rows of `group` as counted on `today`, for the list under that filter; all of them with none. */
+export const rowsOfGroup = (
+  rows: readonly AppointmentRow[],
+  group: AppointmentGroup | null,
+  today: CalendarDate,
+): readonly AppointmentRow[] =>
+  group === null ? rows : rows.filter((row) => appointmentGroup(row.appointment, today) === group);
+
 /**
  * The four groups in the order of spec Phase 4 §4.5 (Đã gặp · Dời – hủy – không đến · Chưa ghi kết
  * quả · Dự kiến): the legend label, the fill of a bar or a legend dot, the dot of a calendar day
@@ -349,7 +388,7 @@ export const DOT_ORDER = [
   'planned',
 ] as const satisfies readonly AppointmentGroup[];
 
-const GROUP_LABEL = Object.fromEntries(
+export const GROUP_LABEL = Object.fromEntries(
   APPOINTMENT_GROUPS.map((group) => [group.key, group.label]),
 ) as Record<AppointmentGroup, MessageKey>;
 

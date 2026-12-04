@@ -1,5 +1,6 @@
 import {
   CURRENCIES,
+  compactMoneyParts,
   formatMoney,
   formatMoneyCompact,
   formatMoneyDelta,
@@ -29,6 +30,10 @@ export const formatAmount = (amount: Money) => formatMoney(amount, dataCurrency(
 /** Compact form for KPIs, charts and narrow columns: `1.9 tỷ`, `500K`, under 1,000 in full. */
 export const formatAmountCompact = (amount: Money) =>
   formatMoneyCompact(amount, dataCurrency(), appLanguage());
+
+/** The compact form in its parts: a KPI sets the unit smaller beside the number. */
+export const amountCompactParts = (amount: Money) =>
+  compactMoneyParts(amount, dataCurrency(), appLanguage());
 
 /** A difference in the compact form, signed with `−` or `+`: `−14.5 tr`. */
 export const formatAmountDelta = (amount: Money) =>

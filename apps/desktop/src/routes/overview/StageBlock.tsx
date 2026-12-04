@@ -5,7 +5,6 @@ import { t } from '../../i18n';
 import { HEADING, PANEL } from '../classes';
 import { stageBadge } from '../stage-badge';
 import {
-  stageChartLastText,
   stageChartOption,
   stageChartSummary,
   stageChartTable,
@@ -22,8 +21,8 @@ const TOP = {
 } as const satisfies Record<ChartStage, string>;
 
 /**
- * "Khách hàng theo nhóm" (mockup overview.html 1a–1c, 1e): the four tiles are the chart legend, a
- * click hides or shows that stage on every chart.
+ * "Khách hàng theo nhóm" (mockup tong-quan.html `#blocks`): the four tiles are the chart legend, a
+ * click hides or shows that stage on the chart, of everyone, the team or the RM picked.
  */
 export function StageBlock({ block }: { block: StageBlockView }) {
   const [hidden, setHidden] = useState<ReadonlySet<ChartStage>>(new Set());
@@ -35,7 +34,6 @@ export function StageBlock({ block }: { block: StageBlockView }) {
       if (!after.delete(stage)) after.add(stage);
       return after;
     });
-  const teams = block.charts.some((chart) => chart.team !== null);
   const title = t('overview.stages.title');
 
   return (
@@ -44,7 +42,9 @@ export function StageBlock({ block }: { block: StageBlockView }) {
         <h2 className={HEADING}>{title}</h2>
         {block.note && <span className="text-xs text-fg-3 tabular-nums">{block.note}</span>}
       </div>
-      <div className="grid grid-cols-4 gap-2.5">
+      {/* Two in a row under 1 280 px, where the block has 7 of the 12 columns: a tile then holds
+          its number beside "đang ẩn". */}
+      <div className="grid grid-cols-4 gap-2.5 max-xl:grid-cols-2">
         {CHART_STAGES.map((stage) => {
           const off = hidden.has(stage);
           return (
@@ -58,7 +58,7 @@ export function StageBlock({ block }: { block: StageBlockView }) {
               {stageBadge(stage)}
               {off && <span className="text-xs text-fg-3">{t('overview.stages.hidden')}</span>}
               <b
-                className={`ml-auto text-2xl tabular-nums ${off || !block.tiles ? 'font-medium text-fg-3' : 'font-semibold'}`}
+                className={`ml-auto text-xl tabular-nums ${off || !block.tiles ? 'font-medium text-fg-3' : 'font-semibold'}`}
               >
                 {block.tiles ? formatNumber(block.tiles[stage]) : t('overview.none')}
               </b>
@@ -66,28 +66,7 @@ export function StageBlock({ block }: { block: StageBlockView }) {
           );
         })}
       </div>
-      {teams ? (
-        <div className="grid grid-cols-3 gap-3.5">
-          {block.charts.map((chart) => (
-            <div key={chart.key} className="min-w-0">
-              <h3 className="m-0 mb-1.5 flex items-baseline gap-2 text-sm font-semibold">
-                {/* A long team name breaks in its column, not over the next chart (DR6-170). */}
-                <span className="min-w-0 wrap-anywhere">
-                  {t('overview.stages.team', { name: chart.team ?? '' })}
-                </span>
-                <span className="text-xs font-normal text-fg-3 tabular-nums">
-                  {stageChartLastText(chart, shown)}
-                </span>
-              </h3>
-              <StageChartBox chart={chart} shown={shown} palette={palette} short />
-            </div>
-          ))}
-        </div>
-      ) : (
-        block.charts.map((chart) => (
-          <StageChartBox key={chart.key} chart={chart} shown={shown} palette={palette} />
-        ))
-      )}
+      <StageChartBox chart={block.chart} shown={shown} palette={palette} />
     </section>
   );
 }
@@ -96,20 +75,15 @@ function StageChartBox({
   chart,
   shown,
   palette,
-  short = false,
 }: {
   chart: StageChart;
   shown: readonly ChartStage[];
   palette: readonly string[];
-  short?: boolean;
 }) {
   const option = useMemo(() => stageChartOption(chart, shown), [chart, shown]);
   const summaryId = useId();
   const summary = stageChartSummary(chart, shown);
-  const label =
-    chart.team === null
-      ? t('overview.stages.chart')
-      : t('overview.stages.teamChart', { name: chart.team });
+  const label = t('overview.stages.chart');
   return (
     <div className="relative">
       <Chart
@@ -117,7 +91,7 @@ function StageChartBox({
         describedBy={summary === null ? undefined : summaryId}
         option={option}
         palette={palette}
-        className={short ? 'h-44 w-full' : 'h-56 w-full'}
+        className="h-56 w-full"
       />
       {/* Hidden, yet read as the description: said once, with the image, never again as text. */}
       {summary !== null && (

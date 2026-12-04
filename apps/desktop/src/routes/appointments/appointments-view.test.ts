@@ -13,18 +13,22 @@ import {
   APPOINTMENT_GROUPS,
   appointmentRows,
   appointmentsByRm,
+  appointmentsOpened,
+  appointmentsOpening,
   dateTone,
   dayBoard,
   dayLabel,
   groupTotal,
   monthGrid,
   monthLabel,
+  openAppointmentsAt,
   outcomeText,
   personLabel,
   reviewerChoices,
   pickDay,
   rescheduleLinks,
   revealCreated,
+  rowsOfGroup,
   statusLabel,
   STATUS_TONE,
   summaryText,
@@ -695,6 +699,40 @@ describe('dayLabel / monthLabel', () => {
     expect(monthLabel({ month: 12, met: 0, missed: 0, unrecorded: 0, planned: 0 }, 2026)).toBe(
       'Tháng 12/2026: 0 lịch',
     );
+  });
+});
+
+describe('openAppointmentsAt (Điểm nhấn, luật 2)', () => {
+  it('Lịch hẹn opens on the period and group asked for; a later visit on the month, every group', () => {
+    const august = periodOf('month', day(8, 1));
+    const usual = { period: periodOf('month', TODAY), group: null };
+    expect(appointmentsOpening(TODAY)).toEqual(usual);
+
+    openAppointmentsAt(august, 'unrecorded');
+    // Read as the screen is drawn, as often as it is drawn, until it says it has opened.
+    expect(appointmentsOpening(TODAY)).toEqual({ period: august, group: 'unrecorded' });
+    expect(appointmentsOpening(TODAY).period).toBe(august);
+    appointmentsOpened();
+    expect(appointmentsOpening(TODAY)).toEqual(usual);
+  });
+
+  it('the list keeps the appointments of the group: past and still Đã lên lịch, not those of today', () => {
+    const rows = appointmentRows(
+      data([
+        appointment('past', 're1', day(9, 14)),
+        appointment('today', 're1', TODAY),
+        appointment('met', 're1', day(9, 10), { status: 'MET' }),
+        appointment('missed', 're1', day(9, 11), { status: 'NO_SHOW' }),
+      ]),
+      { kind: 'all' },
+      'any',
+    );
+    const ids = (group: Parameters<typeof rowsOfGroup>[1]) =>
+      rowsOfGroup(rows, group, TODAY).map((row) => row.appointment.id);
+
+    expect(ids('unrecorded')).toEqual(['past']);
+    expect(ids('planned')).toEqual(['today']);
+    expect(ids(null)).toEqual(['past', 'today', 'met', 'missed']);
   });
 });
 

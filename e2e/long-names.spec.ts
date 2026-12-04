@@ -617,21 +617,6 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
 });
 
 /**
- * How many pixels of the bottom of `box` do not show: a box around it that does not let what it
- * holds show past its bottom edge cuts it there.
- */
-const cutBelow = (box: Locator) =>
-  box.evaluate((node) => {
-    const { bottom } = node.getBoundingClientRect();
-    let shown = bottom;
-    for (let around = node.parentElement; around; around = around.parentElement) {
-      if (getComputedStyle(around).overflowY === 'visible') continue;
-      shown = Math.min(shown, around.getBoundingClientRect().bottom);
-    }
-    return Math.round(bottom - shown);
-  });
-
-/**
  * `box`, a dialog or a line said after an action, holds all it says at each width of the exe:
  * nothing of it ends past its edge or scrolls it sideways, and the page stays in the window.
  */
@@ -713,29 +698,20 @@ test('names of 160 letters, an error of 200, break in the body of a dialog, a li
   await expect(outside).toContainText(`Đã tạo lịch hẹn 16/09/2026 cho ${rm}.`);
   await expectHolds(page, outside, 'the line of an appointment made out of the scope');
 
-  // Tổng quan, the scope Team: the tooltip of the chart of the team names it, inside the chart.
+  // Tổng quan, the scope of the team: the lead number names it in its heading, Điểm nhấn in the
+  // sentence of its rank; the chart, of the scope picked, no longer does.
   await open(page, 'Tổng quan');
-  const chart = page.getByRole('img', {
-    name: `Diễn biến khách hàng theo nhóm · Team ${team}`,
-    exact: true,
-  });
-  await chart.scrollIntoViewIfNeeded();
-  await chart.hover();
-  const tooltip = chart.locator('div').filter({ hasText: team }).first();
-  await expect(tooltip).toBeVisible();
-  const [tip, box] = [(await tooltip.boundingBox())!, (await chart.boundingBox())!];
-  expect(tip.x, 'the tooltip, left').toBeGreaterThanOrEqual(Math.floor(box.x));
-  expect(tip.x + tip.width, 'the tooltip, right').toBeLessThanOrEqual(Math.ceil(box.x + box.width));
-  expect(await sticksOut(tooltip), 'what the tooltip holds').toEqual([]);
-  // The name takes lines of the width of the chart, so the tooltip is taller than the chart: it
-  // shows past the bottom of it, down to its last line (review of PR 1402).
-  expect(tip.height, 'a tooltip taller than its chart').toBeGreaterThan(box.height);
-  expect(await cutBelow(tooltip), 'the tooltip, cut at the bottom').toBe(0);
-  // On WebKit the box of the chart counted a width past the window while the tooltip, and all
-  // else in it, sat inside (CI run 44214901028): the chart clips at its sides, so it pushes nothing.
-  await expect(chart).toHaveCSS('overflow-x', 'clip');
-  await expectNoSideways(page, 'under a tooltip');
-  await page.mouse.move(0, 0);
+  await pickScope(page, { team });
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+  await expect(lead.getByRole('heading')).toContainText(`Team ${team}`);
+  await expectHolds(page, lead, 'the lead number of a team');
+  await expectHolds(page, page.getByRole('region', { name: 'Điểm nhấn' }), 'Điểm nhấn of a team');
+  // The chart clips at its sides, so it pushes nothing (WebKit, CI run 44214901028).
+  await expect(page.getByRole('img', { name: 'Diễn biến khách hàng theo nhóm' })).toHaveCSS(
+    'overflow-x',
+    'clip',
+  );
+  await pickScope(page, { team: 'Sao Mai' });
 
   // The customer deleted, then restored: the dialog that asks (11b) and the line said after (11e).
   await open(page, 'Khách hàng');

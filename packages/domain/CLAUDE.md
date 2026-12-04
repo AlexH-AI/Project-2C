@@ -50,9 +50,9 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/kyc.ts` — type KycNote, type KycProfile, type KycFactInput, type KycVersion, addNote, currentFacts, confirmFact, markConflict, resolveConflict, kycHash, isMaterialChange, nextKycVersion
 - `src/language.ts` — LANGUAGES, type Language
 - `src/model.ts` — TEAM_COLORS, type TeamColor, TEAM_ICONS, type TeamIcon, type Team, PERSON_ROLES, type PersonRole, REVIEWER_ROLES, ROLES_WITH_TEAM, type Person, RM_ROLE, isRm, CLOSED_STAGES, type ClosedStage, type CustomerStage, type Customer, type StageTransition, APPOINTMENT_STATUSES, type AppointmentStatus, type Appointment, type TeamTarget, type Policy, type Scope
-- `src/money.ts` — CURRENCY_CODES, type CurrencyCode, type Money, type Currency, CURRENCIES, maxFee, languageFor, addMoney, formatMoney, formatMoneyCompact, formatMoneyDelta, type MoneyParseError, type MoneyParseResult, parseMoney
+- `src/money.ts` — CURRENCY_CODES, type CurrencyCode, type Money, type Currency, CURRENCIES, maxFee, languageFor, addMoney, formatMoney, formatMoneyCompact, type CompactMoneyParts, compactMoneyParts, formatMoneyDelta, type MoneyParseError, type MoneyParseResult, parseMoney
 - `src/name-order.ts` — LATIN, asciiDigits, byName
-- `src/number.ts` — groupDigits, formatNumber, formatPercentage, type CountStep, countFrame, formatBytes
+- `src/number.ts` — groupDigits, formatNumber, formatSignedNumber, formatPercentage, type CountStep, countFrame, formatBytes
 - `src/period.ts` — type CalendarDate, PERIOD_KINDS, type PeriodKind, type Period, MIN_YEAR, MAX_YEAR, calendarDate, addDays, fromLocalDate, formatDate, formatLocalDateTime, formatLocalDayMonthTime, formatLocalTime, isTime, minuteOfDay, formatIsoDate, fromIsoDate, isIsoDate, formatIsoMonth, fromIsoMonth, isIsoMonth, localFileStamp, formatDayMonth, formatDayOfMonth, type Weekday, weekdayOf, daysBetween, sameDayYearBefore, compareDates, isInPeriod, parseDate, type QuickDateError, type QuickDateResult, parseQuickDate, periodOf, customPeriod, customRangeMaxEnd, customRangeAllowed, shift, canShift, switchKind, todayPeriod, formatPeriodValue, chartMarks, reportMarks
 - `src/pipeline-stage.ts` — PIPELINE_STAGES, type PipelineStage, isPipelineStage
 - `src/stage-snapshot.ts` — snapshotDate, type StageCounts, stageSnapshot, stageSnapshotByScope, stageSnapshotSeries

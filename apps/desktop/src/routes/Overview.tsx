@@ -1,34 +1,78 @@
-import { useMemo, useState } from 'react';
-import { appointmentCounts, periodOf } from '@p2c/domain';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { appointmentCounts, formatDate, highlights, periodOf, todayPeriod } from '@p2c/domain';
+import { Button, StateNote } from '@p2c/ui';
 import { useTables, useToday } from '../data/AppDataContext';
-import { t } from '../i18n';
+import { joinParts, t } from '../i18n';
+import { askCommand } from '../shell/palette-commands';
+import { routeToHash } from '../shell/routes';
+import { teamRms } from '../shell/scope';
 import { useScopeState } from '../shell/ScopeContext';
+import { navigate } from '../shell/useRoute';
+import { CARD_SKIN } from './classes';
 import { FilterBar } from './FilterBar';
-import { AppointmentsTile, KpiCard } from './overview/OverviewTiles';
+import { Highlights } from './overview/Highlights';
+import { AppointmentsTile, KpiCard, LeadNumber } from './overview/OverviewTiles';
 import { StageBlock } from './overview/StageBlock';
 import { TeamCompare } from './overview/TeamCompare';
-import { kpiTiles, metricsScope, viewingText } from './overview/overview-view';
+import { Boundary } from './team/Boundary';
+import { kpiTiles, overviewViewing, periodFlag, periodLongName } from './overview/overview-view';
 import { stageBlock } from './overview/stage-view';
 import { teamCompare } from './overview/team-compare-view';
 import { openReportAt } from './reports/reports-view';
 
+const TEAM = routeToHash({ screen: 'team' });
+
 /**
- * Tổng quan (spec Phase 4 §4.3, mockup overview.html 1a–1e): appointments, KPI, customers by stage
- * and So sánh team, for the period of its pill and the scope picked; it opens on the current month.
- * The KPI are Doanh số, then the six tiles of tong-quan.html `#tiles` (spec Phase 6 §4.4); a tile
- * opens Báo cáo at the period viewed, the scope picked being shared.
+ * Tổng quan (mockup tong-quan.html, G3 đợt c): the lead number, Doanh số, beside Điểm nhấn; the
+ * six tiles of `#tiles`; appointments beside customers by stage; So sánh team last. All for the
+ * period of its pill and the scope picked, everyone, a team or an RM; it opens on the current
+ * month. A tile opens Báo cáo at the period viewed, a sentence of Điểm nhấn the screen it points
+ * to; the scope picked is shared. "+ Lịch hẹn" books on Lịch hẹn, as the command bar does. A
+ * screen that fails to draw says so in its own words (mockup `#states`, "Lỗi đọc dữ liệu: cả
+ * màn"), in place of the note of the shell; **Thử lại** draws it again.
  */
 export function Overview() {
+  return (
+    <Boundary
+      fallback={(error, retry) => (
+        <StateNote
+          size="screen"
+          tone="error"
+          icon="alert"
+          heading={2}
+          title={t('overview.error.title')}
+          next={t('forecast.error.help')}
+          action={<Button onClick={retry}>{t('jobs.retry')}</Button>}
+          detail={{ label: t('storage.technicalDetail'), text: String(error) }}
+        />
+      )}
+    >
+      <OverviewBody />
+    </Boundary>
+  );
+}
+
+function OverviewBody() {
   const today = useToday();
-  const { picked } = useScopeState();
+  const { picked, showAll } = useScopeState();
   const data = useTables();
   const [period, setPeriod] = useState(() => periodOf('month', today));
+  // "Về kỳ đang chạy" and "Xem Toàn bộ" go with their press: the focus, left on nothing, is
+  // handed to the heading of the lead number, which says the period and scope now shown.
+  const leadHeading = useRef<HTMLHeadingElement>(null);
+  const [handed, setHanded] = useState(0);
+  useEffect(() => {
+    if (handed > 0) leadHeading.current?.focus();
+  }, [handed]);
+  const thenLead = (act: () => void) => () => {
+    act();
+    setHanded((count) => count + 1);
+  };
 
-  const viewing = viewingText({ period, scope: picked }, today, data.people, data.teams);
-  const scope = useMemo(() => metricsScope(picked), [picked]);
+  const viewing = overviewViewing({ period, scope: picked }, today, data.people, data.teams);
   const counts = useMemo(
-    () => appointmentCounts(data.appointments, period, scope, data.people, today),
-    [data, period, scope, today],
+    () => appointmentCounts(data.appointments, period, picked, data.people, today),
+    [data, period, picked, today],
   );
   const stages = useMemo(
     () => stageBlock(data, period, picked, today),
@@ -38,30 +82,104 @@ export function Overview() {
     () => (picked.kind === 'rm' ? null : teamCompare(data, period, today)),
     [data, period, picked.kind, today],
   );
-  const tiles = useMemo(() => kpiTiles(data, period, scope, today), [data, period, scope, today]);
+  const [lead, ...tiles] = useMemo(
+    () => kpiTiles(data, period, picked, today),
+    [data, period, picked, today],
+  );
+  const notes = useMemo(
+    () => highlights({ ...data, targets: data.teamTargets }, period, picked, today),
+    [data, period, picked, today],
+  );
+  const bar = (
+    <FilterBar
+      period={period}
+      onPeriod={setPeriod}
+      today={today}
+      viewing={viewing}
+      actions={
+        <Button
+          variant="primary"
+          onClick={() => {
+            navigate(routeToHash({ screen: 'appointments' }));
+            askCommand('appointment');
+          }}
+        >
+          {t('appointments.new')}
+        </Button>
+      }
+    />
+  );
+
+  // A team with no RM has nothing to count: the screen gives way to saying so (mockup `#states`).
+  if (picked.kind === 'team' && teamRms(data.people, picked.teamId).length === 0) {
+    return (
+      <>
+        {bar}
+        <section className={CARD_SKIN}>
+          <StateNote
+            size="screen"
+            icon="people"
+            heading={2}
+            title={t('overview.noRm', { team: viewing.scope })}
+            next={t('overview.noRmNext')}
+            action={
+              <>
+                <Button onClick={() => navigate(TEAM)}>{t('screen.team')}</Button>
+                <Button variant="quiet" onClick={thenLead(showAll)}>
+                  {t('overview.noRm.all')}
+                </Button>
+              </>
+            }
+          />
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
-      <FilterBar period={period} onPeriod={setPeriod} today={today} viewing={viewing} />
-      <div className="flex gap-3">
-        <div className="grid w-82.5 shrink-0">
-          <AppointmentsTile counts={counts} kind={period.kind} />
-        </div>
-        <section aria-label={t('overview.kpis')} className="grid min-w-0 flex-1 grid-cols-3 gap-3">
-          {/* A heading of their own, read only: in the list of headings the six KPI are beside
-              the tile "Lịch hẹn", as on the screen, not under it (DR6-187). */}
-          <h2 className="sr-only">{t('overview.kpis')}</h2>
-          {tiles.map((tile) => (
-            <KpiCard
-              key={tile.key}
-              tile={tile}
-              wide={tile.key === 'revenue'}
-              onOpen={() => openReportAt(period)}
+      {bar}
+      {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
+      <div className="grid grid-cols-12 gap-4 *:col-span-12 xl:*:first:col-span-8 xl:*:last:col-span-4">
+        <LeadNumber
+          heading={leadHeading}
+          tile={lead}
+          title={joinParts([lead.label, viewing.scope, periodLongName(period)])}
+          flag={periodFlag(period, today)}
+          notStarted={
+            <StateNote
+              size="card"
+              icon="calendar"
+              title={t('overview.stages.notStarted')}
+              next={t('overview.lead.notStartedNext', {
+                period: periodLongName(period),
+                date: formatDate(period.start),
+              })}
+              action={
+                <Button size="sm" onClick={thenLead(() => setPeriod(todayPeriod(period, today)))}>
+                  {t('overview.lead.toRunning')}
+                </Button>
+              }
             />
-          ))}
-        </section>
+          }
+        />
+        <Highlights list={notes} view={{ period, teams: data.teams, people: data.people }} />
       </div>
-      <StageBlock block={stages} />
+      <section
+        aria-label={t('overview.kpis')}
+        className="grid grid-cols-6 gap-4 max-xl:grid-cols-3 max-xl:gap-3"
+      >
+        {/* A heading of their own, read only: in the list of headings the six KPI stand under it,
+            not under the block before them (DR6-187). */}
+        <h2 className="sr-only">{t('overview.kpis')}</h2>
+        {tiles.map((tile) => (
+          <KpiCard key={tile.key} tile={tile} onOpen={() => openReportAt(period)} />
+        ))}
+      </section>
+      <div className="grid grid-cols-12 gap-4 *:first:col-span-4 *:last:col-span-8 max-xl:*:first:col-span-5 max-xl:*:last:col-span-7">
+        <AppointmentsTile counts={counts} kind={period.kind} />
+        <StageBlock block={stages} />
+      </div>
       {compare && <TeamCompare view={compare} mtd={viewing.mtd} />}
     </>
   );

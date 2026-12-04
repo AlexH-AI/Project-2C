@@ -1,10 +1,12 @@
 import {
+  appointmentCounts,
   calendarDate,
   customPeriod,
   periodOf,
   type Appointment,
   type CalendarDate,
   type MetricsData,
+  type Period,
   type Scope,
 } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
@@ -20,11 +22,15 @@ import {
   STAGE_TRANSITIONS_B,
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { openReportAt, reportOpened, reportPeriod, reportRows } from '../reports/reports-view';
 import {
   KPI_STEP,
+  comparedText,
   kpiText,
   kpiTiles,
-  metricsScope,
+  overviewViewing,
+  periodFlag,
+  periodLongName,
   viewingLine,
   viewingText,
   type KpiTile,
@@ -55,8 +61,11 @@ function tilesOfB(id: string) {
   return byKey(kpiTiles(GOLDEN_B, golden.period, golden.scope, AFTER_B));
 }
 
+/** A tile with its number as the card writes it: `kpiText` of its kind and amount. */
+const written = (tile: KpiTile) => ({ ...tile, ...kpiText(tile.kind, tile.amount) });
+
 const byKey = (tiles: readonly KpiTile[]) =>
-  Object.fromEntries(tiles.map((tile) => [tile.key, tile]));
+  Object.fromEntries(tiles.map((tile) => [tile.key, written(tile)]));
 
 let made = 0;
 /** `rf` cuộc gặp chuyển RF and `issued` issued policies of one RM, all on `day`. */
@@ -146,7 +155,7 @@ describe('kpiTiles', () => {
     expect(tiles.rf).toMatchObject({
       value: '0',
       delta: { tone: 'bad', text: '▼ 5' },
-      note: 'so với 01/01 – 31/01',
+      note: 'so với cả Tháng 01/2027',
     });
     expect(tiles.caseSize).toMatchObject({ value: '0', unit: 'VNĐ', delta: { text: '▼ 1.9 tỷ' } });
     expect(tiles.net).toMatchObject({ value: '1', delta: { text: '▼ 4' } });
@@ -164,7 +173,7 @@ describe('kpiTiles', () => {
 
   it('G27: Tổng số HĐ, Tỷ lệ hủy, Doanh số with their formulas; a tile for what each counts', () => {
     const tiles = tilesOfB('G27');
-    const compared = 'so với 03/01 – 09/01';
+    const compared = 'so với cả Tuần 03/01 – 09/01/2028';
 
     expect(tiles.revenue).toMatchObject({
       value: '1',
@@ -262,7 +271,7 @@ describe('kpiTiles', () => {
     expect(tilesOfB('G37').cancelRate).toMatchObject({
       value: '0',
       delta: { tone: 'good', text: '▼ 50 điểm %' },
-      note: 'so với 01/01 – 31/01',
+      note: 'so với cả Tháng 01/2028',
     });
   });
 
@@ -328,7 +337,7 @@ describe('kpiTiles', () => {
     expect(tiles.closeRate).toMatchObject({
       value: '120',
       delta: { tone: 'good', text: '▲ 120 điểm %' },
-      note: 'so với 01/01 – 31/12/2026',
+      note: 'so với cả Năm 2026',
       formula: '6 HĐ phát hành ÷ 5 RF',
     });
   });
@@ -428,7 +437,7 @@ describe('kpiTiles', () => {
     );
 
     for (const tile of tiles) {
-      expect(tile).toMatchObject({ value: '—', delta: null, note: 'kỳ chưa bắt đầu' });
+      expect(written(tile)).toMatchObject({ value: '—', delta: null, note: 'kỳ chưa bắt đầu' });
     }
   });
 });
@@ -474,7 +483,7 @@ describe('viewingText ("Đang xem")', () => {
     expect(viewing).toMatchObject({ period: 'Tháng 04/2027', mtd: true, range: '01/04/2027' });
   });
 
-  it('names the RM, or counts the teams of the Team scope; an ended year has no range', () => {
+  it('names the RM or the team picked, as every screen does; an ended year has no range', () => {
     const year = periodOf('year', d(2026, 1, 1));
     const rm = viewingText(
       { period: year, scope: { kind: 'rm', rmId: 're-an' } },
@@ -490,7 +499,37 @@ describe('viewingText ("Đang xem")', () => {
     );
 
     expect(rm).toEqual({ period: 'Năm 2026', mtd: false, range: null, scope: 'RM An' });
-    expect(team.scope).toBe('Mọi team (2 team)');
+    expect(team.scope).toBe(`Team ${TEAMS[0]!.name}`);
+  });
+});
+
+describe('overviewViewing (the line under the name of Tổng quan, mockup tong-quan.html)', () => {
+  const today = d(2026, 11, 10);
+  const line = (period: Period, scope: Scope = ALL) =>
+    viewingLine(overviewViewing({ period, scope }, today, PEOPLE, TEAMS));
+
+  it('a month in progress keeps its days counted, MTD', () => {
+    expect(line(periodOf('month', today))).toBe(
+      'Tháng 11/2026 · 01/11 – 10/11/2026 (MTD) · Toàn bộ',
+    );
+  });
+
+  it('another period in progress is named by what it is, counted to today', () => {
+    expect(line(periodOf('week', today))).toBe(
+      'Tuần 09/11 – 15/11/2026 · tới hôm nay 10/11 · Toàn bộ',
+    );
+    expect(line(periodOf('year', today))).toBe('Năm 2026 · tới hôm nay 10/11 · Toàn bộ');
+    expect(line(periodOf('day', today), { kind: 'rm', rmId: 're-an' })).toBe(
+      'Thứ Ba 10/11/2026 · hôm nay · RM An',
+    );
+  });
+
+  it('one over, or not started, says so', () => {
+    expect(line(periodOf('month', d(2026, 10, 1)))).toBe('Tháng 10/2026 · kỳ đã qua · Toàn bộ');
+    expect(line(periodOf('week', d(2026, 11, 2)))).toBe(
+      'Tuần 02/11 – 08/11/2026 · kỳ đã qua · Toàn bộ',
+    );
+    expect(line(periodOf('month', d(2026, 12, 1)))).toBe('Tháng 12/2026 · chưa bắt đầu · Toàn bộ');
   });
 });
 
@@ -511,10 +550,101 @@ describe('viewingLine (the line under the name of the screen)', () => {
   });
 });
 
-describe('metricsScope', () => {
-  it('the Team scope of Tổng quan counts every team together', () => {
-    expect(metricsScope({ kind: 'team', teamId: 'team-a' })).toEqual(ALL);
-    expect(metricsScope({ kind: 'rm', rmId: 're-an' })).toEqual({ kind: 'rm', rmId: 're-an' });
-    expect(metricsScope(ALL)).toEqual(ALL);
+describe('the lead number, Doanh số (mockup tong-quan.html #hero)', () => {
+  const lead = (period: Period, today: CalendarDate) =>
+    written(kpiTiles(GOLDEN, period, ALL, today)[0]!);
+
+  it('a period that is over is compared with the whole period before, by its name (C03)', () => {
+    const today = d(2027, 3, 15);
+    expect(lead(periodOf('month', d(2027, 2, 1)), today).note).toBe('so với cả Tháng 01/2027');
+    expect(lead(periodOf('week', d(2027, 3, 1)), today).note).toBe(
+      'so với cả Tuần 22/02 – 28/02/2027',
+    );
+    expect(lead(periodOf('day', d(2027, 3, 9)), today).note).toBe('so với cả Thứ Hai 08/03/2027');
+    // One in progress, with the same number of days before (C01, C02).
+    expect(lead(periodOf('month', today), today).note).toBe('so với 01/02 – 15/02');
+  });
+
+  it('before the period starts it is "—", not compared, while its appointments still count', () => {
+    const today = d(2026, 12, 1);
+    const january = periodOf('month', MTD_VIEWING_DATE);
+    expect(lead(january, today)).toMatchObject({
+      key: 'revenue',
+      value: '—',
+      amount: null,
+      negative: false,
+      formula: null,
+      delta: null,
+      note: 'kỳ chưa bắt đầu',
+    });
+    expect(appointmentCounts(APPOINTMENTS, january, ALL, PEOPLE, today).total).toBeGreaterThan(0);
+  });
+
+  it('says where the period stands: MTD, today, to today, over, not started', () => {
+    const today = d(2026, 11, 10);
+    expect(periodFlag(periodOf('month', today), today)).toBe('MTD');
+    expect(periodFlag(periodOf('day', today), today)).toBe('hôm nay');
+    expect(periodFlag(periodOf('week', today), today)).toBe('tới hôm nay');
+    expect(periodFlag(periodOf('year', today), today)).toBe('tới hôm nay');
+    expect(periodFlag(periodOf('month', d(2026, 10, 1)), today)).toBe('kỳ đã qua');
+    expect(periodFlag(periodOf('month', d(2026, 12, 1)), today)).toBe('chưa bắt đầu');
+    // The last day of a period is still in it.
+    expect(periodFlag(periodOf('month', d(2026, 11, 30)), d(2026, 11, 30))).toBe('MTD');
+  });
+});
+
+describe('periodLongName, comparedText', () => {
+  it('names a week and a day by what they are, a month and a year as the picker does', () => {
+    expect(periodLongName(periodOf('day', d(2026, 11, 9)))).toBe('Thứ Hai 09/11/2026');
+    expect(periodLongName(periodOf('week', d(2026, 11, 9)))).toBe('Tuần 09/11 – 15/11/2026');
+    expect(periodLongName(periodOf('month', d(2026, 11, 9)))).toBe('Tháng 11/2026');
+    expect(periodLongName(periodOf('year', d(2026, 11, 9)))).toBe('Năm 2026');
+    expect(periodLongName(customPeriod(d(2026, 11, 1), d(2026, 11, 9)))).toBe('01/11 – 09/11/2026');
+  });
+
+  it('the days compared with: a whole period by name, else the days, their year when another', () => {
+    const november = periodOf('month', d(2026, 11, 1));
+    const days = (from: CalendarDate, to: CalendarDate) => customPeriod(from, to);
+    expect(comparedText(periodOf('month', d(2026, 10, 1)), november, true)).toBe(
+      'cả Tháng 10/2026',
+    );
+    expect(comparedText(days(d(2026, 10, 1), d(2026, 10, 10)), november, false)).toBe(
+      '01/10 – 10/10',
+    );
+    expect(comparedText(periodOf('day', d(2026, 10, 1)), november, false)).toBe('01/10');
+    expect(
+      comparedText(days(d(2025, 12, 1), d(2025, 12, 10)), periodOf('month', d(2026, 1, 1)), false),
+    ).toBe('01/12 – 10/12/2025');
+  });
+});
+
+describe('a tile opens Báo cáo at the period and scope viewed', () => {
+  const report = { ...GOLDEN, customers: [], teams: TEAMS };
+  const period = periodOf('month', MTD_VIEWING_DATE);
+
+  it.each<Scope>([ALL, { kind: 'team', teamId: TEAMS[0]!.id }, { kind: 'rm', rmId: 're-an' }])(
+    'the tiles count what Tổng hợp of Báo cáo counts for the same scope: %o',
+    (scope) => {
+      const tiles = byKey(kpiTiles(GOLDEN, period, scope, MTD_VIEWING_DATE));
+      const { metrics } = reportRows(report, period, scope, MTD_VIEWING_DATE).summary;
+      expect(tiles.net!.amount).toBe(metrics!.netCount);
+      expect(tiles.revenue!.amount).toBe(metrics!.revenue);
+      expect(tiles.rf!.amount).toBe(metrics!.rfCount);
+    },
+  );
+
+  it('the team picked is counted alone, no longer every team together', () => {
+    const of = (scope: Scope) => kpiTiles(GOLDEN, period, scope, MTD_VIEWING_DATE)[0]!.amount;
+    const teams = TEAMS.map((team) => of({ kind: 'team', teamId: team.id }) ?? 0);
+    expect(teams.reduce((sum, amount) => sum + amount, 0)).toBe(of(ALL));
+    expect(teams).not.toContain(of(ALL));
+  });
+
+  it('Báo cáo opens on the period asked for, then on the month of today again', () => {
+    const august = periodOf('month', d(2026, 8, 1));
+    openReportAt(august);
+    expect(reportPeriod(MTD_VIEWING_DATE)).toBe(august);
+    reportOpened();
+    expect(reportPeriod(MTD_VIEWING_DATE)).toEqual(period);
   });
 });

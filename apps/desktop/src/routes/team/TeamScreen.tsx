@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   formatDayMonth,
+  formatSignedNumber,
   type CalendarDate,
   type Person,
   type PersonRole,
@@ -23,7 +24,6 @@ import { ScreenBar } from '../../shell/ScreenBar';
 import { isReturning } from '../../shell/useRoute';
 import { CARD, FOCUS, HEADING, LINK } from '../classes';
 import { formatAmountCompact } from '../money-view';
-import { formatCount } from '../overview/overview-view';
 import { DeletePersonDialog, PersonDialog } from './PersonDialogs';
 import { RmSearch } from './RmSearch';
 import { DeleteTeamDialog, TeamDialog } from './TeamDialogs';
@@ -399,7 +399,7 @@ function Brief({ brief, today, small }: { brief: TeamBrief; today: CalendarDate;
   const week = t('sep.range', { from: formatDayMonth(start), to: formatDayMonth(end) });
   const numbers = [
     [t('overview.kpi.revenue'), formatAmountCompact(brief.revenue), brief.revenue < 0, when],
-    [t('team.brief.net'), formatCount(brief.net), brief.net < 0, when],
+    [t('team.brief.net'), formatSignedNumber(brief.net), brief.net < 0, when],
     [t('team.forecastWeek'), formatAmountCompact(brief.forecast), false, week],
   ] as const;
   return (

@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ROUTE,
   SECTIONS,
+  isPlainPress,
   parseHash,
   resolveRoute,
   routeToHash,
   screenTitle,
   sectionOf,
-  teamPickerShown,
   usesScope,
 } from './routes';
 
@@ -143,12 +143,15 @@ describe('usesScope', () => {
   });
 });
 
-describe('teamPickerShown', () => {
-  it('Overview counts every team together, so it has no team to pick (spec Phase 4 §4.3)', () => {
-    expect(teamPickerShown('overview')).toBe(false);
-    expect(teamPickerShown('customers')).toBe(true);
-    expect(teamPickerShown('appointments')).toBe(true);
-    expect(teamPickerShown('forecast')).toBe(true);
-    expect(teamPickerShown('reports')).toBe(true);
+describe('isPlainPress', () => {
+  const press = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
+
+  it('is the main button with no modifier key: the press that changes the screen here', () => {
+    expect(isPlainPress(press)).toBe(true);
+    // The middle button, or a modifier, opens the link elsewhere: the browser's own.
+    expect(isPlainPress({ ...press, button: 1 })).toBe(false);
+    for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey'] as const) {
+      expect(isPlainPress({ ...press, [key]: true })).toBe(false);
+    }
   });
 });

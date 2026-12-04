@@ -166,6 +166,7 @@ export { LANGUAGES } from './language';
 export type { Language } from './language';
 export {
   addMoney,
+  compactMoneyParts,
   CURRENCIES,
   CURRENCY_CODES,
   formatMoney,
@@ -175,8 +176,22 @@ export {
   maxFee,
   parseMoney,
 } from './money';
-export { countFrame, formatBytes, formatNumber, formatPercentage, type CountStep } from './number';
-export type { Currency, CurrencyCode, Money, MoneyParseError, MoneyParseResult } from './money';
+export {
+  countFrame,
+  formatBytes,
+  formatNumber,
+  formatPercentage,
+  formatSignedNumber,
+  type CountStep,
+} from './number';
+export type {
+  CompactMoneyParts,
+  Currency,
+  CurrencyCode,
+  Money,
+  MoneyParseError,
+  MoneyParseResult,
+} from './money';
 export {
   APPOINTMENT_STATUSES,
   CLOSED_STAGES,
