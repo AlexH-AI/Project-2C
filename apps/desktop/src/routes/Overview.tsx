@@ -9,7 +9,7 @@ import { teamRms } from '../shell/scope';
 import { useScopeState } from '../shell/ScopeContext';
 import { navigate } from '../shell/useRoute';
 import { CARD_SKIN } from './classes';
-import { FilterBar } from './FilterBar';
+import { ViewingBar } from './ViewingBar';
 import { cumulativeView } from './overview/cumulative-view';
 import { Highlights } from './overview/Highlights';
 import { AppointmentsTile, KpiCard, LeadNumber } from './overview/OverviewTiles';
@@ -97,7 +97,7 @@ function OverviewBody() {
     [data, period, picked, today],
   );
   const bar = (
-    <FilterBar
+    <ViewingBar
       period={period}
       onPeriod={setPeriod}
       today={today}

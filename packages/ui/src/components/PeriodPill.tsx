@@ -1,15 +1,16 @@
 import type { CalendarDate, Period } from '@p2c/domain';
 import { LAYER, useLayer } from './Menu';
-import { PeriodPicker, PeriodStep, type PeriodPickerLabels } from './PeriodPicker';
+import { PeriodPanel, type PeriodPanelLabels } from './PeriodPanel';
+import { PeriodStep } from './PeriodPicker';
 import { periodLabel } from './PeriodPicker.label';
 
 const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 /**
  * The period of a toolbar (mockup ui2.css `.cap`, app-shell.html `#toolbar`): ‹ › step one period
- * back or on, and the name of the period opens the kinds, the custom dates and "Hôm nay" in a
- * layer under it. A choice applies at once; "Hôm nay" closes the layer, as Esc or a press outside
- * does. A step that would leave 1900–2100 is off, and keeps the focus it has.
+ * back or on, and the name of the period opens the panel of the periods (`PeriodPanel`) in a layer
+ * under it. A choice applies at once; a period picked there, or "Hôm nay", closes the layer, as
+ * Esc or a press outside does. A step that would leave 1900–2100 is off, and keeps the focus it has.
  */
 export function PeriodPill({
   value,
@@ -20,7 +21,7 @@ export function PeriodPill({
   value: Period;
   onChange: (period: Period) => void;
   today: CalendarDate;
-  labels: PeriodPickerLabels;
+  labels: PeriodPanelLabels;
 }) {
   const { open, setOpen, close, root, trigger, drawn, layer } = useLayer();
   const step = (by: -1 | 1, label: string) => (
@@ -53,12 +54,12 @@ export function PeriodPill({
           {...layer}
           className={`${LAYER} rounded-pop p-3`}
         >
-          <PeriodPicker
+          <PeriodPanel
             value={value}
             onChange={onChange}
             today={today}
             labels={labels}
-            onToday={close}
+            onClose={close}
           />
         </div>
       )}

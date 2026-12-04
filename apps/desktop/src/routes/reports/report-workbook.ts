@@ -65,7 +65,10 @@ function sheetsOf(rows: ReportRows): Sheet[] {
 /** How many sheets the file of these rows has: 4 for Toàn bộ, 3 for a team, 2 for an RM. */
 export const reportSheetCount = (rows: ReportRows): number => sheetsOf(rows).length;
 
-/** The first-row facts: the period and the scope as "Đang xem" gives them, and today. */
+/**
+ * The first-row facts: the period and the scope as the line under the name of the screen gives
+ * them (`ViewingBar`), and today.
+ */
 export function reportWorkbookMeta(
   { period, mtd, range: counted, scope }: ViewingText,
   today: CalendarDate,

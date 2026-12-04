@@ -53,7 +53,7 @@ describe('classifyFile', () => {
     ['apps/desktop/src/routes/customers/policy-form.test.ts', 'E', 'test'],
     ['apps/desktop/src/routes/customers/CustomerAppointments.tsx', 'D', 'product'],
     ['apps/desktop/src/routes/trash-view.ts', 'E', 'product'],
-    ['apps/desktop/src/routes/FilterBar.tsx', 'E', 'product'],
+    ['apps/desktop/src/routes/ViewingBar.tsx', 'E', 'product'],
     ['apps/desktop/src/routes/ConfirmWordDialog.tsx', 'E', 'product'],
     ['tools/codemap-core.mjs', 'F', 'product'],
     ['tools/codemap-core.test.mjs', 'F', 'test'],

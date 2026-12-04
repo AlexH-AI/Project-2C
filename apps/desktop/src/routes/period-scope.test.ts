@@ -1,6 +1,6 @@
 import { calendarDate, customPeriod, periodOf, type Scope } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
-import { sameSelection, type FilterSelection } from './applied-filter';
+import { samePeriodScope, type PeriodScope } from './period-scope';
 
 const today = calendarDate(2026, 10, 15);
 const month = periodOf('month', today);
@@ -8,24 +8,24 @@ const year = periodOf('year', today);
 const all: Scope = { kind: 'all' };
 const rm: Scope = { kind: 'rm', rmId: 're-1' };
 
-describe('sameSelection', () => {
+describe('samePeriodScope', () => {
   const team: Scope = { kind: 'team', teamId: 'team-1' };
 
   it('holds for the same period and scope made anew', () => {
     expect(
-      sameSelection(
+      samePeriodScope(
         { period: month, scope: rm },
         { period: periodOf('month', today), scope: { ...rm } },
       ),
     ).toBe(true);
     expect(
-      sameSelection({ period: year, scope: all }, { period: year, scope: { kind: 'all' } }),
+      samePeriodScope({ period: year, scope: all }, { period: year, scope: { kind: 'all' } }),
     ).toBe(true);
   });
 
   const otherRm: Scope = { kind: 'rm', rmId: 're-2' };
   const otherTeam: Scope = { kind: 'team', teamId: 'team-2' };
-  it.each<[string, FilterSelection, FilterSelection]>([
+  it.each<[string, PeriodScope, PeriodScope]>([
     [
       'another month',
       { period: month, scope: all },
@@ -46,6 +46,6 @@ describe('sameSelection', () => {
     ['an RM instead of a team', { period: month, scope: team }, { period: month, scope: rm }],
     ['another RM', { period: month, scope: rm }, { period: month, scope: otherRm }],
   ])('fails for %s', (_, a, b) => {
-    expect(sameSelection(a, b)).toBe(false);
+    expect(samePeriodScope(a, b)).toBe(false);
   });
 });

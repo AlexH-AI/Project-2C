@@ -129,6 +129,13 @@ export const en: EnglishMessages = {
   'dialog.close': 'Close dialog',
   'period.pick': 'Choose a period',
   'period.applies': 'A choice updates the numbers at once',
+  'period.monthName': 'Month {value}',
+  'period.previousYear': 'Previous year',
+  'period.nextYear': 'Next year',
+  'period.previousMonth': 'Previous month',
+  'period.nextMonth': 'Next month',
+  'period.customNote':
+    'A Custom period runs 3 months at most, is not compared with the previous period and has no Forecast part.',
   'overview.mtdRange': '{range} (MTD)',
   'overview.flag.mtd': 'MTD',
   'overview.flag.today': 'today',

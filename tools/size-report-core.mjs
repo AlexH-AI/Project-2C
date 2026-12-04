@@ -67,9 +67,9 @@ const PACKAGES = [
     label: 'E. Lịch hẹn, chỉ số, quản lý',
     match: [
       /^apps\/desktop\/src\/routes\/(?:appointments|overview|reports)\//,
-      /^apps\/desktop\/src\/routes\/(?:Overview|Settings\w*|RestoreDialog|FilterBar)\.tsx$/,
+      /^apps\/desktop\/src\/routes\/(?:Overview|Settings\w*|RestoreDialog|ViewingBar)\.tsx$/,
       /^apps\/desktop\/src\/routes\/ConfirmWordDialog\.tsx$/,
-      /^apps\/desktop\/src\/routes\/(?:trash-view|period-labels|applied-filter)(?:\.test)?\.ts$/,
+      /^apps\/desktop\/src\/routes\/(?:trash-view|period-labels|period-scope)(?:\.test)?\.ts$/,
       /^apps\/desktop\/src\/routes\/customers\/(?:CustomerPolicies|PolicyDialogs|policy-form)\./,
     ],
   },

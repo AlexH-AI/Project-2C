@@ -32,6 +32,7 @@ import {
   parseDate,
   parseQuickDate,
   periodOf,
+  periodsIn,
   reportMarks,
   sameDayYearBefore,
   shift,
@@ -958,5 +959,62 @@ describe('reportMarks', () => {
     ]) {
       expect(reportMarks(period)).toEqual(chartMarks(period));
     }
+  });
+});
+
+describe('periodsIn', () => {
+  it('lists the 12 months of a year, each whole', () => {
+    const months = periodsIn(periodOf('year', d(15, 9, 2028)), 'month');
+
+    expect(months).toHaveLength(12);
+    expect(marksOf(months.slice(0, 2))).toEqual([
+      'month 01/01/2028–31/01/2028',
+      'month 01/02/2028–29/02/2028',
+    ]);
+    expect(marksOf(months.slice(-1))).toEqual(['month 01/12/2028–31/12/2028']);
+  });
+
+  it('lists the Monday – Sunday weeks a month touches, whole past its edges', () => {
+    expect(marksOf(periodsIn(periodOf('month', d(15, 9, 2026)), 'week'))).toEqual([
+      'week 31/08/2026–06/09/2026',
+      'week 07/09/2026–13/09/2026',
+      'week 14/09/2026–20/09/2026',
+      'week 21/09/2026–27/09/2026',
+      'week 28/09/2026–04/10/2026',
+    ]);
+  });
+
+  // 01/01/2026 is a Thursday, 31/12/2026 too: the year touches 53 weeks.
+  it('lists the weeks of a year from the one of 01/01 to the one of 31/12', () => {
+    const weeks = periodsIn(periodOf('year', d(1, 1, 2026)), 'week');
+
+    expect(weeks).toHaveLength(53);
+    expect(marksOf([weeks[0]!, weeks[52]!])).toEqual([
+      'week 29/12/2025–04/01/2026',
+      'week 28/12/2026–03/01/2027',
+    ]);
+  });
+
+  it('lists the days of a month', () => {
+    const days = periodsIn(periodOf('month', d(1, 2, 2028)), 'day');
+
+    expect(days).toHaveLength(29);
+    expect(marksOf(days.slice(-1))).toEqual(['day 29/02/2028–29/02/2028']);
+  });
+
+  it('lists every year of the app, 1900 to 2100', () => {
+    const years = periodsIn(customPeriod(d(1, 1, MIN_YEAR), d(31, 12, MAX_YEAR)), 'year');
+
+    expect(years).toHaveLength(201);
+    expect(marksOf([years[0]!, years[200]!])).toEqual([
+      'year 01/01/1900–31/12/1900',
+      'year 01/01/2100–31/12/2100',
+    ]);
+  });
+
+  it('ends at the last week of the app, cut at 31/12/2100', () => {
+    expect(marksOf(periodsIn(periodOf('month', d(1, 12, 2100)), 'week').slice(-1))).toEqual([
+      'week 27/12/2100–31/12/2100',
+    ]);
   });
 });

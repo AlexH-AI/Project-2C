@@ -2,6 +2,7 @@ export { NavIcon, type NavIconName } from './components/NavIcon';
 export { Segmented, type SegmentedOption } from './components/Segmented';
 export { PeriodPicker, type PeriodPickerLabels } from './components/PeriodPicker';
 export { periodLabel } from './components/PeriodPicker.label';
+export { PeriodPanel, type PeriodPanelLabels } from './components/PeriodPanel';
 export { PeriodPill } from './components/PeriodPill';
 export { MenuButton, MenuRows, useLayer, useLayerState, type MenuRow } from './components/Menu';
 export { Mark } from './components/FieldMarks';

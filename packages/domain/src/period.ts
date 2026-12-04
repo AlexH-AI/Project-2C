@@ -480,17 +480,25 @@ function clip(mark: Period, range: Period): Period {
   return { kind: whole ? mark.kind : 'custom', start, end };
 }
 
-/** The periods of `kind` (day, week or month) covering `range`, each cut to it, in order. */
-function splitBy(range: Period, kind: 'day' | 'week' | 'month'): Period[] {
-  const marks: Period[] = [];
+/**
+ * The periods of `kind` that `range` touches, each whole, in order: the 12 months of a year, the
+ * Monday – Sunday weeks of a month (the first and the last run past its edges), every year of the
+ * app. What the panel of the period pill lists.
+ */
+export function periodsIn(range: Period, kind: Exclude<PeriodKind, 'custom'>): Period[] {
+  const periods: Period[] = [];
   let next: CalendarDate | null = range.start;
   while (next !== null) {
-    const mark = periodOf(kind, next);
-    marks.push(clip(mark, range));
-    next = compareDates(mark.end, range.end) < 0 ? addDays(mark.end, 1) : null;
+    const period = periodOf(kind, next);
+    periods.push(period);
+    next = compareDates(period.end, range.end) < 0 ? addDays(period.end, 1) : null;
   }
-  return marks;
+  return periods;
 }
+
+/** The periods of `kind` (day, week or month) covering `range`, each cut to it, in order. */
+const splitBy = (range: Period, kind: 'day' | 'week' | 'month'): Period[] =>
+  periodsIn(range, kind).map((mark) => clip(mark, range));
 
 /**
  * The marks (columns) of the Tổng quan chart (spec Phase 4 §2.8): a day is one mark; a week and a

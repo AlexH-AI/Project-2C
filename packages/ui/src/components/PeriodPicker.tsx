@@ -35,10 +35,6 @@ export interface PeriodPickerLabels extends PeriodLabelTemplates {
   customReversed: string;
   /** Note by the custom date fields when the range runs past the 3-month cap. */
   customTooLong: string;
-  /** The name of the layer the period pill opens. */
-  pick: string;
-  /** Beside "Hôm nay" in that layer: a choice applies at once. */
-  applies: string;
 }
 
 interface PeriodPickerProps {
@@ -46,11 +42,6 @@ interface PeriodPickerProps {
   onChange: (period: Period) => void;
   today: CalendarDate;
   labels: PeriodPickerLabels;
-  /**
-   * In the layer of the period pill (`PeriodPill`): the kinds, the custom dates and "Hôm nay"
-   * one under the other, with no title nor ‹ › (the pill has them). Called after "Hôm nay".
-   */
-  onToday?: () => void;
 }
 
 /** Why typed custom dates were refused: not dates, start after end, or past the 3-month cap. */
@@ -113,23 +104,23 @@ export function PeriodStep({
 }
 
 /**
- * Shared period selector (ADR-0013): Ngày · Tuần · Tháng · Năm · Tùy chọn, with ‹ › stepping
- * (`PeriodStep`); "Hôm nay" (always enabled) goes to the period containing today.
- * "Hôm nay" is the compact button: beside the name of the period, the height of that box.
- * Custom dates are typed as dd/mm/yyyy (not `<input type="date">`, whose format follows the OS
- * locale) and applied on Enter or once the focus leaves both fields, not on Tab from one to the other
- * (R4); a date that does not exist, a start after the end or a range over 3 months is refused with a
- * note the fields point to. What was typed goes once the period moves from outside (the pill).
+ * The two dates of a custom range, in the picker of a screen and in the panel of the period pill.
+ * They are typed as dd/mm/yyyy (not `<input type="date">`, whose format follows the OS locale) and
+ * applied on Enter or once the focus leaves both fields, not on Tab from one to the other (R4); a
+ * date that does not exist, a start after the end or a range over 3 months is refused with a note
+ * the fields point to. What was typed goes once the period moves from outside (‹ › of the pill).
  */
-export function PeriodPicker({ value, onChange, today, labels, onToday }: PeriodPickerProps) {
-  const titleId = useId();
+export function CustomDates({
+  value,
+  onChange,
+  labels,
+  stacked = false,
+}: Pick<PeriodPickerProps, 'value' | 'onChange' | 'labels'> & {
+  /** In the panel of the pill: each field under its label, side by side, the note under both. */
+  stacked?: boolean;
+}) {
   const errorId = useId();
   const [draft, setDraft] = useState<Draft | null>(null);
-
-  const change = (period: Period) => {
-    setDraft(null);
-    onChange(period);
-  };
 
   // Typed on another period, as one ‹ › of the pill moved to (review of PR 1410), it is gone for good: also
   // once the pill steps back to the period it was typed on.
@@ -146,8 +137,9 @@ export function PeriodPicker({ value, onChange, today, labels, onToday }: Period
   const apply = () => {
     if (!typed) return;
     const period = tryCustomPeriod(typed.start, typed.end);
-    if (typeof period === 'string') setDraft({ ...typed, error: period });
-    else change(period);
+    if (typeof period === 'string') return setDraft({ ...typed, error: period });
+    setDraft(null);
+    onChange(period);
   };
 
   // A date that does not exist marks its own field; a reversed or too long range marks both.
@@ -159,7 +151,7 @@ export function PeriodPicker({ value, onChange, today, labels, onToday }: Period
     'too-long': labels.customTooLong,
   } as const satisfies Record<DraftError, string>;
 
-  const dateField = (field: 'start' | 'end', label: string) => (
+  const dateInput = (field: 'start' | 'end', label: string) => (
     <input
       type="text"
       inputMode="numeric"
@@ -170,38 +162,26 @@ export function PeriodPicker({ value, onChange, today, labels, onToday }: Period
       value={shown[field]}
       onChange={(event) => setDraft({ ...shown, [field]: event.target.value, error: null })}
       onKeyDown={(event: KeyboardEvent) => event.key === 'Enter' && apply()}
-      className={`w-28 rounded-control-sm border bg-surface-2 px-2.5 py-1 text-sm text-fg tabular-nums ${focusRing} ${
+      className={`${stacked ? 'w-full' : 'w-28'} rounded-control-sm border bg-surface-2 px-2.5 py-1 text-sm text-fg tabular-nums ${focusRing} ${
         fieldInvalid(field) ? 'border-danger' : 'border-border-control'
       }`}
     />
   );
+  const dateField = (field: 'start' | 'end', label: string) =>
+    stacked ? (
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-fg-2">
+        {label}
+        {dateInput(field, label)}
+      </label>
+    ) : (
+      dateInput(field, label)
+    );
 
-  const kinds = (
-    <Segmented
-      label={labels.kinds.group}
-      options={PERIOD_KINDS.map((kind) => ({ value: kind, label: labels.kinds[kind] }))}
-      value={value.kind}
-      onChange={(kind) => change(switchKind(value, kind, today))}
-    />
-  );
-  const todayButton = (
-    <Button
-      variant={onToday ? 'quiet' : 'default'}
-      size="sm"
-      onClick={() => {
-        const target = todayPeriod(value, today);
-        if (target !== value) change(target);
-        onToday?.();
-      }}
-    >
-      {labels.today}
-    </Button>
-  );
-  const custom = value.kind === 'custom' && (
+  return (
     <>
       {/* The two dates are one range: the focus moving from one to the other applies nothing. */}
       <span
-        className={onToday ? 'flex gap-2' : 'contents'}
+        className={stacked ? 'flex gap-2 self-stretch' : 'contents'}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) apply();
         }}
@@ -216,35 +196,55 @@ export function PeriodPicker({ value, onChange, today, labels, onToday }: Period
       )}
     </>
   );
+}
 
-  if (onToday) {
-    return (
-      <div className="flex flex-col items-start gap-2.5">
-        {kinds}
-        {custom}
-        <div className="flex items-center gap-2 self-stretch border-t border-hairline pt-2 text-sm text-fg-2">
-          <span className="flex-1">{labels.applies}</span>
-          {todayButton}
-        </div>
-      </div>
-    );
-  }
+/** The kinds of period, one chosen; another keeps the day viewed (`switchKind`). */
+export function PeriodKinds({ value, onChange, today, labels }: PeriodPickerProps) {
+  return (
+    <Segmented
+      label={labels.kinds.group}
+      options={PERIOD_KINDS.map((kind) => ({ value: kind, label: labels.kinds[kind] }))}
+      value={value.kind}
+      onChange={(kind) => onChange(switchKind(value, kind, today))}
+    />
+  );
+}
+
+/**
+ * Shared period selector of a screen (ADR-0013; Lịch hẹn): Ngày · Tuần · Tháng · Năm · Tùy chọn,
+ * with ‹ › stepping (`PeriodStep`); "Hôm nay" (always enabled) goes to the period containing
+ * today: the compact button, beside the name of the period, the height of that box. A custom range
+ * has its two dates after it (`CustomDates`).
+ */
+export function PeriodPicker({ value, onChange, today, labels }: PeriodPickerProps) {
+  const titleId = useId();
+  const step = (by: -1 | 1, label: string) => (
+    <PeriodStep value={value} by={by} label={label} onStep={onChange} room={STEP_ROOM} />
+  );
   return (
     <div role="group" aria-labelledby={titleId} className="flex flex-wrap items-center gap-2">
       <span id={titleId} className="mr-1 text-xs font-semibold tracking-wider text-fg-3 uppercase">
         {labels.title}
       </span>
-      {kinds}
-      <PeriodStep value={value} by={-1} label={labels.previous} onStep={change} room={STEP_ROOM} />
+      <PeriodKinds value={value} onChange={onChange} today={today} labels={labels} />
+      {step(-1, labels.previous)}
       <output
         aria-live="polite"
         className="rounded-control-sm border border-border bg-surface-2 px-2.5 py-1 text-sm whitespace-nowrap text-fg tabular-nums"
       >
         {periodLabel(value, labels)}
       </output>
-      <PeriodStep value={value} by={1} label={labels.next} onStep={change} room={STEP_ROOM} />
-      {todayButton}
-      {custom}
+      {step(1, labels.next)}
+      <Button
+        size="sm"
+        onClick={() => {
+          const target = todayPeriod(value, today);
+          if (target !== value) onChange(target);
+        }}
+      >
+        {labels.today}
+      </Button>
+      {value.kind === 'custom' && <CustomDates value={value} onChange={onChange} labels={labels} />}
     </div>
   );
 }
