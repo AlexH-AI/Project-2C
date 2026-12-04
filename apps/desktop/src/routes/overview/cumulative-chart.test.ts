@@ -149,5 +149,7 @@ describe('cumulativeChartOption', () => {
     };
 
     expect(axisLabel.formatter(1_500 * MILLION)).toBe('1.5 tỷ');
+    // A mark the chart puts between two whole amounts is no amount: it is written rounded.
+    expect(axisLabel.formatter(0.3)).toBe('0 VNĐ');
   });
 });

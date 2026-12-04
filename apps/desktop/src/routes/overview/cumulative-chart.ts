@@ -114,7 +114,9 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
     yAxis: {
       type: 'value',
       splitNumber: 3,
-      axisLabel: { formatter: (value: number) => formatAmountCompact(value) },
+      // Amounts are whole: a period with no Doanh số yet has no mark between 0 and 1.
+      minInterval: 1,
+      axisLabel: { formatter: (value: number) => formatAmountCompact(Math.round(value)) },
     },
     series: [
       {

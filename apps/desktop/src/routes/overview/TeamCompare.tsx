@@ -69,7 +69,8 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
   return (
     <section aria-label={view.title} className={PANEL}>
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className={HEADING}>{view.title}</h2>
+        {/* The name of a team breaks, even one with no space (DR6-148). */}
+        <h2 className={`${HEADING} min-w-0 wrap-anywhere`}>{view.title}</h2>
         {view.range && (
           <span className="text-xs text-fg-3 tabular-nums">
             {view.range}
