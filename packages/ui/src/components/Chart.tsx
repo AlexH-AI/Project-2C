@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { format, init, use as registerModules, type ComposeOption } from 'echarts/core';
-import { BarChart, type BarSeriesOption } from 'echarts/charts';
+import { BarChart, LineChart, type BarSeriesOption, type LineSeriesOption } from 'echarts/charts';
 import {
   GridComponent,
   LegendComponent,
@@ -14,10 +14,21 @@ import { SERIES_TOKENS, chartTheme } from './chart-theme';
 
 // Register only the ECharts modules in use (ADR-0014); add a chart type here when a screen needs it.
 // Every chart is small and drawn in SVG; register CanvasRenderer once one has many points (ADR-0014).
-registerModules([BarChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+registerModules([
+  BarChart,
+  LineChart,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+  SVGRenderer,
+]);
 
 export type ChartOption = ComposeOption<
-  BarSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
+  | BarSeriesOption
+  | LineSeriesOption
+  | GridComponentOption
+  | LegendComponentOption
+  | TooltipComponentOption
 >;
 
 /**
@@ -31,7 +42,29 @@ export const encodeHtml: (text: string) => string = format.encodeHTML;
  * page in the background, whose timers run about once a second anyway): longer than a first frame
  * takes on a busy machine, so that one is never kept waiting.
  */
-const DRAW_LATE_MS = 1_000;
+export const DRAW_LATE_MS = 1_000;
+
+/**
+ * Runs `run` once the next frame is painted (`requestAnimationFrame`, then a timer), or after
+ * `DRAW_LATE_MS` when no frame is painted, whichever comes first, and once only. The function it
+ * returns calls the run off.
+ */
+export function afterPaint(run: () => void): () => void {
+  let [next, done] = [0, false];
+  const once = () => {
+    if (done) return;
+    done = true;
+    run();
+  };
+  const frame = requestAnimationFrame(() => (next = window.setTimeout(once)));
+  const late = window.setTimeout(once, DRAW_LATE_MS);
+  return () => {
+    done = true;
+    cancelAnimationFrame(frame);
+    clearTimeout(next);
+    clearTimeout(late);
+  };
+}
 
 /** Set from `chartsAfterFirstFrame` until the first frame of the app is painted. */
 let opening = false;
@@ -43,11 +76,9 @@ let opening = false;
  */
 export function chartsAfterFirstFrame(): void {
   opening = true;
-  const over = () => {
+  afterPaint(() => {
     opening = false;
-  };
-  requestAnimationFrame(() => window.setTimeout(over));
-  window.setTimeout(over, DRAW_LATE_MS);
+  });
 }
 
 interface ChartProps {
@@ -88,45 +119,40 @@ export function Chart({
     if (!element) return;
     let chart: ReturnType<typeof init> | undefined;
     let observer: ResizeObserver | undefined;
-    const draw = () => {
-      const style = getComputedStyle(element);
-      chart = init(
-        element,
-        chartTheme((name) => style.getPropertyValue(name), palette),
-        {
-          renderer: 'svg',
-        },
-      );
-      chart.setOption(option);
-      observer = new ResizeObserver(() => chart?.resize());
-      observer.observe(element);
+    const leave = () => {
+      observer?.disconnect();
+      chart?.dispose();
+      chart = undefined;
     };
-    let [next, frame, late, tried] = [0, 0, 0, false];
-    // A chart of the first frame is drawn once that frame is painted (`chartsAfterFirstFrame`); a
-    // page in the background paints no frame: the timer draws it then. A drawing that fails is
-    // thrown into React, as in the effect: the screen's ErrorBoundary shows it.
-    const later = () => {
-      if (tried) return;
-      tried = true;
+    // A drawing that fails leaves nothing behind and is thrown into React: the boundary around
+    // the chart shows it, in its card, or the screen's does.
+    const draw = () => {
       try {
-        draw();
+        const style = getComputedStyle(element);
+        chart = init(
+          element,
+          chartTheme((name) => style.getPropertyValue(name), palette),
+          {
+            renderer: 'svg',
+          },
+        );
+        chart.setOption(option);
+        observer = new ResizeObserver(() => chart?.resize());
+        observer.observe(element);
       } catch (error) {
+        leave();
         fail(() => {
           throw error;
         });
       }
     };
-    if (!opening) draw();
-    else {
-      frame = requestAnimationFrame(() => (next = window.setTimeout(later)));
-      late = window.setTimeout(later, DRAW_LATE_MS);
-    }
+    // A chart of the first frame is drawn once that frame is painted (`chartsAfterFirstFrame`); a
+    // page in the background paints no frame: the timer draws it then.
+    const cancel = opening ? afterPaint(draw) : undefined;
+    if (!cancel) draw();
     return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(next);
-      clearTimeout(late);
-      observer?.disconnect();
-      chart?.dispose();
+      cancel?.();
+      leave();
     };
   }, [option, palette]);
 

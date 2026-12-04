@@ -81,6 +81,26 @@ export interface KpiTile {
    * for a rate of "—", or what it counts ("HĐ có ngày nộp trong kỳ"); null before the period starts.
    */
   readonly formula: string | null;
+  /** The numbers of `formula` the lead number writes bold (mockup `#hero`), in its order. */
+  readonly strong?: readonly string[];
+}
+
+/** `text` cut at each piece of `strong`, found in order: they bold, what is between them plain. */
+export function strongParts(
+  text: string,
+  strong: readonly string[],
+): { readonly text: string; readonly strong: boolean }[] {
+  const parts: { text: string; strong: boolean }[] = [];
+  let from = 0;
+  for (const piece of strong) {
+    const at = text.indexOf(piece, from);
+    if (at < 0) continue;
+    if (at > from) parts.push({ text: text.slice(from, at), strong: false });
+    parts.push({ text: piece, strong: true });
+    from = at + piece.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), strong: false });
+  return parts;
 }
 
 /** A percentage with its sign: `66.7%`. */
@@ -121,7 +141,7 @@ export const dayText = (date: CalendarDate, written: string): string =>
   t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: written });
 
 /** As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates. */
-function periodName(period: Period): string {
+export function periodName(period: Period): string {
   const value = formatPeriodValue(period);
   if (period.kind === 'month') return t('period.monthLabel', { value });
   if (period.kind === 'year') return t('period.yearLabel', { value });
@@ -144,7 +164,7 @@ export function periodLongName(period: Period): string {
  * it differs from the period's.
  */
 export function comparedText(window: Period, period: Period, whole: boolean): string {
-  if (whole) return t('highlights.cancelRate.whole', { period: periodLongName(window) });
+  if (whole) return t('overview.wholePeriod', { period: periodLongName(window) });
   const sameYear = window.start.year === period.start.year && window.end.year === period.start.year;
   if (compareDates(window.start, window.end) === 0) {
     return sameYear ? formatDayMonth(window.start) : formatDate(window.start);
@@ -194,6 +214,13 @@ export function kpiTiles(
   const note = windows
     ? t('overview.comparedWith', { value: comparedText(windows.previous, period, over) })
     : notComparedReason(period, today);
+  // The lead number says what the days before are (mockup `cmpText`): "cùng số ngày của tháng trước".
+  const leadNote =
+    windows && !over && period.kind !== 'custom'
+      ? t(`overview.compared.${period.kind}`, {
+          value: comparedText(windows.previous, period, false),
+        })
+      : note;
   const met =
     counted && appointmentCounts(data.appointments, counted, scope, data.people, today).met;
   /** What the metrics of the period give; null before it starts. */
@@ -203,6 +230,7 @@ export function kpiTiles(
     kind: 'count' | 'money',
     metric: keyof PeriodMetrics & keyof MetricDeltas,
     formula: string | null,
+    lead?: { readonly note: string; readonly strong: readonly string[] },
   ): KpiTile => {
     const amount = of((metrics) => metrics[metric]);
     const write = kind === 'money' ? formatAmountCompact : formatNumber;
@@ -213,24 +241,22 @@ export function kpiTiles(
       amount,
       negative: amount !== null && amount < 0,
       delta: deltas && delta(deltas[metric], write),
-      note,
+      note: lead?.note ?? note,
       formula,
+      ...(lead && { strong: lead.strong }),
     };
   };
   const rate = (key: RateKey) => rateTile(RATES[key], current, previous, deltas, note);
 
+  const fyp = of(({ issuedFyp, cancelledFyp }) => ({
+    issued: formatAmountCompact(issuedFyp),
+    cancelled: formatAmountCompact(cancelledFyp),
+  }));
   return [
-    tile(
-      'revenue',
-      'money',
-      'revenue',
-      of(({ issuedFyp, cancelledFyp }) =>
-        t('overview.formula.revenue', {
-          issued: formatAmountCompact(issuedFyp),
-          cancelled: formatAmountCompact(cancelledFyp),
-        }),
-      ),
-    ),
+    tile('revenue', 'money', 'revenue', fyp && t('overview.formula.revenue', fyp), {
+      note: leadNote,
+      strong: fyp ? [fyp.issued, fyp.cancelled] : [],
+    }),
     tile(
       'net',
       'count',

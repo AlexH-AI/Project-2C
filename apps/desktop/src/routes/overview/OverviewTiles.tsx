@@ -1,4 +1,4 @@
-import { formatNumber, type AppointmentCounts, type PeriodKind } from '@p2c/domain';
+import { formatNumber, type AppointmentCounts, type Period, type PeriodKind } from '@p2c/domain';
 import { Count } from '@p2c/ui';
 import type { ReactNode, Ref } from 'react';
 import { t } from '../../i18n';
@@ -6,7 +6,9 @@ import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
 import { CARD_SKIN, FOCUS, ROOMY } from '../classes';
 import { KpiFigure } from '../KpiFigure';
-import { KPI_STEP, kpiText, type KpiTile } from './overview-view';
+import { CumulativeKey, CumulativeLine } from './CumulativeLine';
+import type { CumulativeView } from './cumulative-view';
+import { KPI_STEP, kpiText, strongParts, type KpiTile } from './overview-view';
 
 const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY}`;
 const LABEL = 'text-sm text-fg-2';
@@ -14,6 +16,12 @@ const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-md font-medium text-fg-3';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
 const TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
+/**
+ * The change of the lead number, a small pill (mockup `.delta`): its fill is its own colour mixed
+ * into --bg-0 (`label-fill`), which reads 4.5:1 where a tint let through to the card does not.
+ */
+const PILL =
+  'label-fill mr-2 inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
 /**
  * The link of a tile covers the whole of it (out of the flow, over the card, which is `relative`),
  * so a press anywhere on the tile opens it, and it takes no room of its own there (review of PR 1473); its focus
@@ -72,10 +80,12 @@ export function AppointmentsTile({
 }
 
 /** The change against the period before, green for the better and red for the worse, or why none. */
-function Change({ tile, className }: { tile: KpiTile; className: string }) {
+function Change({ tile, className, pill }: { tile: KpiTile; className: string; pill?: boolean }) {
+  const tone = tile.delta?.tone ?? 'same';
   return (
     <p className={`m-0 ${className}`}>
-      {tile.delta && <span className={TONE[tile.delta.tone]}>{tile.delta.text} </span>}
+      {tile.delta && pill && <span className={`${PILL} ${TONE[tone]}`}>{tile.delta.text}</span>}
+      {tile.delta && !pill && <span className={TONE[tone]}>{tile.delta.text} </span>}
       {tile.note}
     </p>
   );
@@ -84,9 +94,11 @@ function Change({ tile, className }: { tile: KpiTile; className: string }) {
 /**
  * The lead number (mockup tong-quan.html `#hero`): Doanh số of the scope and period named in
  * `title`, the largest number of the screen, red below 0; `flag` says where the period stands
- * (MTD, kỳ đã qua…). Under it "FYP phát hành − FYP hủy", then its change against the period
- * before. Before the period starts it is "—" over `notStarted`. The line of its days comes with D8b.
- * `heading` takes the focus when a button of the screen went with its press.
+ * (MTD, kỳ đã qua…). Under it "FYP phát hành − FYP hủy", its two amounts bold, then its change
+ * against the period before, a pill. Before the period starts it is "—" over `notStarted`. Under
+ * them the cumulative line of its days (`lines`), its key at the far end of the numbers; a day,
+ * one point, says it has no line. `heading` takes the focus when a button of the screen went with
+ * its press.
  */
 export function LeadNumber({
   tile,
@@ -94,16 +106,50 @@ export function LeadNumber({
   flag,
   notStarted,
   heading,
+  lines,
+  period,
 }: {
   tile: KpiTile;
   title: string;
   flag: string;
   notStarted: ReactNode;
   heading: Ref<HTMLHeadingElement>;
+  lines: CumulativeView | null;
+  period: Period;
 }) {
   const look = tile.amount === null ? 'text-fg-3' : tile.negative ? 'text-danger' : 'text-accent';
   return (
     <section aria-label={tile.label} className={`${CARD_SKIN} flex flex-col px-5.5 py-5`}>
+      <div className="flex items-start gap-4">
+        <div className="min-w-0">
+          <LeadFigures tile={tile} title={title} flag={flag} heading={heading} look={look} />
+        </div>
+        {lines && <CumulativeKey view={lines} />}
+      </div>
+      {tile.amount === null && notStarted}
+      {lines && <CumulativeLine view={lines} period={period} />}
+      {tile.amount !== null && !lines && (
+        <p className="m-0 mt-3 text-sm text-fg-3">{t('overview.cumulative.day')}</p>
+      )}
+    </section>
+  );
+}
+
+function LeadFigures({
+  tile,
+  title,
+  flag,
+  heading,
+  look,
+}: {
+  tile: KpiTile;
+  title: string;
+  flag: string;
+  heading: Ref<HTMLHeadingElement>;
+  look: string;
+}) {
+  return (
+    <>
       <h2
         ref={heading}
         tabIndex={-1}
@@ -126,13 +172,23 @@ export function LeadNumber({
           }}
         />
       </p>
-      {tile.formula && <p className="m-0 mt-2 text-md text-fg-2 tabular-nums">{tile.formula}</p>}
-      {tile.amount === null ? (
-        notStarted
-      ) : (
-        <Change tile={tile} className="mt-2.5 text-sm text-fg-2 tabular-nums" />
+      {tile.formula && (
+        <p className="m-0 mt-2 text-md text-fg-2 tabular-nums">
+          {strongParts(tile.formula, tile.strong ?? []).map((part, index) =>
+            part.strong ? (
+              <b key={index} className="font-semibold text-fg">
+                {part.text}
+              </b>
+            ) : (
+              part.text
+            ),
+          )}
+        </p>
       )}
-    </section>
+      {tile.amount !== null && (
+        <Change tile={tile} className="mt-2.5 text-sm text-fg-2 tabular-nums" pill />
+      )}
+    </>
   );
 }
 

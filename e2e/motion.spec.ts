@@ -489,7 +489,8 @@ async function recordNumbers(page: Page) {
     const seen: Record<string, string[]> = {};
     const read = () => {
       for (const tile of document.querySelectorAll('main section[aria-label]')) {
-        const number = tile.querySelector(':scope > p');
+        // The first line of a tile is its number; that of the lead number stands beside its key.
+        const number = tile.querySelector('p');
         if (!number) continue;
         const copy = number.cloneNode(true) as Element;
         copy.querySelector('[aria-hidden="true"]')?.nextElementSibling?.remove();

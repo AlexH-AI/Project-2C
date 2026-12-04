@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Màn này cho biết Doanh số của một kỳ, vài câu **Điểm nhấn** app viết từ số của kỳ, 6 chỉ số chính, số lịch hẹn, KH theo nhóm và so sánh giữa các team. Từ trên xuống: **Doanh số** (số lớn nhất màn) cạnh thẻ Điểm nhấn; một hàng 6 ô chỉ số; ô Lịch hẹn cạnh Khách hàng theo nhóm; cuối là bảng So sánh team. Cửa sổ hẹp thì Điểm nhấn xuống dưới Doanh số và 6 ô xếp ba cột. Lần mở app đầu tiên trên một máy vào màn này; các lần sau app mở lại màn dùng lần cuối (xem [1. Bắt đầu](01-bat-dau.md#mở-app-bản-máy-tính)).
+Màn này cho biết Doanh số của một kỳ, vài câu **Điểm nhấn** app viết từ số của kỳ, 6 chỉ số chính, số lịch hẹn, KH theo nhóm và so sánh giữa các team. Từ trên xuống: **Doanh số** (số lớn nhất màn, kèm đường lũy kế theo ngày) cạnh thẻ Điểm nhấn; một hàng 6 ô chỉ số; ô Lịch hẹn cạnh Khách hàng theo nhóm; cuối là bảng So sánh team. Cửa sổ hẹp thì Điểm nhấn xuống dưới Doanh số và 6 ô xếp ba cột. Lần mở app đầu tiên trên một máy vào màn này; các lần sau app mở lại màn dùng lần cuối (xem [1. Bắt đầu](01-bat-dau.md#mở-app-bản-máy-tính)).
 
 ![Tổng quan, kỳ Tháng 09/2026, góc nhìn Toàn bộ](img/02-tong-quan.png)
 
@@ -22,7 +22,7 @@ Viên **kỳ** trên thanh công cụ, cạnh viên góc nhìn, ghi kỳ đang x
 
 Dòng dưới tên màn cho biết số trên màn thuộc kỳ và góc nhìn nào, ví dụ "Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Toàn bộ". Tháng đang diễn ra có chữ **(MTD)** (từ ngày 1 tới hôm nay) sau khoảng ngày được tính; tuần hay năm đang diễn ra ghi "tới hôm nay dd/mm"; kỳ đã hết ghi "kỳ đã qua", kỳ chưa tới ghi "chưa bắt đầu".
 
-Chọn một team thì mọi số trên màn là của riêng team đó. Team chưa có RM thì màn chỉ ghi "Team … chưa có RM", kèm nút **Team & nhân sự** (để thêm RM) và **Xem Toàn bộ**.
+Chọn một team thì mọi số trên màn là của riêng team đó, và bảng cuối màn liệt kê các RM của team. Team chưa có RM thì màn chỉ ghi "Team … chưa có RM", kèm nút **Team & nhân sự** (để thêm RM) và **Xem Toàn bộ**.
 
 Nút **+ Lịch hẹn** ở cuối thanh công cụ chuyển sang màn Lịch hẹn và mở hộp đặt lịch (xem [3. Lịch hẹn](03-lich-hen.md)).
 
@@ -72,11 +72,25 @@ HĐ hủy tính vào kỳ chứa **ngày hủy**, không phải kỳ phát hành
 
 Với kỳ chưa hết, các chỉ số tính **tới hôm nay**.
 
-Dòng nhỏ dưới Doanh số và cuối mỗi ô so với kỳ trước. Kỳ đang diễn ra so **cùng số ngày**: ví dụ hôm nay 15/09, Tháng 09 (MTD) so với 01/08 – 15/08. Kỳ đã qua so với **cả** kỳ liền trước ("so với cả Tháng 08/2026"). ▲ là tăng, ▼ là giảm, "=" là bằng; chữ xanh là tốt hơn, chữ đỏ là kém đi, nên **Tỷ lệ hủy tăng là đỏ**. Hai tỷ lệ so bằng **điểm %**. Không so khi kỳ là Tùy chọn, kỳ chưa bắt đầu, hoặc khi một tỷ lệ không có số để chia ở kỳ này hay kỳ trước (0 RF với Tỷ lệ chốt, 0 HĐ phát hành với Tỷ lệ hủy): dòng nhỏ ghi "không so".
+Dòng nhỏ dưới Doanh số và cuối mỗi ô so với kỳ trước. Kỳ đang diễn ra so **cùng số ngày**: ví dụ hôm nay 15/09, Tháng 09 (MTD) so với 01/08 – 15/08; dưới Doanh số câu ghi đủ "so với 01/08 – 15/08, cùng số ngày của tháng trước" (kỳ Ngày: "so với hôm qua 14/09"), chênh lệch nằm trong một viên màu. Kỳ đã qua so với **cả** kỳ liền trước ("so với cả Tháng 08/2026"). ▲ là tăng, ▼ là giảm, "=" là bằng; chữ xanh là tốt hơn, chữ đỏ là kém đi, nên **Tỷ lệ hủy tăng là đỏ**. Hai tỷ lệ so bằng **điểm %**. Không so khi kỳ là Tùy chọn, kỳ chưa bắt đầu, hoặc khi một tỷ lệ không có số để chia ở kỳ này hay kỳ trước (0 RF với Tỷ lệ chốt, 0 HĐ phát hành với Tỷ lệ hủy): dòng nhỏ ghi "không so".
 
 Kỳ chưa bắt đầu: Doanh số và 6 ô ghi "—", dưới Doanh số có nút **Về kỳ đang chạy**; ô Lịch hẹn vẫn đếm lịch đã đặt trong kỳ.
 
 Bấm một ô để mở [Báo cáo](07-bao-cao.md) ở cùng kỳ và góc nhìn; số của Báo cáo bằng số của ô.
+
+### Đường lũy kế của Doanh số
+
+Dưới số Doanh số là biểu đồ Doanh số **cộng dồn theo ngày** của kỳ, có tối đa ba nét (chú giải ở góc phải của thẻ):
+
+| Nét | Nghĩa |
+|---|---|
+| Nét liền, màu champagne ("Tháng này") | Kỳ đang xem, cộng dồn tới hôm nay; chấm đặc là hôm nay. Ngày có HĐ hủy thì đường đi xuống |
+| Nét chấm ("Dự kiến (Forecast)") | Từ số đã đạt hôm nay, cộng dần case size dự kiến của các lịch hẹn sắp tới (xem [12. Forecast](12-forecast.md)). Chấm rỗng ở cuối có nhãn, ví dụ "Dự kiến cuối tháng 2.7 tỷ" |
+| Nét mờ ("Tháng trước") | Kỳ liền trước, vẽ cả kỳ để thấy kỳ trước về đâu |
+
+Nét chấm theo loại kỳ: **Tuần** tới hết Thứ Bảy (bằng Forecast tuần), **Tháng** tới cuối tháng (bằng Forecast tháng), **Năm** chỉ tới hết tháng đang chạy. Kỳ đã qua không có nét chấm; kỳ **Tùy chọn** chỉ có nét liền; kỳ **Ngày** không vẽ đường (chỉ có một điểm). Không có lịch nào có case size dự kiến thì cũng không có nét chấm. Rê chuột lên biểu đồ để đọc số của từng ngày.
+
+Biểu đồ không vẽ được thì chỉ thẻ đó báo lỗi kèm nút **Thử lại**; các phần khác của màn vẫn dùng được.
 
 Định nghĩa đầy đủ các chỉ số ở [11. Thuật ngữ](11-thuat-ngu.md#hợp-đồng-và-chỉ-số).
 
@@ -94,8 +108,10 @@ Trình đọc màn hình (ví dụ Narrator) đọc được số của biểu �
 
 ![Bảng So sánh team](img/02-tong-quan-so-sanh-team.png)
 
-Bảng **So sánh team** (góc nhìn Toàn bộ và một team) đặt các team cạnh nhau: Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỷ lệ chốt; dòng **Tổng** cộng mọi team (Tỷ lệ chốt dòng Tổng = tổng HĐ phát hành ÷ tổng RF, không lấy trung bình).
+Bảng **So sánh team** (góc nhìn Toàn bộ) đặt các team cạnh nhau, chín cột số: Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, HĐ hủy, Doanh số, Tỷ lệ chốt, Tỷ lệ hủy; dòng **Tổng** cộng mọi team (hai tỷ lệ của dòng Tổng tính từ tổng: tổng HĐ phát hành ÷ tổng RF, tổng HĐ hủy ÷ tổng HĐ phát hành, không lấy trung bình). Số 0 viết nhạt; Doanh số âm viết đỏ, trong một viên nền đỏ sẫm; thanh mờ sau Doanh số của mỗi team cho thấy team đó so với team cao nhất.
 
-Bấm một team để xem các RM của team ngay bên dưới; bấm lại để thu. Bảng không so với kỳ trước. Góc nhìn RM không có bảng này.
+Bấm một team để xem các RM của team ngay bên dưới; bấm lại để thu. Bảng không so với kỳ trước.
+
+Ở góc nhìn một team, bảng đổi thành **RM của team …**: mỗi RM của team một dòng, cùng chín cột, dòng **Tổng** là số của team. Góc nhìn RM không có bảng này.
 
 [← 1. Bắt đầu](01-bat-dau.md) · [3. Lịch hẹn →](03-lich-hen.md)

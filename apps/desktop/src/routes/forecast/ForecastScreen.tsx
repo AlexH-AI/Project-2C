@@ -389,7 +389,7 @@ export function ForecastScreen() {
           icon="alert"
           heading={2}
           title={t('forecast.error.title')}
-          next={t('forecast.error.help')}
+          next={t('screen.error.help')}
           action={<Button onClick={retry}>{t('jobs.retry')}</Button>}
           detail={{ label: t('storage.technicalDetail'), text: String(error) }}
         />

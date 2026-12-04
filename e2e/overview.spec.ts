@@ -72,7 +72,7 @@ test('opens on the current month to date: the lead number beside Điểm nhấn,
   await expect(kpis.getByRole('region')).toHaveCount(6);
   // The lead number: the largest of the screen, its formula, its change against the same days.
   await expect(lead).toContainText(/FYP phát hành [\d.]+ (tr|tỷ) − FYP hủy [\d.]+ /);
-  await expect(lead).toContainText('so với 01/08 – 15/08');
+  await expect(lead).toContainText('so với 01/08 – 15/08, cùng số ngày của tháng trước');
   const size = (part: Locator) =>
     part
       .getByRole('paragraph')
@@ -342,9 +342,7 @@ test('"+ Lịch hẹn" books from the toolbar; Điểm nhấn: luật 2 opens L�
   ).toHaveCount(count);
 });
 
-test('Điểm nhấn keeps its place with one line when no rule matches, and says a period has not started', async ({
-  page,
-}) => {
+test('Điểm nhấn keeps its place with one line when no rule matches', async ({ page }) => {
   await openOverview(page);
   const card = page.getByRole('region', { name: 'Điểm nhấn' });
 
@@ -479,6 +477,105 @@ test('the four stage tiles hold their number at the narrowest window and at 1 28
   await tiles.nth(1).click();
   await expect(tiles.nth(1)).toContainText('đang ẩn');
   await held('N4 and N3 hidden');
+  // A stage of 1 000 customers and more, hidden: only the text is changed, to measure the tile.
+  await tiles
+    .nth(0)
+    .locator('b')
+    .evaluate((number) => (number.textContent = '1,204'));
+  await held('N4 hidden with four digits');
+});
+
+// D8b (mockup #hero; spec Phase 6 §8, ý 14 and G3 đợt c điểm 2, 3).
+test('the cumulative line of Doanh số: three lines for the month in progress, none expected once over, no line for a day', async ({
+  page,
+}) => {
+  await openOverview(page);
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+  const line = lead.getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+
+  await expect(line).toHaveAccessibleName(
+    'Doanh số cộng dồn theo ngày: Tháng này, phần dự kiến, Tháng trước',
+  );
+  await expect(line.locator('svg')).toHaveCount(1);
+  await expect(lead.getByRole('listitem')).toHaveText([
+    'Tháng này',
+    'Dự kiến (Forecast)',
+    'Tháng trước',
+  ]);
+  // What is expected ends on the last day of the month, with its number.
+  await expect(line).toHaveAccessibleDescription(/^Dự kiến cuối tháng · [\d.]+ (tr|tỷ)$/);
+  await expect(line.locator('svg text', { hasText: 'Dự kiến cuối tháng' })).toHaveCount(1);
+  // The change is a pill of its own beside the sentence.
+  await expect(lead.locator('span', { hasText: /^[▲▼=]/ })).toHaveCSS('display', 'inline-flex');
+
+  // A year: what is expected ends with the running month. Its last point is on no day the axis
+  // labels (the 15th of each month), and is drawn with its label all the same, inside the chart.
+  const kinds = await periodLayer(page);
+  await kinds.getByRole('radio', { name: 'Năm' }).click();
+  await expect(line).toHaveAccessibleName(
+    'Doanh số cộng dồn theo ngày: Năm nay, phần dự kiến, Năm trước',
+  );
+  const yearPin = line.locator('svg text', { hasText: 'Dự kiến hết tháng 09/2026' });
+  await expect(yearPin).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const [pin, chart] = await Promise.all([yearPin.boundingBox(), line.boundingBox()]);
+      return pin!.x >= chart!.x && pin!.x + pin!.width <= chart!.x + chart!.width;
+    })
+    .toBe(true);
+  await kinds.getByRole('radio', { name: 'Tháng' }).click();
+  await page.keyboard.press('Escape');
+  await expect(periodName(page)).toHaveText('Tháng 09/2026');
+
+  // August is over: by name against July, nothing expected.
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  await expect(line).toHaveAccessibleName(
+    'Doanh số cộng dồn theo ngày: Tháng 08/2026, Tháng 07/2026',
+  );
+  await expect(lead.getByRole('listitem')).toHaveText(['Tháng 08/2026', 'Tháng 07/2026']);
+  await expect(line.locator('svg text', { hasText: 'Dự kiến' })).toHaveCount(0);
+
+  // A day is one point: a sentence in place of the line.
+  const layer = await periodLayer(page);
+  await layer.getByRole('radio', { name: 'Ngày' }).click();
+  await page.keyboard.press('Escape');
+  await expect(line).toHaveCount(0);
+  await expect(lead).toContainText('Kỳ Ngày chỉ có một điểm nên không vẽ đường lũy kế.');
+});
+
+// D8b (mockup #states "Lỗi trong một thẻ"; components.html 10).
+test('a chart that fails to draw says so in its card alone; Thử lại draws it again', async ({
+  page,
+}) => {
+  const stages = 'Diễn biến khách hàng theo nhóm';
+  // The chart reads its colours from the style of its box: failing that read for the stage chart
+  // alone makes its drawing throw, and no other.
+  await page.addInitScript((label) => {
+    const read = window.getComputedStyle;
+    window.getComputedStyle = function (element: Element, pseudo?: string | null) {
+      const fixed = (window as { p2cChartFixed?: boolean }).p2cChartFixed;
+      if (!fixed && element.getAttribute('aria-label') === label) {
+        throw new Error('e2e: chart draw failure');
+      }
+      return read.call(window, element, pseudo);
+    };
+  }, stages);
+  await openOverview(page);
+  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveCount(1);
+  await expect(block.getByRole('alert')).toContainText('Không vẽ được diễn biến KH theo nhóm');
+  await expect(alert).toContainText('Số chủ đạo, sáu ô chỉ số và bảng So sánh team vẫn đúng.');
+  // The rest of the screen stays: the four tiles of the block, the other chart, the table.
+  await expect(block.getByRole('button', { name: /^N[1-4]/ })).toHaveCount(4);
+  await expect(page.getByRole('region', { name: 'Doanh số' }).locator('svg')).toHaveCount(1);
+  await expect(page.getByRole('table', { name: 'So sánh team' })).toBeVisible();
+
+  await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
+  await alert.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(block.getByRole('img', { name: stages }).locator('svg')).toHaveCount(1);
 });
 
 test('a Tổng quan that fails to draw says so in its own words; Thử lại draws it again', async ({
@@ -535,7 +632,7 @@ test('a team with no RM gives the screen to saying so, with the way to Team & nh
   await expect(page.getByRole('region', { name: 'Doanh số' }).getByRole('heading')).toBeFocused();
 });
 
-test('So sánh team: a team opens its RM by name, closes again, and the RM scope has no table', async ({
+test('So sánh team: nine columns of numbers, a team opens its RM by name; one team lists its RM; the RM scope has no table', async ({
   page,
 }) => {
   await openOverview(page);
@@ -549,6 +646,27 @@ test('So sánh team: a team opens its RM by name, closes again, and the RM scope
   await expect(table.getByRole('button')).toHaveText([/Bình Minh$/, /Hừng Đông$/, /Sao Mai$/]);
   await expect(rows.last()).toContainText('Tổng');
   await expect(rows).toHaveCount(5);
+  // G3 đợt c điểm 9: HĐ hủy and Tỷ lệ hủy; the table of numbers of components.html 05: headers as
+  // written, Tổng under a rule of its own.
+  const headers = table.getByRole('columnheader');
+  await expect(headers).toHaveText([
+    'Team',
+    'Đã gặp',
+    'Chuyển RF',
+    'HĐ nộp',
+    'Case size',
+    'HĐ phát hành',
+    'HĐ hủy',
+    'Doanh số',
+    'Tỷ lệ chốt',
+    'Tỷ lệ hủy',
+  ]);
+  await expect(headers.nth(1)).toHaveCSS('text-transform', 'none');
+  await expect(rows.last().getByRole('cell')).toHaveCount(9);
+  for (const cell of await rows.last().locator('th, td').all()) {
+    await expect(cell).toHaveCSS('border-top-width', '2px');
+  }
+  await expect(rows.nth(1).getByRole('cell').first()).toHaveCSS('border-top-width', '0px');
   await expect(team).toHaveAttribute('aria-expanded', 'false');
 
   await team.click();
@@ -561,9 +679,17 @@ test('So sánh team: a team opens its RM by name, closes again, and the RM scope
   await expect(team).toHaveAttribute('aria-expanded', 'false');
   await expect(rows).toHaveCount(5);
 
-  // A team picked still has the table of every team (the list of its RM is D8b's).
+  // A team picked: its RM by name, the team as Tổng, no row to open.
   await pickScope(page, { team: 'Sao Mai' });
-  await expect(table).toBeVisible();
+  await expect(table).toHaveCount(0);
+  const own = page.getByRole('region', { name: 'RM của team Sao Mai' });
+  await expect(own).toContainText(/\d+ RM · TL /);
+  await expect(own.getByRole('columnheader').first()).toHaveText('RM');
+  await expect(own.getByRole('table').getByRole('button')).toHaveCount(0);
+  const names = (await own.getByRole('rowheader').allInnerTexts()).slice(0, -1);
+  expect(names.length).toBeGreaterThan(1);
+  expect(names).toEqual([...names].sort(new Intl.Collator('vi').compare));
+  await expect(own.getByRole('row').last()).toContainText('Tổng');
 
   await pickFirstRm(page);
   await expect(page.getByRole('region', { name: 'Khách hàng theo nhóm' })).toBeVisible();

@@ -40,7 +40,8 @@ describe('readTables orders names as the screens show them', () => {
     const period = periodOf('month', TODAY);
 
     expect(tables.teams.map((team) => team.name)).toEqual(BY_NAME);
-    expect(teamCompare(tables, period, TODAY).teams.map((team) => team.name)).toEqual(BY_NAME);
+    const compare = teamCompare(tables, period, TODAY, { kind: 'all' });
+    expect(compare?.teams.map((team) => team.name)).toEqual(BY_NAME);
   });
 });
 

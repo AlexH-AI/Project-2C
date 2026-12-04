@@ -1162,7 +1162,7 @@ export const vi = {
     'Chỉ số của một team cộng từ các RM của team. Thêm RM vào team ở Team & nhân sự, hoặc chọn góc nhìn khác.',
   'overview.noRm.all': 'Xem Toàn bộ',
   // The screen failed to draw (mockup #states, "Lỗi đọc dữ liệu: cả màn"); under it, the sentence
-  // of `forecast.error.help`, the same for both screens.
+  // of `screen.error.help`, the same for both screens.
   'overview.error.title': 'Không đọc được dữ liệu để tính Tổng quan',
   'overview.appointments.day': 'Lịch hẹn · trong ngày',
   'overview.appointments.week': 'Lịch hẹn · cả tuần',
@@ -1199,6 +1199,37 @@ export const vi = {
   'overview.same': '=',
   'overview.points': '{value} điểm %',
   'overview.comparedWith': 'so với {value}',
+  // The period before as a whole, by its name: under a number of a period over, and in Điểm nhấn.
+  'overview.wholePeriod': 'cả {period}',
+  // D8b: under the lead number of a period in progress (mockup #hero, `cmpText`).
+  'overview.compared.day': 'so với hôm qua {value}',
+  'overview.compared.week': 'so với {value}, cùng số ngày của tuần trước',
+  'overview.compared.month': 'so với {value}, cùng số ngày của tháng trước',
+  'overview.compared.year': 'so với {value}, cùng ngày tháng của năm trước',
+  // D8b: the cumulative line of Doanh số (mockup #hero): its key, the label by the last point
+  // expected, the chart as one image, a line of its tooltip.
+  'overview.cumulative.this.week': 'Tuần này',
+  'overview.cumulative.this.month': 'Tháng này',
+  'overview.cumulative.this.year': 'Năm nay',
+  'overview.cumulative.before.week': 'Tuần trước',
+  'overview.cumulative.before.month': 'Tháng trước',
+  'overview.cumulative.before.year': 'Năm trước',
+  'overview.cumulative.expected': 'Dự kiến (Forecast)',
+  'overview.cumulative.expectedShort': 'Dự kiến',
+  'overview.cumulative.expectedPart': 'phần dự kiến',
+  'overview.cumulative.pin.week': 'Dự kiến hết {date}',
+  'overview.cumulative.pin.month': 'Dự kiến cuối tháng',
+  'overview.cumulative.pin.year': 'Dự kiến hết tháng {month}',
+  'overview.cumulative.chart': 'Doanh số cộng dồn theo ngày: {parts}',
+  'overview.cumulative.tip': '{name}: {value}',
+  'overview.cumulative.tipBefore': '{name} ({date}): {value}',
+  'overview.cumulative.day': 'Kỳ Ngày chỉ có một điểm nên không vẽ đường lũy kế.',
+  // D8b: a chart that failed to draw says so in its card (mockup components.html 10; tong-quan.html
+  // #states, "Lỗi trong một thẻ"); the rest of the screen stays.
+  'overview.chartError': 'Không vẽ được biểu đồ',
+  'overview.chartErrorNext': 'Các thẻ khác của màn vẫn dùng được.',
+  'overview.stages.error': 'Không vẽ được diễn biến KH theo nhóm',
+  'overview.stages.errorNext': 'Số chủ đạo, sáu ô chỉ số và bảng So sánh team vẫn đúng.',
   'overview.formula': '{issued} HĐ phát hành ÷ {count} RF',
   'overview.noRf': '0 RF trong kỳ · không so',
   'overview.previousNoRf': '— kỳ trước 0 RF, không so',
@@ -1227,6 +1258,11 @@ export const vi = {
   'overview.compare.collapsed': '▸',
   'overview.compare.mtd': '(MTD)',
   'overview.compare.team': 'Team',
+  // D8b: the scope of one team lists its RM (mockup `cmpCard`).
+  'overview.compare.rm': 'RM',
+  'overview.compare.rmTitle': 'RM của team {team}',
+  'overview.compare.rmHint': '{count} RM',
+  'overview.compare.rmHintTl': '{count} RM · TL {name}',
   'overview.compare.met': 'Đã gặp',
   'overview.compare.total': 'Tổng',
   // Điểm nhấn (D7): the sentences of the table of rules approved at G2 on 13/11/2026 (spec Phase 6
@@ -1240,7 +1276,6 @@ export const vi = {
   'highlights.cancelRate.up': 'Tỷ lệ hủy {value}, tăng {diff} điểm %',
   'highlights.cancelRate.down': 'Tỷ lệ hủy {value}, giảm {diff} điểm %',
   'highlights.cancelRate.before': '{range} là {value}',
-  'highlights.cancelRate.whole': 'cả {period}',
   'highlights.weekName': 'Tuần {value}',
   'highlights.cancelledOnly': '{count} HĐ hủy, kỳ này chưa có HĐ phát hành',
   'highlights.cancelledOnly.rate': 'Tỷ lệ hủy không tính được ("—")',
@@ -1703,7 +1738,8 @@ export const vi = {
   'forecast.schedule.other': 'không cộng: KH tính theo số ở lịch {date}',
   'forecast.schedule.missing': 'chưa tính: thiếu case size',
   'forecast.error.title': 'Không đọc được dữ liệu để tính Forecast',
-  'forecast.error.help':
+  // The same sentence under the error of a whole screen, Forecast and Tổng quan.
+  'screen.error.help':
     'Dữ liệu đã lưu không bị ảnh hưởng. Bấm Thử lại; nếu lỗi lặp lại, gửi chi tiết kỹ thuật dưới đây cho người hỗ trợ.',
   'person.add': '+ Nhân sự',
   'person.new': 'Nhân sự mới',

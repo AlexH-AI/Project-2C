@@ -10,6 +10,7 @@ import { useScopeState } from '../shell/ScopeContext';
 import { navigate } from '../shell/useRoute';
 import { CARD_SKIN } from './classes';
 import { FilterBar } from './FilterBar';
+import { cumulativeView } from './overview/cumulative-view';
 import { Highlights } from './overview/Highlights';
 import { AppointmentsTile, KpiCard, LeadNumber } from './overview/OverviewTiles';
 import { StageBlock } from './overview/StageBlock';
@@ -24,7 +25,8 @@ const TEAM = routeToHash({ screen: 'team' });
 
 /**
  * Tổng quan (mockup tong-quan.html, G3 đợt c): the lead number, Doanh số, beside Điểm nhấn; the
- * six tiles of `#tiles`; appointments beside customers by stage; So sánh team last. All for the
+ * six tiles of `#tiles`; appointments beside customers by stage; So sánh team last, the RM of the
+ * team at the scope of one. Under the lead number the cumulative line of its days. All for the
  * period of its pill and the scope picked, everyone, a team or an RM; it opens on the current
  * month. A tile opens Báo cáo at the period viewed, a sentence of Điểm nhấn the screen it points
  * to; the scope picked is shared. "+ Lịch hẹn" books on Lịch hẹn, as the command bar does. A
@@ -41,7 +43,7 @@ export function Overview() {
           icon="alert"
           heading={2}
           title={t('overview.error.title')}
-          next={t('forecast.error.help')}
+          next={t('screen.error.help')}
           action={<Button onClick={retry}>{t('jobs.retry')}</Button>}
           detail={{ label: t('storage.technicalDetail'), text: String(error) }}
         />
@@ -79,8 +81,12 @@ function OverviewBody() {
     [data, period, picked, today],
   );
   const compare = useMemo(
-    () => (picked.kind === 'rm' ? null : teamCompare(data, period, today)),
-    [data, period, picked.kind, today],
+    () => teamCompare(data, period, today, picked),
+    [data, period, picked, today],
+  );
+  const lines = useMemo(
+    () => cumulativeView(data, period, picked, today),
+    [data, period, picked, today],
   );
   const [lead, ...tiles] = useMemo(
     () => kpiTiles(data, period, picked, today),
@@ -146,6 +152,8 @@ function OverviewBody() {
           tile={lead}
           title={joinParts([lead.label, viewing.scope, periodLongName(period)])}
           flag={periodFlag(period, today)}
+          lines={lines}
+          period={period}
           notStarted={
             <StateNote
               size="card"
