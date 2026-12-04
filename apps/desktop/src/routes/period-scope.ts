@@ -1,8 +1,8 @@
 import { compareDates, type Period, type Scope } from '@p2c/domain';
 
 /**
- * The period and scope the numbers of Tổng quan and Báo cáo are counted for: the two picked on the
- * toolbar, which apply at once (ADR-0013 appendix 11/11/2026 §5).
+ * The period and scope the numbers of Tổng quan and Báo cáo are counted for. One picked on the
+ * toolbar applies at once: there is no "Lọc" (ADR-0013 appendix 11/11/2026 §5).
  */
 export interface PeriodScope {
   readonly period: Period;

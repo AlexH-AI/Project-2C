@@ -1,42 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { calendarDate, customPeriod, periodOf, type Period } from '@p2c/domain';
-import { PeriodPanel, type PeriodPanelLabels } from '@p2c/ui';
+import { PeriodPanel } from '@p2c/ui';
+import { PERIOD_LABELS } from './routes/period-labels';
 
-// `@p2c/ui` has no react-dom of its own, so its markup is checked from the app. A pick, ‹ › of
-// the heading and the arrows in the grid need a page: e2e/period-picker.spec.ts.
-const LABELS: PeriodPanelLabels = {
-  title: 'Kỳ thống kê',
-  kinds: {
-    group: 'Loại kỳ',
-    day: 'Ngày',
-    week: 'Tuần',
-    month: 'Tháng',
-    year: 'Năm',
-    custom: 'Tùy chọn',
-  },
-  previous: 'Kỳ trước',
-  next: 'Kỳ sau',
-  today: 'Hôm nay',
-  from: 'Từ ngày',
-  to: 'Đến ngày',
-  dateFormat: 'dd/mm/yyyy',
-  customInvalid: 'Ngày không có thật',
-  customReversed: 'Từ ngày phải trước Đến ngày',
-  customTooLong: 'Tối đa 3 tháng',
-  monthLabel: 'Tháng {value}',
-  yearLabel: 'Năm {value}',
-  pick: 'Chọn kỳ',
-  applies: 'Chọn là số cập nhật ngay',
-  weekdays: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
-  monthName: 'Tháng {value}',
-  range: '{from} – {to}',
-  previousYear: 'Năm trước',
-  nextYear: 'Năm sau',
-  previousMonth: 'Tháng trước',
-  nextMonth: 'Tháng sau',
-  customNote: 'Kỳ Tùy chọn tối đa 3 tháng, không so với kỳ trước.',
-};
+// `@p2c/ui` has no react-dom of its own, so its markup is checked from the app, with the labels
+// of the app. A pick, ‹ › of the heading and the arrows in the grid need a page:
+// e2e/period-picker.spec.ts.
 const TODAY = calendarDate(2026, 9, 15);
 const panel = (value: Period) =>
   renderToStaticMarkup(
@@ -44,7 +14,7 @@ const panel = (value: Period) =>
       value={value}
       onChange={() => {}}
       today={TODAY}
-      labels={LABELS}
+      labels={PERIOD_LABELS}
       onClose={() => {}}
     />,
   );
@@ -115,7 +85,9 @@ describe('PeriodPanel', () => {
     expect(cells(html)).toEqual([]);
     expect(html).toMatch(/<label[^>]*>Từ ngày<input[^>]*value="01\/09\/2026"/);
     expect(html).toMatch(/<label[^>]*>Đến ngày<input[^>]*value="10\/09\/2026"/);
-    expect(html).toContain('Kỳ Tùy chọn tối đa 3 tháng, không so với kỳ trước.');
+    expect(html).toContain(
+      'Kỳ Tùy chọn tối đa 3 tháng, không so với kỳ trước và không có phần dự kiến.',
+    );
   });
 
   it('always has the kinds, the line saying a choice applies at once, and "Hôm nay"', () => {

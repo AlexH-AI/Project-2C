@@ -6,10 +6,10 @@ import { viewingLine, type ViewingText } from './overview/overview-view';
 import { PERIOD_LABELS } from './period-labels';
 
 /**
- * What is being viewed, on the toolbar of Tổng quan and Báo cáo (mockup app-shell.html
- * `#toolbar`): under the name of the screen, the line of the period, the days counted and the
- * scope the numbers are for; after the scope, the period pill, then the buttons of the screen. A
- * period picked applies at once, as a scope does (ADR-0013 appendix 11/11/2026 §5).
+ * What Tổng quan and Báo cáo put on the toolbar (mockup app-shell.html `#toolbar`): under the name
+ * of the screen, the period, the days counted and the scope the numbers are for; after the scope,
+ * the period pill, then the buttons of the screen. A period picked applies at once, as a scope
+ * does: there is no "Lọc" (ADR-0013 appendix 11/11/2026 §5).
  */
 export function ViewingBar({
   period,
