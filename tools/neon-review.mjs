@@ -8,7 +8,9 @@
 //                                                        machine (stop it first) or refused
 //   node tools/neon-review.mjs status <N> [--sha <sha>]  one read for that head (default the PR's):
 //                                                        0 done, 1 failed / stale / stopped, 2
-//                                                        running or waiting for the quota, 4 none
+//                                                        running or waiting for the quota, 4 no
+//                                                        run on this machine (a REVIEW-NEON on
+//                                                        the PR or not)
 //   node tools/neon-review.mjs stop <N>                  stop the run of that PR, agy too
 //
 // 3 also means a read failed, 64 usage. The last stdout line is "NEON #<N> @<sha7>: <state>". A
@@ -30,7 +32,6 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -39,6 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gitEnv } from './git-files.mjs';
 import {
   EXIT,
+  HOOK_FOLDERS,
   USAGE,
   agyArgs,
   agyEnv,
@@ -54,6 +56,7 @@ import {
   parseArgs,
   readReport,
   runName,
+  runStatus,
   runTag,
   short,
   statusOf,
@@ -78,6 +81,15 @@ const readJson = (path) => {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
     return null;
+  }
+};
+// Something is at `path`, a link to nothing too (existsSync follows the link).
+const present = (path) => {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
   }
 };
 const writeJson = (path, value) => {
@@ -164,22 +176,25 @@ export function pidAlive(pid) {
   }
 }
 
-// What judges and drives a run lives in <root>\own\, out of the run folder and denied to agy's
-// file tools (G6 (f)): `<name>.json` the state, `<name>.git` the git folder of code\,
-// `<name>.worker` the files of the background process.
 const ownRoot = (d) => join(d.root, 'own');
-const own = (d, name, ext) => join(ownRoot(d), `${name}${ext}`);
-const stateFile = (d, name) => own(d, name, '.json');
-// A run not ended by its background process: its agy may still run when that process died.
-const UNFINISHED = new Set(['starting', 'running', 'quota']);
-// Whether the worker lives is asked only of a run going on: each ask runs tasklist (review #1651).
+/**
+ * Where the run named `name` lives (T-556: one place for them): `dir`, its folder under the root,
+ * where Neon works; in <root>\own\, out of the run folder and denied to agy (G6 (f)), `file` its
+ * state, `git` the git folder of code\, `worker` the files of its background process.
+ */
+const runPaths = (d, name) => ({
+  dir: resolve(d.root, name),
+  file: join(ownRoot(d), `${name}.json`),
+  git: join(ownRoot(d), `${name}.git`),
+  worker: join(ownRoot(d), `${name}.worker`),
+});
+const stateFile = (d, name) => runPaths(d, name).file;
+// Whether the worker lives is asked only of a run on its beat: each ask runs tasklist (review #1651).
 const statusFor = (d, state) =>
   statusOf(state, {
     now: d.now(),
     alive:
-      ['running', 'quota'].includes(state?.status) &&
-      Boolean(state.pid) &&
-      d.alive(state.pid, 'node'),
+      Boolean(state && runStatus(state.status).beats && state.pid) && d.alive(state.pid, 'node'),
   });
 /**
  * git on code\ of a run with its git folder in own\ (`state.git`), never the `.git` that code\
@@ -219,7 +234,7 @@ const sameProcess = (d, pid, at, image) =>
   Math.abs((d.startedAt(pid) ?? -Infinity) - Date.parse(at)) <= SPAWN_SLACK_MS;
 /** The agy of a run not ended yet, still alive. */
 const agyAlive = (d, state) =>
-  UNFINISHED.has(state.status) && sameProcess(d, state.agyPid, state.agyStartedAt, 'agy');
+  runStatus(state.status).unfinished && sameProcess(d, state.agyPid, state.agyStartedAt, 'agy');
 /** The state of every run on this machine. */
 function runs(d) {
   if (!existsSync(ownRoot(d))) return [];
@@ -255,31 +270,30 @@ function real(path) {
  * folder of the run that takes the old name (review #1651).
  */
 function setAside(d, name) {
-  const paths = (n) => [join(d.root, n), ...['.json', '.git', '.worker'].map((e) => own(d, n, e))];
-  const taken = (n) => paths(n).some((p) => existsSync(p));
+  const taken = (n) => Object.values(runPaths(d, n)).some((p) => existsSync(p));
   if (!taken(name)) return;
   let k = 1;
   while (taken(`${name}-${k}`)) k++;
-  const to = paths(`${name}-${k}`);
-  paths(name).forEach((p, i) => existsSync(p) && renameSync(p, to[i]));
-  const [dir, file, gitDir, worker] = to;
-  const dotGit = join(dir, 'code', '.git');
-  // Written in place: git hides the file, and Windows refuses to create a hidden file anew.
-  if (existsSync(dotGit)) {
-    truncateSync(dotGit);
-    writeFileSync(dotGit, `gitdir: ${resolve(gitDir).replace(/\\/g, '/')}\n`, { flag: 'r+' });
+  const from = runPaths(d, name);
+  const { file, ...to } = runPaths(d, `${name}-${k}`);
+  for (const [key, path] of Object.entries(from)) {
+    if (existsSync(path)) renameSync(path, key === 'file' ? file : to[key]);
+  }
+  // code\.git made anew, never written in place: Neon could have made it a link to a file outside
+  // or a folder (T-556). Removed first: Windows refuses to create a hidden file anew, and git hides
+  // it. Only in a code\ that is a folder, not a link to one.
+  const code = join(to.dir, 'code');
+  if (present(code) && lstatSync(code).isDirectory()) {
+    const dotGit = join(code, '.git');
+    rmSync(dotGit, { recursive: true, force: true });
+    writeFileSync(dotGit, `gitdir: ${resolve(to.git).replace(/\\/g, '/')}\n`);
   }
   const s = readJson(file);
   if (!s) return;
   // A dry run's comment is a file in its worker folder.
-  const comment = s.commentUrl === join(s.worker, 'comment.md') ? join(worker, 'comment.md') : null;
-  writeJson(file, {
-    ...s,
-    dir: resolve(dir),
-    git: gitDir,
-    worker,
-    commentUrl: comment ?? s.commentUrl,
-  });
+  const comment =
+    s.commentUrl === join(s.worker, 'comment.md') ? join(to.worker, 'comment.md') : null;
+  writeJson(file, { ...s, ...to, commentUrl: comment ?? s.commentUrl });
 }
 
 export function start({ pr: n, dryRun }, d) {
@@ -299,7 +313,8 @@ export function start({ pr: n, dryRun }, d) {
   const closes = pr.closingIssuesReferences ?? [];
   if (closes.length !== 1) return refuse(`PR closes ${closes.length} Issues, not one`);
   const name = runName(n, H);
-  const dir = resolve(d.root, name);
+  const { file, ...paths } = runPaths(d, name);
+  const { dir } = paths;
   const worktrees = git(['-C', d.repo, 'worktree', 'list', '--porcelain'])
     .match(/^worktree .+$/gm)
     .map((w) => real(w.slice(9)));
@@ -315,7 +330,6 @@ export function start({ pr: n, dryRun }, d) {
   );
   setAside(d, name);
   for (const sub of ['code', 'inputs', 'out']) mkdirSync(join(dir, sub), { recursive: true });
-  const paths = { dir, git: own(d, name, '.git'), worker: own(d, name, '.worker') };
   mkdirSync(paths.worker, { recursive: true });
   d.fetch(pr);
   // A merged PR is diffed from where it left its base: the first parent of its merge commit.
@@ -340,9 +354,10 @@ export function start({ pr: n, dryRun }, d) {
     home: real(d.home),
     localAppData: d.localAppData && real(d.localAppData),
     appData: d.appData && real(d.appData),
+    workspaces: [real(d.root), real(dir)],
   });
   // Everything the run is judged by stays in own\, denied to agy's file tools.
-  writeJson(stateFile(d, name), {
+  writeJson(file, {
     ...{ pr: n, issue: issue.number, head: H, base, dryRun, ...paths, files: rules },
     tag: runTag(name, d.now()),
     ...{ status: 'starting', startedAt: iso(d.now()), beatAt: null, pid: null, agyPid: null },
@@ -356,8 +371,8 @@ export function start({ pr: n, dryRun }, d) {
 
 /**
  * The state file of the head decides (review #1651): done only with the very comment the run
- * posted, so a REVIEW-NEON written by anything else never reads as done. A comment alone counts
- * only when this machine has no run of that head.
+ * posted, so a REVIEW-NEON written by anything else never reads as done, nor when this machine
+ * has no run of that head: that is none, and the pipeline starts one (T-556).
  */
 export function status({ pr: n, sha }, d) {
   const pr = JSON.parse(d.gh(['pr', 'view', String(n), '--json', 'headRefOid,comments']));
@@ -366,9 +381,7 @@ export function status({ pr: n, sha }, d) {
   // The id of a comment, as `gh pr comment` prints its link and `gh pr view` lists it.
   const idOf = (url) => /#issuecomment-(\d+)$/.exec(url ?? '')?.[1];
   const ours = (c) => idOf(c.url) !== undefined && idOf(c.url) === idOf(state.commentUrl);
-  const posted = state
-    ? state.status === 'done' && neonComment(pr.comments.filter(ours), target)
-    : neonComment(pr.comments, target);
+  const posted = state?.status === 'done' && neonComment(pr.comments.filter(ours), target);
   if (posted) {
     d.print(line(n, target, `done ${posted.verdict} ${posted.url}`));
     return EXIT.done;
@@ -385,7 +398,7 @@ export function status({ pr: n, sha }, d) {
  * at; it tries again while a process just killed still holds a file.
  */
 function cleanUp(state) {
-  const over = ['done', 'stale'].includes(state.status);
+  const { over } = runStatus(state.status);
   const gone = over
     ? [join(state.dir, 'code'), state.git]
     : [join(state.dir, 'code', 'node_modules')];
@@ -400,7 +413,7 @@ function cleanUp(state) {
 
 /** Stops the runs of the PR not ended yet: their agy and its children, then the worker. */
 export function stop({ pr: n }, d) {
-  const mine = runs(d).filter((s) => s.pr === n && UNFINISHED.has(s.status));
+  const mine = runs(d).filter((s) => s.pr === n && runStatus(s.status).unfinished);
   if (!mine.length) d.print(line(n, null, 'no run to stop'));
   for (const s of mine) {
     // agy while agy.exe holds its pid, the worker only while it beats and began when it claimed
@@ -553,6 +566,13 @@ export async function runWorker(name, d) {
     await d.install(join(state.dir, 'code'));
     for (;;) {
       save({});
+      // agy loads the hooks of its working folder and of the root (the folder of its project) as
+      // it starts, and runs them outside its sandbox (G6 (k), runs Q5, Q7a, Q8): no turn runs
+      // after one left them there, nor after another run did.
+      const hooks = [resolve(d.root), state.dir]
+        .flatMap((w) => HOOK_FOLDERS.map((f) => join(w, f)))
+        .filter(present);
+      if (hooks.length) throw new Error(`có ${hooks.join(', ')} (hook của agy)`);
       const k = state.attempts + 1;
       const run = await runAgy(d, state, k, (child) => {
         agy = child;
@@ -566,9 +586,11 @@ export async function runWorker(name, d) {
         break;
       }
       if (outcome.status === 'failed') throw new Error(outcome.reason);
+      // From own\, which Neon cannot write: the list is the machine's, whatever the folder (G6
+      // (j), run Q1), and agy never reads a folder Neon wrote outside the sandbox.
       const list = () =>
         execAsync(d.agy[0], [...d.agy.slice(1), 'conversations', 'list', '--limit', '0'], {
-          cwd: state.dir,
+          cwd: state.worker,
           env: agyEnv(process.env),
           timeoutMs: LIST_MS,
         });

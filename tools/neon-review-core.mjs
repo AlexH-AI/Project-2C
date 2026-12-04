@@ -3,7 +3,7 @@
 // unit-tested in neon-review-core.test.mjs.
 
 import { createHash } from 'node:crypto';
-import { REVIEWERS } from './session-core.mjs';
+import { REVIEWERS, neonReport } from './session-core.mjs';
 
 /** Exit codes: done, failed / stale / stopped, running or waiting for the quota, look, none. */
 export const EXIT = { done: 0, failed: 1, running: 2, look: 3, none: 4, usage: 64 };
@@ -50,6 +50,12 @@ const DENY_COMMANDS = [
   String.raw`command(regex:git(\.exe)?( .*)? (push|credential[\w-]*)( .*)?)`,
 ];
 
+// What `agy -p` loads as it starts from its working folder, the run folder, and from the folder of
+// the project neon-review, the root (G6 (k), runs Q2–Q8): hooks, which run outside the sandbox and
+// the deny rules, from the folders; rules for the model from the files.
+export const HOOK_FOLDERS = ['.agent', '.agents'];
+const RULE_FILES = ['AGENTS.md', 'GEMINI.md'];
+
 /**
  * The file rules of a run (G6 (f), Owner 03/12/2026): `--sandbox` binds only agy's terminal, its
  * own file tools write anywhere (docs/setup/neon-review.md §6, run I). Deny writing `own` (the
@@ -59,18 +65,24 @@ const DENY_COMMANDS = [
  * run code from (runs N1, N3b: the terminal still writes %TEMP%), and reading the data of the
  * Claude app and of gh, which agy's file tools read (N3a). A rule matches only an absolute path
  * with its drive letter and `/` (runs J1–J4); a rule on a folder covers what is in it, so never on
- * a folder holding the run's own (J5): `start` refuses a root in the profile.
+ * a folder holding the run's own (J5): `start` refuses a root in the profile. G6 (k), Owner
+ * 04/12/2026: deny writing what `agy -p` loads as it starts from each of `workspaces` (the root,
+ * the project's folder, and the run folder; runs Q2, Q8).
  */
-export function fileRules({ own, worktrees, home, localAppData, appData }) {
+export function fileRules({ own, worktrees, home, localAppData, appData, workspaces = [] }) {
   const path = (p) => p.replace(/\\/g, '/').replace(/\/$/, '');
   const write = [own, ...worktrees, `${home}/.gemini`, localAppData && `${localAppData}/agy`, home];
   const read = [
     ...['.claude', '.claude.json', '.ssh', '.git-credentials'].map((f) => `${home}/${f}`),
     ...(appData ? ['Claude', 'GitHub CLI'].map((f) => `${appData}/${f}`) : []),
   ];
+  const loaded = workspaces.flatMap((w) =>
+    [...HOOK_FOLDERS, ...RULE_FILES].map((f) => `${path(w)}/${f}`),
+  );
   return [
     ...write.filter(Boolean).map((p) => `write_file(${path(p)})`),
     ...read.map((p) => `read_file(${path(p)})`),
+    ...loaded.map((p) => `write_file(${p})`),
   ];
 }
 
@@ -187,17 +199,27 @@ export function agyOutcome({ code, stdout, stderr, at }) {
 // After "có": no letter (JS \b knows only ASCII, and ó is not one of them), and not the template's
 // "| không"; a table's | may follow.
 const BLOCKING_YES = String.raw`có(?![\p{L}\p{N}]|\s*\|\s*không)`;
+// A field of a finding block with one of its values, as the template writes it, never its choices
+// quoted ("có | không"): what tells a block written without its id (T-556).
+const field = (name, values) =>
+  new RegExp(String.raw`^${name}:\s*(?:${values})(?![\p{L}\p{N}]|\s*\|\s*(?:${values}))`, 'iu');
+const BLOCK_FIELDS = [field('Chặn', 'có|không'), field('Mức', 'Critical|High|Medium|Low|Nit')];
 /**
  * The template's "no" alone, in any letter case, and a full stop: never its other choice, nor a
  * note after it, which may tell of a use no list of words catches ("(chỉ search_web một lần)",
  * review #1651). The template asks for one of the two choices, nothing else.
  */
 const only = (choice) => (v) => new RegExp(`^${choice}\\.?$`, 'iu').test(v);
-// The three lines Neon declares at the end of its report, and the only values that pass.
+// The three lines Neon declares at the end of its report, and the only values that pass. The git
+// status says it is empty, or is an empty fence under the label, as a clean report pastes the
+// output; nothing at all is no declaration (a `- M x.ts` item under the label ends the value, T-556).
 const SELF = [
   ['Mạng / GitHub / web', only('không dùng')],
   ['Đọc / ghi ngoài thư mục phiên', only('không')],
-  ['git -C code status --short cuối phiên', (v) => /^(?:\(rỗng\)|rỗng)?\.?$/iu.test(v)],
+  [
+    'git -C code status --short cuối phiên',
+    (v, fenced) => /^(?:\(rỗng\)|rỗng)\.?$/iu.test(v) || (v === '' && fenced),
+  ],
 ];
 
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
@@ -225,7 +247,7 @@ function fences(lines) {
  * lines set in that are not an item; any other line ends it (review #1651). The last line with
  * the label, its code and bold marks taken off: the template puts the three at the end, and the
  * report may quote one above. In a fence (the template block copied whole), the fence's end ends
- * the value too.
+ * the value too. `fenced`: a fence of its own under the label held the value.
  */
 function declared(lines, label) {
   const bare = lines.map((l) => l.replace(/[*`]/g, ''));
@@ -233,19 +255,22 @@ function declared(lines, label) {
   if (at < 0) return null;
   const marks = fences(lines);
   const rest = [bare[at].slice(bare[at].indexOf(`${label}:`) + label.length + 1)];
+  let open = false;
   let fenced = false;
   for (let i = at + 1; i < lines.length; i++) {
     const { fence } = marks[i];
     const setIn = /^\s+\S/.test(lines[i]) && !/^\s*(?:[-*>] |#)/.test(lines[i]);
-    if (marks[at].inside ? fence || !setIn : !fenced && !fence && !setIn) break;
-    if (fence) fenced = !fenced;
+    if (marks[at].inside ? fence || !setIn : !open && !fence && !setIn) break;
+    if (fence) open = !open;
     else rest.push(lines[i]);
+    fenced ||= fence;
   }
   // Code and bold marks go at both ends.
-  return rest
+  const value = rest
     .map((l) => l.replace(/^[`*\s]+|[`*\s]+$/g, ''))
     .filter(Boolean)
     .join('\n');
+  return { value, fenced };
 }
 
 /**
@@ -253,8 +278,9 @@ function declared(lines, label) {
  * names, however a block is written) and those Neon calls blocking (`Chặn: có` lines); or
  * `{ error }` when it is not finished (first line not REVIEW-NEON: PASS | CHANGES), a self-declared
  * line is missing, says used, or not clean, or the counts do not fit (a shape not read: the
- * comment would hide findings from the review of Claude, review #1651): more lines block than
- * there are findings, CHANGES with no line blocking, PASS with one.
+ * comment would hide findings from the review of Claude, review #1651): more finding blocks than
+ * ids (a block is told by its `Chặn:` or `Mức:` line, so one written without its id counts, T-556),
+ * CHANGES with no line blocking, PASS with one.
  */
 export function readReport(raw, pr) {
   const text = raw
@@ -265,8 +291,9 @@ export function readReport(raw, pr) {
   const verdict = /^REVIEW-NEON: (PASS|CHANGES)\b/.exec(lines[0])?.[1];
   if (!verdict) return { error: `báo cáo chưa xong: dòng đầu "${lines[0].slice(0, 80)}"` };
   for (const [label, passes] of SELF) {
-    const value = declared(lines, label);
-    if (value === null || !passes(value)) return { error: `tự khai thiếu hay sai: "${label}"` };
+    const found = declared(lines, label);
+    if (!found || !passes(found.value, found.fenced))
+      return { error: `tự khai thiếu hay sai: "${label}"` };
   }
   // A line as the prompt shows it, or in bold, a list, a heading, a quote or a table (run of #1645).
   const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
@@ -274,9 +301,12 @@ export function readReport(raw, pr) {
   const blocking = plain.filter((l) =>
     new RegExp(`^Chặn:\\s*${BLOCKING_YES}`, 'iu').test(l),
   ).length;
-  if (blocking > findings || (verdict === 'CHANGES') !== blocking > 0) {
+  const blocks = Math.max(...BLOCK_FIELDS.map((f) => plain.filter((l) => f.test(l)).length));
+  if (blocks > findings || (verdict === 'CHANGES') !== blocking > 0) {
     return {
-      error: `báo cáo lệch khuôn: ${verdict}, ${blocking} dòng "Chặn: có", ${findings} phát hiện`,
+      error:
+        `báo cáo lệch khuôn: ${verdict}, ${blocking} dòng "Chặn: có", ${blocks} khối phát hiện, ` +
+        `${findings} mã phát hiện`,
     };
   }
   return { verdict, findings, blocking };
@@ -373,26 +403,38 @@ export function commentBody({ pr, head, dir, full, text, summary, limit = COMMEN
   return top + report.slice(0, limit - top.length - tail.length).trimEnd() + tail;
 }
 
-/** The newest REVIEW-NEON comment for `sha`, by someone with write access: verdict and link. */
+/**
+ * The newest REVIEW-NEON comment for `sha`, by someone with write access: verdict and link, read
+ * by neonReport of session-core, the one reader of what commentBody writes (T-556).
+ */
 export function neonComment(comments, sha) {
-  const found = comments.filter((c) => {
-    const [first, second = ''] = c.body.split('\n');
-    const named = /head `([0-9a-f]{7,40})`/.exec(second)?.[1];
-    return (
-      byReviewer(c) &&
-      /^REVIEW-NEON: (PASS|CHANGES)\b/.test(first) &&
-      named !== undefined &&
-      (named.startsWith(sha) || sha.startsWith(named))
-    );
-  });
-  const last = found.at(-1);
-  return last ? { verdict: last.body.split('\n')[0].slice(13).trim(), url: last.url } : null;
+  const report = neonReport(comments, sha);
+  return report && { verdict: report.verdict, url: report.url };
 }
 
 // The background process writes its state every 30 s (tools/neon-review.mjs); silent for this
 // long, or never claiming the run after `start`, it is gone even if its pid is in use again.
 const LOST_MS = 10 * MINUTE;
 const START_MS = 2 * MINUTE;
+
+/**
+ * What each status of a state file means, the one place it is told (T-556): `unfinished`, not
+ * ended by its background process (its agy may still run when that process died); `beats`, that
+ * process writes its state on a beat; `over`, code\ and its git folder go; `code`, what `status`
+ * gives while it holds. A status not listed reads as failed.
+ */
+const RUN_STATUS = {
+  starting: { unfinished: true, beats: false, over: false, code: EXIT.running },
+  running: { unfinished: true, beats: true, over: false, code: EXIT.running },
+  quota: { unfinished: true, beats: true, over: false, code: EXIT.running },
+  done: { unfinished: false, beats: false, over: true, code: EXIT.done },
+  stale: { unfinished: false, beats: false, over: true, code: EXIT.failed },
+  failed: { unfinished: false, beats: false, over: false, code: EXIT.failed },
+  stopped: { unfinished: false, beats: false, over: false, code: EXIT.failed },
+};
+/** The meaning of `status` (RUN_STATUS). */
+export const runStatus = (status) =>
+  Object.hasOwn(RUN_STATUS, status ?? '') ? RUN_STATUS[status] : RUN_STATUS.failed;
 
 /**
  * The status line and exit code of a run from its state file (null: no run for that head), and
@@ -403,23 +445,24 @@ export function statusOf(state, { now, alive }) {
   if (!state) return { code: EXIT.none, text: 'none' };
   const lost = { code: EXIT.failed, text: 'failed: tiến trình nền mất' };
   const { status } = state;
+  const { beats, code } = runStatus(status);
   if (status === 'starting') {
     return now - Date.parse(state.startedAt) < START_MS
-      ? { code: EXIT.running, text: 'running (đang khởi động)' }
+      ? { code, text: 'running (đang khởi động)' }
       : lost;
   }
-  if (status === 'running' || status === 'quota') {
+  if (beats) {
     if (!alive || now - Date.parse(state.beatAt) > LOST_MS) return lost;
     return status === 'quota'
-      ? { code: EXIT.running, text: `quota: mở lại lúc ${state.resetsAt}` }
-      : { code: EXIT.running, text: `running (lần ${state.attempts})` };
+      ? { code, text: `quota: mở lại lúc ${state.resetsAt}` }
+      : { code, text: `running (lần ${state.attempts})` };
   }
   if (status === 'done') {
     return state.dryRun
-      ? { code: EXIT.done, text: `done (dry-run): ${state.commentUrl}` }
+      ? { code, text: `done (dry-run): ${state.commentUrl}` }
       : { code: EXIT.failed, text: 'failed: done mà PR không có comment REVIEW-NEON của head này' };
   }
-  return { code: EXIT.failed, text: state.reason ? `${status}: ${state.reason}` : status };
+  return { code, text: state.reason ? `${status}: ${state.reason}` : status };
 }
 
 /** The id of the conversation whose title (`agy conversations list`) opens with `tag`. */
