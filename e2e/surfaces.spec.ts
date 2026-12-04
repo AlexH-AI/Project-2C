@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
   asExe,
+  createKycCustomer,
   drawnCorner,
   lowestContrast,
   markOs,
@@ -309,6 +310,67 @@ test('Tổng quan reads 4.5:1 on its fills: the pill of the change, a 0 on an op
   await measure('the solid window');
   await onBrightestGlass(page);
   await measure('glass');
+});
+
+// D8b (review of PR 1664; Owner 04/12/2026, "A: viên nền đặc"): --danger as small text is under
+// 4.5:1 on a card over the brightest glass, so a Doanh số below 0 stands in a pill of its own fill.
+test('a Doanh số below 0 of So sánh team reads 4.5:1 on a team, the team open and an RM under the pointer', async ({
+  page,
+}) => {
+  await asExe(page);
+  // A policy issued in August and cancelled today: the day's Doanh số of its RM is below 0, and
+  // of the team too, by more than a day of the simulated data issues.
+  await createKycCustomer(page, 'Hà Số Âm');
+  const policies = region(page, 'Hợp đồng');
+  await policies.getByRole('button', { name: '+ Hợp đồng' }).first().click();
+  const added = page.getByRole('dialog', { name: 'Hợp đồng mới · đã nộp' });
+  await added.getByRole('textbox', { name: /^Ngày nộp/ }).fill('20/08');
+  await added.getByRole('textbox', { name: /^FYP nộp/ }).fill('9 tỷ');
+  await added.getByRole('button', { name: 'Lưu HĐ' }).click();
+  await policies.getByRole('button', { name: /^Phát hành HĐ nộp 20\/08/ }).click();
+  const issue = page.getByRole('dialog', { name: 'Phát hành HĐ' });
+  await issue.getByRole('textbox', { name: /^Ngày phát hành/ }).fill('25/08');
+  await issue.getByRole('button', { name: 'Phát hành', exact: true }).click();
+  await policies.getByRole('button', { name: /^Hủy HĐ nộp/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Hủy HĐ' })
+    .getByRole('button', { name: 'Hủy HĐ', exact: true })
+    .click();
+  await expect(policies).toContainText('Đã hủy 15/09/2026');
+
+  // Through the sidebar: a page load would open the simulated data again.
+  await page.getByRole('link', { name: 'Tổng quan' }).click();
+  await page.getByRole('group', { name: 'Kỳ thống kê' }).getByRole('button').nth(1).click();
+  await page.getByRole('dialog', { name: 'Chọn kỳ' }).getByRole('radio', { name: 'Ngày' }).click();
+  await page.keyboard.press('Escape');
+  const table = page.getByRole('table', { name: 'So sánh team' });
+  const below = page.getByRole('cell', { name: /^-[\d.,]+ (tr|tỷ)$/ });
+  const team = table
+    .getByRole('row')
+    .filter({ has: page.getByRole('button') })
+    .filter({ has: below });
+  const rm = table
+    .getByRole('row')
+    .filter({ hasNot: page.getByRole('button') })
+    .filter({ has: below })
+    .first();
+  await expect(team).toHaveCount(1);
+
+  for (const on of ['the solid window', 'glass']) {
+    if (on === 'glass') await onBrightestGlass(page);
+    await page.mouse.move(0, 0);
+    expect(await lowestContrast(team), `a team, ${on}`).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+    await team.getByRole('button').click();
+    await page.mouse.move(0, 0);
+    expect(await lowestContrast(team), `the team open, ${on}`).toBeGreaterThanOrEqual(
+      TEXT_CONTRAST,
+    );
+    await rm.hover();
+    expect(await lowestContrast(rm), `an RM under the pointer, ${on}`).toBeGreaterThanOrEqual(
+      TEXT_CONTRAST,
+    );
+    await team.getByRole('button').click();
+  }
 });
 
 // The gold tint on the material of a card: --text-2 and --text-3 are under 4.5:1 there, as on the

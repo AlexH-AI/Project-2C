@@ -108,7 +108,7 @@ Trình đọc màn hình (ví dụ Narrator) đọc được số của biểu �
 
 ![Bảng So sánh team](img/02-tong-quan-so-sanh-team.png)
 
-Bảng **So sánh team** (góc nhìn Toàn bộ) đặt các team cạnh nhau, chín cột số: Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, HĐ hủy, Doanh số, Tỷ lệ chốt, Tỷ lệ hủy; dòng **Tổng** cộng mọi team (hai tỷ lệ của dòng Tổng tính từ tổng: tổng HĐ phát hành ÷ tổng RF, tổng HĐ hủy ÷ tổng HĐ phát hành, không lấy trung bình). Số 0 viết nhạt; Doanh số âm viết đỏ; thanh mờ sau Doanh số của mỗi team cho thấy team đó so với team cao nhất.
+Bảng **So sánh team** (góc nhìn Toàn bộ) đặt các team cạnh nhau, chín cột số: Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, HĐ hủy, Doanh số, Tỷ lệ chốt, Tỷ lệ hủy; dòng **Tổng** cộng mọi team (hai tỷ lệ của dòng Tổng tính từ tổng: tổng HĐ phát hành ÷ tổng RF, tổng HĐ hủy ÷ tổng HĐ phát hành, không lấy trung bình). Số 0 viết nhạt; Doanh số âm viết đỏ, trong một viên nền đỏ sẫm; thanh mờ sau Doanh số của mỗi team cho thấy team đó so với team cao nhất.
 
 Bấm một team để xem các RM của team ngay bên dưới; bấm lại để thu. Bảng không so với kỳ trước.
 

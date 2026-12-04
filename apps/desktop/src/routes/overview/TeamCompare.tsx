@@ -29,6 +29,13 @@ const LOOK = { zero: 'text-fg-3', negative: 'text-danger' } as const;
  * under the pointer: --text-3 is under 4.5:1 there (review of PR 1664).
  */
 const LIT = { ...LOOK, zero: 'text-fg-2' } as const;
+/**
+ * A Doanh số below 0 stands in a pill of its own fill (`label-fill`), as the change of the lead
+ * number does: --danger as small text is under 4.5:1 on a card over the brightest glass, on any
+ * row (Owner 04/12/2026, "A: viên nền đặc"; the mockup writes it bare). The pill reaches into the
+ * room of the cell, so the digits stay in line with those of the other rows.
+ */
+const BELOW = 'label-fill -mr-1.5 rounded-chip px-1.5 py-0.5';
 
 function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; lit?: boolean }) {
   const rest = 1 - (cell.bar ?? 0);
@@ -41,7 +48,7 @@ function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; li
           <i style={{ flex: rest }} />
         </span>
       )}
-      <span className="relative">{cell.text}</span>
+      <span className={`relative ${cell.look === 'negative' ? BELOW : ''}`}>{cell.text}</span>
     </td>
   );
 }
