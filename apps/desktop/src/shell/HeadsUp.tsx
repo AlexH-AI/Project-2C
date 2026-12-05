@@ -47,6 +47,12 @@ const onResize = (listener: () => void) => {
 };
 const narrowNow = () => innerWidth < NARROW_WIDTH;
 
+/** Whether a part of the pill is cut by an ellipsis, down to nothing too. */
+const cutIn = (pill: HTMLElement) =>
+  [...pill.children].some(
+    (part) => part instanceof HTMLElement && part.scrollWidth > part.clientWidth,
+  );
+
 /**
  * The app's clock (`clockNow`, the e2e day pinned), what "còn 25 phút" counts from: read on every
  * render of the toolbar, and as each minute starts and as the window wakes (`watchMinute`). The
@@ -165,25 +171,32 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
   const words = pillText(view, now, narrow, (a) => nameOf(a.customerId));
   const { what, who, when } = words;
   const jobName = job && nameOf(job.customerId);
-  // Once today has none left, "kế tiếp …" gives way first, down to nothing, where no pointer
-  // reaches its own `title`: a phrase cut, the pointer over the pill reads all of its words. Only
-  // there and then: kept, the title would be the description of the pill (DR6-187).
-  const [cutUnderPointer, setCutUnderPointer] = useState(false);
-  const dayOver = !job && !words.today && when !== '';
+  // A phrase gives way down to nothing, where no pointer reaches it: one cut, the pointer over
+  // the pill reads all of its words, whatever they say of the appointments. Only there and then:
+  // kept, the title would be the description of the pill (DR6-187). `null` off the pill.
+  const [cutUnderPointer, setCutUnderPointer] = useState<boolean | null>(null);
+  const pointed = cutUnderPointer !== null;
+  // Under a pointer that stays, what is cut changes with the words and with the room the toolbar
+  // leaves them, which is not only `narrow`: measured again as a part or the pill changes size,
+  // and from the start as the words change, since a part cut keeps its size (review of PR 1689).
+  useLayoutEffect(() => {
+    const button = pill.current;
+    if (!pointed || !button) return;
+    const sized = new ResizeObserver(() =>
+      setCutUnderPointer((was) => (was === null ? null : cutIn(button))),
+    );
+    sized.observe(button);
+    for (const part of button.children) sized.observe(part);
+    return () => sized.disconnect();
+  }, [pointed, pill, words.text, job, narrow]);
   return (
     <span ref={root} className="relative flex min-w-0 justify-center">
       <button
         ref={pill}
         type="button"
-        title={dayOver && cutUnderPointer ? words.text : undefined}
-        onPointerEnter={(event) =>
-          setCutUnderPointer(
-            [...event.currentTarget.children].some(
-              (part) => part instanceof HTMLElement && part.scrollWidth > part.clientWidth,
-            ),
-          )
-        }
-        onPointerLeave={() => setCutUnderPointer(false)}
+        title={!job && cutUnderPointer ? words.text : undefined}
+        onPointerEnter={(event) => setCutUnderPointer(cutIn(event.currentTarget))}
+        onPointerLeave={() => setCutUnderPointer(null)}
         // A failure's press runs its job again, as the pill says (mockup `#now`).
         aria-haspopup={failed ? undefined : 'dialog'}
         aria-expanded={failed ? undefined : open}
@@ -219,8 +232,6 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
             {who && when && <span className="text-fg-3">{t('sep.dot')}</span>}
             {when && (
               <span
-                // No row of the panel of today names the day of the next one: cut, a hover reads it.
-                title={when}
                 className={`min-w-0 truncate text-fg-2 tabular-nums ${words.today ? '' : 'shrink-100000'}`}
               >
                 {when}

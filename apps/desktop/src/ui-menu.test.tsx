@@ -37,6 +37,17 @@ describe('MenuRows', () => {
   it('keeps its rows out of the Tab order: the arrows move among them', () => {
     expect(tags(rows(), 'tabindex="-1"')).toHaveLength(3);
   });
+
+  // DS-37: a long name is cut in its row, at 320 px.
+  it('gives the words of each row as their `title`, read whole on a hover; the row is named by them', () => {
+    const html = rows();
+
+    for (const { label } of ROWS)
+      expect(html).toMatch(new RegExp(`<span title="${label}"[^>]*>${label}</span>`));
+    // No name nor description of its own on a row: its words say it, once.
+    expect(tags(html, 'title=')).toHaveLength(0);
+    expect(tags(html, 'aria-label=')).toHaveLength(0);
+  });
 });
 
 describe('MenuButton', () => {
