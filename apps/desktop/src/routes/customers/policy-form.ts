@@ -430,7 +430,7 @@ function monthEffects(
   });
   const within = before && after && sameMonth(before.date, after.date);
   const effects = within
-    ? [effect(after, after.fyp - before.fyp)]
+    ? [effect(after, addMoney(after.fyp, -before.fyp))]
     : [
         ...(before ? [effect(before, -before.fyp)] : []),
         ...(after ? [effect(after, after.fyp)] : []),

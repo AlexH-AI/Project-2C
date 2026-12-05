@@ -309,4 +309,16 @@ describe('metricDeltas (spec Phase 4 §4.2)', () => {
   it('gives no close-rate change when the current window has no RF', () => {
     expect(metricDeltas(metrics(0, 1), metrics(2, 1)).closeRatePoints).toBeNull();
   });
+
+  // A change of money is exact or it is not given, as every sum of money (`addMoney`): two totals
+  // of opposite signs at the cap are twice the cap apart, past a safe integer.
+  it.each(['caseSize', 'issuedFyp', 'cancelledFyp', 'revenue'] as const)(
+    'throws a RangeError when the change of %s is past a safe integer',
+    (field) => {
+      const only = (amount: number): PeriodMetrics => ({ ...metrics(0, 0), [field]: amount });
+      const cap = Number.MAX_SAFE_INTEGER;
+      expect(() => metricDeltas(only(cap), only(-cap))).toThrow(RangeError);
+      expect(() => metricDeltas(only(-cap), only(cap))).toThrow(RangeError);
+    },
+  );
 });

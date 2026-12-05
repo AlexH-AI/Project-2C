@@ -270,6 +270,13 @@ describe('policyChange', () => {
     ]);
   });
 
+  // The difference within a month is exact or it is not given, as every sum of money (`addMoney`).
+  // No saved FYP is below 0, so only a policy made up here is that far from the one typed.
+  it('throws a RangeError when the FYP of a month changes by more than a safe integer', () => {
+    const saved = { ...policy, issuedFyp: -Number.MAX_SAFE_INTEGER };
+    expect(() => change({ date: '18/9', fyp: '400tr' }, {}, saved)).toThrow(RangeError);
+  });
+
   it('has no effect when no month gains or loses, or while a field is wrong', () => {
     expect(change({ date: '19/9', fyp: '400tr' }, { submittedDate: '21/8' }).effects).toEqual([]);
     expect(change({ date: '18/9', fyp: '0' }).effects).toEqual([]);
