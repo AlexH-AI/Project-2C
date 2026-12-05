@@ -132,6 +132,7 @@ describe('ledgerColumns', () => {
     const { total } = ledgerRows(GOLDEN, JAN_2027, ALL, MARCH_2027);
     const { N4, N3, N2, N1 } = total.stages!;
     expect(openColumn.value(total)).toBe(N4 + N3 + N2 + N1);
+    expect(openColumn.text(total)).toBe(String(N4 + N3 + N2 + N1));
     expect(N4 + N3 + N2 + N1).toBeGreaterThan(0);
     const notStarted = ledgerRows(GOLDEN, JAN_2027, ALL, d(2026, 12, 20)).total;
     expect([openColumn.value(notStarted), openColumn.text(notStarted)]).toEqual([null, '—']);
@@ -217,6 +218,7 @@ describe('ledgerRows Theo mốc', () => {
   it.each<[string, Period]>([
     ['Tuần', periodOf('week', MTD)],
     ['Tháng (M01)', JAN_2027],
+    ['Tháng 02/2027 (M02)', periodOf('month', d(2027, 2, 1))],
     ['Năm', periodOf('year', MTD)],
     ['Tùy chọn 55 ngày (M03)', customPeriod(d(2027, 1, 20), d(2027, 3, 15))],
     ['Tùy chọn 16 ngày (M04)', customPeriod(d(2027, 1, 5), d(2027, 1, 20))],
@@ -278,6 +280,16 @@ describe('KPI tháng · đạt', () => {
       [2 * BILLION, null, '—'],
       [1 * BILLION, null, '—'],
       [3 * BILLION, null, '—'],
+    ]);
+  });
+
+  it('Doanh số below 0: the cell writes 0%, the value keeps the true ratio (G35, G40)', () => {
+    const teamTargets = [target('team-a', '2028-02', 2), target('team-b', '2028-02', 1)];
+    const feb = periodOf('month', d(2028, 2, 1));
+    expect(cells({ ...GOLDEN_B, teamTargets }, feb, ALL, MARCH_2028)).toEqual([
+      [2 * BILLION, 0.1, '2 tỷ · 10%'],
+      [1 * BILLION, -0.4, '1 tỷ · 0%'],
+      [3 * BILLION, -200_000_000 / (3 * BILLION), '3 tỷ · 0%'],
     ]);
   });
 

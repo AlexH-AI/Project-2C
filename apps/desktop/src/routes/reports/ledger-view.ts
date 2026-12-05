@@ -19,7 +19,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { formatAmountCompact } from '../money-view';
-import { countedWindow, rateText } from '../overview/overview-view';
+import { countedWindow, percentText } from '../overview/overview-view';
 import {
   REPORT_COLUMNS,
   reportRows,
@@ -121,10 +121,13 @@ function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
       const rate = reached(figures);
       return rate && rate.numerator / rate.denominator;
     };
-    // "3 tỷ · 76.7%": the KPI, then the part of it achieved.
+    // "3 tỷ · 76.7%": the KPI, then the part of it achieved, never below 0% though Doanh số may
+    // be (mockup `pct`, as `kpiShare` of Forecast); `value` keeps the true ratio.
     const text = (figures: LedgerFigures) => {
       const rate = reached(figures);
-      return rate ? joinParts([formatAmountCompact(rate.denominator), rateText(rate)]) : none;
+      if (!rate) return none;
+      const share = percentText(Math.max(0, closeRatePercent(rate)));
+      return joinParts([formatAmountCompact(rate.denominator), share]);
     };
     return { key, label: t('reports.ledger.target'), format: 'percent', computed, value, text };
   }
@@ -214,7 +217,8 @@ export function cancelledPolicies(
 ): CancelledRow[] {
   const counted = countedWindow(period, today);
   if (!counted) return [];
-  const nameOf = new Map([...data.customers, ...data.teams].map((item) => [item.id, item.name]));
+  const customers = new Map(data.customers.map((customer) => [customer.id, customer.name]));
+  const teams = new Map(data.teams.map((team) => [team.id, team.name]));
   const people = new Map(data.people.map((person) => [person.id, person]));
   return cancelledInPeriod(data, counted, scope)
     .map(({ policy, issuedDate, cancelledDate, fyp }) => {
@@ -225,9 +229,9 @@ export function cancelledPolicies(
         issuedDate,
         cancelledFyp: fyp,
         customerId: policy.customerId,
-        customer: nameOf.get(policy.customerId) ?? '',
+        customer: customers.get(policy.customerId) ?? '',
         rm: rm?.name ?? '',
-        team: (rm?.teamId && nameOf.get(rm.teamId)) ?? '',
+        team: (rm?.teamId && teams.get(rm.teamId)) ?? '',
       };
     })
     .sort(
