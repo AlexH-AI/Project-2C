@@ -81,7 +81,11 @@ function Chip({
       onClick={onClick}
       className={`${CHIP} ${on ? ON : OFF}`}
     >
-      <span className="truncate">{name}</span>
+      {/* Cut by an ellipsis in a narrow column: a hover reads the name (`title`). On the words, not
+          the button, whose name stays the name and the count. */}
+      <span title={name} className="truncate">
+        {name}
+      </span>
       <span className={`ml-auto tabular-nums ${on ? 'text-accent' : 'text-fg-3'}`}>
         {formatNumber(count)}
       </span>

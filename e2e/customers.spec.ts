@@ -261,6 +261,13 @@ test('the search lights a match at the top of its column, one past "+ n KH" too;
   await expect(list(page).getByRole('option')).toHaveCount(1);
   await expect(list(page).getByRole('option')).toContainText(name);
   await expect(list(page).getByRole('option')).toContainText(code);
+  // DS-36: "KH – RM – Team" ends in an ellipsis once too long for the list, so the words are
+  // their own `title`, what a hover reads.
+  const words = list(page)
+    .getByRole('option')
+    .getByTitle(/ – RM .+ – /);
+  await expect(words).toHaveText((await words.getAttribute('title'))!);
+  expect(await words.getAttribute('title')).toMatch(new RegExp(`^${name} – RM .+ – .+$`));
   // The sum of the columns still adds up to the summary.
   const [open] = await summary(page);
   expect(sum(await counts(page, OPEN))).toBe(open);

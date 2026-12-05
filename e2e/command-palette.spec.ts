@@ -218,6 +218,21 @@ test('"xyz" finds nothing; masked, a customer is found by the real name and show
 }) => {
   const name = await aCustomer(page);
   await page.keyboard.press(paletteKey(browserName));
+  // DS-36: the words of the row of a customer and of an RM end in an ellipsis once too long for
+  // the bar, so they are their own `title`, what a hover reads.
+  const group = palette(page).getByRole('group', { name: 'Khách hàng' });
+  const words = group
+    .getByRole('option')
+    .first()
+    .getByTitle(/ – RM .+ – /);
+  await field(page).fill(plain(name));
+  await expect(words).toHaveText((await words.getAttribute('title'))!);
+  expect(await words.getAttribute('title')).toMatch(new RegExp(`^${name} – RM .+ – .+$`));
+  await field(page).fill('nguyen');
+  const rm = palette(page).getByRole('group', { name: 'RM' }).getByRole('option').first();
+  const rmWords = rm.getByTitle(/^RM .*nguyễn.* – .+$/i);
+  await expect(rmWords).toHaveText((await rmWords.getAttribute('title'))!);
+
   await field(page).fill('xyz');
   await expect(options(page)).toHaveCount(0);
   await expect(palette(page).getByRole('status')).toContainText(
@@ -228,7 +243,10 @@ test('"xyz" finds nothing; masked, a customer is found by the real name and show
   await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
   await page.keyboard.press(paletteKey(browserName));
   await field(page).fill(plain(name));
-  const group = palette(page).getByRole('group', { name: 'Khách hàng' });
   await expect(group.getByRole('option').first()).toContainText(maskName(name));
   await expect(group).not.toContainText(name);
+  // The `title` names the customer masked too: no real name is left in one.
+  await expect(words).toHaveText((await words.getAttribute('title'))!);
+  expect((await words.getAttribute('title'))!.startsWith(`${maskName(name)} – RM `)).toBe(true);
+  await expect(palette(page).getByTitle(name)).toHaveCount(0);
 });

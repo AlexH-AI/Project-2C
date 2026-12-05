@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent, type RefObject } from 'react';
 import { NavIcon } from '@p2c/ui';
 import { t } from '../../i18n';
-import { CustomerName, useNameMask } from '../../shell/NameMask';
+import { CustomerName, useMasked, useNameMask } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { navigate } from '../../shell/useRoute';
 import { stageBadge } from '../stage-badge';
@@ -48,6 +48,7 @@ export function CustomerSearch({
 }) {
   const id = useId();
   const { masked } = useNameMask();
+  const shown = useMasked();
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   const hits = found ? [...found.inside, ...found.outside] : [];
@@ -68,6 +69,7 @@ export function CustomerSearch({
   const options = (group: readonly CustomerHit[]) =>
     group.map((hit) => {
       const { customer, rm, team } = hit;
+      const sub = t('customers.search.sub', { rm: rm?.name ?? '', team: team?.name ?? '' });
       return (
         <div
           key={customer.id}
@@ -78,7 +80,9 @@ export function CustomerSearch({
           className={`${OPTION} ${hit === hits[at] ? PICKED : ''}`}
         >
           {stageBadge(customer.stage)}
-          <span className="min-w-0 flex-1 truncate">
+          {/* Cut by an ellipsis once too long: a hover reads the words as drawn, the name masked
+              or not (`title`). */}
+          <span title={`${shown.name(customer.name)} ${sub}`} className="min-w-0 flex-1 truncate">
             <b className="font-semibold">
               {masked ? (
                 <CustomerName name={customer.name} />
@@ -86,9 +90,7 @@ export function CustomerSearch({
                 <Lit text={customer.name} query={query} />
               )}
             </b>{' '}
-            <span className="text-sm text-fg-2">
-              {t('customers.search.sub', { rm: rm?.name ?? '', team: team?.name ?? '' })}
-            </span>
+            <span className="text-sm text-fg-2">{sub}</span>
           </span>
           <span className="text-xs text-fg-2 tabular-nums">
             <Lit text={customer.code} query={query} />

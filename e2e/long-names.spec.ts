@@ -408,6 +408,28 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
     await expect(pill).toHaveAttribute('title', kind === 'Team' ? `Team ${team}` : rm);
     await page.mouse.move(0, 0);
   };
+  /**
+   * DS-36: the line under the name of the screen, cut short, where the screen drew an element in
+   * it (a span read out as it changes, the name of an RM in bold): the pointer straight onto that
+   * element reads the whole line, and off the line the title is gone.
+   */
+  const expectSubReadOnChild = async (whole: RegExp) => {
+    const sub = screenSub(page);
+    await expect(sub).toHaveText(whole);
+    expect(await sub.evaluate((line) => line.scrollWidth > line.clientWidth)).toBe(true);
+    const box = (await sub.boundingBox())!;
+    const at = [box.x + 4, box.y + box.height / 2] as const;
+    const onChild = sub.evaluate((line, [x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit !== line && line.contains(hit);
+    }, at);
+    expect(await onChild, 'the pointer is on an element in the line').toBe(true);
+    await page.mouse.move(...at);
+    await expect(sub).toHaveAttribute('title', whole);
+    expect(await sub.getAttribute('title')).toBe(await sub.textContent());
+    await page.mouse.move(0, 0);
+    await expect(sub).not.toHaveAttribute('title');
+  };
 
   // A customer with an analysis by the Mock, which the file below makes one by OpenCode.
   await createKycCustomer(page, customer);
@@ -520,6 +542,23 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
       await page.mouse.move(0, 0);
       await expect(sub).not.toHaveAttribute('title');
     }
+    if (kind === 'Team') {
+      // DS-36: in the strip of the team, the name of an RM cut in its chip is the `title` of its
+      // words, what a hover reads; the chip keeps its own name, the count after the name.
+      const chip = page
+        .getByRole('region', { name: `RM của team ${team}` })
+        .getByRole('button', { name: new RegExp(`^${rm}`) });
+      const words = chip.getByTitle(rm, { exact: true });
+      await expect(words).toHaveText(rm);
+      expect(await words.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+      await expect(chip).toHaveAccessibleName(new RegExp(`^${rm}\\s*\\d+$`));
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      // That RM picked in the strip: the line starts with the name in bold, an element of its own.
+      await chip.click();
+      await expectSubReadOnChild(new RegExp(`^${rm} · .+ đã đóng$`));
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+    }
     for (const view of ['Bảng', 'Kanban']) {
       await page
         .getByRole('radiogroup', { name: 'Cách xem' })
@@ -535,6 +574,11 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
     // Tổng quan and Báo cáo are for the scope picked, at once.
     await open(page, 'Tổng quan');
     await sweep(page, `Tổng quan, ${kind}`);
+    if (kind !== 'Toàn bộ') {
+      // The line of Tổng quan is one element, read out as it changes; the smallest window.
+      await page.setViewportSize({ width: 1100, height: 700 });
+      await expectSubReadOnChild(new RegExp(`${kind === 'Team' ? `Team ${team}` : rm}$`));
+    }
     await open(page, 'Báo cáo');
     await sweepEach(page, 'Bảng báo cáo', `Báo cáo, ${kind}`);
   }

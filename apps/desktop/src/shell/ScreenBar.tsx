@@ -1,4 +1,5 @@
-import { createContext, use, useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, use, useEffect, useMemo, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { macDragRegion } from './platform';
 
@@ -49,6 +50,23 @@ export function Toolbar({
   const [sub, setSub] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const slots = useMemo(() => ({ sub, actions }), [sub, actions]);
+  // A line cut short shows whole as the tooltip of the pointer over it, and only then: kept, the
+  // title would be the description of the line, an old one once the line changes (DR6-187). By
+  // the DOM's own events: what a screen draws in the line comes through a portal, so React's
+  // enter and leave of the line miss the pointer on it (review of PR 1679).
+  useEffect(() => {
+    if (!sub) return;
+    const enter = () => {
+      if (sub.scrollWidth > sub.clientWidth) sub.title = sub.textContent ?? '';
+    };
+    const leave = () => sub.removeAttribute('title');
+    sub.addEventListener('pointerenter', enter);
+    sub.addEventListener('pointerleave', leave);
+    return () => {
+      sub.removeEventListener('pointerenter', enter);
+      sub.removeEventListener('pointerleave', leave);
+    };
+  }, [sub]);
   return (
     <BarSlotsContext value={slots}>
       {/* The macOS window moves by the free space of the toolbar (VA5): the bar itself and the
@@ -73,17 +91,10 @@ export function Toolbar({
             {title}
           </h1>
           {/* --text-2, not the mockup's --text-3: over the bright cells that scroll under the
-              scroll edge, --text-3 is below 4.5:1 here. A line cut short shows whole as the
-              tooltip of the pointer over it, and only then: kept, the title would be the
-              description of the line, an old one once the line changes (DR6-187). */}
+              scroll edge, --text-3 is below 4.5:1 here. */}
           <p
             ref={setSub}
             data-slot="screen-sub"
-            onPointerEnter={(event) => {
-              const line = event.currentTarget;
-              if (line.scrollWidth > line.clientWidth) line.title = line.textContent ?? '';
-            }}
-            onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}
             className="m-0 truncate text-sm text-fg-2 tabular-nums empty:hidden"
           />
         </div>

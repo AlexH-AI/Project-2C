@@ -31,6 +31,9 @@ function Lit({ text, query }: { text: string; query: string }) {
   );
 }
 
+/** "– <team>" after the name of an RM: drawn, and in the `title` a hover reads the row whole by. */
+const subOf = (hit: RmHit) => t('team.searchRm.sub', { team: hit.team?.name ?? '' });
+
 /**
  * "Tìm RM" of Team & nhân sự (C2b, mockup search-rm-team.html `#team`): a combobox whose list names
  * the best matches "RM Họ tên – Team" (`rmMatches`). ↑ ↓ pick, Enter or a click opens the page of
@@ -100,15 +103,17 @@ export function RmSearch({ people, teams }: { people: readonly Person[]; teams: 
               onClick={() => pick(hit)}
               className={`${OPTION} ${hit === hits[at] ? PICKED : HOVER}`}
             >
-              <span className="min-w-0 flex-1 truncate">
+              <span
+                title={`${t('rmPage.role')} ${hit.rm.name} ${subOf(hit)}`}
+                className="min-w-0 flex-1 truncate"
+              >
                 {t('rmPage.role')}{' '}
                 <b className="font-semibold">
                   <Lit text={hit.rm.name} query={query} />
                 </b>{' '}
                 <span className="text-sm text-fg-2">
                   {/* The team with its icon (C3, mockup `.pal-o .tmark`). */}
-                  {hit.team && <TeamMark team={hit.team} />}{' '}
-                  {t('team.searchRm.sub', { team: hit.team?.name ?? '' })}
+                  {hit.team && <TeamMark team={hit.team} />} {subOf(hit)}
                 </span>
               </span>
               <span className="text-xs text-fg-2">{t('team.searchRm.kind')}</span>

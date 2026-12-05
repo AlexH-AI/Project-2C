@@ -26,9 +26,9 @@ import {
   headsUp,
   leftText,
   missingCaseSize,
-  nextCaseSize,
   pillText,
   shownJobs,
+  todayRowText,
   watchMinute,
   type HeadsUp as HeadsUpView,
   type HeadsUpState,
@@ -165,11 +165,25 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
   const words = pillText(view, now, narrow, (a) => nameOf(a.customerId));
   const { what, who, when } = words;
   const jobName = job && nameOf(job.customerId);
+  // Once today has none left, "kế tiếp …" gives way first, down to nothing, where no pointer
+  // reaches its own `title`: a phrase cut, the pointer over the pill reads all of its words. Only
+  // there and then: kept, the title would be the description of the pill (DR6-187).
+  const [cutUnderPointer, setCutUnderPointer] = useState(false);
+  const dayOver = !job && !words.today && when !== '';
   return (
     <span ref={root} className="relative flex min-w-0 justify-center">
       <button
         ref={pill}
         type="button"
+        title={dayOver && cutUnderPointer ? words.text : undefined}
+        onPointerEnter={(event) =>
+          setCutUnderPointer(
+            [...event.currentTarget.children].some(
+              (part) => part instanceof HTMLElement && part.scrollWidth > part.clientWidth,
+            ),
+          )
+        }
+        onPointerLeave={() => setCutUnderPointer(false)}
         // A failure's press runs its job again, as the pill says (mockup `#now`).
         aria-haspopup={failed ? undefined : 'dialog'}
         aria-expanded={failed ? undefined : open}
@@ -349,15 +363,13 @@ function TodayPanel({
           const a = row.appointment;
           const state = view.today[index]!.state;
           const status = statusLabel(a, today);
-          const line = joinParts([
-            state === 'unrecorded' ? t('appointments.statusUnrecorded') : '',
-            nextCaseSize(view.today[index]!),
-            row.rm ? personLabel(row.rm) : '',
-            row.team?.name ?? '',
-          ]);
           const left = view.next?.minutesLeft;
           // As shown, masked or not: cut by an ellipsis, a hover reads it and the line (`title`).
-          const name = masked.name(row.customer?.name ?? '');
+          const words = todayRowText(view.today[index]!, {
+            customer: masked.name(row.customer?.name ?? ''),
+            rm: row.rm ? personLabel(row.rm) : '',
+            team: row.team?.name ?? '',
+          });
           return (
             <li
               key={a.id}
@@ -366,11 +378,11 @@ function TodayPanel({
             >
               <span className="w-11.5 flex-none font-semibold">{a.time}</span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <b title={name || undefined} className="truncate font-semibold">
-                  {name}
+                <b title={words.nameTitle} className="truncate font-semibold">
+                  {words.name}
                 </b>
-                <small title={line || undefined} className="truncate text-xs text-fg-2">
-                  {line}
+                <small title={words.lineTitle} className="truncate text-xs text-fg-2">
+                  {words.line}
                 </small>
               </span>
               {state === 'unrecorded' ? (

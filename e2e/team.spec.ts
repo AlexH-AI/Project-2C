@@ -966,6 +966,11 @@ test('Tìm RM finds an RM typed without accents; ↓ Enter opens their page, Esc
   await expect(options).toHaveCount(1);
   await expect(options).toContainText('RM Nguyễn Văn Hùng Sơn – Sao Mai');
   await expect(options).toContainText('Trang RM');
+  // DS-36: "RM Họ tên – Team" ends in an ellipsis once too long for the list, so the words are
+  // their own `title`, what a hover reads.
+  await expect(options.getByTitle('RM Nguyễn Văn Hùng Sơn – Sao Mai', { exact: true })).toHaveText(
+    'RM Nguyễn Văn Hùng Sơn – Sao Mai',
+  );
   await field.fill('xyz');
   await expect(page.getByText('Không có RM nào khớp "xyz"')).toBeVisible();
   await field.press('Escape');
