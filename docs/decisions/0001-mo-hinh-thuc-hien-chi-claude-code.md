@@ -371,7 +371,7 @@ Owner 05/12/2026, chat ở Home PC (phiên thường Opus, sau `/handoff`), nguy
 > review-ses: làm review, không đổi về luật, chỉ là thu gọn từ 4 xuống 2 session con.
 > Thêm 1 session con là: docs-ses: nơi các tác vụ auto-issue mẹ yêu cầu làm các pr docs, ghi lại sổ ghi chú, gom nhãn issue, tạo issue mới thay vì hiện tại là đưa trở về coding-ses1,2 làm
 
-M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phiên là cổng G1. Claude soạn phụ lục này trong PR của T-560 #1684, cùng các lựa chọn mặc định dưới; Owner duyệt ở G1 trước khi merge.
+M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phiên là cổng G1. Claude soạn phụ lục này trong PR #1685 của T-560 #1684, cùng các lựa chọn mặc định dưới; Owner duyệt cùng ngày, cả bảy lựa chọn như đề xuất: "Duyệt M18".
 
 - **Ba phiên con** (bảng phiên của skill `auto-issues`):
   - `coding-ses`, checkout chính: làm Issue (§3.1); sửa theo CI đỏ, `REVIEW: CHANGES`, tin gộp, `main` đi trước (§3.3–§3.4b, §3.8); test, push PR.
@@ -383,7 +383,7 @@ M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phi
   - review song song CI (M15); Neon và REVIEW cuối (M17);
   - merge qua `merge-pr`, rào "không tự sửa", cổng G1–G8;
   - `tools/` không đổi: dòng `Phiên code: … (auto-issues)` của thân PR và câu `Phiên review: … (auto-issues)` của REVIEW đọc mọi tên phiên (`PIPELINE_LINE` của `tools/pr-core.mjs`, `PIPELINE` của `tools/neon-review-core.mjs`).
-- **Lựa chọn Claude đặt mặc định** (Owner duyệt hay đổi ở G1):
+- **Lựa chọn Claude đặt mặc định** (Owner duyệt ở G1 ngày 05/12/2026, không đổi lựa chọn nào):
   1. PR sổ chuyển từ phiên review đã PASS sang `docs-ses`. Câu của Owner nói các việc docs trước đây "đưa trở về coding-ses1,2"; thật ra trước M18 PR sổ do phiên review viết (không `/clear`), còn đề xuất gom sổ và tạo Issue do phiên code. `docs-ses` `/clear` trước PR sổ và đọc mọi comment REVIEW trên GitHub, như brief §3.5 vốn đòi (đọc cả vòng do phiên khác viết). Phương án không chọn: giữ PR sổ ở `review-ses` (phiên vừa PASS còn context của REVIEW).
   2. Issue trong hàng đợi, kể cả Issue chỉ sửa docs, vẫn là việc của `coding-ses` theo quy trình một task; `docs-ses` chỉ làm PR docs và Issue của chính pipeline. Phương án không chọn: giao Issue chỉ sửa docs cho `docs-ses`.
   3. Vẫn chạy lần lượt: `docs-ses` không chạy cùng `coding-ses`, Issue kế chỉ bắt đầu khi PR sổ của Issue trước đã merge, nên thời gian một đợt không đổi. Phương án không chọn: cho Issue kế bắt đầu khi PR sổ còn viết (đổi định nghĩa "Issue xong" của skill §2 và thứ tự của M11).

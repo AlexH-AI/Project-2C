@@ -898,7 +898,7 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
   - `review-ses` (`Project-2C-review`): `review-pr` on each head and the Neon check into the final REVIEW; review rules unchanged.
   - `docs-ses` (main checkout folder, never switching or committing there): the review notes PR, the notes grouping proposal, the new Issues and the notes tagging PR, each PR in its own worktree.
   - One session per kind of job, cleared before each new job; "least recently used" and the "twin session" fallback are gone. Child sessions still run one at a time and an Issue is done only once its notes PR is merged.
-  - Defaults Claude set, for the OWNER to confirm or change at G1, are listed in M18 ("Lựa chọn Claude đặt mặc định"). The main ones: the notes PR moves from the review session that passed to `docs-ses`; queue Issues stay with `coding-ses` even when docs-only; the pipeline uses only `Project-2C-review`; a refused `/clear` asks the OWNER.
+  - Claude drafted M18 in PR #1685 with seven defaults ("Lựa chọn Claude đặt mặc định"); the OWNER approved them all the same day at G1: "Duyệt M18". The main ones: the notes PR moves from the review session that passed to `docs-ses`; queue Issues stay with `coding-ses` even when docs-only; the pipeline uses only `Project-2C-review`; a refused `/clear` asks the OWNER.
   - In effect once the T-560 PR is merged; the next run (#1681 → #1682) uses it, from a new orchestrating session.
 
 ## Next decision
