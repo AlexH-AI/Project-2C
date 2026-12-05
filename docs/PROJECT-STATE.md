@@ -908,14 +908,14 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
        | Issue | Content | Ledger notes | Estimated size | PR labels |
        |---|---|---|---|---|
        | T-563 #1697 | Records the decisions of 05/12 and the run 6b schedule (docs) | none | docs | none |
-       | E1a #1698 (T-564) | The numbers of Sổ số: five tables, team ▸ RM / by stage, the list of cancelled policies, four numbers with their change, monthly KPI · achieved (pure functions) | none | 250–320 / 650–750 | none |
+       | E1a #1698 (T-564) | The numbers of Sổ số: five tables, team ▸ RM / Theo mốc, the list of cancelled policies, four numbers with their change, monthly KPI · achieved (pure functions) | none | 250–320 / 650–750 | none |
        | E1b #1699 (T-565) | The 6-period trend; the summary sentence and the lead paragraph (`#brief`) (pure functions) | none | 180–250 / 450–600 | none |
        | E2a #1700 (T-566) | Bản tin: the Bản tin / Sổ số switch, letterhead, pages 1 and 2, empty / error (Sổ số stays the old table until E3a) | L268 | 330–400 / 650–780 | `build-mac` |
        | E2b #1701 (T-567) | Bản tin: pages 3 and 4; the three pages of the RM view | none | 250–330 / 500–650 | `build-mac` |
        | E3a #1702 (T-568) | Sổ số: four numbers, then five tables in place of the 17-column table | L121, L122, L127 | 330–400 / 650–780 | `build-mac` |
        | E3b #1703 (T-569) | From Tổng quan: the metric tiles and the rule 1 / 7, 6, 4 sentences go to the right place | none | 80–140 / 250–380 | `build-mac` |
        | E4 #1704 (T-570) | The light paper print, the In… button | none | 150–250 / 300–450 | `build-exe` + `build-mac` |
-       | E5a #1705 (T-571) | The Excel file template, the text-cell writer, the Team – RM and by-stage sheets | L18, L155 | 300–380 / 650–780 | none |
+       | E5a #1705 (T-571) | The Excel file template, the text-cell writer, the Team – RM and Theo mốc sheets | L18, L155 | 300–380 / 650–780 | none |
        | E5b #1706 (T-572) | The Tóm tắt sheet, the logo at the top of each sheet | none | 150–230 / 350–500 | none |
        | E6a #1707 (T-573) | The cancelled-policies, trend, Forecast and definitions sheets | L38 | 250–330 / 550–700 | none |
        | E6b #1708 (T-574) | The Excel file of the Forecast screen, its Export Excel button, the background job; retry builds from the current data | L190 | 250–330 / 550–700 | `build-mac` |
