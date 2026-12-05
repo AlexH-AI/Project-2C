@@ -100,15 +100,15 @@ function neonLine(body) {
   return null;
 }
 
+const isReview = (c) => c.body.startsWith('REVIEW:') && REVIEWERS.has(c.authorAssociation);
+
 /**
  * The last "REVIEW: …" comment of a PR written by a REVIEWER: verdict line, the head SHA
  * it names, the review level ("mức `risk:med`", skill review-pr §4) and its Neon line
  * (neonLine), null when not written. A "REVIEW-NEON:" report never opens with "REVIEW:".
  */
 export function latestReview(comments) {
-  const reviews = comments.filter(
-    (c) => c.body.startsWith('REVIEW:') && REVIEWERS.has(c.authorAssociation),
-  );
+  const reviews = comments.filter(isReview);
   if (reviews.length === 0) return null;
   const body = reviews[reviews.length - 1].body;
   const verdict = body.split('\n')[0].slice('REVIEW:'.length).trim();
@@ -167,12 +167,21 @@ export function neonReport(comments, sha) {
   return found;
 }
 
+// The head a "Neon: đã kiểm REVIEW-NEON `<sha7>` …" line names, its first code span. Read once
+// neonLine says checked: that line is then the first one opening with "Neon: đã kiểm".
+const checkedSha = (body) =>
+  /^Neon: đã kiểm[^`]*`([0-9a-f]{7,40})`/u.exec(
+    linesOf(body).find((l) => l.startsWith('Neon: đã kiểm')) ?? '',
+  )?.[1] ?? null;
+
 /**
  * The final REVIEW of `head` (ADR-0001 M17), the one the auto-issues pipeline acts on, or null.
  * The latest REVIEW must name the head, with no XIN XEM LẠI of it after (askedAgain). A docs-only
  * PR gets no Neon review (M17 scope), so that REVIEW is final. Otherwise the head needs its Neon
- * report too, and the REVIEW is final once its Neon line says it checked it, or when the report has
- * no finding. Fails closed: "checked" with no report of the head, a count it cannot read.
+ * report too, and the REVIEW is final when the report has no finding, or once its Neon line says it
+ * checked that report: the newest report of the head came before it, and the line names the head
+ * (Owner, G1 of T-557). Fails closed: "checked" with no report of the head, posted before it, or
+ * naming another head or none; a count it cannot read.
  */
 export function finalReview(comments, head, { docsOnly = false } = {}) {
   const review = latestReview(comments);
@@ -180,7 +189,11 @@ export function finalReview(comments, head, { docsOnly = false } = {}) {
   if (docsOnly) return review;
   const report = neonReport(comments, head);
   if (!report) return null;
-  return review.neon === 'checked' || report.findings === 0 ? review : null;
+  if (report.findings === 0) return review;
+  const reviewAt = comments.findLastIndex(isReview);
+  const reportAt = comments.findLastIndex((c) => neonReport([c], head));
+  const checked = review.neon === 'checked' && checkedSha(comments[reviewAt].body);
+  return checked && sameSha(checked, head) && reportAt < reviewAt ? review : null;
 }
 
 /**

@@ -770,6 +770,18 @@ describe('mergeBlockers: the Neon check of a PR of auto-issues (ADR-0001 M17)', 
     ]);
   });
 
+  it('says why a REVIEW that wrote "đã kiểm" is not final (T-557, Owner G1)', () => {
+    const other = 'Neon: đã kiểm REVIEW-NEON `1111111` (link), thêm 2 mục, 1 mục sai.';
+    for (const comments of [
+      [pass(CHECKED), report(3)],
+      [report(3), pass(other)],
+    ]) {
+      expect(mergeBlockers(pr({ body: PIPELINE, comments }), ctx())).toEqual([
+        `${NOT_CHECKED}: REVIEW-NEON của head abc1234 có 3 phát hiện; REVIEW mới nhất ghi "Neon: đã kiểm" nhưng đăng trước báo cáo đó hay nêu head khác.`,
+      ]);
+    }
+  });
+
   it('lets the final REVIEW through: report checked, or no finding in it', () => {
     for (const comments of [
       [report(3), pass(CHECKED)],
@@ -818,6 +830,57 @@ describe('mergeBlockers: the Neon check of a PR of auto-issues (ADR-0001 M17)', 
       expect(
         mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
         JSON.stringify(body),
+      ).toEqual([expect.stringContaining(NOT_CHECKED)]);
+    }
+  });
+
+  it('reads the line as a list item, in bold or with a full stop (T-557)', () => {
+    for (const line of [
+      `- ${SESSION}`,
+      `* ${SESSION}`,
+      '**Phiên code:** coding-ses1 (auto-issues)',
+      `**${SESSION}**`,
+      `${SESSION}.`,
+      `- **Phiên code:** coding-ses1 (auto-issues).`,
+      // The full stop inside the bold, a numbered item (review of PR #1675).
+      `**${SESSION}.**`,
+      `1. ${SESSION}`,
+      `2) ${SESSION}`,
+    ]) {
+      const body = `Closes #1\n\n${line}\n`;
+      expect(
+        mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
+        line,
+      ).toEqual([expect.stringContaining(NOT_CHECKED)]);
+    }
+  });
+
+  it('takes no line inside a fence: the body only quotes it (T-557)', () => {
+    for (const body of [
+      `Closes #1\n\n\`\`\`text\n${SESSION}\n\`\`\`\n`,
+      `Closes #1\n\n~~~\n${SESSION}\n~~~\n`,
+      // A fence set in under a list item, the line at the margin inside it.
+      `- dòng của pipeline:\n  \`\`\`\n${SESSION}\n  \`\`\`\n`,
+      `\`\`\`\`markdown\n\`\`\`\n${SESSION}\n\`\`\`\n\`\`\`\`\n`,
+    ]) {
+      expect(
+        mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
+        body,
+      ).toEqual([]);
+    }
+    // The line of its own after the fence still counts.
+    const after = `\`\`\`text\nx\n\`\`\`\n\n${SESSION}\n`;
+    expect(mergeBlockers(pr({ body: after, comments: [pass(PENDING), report(3)] }), ctx())).toEqual(
+      [expect.stringContaining(NOT_CHECKED)],
+    );
+  });
+
+  it('reads the line under a fence never closed: missing the PR skips the Neon check (review of PR #1675)', () => {
+    for (const fence of ['```text\nx', '````text\nx\n```']) {
+      const body = `Closes #1\n\n${fence}\n\n${SESSION}\n`;
+      expect(
+        mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
+        body,
       ).toEqual([expect.stringContaining(NOT_CHECKED)]);
     }
   });

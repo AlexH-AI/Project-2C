@@ -337,6 +337,26 @@ describe('finalReview', () => {
     expect(finalReview(comments, H)).toEqual(latestReview(comments));
   });
 
+  it('takes "đã kiểm" only after the report it checked, of this head (T-557, Owner G1)', () => {
+    // Posted before the report came: nobody checked its findings.
+    expect(finalReview([reviewOf('PASS', H, CHECKED), neonOf('CHANGES', H, 3)], H)).toBeNull();
+    // Its Neon line names the report of another head, or no head.
+    for (const line of [
+      'Neon: đã kiểm REVIEW-NEON `0110000` (link), thêm 1 mục, 0 mục sai.',
+      'Neon: đã kiểm REVIEW-NEON (link), thêm 1 mục, 0 mục sai.',
+    ]) {
+      expect(finalReview([neonOf('CHANGES', H, 3), reviewOf('PASS', H, line)], H), line).toBeNull();
+    }
+    // A newer report of the head came after it (a run again by hand): that one is not checked.
+    const rerun = [neonOf('CHANGES', H, 3), reviewOf('PASS', H, CHECKED), neonOf('CHANGES', H, 2)];
+    expect(finalReview(rerun, H)).toBeNull();
+    // After the report, naming the head by 7 characters or all 40: final.
+    for (const line of [CHECKED, `Neon: đã kiểm REVIEW-NEON \`${H}\` (link), thêm 1 mục.`]) {
+      const comments = [neonOf('CHANGES', H, 3), reviewOf('PASS', H, line)];
+      expect(finalReview(comments, H), line).toEqual(latestReview(comments));
+    }
+  });
+
   it('keeps nothing of an older head, or of a head asked to be reviewed again', () => {
     const checked = [neonOf('PASS', OLD, 1), reviewOf('PASS', OLD, CHECKED)];
     // (5) A new head: the REVIEW and the report of the old one are spent.

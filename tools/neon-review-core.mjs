@@ -227,9 +227,10 @@ const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
  * Whether each line opens or closes a fence, and whether it sits inside one, read from the top as
  * CommonMark does (review #1651): 3 or more ` or ~, set in or not (a list item), open one (a ` one
  * names no `); as many of the same or more, with nothing after, close it. Inside, a ```text of a
- * quoted hunk or of a longer fence is a line of code.
+ * quoted hunk or of a longer fence is a line of code. Also tells a PR body's own line from one it
+ * quotes in a fence (isPipelinePr of pr-core.mjs, T-557).
  */
-function fences(lines) {
+export function fences(lines) {
   let open = null;
   return lines.map((line) => {
     const [, mark, after] = FENCE.exec(line) ?? [];
@@ -257,7 +258,13 @@ function declared(lines, label) {
   const rest = [bare[at].slice(bare[at].indexOf(`${label}:`) + label.length + 1)];
   let open = false;
   let fenced = false;
-  for (let i = at + 1; i < lines.length; i++) {
+  // Blank lines right under a label with no value on its line, then a fence: the output pasted a
+  // line apart (T-557). A value on the line ends there: a fence further down is not part of it.
+  const bareLabel = rest[0].replace(/[`*\s]/g, '') === '';
+  let from = at + 1;
+  while (from < lines.length && lines[from].trim() === '') from++;
+  if (marks[at].inside || !bareLabel || !marks[from]?.fence) from = at + 1;
+  for (let i = from; i < lines.length; i++) {
     const { fence } = marks[i];
     const setIn = /^\s+\S/.test(lines[i]) && !/^\s*(?:[-*>] |#)/.test(lines[i]);
     if (marks[at].inside ? fence || !setIn : !open && !fence && !setIn) break;
