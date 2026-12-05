@@ -165,7 +165,7 @@ Mã của `neon-review` khác mã của `auto-wait neon`: `status` ra 0 xong, 1 
 
 Các hàng giao việc theo PR (review, PASS + CI đỏ, CHANGES) không cần điều kiện "chưa giao" riêng. Việc đã giao thì phiên nhận việc hoặc đang chạy, hoặc dòng cuối của nó đã khớp một trong các hàng phía trên. Hàng review không giao hai lần cho cùng `H`: review đang chạy thì hàng "Một phiên con đang chạy" khớp trước; review xong thì `review --once` ra mã 0 hay 1. Comment `XIN XEM LẠI` chỉ làm `H` cần review lại khi nó mới hơn REVIEW mới nhất, nên CHANGES của lần review lại (mới hơn comment đó) không gây review thêm lần nữa.
 
-Các hàng PASS / CHANGES chỉ khớp trên REVIEW cuối. Với PR code, các hàng Neon ở trên chúng giữ cho chúng chỉ khớp khi Neon đã xong (`neon --once` mã 0), nên một comment `REVIEW-NEON:` không do lần chạy của máy này đăng không mở đường merge. Ba hàng Neon (đang chạy, chờ lượt, gửi §3.2b) và hàng "Neon lỗi" không khớp với PR chỉ docs: với PR đó, REVIEW cuối là REVIEW hợp lệ mới nhất, và bảng chạy như M15.
+Các hàng PASS / CHANGES chỉ khớp trên REVIEW cuối. Với PR code, các hàng Neon ở trên chúng giữ cho chúng chỉ khớp khi Neon đã xong (`neon --once` mã 0), nên một comment `REVIEW-NEON:` không do lần chạy của máy này đăng không mở đường merge: khi máy chưa có lần chạy của `H`, `neon --once` ra mã 3 `no Neon run` dù PR đã có comment đó, và điều phối Neon chạy Neon cho `H` (T-556). Ba hàng Neon (đang chạy, chờ lượt, gửi §3.2b) và hàng "Neon lỗi" không khớp với PR chỉ docs: với PR đó, REVIEW cuối là REVIEW hợp lệ mới nhất, và bảng chạy như M15.
 
 **Ví dụ thứ tự sự kiện** (phút tính từ lúc push `H`; CI mỗi head 25–40 phút, review 15–25 phút, Neon 15–18 phút):
 

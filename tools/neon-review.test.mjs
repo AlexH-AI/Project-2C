@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -34,14 +35,18 @@ const REPORT = [
 const FAKE_AGY = `
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 const [scenario, ...args] = process.argv.slice(2);
-const log = 'out/agy-calls.log';
+// The run folder: the working folder, or the one of a run's own\\<name>.worker\\ folder.
+const cwd = process.cwd();
+const run = cwd.endsWith('.worker') ? resolve(cwd, '..', '..', basename(cwd, '.worker')) : cwd;
+const log = join(run, 'out', 'agy-calls.log');
 // Whether a variable reached agy: only true / false, never a value.
 const has = (name) => Object.keys(process.env).some((k) => k.toUpperCase() === name);
 const seen = { token: has('CLAUDE_CODE_MESSAGING_TOKEN'), askpass: has('GIT_ASKPASS'), path: has('PATH') };
-appendFileSync('out/agy-env.log', JSON.stringify(seen) + '\\n');
+appendFileSync(join(run, 'out', 'agy-env.log'), JSON.stringify(seen) + '\\n');
 if (args[0] === 'conversations') {
+  appendFileSync(join(run, 'out', 'agy-list-cwd.log'), cwd + '\\n');
   // quota-none: the quota ran out before agy made a conversation, so none is listed.
   if (scenario === 'quota-none') process.exit(0);
   const prompt = JSON.parse(readFileSync(log, 'utf8').split('\\n')[0])[1];
@@ -57,6 +62,11 @@ if (scenario === 'quota-none' && first) {
 }
 if (scenario.startsWith('quota') && scenario !== 'quota-none' && !args.includes('--conversation')) {
   if (scenario === 'quota') console.log(JSON.stringify({ conversation_id: '${ID}', status: 'ERROR' }));
+  // A hook of the workspace left for the next turn, which agy runs outside its sandbox (G6 (k)).
+  if (scenario === 'quota-hook') {
+    mkdirSync('.agent', { recursive: true });
+    writeFileSync('.agent/hooks.json', '{}');
+  }
   console.error('error: Individual quota reached. Resets in 2m0s.');
   console.error('AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","error_code":429,"retryable":true}');
   process.exit(1);
@@ -376,10 +386,12 @@ describe('the folder it runs in', SLOW, () => {
 describe('status', SLOW, () => {
   const posted = () => user('OWNER', `REVIEW-NEON: PASS\nPR #7, head \`${head.slice(0, 7)}\`. x`);
 
-  it('is none before a run, failed once the background process is gone, done from a comment alone', async () => {
+  it('is none before a run, a REVIEW-NEON of the head on the PR too (T-556); failed once the background process is gone', async () => {
     expect(status({ pr: 7, sha: null }, deps)).toBe(4);
+    // A comment this machine's run did not post: the pipeline starts a run of the head all the same.
     comments.push(posted());
-    expect(status({ pr: 7, sha: null }, deps)).toBe(0);
+    expect(status({ pr: 7, sha: null }, deps)).toBe(4);
+    expect(out.at(-1)).toBe(`NEON #7 @${head.slice(0, 7)}: none`);
     comments.length = 0;
     expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
     const pid = fakeWorker();
@@ -487,6 +499,49 @@ describe('runWorker', SLOW, () => {
     expect(state()).toMatchObject({ status: 'done', commentUrl: file });
     expect(readFileSync(file, 'utf8')).toMatch(/^REVIEW-NEON: CHANGES\n/);
     expect(comments).toEqual([]);
+  });
+
+  it('runs no turn of agy once the run folder holds .agent or .agents: their hooks run outside the sandbox (G6 (k), T-556)', async () => {
+    await run('quota-hook');
+    expect(calls()).toHaveLength(1);
+    expect(state()).toMatchObject({ status: 'failed', reason: expect.stringMatching(/\.agent\b/) });
+    expect(comments).toEqual([]);
+    // Nor can Neon write them: the file rules of the run deny it.
+    const [first] = calls();
+    const deny = JSON.parse(first[first.indexOf('--settings') + 1]).permissions.deny;
+    const at = realpathSync.native(runDir()).replace(/\\/g, '/');
+    expect(deny).toEqual(
+      expect.arrayContaining(
+        ['.agent', '.agents', 'AGENTS.md', 'GEMINI.md'].map((f) => `write_file(${at}/${f})`),
+      ),
+    );
+  });
+
+  it('runs no turn of agy while the root holds .agent or .agents: their hooks would run in every run (G6 (k), T-556)', async () => {
+    deps.agy[2] = 'ok';
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    // Left by an earlier run: the root is the folder of the project of agy, which Neon can write.
+    mkdirSync(join(deps.root, '.agents'));
+    await runWorker(name(), deps);
+    expect(existsSync(join(runDir(), 'out', 'agy-calls.log'))).toBe(false);
+    expect(state()).toMatchObject({
+      status: 'failed',
+      reason: expect.stringMatching(/\.agents\b/),
+    });
+    const at = realpathSync.native(deps.root).replace(/\\/g, '/');
+    expect(state().files).toEqual(
+      expect.arrayContaining(
+        ['.agent', '.agents', 'AGENTS.md', 'GEMINI.md'].map((f) => `write_file(${at}/${f})`),
+      ),
+    );
+  });
+
+  it('lists the conversations of agy from the folder of its background process, which Neon cannot write (G6 (j), T-556)', async () => {
+    await run('quota-list', true);
+    const same = (path) => realpathSync.native(path).toLowerCase();
+    const listed = readFileSync(join(runDir(), 'out', 'agy-list-cwd.log'), 'utf8').trim();
+    expect(same(listed)).toBe(same(own('.worker')));
+    expect(state()).toMatchObject({ status: 'done', conversationId: ID });
   });
 
   it('runs the prompt again after the quota when agy made no conversation to go on with (Owner 03/12/2026)', async () => {
@@ -688,6 +743,36 @@ describe('runWorker', SLOW, () => {
     expect(git(code, 'status', '--porcelain')).toBe('M a.txt');
     const same = (path) => realpathSync.native(path).toLowerCase();
     expect(same(git(code, 'rev-parse', '--absolute-git-dir'))).toBe(same(ownAside('.git')));
+  });
+
+  it('sets aside a run whose code\\.git is a hard link or a folder: nothing written through it, no throw half way (T-556)', async () => {
+    const dotGit = () => join(runDir(), 'code', '.git');
+    const asideGit = () => readFileSync(join(deps.root, `${name()}-1`, 'code', '.git'), 'utf8');
+    // A failed run keeps code\, which Neon could write: its .git a hard link to a file outside.
+    await run('dirty');
+    const victim = join(tmp, 'victim.txt');
+    writeFileSync(victim, 'original');
+    rmSync(dotGit(), { force: true });
+    linkSync(victim, dotGit());
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    expect(readFileSync(victim, 'utf8')).toBe('original');
+    expect(asideGit()).toMatch(/^gitdir: .+-1\.git\n$/);
+    rmSync(deps.root, { recursive: true });
+    await run('dirty');
+    rmSync(dotGit(), { force: true });
+    mkdirSync(join(dotGit(), 'x'), { recursive: true });
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    expect(asideGit()).toMatch(/^gitdir: .+-1\.git\n$/);
+    // code\ itself a link to a folder outside: nothing in that folder is touched.
+    rmSync(deps.root, { recursive: true });
+    await run('dirty');
+    const outside = join(tmp, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, '.git'), 'kept');
+    rmSync(join(runDir(), 'code'), { recursive: true, force: true });
+    symlinkSync(outside, join(runDir(), 'code'), 'junction');
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    expect(readFileSync(join(outside, '.git'), 'utf8')).toBe('kept');
   });
 
   it('keeps the report it posts in own\\, where no later run of Neon writes (review #1651)', async () => {

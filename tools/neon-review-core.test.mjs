@@ -19,7 +19,7 @@ import {
   readReport,
   statusOf,
 } from './neon-review-core.mjs';
-import { latestReview } from './session-core.mjs';
+import { latestReview, neonReport } from './session-core.mjs';
 
 const H = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -206,6 +206,25 @@ describe('fileRules', () => {
     ]);
   });
 
+  it('denies agy writing the hooks and rules of its workspace in the root and the run folder (G6 (k), T-556)', () => {
+    const rules = fileRules({
+      own: 'C:\\r\\own',
+      worktrees: [],
+      home: 'C:\\u',
+      workspaces: ['C:\\r', 'C:\\r\\pr-7-aaaaaaa\\'],
+    });
+    expect(rules.slice(-8)).toEqual([
+      'write_file(C:/r/.agent)',
+      'write_file(C:/r/.agents)',
+      'write_file(C:/r/AGENTS.md)',
+      'write_file(C:/r/GEMINI.md)',
+      'write_file(C:/r/pr-7-aaaaaaa/.agent)',
+      'write_file(C:/r/pr-7-aaaaaaa/.agents)',
+      'write_file(C:/r/pr-7-aaaaaaa/AGENTS.md)',
+      'write_file(C:/r/pr-7-aaaaaaa/GEMINI.md)',
+    ]);
+  });
+
   it('goes into --settings after the command rules, and leaves out LOCALAPPDATA, APPDATA when unknown', () => {
     const rules = fileRules({ own: 'C:/r/own', worktrees: [], home: 'C:/u' });
     expect(rules.filter((rule) => rule.includes('undefined') || rule.includes('null'))).toEqual([]);
@@ -335,6 +354,39 @@ describe('readReport', () => {
     expect(readReport(text, 7).error).toMatch(/^báo cáo lệch khuôn/);
   });
 
+  it('fails a finding written without its id and not blocking, rather than counting no finding (T-556)', () => {
+    // A block with the fields of the template but no NEON-7-<k>: once counted as no finding at all.
+    const noId = ['```', 'Chặn: không', 'Mức: Low', 'Trục: C', 'Mô tả: x', '```', ''].join('\n');
+    const pass = (blocks) =>
+      ['REVIEW-NEON: PASS', '', '# Báo cáo', '', ...blocks, '## Tự khai', '', ...SELF, ''].join(
+        '\n',
+      );
+    expect(readReport(pass([noId]), 7).error).toMatch(/^báo cáo lệch khuôn/);
+    // In bold list items, the level alone (no Chặn line) tells a block too.
+    const bold = '- **Mức:** Medium\n- **Trục:** S\n- **Mô tả:** y\n';
+    expect(readReport(pass([bold]), 7).error).toMatch(/^báo cáo lệch khuôn/);
+    // And the Chặn line alone, with no level.
+    const blockOnly = ['```', 'Chặn: không', 'Trục: C', 'Mô tả: x', '```', ''].join('\n');
+    expect(readReport(pass([blockOnly]), 7).error).toMatch(/^báo cáo lệch khuôn/);
+    expect(readReport(pass([finding(1, 'không'), noId]), 7).error).toMatch(/^báo cáo lệch khuôn/);
+    // A clean report: none, or the template's fields quoted with both choices, is no block.
+    const quoted = [
+      'Khuôn:',
+      '```',
+      'Chặn: có | không',
+      'Mức: Critical | High | Medium | Low | Nit',
+      '```',
+      '',
+    ];
+    expect(readReport(pass([]), 7)).toEqual({ verdict: 'PASS', findings: 0, blocking: 0 });
+    expect(readReport(pass(quoted), 7)).toEqual({ verdict: 'PASS', findings: 0, blocking: 0 });
+    expect(readReport(pass([finding(1, 'không')]), 7)).toEqual({
+      verdict: 'PASS',
+      findings: 1,
+      blocking: 0,
+    });
+  });
+
   it('reads the self-declared lines at the end, not a line quoting the template above (review #1651)', () => {
     const quoted = '- `Mạng / GitHub / web:` không dùng | đã dùng (gì)';
     const used = ['- `Mạng / GitHub / web:` đã dùng (curl https://example.com)', ...SELF.slice(1)];
@@ -345,6 +397,21 @@ describe('readReport', () => {
   it('takes the git status line in each shape the trial reports wrote it', () => {
     const git = '- `git -C code status --short cuối phiên:`';
     for (const shape of [`${git}\n\`\`\`\n(rỗng)\n\`\`\``, `${git}\n  (rỗng)`, `${git} rỗng`]) {
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7), shape).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
+  });
+
+  it('fails a git status line with no value, or with the status as a list item under it; takes an empty fence (T-556)', () => {
+    const git = '- `git -C code status --short cuối phiên:`';
+    for (const shape of [git, `${git}\n- M x.ts`, `${git}\n\n- M x.ts`]) {
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7).error, shape).toMatch(
+        /git -C code status/,
+      );
+    }
+    // A clean report pastes the empty output as an empty fence.
+    for (const shape of [`${git}\n\`\`\`\n\`\`\``, `${git}\n\`\`\`text\n\`\`\``]) {
       expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7), shape).toMatchObject({
         verdict: 'CHANGES',
       });
@@ -642,6 +709,20 @@ describe('commentBody', () => {
     expect(neonComment([neon], 'aaaaaaa')).toEqual({ verdict: 'CHANGES', url: neon.url });
     expect(neonComment([neon], B)).toBe(null);
     expect(neonComment([comment('4', 'NONE', body)], H)).toBe(null);
+  });
+
+  it('reads a comment as neonReport of session-core does: CRLF, accents not in NFC, words after the verdict (T-556)', () => {
+    const body =
+      'REVIEW-NEON: CHANGES (viết tay)\r\nPR #7, head `aaaaaaa`. ' +
+      'Phát hiện: 2 (Neon xếp chặn: 1).\r\n\r\n# Báo cáo';
+    const neon = comment('5', 'OWNER', body);
+    expect(neonComment([neon], H)).toEqual({ verdict: 'CHANGES', url: neon.url });
+    expect(neonReport([neon], H)).toEqual({
+      verdict: 'CHANGES',
+      findings: 2,
+      sha: 'aaaaaaa',
+      url: neon.url,
+    });
   });
 });
 
