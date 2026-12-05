@@ -1,0 +1,302 @@
+import {
+  byName,
+  cancelledInPeriod,
+  closeRatePercent,
+  compareDates,
+  comparisonWindows,
+  formatSignedNumber,
+  metricDeltas,
+  periodMetrics,
+  scopeTarget,
+  type CalendarDate,
+  type ComparisonWindows,
+  type MetricsData,
+  type Money,
+  type Period,
+  type Rate,
+  type Scope,
+  type TeamTarget,
+} from '@p2c/domain';
+import { joinParts, t } from '../../i18n';
+import { formatAmountCompact } from '../money-view';
+import { countedWindow, rateText } from '../overview/overview-view';
+import {
+  REPORT_COLUMNS,
+  reportRows,
+  type ReportColumn,
+  type ReportData,
+  type ReportFigures,
+  type ReportMarkRow,
+  type ReportRow,
+} from './reports-view';
+
+/** What Sổ số reads: the records of Báo cáo, and the KPI tháng of the teams. */
+export interface LedgerData extends ReportData {
+  readonly teamTargets: readonly TeamTarget[];
+}
+
+/** The four tables of numbers of Sổ số (mockup bao-cao.html `#ledger`); HĐ hủy is a list. */
+export type LedgerTable = 'results' | 'conversion' | 'appointments' | 'customers';
+
+export interface LedgerFigures extends ReportFigures {
+  /** KPI tháng of a team row, or of Tổng, in a Month period when set (`scopeTarget`); else null. */
+  readonly target: Money | null;
+}
+
+export type LedgerRow = ReportRow & LedgerFigures;
+
+/** A team and its RM by name; in the Team scope the one group has no team row. */
+export interface LedgerGroup {
+  readonly team: LedgerRow | null;
+  readonly rms: readonly LedgerRow[];
+}
+
+export interface LedgerRows {
+  /** Theo team; null in the RM scope, which has Theo mốc only. */
+  readonly byTeam: readonly LedgerGroup[] | null;
+  readonly byMark: readonly (ReportMarkRow & { readonly target: null })[];
+  /** Tổng under either: Σ team (Toàn bộ), Σ RM (a team), the RM itself. */
+  readonly total: LedgerRow;
+}
+
+/** A figure column of Sổ số: one of Báo cáo, KH đang mở, or KPI tháng · đạt. */
+export interface LedgerColumn {
+  readonly key: ReportColumn['key'] | 'open' | 'target';
+  readonly label: string;
+  readonly format: ReportColumn['format'];
+  /** From other numbers of its row (Tổng số HĐ, Doanh số, the rates, Đạt KPI): an Excel formula. */
+  readonly computed: boolean;
+  /** The number Excel writes; null leaves its cell empty, where the screen shows "—". */
+  readonly value: (figures: LedgerFigures) => number | null;
+  readonly text: (figures: LedgerFigures) => string;
+}
+
+/** The columns of each table, in the order of `#ledger` ("17 cột cũ và 5 cột mới nằm ở đâu"). */
+const TABLES: Readonly<Record<LedgerTable, readonly LedgerColumn['key'][]>> = {
+  results: [
+    'issuedCount',
+    'cancelledCount',
+    'netCount',
+    'issuedFyp',
+    'cancelledFyp',
+    'revenue',
+    'cancelRate',
+    'closeRate',
+  ],
+  conversion: ['met', 'rfCount', 'submittedCount', 'caseSize', 'issuedCount', 'closeRate'],
+  appointments: ['met', 'missed', 'unrecorded', 'planned', 'total'],
+  customers: ['N4', 'N3', 'N2', 'N1', 'open', 'ON_HOLD', 'LOST'],
+};
+
+const COMPUTED = new Set(['netCount', 'revenue', 'cancelRate', 'closeRate', 'target']);
+
+/** KH đang mở at the end of the period: N4 + N3 + N2 + N1. */
+const openCount = ({ stages }: ReportFigures) =>
+  stages && stages.N4 + stages.N3 + stages.N2 + stages.N1;
+
+/** Đạt KPI: Doanh số up to today ÷ KPI tháng; none before the period starts or without a KPI. */
+const reached = ({ metrics, target }: LedgerFigures): Rate | null =>
+  metrics && target ? { numerator: metrics.revenue, denominator: target } : null;
+
+const none = t('overview.none');
+
+function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
+  const computed = COMPUTED.has(key);
+  if (key === 'open') {
+    const text = (figures: LedgerFigures) => {
+      const count = openCount(figures);
+      return count === null ? none : formatSignedNumber(count);
+    };
+    return {
+      key,
+      label: t('reports.ledger.open'),
+      format: 'count',
+      computed,
+      value: openCount,
+      text,
+    };
+  }
+  if (key === 'target') {
+    const value = (figures: LedgerFigures) => {
+      const rate = reached(figures);
+      return rate && rate.numerator / rate.denominator;
+    };
+    // "3 tỷ · 76.7%": the KPI, then the part of it achieved.
+    const text = (figures: LedgerFigures) => {
+      const rate = reached(figures);
+      return rate ? joinParts([formatAmountCompact(rate.denominator), rateText(rate)]) : none;
+    };
+    return { key, label: t('reports.ledger.target'), format: 'percent', computed, value, text };
+  }
+  const { label, format, value, text } = REPORT_COLUMNS.find((column) => column.key === key)!;
+  // Tổng of Lịch hẹn is "Tổng lịch": the table has a Tổng row too.
+  const named = key === 'total' ? t('reports.ledger.appointments') : label;
+  return { key, label: named, format, computed, value, text };
+}
+
+/**
+ * The columns of a table of Sổ số. Kết quả adds "KPI tháng · đạt" in a Month, Theo team (not Theo
+ * mốc), outside the RM scope (mockup `hasGoal`; ADR-0011 phụ lục đợt e).
+ */
+export function ledgerColumns(
+  table: LedgerTable,
+  period: Period,
+  scope: Scope,
+  rows: 'team' | 'mark' = 'team',
+): readonly LedgerColumn[] {
+  const kpi =
+    table === 'results' && period.kind === 'month' && scope.kind !== 'rm' && rows === 'team';
+  return [...TABLES[table], ...(kpi ? ['target' as const] : [])].map(ledgerColumn);
+}
+
+/**
+ * The rows of Sổ số for `period` and `scope` viewed on `today` (spec Phase 6 §7.1, E1a), from the
+ * rows of Báo cáo (`reportRows`): Theo team, teams by name, each with its RM by name; Theo mốc as
+ * it is. Each record belongs to an RM of a team, so a team is the sum of its RM; Tổng adds up the
+ * rows, its rates from the sums (G09–G11, G30, G31). KPI tháng: of the month viewed, past ones too.
+ */
+export function ledgerRows(
+  data: LedgerData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+): LedgerRows {
+  const { summary, byTeam, byRm, byMark } = reportRows(data, period, scope, today);
+  const targets = { teams: data.teams, targets: data.teamTargets };
+  const targetOf = (of: Scope) =>
+    period.kind === 'month' ? scopeTarget(targets, of, period.start) : null;
+  const marks = byMark.map((row) => ({ ...row, target: null }));
+  const total = (row: ReportRow): LedgerRow => ({
+    ...row,
+    key: 'total',
+    name: t('reports.total'),
+    target: targetOf(scope),
+  });
+  const rm = (row: ReportRow): LedgerRow => ({ ...row, target: null });
+  if (!byRm) return { byTeam: null, byMark: marks, total: total(summary) };
+  if (!byTeam) {
+    return {
+      byTeam: [{ team: null, rms: byRm.rows.map(rm) }],
+      byMark: marks,
+      total: total(byRm.total),
+    };
+  }
+  const teamOf = new Map(data.people.map((person) => [person.id, person.teamId]));
+  const groups = byTeam.rows.map((team) => ({
+    team: { ...team, target: targetOf({ kind: 'team', teamId: team.key }) },
+    rms: byRm.rows.filter((row) => teamOf.get(row.key) === team.key).map(rm),
+  }));
+  return { byTeam: groups, byMark: marks, total: total(byTeam.total) };
+}
+
+/** A row of the list HĐ hủy (mockup `#ledger`, without "Số HĐ": the data has none). */
+export interface CancelledRow {
+  readonly id: string;
+  readonly cancelledDate: CalendarDate;
+  readonly issuedDate: CalendarDate;
+  readonly cancelledFyp: Money;
+  readonly customerId: string;
+  /** The name in full: the screen masks it, the file writes it. */
+  readonly customer: string;
+  readonly rm: string;
+  readonly team: string;
+}
+
+/**
+ * The policies cancelled in `period` up to `today`, in `scope` (golden B), newest first, then by
+ * customer name; [] before the period starts. Their FYP adds up to FYP hủy of Tổng.
+ */
+export function cancelledPolicies(
+  data: ReportData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+): CancelledRow[] {
+  const counted = countedWindow(period, today);
+  if (!counted) return [];
+  const nameOf = new Map([...data.customers, ...data.teams].map((item) => [item.id, item.name]));
+  const people = new Map(data.people.map((person) => [person.id, person]));
+  return cancelledInPeriod(data, counted, scope)
+    .map(({ policy, issuedDate, cancelledDate, fyp }) => {
+      const rm = people.get(policy.rmId);
+      return {
+        id: policy.id,
+        cancelledDate,
+        issuedDate,
+        cancelledFyp: fyp,
+        customerId: policy.customerId,
+        customer: nameOf.get(policy.customerId) ?? '',
+        rm: rm?.name ?? '',
+        team: (rm?.teamId && nameOf.get(rm.teamId)) ?? '',
+      };
+    })
+    .sort(
+      (a, b) => compareDates(b.cancelledDate, a.cancelledDate) || byName(a.customer, b.customer),
+    );
+}
+
+/** The four numbers over the tables of Sổ số and on page 1 of Bản tin (mockup `kpi4`). */
+export interface HeadlineFigure {
+  readonly key: 'revenue' | 'netCount' | 'closeRate' | 'cancelRate';
+  /** Money, a count, or a rate in percent, unrounded; null for a rate with nothing to divide by. */
+  readonly value: number | null;
+  /**
+   * What it is worked out from, as the tile of Tổng quan: FYP phát hành − FYP hủy, phát hành −
+   * hủy, phát hành ÷ RF, hủy ÷ phát hành.
+   */
+  readonly formula: readonly [number, number];
+  /**
+   * Against `compared.previous`: money, policies, percentage points; null when not compared, or for
+   * a rate with nothing to divide by in either window.
+   */
+  readonly change: number | null;
+}
+
+export interface Headline {
+  readonly figures: readonly HeadlineFigure[];
+  /** The days counted and the days compared with (C01–C11); null when not compared. */
+  readonly compared: ComparisonWindows | null;
+}
+
+/**
+ * Doanh số, Tổng số HĐ, Tỷ lệ chốt, Tỷ lệ hủy of `scope` for `period` viewed on `today`, as the
+ * tiles of Tổng quan count them (`kpiTiles`, spec Phase 4 §4.2); null before the period starts.
+ */
+export function headlineFigures(
+  data: MetricsData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+): Headline | null {
+  const counted = countedWindow(period, today);
+  if (!counted) return null;
+  const compared = comparisonWindows(period, today);
+  const now = periodMetrics(data, counted, scope);
+  const deltas = compared && metricDeltas(now, periodMetrics(data, compared.previous, scope));
+  const percent = (rate: Rate | null) => rate && closeRatePercent(rate);
+  const figure = (
+    key: HeadlineFigure['key'],
+    value: number | null,
+    formula: readonly [number, number],
+    change: number | null | undefined,
+  ): HeadlineFigure => ({ key, value, formula, change: change ?? null });
+  return {
+    compared,
+    figures: [
+      figure('revenue', now.revenue, [now.issuedFyp, now.cancelledFyp], deltas?.revenue),
+      figure('netCount', now.netCount, [now.issuedCount, now.cancelledCount], deltas?.netCount),
+      figure(
+        'closeRate',
+        percent(now.closeRate),
+        [now.issuedCount, now.rfCount],
+        deltas?.closeRatePoints,
+      ),
+      figure(
+        'cancelRate',
+        percent(now.cancelRate),
+        [now.cancelledCount, now.issuedCount],
+        deltas?.cancelRatePoints,
+      ),
+    ],
+  };
+}

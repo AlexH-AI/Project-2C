@@ -86,6 +86,7 @@ export {
 export type { AppointmentAction, OutcomeStatus } from './appointment-lifecycle';
 export {
   cancelRate,
+  cancelledInPeriod,
   closeRate,
   closeRatePercent,
   inScope,
@@ -100,6 +101,7 @@ export {
 } from './stats';
 export type {
   CancelRate,
+  CancelledPolicy,
   CloseRate,
   MetricsData,
   PeriodMetrics,

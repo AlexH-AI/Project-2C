@@ -19,6 +19,7 @@ import type { Period } from './period';
 import { formatMoneyCompact, maxFee } from './money';
 import {
   cancelRate,
+  cancelledInPeriod,
   inScope,
   isRfAppointment,
   periodMetrics,
@@ -149,6 +150,32 @@ describe('sumMetrics — a total row (mục 4.3)', () => {
     const big = { ...NOTHING, issuedCount: 1, issuedFyp: Number.MAX_SAFE_INTEGER - 1 };
     expect(sumMetrics([big]).revenue).toBe(Number.MAX_SAFE_INTEGER - 1);
     expect(() => sumMetrics([big, big])).toThrow(RangeError);
+  });
+});
+
+describe('cancelledInPeriod — the policies behind HĐ hủy', () => {
+  it.each(GOLDEN_B_CASES)('$id: as many as HĐ hủy, adding up to FYP hủy', (golden) => {
+    const list = cancelledInPeriod(dataB(golden.variant), golden.period, golden.scope);
+    expect(list).toHaveLength(golden.expected.cancelledCount);
+    expect(list.reduce((sum, { fyp }) => sum + fyp, 0)).toBe(golden.expected.cancelledFyp);
+  });
+
+  it('gives each with its days and the FYP issued, corrected by hand (hd-12: 280, not 300)', () => {
+    const { period, scope } = caseB('G34');
+    expect(cancelledInPeriod(dataB(null), period, scope)).toEqual([
+      {
+        policy: LIVE_B.find((policy) => policy.id === 'hd-12'),
+        issuedDate: d(6, 1, 2028),
+        cancelledDate: d(20, 1, 2028),
+        fyp: 280_000_000,
+      },
+    ]);
+  });
+
+  it('skips a cancellation day without an issue day, as the counts do', () => {
+    const odd = { ...LIVE_B[0]!, issuedDate: null, issuedFyp: null };
+    const data = { people: PEOPLE, policies: [odd] };
+    expect(cancelledInPeriod(data, caseB('G25').period, { kind: 'all' })).toEqual([]);
   });
 });
 
