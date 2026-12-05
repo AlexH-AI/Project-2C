@@ -222,10 +222,39 @@ function markName(mark: Period, period: Period, today: CalendarDate): string {
 }
 
 /**
+ * The figures of each of `marks` for `scope`, counted as a report row is, in one pass over the
+ * data: appointments over the whole mark, results up to today, customers at its snapshot day; a
+ * mark after today has its appointments only. The marks run earliest first and never overlap
+ * (`markIndexer`), as the marks of a period and the periods of Xu hướng do.
+ */
+export function markFigures(
+  data: ReportData,
+  marks: readonly Period[],
+  scope: Scope,
+  today: CalendarDate,
+): ReportFigures[] {
+  const series = stageSnapshotSeries(data.customers, data.transitions, data.people);
+  const appointments = appointmentCountsByMark(data.appointments, marks, scope, data.people, today);
+  const metrics = eachMark(
+    marks.map((mark) => countedWindow(mark, today)),
+    (windows) => periodMetricsByMark(data, windows, scope),
+  );
+  const stages = eachMark(
+    marks.map((mark) => snapshotDate(mark, today)),
+    (days) => series(days, scope),
+  );
+  return marks.map((_, index) => ({
+    appointments: appointments[index]!,
+    metrics: metrics[index] ?? null,
+    stages: stages[index] ?? null,
+  }));
+}
+
+/**
  * The report rows for `period` and `scope` viewed on `today` (spec Phase 4 §4.4): appointments over
  * the whole period, results up to today, customers by stage at the snapshot day. Teams by name; RM
  * by team, then name, as `rmOptions` lists them, an RM without numbers still with its row. Theo mốc
- * counts each mark the same way, so a mark after today has its appointments only.
+ * counts each mark the same way (`markFigures`).
  */
 export function reportRows(
   data: ReportData,
@@ -234,7 +263,6 @@ export function reportRows(
   today: CalendarDate,
 ): ReportRows {
   const counted = countedWindow(period, today);
-  const series = stageSnapshotSeries(data.customers, data.transitions, data.people);
   const date = snapshotDate(period, today);
   // Each record is grouped by RM once; every row then adds up the RM of its scope (DR-20).
   const counts = appointmentCountsByScope(data.appointments, period, data.people, today);
@@ -259,31 +287,14 @@ export function reportRows(
     team: null,
     ...figures(scope),
   };
-  // Every mark in one pass over the data.
   const marks = reportMarks(period);
-  const markAppointments = appointmentCountsByMark(
-    data.appointments,
-    marks,
-    scope,
-    data.people,
-    today,
-  );
-  const markMetrics = eachMark(
-    marks.map((mark) => countedWindow(mark, today)),
-    (windows) => periodMetricsByMark(data, windows, scope),
-  );
-  const markStages = eachMark(
-    marks.map((mark) => snapshotDate(mark, today)),
-    (days) => series(days, scope),
-  );
+  const markRows = markFigures(data, marks, scope, today);
   const byMark = marks.map((mark, index): ReportMarkRow => ({
     key: formatDate(mark.start),
     name: markName(mark, period, today),
     team: null,
     today: isInPeriod(today, mark),
-    appointments: markAppointments[index]!,
-    metrics: markMetrics[index] ?? null,
-    stages: markStages[index] ?? null,
+    ...markRows[index]!,
   }));
   if (scope.kind === 'rm') return { summary, byTeam: null, byRm: null, byMark };
 
