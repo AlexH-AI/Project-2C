@@ -204,7 +204,7 @@ Dòng `Neon:` và mục "## Neon" chỉ có ở REVIEW của PR code của pipel
   - Tự kết luận xong ba trục trước. Rồi chờ báo cáo Neon của head: `node tools/auto-wait.mjs neon <N> --timeout 15`, chạy nền. Owner chạy `neon-review start` cho head theo `auto-issues` §5.
   - Không đăng gì lên PR hay Issue khi Neon của head còn chạy: bước kiểm sau chạy coi mọi comment lúc đó là GitHub lệch.
   - Lệnh chờ ra mã 0 (báo cáo đã đăng): kiểm theo đoạn dưới, rồi đăng **một** REVIEW với `Neon: đã kiểm …`, kể cả khi báo cáo ghi `Phát hiện: 0`. REVIEW đứng sau báo cáo nên là REVIEW cuối.
-  - Lệnh chờ ra mã 1 (Neon lỗi), hay mã 3 (head chưa có lần chạy): không đăng REVIEW, báo Owner.
+  - Lệnh chờ ra mã 2 (hết giờ, Neon còn chạy hay chờ hạn mức): đặt lại lệnh chờ, vẫn không đăng gì. Mã 1 (Neon lỗi), hay mã 3 (head chưa có lần chạy): không đăng REVIEW, báo Owner.
   - Không merge trong phiên review, kể cả `risk:low`: Owner bảo merge thì `node tools/merge-pr.mjs <N> --owner`.
 
 **Kiểm báo cáo Neon** (ADR-0001 phụ lục M17: Neon là người review thứ hai, kết luận của nó không tự quyết gì; phiên review của Claude kiểm từng phát hiện và chốt mức):
