@@ -84,11 +84,13 @@ function JobIcon({ job }: { job: BackgroundJob }) {
  */
 function JobFace({ job, name, narrow }: { job: BackgroundJob; name: string; narrow: boolean }) {
   if (job.state !== 'running') {
+    // A failure's press runs it again: no panel shows its words whole, a hover does (`title`).
+    const text = jobPillText(job, name);
     return (
       <>
         <JobIcon job={job} />
-        <b className={`min-w-0 truncate font-semibold ${narrow ? 'max-w-37.5' : ''}`}>
-          {jobPillText(job, name)}
+        <b title={text} className={`min-w-0 truncate font-semibold ${narrow ? 'max-w-37.5' : ''}`}>
+          {text}
         </b>
       </>
     );
@@ -203,6 +205,8 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
             {who && when && <span className="text-fg-3">{t('sep.dot')}</span>}
             {when && (
               <span
+                // No row of the panel of today names the day of the next one: cut, a hover reads it.
+                title={when}
                 className={`min-w-0 truncate text-fg-2 tabular-nums ${words.today ? '' : 'shrink-100000'}`}
               >
                 {when}
@@ -352,6 +356,8 @@ function TodayPanel({
             row.team?.name ?? '',
           ]);
           const left = view.next?.minutesLeft;
+          // As shown, masked or not: cut by an ellipsis, a hover reads it and the line (`title`).
+          const name = masked.name(row.customer?.name ?? '');
           return (
             <li
               key={a.id}
@@ -360,8 +366,12 @@ function TodayPanel({
             >
               <span className="w-11.5 flex-none font-semibold">{a.time}</span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <b className="truncate font-semibold">{masked.name(row.customer?.name ?? '')}</b>
-                <small className="truncate text-xs text-fg-2">{line}</small>
+                <b title={name || undefined} className="truncate font-semibold">
+                  {name}
+                </b>
+                <small title={line || undefined} className="truncate text-xs text-fg-2">
+                  {line}
+                </small>
               </span>
               {state === 'unrecorded' ? (
                 <Button variant="primary" size="sm" onClick={() => onRecord(row)}>
@@ -419,7 +429,10 @@ function TodayPanel({
           {jobs.map((job) => (
             <li key={job.id} className="flex min-h-8 flex-none items-center gap-2 py-1">
               <JobIcon job={job} />
-              <span className="min-w-0 flex-1 truncate">
+              <span
+                title={jobText(job, nameOf(job.customerId))}
+                className="min-w-0 flex-1 truncate"
+              >
                 {jobText(job, nameOf(job.customerId))}
               </span>
               {job.state === 'failed' ? (
