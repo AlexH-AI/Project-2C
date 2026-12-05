@@ -900,6 +900,50 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
   - One session per kind of job, cleared before each new job; "least recently used" and the "twin session" fallback are gone. Child sessions still run one at a time and an Issue is done only once its notes PR is merged.
   - Claude drafted M18 in PR #1685 with seven defaults ("Lựa chọn Claude đặt mặc định"); the OWNER approved them all the same day at G1: "Duyệt M18". The main ones: the notes PR moves from the review session that passed to `docs-ses`; queue Issues stay with `coding-ses` even when docs-only; the pipeline uses only `Project-2C-review`; a refused `/clear` asks the OWNER.
   - In effect once the T-560 PR is merged; the next run (#1681 → #1682) uses it, from a new orchestrating session.
+- 2026-12-05: run 6b Issues (T-563 … T-574, #1697 … #1708). The OWNER asked in chat on the Home PC (an ordinary session, Opus), verbatim: "Ra issue đợt 6b". Claude asked two questions in the question box, then a third after the Issues were created, each with a proposed option and one other, and the OWNER chose the proposed option on all three. Labels verbatim, as the body of #1697 and two comments on it quote them: "Quyết định Owner (05/12/2026): ra Issue đợt 6b" (https://github.com/AlexH-AI/Project-2C/issues/1697#issuecomment-7439890698) and "Quyết định Owner (05/12/2026): cột "Số HĐ" của danh sách HĐ hủy" (https://github.com/AlexH-AI/Project-2C/issues/1697#issuecomment-7439949143). Run 6 is done up to DS-37 (T-561 #1691, PR #1693); the ledger grouping after DS-37 made DS-38 (T-562 #1695), which heads the run 6b queue. T-563 #1697 records all of this in the spec `docs/design/phase-6-phan-hoi-dung-thu.md` §7.1, §8.1, §10.1, §12.1, §12.2:
+  1. **The table of part E:** "Duyệt 11 Issue (khuyên)". The six Issues E1 … E6 of spec §7.1 become 11 code Issues by the size cap, with T-563 at the head: E1, E2, E3, E5 and E6 each split in two; E4 stays one Issue. The eight `[E*]` ledger notes go to exactly one Issue each.
+     - Option not chosen: "Giữ 6 Issue như spec" (a coding session stops with `CẦN OWNER` when it goes over the cap, and only then is the Issue split, as in the option the OWNER turned down in run 6).
+     - The table the OWNER approved. Ledger line numbers @`e0004a02`; estimated size is product lines / total lines:
+
+       | Issue | Content | Ledger notes | Estimated size | PR labels |
+       |---|---|---|---|---|
+       | T-563 #1697 | Records the decisions of 05/12 and the run 6b schedule (docs) | none | docs | none |
+       | E1a #1698 (T-564) | The numbers of Sổ số: five tables, team ▸ RM / Theo mốc, the list of cancelled policies, four numbers with their change, monthly KPI · achieved (pure functions) | none | 250–320 / 650–750 | none |
+       | E1b #1699 (T-565) | The 6-period trend; the summary sentence and the lead paragraph (`#brief`) (pure functions) | none | 180–250 / 450–600 | none |
+       | E2a #1700 (T-566) | Bản tin: the Bản tin / Sổ số switch, letterhead, pages 1 and 2, empty / error (Sổ số stays the old table until E3a) | L268 | 330–400 / 650–780 | `build-mac` |
+       | E2b #1701 (T-567) | Bản tin: pages 3 and 4; the three pages of the RM view | none | 250–330 / 500–650 | `build-mac` |
+       | E3a #1702 (T-568) | Sổ số: four numbers, then five tables in place of the 17-column table | L121, L122, L127 | 330–400 / 650–780 | `build-mac` |
+       | E3b #1703 (T-569) | From Tổng quan: the metric tiles and the rule 1 / 7, 6, 4 sentences go to the right place | none | 80–140 / 250–380 | `build-mac` |
+       | E4 #1704 (T-570) | The light paper print, the In… button | none | 150–250 / 300–450 | `build-exe` + `build-mac` |
+       | E5a #1705 (T-571) | The Excel file template, the text-cell writer, the Team – RM and Theo mốc sheets | L18, L155 | 300–380 / 650–780 | none |
+       | E5b #1706 (T-572) | The Tóm tắt sheet, the logo at the top of each sheet | none | 150–230 / 350–500 | none |
+       | E6a #1707 (T-573) | The cancelled-policies, trend, Forecast and definitions sheets | L38 | 250–330 / 550–700 | none |
+       | E6b #1708 (T-574) | The Excel file of the Forecast screen, its Export Excel button, the background job; retry builds from the current data | L190 | 250–330 / 550–700 | `build-mac` |
+
+  2. **Checks by the OWNER:** "E4, E5a, E5b (khuyên)". E4: the review session stops with `CẦN OWNER` and the OWNER tries In… on the Windows 11 exe and the macOS `.dmg` of the head (the PR gets `build-exe` + `build-mac`). E5a, E5b: the review session exports sample files from the build of the head and the OWNER opens them in real Excel. E6a and E6b reuse the template, so they are checked in the acceptance rows.
+     - Option not chosen: "E4 và cả bốn Issue Excel" (two more stops, at E6a and E6b).
+  3. **The "Số HĐ" column**, asked after the Issues were created: "Bỏ cột, ghi lệch mockup (khuyên)". The mockup `bao-cao.html` (`#ledger`, `cutTable`) has a policy-number column in the list of cancelled policies, but the `policies` table has no policy number and the mockup's own `#feasible` says "Không có bảng hay cột mới". The list has Ngày hủy, Khách hàng, RM, Team, Ngày phát hành, FYP hủy; E3a writes one row under "Lệch mockup đã biết".
+     - Option not chosen: "Thêm số HĐ vào dữ liệu" (a policy-number field on each policy, through G2, in a new Issue before E1a).
+  - **Decided by Claude while writing the Issues** (by the existing rules; not questions to the OWNER):
+    - **Names:** E1a / E1b, E2a / E2b, E3a / E3b, E5a / E5b, E6a / E6b, in the style of D2a / D2b and VA3a / VA3b; E4 keeps its name.
+    - **The ledger notes** go as the "Ledger notes" column above: the eight notes @`e0004a02` (`[E2]` L268 → E2a; `[E3]` L121, L122, L127 → E3a; `[E5]` L18, L155 → E5a; `[E6]` L38 → E6a, L190 → E6b). The ledger PR #1709 relabelled them.
+    - **PR labels:** T-563 `risk:low`, docs only; the rest `risk:med` (as spec §7.1). The Issues with a screen (E2a, E2b, E3a, E3b, E6b) get `build-mac` so the job `E2E (WebKit, macOS)` runs. E4 gets `build-exe` + `build-mac` when its PR is opened, though it touches no `EXE_PATHS`, so the OWNER has the exe and the `.dmg` of the head. E1a, E1b, E5a, E5b and E6a have no screen and no build label.
+    - **Order and "Bị chặn bởi":** the queue below. E1b after E1a (four numbers, their change); E2a after E1b; E2b after E2a; E3a after E2a (the switch); E3b after E3a (the place to tint a column); E4 after E2b (all pages); E5a after E1a; E5b after E5a and E1b; E6a after E5b and E2b (shared definition text); E6b after E6a. HD1 stays after E6b, before DS-4.
+    - **States in between** (UI labels in their plain meaning): from E2a to E3a the Sổ số side is the old screen (Tổng hợp + the 17-column table), with one row under "Lệch mockup đã biết" that E2a adds and E3a removes. The Excel file changes step by step: two sheets after E5a, three after E5b, all seven after E6a; each Excel Issue updates `reportSheetCount`, the done sentence and `NT-BC-12`, `-13`, `NT-MAC-10`.
+    - **The logo image of the Excel file** (E5b): an image already in the repo (`apps/desktop/brand/heritas-logo-transparent.png`, `docs/design/mockups/img/`), no new drawing; if none suits white paper, the coding session stops with `CẦN OWNER`.
+    - **E4, the scouting step:** how to open the print dialog in a Tauri 2 window (WebView2, WKWebView). A new crate or plugin is G4 and stops the session; a new Rust command or permission is named in the PR.
+    - **E5a, E5b, the OWNER's check:** sample files exported from the web build of the head (a Playwright probe outside the review worktree), three cases: Toàn bộ · the running month; one team · this week; one RM · this year. An ExcelJS feature that cannot be done makes the coding session stop with `CẦN OWNER` (mockup `#feasible`, ADR-0011 round e appendix).
+    - **L190:** retrying a failed export rebuilds the file from the current data (the period and view of the first click), like retrying a backup or an AI analysis. The note's two other ways (stamping `generation()`; keeping the old file with a caption) are not chosen.
+    - **Queue:** #1695 (T-562, DS-38, the ledger grouping after DS-37, already approved by the OWNER) runs first, because it works on the same "Lưu ý" pill that E6b uses.
+    - **Model of run 6b:** Fable (spec §10.1, "Chuỗi cần Fable 5.2", point 4).
+  - **Added after the Issues were created (05/12/2026).** The OWNER said "đọc sổ ghi chú xem có bổ sung gì không". Claude went through OPEN @`9891c8b`: no new note; four notes labelled for other work touch the work of run 6b. The OWNER chose "Bổ sung cả bốn" (comment "Quyết định Owner (05/12/2026): bổ sung bốn điểm từ sổ ghi chú vào đợt 6b", https://github.com/AlexH-AI/Project-2C/issues/1697#issuecomment-7440034116):
+    - L191 `[G-09]`: the ReportExport half (the result of a retry shows on the screen that is open) goes to E6b #1708; the backup half stays with G-09.
+    - L161 `[DS-4]` (pattern DR6-186): the new self-disabling buttons of E4 #1704 and E6b #1708 use `aria-disabled`; the old buttons stay with DS-4.
+    - L270 `[DS-4]` → E5a #1705 (ledger PR #1710): `coverage.include` adds `highlight-links.ts` and the patterns `*-chart.ts`, `*-workbook.ts`; #1705 may edit `vitest.config.ts`.
+    - L279 `[DS-4]` keeps its label: Sổ số (E3a #1702) and Bản tin (E2a #1700) write negative numbers with the same colour class as the other screens. E3a removes the old table the note points at, so the E3a PR names where negative numbers are now written and the ledger PR after its review updates the note's path.
+    - Option not chosen: "Để nguyên".
+    - DS-4 now holds 83 notes @`b41ea43` and keeps its place in run 7.
+  - Run 6b queue (`auto-issues`, Fable): #1695 (T-562, DS-38) → #1697 (T-563, records these decisions) → #1698 (E1a) → #1699 (E1b) → #1700 (E2a) → #1701 (E2b) → #1702 (E3a) → #1703 (E3b) → #1704 (E4) → #1705 (E5a) → #1706 (E5b) → #1707 (E6a) → #1708 (E6b). DS-38 is done: PR #1711 merged on 05/12/2026. After run 6b: run 7.
 
 ## Next decision
 
