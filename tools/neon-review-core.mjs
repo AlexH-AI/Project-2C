@@ -258,10 +258,12 @@ function declared(lines, label) {
   const rest = [bare[at].slice(bare[at].indexOf(`${label}:`) + label.length + 1)];
   let open = false;
   let fenced = false;
-  // Blank lines right under the label, then a fence: the output pasted a line apart (T-557).
+  // Blank lines right under a label with no value on its line, then a fence: the output pasted a
+  // line apart (T-557). A value on the line ends there: a fence further down is not part of it.
+  const bareLabel = rest[0].replace(/[`*\s]/g, '') === '';
   let from = at + 1;
   while (from < lines.length && lines[from].trim() === '') from++;
-  if (marks[at].inside || !marks[from]?.fence) from = at + 1;
+  if (marks[at].inside || !bareLabel || !marks[from]?.fence) from = at + 1;
   for (let i = from; i < lines.length; i++) {
     const { fence } = marks[i];
     const setIn = /^\s+\S/.test(lines[i]) && !/^\s*(?:[-*>] |#)/.test(lines[i]);

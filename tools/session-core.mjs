@@ -85,17 +85,18 @@ export const sameSha = (a, b) => a.startsWith(b) || b.startsWith(a);
 // The lines of a comment, its accents in one form however they were typed.
 const linesOf = (body) => body.normalize('NFC').split(/\r?\n/);
 
-/**
- * What the Neon line of a REVIEW's opening paragraph says (ADR-0001 M17, skill review-pr §4): the
- * first line above the first section that opens with "Neon:". `checked` once the review session
- * checked the head's REVIEW-NEON report, `pending` while it had none; null for no line, or another
- * one ("Neon: không áp dụng (PR chỉ docs)").
- */
+// The Neon line of a REVIEW's opening paragraph (ADR-0001 M17, skill review-pr §4), whole: the
+// first line above the first section that opens with "Neon:"; undefined when there is none.
 function neonLineOf(body) {
   const lines = linesOf(body);
   const end = lines.findIndex((l) => l.startsWith('## '));
   return lines.slice(0, end < 0 ? lines.length : end).find((l) => l.startsWith('Neon:'));
 }
+/**
+ * What that Neon line says: `checked` once the review session checked the head's REVIEW-NEON
+ * report, `pending` while it had none; null for no line, or another one ("Neon: không áp dụng (PR
+ * chỉ docs)").
+ */
 function neonLine(body) {
   const line = neonLineOf(body);
   if (line?.startsWith('Neon: đã kiểm')) return 'checked';

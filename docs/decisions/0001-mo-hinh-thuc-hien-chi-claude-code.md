@@ -350,7 +350,7 @@ Ngày 02/12/2026 Owner đổi cách chờ (chat ở Home PC; ghi ở PR #1640): 
      - Mỗi head chạy `neon-review start`. Trong lúc Neon của head chạy, không ai ghi lên PR hay Issue.
      - Phiên review sạch tự kết luận, chờ báo cáo của head, kiểm nó, rồi đăng một REVIEW có `Neon: đã kiểm …`.
      - Merge khi Owner bảo, bằng `merge-pr --owner`. `merge-pr` không nới điều kiện (skill `review-pr` §5, `auto-issues` §5).
-     - `CLAUDE.md` không thêm câu ("Không thêm").
+     - `CLAUDE.md` không thêm câu ("Không thêm"). Phương án không chọn: thêm một câu vào bước 4 của `CLAUDE.md` ("Thêm câu").
      - Phương án không chọn: làm như phiên con của pipeline (REVIEW đăng sớm, kèm dòng `Phiên review: … (auto-issues)` để bước kiểm sau chạy bỏ qua); không có đường làm tay, chỉ gõ lại `/goal`.
   3. "Chạy lại Neon cho head này" mà `start` báo `busy` vì PR khác: **"Hàng mới, gắn theo giờ"**.
      - Comment quyết định có dòng đầu cố định ``Quyết định Owner (<ngày>): Chạy lại Neon cho head `<sha7>` ``.

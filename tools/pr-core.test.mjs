@@ -842,6 +842,10 @@ describe('mergeBlockers: the Neon check of a PR of auto-issues (ADR-0001 M17)', 
       `**${SESSION}**`,
       `${SESSION}.`,
       `- **Phiên code:** coding-ses1 (auto-issues).`,
+      // The full stop inside the bold, a numbered item (review of PR #1675).
+      `**${SESSION}.**`,
+      `1. ${SESSION}`,
+      `2) ${SESSION}`,
     ]) {
       const body = `Closes #1\n\n${line}\n`;
       expect(
@@ -855,7 +859,8 @@ describe('mergeBlockers: the Neon check of a PR of auto-issues (ADR-0001 M17)', 
     for (const body of [
       `Closes #1\n\n\`\`\`text\n${SESSION}\n\`\`\`\n`,
       `Closes #1\n\n~~~\n${SESSION}\n~~~\n`,
-      `- dòng của pipeline:\n  \`\`\`\n  ${SESSION}\n  \`\`\`\n`,
+      // A fence set in under a list item, the line at the margin inside it.
+      `- dòng của pipeline:\n  \`\`\`\n${SESSION}\n  \`\`\`\n`,
       `\`\`\`\`markdown\n\`\`\`\n${SESSION}\n\`\`\`\n\`\`\`\`\n`,
     ]) {
       expect(
@@ -868,6 +873,16 @@ describe('mergeBlockers: the Neon check of a PR of auto-issues (ADR-0001 M17)', 
     expect(mergeBlockers(pr({ body: after, comments: [pass(PENDING), report(3)] }), ctx())).toEqual(
       [expect.stringContaining(NOT_CHECKED)],
     );
+  });
+
+  it('reads the line under a fence never closed: missing the PR skips the Neon check (review of PR #1675)', () => {
+    for (const fence of ['```text\nx', '````text\nx\n```']) {
+      const body = `Closes #1\n\n${fence}\n\n${SESSION}\n`;
+      expect(
+        mergeBlockers(pr({ body, comments: [pass(PENDING), report(3)] }), ctx()),
+        body,
+      ).toEqual([expect.stringContaining(NOT_CHECKED)]);
+    }
   });
 
   it('asks no Neon report of a docs-only PR of the pipeline (M17 scope)', () => {

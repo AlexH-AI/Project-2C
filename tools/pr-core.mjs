@@ -112,17 +112,25 @@ export function testedBaseOf(annotations) {
 }
 
 // The line of a PR body that names the coding session of the auto-issues pipeline (skill
-// auto-issues §3.1 pins its form): a line of its own, read also as a list item, in bold or with a
-// full stop, since missing it would skip the Neon check (T-557). Not one that quotes it: inline,
-// after ">", or in a fence.
+// auto-issues §3.1 pins its form): a line of its own, read also as a list item (numbered too), in
+// bold or with a full stop, since missing it would skip the Neon check (T-557). Not one that quotes
+// it: inline, after ">", or in a fence.
 const PIPELINE_LINE =
-  /^(?:[-*+]\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\(auto-issues\)(?:\*\*)?\.?\s*$/u;
+  /^(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\(auto-issues\)\.?(?:\*\*)?\.?\s*$/u;
 
-/** True when the PR was made by the auto-issues pipeline: its body names its coding session. */
+/**
+ * True when the PR was made by the auto-issues pipeline: its body names its coding session. A fence
+ * never closed (CommonMark runs it to the end) quotes nothing here: the line under it still counts,
+ * so a slip in the body cannot skip the Neon check (review of PR #1675).
+ */
 export function isPipelinePr(body) {
   const lines = (body ?? '').normalize('NFC').split(/\r?\n/);
   const marks = fences(lines);
-  return lines.some((l, i) => !marks[i].inside && !marks[i].fence && PIPELINE_LINE.test(l));
+  // The line that opens a fence still open at the end, -1 when none is.
+  const last = marks.at(-1);
+  const unclosed = last?.inside && !last.fence ? marks.findLastIndex((m) => m.fence) : -1;
+  const quoted = (i) => (marks[i].inside || marks[i].fence) && (unclosed < 0 || i < unclosed);
+  return lines.some((l, i) => !quoted(i) && PIPELINE_LINE.test(l));
 }
 
 /**

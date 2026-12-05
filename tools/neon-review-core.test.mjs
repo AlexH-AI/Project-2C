@@ -429,6 +429,18 @@ describe('readReport', () => {
         verdict: 'CHANGES',
       });
     }
+    // A label with its value on the line: a fence after a blank line is not its value (review of
+    // PR #1675), for each of the three labels.
+    const note = '\n\n```text\nnote\n```';
+    for (const self of [
+      [SELF[0], SELF[1], `${SELF[2]}${note}`],
+      [`${SELF[0]}${note}`, SELF[1], SELF[2]],
+      [SELF[0], `${SELF[1]}${note}`, SELF[2]],
+    ]) {
+      expect(readReport(report(undefined, self), 7), self.join(' / ')).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
     // What the fence holds still decides.
     for (const shape of [
       `${git}\n\n\`\`\`\n M x.ts\n\`\`\``,
