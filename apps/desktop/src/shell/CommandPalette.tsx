@@ -6,7 +6,7 @@ import { customerIndex, foundIn } from '../routes/customers/customer-search';
 import { TeamMark } from '../routes/team/TeamLook';
 import { stageBadge } from '../routes/stage-badge';
 import { commandTitle, paletteResults, type Command } from './command-palette';
-import { CustomerName, useMaskToggle, useNameMask } from './NameMask';
+import { CustomerName, useMasked, useMaskToggle, useNameMask } from './NameMask';
 import { askCommand } from './palette-commands';
 import { routeToHash, type Route } from './routes';
 import { SECTION_ICONS } from './Sidebar';
@@ -50,6 +50,12 @@ function Lit({ text, query }: { text: string; query: string }) {
   );
 }
 
+type Named = { readonly name: string } | undefined;
+/** What a row says after its name: drawn, and in the `title` a hover reads the row whole by. */
+const customerSub = (rm: Named, team: Named) =>
+  t('customers.search.sub', { rm: rm?.name ?? '', team: team?.name ?? '' });
+const rmSub = (team: Named) => t('team.searchRm.sub', { team: team?.name ?? '' });
+
 interface Option {
   readonly key: string;
   readonly kind: string;
@@ -79,6 +85,7 @@ export function CommandPalette({
   const { customers, people, teams } = useTables();
   const today = useToday();
   const { masked } = useNameMask();
+  const shown = useMasked();
   const toggleMask = useMaskToggle();
   const index = useMemo(
     () => customerIndex({ customers, people, teams }),
@@ -121,7 +128,12 @@ export function CommandPalette({
         face: (
           <>
             {stageBadge(customer.stage)}
-            <span className="min-w-0 flex-1 truncate">
+            {/* Cut by an ellipsis once too long: a hover reads the words as drawn, the name
+                masked or not (`title`). */}
+            <span
+              title={`${shown.name(customer.name)} ${customerSub(rm, team)}`}
+              className="min-w-0 flex-1 truncate"
+            >
               <b className="font-semibold">
                 {masked ? (
                   <CustomerName name={customer.name} />
@@ -129,9 +141,7 @@ export function CommandPalette({
                   <Lit text={customer.name} query={query} />
                 )}
               </b>{' '}
-              <span className="text-sm text-fg-2">
-                {t('customers.search.sub', { rm: rm?.name ?? '', team: team?.name ?? '' })}
-              </span>
+              <span className="text-sm text-fg-2">{customerSub(rm, team)}</span>
             </span>
             <span className="text-xs text-fg-2 tabular-nums">
               <Lit text={customer.code} query={query} />
@@ -147,14 +157,16 @@ export function CommandPalette({
         kind: t('team.searchRm.kind'),
         pick: go({ screen: 'rm', id: rm.id }),
         face: (
-          <span className="min-w-0 flex-1 truncate">
+          <span
+            title={`${t('rmPage.role')} ${rm.name} ${rmSub(team)}`}
+            className="min-w-0 flex-1 truncate"
+          >
             {t('rmPage.role')}{' '}
             <b className="font-semibold">
               <Lit text={rm.name} query={query} />
             </b>{' '}
             <span className="text-sm text-fg-2">
-              {team && <TeamMark team={team} />}{' '}
-              {t('team.searchRm.sub', { team: team?.name ?? '' })}
+              {team && <TeamMark team={team} />} {rmSub(team)}
             </span>
           </span>
         ),

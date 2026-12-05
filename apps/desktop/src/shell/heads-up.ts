@@ -123,6 +123,30 @@ export const nextCaseSize = ({ appointment, state }: HeadsUpRow): string =>
     ? t('headsUp.caseSize', { amount: formatAmountCompact(appointment.expectedCaseSize) })
     : '';
 
+/**
+ * The words of `row` in the panel of today (mockup `#now`, "Bảng hôm nay"): the customer's name
+ * and, under it, "Chưa ghi kết quả" or the expected case size, then the RM and the team. `shown`
+ * is what the window names (the customer masked or not), each empty once gone. Each title is the
+ * same words, read whole on a hover where the column cuts them: none for no words.
+ */
+export function todayRowText(
+  row: HeadsUpRow,
+  shown: { readonly customer: string; readonly rm: string; readonly team: string },
+) {
+  const line = joinParts([
+    row.state === 'unrecorded' ? t('appointments.statusUnrecorded') : '',
+    nextCaseSize(row),
+    shown.rm,
+    shown.team,
+  ]);
+  return {
+    name: shown.customer,
+    line,
+    nameTitle: shown.customer || undefined,
+    lineTitle: line || undefined,
+  };
+}
+
 /** "còn 25 phút", "còn 1 giờ 25 phút"; "đến giờ" at the minute itself. */
 export function leftText(minutes: number): string {
   if (minutes <= 0) return t('headsUp.due');

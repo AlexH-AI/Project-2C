@@ -16,6 +16,7 @@ import {
   nextCaseSize,
   pillText,
   shownJobs,
+  todayRowText,
   watchMinute,
 } from './heads-up';
 
@@ -201,6 +202,41 @@ describe('nextCaseSize, first on the line under the name of the next one (mockup
     } finally {
       setDataCurrency('VND', 'vi');
     }
+  });
+});
+
+// DS-36 (review of PR 1679): the words of a row and the `title` a hover reads them whole by.
+describe('todayRowText, the name and the line of a row of the panel of today', () => {
+  const SIZED = { expectedCaseSize: 30_000_000, expectedCaseSizeAt: '2026-11-01T02:00:00.000Z' };
+  const [, unrecorded, next, planned] = headsUp(
+    DAY.map((a) => ({ ...a, ...SIZED })),
+    people,
+    { kind: 'all' },
+    NOW,
+  ).today;
+  const shown = { customer: 'N. V. H.', rm: 'RM Hoàng Văn Tùng', team: 'Sao Mai' };
+
+  it('joins what the row has, each the `title` of its own words', () => {
+    expect(todayRowText(next!, shown)).toEqual({
+      name: 'N. V. H.',
+      nameTitle: 'N. V. H.',
+      line: 'Case size dự kiến 30 tr · RM Hoàng Văn Tùng · Sao Mai',
+      lineTitle: 'Case size dự kiến 30 tr · RM Hoàng Văn Tùng · Sao Mai',
+    });
+    const passed = todayRowText(unrecorded!, shown);
+    expect(passed.line).toBe('Chưa ghi kết quả · RM Hoàng Văn Tùng · Sao Mai');
+    expect(passed.lineTitle).toBe(passed.line);
+    // An RM whose team is gone: the RM alone.
+    expect(todayRowText(planned!, { ...shown, team: '' }).line).toBe('RM Hoàng Văn Tùng');
+  });
+
+  it('gives no `title` for no words: a customer gone, a row with neither RM nor team', () => {
+    expect(todayRowText(planned!, { customer: '', rm: '', team: '' })).toEqual({
+      name: '',
+      nameTitle: undefined,
+      line: '',
+      lineTitle: undefined,
+    });
   });
 });
 

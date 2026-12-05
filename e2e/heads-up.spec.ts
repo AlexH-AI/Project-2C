@@ -346,6 +346,15 @@ test('once today has none left, a narrow window cuts "kế tiếp …" first, "H
       const said = (await pill(page).getAttribute('aria-label'))!.split(' · ')[1]!;
       await expect(pill(page).getByTitle(said, { exact: true })).toHaveText(said);
     } else expect(Math.abs(next! - wholeNext!), screen).toBeLessThan(0.01);
+    // DS-36: a phrase cut, the pill reads all of its words under the pointer, and only there;
+    // every phrase whole, it takes no `title`.
+    await pill(page).hover();
+    if (screen === 'Báo cáo') {
+      const all = (await pill(page).getAttribute('aria-label'))!.slice('Lưu ý: '.length);
+      await expect(pill(page)).toHaveAttribute('title', all);
+    } else await expect(pill(page)).not.toHaveAttribute('title');
+    await page.mouse.move(0, 0);
+    await expect(pill(page)).not.toHaveAttribute('title');
     // Every button of the toolbar still in the window, the pill clear of the eye after it.
     const last = (await toolbar(page).getByRole('button').last().boundingBox())!;
     expect(last.x + last.width, screen).toBeLessThanOrEqual(1100);
@@ -355,6 +364,54 @@ test('once today has none left, a narrow window cuts "kế tiếp …" first, "H
     ]);
     expect(heads!.x + heads!.width, screen).toBeLessThanOrEqual(eye!.x);
   }
+});
+
+// DS-36 (review of PR 1679): "kế tiếp …" gives way first, down to nothing, where no pointer
+// reaches its own `title`.
+test('once today has none left, a pill with "kế tiếp …" cut to nothing reads all of its words under the pointer', async ({
+  page,
+}) => {
+  // A team of a long name: its scope takes the room of the toolbar of Báo cáo, the fullest.
+  const team = 'Sao Mai của những ngày đầu mùa thu';
+  await page.goto('/#/team');
+  await page
+    .getByRole('region', { name: 'Team', exact: true })
+    .getByRole('button', { name: /^Sao Mai / })
+    .click();
+  await page
+    .getByRole('region', { name: 'Thành viên team Sao Mai' })
+    .getByRole('button', { name: 'Sửa team' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Sửa team' });
+  await dialog.getByRole('textbox', { name: 'Tên team' }).fill(team);
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dialog).toBeHidden();
+  // 21:30 on the e2e day, past the last appointment of the team.
+  await page.clock.fastForward('12:00:00');
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Báo cáo' })
+    .click();
+  await pickScope(page, { team });
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Hết lịch hôm nay · kế tiếp /);
+  const all = (await pill(page).getAttribute('aria-label'))!.slice('Lưu ý: '.length);
+
+  // Wide enough for every phrase: no `title`, under the pointer or not.
+  const next = pill(page).getByTitle(all.split(' · ')[1]!, { exact: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => next.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await pill(page).hover();
+  await expect(pill(page)).not.toHaveAttribute('title');
+
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect.poll(() => next.evaluate((node) => node.getBoundingClientRect().width)).toBe(0);
+  await expect(pill(page)).not.toHaveAttribute('title');
+  await pill(page).hover();
+  await expect(pill(page)).toHaveAttribute('title', all);
+  await page.mouse.move(0, 0);
+  await expect(pill(page)).not.toHaveAttribute('title');
 });
 
 // ---- Jobs in the background (VA9b-a, mockup #now, #states): Xuất Excel, a backup, an AI analysis ----
@@ -451,7 +508,8 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   await page.setViewportSize({ width: 1100, height: 700 });
   const cut = pill(page).getByTitle(words, { exact: true });
   await expect(cut).toHaveText(words);
-  expect(await cut.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  // Read again until so: the narrower cap comes with the render after the window's `resize`.
+  await expect.poll(() => cut.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   const [edge, danger] = await pill(page).evaluate((button) => {
     const probe = document.createElement('i');
@@ -543,8 +601,19 @@ test('an AI analysis and a backup show on the pill and in "Việc chạy nền",
     .boundingBox())!;
   expect(heads.x + heads.width).toBeLessThanOrEqual(eye.x);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // The clock held while the pill is read: "Đã phân tích AI …" leaves it after about 3 s.
+  await holdClock(page);
   await page.evaluate(() => window.exe.releaseAi());
-  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã phân tích AI ${masked}`);
+  const analysed = `Đã phân tích AI ${masked}`;
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: ${analysed}`);
+  // DS-36: the `title` of the pill's own words names the customer masked too, and no other does.
+  await expect(pill(page).getByTitle(analysed, { exact: true })).toHaveText(analysed);
+  expect(
+    await pill(page).evaluate((button) =>
+      [button, ...button.querySelectorAll('[title]')].map((node) => node.getAttribute('title')),
+    ),
+  ).toEqual([null, analysed]);
+  await page.clock.resume();
 
   // A backup of Cài đặt → Dữ liệu, held: on the pill, the analysis under it in the panel.
   await page
@@ -570,7 +639,6 @@ test('an AI analysis and a backup show on the pill and in "Việc chạy nền",
   await expect(jobRows(page).getByTitle('Đang sao lưu', { exact: true })).toHaveText(
     'Đang sao lưu',
   );
-  const analysed = `Đã phân tích AI ${masked}`;
   await expect(jobRows(page).getByTitle(analysed, { exact: true })).toHaveText(analysed);
   await expect(panel(page).getByTitle(name)).toHaveCount(0);
   await release(page);

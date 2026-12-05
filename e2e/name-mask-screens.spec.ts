@@ -409,6 +409,11 @@ test('masked, the search of Khách hàng finds a customer by the real name, list
   await field.fill(name);
   const options = page.getByRole('listbox', { name: 'KH khớp' }).getByRole('option');
   await expect(options.first()).toContainText(maskName(name));
+  // DS-36: the `title` of the words of the row, what a hover reads, names the customer masked too.
+  const words = options.first().getByTitle(/ – RM .+ – /);
+  await expect(words).toHaveText((await words.getAttribute('title'))!);
+  expect((await words.getAttribute('title'))!.startsWith(`${maskName(name)} – RM `)).toBe(true);
+  await expect(page.getByTitle(name)).toHaveCount(0);
   await expect(n3.first().locator('b')).toHaveText(maskName(name));
   await expect(n3.first()).toHaveCSS('opacity', '1');
   // The field shows what is typed (Issue #1391, "Không che"); nothing else names the customer.
