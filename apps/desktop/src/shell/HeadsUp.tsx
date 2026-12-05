@@ -176,27 +176,41 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
   // kept, the title would be the description of the pill (DR6-187). `null` off the pill.
   const [cutUnderPointer, setCutUnderPointer] = useState<boolean | null>(null);
   const pointed = cutUnderPointer !== null;
+  // By the DOM's own events: a layer gone from over a pointer that stays sends `pointerover` with
+  // no `pointerout`, and React's enter never runs (Ctrl+K then Esc, review of PR 1693).
+  useEffect(() => {
+    const button = pill.current;
+    if (!button) return;
+    const enter = () => setCutUnderPointer(cutIn(button));
+    const leave = () => setCutUnderPointer(null);
+    button.addEventListener('pointerenter', enter);
+    button.addEventListener('pointerleave', leave);
+    return () => {
+      button.removeEventListener('pointerenter', enter);
+      button.removeEventListener('pointerleave', leave);
+    };
+  }, [pill]);
   // Under a pointer that stays, what is cut changes with the words and with the room the toolbar
   // leaves them, which is not only `narrow`: measured again as a part or the pill changes size,
   // and from the start as the words change, since a part cut keeps its size (review of PR 1689).
+  // Not while a job is on the pill, which then takes no `title`: from the start as it goes.
+  const busy = job !== null;
   useLayoutEffect(() => {
     const button = pill.current;
-    if (!pointed || !button) return;
+    if (!pointed || !button || busy) return;
     const sized = new ResizeObserver(() =>
       setCutUnderPointer((was) => (was === null ? null : cutIn(button))),
     );
     sized.observe(button);
     for (const part of button.children) sized.observe(part);
     return () => sized.disconnect();
-  }, [pointed, pill, words.text, job, narrow]);
+  }, [pointed, pill, words.text, busy, narrow]);
   return (
     <span ref={root} className="relative flex min-w-0 justify-center">
       <button
         ref={pill}
         type="button"
         title={!job && cutUnderPointer ? words.text : undefined}
-        onPointerEnter={(event) => setCutUnderPointer(cutIn(event.currentTarget))}
-        onPointerLeave={() => setCutUnderPointer(null)}
         // A failure's press runs its job again, as the pill says (mockup `#now`).
         aria-haspopup={failed ? undefined : 'dialog'}
         aria-expanded={failed ? undefined : open}

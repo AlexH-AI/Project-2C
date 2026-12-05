@@ -232,6 +232,20 @@ export function MenuButton({
   // The title is there only under the pointer, which it is for: kept on the button it would be
   // its description, and a screen reader would say the choice twice (DR6-187).
   const [pointed, setPointed] = useState(false);
+  // By the DOM's own events: a layer gone from over a pointer that stays sends `pointerover` with
+  // no `pointerout`, and React's enter never runs (Ctrl+K then Esc, review of PR 1693).
+  useEffect(() => {
+    const button = trigger.current;
+    if (!button) return;
+    const enter = () => setPointed(true);
+    const leave = () => setPointed(false);
+    button.addEventListener('pointerenter', enter);
+    button.addEventListener('pointerleave', leave);
+    return () => {
+      button.removeEventListener('pointerenter', enter);
+      button.removeEventListener('pointerleave', leave);
+    };
+  }, [trigger]);
   useEffect(() => {
     if (!open) return;
     const menu = root.current?.querySelector('[role="menu"]');
@@ -257,8 +271,6 @@ export function MenuButton({
         aria-haspopup="menu"
         aria-expanded={open}
         title={pointed ? text : undefined}
-        onPointerEnter={() => setPointed(true)}
-        onPointerLeave={() => setPointed(false)}
         onClick={() => {
           if (open) return close();
           onOpen?.();
