@@ -893,6 +893,13 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
      - The decision comment has a fixed first line.
      - A new step-table row, "Neon chạy lại chờ lượt", sits above "Neon lỗi". It applies when the decision was posted after the failed run started. It stops and starts again; on `busy` it sleeps 5 minutes and does not ask again.
      - Not chosen: "Sửa start của neon-review"; "Giữ như cũ".
+- 2026-12-05 (Home PC, ordinary session, Opus, after `/handoff`): **`auto-issues` runs with three child sessions instead of four** (ADR-0001 appendix M18, T-560 #1684; G1, since M11 item 1 named the four). The OWNER, verbatim: "Đổi từ 4 session con: coding-ses1, 2 và review-1,2 về 2 session: coding-ses và review-ses / Coding-ses: thực thi các yêu cầu viết code, sửa code sau khi nhận kết quả review:changes, test, push pr / review-ses: làm review, không đổi về luật, chỉ là thu gọn từ 4 xuống 2 session con. / Thêm 1 session con là: docs-ses: nơi các tác vụ auto-issue mẹ yêu cầu làm các pr docs, ghi lại sổ ghi chú, gom nhãn issue, tạo issue mới thay vì hiện tại là đưa trở về coding-ses1,2 làm".
+  - `coding-ses` (main checkout): Issues, fixes after red CI / `REVIEW: CHANGES` / `main` ahead, tests, pushes.
+  - `review-ses` (`Project-2C-review`): `review-pr` on each head and the Neon check into the final REVIEW; review rules unchanged.
+  - `docs-ses` (main checkout folder, never switching or committing there): the review notes PR, the notes grouping proposal, the new Issues and the notes tagging PR, each PR in its own worktree.
+  - One session per kind of job, cleared before each new job; "least recently used" and the "twin session" fallback are gone. Child sessions still run one at a time and an Issue is done only once its notes PR is merged.
+  - Claude drafted M18 in PR #1685 with seven defaults ("Lựa chọn Claude đặt mặc định"); the OWNER approved them all the same day at G1: "Duyệt M18". The main ones: the notes PR moves from the review session that passed to `docs-ses`; queue Issues stay with `coding-ses` even when docs-only; the pipeline uses only `Project-2C-review`; a refused `/clear` asks the OWNER.
+  - In effect once the T-560 PR is merged; the next run (#1681 → #1682) uses it, from a new orchestrating session.
 
 ## Next decision
 
