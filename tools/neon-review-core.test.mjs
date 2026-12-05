@@ -418,6 +418,28 @@ describe('readReport', () => {
     }
   });
 
+  it('takes blank lines between the git status label and its fence, only before that fence (T-557)', () => {
+    const git = '- `git -C code status --short cuối phiên:`';
+    for (const shape of [
+      `${git}\n\n\`\`\`\n\`\`\``,
+      `${git}\n\n  \`\`\`\n  \`\`\``,
+      `${git}\n\n\n\`\`\`text\n(rỗng)\n\`\`\``,
+    ]) {
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7), shape).toMatchObject({
+        verdict: 'CHANGES',
+      });
+    }
+    // What the fence holds still decides.
+    for (const shape of [
+      `${git}\n\n\`\`\`\n M x.ts\n\`\`\``,
+      `${git}\n\n  \`\`\`\n   M x.ts\n  \`\`\``,
+    ]) {
+      expect(readReport(report(undefined, [...SELF.slice(0, 2), shape]), 7).error, shape).toMatch(
+        /git -C code status/,
+      );
+    }
+  });
+
   it('takes a fence naming its language, and a full stop after (rỗng) (review #1651)', () => {
     const git = '- `git -C code status --short cuối phiên:`';
     for (const shape of [`${git}\n\`\`\`text\n(rỗng)\n\`\`\``, `${git} (rỗng).`]) {

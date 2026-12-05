@@ -882,6 +882,17 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
   - the orchestrator starts Neon (`node tools/neon-review.mjs start <N>`) for each new head of a code PR once its coding session is idle, waits for both `REVIEW:` and `REVIEW-NEON:` of the head, sends a report with findings to the review session that posted the REVIEW (skill `auto-issues` §3.2b), and acts only on the final REVIEW (the one with `Neon: đã kiểm …`, or the head's REVIEW when the report has `Phát hiện: 0`); `XIN XEM LẠI` of the same head does not run Neon again (OWNER, 2026-12-02);
   - `merge-pr` refuses a code PR of the pipeline (body line `Phiên code: … (auto-issues)`) whose latest `REVIEW: PASS` is not the final REVIEW (OWNER, 2026-12-02: "Thêm (Recommended)"); docs-only PRs, notes PRs and PRs outside the pipeline are unchanged;
   - the review note L304 (the "Đề xuất của review, chưa quyết" sentence of the M17 G6 bullet) was folded into T-551, outside the bullets the Issue listed: OWNER, 2026-12-03, "Gộp (Recommended)" (https://github.com/AlexH-AI/Project-2C/issues/1649#issuecomment-7382694199).
+- 2026-12-05 (Home PC, ordinary session, Opus): **G1 of T-557 #1671 (DS-32)**, three changes to the M17 process, from notes of the PR #1653 review (ADR-0001 appendix M17, "Lựa chọn của Owner ngày 05/12/2026"). Claude posted the wording with the options not proposed (https://github.com/AlexH-AI/Project-2C/issues/1671#issuecomment-7429727032). The OWNER chose the proposed option in all four questions (https://github.com/AlexH-AI/Project-2C/issues/1671#issuecomment-7430057894):
+  1. **Final REVIEW:** "Thứ tự + SHA (Recommended)". A REVIEW with `Neon: đã kiểm` is final only when the newest `REVIEW-NEON:` of the head comes before it and its Neon line names that head. `merge-pr` says why when it is not. Not chosen: "Chỉ thứ tự"; "Giữ như cũ".
+  2. **A pipeline PR finished by hand:** "Chờ báo cáo rồi đăng (Recommended)".
+     - `neon-review start` runs for each head; nothing is written to the PR or Issue while it runs.
+     - The clean review session concludes first, waits for the report, checks it, then posts one REVIEW with `Neon: đã kiểm …`.
+     - Merge happens when the OWNER says so, with `merge-pr --owner`; `merge-pr` is not loosened.
+     - Not chosen: "Như phiên con pipeline"; "Chỉ gõ lại /goal". `CLAUDE.md` gets no sentence for it: "Không thêm (Recommended)" (not chosen: "Thêm câu").
+  3. **"Chạy lại Neon cho head này" when `start` says `busy`:** "Hàng mới, gắn theo giờ (Recommended)".
+     - The decision comment has a fixed first line.
+     - A new step-table row, "Neon chạy lại chờ lượt", sits above "Neon lỗi". It applies when the decision was posted after the failed run started. It stops and starts again; on `busy` it sleeps 5 minutes and does not ask again.
+     - Not chosen: "Sửa start của neon-review"; "Giữ như cũ".
 
 ## Next decision
 

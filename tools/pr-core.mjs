@@ -2,6 +2,7 @@
 // merged, and how to clean up its branch afterwards. No I/O here, so every rule is
 // unit-tested in pr-core.test.mjs. The rules are CLAUDE.md § "Quy trình một task", step 5.
 
+import { fences } from './neon-review-core.mjs';
 import { askedAgain, checkCounts, finalReview, latestReview, neonReport } from './session-core.mjs';
 
 const LEVELS = ['low', 'med', 'high'];
@@ -111,25 +112,35 @@ export function testedBaseOf(annotations) {
 }
 
 // The line of a PR body that names the coding session of the auto-issues pipeline (skill
-// auto-issues §3.1): a line of its own, not one that quotes it.
-const PIPELINE_LINE = /^Phiên code: \S.*\(auto-issues\)\s*$/mu;
+// auto-issues §3.1 pins its form): a line of its own, read also as a list item, in bold or with a
+// full stop, since missing it would skip the Neon check (T-557). Not one that quotes it: inline,
+// after ">", or in a fence.
+const PIPELINE_LINE =
+  /^(?:[-*+]\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\(auto-issues\)(?:\*\*)?\.?\s*$/u;
 
 /** True when the PR was made by the auto-issues pipeline: its body names its coding session. */
-export const isPipelinePr = (body) => PIPELINE_LINE.test((body ?? '').normalize('NFC'));
+export function isPipelinePr(body) {
+  const lines = (body ?? '').normalize('NFC').split(/\r?\n/);
+  const marks = fences(lines);
+  return lines.some((l, i) => !marks[i].inside && !marks[i].fence && PIPELINE_LINE.test(l));
+}
 
 /**
  * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, finalReview): a XIN XEM LẠI
- * after it, or the head's REVIEW-NEON missing or not checked.
+ * after it, the head's REVIEW-NEON missing or not checked, or checked too soon: "Neon: đã kiểm"
+ * posted before the report, or naming another head (Owner, G1 of T-557).
  */
 function notFinal(comments, sha) {
   const head = sha.slice(0, 7);
   const report = neonReport(comments, sha);
+  const found = `REVIEW-NEON của head ${head} có ${report?.findings ?? '?'} phát hiện`;
   let why;
   if (askedAgain(comments, sha))
     why = `XIN XEM LẠI cho head ${head} sau REVIEW mới nhất, review lại ở phiên sạch`;
   else if (!report) why = `chưa có REVIEW-NEON của head ${head}`;
-  else
-    why = `REVIEW-NEON của head ${head} có ${report.findings ?? '?'} phát hiện, chưa có REVIEW nào ghi "Neon: đã kiểm"`;
+  else if (latestReview(comments).neon === 'checked')
+    why = `${found}; REVIEW mới nhất ghi "Neon: đã kiểm" nhưng đăng trước báo cáo đó hay nêu head khác`;
+  else why = `${found}, chưa có REVIEW nào ghi "Neon: đã kiểm"`;
   return `REVIEW chưa qua bước kiểm Neon (ADR-0001 M17): ${why}.`;
 }
 

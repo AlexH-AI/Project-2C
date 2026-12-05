@@ -265,6 +265,14 @@ function real(path) {
 }
 
 /**
+ * The folders `agy -p` loads hooks and rules from as it starts (G6 (k), runs Q2, Q8): the root, the
+ * folder of its project, and the run folder it works in. The file rules of the run deny writing
+ * them (`start`), and the check before each turn looks for hooks there (`runWorker`): one list, so
+ * a folder added for a later agy reaches both (T-557).
+ */
+const agyFolders = (d, dir) => [real(d.root), real(dir)];
+
+/**
  * Keeps an earlier run of the same head (failed, stopped, a dry run) as `<name>-<k>`, whole: its
  * code\.git and the paths in its state file name the new names, or git there would read the git
  * folder of the run that takes the old name (review #1651).
@@ -354,7 +362,7 @@ export function start({ pr: n, dryRun }, d) {
     home: real(d.home),
     localAppData: d.localAppData && real(d.localAppData),
     appData: d.appData && real(d.appData),
-    workspaces: [real(d.root), real(dir)],
+    workspaces: agyFolders(d, dir),
   });
   // Everything the run is judged by stays in own\, denied to agy's file tools.
   writeJson(file, {
@@ -566,10 +574,9 @@ export async function runWorker(name, d) {
     await d.install(join(state.dir, 'code'));
     for (;;) {
       save({});
-      // agy loads the hooks of its working folder and of the root (the folder of its project) as
-      // it starts, and runs them outside its sandbox (G6 (k), runs Q5, Q7a, Q8): no turn runs
-      // after one left them there, nor after another run did.
-      const hooks = [resolve(d.root), state.dir]
+      // agy runs the hooks it loads outside its sandbox (G6 (k), runs Q5, Q7a): no turn runs after
+      // one left them there, nor after another run did.
+      const hooks = agyFolders(d, state.dir)
         .flatMap((w) => HOOK_FOLDERS.map((f) => join(w, f)))
         .filter(present);
       if (hooks.length) throw new Error(`có ${hooks.join(', ')} (hook của agy)`);

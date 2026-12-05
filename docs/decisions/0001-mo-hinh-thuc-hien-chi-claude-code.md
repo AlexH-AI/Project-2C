@@ -295,7 +295,7 @@ Owner 01/12/2026, chat ở Home PC: "Mục đích đem google AI Pro sub về l�
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§0 dòng Mô hình làm việc, §3.1 bảng công cụ, §7.2 C1), `docs/README.md` (dòng `reviews/raw/`) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
-## Phụ lục — Neon review song song từng PR của pipeline `auto-issues` (M17 — Accepted G1 + G4, Owner quyết 01/12/2026 · PR #1638; sửa Accepted G1, 02/12/2026 · PR #1640)
+## Phụ lục — Neon review song song từng PR của pipeline `auto-issues` (M17 — Accepted G1 + G4, Owner quyết 01/12/2026 · PR #1638; sửa Accepted G1, 02/12/2026 · PR #1640; sửa Accepted G1, 05/12/2026 · T-557 #1671)
 
 Owner 01/12/2026, chat ở Home PC: "cập nhật rule mới "Antigravity terms of service" đã cho phép gọi AGY từ harness khác như Claude vậy anh có thể đưa Neon vào review song song mỗi task viết PR xong cho skill auto-issue không?"; sau hai bài thử: "Soạn M17". Đổi bước của quy trình một task và của `auto-issues` là cổng G1 (như M15); đưa Antigravity CLI vào pipeline là G4 (công cụ mới; dùng gói Google AI Pro Owner đã có, không tốn thêm). Claude soạn phụ lục này trong PR #1638; Owner duyệt cùng ngày, cả hai lựa chọn theo đề xuất: "Duyệt như đề xuất".
 
@@ -340,6 +340,23 @@ Ngày 02/12/2026 Owner đổi cách chờ (chat ở Home PC; ghi ở PR #1640): 
 - **Lựa chọn của Owner ngày 02/12/2026** (Claude hỏi sau câu đổi của Owner):
   1. Ai kiểm phát hiện chỉ Neon có: **phiên review đang giữ PR** kiểm trên code và đăng REVIEW cuối; phiên điều phối quyết trên REVIEW cuối và CI. Phương án không chọn: phiên điều phối tự kiểm trên code (context của phiên điều phối phình theo từng PR, việc kiểm không còn ở phiên review); gộp không kiểm, mục Neon xếp chặn là chặn (thước chặn lệch, như phương án "Neon làm cổng merge" ở trên).
   2. Neon không trả kết quả: **chờ, lỗi thì dừng**: hết hạn mức thì chờ không trần, lỗi không tự hết thì dừng pipeline và hỏi Owner, pipeline chỉ chạy ở máy đã dựng Neon. Phương án không chọn: máy chưa dựng Neon thì pipeline chạy không có Neon (như bản 01/12).
+- **Lựa chọn của Owner ngày 05/12/2026** (G1 của T-557 #1671, DS-32, ba ghi chú của review PR #1653; đề xuất https://github.com/AlexH-AI/Project-2C/issues/1671#issuecomment-7429727032, quyết định https://github.com/AlexH-AI/Project-2C/issues/1671#issuecomment-7430057894):
+  1. REVIEW cuối: **"Thứ tự + SHA"**.
+     - REVIEW có dòng `Neon: đã kiểm` chỉ là REVIEW cuối của head `H` khi báo cáo `REVIEW-NEON:` mới nhất của `H` đứng trước nó trong danh sách comment, và SHA ở dòng đó là `H` (`finalReview` của `tools/session-core.mjs`; Issue #1649 chỉ đòi có một báo cáo).
+     - REVIEW ghi `đã kiểm` trước khi báo cáo tới, hay nêu head khác, không mở đường merge. `merge-pr` nêu lý do đó.
+     - Vế `Phát hiện: 0` và PR chỉ docs không đổi.
+     - Phương án không chọn: chỉ đòi thứ tự; giữ định nghĩa của Issue #1649.
+  2. PR của pipeline làm tay, khi pipeline dừng giữa một PR: **"Chờ báo cáo rồi đăng"**.
+     - Mỗi head chạy `neon-review start`. Trong lúc Neon của head chạy, không ai ghi lên PR hay Issue.
+     - Phiên review sạch tự kết luận, chờ báo cáo của head, kiểm nó, rồi đăng một REVIEW có `Neon: đã kiểm …`.
+     - Merge khi Owner bảo, bằng `merge-pr --owner`. `merge-pr` không nới điều kiện (skill `review-pr` §5, `auto-issues` §5).
+     - `CLAUDE.md` không thêm câu ("Không thêm").
+     - Phương án không chọn: làm như phiên con của pipeline (REVIEW đăng sớm, kèm dòng `Phiên review: … (auto-issues)` để bước kiểm sau chạy bỏ qua); không có đường làm tay, chỉ gõ lại `/goal`.
+  3. "Chạy lại Neon cho head này" mà `start` báo `busy` vì PR khác: **"Hàng mới, gắn theo giờ"**.
+     - Comment quyết định có dòng đầu cố định ``Quyết định Owner (<ngày>): Chạy lại Neon cho head `<sha7>` ``.
+     - Bảng bước của `auto-issues` có hàng "Neon chạy lại chờ lượt", trên hàng "Neon lỗi". Khi comment đó đăng sau giờ bắt đầu của lần chạy lỗi: `stop` + `start` lại; `busy` thì chờ `sleep --timeout 5`, không hỏi lại Owner.
+     - Quyết định chỉ áp cho lần lỗi nó trả lời.
+     - Phương án không chọn: sửa `start` của `tools/neon-review.mjs` để dời lần chạy đã kết thúc trước khi báo `busy`; giữ như cũ, hỏi lại mỗi nhịp.
 - **Việc kéo theo, sau khi duyệt:** một Issue công cụ pipeline (K49: chỉ làm khi pipeline không chạy, như DS-0 ở M14 và M15): skill `auto-issues` (bước giao Neon, chờ đủ hai kết quả, gửi báo cáo Neon cho phiên review, chỉ hành động trên REVIEW cuối, kiểm sau chạy, xử lý hạn mức và lỗi), skill `review-pr` (đọc báo cáo Neon sau khi tự kết luận, kiểm từng mục, đăng REVIEW cuối), một lệnh `tools/` dựng thư mục và chạy / tiếp tục `agy` kèm test, khuôn prompt; `CLAUDE.md` bước 4. Chi tiết cơ chế để Issue này chốt: cách nhận ra REVIEW cuối (ví dụ một dòng `Neon: …` trong REVIEW), thứ tự khi Neon xong trước review của Claude, head không đổi (`XIN XEM LẠI`) thì có chạy lại Neon không, có thêm kiểm vào `merge-pr` không.
 - **Siết cấu hình chạy Neon là cổng G6** (Owner quyết 02/12/2026, chat ở Home PC: "Tính là G6"; theo ghi chú Low / S của review vòng 1 PR #1638): ba luật deny của project `neon-review` chưa phủ mọi đường ghi (Cách chạy, trên), và luật quyền Claude Code không đòi `--project neon-review`. Issue công cụ ở trên soạn đề xuất siết cấu hình của máy (luật deny của project, luật quyền Claude Code) và dừng ở G6; Owner duyệt rồi tự sửa cấu hình, như luật quyền hiện có. Owner đã duyệt đề xuất ở G6 ngày 02–03/12/2026 (T-550 #1648, https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7350944421; bảng thử và các mục (a)–(i) ở `docs/setup/neon-review.md` mục 6); cấu hình được duyệt ghi ở gạch "Cách chạy" trên.
 
