@@ -361,3 +361,41 @@ Ngày 02/12/2026 Owner đổi cách chờ (chat ở Home PC; ghi ở PR #1640): 
 - **Siết cấu hình chạy Neon là cổng G6** (Owner quyết 02/12/2026, chat ở Home PC: "Tính là G6"; theo ghi chú Low / S của review vòng 1 PR #1638): ba luật deny của project `neon-review` chưa phủ mọi đường ghi (Cách chạy, trên), và luật quyền Claude Code không đòi `--project neon-review`. Issue công cụ ở trên soạn đề xuất siết cấu hình của máy (luật deny của project, luật quyền Claude Code) và dừng ở G6; Owner duyệt rồi tự sửa cấu hình, như luật quyền hiện có. Owner đã duyệt đề xuất ở G6 ngày 02–03/12/2026 (T-550 #1648, https://github.com/AlexH-AI/Project-2C/issues/1648#issuecomment-7350944421; bảng thử và các mục (a)–(i) ở `docs/setup/neon-review.md` mục 6); cấu hình được duyệt ghi ở gạch "Cách chạy" trên.
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§0 dòng Mô hình làm việc, §3.1 dòng Antigravity IDE và dòng Gemini 4 Neon, §7.2 C1) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
+
+## Phụ lục — `auto-issues` chạy với 3 phiên con: `coding-ses`, `review-ses`, `docs-ses` (M18 — Accepted G1, Owner quyết 05/12/2026 · T-560 #1684)
+
+Owner 05/12/2026, chat ở Home PC (phiên thường Opus, sau `/handoff`), nguyên văn:
+
+> Đổi từ 4 session con: coding-ses1, 2 và review-1,2 về 2 session: coding-ses và review-ses
+> Coding-ses: thực thi các yêu cầu viết code, sửa code sau khi nhận kết quả review:changes, test, push pr
+> review-ses: làm review, không đổi về luật, chỉ là thu gọn từ 4 xuống 2 session con.
+> Thêm 1 session con là: docs-ses: nơi các tác vụ auto-issue mẹ yêu cầu làm các pr docs, ghi lại sổ ghi chú, gom nhãn issue, tạo issue mới thay vì hiện tại là đưa trở về coding-ses1,2 làm
+
+M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phiên là cổng G1. Claude soạn phụ lục này trong PR của T-560 #1684, cùng các lựa chọn mặc định dưới; Owner duyệt ở G1 trước khi merge.
+
+- **Ba phiên con** (bảng phiên của skill `auto-issues`):
+  - `coding-ses`, checkout chính: làm Issue (§3.1); sửa theo CI đỏ, `REVIEW: CHANGES`, tin gộp, `main` đi trước (§3.3–§3.4b, §3.8); test, push PR.
+  - `review-ses`, `Project-2C-review`: `review-pr` mỗi head (§3.2), kiểm báo cáo Neon thành REVIEW cuối (§3.2b). Luật review không đổi.
+  - `docs-ses`, thư mục checkout chính nhưng không đổi nhánh, không commit ở đó: PR sổ (§3.5), đề xuất gom sổ (§3.6), tạo Issue và PR gắn nhãn sổ (§3.7); mỗi PR trong worktree riêng như trước.
+- **Mỗi loại việc một phiên:** việc mới thì `/clear` đúng phiên của loại đó. Bỏ cách chọn "ít dùng gần nhất" và "thử phiên sinh đôi". Việc tiếp của cùng PR vẫn quay về phiên đang giữ nó, không `/clear`.
+- **Giữ nguyên:**
+  - phiên con chạy lần lượt (mỗi lúc một phiên); Issue xong khi PR sổ đã merge;
+  - review song song CI (M15); Neon và REVIEW cuối (M17);
+  - merge qua `merge-pr`, rào "không tự sửa", cổng G1–G8;
+  - `tools/` không đổi: dòng `Phiên code: … (auto-issues)` của thân PR và câu `Phiên review: … (auto-issues)` của REVIEW đọc mọi tên phiên (`PIPELINE_LINE` của `tools/pr-core.mjs`, `PIPELINE` của `tools/neon-review-core.mjs`).
+- **Lựa chọn Claude đặt mặc định** (Owner duyệt hay đổi ở G1):
+  1. PR sổ chuyển từ phiên review đã PASS sang `docs-ses`. Câu của Owner nói các việc docs trước đây "đưa trở về coding-ses1,2"; thật ra trước M18 PR sổ do phiên review viết (không `/clear`), còn đề xuất gom sổ và tạo Issue do phiên code. `docs-ses` `/clear` trước PR sổ và đọc mọi comment REVIEW trên GitHub, như brief §3.5 vốn đòi (đọc cả vòng do phiên khác viết). Phương án không chọn: giữ PR sổ ở `review-ses` (phiên vừa PASS còn context của REVIEW).
+  2. Issue trong hàng đợi, kể cả Issue chỉ sửa docs, vẫn là việc của `coding-ses` theo quy trình một task; `docs-ses` chỉ làm PR docs và Issue của chính pipeline. Phương án không chọn: giao Issue chỉ sửa docs cho `docs-ses`.
+  3. Vẫn chạy lần lượt: `docs-ses` không chạy cùng `coding-ses`, Issue kế chỉ bắt đầu khi PR sổ của Issue trước đã merge, nên thời gian một đợt không đổi. Phương án không chọn: cho Issue kế bắt đầu khi PR sổ còn viết (đổi định nghĩa "Issue xong" của skill §2 và thứ tự của M11).
+  4. Pipeline chỉ dùng `Project-2C-review`; `Project-2C-review-2` giữ cho review song song ngoài pipeline (ADR-0017 phụ lục).
+  5. `/clear` bị từ chối thì hỏi Owner ngay, vì không còn phiên sinh đôi để thử.
+  6. Phiên nhận việc mới bị `/clear`, nên context của việc trước cùng loại không còn trong phiên (trước đây cách chọn "ít dùng gần nhất" giữ lại một việc). Kết quả vẫn ở GitHub: PR, comment REVIEW, PR sổ.
+  7. PR mở trước M18 (dòng `Phiên code: coding-ses1 …`) hay PR của một đợt trước: coi như phiên code không còn; `/clear` `coding-ses` và brief thêm câu "đọc Issue, PR và comment REVIEW trước khi làm" (luật sẵn có của skill).
+- **Thay câu:**
+  - M11 mục 1 (4 phiên con và thư mục của chúng) và đoạn "Giới hạn của app desktop" ("mở đủ 4 phiên con"): 3 phiên như trên.
+  - M15, Hệ quả, "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)": không còn, PR sổ do `docs-ses` viết.
+
+  Thân M11, M15 giữ làm lịch sử.
+- **K49:** công cụ pipeline, như M15, M17: chỉ làm khi pipeline không chạy (đợt T-554 / T-555 đã in `AUTO: XONG` ngày 05/12/2026). Có hiệu lực từ khi PR của T-560 merge; đợt kế (#1681 → #1682) chạy theo bản này, ở một phiên điều phối mới.
+
+`CLAUDE.md` (Mô hình thực hiện), skill `auto-issues`, `docs/decisions/README.md` (dòng ADR-0001) và `docs/PROJECT-STATE.md` (Current OWNER decisions) sửa theo phụ lục này.
