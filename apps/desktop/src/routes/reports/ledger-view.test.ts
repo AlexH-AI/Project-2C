@@ -232,10 +232,13 @@ describe('ledgerRows Theo mốc', () => {
   });
 
   it('a mark after today still counts its appointments; results and customers "—"', () => {
-    const future = ledgerRows(GOLDEN, JAN_2027, ALL, MTD).byMark.slice(3);
-    expect(future).toHaveLength(2);
-    for (const mark of future) {
-      expect(mark.appointments.total).toBeGreaterThanOrEqual(0);
+    // Every mark of January is after 20/12/2026, yet they hold every appointment of the month.
+    const { byMark, total } = ledgerRows(GOLDEN, JAN_2027, ALL, d(2026, 12, 20));
+    expect(total.appointments.total).toBeGreaterThan(0);
+    expect(byMark.reduce((sum, mark) => sum + mark.appointments.total, 0)).toBe(
+      total.appointments.total,
+    );
+    for (const mark of byMark) {
       expect([mark.metrics, mark.stages, openColumn.value(mark)]).toEqual([null, null, null]);
     }
   });
