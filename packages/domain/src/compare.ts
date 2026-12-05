@@ -1,4 +1,4 @@
-import type { Money } from './money';
+import { addMoney, type Money } from './money';
 import {
   addDays,
   canShift,
@@ -47,7 +47,8 @@ export function comparisonWindows(period: Period, today: CalendarDate): Comparis
 
 /**
  * Change of each compared KPI from the previous window to the current one (spec Phase 4 §4.2):
- * signed counts and money (positive = ▲, negative = ▼, 0 = "="); each rate in percentage points,
+ * signed counts and money (positive = ▲, negative = ▼, 0 = "="; a change of money past a safe
+ * integer throws, as `addMoney` does); each rate in percentage points,
  * null — shown "—" — when either window has none: no RF for the close rate, no policy issued for
  * the cancel rate (golden B).
  */
@@ -81,13 +82,13 @@ export function metricDeltas(current: PeriodMetrics, previous: PeriodMetrics): M
   return {
     rfCount: current.rfCount - previous.rfCount,
     submittedCount: current.submittedCount - previous.submittedCount,
-    caseSize: current.caseSize - previous.caseSize,
+    caseSize: addMoney(current.caseSize, -previous.caseSize),
     issuedCount: current.issuedCount - previous.issuedCount,
     cancelledCount: current.cancelledCount - previous.cancelledCount,
     netCount: current.netCount - previous.netCount,
-    issuedFyp: current.issuedFyp - previous.issuedFyp,
-    cancelledFyp: current.cancelledFyp - previous.cancelledFyp,
-    revenue: current.revenue - previous.revenue,
+    issuedFyp: addMoney(current.issuedFyp, -previous.issuedFyp),
+    cancelledFyp: addMoney(current.cancelledFyp, -previous.cancelledFyp),
+    revenue: addMoney(current.revenue, -previous.revenue),
     closeRatePoints: pointsBetween(current.closeRate, previous.closeRate),
     cancelRatePoints: pointsBetween(current.cancelRate, previous.cancelRate),
   };
