@@ -514,6 +514,19 @@ describe('runwayBar, the parts of the đường băng', () => {
       m({ achieved: 950, N2: 250, rest: 220 }),
     );
   });
+
+  // Each length is exact or it is not given, as every sum of money (`addMoney`). No dự kiến and no
+  // KPI of the data is below 0 (a case size and a KPI tháng are above 0), so only a view made up
+  // here has a length past a safe integer.
+  const MAX = Number.MAX_SAFE_INTEGER;
+  it.each([
+    { length: 'the room to the KPI', achieved: 0, forecastMonth: -MAX, target: MAX },
+    { length: 'the length after the mark', achieved: MAX, forecastMonth: 0, target: -MAX },
+  ])('throws a RangeError when $length is past a safe integer', (figures) => {
+    const view = progressView('F29');
+    const made = { ...view, progress: { ...view.progress, ...figures } };
+    expect(() => runwayBar(made)).toThrow(RangeError);
+  });
 });
 
 describe('openForecastAt', () => {

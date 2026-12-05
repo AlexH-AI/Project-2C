@@ -293,7 +293,7 @@ export function policyChange(saved: Policy, read: PolicyRead) {
       ]
     : [];
   return {
-    fromSubmitted: submitted !== null && issued !== null ? issued - submitted : null,
+    fromSubmitted: submitted !== null && issued !== null ? addMoney(issued, -submitted) : null,
     effects,
     note: next && cancellationNote(saved, next, effects),
   };

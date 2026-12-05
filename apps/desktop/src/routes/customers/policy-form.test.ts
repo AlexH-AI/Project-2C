@@ -12,6 +12,7 @@ import {
   readPolicy,
   type Effect,
   type PolicyDraft,
+  type PolicyRead,
 } from './policy-form';
 
 const d = (day: number, month: number, year = 2026) => calendarDate(year, month, day);
@@ -250,6 +251,22 @@ describe('policyChange', () => {
     expect(change({ date: '18/9', fyp: '400tr' }).fromSubmitted).toBe(0);
     expect(change({ date: '18/9', fyp: 'x' }).fromSubmitted).toBeNull();
     expect(change({ date: '18/9', fyp: '400tr' }, { submittedFyp: '' }).fromSubmitted).toBeNull();
+  });
+
+  // The issued FYP against the submitted one is exact or it is not given, as every sum of money
+  // (`addMoney`). `readFyp` reads no FYP below 0, so only a read made up here has the two that far
+  // apart; its policy is the one typed, so no month's FYP is.
+  it('throws a RangeError when the issued FYP is further from the submitted one than a safe integer', () => {
+    const typed = readPolicy(
+      { submittedDate: '20/8', submittedFyp: '400tr', issued: { date: '18/9', fyp: '400tr' } },
+      TODAY,
+    );
+    const read: PolicyRead = {
+      ...typed,
+      submittedFyp: { ok: true, amount: -Number.MAX_SAFE_INTEGER },
+      issuedFyp: { ok: true, amount: Number.MAX_SAFE_INTEGER },
+    };
+    expect(() => policyChange(policy, read)).toThrow(RangeError);
   });
 
   const fyp = (metric: Effect['metric'], month: number, diff: number, year = 2026): Effect => ({
