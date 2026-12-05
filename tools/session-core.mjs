@@ -85,27 +85,20 @@ export const sameSha = (a, b) => a.startsWith(b) || b.startsWith(a);
 // The lines of a comment, its accents in one form however they were typed.
 const linesOf = (body) => body.normalize('NFC').split(/\r?\n/);
 
-// The Neon line of a REVIEW's opening paragraph (ADR-0001 M17, skill review-pr §4), whole: the
-// first line above the first section that opens with "Neon:"; undefined when there is none.
-function neonLineOf(body) {
-  const lines = linesOf(body);
-  const end = lines.findIndex((l) => l.startsWith('## '));
-  return lines.slice(0, end < 0 ? lines.length : end).find((l) => l.startsWith('Neon:'));
-}
 /**
- * What that Neon line says: `checked` once the review session checked the head's REVIEW-NEON
- * report, `pending` while it had none; null for no line, or another one ("Neon: không áp dụng (PR
- * chỉ docs)").
+ * What the Neon line of a REVIEW's opening paragraph says (ADR-0001 M17, skill review-pr §4): the
+ * first line above the first section that opens with "Neon:". `checked` once the review session
+ * checked the head's REVIEW-NEON report, `pending` while it had none; null for no line, or another
+ * one ("Neon: không áp dụng (PR chỉ docs)").
  */
 function neonLine(body) {
-  const line = neonLineOf(body);
+  const lines = linesOf(body);
+  const end = lines.findIndex((l) => l.startsWith('## '));
+  const line = lines.slice(0, end < 0 ? lines.length : end).find((l) => l.startsWith('Neon:'));
   if (line?.startsWith('Neon: đã kiểm')) return 'checked';
   if (line?.startsWith('Neon: chưa có báo cáo')) return 'pending';
   return null;
 }
-// The head of the report a "Neon: đã kiểm REVIEW-NEON `<sha7>` …" line checked: its first code span.
-const checkedSha = (body) =>
-  /^Neon: đã kiểm[^`]*`([0-9a-f]{7,40})`/u.exec(neonLineOf(body) ?? '')?.[1] ?? null;
 
 const isReview = (c) => c.body.startsWith('REVIEW:') && REVIEWERS.has(c.authorAssociation);
 
@@ -115,9 +108,9 @@ const isReview = (c) => c.body.startsWith('REVIEW:') && REVIEWERS.has(c.authorAs
  * (neonLine), null when not written. A "REVIEW-NEON:" report never opens with "REVIEW:".
  */
 export function latestReview(comments) {
-  const at = comments.findLastIndex(isReview);
-  if (at < 0) return null;
-  const { body } = comments[at];
+  const reviews = comments.filter(isReview);
+  if (reviews.length === 0) return null;
+  const body = reviews[reviews.length - 1].body;
   const verdict = body.split('\n')[0].slice('REVIEW:'.length).trim();
   const sha = body.match(/head `([0-9a-f]{7,40})`/)?.[1] ?? null;
   const level = body.match(/mức `(?:risk:)?(low|med|high)`/)?.[1] ?? null;
@@ -156,29 +149,30 @@ export function askedAgain(comments, sha) {
  * has none), the SHA and the comment's link; null when there is none.
  */
 export function neonReport(comments, sha) {
-  return newestReport(comments, sha)?.report ?? null;
-}
-
-/** The newest Neon report of head `sha` (neonReport) and where it stands among the comments. */
-function newestReport(comments, sha) {
-  for (let at = comments.length - 1; at >= 0; at--) {
-    const c = comments[at];
+  let found = null;
+  for (const c of comments) {
     if (!REVIEWERS.has(c.authorAssociation)) continue;
     const [first, second = ''] = linesOf(c.body);
     const verdict = /^REVIEW-NEON: (PASS|CHANGES)\b/.exec(first)?.[1];
     const named = /head `([0-9a-f]{7,40})`/.exec(second)?.[1];
     if (!verdict || !named || !sameSha(named, sha)) continue;
     const findings = /Phát hiện: (\d+)/.exec(second)?.[1];
-    const report = {
+    found = {
       verdict,
       findings: findings === undefined ? null : Number(findings),
       sha: named,
       url: c.url ?? null,
     };
-    return { at, report };
   }
-  return null;
+  return found;
 }
+
+// The head a "Neon: đã kiểm REVIEW-NEON `<sha7>` …" line names, its first code span. Read once
+// neonLine says checked: that line is then the first one opening with "Neon: đã kiểm".
+const checkedSha = (body) =>
+  /^Neon: đã kiểm[^`]*`([0-9a-f]{7,40})`/u.exec(
+    linesOf(body).find((l) => l.startsWith('Neon: đã kiểm')) ?? '',
+  )?.[1] ?? null;
 
 /**
  * The final REVIEW of `head` (ADR-0001 M17), the one the auto-issues pipeline acts on, or null.
@@ -193,13 +187,13 @@ export function finalReview(comments, head, { docsOnly = false } = {}) {
   const review = latestReview(comments);
   if (!review?.sha || !sameSha(review.sha, head) || askedAgain(comments, head)) return null;
   if (docsOnly) return review;
-  const newest = newestReport(comments, head);
-  if (!newest) return null;
-  if (newest.report.findings === 0) return review;
-  const at = comments.findLastIndex(isReview);
-  const checked = checkedSha(comments[at].body);
-  const final = review.neon === 'checked' && newest.at < at && checked && sameSha(checked, head);
-  return final ? review : null;
+  const report = neonReport(comments, head);
+  if (!report) return null;
+  if (report.findings === 0) return review;
+  const reviewAt = comments.findLastIndex(isReview);
+  const reportAt = comments.findLastIndex((c) => neonReport([c], head));
+  const checked = review.neon === 'checked' && checkedSha(comments[reviewAt].body);
+  return checked && sameSha(checked, head) && reportAt < reviewAt ? review : null;
 }
 
 /**
