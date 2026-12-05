@@ -186,8 +186,11 @@ export function MenuRows({
                   className={`motion-turn size-3 flex-none text-fg-3 ${row.expanded ? 'rotate-90' : ''}`}
                 />
               )}
-              {/* A long name is cut in the row rather than widen the menu past the window. */}
-              <span className="max-w-80 truncate">{row.label}</span>
+              {/* A long name is cut in the row rather than widen the menu past the window: a hover
+                  reads it whole. The row is still named by its words, with no description. */}
+              <span title={row.label} className="max-w-80 truncate">
+                {row.label}
+              </span>
               {/* On the lighter row of the pointer or the focus, --text-3 is under 4.5:1: the
                   count goes a step brighter there. */}
               <span className="ml-auto flex items-center gap-1.5 text-fg-3 tabular-nums group-hover:text-fg-2 group-focus-visible:text-fg-2">

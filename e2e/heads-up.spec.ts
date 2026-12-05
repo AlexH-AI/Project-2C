@@ -341,11 +341,9 @@ test('once today has none left, a narrow window cuts "kế tiếp …" first, "H
     // Báo cáo, its toolbar the fullest, cuts "kế tiếp …" (Issue #1516); the others show it whole.
     if (screen === 'Báo cáo') {
       expect(next!, `${screen}: ${next} of ${wholeNext} px`).toBeLessThan(wholeNext! - 0.01);
-      // DS-34: no row of the panel of today names the day of the next one, so the words cut are
-      // their own `title`.
-      const said = (await pill(page).getAttribute('aria-label'))!.split(' · ')[1]!;
-      await expect(pill(page).getByTitle(said, { exact: true })).toHaveText(said);
     } else expect(Math.abs(next! - wholeNext!), screen).toBeLessThan(0.01);
+    // DS-37: no phrase has a `title` of its own, cut or whole: a hover reads the pill's.
+    await expect(pill(page).locator('[title]'), screen).toHaveCount(0);
     // DS-36: a phrase cut, the pill reads all of its words under the pointer, and only there;
     // every phrase whole, it takes no `title`.
     await pill(page).hover();
@@ -386,19 +384,30 @@ test('once today has none left, a pill with "kế tiếp …" cut to nothing rea
   await dialog.getByRole('textbox', { name: 'Tên team' }).fill(team);
   await dialog.getByRole('button', { name: 'Lưu' }).click();
   await expect(dialog).toBeHidden();
-  // 21:30 on the e2e day, past the last appointment of the team.
-  await page.clock.fastForward('12:00:00');
+  // 19:00 on the e2e day, half an hour before the last appointments of the team.
+  await page.clock.fastForward('09:30:00');
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })
     .getByRole('link', { name: 'Báo cáo' })
     .click();
   await pickScope(page, { team });
+  // DS-37: with one of today still ahead too, the time left cut to nothing in the narrow window.
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: \d\d:\d\d còn \d+ phút$/);
+  const ahead = (await pill(page).getAttribute('aria-label'))!.slice('Lưu ý: '.length);
+  const left = pill(page).getByText(/^còn /);
+  await expect.poll(() => left.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await pill(page).hover();
+  await expect(pill(page)).toHaveAttribute('title', ahead);
+  await page.mouse.move(0, 0);
+  // 21:30, past the last appointment of the team.
+  await page.clock.fastForward('02:30:00');
   await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Hết lịch hôm nay · kế tiếp /);
   const all = (await pill(page).getAttribute('aria-label'))!.slice('Lưu ý: '.length);
 
   // Wide enough for every phrase: no `title`, under the pointer or not.
-  const next = pill(page).getByTitle(all.split(' · ')[1]!, { exact: true });
+  const next = pill(page).getByText(all.split(' · ')[1]!, { exact: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(() => next.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await pill(page).hover();
@@ -412,6 +421,80 @@ test('once today has none left, a pill with "kế tiếp …" cut to nothing rea
   await expect(pill(page)).toHaveAttribute('title', all);
   await page.mouse.move(0, 0);
   await expect(pill(page)).not.toHaveAttribute('title');
+});
+
+// DS-37 (review of PR 1689): a scope with no appointment ahead has the one phrase, cut as any other.
+test('with no appointment ahead, "Không có lịch hẹn sắp tới" cut in a narrow window reads whole under the pointer', async ({
+  page,
+}) => {
+  // A new team, no RM in it yet: its long name takes the room of the toolbar of Báo cáo.
+  const team = 'Đội của những ngày đầu mùa thu năm nay';
+  await page.goto('/#/team');
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Team mới' });
+  await dialog.getByRole('textbox', { name: 'Tên team' }).fill(team);
+  await dialog.getByRole('button', { name: 'Tạo team' }).click();
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Báo cáo' })
+    .click();
+  await pickScope(page, { team });
+  const none = 'Không có lịch hẹn sắp tới';
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: ${none}`);
+  const words = pill(page).getByText(none, { exact: true });
+
+  // Wide enough for the phrase: no `title`, under the pointer or not.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect
+    .poll(() => words.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    .toBe(true);
+  await pill(page).hover();
+  await expect(pill(page)).not.toHaveAttribute('title');
+
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect.poll(() => words.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await pill(page).hover();
+  await expect(pill(page)).toHaveAttribute('title', none);
+  await page.mouse.move(0, 0);
+  await expect(pill(page)).not.toHaveAttribute('title');
+});
+
+// DS-37 (review of PR 1689): what is cut is measured again as the words or the width change, not
+// only as the pointer comes onto the pill.
+test('the pointer kept still on the pill, its `title` follows the words and the width of now', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  await pickScope(page, { team: 'Sao Mai' });
+  // 19:00 on the e2e day, half an hour before the last appointments of Sao Mai.
+  await page.clock.fastForward('09:30:00');
+  await holdClock(page);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: \d\d:\d\d còn \d+ phút$/);
+  // The pointer at the middle of the pill, where it stays: a place on the pill at every step.
+  const box = (await pill(page).boundingBox())!;
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  const stillOn = () =>
+    pill(page).evaluate((button, [x, y]) => button.contains(document.elementFromPoint(x, y)), at);
+  await page.mouse.move(...at);
+  // The time and the time left, whole.
+  await expect(pill(page)).not.toHaveAttribute('title');
+
+  // Past the last one, "kế tiếp …" is cut on Báo cáo: the pill takes its `title` there and then.
+  await page.clock.fastForward('01:00:00');
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Hết lịch hôm nay · kế tiếp /);
+  const all = (await pill(page).getAttribute('aria-label'))!.slice('Lưu ý: '.length);
+  expect(await stillOn()).toBe(true);
+  await expect(pill(page)).toHaveAttribute('title', all);
+  // Wider, every phrase whole, the `title` goes; narrower, it is back. Both under 1 240 px, where
+  // the pill leaves out the name: the widths of its phrases are what is watched.
+  await page.setViewportSize({ width: 1230, height: 700 });
+  expect(await stillOn()).toBe(true);
+  await expect(pill(page)).not.toHaveAttribute('title');
+  await page.setViewportSize({ width: 1100, height: 700 });
+  expect(await stillOn()).toBe(true);
+  await expect(pill(page)).toHaveAttribute('title', all);
 });
 
 // ---- Jobs in the background (VA9b-a, mockup #now, #states): Xuất Excel, a backup, an AI analysis ----

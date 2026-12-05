@@ -9,10 +9,12 @@ import {
   pastTheWindow,
   pickScope,
   right,
+  scopeMenu,
   scopePill,
   screenSub,
   scrolls,
   sticksOut,
+  teamRow,
 } from './support';
 
 // DR6-148: a name has no length cap (the commands refuse only an empty one), so a name with no
@@ -543,6 +545,19 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
       await expect(sub).not.toHaveAttribute('title');
     }
     if (kind === 'Team') {
+      // DS-37: in the menu of the scope, a name cut in its row at 320 px is the `title` of its
+      // words, what a hover reads; the row keeps its name, by which it is found here.
+      await scopePill(page).click();
+      for (const [row, name] of [
+        [teamRow(page, team), `Team ${team}`],
+        [scopeMenu(page).getByRole('menuitemradio', { name: rm, exact: true }), rm],
+      ] as const) {
+        const words = row.getByTitle(name, { exact: true });
+        await expect(words).toHaveText(name);
+        expect(await words.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(scopeMenu(page)).toBeHidden();
       // DS-36: in the strip of the team, the name of an RM cut in its chip is the `title` of its
       // words, what a hover reads; the chip keeps its own name, the count after the name.
       const chip = page
@@ -574,11 +589,15 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
     // Tổng quan and Báo cáo are for the scope picked, at once.
     await open(page, 'Tổng quan');
     await sweep(page, `Tổng quan, ${kind}`);
+    // The window the sweep leaves: the step that narrows it gives it back (DS-37).
+    const size = page.viewportSize()!;
     if (kind !== 'Toàn bộ') {
       // The line of Tổng quan is one element, read out as it changes; the smallest window.
       await page.setViewportSize({ width: 1100, height: 700 });
       await expectSubReadOnChild(new RegExp(`${kind === 'Team' ? `Team ${team}` : rm}$`));
+      await page.setViewportSize(size);
     }
+    expect(page.viewportSize(), `the window Báo cáo opens in, ${kind}`).toEqual(size);
     await open(page, 'Báo cáo');
     await sweepEach(page, 'Bảng báo cáo', `Báo cáo, ${kind}`);
   }
