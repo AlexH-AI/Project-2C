@@ -499,7 +499,7 @@ export function runwayBar({ progress, inWeek, rest }: ForecastView): RunwayBar {
   const length = Math.max(filled, target ?? 0);
   return {
     parts: all.filter((part) => part.amount > 0),
-    gap: length - filled,
-    mark: target === null ? null : { before: target, after: length - target },
+    gap: addMoney(length, -filled),
+    mark: target === null ? null : { before: target, after: addMoney(length, -target) },
   };
 }
