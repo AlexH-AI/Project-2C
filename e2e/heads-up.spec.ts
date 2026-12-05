@@ -145,6 +145,16 @@ test('the next appointment reads its expected case size first under the name, an
   await expect(nextRow(page)).toContainText(`13:30${name}Case size dự kiến 45 tr · RM `);
   await expect(nextRow(page)).toHaveText(/Case size dự kiến 45 tr · RM [^·]+ · [^·]+còn 30 phút$/);
   await expect(rows(page).filter({ hasText: 'Case size dự kiến' })).toHaveCount(1);
+
+  // DS-34: the column cuts that line with an ellipsis, so its words are its `title`, read on a
+  // hover; so are the name's, and those of the line of a session with no outcome.
+  const line = nextRow(page).getByTitle(/^Case size dự kiến 45 tr · RM [^·]+ · [^·]+$/);
+  expect(await line.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  expect(await line.textContent()).toBe(await line.getAttribute('title'));
+  await expect(nextRow(page).getByTitle(name!, { exact: true })).toHaveText(name!);
+  const passed = rows(page).filter({ hasText: 'Chưa ghi kết quả' }).first();
+  const unrecorded = passed.getByTitle(/^Chưa ghi kết quả · RM [^·]+ · [^·]+$/);
+  expect(await unrecorded.textContent()).toBe(await unrecorded.getAttribute('title'));
 });
 
 test('"Cần làm" counts the sessions passed with no outcome and leads to Lịch hẹn', async ({
@@ -282,6 +292,11 @@ test('a narrow window leaves the name out of the pill; the mask hides it in the 
   await pill(page).click();
   await expect(nextRow(page)).toContainText(maskName(name!));
   await expect(panel(page)).not.toContainText(name!);
+  // DS-34: so does the `title` of the name, what a hover reads.
+  await expect(nextRow(page).getByTitle(maskName(name!), { exact: true })).toHaveText(
+    maskName(name!),
+  );
+  await expect(panel(page).getByTitle(name!)).toHaveCount(0);
 });
 
 /** The screens whose toolbar follows the scope picked (Tổng quan has its own, every team). */
@@ -326,6 +341,10 @@ test('once today has none left, a narrow window cuts "kế tiếp …" first, "H
     // Báo cáo, its toolbar the fullest, cuts "kế tiếp …" (Issue #1516); the others show it whole.
     if (screen === 'Báo cáo') {
       expect(next!, `${screen}: ${next} of ${wholeNext} px`).toBeLessThan(wholeNext! - 0.01);
+      // DS-34: no row of the panel of today names the day of the next one, so the words cut are
+      // their own `title`.
+      const said = (await pill(page).getAttribute('aria-label'))!.split(' · ')[1]!;
+      await expect(pill(page).getByTitle(said, { exact: true })).toHaveText(said);
     } else expect(Math.abs(next! - wholeNext!), screen).toBeLessThan(0.01);
     // Every button of the toolbar still in the window, the pill clear of the eye after it.
     const last = (await toolbar(page).getByRole('button').last().boundingBox())!;
@@ -426,6 +445,14 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
   await expect(pill(page)).not.toHaveAttribute('aria-haspopup');
+  // DS-34: no panel opens on a failure, so the words of the pill, cut in a narrow window, are
+  // their own `title`.
+  const words = failed.slice('Lưu ý: '.length);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const cut = pill(page).getByTitle(words, { exact: true });
+  await expect(cut).toHaveText(words);
+  expect(await cut.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
   const [edge, danger] = await pill(page).evaluate((button) => {
     const probe = document.createElement('i');
     probe.style.color = 'var(--danger)';
@@ -539,6 +566,13 @@ test('an AI analysis and a backup show on the pill and in "Việc chạy nền",
     'Đang sao lưu',
     new RegExp(`^Đã phân tích AI ${masked.replaceAll('.', '\\.')}\\d\\d:\\d\\d$`),
   ]);
+  // DS-34: the words of a job are its `title`, what a hover reads: the name in them masked too.
+  await expect(jobRows(page).getByTitle('Đang sao lưu', { exact: true })).toHaveText(
+    'Đang sao lưu',
+  );
+  const analysed = `Đã phân tích AI ${masked}`;
+  await expect(jobRows(page).getByTitle(analysed, { exact: true })).toHaveText(analysed);
+  await expect(panel(page).getByTitle(name)).toHaveCount(0);
   await release(page);
   await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Đã sao lưu lúc \d\d:\d\d$/);
   await expect(jobRows(page).first()).toHaveText(/^Đã sao lưu lúc (\d\d:\d\d)\1$/);
