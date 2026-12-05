@@ -135,10 +135,13 @@ function addTally(total: Tally, part: Readonly<Tally>): void {
   total.rfCount += part.rfCount;
 }
 
+/** The FYP of an issued policy, issued and cancelled alike: its own, else the FYP submitted. */
+const issuedFypOf = (policy: Policy): Money => policy.issuedFyp ?? policy.submittedFyp;
+
 /**
  * Adds one policy to the tally of each of its days: submitted, issued, cancelled. `tallyOf` gives
  * the tally a day counts in, or undefined when it counts nowhere. The FYP cancelled is the one
- * issued, the FYP submitted when it has none of its own; only an issued policy has one.
+ * issued (`issuedFypOf`); only an issued policy has one.
  */
 function tallyPolicy(policy: Policy, tallyOf: (date: CalendarDate) => Tally | undefined): void {
   const submitted = tallyOf(policy.submittedDate);
@@ -147,7 +150,7 @@ function tallyPolicy(policy: Policy, tallyOf: (date: CalendarDate) => Tally | un
     submitted.caseSize = addMoney(submitted.caseSize, policy.submittedFyp);
   }
   if (policy.issuedDate === null) return;
-  const fyp = policy.issuedFyp ?? policy.submittedFyp;
+  const fyp = issuedFypOf(policy);
   const issued = tallyOf(policy.issuedDate);
   if (issued) {
     issued.issuedCount += 1;
@@ -183,6 +186,32 @@ export function policyMetrics(
     if (matches(policy.rmId)) tallyPolicy(policy, inPeriod);
   }
   return policyTotals(tally);
+}
+
+/** A policy cancelled in a period, with its days and the FYP its cancellation takes off Doanh số. */
+export interface CancelledPolicy {
+  readonly policy: Policy;
+  readonly issuedDate: CalendarDate;
+  readonly cancelledDate: CalendarDate;
+  readonly fyp: Money;
+}
+
+/**
+ * The policies HĐ hủy counts for `period` and `scope` (golden B), one by one: cancelled in the
+ * period, for the RM on the policy. Their FYP adds up to FYP hủy of `policyMetrics`.
+ */
+export function cancelledInPeriod(
+  data: { readonly people: readonly Person[]; readonly policies: readonly Policy[] },
+  period: Period,
+  scope: Scope,
+): CancelledPolicy[] {
+  const matches = scopeMatcher(data.people, scope);
+  return data.policies.flatMap((policy) => {
+    const { issuedDate, cancelledDate } = policy;
+    if (issuedDate === null || cancelledDate === null) return [];
+    if (!isInPeriod(cancelledDate, period) || !matches(policy.rmId)) return [];
+    return [{ policy, issuedDate, cancelledDate, fyp: issuedFypOf(policy) }];
+  });
 }
 
 /**

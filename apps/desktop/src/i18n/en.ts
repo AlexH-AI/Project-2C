@@ -158,6 +158,10 @@ export const en: EnglishMessages = {
   'overview.kpi.issuedFyp': 'Issued FYP',
   'overview.kpi.cancelledFyp': 'Cancelled FYP',
   'overview.kpi.cancelRate': 'Cancellation rate',
+  // E1a: the new columns of Sổ số (mockup bao-cao.html #ledger).
+  'reports.ledger.appointments': 'Total appointments',
+  'reports.ledger.open': 'Open customers',
+  'reports.ledger.target': 'Monthly target (KPI) · achieved',
   'overview.kpiOpen': 'Open {label} in Reports',
   'overview.wholePeriod': 'the whole of {period}',
   'overview.compared.day': 'against yesterday, {value}',
