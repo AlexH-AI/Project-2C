@@ -11,6 +11,7 @@ import {
   pickPeriodKind,
   pickScope,
   pressButton,
+  scopePill,
   screenSub,
   useOpenCode,
 } from './support';
@@ -497,6 +498,92 @@ test('the pointer kept still on the pill, its `title` follows the words and the 
   await expect(pill(page)).toHaveAttribute('title', all);
 });
 
+// DS-38 (review of PR 1693): so is the line under the name of the screen, its words drawn there
+// by the screen through a portal.
+test('the pointer kept still on the line under the name of the screen, its `title` follows the words and the width of now', async ({
+  page,
+}) => {
+  // A team of a long name: at 1 100 px the line keeps the least room it can have, 80 px, whatever
+  // its words, so a change of them alone changes no size.
+  const team = 'Đội của những ngày đầu mùa thu năm nay';
+  await page.goto('/#/team');
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Team mới' });
+  await dialog.getByRole('textbox', { name: 'Tên team' }).fill(team);
+  await dialog.getByRole('button', { name: 'Tạo team' }).click();
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Tổng quan' })
+    .click();
+  await pickScope(page, { team });
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const sub = screenSub(page);
+  await expect(sub).toHaveText(`Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Team ${team}`);
+  // The pointer at the start of the line, where it stays: on the line at every width.
+  const box = (await sub.boundingBox())!;
+  const at = [box.x + 4, box.y + box.height / 2] as const;
+  const stillOn = () =>
+    sub.evaluate((line, [x, y]) => line.contains(document.elementFromPoint(x, y)), at);
+  const cut = () => sub.evaluate((line) => line.scrollWidth > line.clientWidth);
+  /** Cut under the pointer: the line reads its words of now whole. */
+  const readsWhole = async () => {
+    expect(await stillOn()).toBe(true);
+    await expect.poll(cut).toBe(true);
+    await expect(sub).toHaveAttribute('title', (await sub.textContent())!);
+  };
+  await page.mouse.move(...at);
+  await readsWhole();
+  // Wide enough for the line: the `title` goes; narrower, it is back.
+  await page.setViewportSize({ width: 1920, height: 700 });
+  expect(await stillOn()).toBe(true);
+  await expect.poll(cut).toBe(false);
+  await expect(sub).not.toHaveAttribute('title');
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await readsWhole();
+  // Its words change under the pointer, by the keyboard: the `title` says the new ones.
+  await toolbar(page).getByRole('button', { name: 'Kỳ trước' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(sub).toHaveText(/^Tháng 08\/2026 · /);
+  await readsWhole();
+  await page.mouse.move(0, 0);
+  await expect(sub).not.toHaveAttribute('title');
+});
+
+// DS-38 (review of PR 1693): a layer gone from over a pointer kept still sends `pointerover` with
+// no `pointerout`, so React's `onPointerEnter` never runs: the DOM's own enter does.
+test('the command bar closed over a pointer kept still, the pill and the scope pill read their words again', async ({
+  page,
+  browserName,
+}) => {
+  await page.goto('/#/reports');
+  await pickScope(page, { team: 'Sao Mai' });
+  // 20:00 on the e2e day, past the last appointments of Sao Mai: "kế tiếp …" is cut on Báo cáo.
+  await page.clock.fastForward('10:30:00');
+  await holdClock(page);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Hết lịch hôm nay · kế tiếp /);
+  const all = (await pill(page).getAttribute('aria-label'))!.slice('Lưu ý: '.length);
+  const bar = page.getByRole('dialog', { name: 'Ô lệnh' });
+  for (const [button, title] of [
+    [pill(page), all],
+    [scopePill(page), 'Team Sao Mai'],
+  ] as const) {
+    const box = (await button.boundingBox())!;
+    const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await page.mouse.move(...at);
+    await expect(button).toHaveAttribute('title', title);
+    await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+    await expect(bar).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bar).toBeHidden();
+    // Edge sends the enter as the bar goes, the pointer still. WebKit is measured by macos.yml
+    // only: a move of 1 px on the button, in case it sends the pointer's events as it moves.
+    if (browserName === 'webkit') await page.mouse.move(at[0] + 1, at[1]);
+    await expect(button).toHaveAttribute('title', title);
+    await page.mouse.move(0, 0);
+  }
+});
+
 // ---- Jobs in the background (VA9b-a, mockup #now, #states): Xuất Excel, a backup, an AI analysis ----
 
 interface Files {
@@ -573,6 +660,48 @@ test('Xuất Excel runs on the pill, Báo cáo still in use; done, it says so ab
   // It stays in "Việc chạy nền" of the panel of today.
   await pill(page).click();
   await expect(jobRows(page)).toHaveText([new RegExp(`^Đã xuất ${SEPTEMBER}\\d\\d:\\d\\d$`)]);
+});
+
+// DS-38 (review of PR 1693): a job on the pill takes no `title` (DS-36), so what is cut is not
+// measured while it is there, whatever changes in it; gone, the pill is measured again at once.
+test('a job changing on the pill under a pointer kept still sets nothing to measure it', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  // How many times the pill is given to a `ResizeObserver`.
+  await page.addInitScript(() => {
+    const observe = ResizeObserver.prototype.observe;
+    const seen = window as unknown as { pillObserved: number };
+    seen.pillObserved = 0;
+    ResizeObserver.prototype.observe = function (target, options) {
+      if (target.getAttribute('aria-label')?.startsWith('Lưu ý: ')) seen.pillObserved++;
+      observe.call(this, target, options);
+    };
+  });
+  const observed = () =>
+    page.evaluate(() => (window as unknown as { pillObserved: number }).pillObserved);
+  await page.goto('/#/reports');
+  await hold(page);
+  await exportButton(page).click();
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đang xuất Excel Báo cáo');
+  const box = (await pill(page).boundingBox())!;
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.mouse.move(...at);
+  const before = await observed();
+  // The job changes: done, the pill says so about 3 s.
+  await holdClock(page);
+  await release(page);
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã xuất ${SEPTEMBER}`);
+  expect(
+    await pill(page).evaluate(
+      (button, [x, y]) => button.contains(document.elementFromPoint(x, y)),
+      at,
+    ),
+  ).toBe(true);
+  expect(await observed()).toBe(before);
+  await page.clock.runFor(3_000);
+  await expect(pill(page)).toHaveAccessibleName(ON_APPOINTMENTS);
+  expect(await observed()).toBeGreaterThan(before);
 });
 
 test('a failed export stays on the pill, red, whatever the period, scope or screen, until a press runs it again (review #1410)', async ({

@@ -53,16 +53,32 @@ export function Toolbar({
   // A line cut short shows whole as the tooltip of the pointer over it, and only then: kept, the
   // title would be the description of the line, an old one once the line changes (DR6-187). By
   // the DOM's own events: what a screen draws in the line comes through a portal, so React's
-  // enter and leave of the line miss the pointer on it (review of PR 1679).
+  // enter and leave of the line miss the pointer on it (review of PR 1679). Under a pointer that
+  // stays, measured again as the line changes size and as its words change (review of PR 1693);
+  // what is in it is inline, of no size of its own to watch. Attributes are not watched: `title`
+  // is one.
   useEffect(() => {
     if (!sub) return;
-    const enter = () => {
+    const read = () => {
       if (sub.scrollWidth > sub.clientWidth) sub.title = sub.textContent ?? '';
+      else sub.removeAttribute('title');
     };
-    const leave = () => sub.removeAttribute('title');
+    const sized = new ResizeObserver(read);
+    const changed = new MutationObserver(read);
+    const enter = () => {
+      read();
+      sized.observe(sub);
+      changed.observe(sub, { childList: true, characterData: true, subtree: true });
+    };
+    const leave = () => {
+      sized.disconnect();
+      changed.disconnect();
+      sub.removeAttribute('title');
+    };
     sub.addEventListener('pointerenter', enter);
     sub.addEventListener('pointerleave', leave);
     return () => {
+      leave();
       sub.removeEventListener('pointerenter', enter);
       sub.removeEventListener('pointerleave', leave);
     };
