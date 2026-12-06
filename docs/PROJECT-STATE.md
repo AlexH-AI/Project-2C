@@ -22,7 +22,7 @@ GitHub is the source of truth for Home PC <-> Office laptop continuity.
 
 ## Execution model
 
-Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex joins only as an independent reviewer at phase close, ADR-0001 appendix M2; from 2026-12-01 Gemini 4 Neon takes Codex's place there, appendix M16; appendix M17, same day, amended 2026-12-02: Neon also reviews each code PR of `auto-issues` in parallel with Claude's review; the orchestrator waits for both and Claude checks Neon's findings); since 2026-10-17 Claude may use subagents / Workflow when the OWNER turns them on (ADR-0001 appendix M8); the OWNER picks the model and effort for each session (ADR-0001 appendix M1, 2026-09-29; before: Opus 5.5, effort medium). Claude works autonomously except at OWNER approval gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
+Claude Code and Neon — since 2026-12-07 Claude Code and Gemini 4 Neon (the Antigravity agent, original `agy`) both write spec, code, tests, reviews and docs under the same rules, and Neon has its own queue pipeline `agy-issues` reviewed by Neon only (ADR-0001 appendix M19); before that, Claude Code only — Claude wrote 100% of the code (since 2026-09-30 Codex joins only as an independent reviewer at phase close, ADR-0001 appendix M2; from 2026-12-01 Gemini 4 Neon takes Codex's place there, appendix M16; appendix M17, same day, amended 2026-12-02: Neon also reviews each code PR of `auto-issues` in parallel with Claude's review; the orchestrator waits for both and Claude checks Neon's findings); since 2026-10-17 Claude may use subagents / Workflow when the OWNER turns them on (ADR-0001 appendix M8); the OWNER picks the model and effort for each session (ADR-0001 appendix M1, 2026-09-29; before: Opus 5.5, effort medium). Claude works autonomously except at OWNER approval gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
 
 ## Current OWNER decisions
 
@@ -944,6 +944,14 @@ Claude Code only — Claude writes 100% of the code (since 2026-09-30 Codex join
     - Option not chosen: "Để nguyên".
     - DS-4 now holds 83 notes @`b41ea43` and keeps its place in run 7.
   - Run 6b queue (`auto-issues`, Fable): #1695 (T-562, DS-38) → #1697 (T-563, records these decisions) → #1698 (E1a) → #1699 (E1b) → #1700 (E2a) → #1701 (E2b) → #1702 (E3a) → #1703 (E3b) → #1704 (E4) → #1705 (E5a) → #1706 (E5b) → #1707 (E6a) → #1708 (E6b). DS-38 is done: PR #1711 merged on 05/12/2026. After run 6b: run 7.
+
+- 2026-12-06/07 (Home PC, ordinary session, Opus): **Project-2C is no longer Claude-Code-only; Neon gets its own queue pipeline** (ADR-0001 appendix M19, PR #1733; G1, plus G6 for Neon using the OWNER's `gh` and `git push`). The OWNER, verbatim: "Claude sắp chạm hạn mức tuần và 3 ngày mới reset và anh đang còn rất nhiều hạn mức của Agy Neon. Anh muốn: 1. Sửa lại Project-2C này không phải chỉ thực hiện bởi Claude, bỏ đi mục ghi chú này. 2. Ra prompt để Agy Neon tạo skill auto-issue riêng của nó để nó tự chạy làm chuỗi với quy trình như auto-issue hiện tại nhưng có 2 vấn đề: * 1 là không có Claude làm review, chỉ Neon review * 2 là các conversation của Agy không có lệnh /clear hay /new vậy phải làm cách nào để tránh có quá nhiều conversation ở side bar Agy". Claude asked four questions; the OWNER chose on 2026-12-07:
+  - Who may do the work: "Claude + Neon (Recommended)". OpenCode, Muse Code, Cursor and Codex still write no code. Option not chosen: drop the agent restriction entirely.
+  - G6: "Duyệt, kèm luật chặn (Recommended)": the child conversations of `agy-issues` run without `--sandbox` with the OWNER's `gh` and `git push`, with deny rules pinned on every run (no direct `gh pr merge`, no writes to the "không tự sửa" fence); the exact rules and their trial table come in Neon's skill PR, for the OWNER to approve there. Option not chosen: no `gh` / `git push` for Neon.
+  - Merge authority of `agy-issues`: "Mọi mức như auto-issues" (`merge-pr --owner` for `risk:med` / `risk:high`, as M11). Options not chosen: `risk:low` and `risk:med` only; `risk:low` only.
+  - Review of PR #1733: "Phiên Claude sạch (Recommended)". Option not chosen: a Neon review.
+  - Defaults Claude set in M19: the two pipelines never run at the same time; at most 3 `CHANGES` rounds per PR, then ask the OWNER (G8); the fence of `agy-issues` adds its own skill folder and `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**` at the repo root; Neon's skill PR is merged by the OWNER and not run from its branch.
+  - Next: the OWNER pastes the prompt `docs/setup/neon-agy-issues-prompt.md` into a new Neon conversation; Neon builds the skill and `docs/setup/agy-issues.md` in its own PR.
 
 ## Next decision
 
