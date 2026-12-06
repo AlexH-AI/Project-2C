@@ -149,7 +149,7 @@ function ReportsBody() {
         />
         {face === 'brief' && (
           <span className="text-sm text-fg-2">
-            {t('reports.face.briefNote', { count: briefPageCount() })}
+            {t('reports.face.briefNote', { count: briefPageCount(period, picked, today) })}
           </span>
         )}
       </div>
