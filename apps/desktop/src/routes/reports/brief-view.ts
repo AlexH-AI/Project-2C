@@ -25,8 +25,10 @@ import {
   comparedText,
   countedWindow,
   percentText,
+  delta,
   periodFlag,
   periodLongName,
+  pointsDelta,
   type KpiDelta,
 } from '../overview/overview-view';
 import type { Headline, HeadlineFigure, LedgerRow, LedgerRows } from './ledger-view';
@@ -177,24 +179,50 @@ export function comparedHeadline(data: MetricsData, headline: Headline | null): 
   };
 }
 
-/** The change of a number of page 1, as the tiles of Tổng quan write it; null when not compared. */
+/**
+ * The change of a number of page 1, written by the very functions of the tiles of Tổng quan
+ * (`delta`, `pointsDelta`): a rise is for the better, but for Tỷ lệ hủy; null when not compared.
+ */
 export function figureChange({ key, change }: HeadlineFigure): KpiDelta | null {
   if (change === null) return null;
-  const rate = key === 'closeRate' || key === 'cancelRate';
-  const size = rate && formatPercentage(Math.abs(change)) === '0' ? 0 : change;
-  if (size === 0) return { tone: 'same', text: t('overview.same') };
-  const write = (value: number) =>
-    key === 'revenue'
-      ? formatAmountCompact(value)
-      : rate
-        ? t('overview.points', { value: formatPercentage(value) })
-        : formatNumber(value);
-  // A rise is for the better, but for Tỷ lệ hủy.
-  return {
-    tone: size > 0 === (key !== 'cancelRate') ? 'good' : 'bad',
-    text: t(size > 0 ? 'overview.up' : 'overview.down', { value: write(Math.abs(size)) }),
-  };
+  if (key === 'revenue') return delta(change, formatAmountCompact);
+  if (key === 'netCount') return delta(change, formatNumber);
+  return pointsDelta(change, key === 'cancelRate' ? 'bad' : 'good');
 }
+
+/** Under each of the four numbers how it is worked out, in the words of the tiles of Tổng quan. */
+export function figureFormula({ key, formula: [a, b] }: HeadlineFigure): string {
+  if (key === 'revenue') {
+    return t('overview.formula.revenue', {
+      issued: formatAmountCompact(a),
+      cancelled: formatAmountCompact(b),
+    });
+  }
+  if (key === 'closeRate') return t('overview.formula', { issued: formatNumber(a), count: b });
+  const [x, y] = [formatNumber(a), formatNumber(b)];
+  return key === 'netCount'
+    ? t('overview.formula.net', { issued: x, cancelled: y })
+    : t('overview.formula.cancelRate', { cancelled: x, issued: y });
+}
+
+/**
+ * The line under the four numbers: the days they are compared with (`comparedText`, the whole
+ * period before once this one is over), or why they are not.
+ */
+export function comparedLine(headline: Headline, period: Period, today: CalendarDate): string {
+  const previous = headline.compared?.previous;
+  if (previous) {
+    const range = comparedText(previous, period, compareDates(today, period.end) > 0);
+    return t('reports.brief.compared', { range });
+  }
+  return t(period.kind === 'custom' ? 'overview.notCompared.custom' : 'reports.brief.notCompared');
+}
+
+/**
+ * The pages of Bản tin, one number for the line by the switch and the foot of each page: page 1 so
+ * far (page 2 follows, Issue 1700).
+ */
+export const briefPageCount = (): number => 1;
 
 /** What the bars of page 1 are of: the teams, the RM of a team, or the marks of an RM. */
 export type BarsBy = 'team' | 'rm' | 'day' | 'week' | 'month' | 'mark';
@@ -237,7 +265,8 @@ export function briefBars({ byTeam, byMark }: LedgerRows, scope: Scope, period: 
   let more: BriefBars['more'] = null;
   if (scope.kind === 'all') rows = (byTeam ?? []).flatMap(({ team }) => (team ? [team] : []));
   if (scope.kind === 'team') {
-    const rms = byTeam?.[0]?.rms ?? [];
+    // Before the period starts no RM has a number, and none is said to be left out.
+    const rms = (byTeam?.[0]?.rms ?? []).filter((row) => row.metrics);
     const sold = rms.filter((row) => fyp(row) > 0);
     sold.sort((a, b) => b.metrics!.revenue - a.metrics!.revenue);
     rows = sold.slice(0, RM_BARS);

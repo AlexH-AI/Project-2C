@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
+  amountOf,
   gotoScreen,
   markOs,
   movesNow,
@@ -512,14 +513,6 @@ async function recordNumbers(page: Page) {
       () => (window as unknown as { numbersSeen: Record<string, string[]> }).numbersSeen,
     );
 }
-
-const UNITS: Readonly<Record<string, number>> = { K: 1e3, tr: 1e6, tỷ: 1e9 };
-
-/** What a number of a tile reads as: `1.03 tỷ`, `-530 tr`, `66.7%`, `1,204`, `12 / 30` (12). */
-const amountOf = (text: string) => {
-  const [, digits = '', unit = ''] = /^(-?[\d.,]+)\s*(\S*)/.exec(text) ?? [];
-  return Number(digits.replace(/,/g, '')) * (UNITS[unit] ?? 1);
-};
 
 /** Doanh số, the six KPI of Tổng quan and its tile of appointments. */
 const NUMBERS = [
