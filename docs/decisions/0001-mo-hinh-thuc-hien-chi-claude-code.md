@@ -1,4 +1,4 @@
-# ADR-0001: Mô hình thực hiện — chỉ Claude Code, không subagent (bỏ "không subagent" từ 17/10/2026 — phụ lục M8)
+# ADR-0001: Mô hình thực hiện — chỉ Claude Code, không subagent (bỏ "không subagent" từ 17/10/2026 — phụ lục M8; bỏ "chỉ Claude Code" từ 07/12/2026, Claude Code và Neon — phụ lục M19)
 
 - **Trạng thái:** Accepted (G1)
 - **Ngày:** 2026-09-26
@@ -399,3 +399,32 @@ M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phi
 - **K49:** công cụ pipeline, như M15, M17: chỉ làm khi pipeline không chạy (đợt T-554 / T-555 đã in `AUTO: XONG` ngày 05/12/2026). Có hiệu lực từ khi PR của T-560 merge; đợt kế (#1681 → #1682) chạy theo bản này, ở một phiên điều phối mới.
 
 `CLAUDE.md` (Mô hình thực hiện), skill `auto-issues`, `docs/decisions/README.md` (dòng ADR-0001) và `docs/PROJECT-STATE.md` (Current OWNER decisions) sửa theo phụ lục này.
+
+## Phụ lục — bỏ "chỉ Claude Code": Neon làm việc như Claude; pipeline `agy-issues` của Neon (M19 — Accepted G1 + G6, Owner quyết 06–07/12/2026 · PR #<PR>)
+
+Owner 06/12/2026, chat ở Home PC (phiên thường Opus), nguyên văn:
+
+> Claude sắp chạm hạn mức tuần và 3 ngày mới reset và anh đang còn rất nhiều hạn mức của Agy Neon. Anh muốn:
+> 1. Sửa lại Project-2C này không phải chỉ thực hiện bởi Claude, bỏ đi mục ghi chú này.
+> 2. Ra prompt để Agy Neon tạo skill auto-issue riêng của nó để nó tự chạy làm chuỗi với quy trình như auto-issue hiện tại nhưng có 2 vấn đề:
+> * 1 là không có Claude làm review, chỉ Neon review
+> * 2 là các conversation của Agy không có lệnh /clear hay /new vậy phải làm cách nào để tránh có quá nhiều conversation ở side bar Agy
+
+Đổi mục 1, 2 của ADR (ai viết code) là cổng G1. Cho Neon dùng `gh` và `git push` bằng tài khoản Owner là G6, vì M17 coi siết cấu hình chạy Neon là G6 và luật deny của M17 có để chặn đúng việc đó. Claude hỏi bốn câu; Owner chọn ngày 07/12/2026: "Claude + Neon (Recommended)", "Duyệt, kèm luật chặn (Recommended)", "Mọi mức như auto-issues", "Phiên Claude sạch (Recommended)" (câu cuối: ai review PR này).
+
+- **Ai làm:** Claude Code và Gemini 4 Neon (agent của Antigravity, `agy` bản gốc, gói Google AI Pro của Owner) cùng làm spec, code, test, review, tài liệu, theo cùng luật của repo: `CLAUDE.md`, quy trình một task, cổng G1–G8, review ở phiên hay conversation sạch, merge qua `tools/merge-pr.mjs`. Model và mức suy luận của Neon do Owner chọn, như M1. OpenCode, Muse Code, Cursor, Codex không đổi: không viết code; các bên review đóng phase giữ như M2, M4–M13, M16.
+- **Pipeline `agy-issues` của Neon:** chạy hàng đợi Issue như `auto-issues` (M11, M15, M18), khác ở:
+  - chỉ Neon review: mỗi head một conversation Neon mới, không phải conversation đã viết code, theo skill `review-pr`, đăng `REVIEW:` như phiên review của Claude. Không có `tools/neon-review.mjs`, báo cáo `REVIEW-NEON:` hay REVIEW cuối: M17 chỉ áp cho `auto-issues`;
+  - quyền merge: mọi mức, như M11 (`merge-pr --owner` cho `risk:med` / `risk:high`);
+  - dấu PR riêng: thân PR ghi `Phiên code: … (agy-issues)`, không khớp dòng `(auto-issues)` mà `merge-pr` dùng cho luật REVIEW cuối của M17;
+  - mỗi việc mới một conversation con mới (thay cho `/clear`), việc tiếp của cùng PR quay về conversation đang giữ nó, và conversation con được xóa khi Issue xong để sidebar của Antigravity không đầy. Cơ chế cụ thể do skill chốt sau khi thử trên máy.
+- **G6, Owner duyệt "kèm luật chặn":** conversation con của `agy-issues` chạy không `--sandbox`, với `gh` và `git push` của Owner, kèm luật deny ghim ở mọi lần chạy: không `gh pr merge` gõ thẳng (chỉ phiên điều phối merge, qua `merge-pr`), không ghi file trong rào "không tự sửa". Ruleset `protect-main` và hook `.githooks/pre-push` vẫn chặn push lên `main`. Bộ luật cụ thể và bảng thử nằm ở PR skill của Neon; Owner duyệt ở PR đó. Cấu hình chạy `tools/neon-review.mjs` của M17 không đổi.
+- **Mặc định Claude đặt** (Owner chưa chọn riêng; đổi ở PR skill nếu cần):
+  1. Hai pipeline không chạy cùng lúc. Khi một pipeline chạy, không phiên nào khác làm ở checkout chính hay `Project-2C-review`.
+  2. Tối đa 3 vòng `CHANGES` cho một PR, tới vòng thứ 4 thì hỏi Owner (G8), không lặp không trần như M11. Lý do: thước chặn của Neon lệch ở bài thử M17 (7 mục chặn so với 1 của Claude; `CHANGES` sai ở PR #1630).
+  3. Rào "không tự sửa" của `agy-issues` là rào của `auto-issues`, cộng thư mục skill của chính nó và `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**` ở gốc repo: `agy` nạp quy tắc và hook từ thư mục làm việc, và hook chạy ngoài sandbox (`docs/setup/neon-review.md`, lần Q2, Q5, Q8).
+  4. PR skill của Neon nằm trong rào: Owner chọn người review và bảo merge; không chạy skill từ nhánh.
+- **Thay câu:** mục 1, 2 của ADR (chỉ Claude Code; không agent ngoài Claude viết code); M3 ("chỉ Claude Code viết code … giữ tới v1.0"); M8 gạch "Giữ nguyên" (agent ngoài Claude không viết code: nay trừ Neon); M16 câu phiên Antigravity chạy Neon không mở checkout chính hay worktree review: chỉ còn áp cho review đóng phase; M17 "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng": chỉ còn áp cho `auto-issues`. Thân các phụ lục đó giữ làm lịch sử.
+- **Việc kéo theo:** Neon dựng skill `agy-issues` và `docs/setup/agy-issues.md` trong một PR riêng, theo prompt Claude soạn ở `docs/setup/neon-agy-issues-prompt.md`.
+
+`CLAUDE.md` (tiêu đề, Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§0 dòng Mô hình làm việc, §3.1 dòng Antigravity IDE và dòng Gemini 4 Neon, §7.2 C1) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
