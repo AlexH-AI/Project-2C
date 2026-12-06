@@ -245,39 +245,70 @@ function targetHighlight(
   return { rule: 4, tone, target: 'forecastMonth', params };
 }
 
+/** Where the teams stand by Doanh số: those level in front of the whole, or the rank of a team. */
+export type TeamStanding =
+  | { readonly kind: 'lead'; readonly teamIds: readonly string[]; readonly revenue: Money }
+  | {
+      readonly kind: 'rank';
+      readonly teamId: string;
+      readonly rank: number;
+      readonly teams: number;
+      readonly revenue: Money;
+    };
+
+/**
+ * Luật 6 without its words, shared by Điểm nhấn and the lead of Bản tin: for the whole, the teams
+ * in front by Doanh số when it is above 0; for a team, its rank once any team has a Doanh số; none
+ * for an RM, with fewer than two teams, or for a team that is gone.
+ */
+export function teamStanding(
+  teams: readonly { readonly id: string }[],
+  scope: Scope,
+  metricsOf: (scope: Scope) => PeriodMetrics,
+): TeamStanding | null {
+  if (scope.kind === 'rm' || teams.length < 2) return null;
+  const revenues = teams.map((team) => ({
+    id: team.id,
+    revenue: metricsOf({ kind: 'team', teamId: team.id }).revenue,
+  }));
+  if (scope.kind === 'team') {
+    const revenue = revenues.find((team) => team.id === scope.teamId)?.revenue;
+    if (revenue === undefined || revenues.every((team) => team.revenue === 0)) return null;
+    const rank = 1 + revenues.filter((team) => team.revenue > revenue).length;
+    return { kind: 'rank', teamId: scope.teamId, rank, teams: revenues.length, revenue };
+  }
+  const revenue = Math.max(...revenues.map((team) => team.revenue));
+  if (revenue <= 0) return null;
+  const teamIds = revenues.filter((team) => team.revenue === revenue).map((team) => team.id);
+  return { kind: 'lead', teamIds, revenue };
+}
+
 /** Luật 6: the team in front (the whole) or the rank of the team on screen, by Doanh số. */
 function teamHighlight(
   data: HighlightsData,
   scope: Scope,
   metricsOf: (scope: Scope) => PeriodMetrics,
 ): Highlight | null {
-  if (scope.kind === 'rm' || data.teams.length < 2) return null;
-  const teams = data.teams.map((team) => ({
-    id: team.id,
-    metrics: metricsOf({ kind: 'team', teamId: team.id }),
-  }));
+  const standing = teamStanding(data.teams, scope, metricsOf);
+  if (!standing) return null;
   const total = metricsOf({ kind: 'all' }).revenue;
-  const shareOf = (revenue: Money) => (total > 0 && revenue > 0 ? percentOf(revenue, total) : null);
+  const { revenue } = standing;
+  const share = total > 0 && revenue > 0 ? percentOf(revenue, total) : null;
   const of = (params: HighlightParams): Highlight => ({
     rule: 6,
     tone: 'accent',
     target: 'teamReport',
     params,
   });
-  if (scope.kind === 'team') {
-    const revenue = teams.find((team) => team.id === scope.teamId)?.metrics.revenue;
-    if (revenue === undefined || teams.every((team) => team.metrics.revenue === 0)) return null;
-    const rank = 1 + teams.filter((team) => team.metrics.revenue > revenue).length;
-    const { teamId } = scope;
-    const share = shareOf(revenue);
-    return of({ kind: 'teamRank', teamId, rank, teams: teams.length, revenue, share });
+  if (standing.kind === 'rank') {
+    const { teamId, rank, teams } = standing;
+    return of({ kind: 'teamRank', teamId, rank, teams, revenue, share });
   }
-  const revenue = Math.max(...teams.map((team) => team.metrics.revenue));
-  if (revenue <= 0) return null;
-  const front = teams.filter((team) => team.metrics.revenue === revenue);
-  const closeRate = front.length === 1 ? (front[0]?.metrics.closeRate ?? null) : null;
-  const teamIds = front.map((team) => team.id);
-  return of({ kind: 'teamLead', teamIds, revenue, share: shareOf(revenue), closeRate });
+  const { teamIds } = standing;
+  // Tỷ lệ chốt of the one team in front; none when several are level.
+  const closeRate =
+    teamIds.length === 1 ? metricsOf({ kind: 'team', teamId: teamIds[0]! }).closeRate : null;
+  return of({ kind: 'teamLead', teamIds, revenue, share, closeRate });
 }
 
 /**

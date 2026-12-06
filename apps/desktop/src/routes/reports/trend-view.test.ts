@@ -55,7 +55,8 @@ const scene = (...days: CalendarDate[]): LedgerData => ({
   transitions: [],
   teamTargets: [],
 });
-const FROM_2025 = scene(d(2025, 1, 6), d(2026, 11, 3));
+/** From 01/2025, with a policy after today in the month in progress. */
+const FROM_2025 = scene(d(2025, 1, 6), d(2026, 11, 3), d(2026, 11, 20));
 
 const names = (rows: readonly TrendRow[] | null) =>
   rows?.map((row) => formatPeriodValue(row.period));
@@ -74,7 +75,19 @@ describe('trendRows: the periods', () => {
       [false, false],
       [true, true],
     ]);
+    // Up to today: the policy of 20/11 is not counted yet.
     expect(rows!.at(-1)!.metrics!.issuedFyp).toBe(10 * M);
+  });
+
+  it('a period whose last day is today is counted to today; the row named as the period', () => {
+    const sunday = d(2026, 11, 15);
+    const last = trendRows(FROM_2025, periodOf('week', sunday), ALL, sunday)!.at(-1)!;
+    expect([last.current, last.untilToday, last.name, last.key]).toEqual([
+      true,
+      true,
+      'Tuần 09/11 – 15/11/2026',
+      '09/11/2026',
+    ]);
   });
 
   it('a week: six weeks; a year: the years with records (from 01/2025: two)', () => {
@@ -96,7 +109,7 @@ describe('trendRows: the periods', () => {
 
   it('drops a period that ends before the first record, of any kind: one that overlaps it stays', () => {
     // An appointment, or a change of stage, on Wednesday 08/01/2025 is the first record; the week
-    // of 30/12 ends before it.
+    // of 30/12 ends before it. A policy on Sunday 12/01, the last day of a week, keeps that week.
     const day = d(2025, 1, 8);
     const appointment = {
       id: 'lh-1',
@@ -114,6 +127,7 @@ describe('trendRows: the periods', () => {
     const firsts: Partial<LedgerData>[] = [
       { appointments: [appointment] },
       { transitions: [{ ...transition, appointmentId: null }] },
+      { policies: [policy(d(2025, 1, 12)), policy(d(2025, 2, 4))] },
     ];
     for (const first of firsts) {
       const data = { ...scene(d(2025, 2, 4)), ...first };
@@ -230,9 +244,10 @@ describe('trendRows and trendColumns: KPI tháng · đạt', () => {
     expect(targets(FEB_2027, ALL)).toEqual([null, 3_000 * M, null]);
     expect(targets(FEB_2027, TEAM_A)).toEqual([null, 2_000 * M, 9_000 * M]);
     expect(targets(FEB_2027, AN)).toEqual([null, null, null]);
-    expect(targets(periodOf('week', MARCH_2027), ALL).every((target) => target === null)).toBe(
-      true,
-    );
+    // A week or a year starting in 01/2027 is not that month: no KPI.
+    for (const period of [periodOf('week', d(2027, 1, 15)), periodOf('year', MARCH_2027)]) {
+      expect(targets(period, ALL).every((target) => target === null)).toBe(true);
+    }
     // Doanh số of January 2027 against its KPI, as the column of Sổ số writes it.
     const january = trendRows(GOLDEN, FEB_2027, ALL, MARCH_2027)!.at(-2)!;
     expect(trendColumns(FEB_2027, ALL).at(-1)!.text(january)).toBe('3 tỷ · 76.7%');

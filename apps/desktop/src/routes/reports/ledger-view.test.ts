@@ -388,6 +388,18 @@ describe('headlineFigures', () => {
     );
   });
 
+  it('each change against a period before with numbers: golden B week 2 against week 1 (G27 − G26)', () => {
+    const headline = headlineFigures(GOLDEN_B, periodOf('week', d(2028, 1, 10)), ALL, MARCH_2028)!;
+    expect(headline.compared!.previous).toEqual(periodOf('week', d(2028, 1, 3)));
+    const [revenue, net, closeRate, cancelRate] = headline.figures.map((figure) => figure.change);
+    // Doanh số 1,000 − 480 tr, though FYP phát hành moves 1,300 − 480; Tổng số HĐ 2 − 2, though HĐ
+    // phát hành moves 4 − 2; Tỷ lệ chốt 4/1 − 2/3; Tỷ lệ hủy 2/4 − 0/2 (golden B, G26 and G27).
+    expect(revenue).toBe(520_000_000);
+    expect(net).toBe(0);
+    expect(closeRate).toBeCloseTo(400 - 200 / 3, 9);
+    expect(cancelRate).toBe(50);
+  });
+
   it('a custom range is not compared; a period not started has none', () => {
     const headline = headlineFigures(GOLDEN, custom, ALL, MTD)!;
     expect(headline.compared).toBeNull();

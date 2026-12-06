@@ -145,7 +145,7 @@ export type {
   TargetData,
   TargetGap,
 } from './forecast';
-export { highlights } from './highlights';
+export { highlights, teamStanding } from './highlights';
 export type {
   Highlight,
   HighlightParams,
@@ -153,6 +153,7 @@ export type {
   HighlightTarget,
   HighlightTone,
   HighlightsData,
+  TeamStanding,
 } from './highlights';
 export { byName } from './name-order';
 export {
