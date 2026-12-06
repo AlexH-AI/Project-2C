@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { periodOf, type Period } from '@p2c/domain';
-import { Button, Segmented } from '@p2c/ui';
-import { useTables, useToday } from '../../data/AppDataContext';
+import { Button, Segmented, StateNote } from '@p2c/ui';
+import { useDatabase, useTables, useToday } from '../../data/AppDataContext';
 import { t } from '../../i18n';
 import { useCommand } from '../../shell/palette-commands';
-import { scopeName } from '../../shell/scope';
 import { useScopeState } from '../../shell/ScopeContext';
 import { useToast } from '../../shell/Toasts';
 import { HEADING, PANEL } from '../classes';
 import { ViewingBar } from '../ViewingBar';
 import { viewingText } from '../overview/overview-view';
+import { Boundary } from '../team/Boundary';
+import { BriefPages } from './BriefPages';
 import { ExportNoticeLine, useReportExport } from './ReportExport';
 import { ReportTable, type ReportLead } from './ReportTable';
 import {
@@ -22,15 +23,42 @@ import {
 } from './reports-view';
 
 type TableKey = 'byTeam' | 'byRm' | 'byMark';
+/** The two faces of the screen (mockup bao-cao.html, G3 đợt e điểm 1, "A · Công tắc"). */
+type Face = 'brief' | 'ledger';
+/** The pages of Bản tin so far: page 1 (page 2 follows, Issue 1700). */
+const BRIEF_PAGES = 1;
 
 /**
- * Báo cáo (spec Phase 4 §4.4, mockup reports.html 2a–2e): Tổng hợp always, and one of Theo team /
- * Theo RM / Theo mốc under it, for the period of its pill and the scope picked; it opens on the
- * current month. A table that would repeat Tổng hợp is left out. Xuất Excel exports every table
- * shown, one sheet each (2f): the period and scope on screen. A tile of Tổng quan opens it at the
- * period of Tổng quan (`openReportAt`); the scope is the one picked, shared by both screens.
+ * Báo cáo (mockup bao-cao.html, G3 đợt e): a switch between Bản tin, which it opens on (`BriefPages`),
+ * and Sổ số; for the period of its pill and the scope picked, the current month at first. Sổ số is,
+ * until E3a, the screen of spec Phase 4 §4.4: Tổng hợp always, and one of Theo team / Theo RM / Theo
+ * mốc under it, a table that would repeat Tổng hợp left out. Another period or scope keeps the face.
+ * Xuất Excel exports the period and scope on screen, from either face. A tile of Tổng quan opens it
+ * at the period of Tổng quan (`openReportAt`); the scope is the one picked, shared by both screens.
+ * A screen that fails to draw says so in its own words (mockup `#states`), with **Thử lại**.
  */
 export function ReportsScreen() {
+  return (
+    <Boundary
+      fallback={(error, retry) => (
+        <StateNote
+          size="screen"
+          tone="error"
+          icon="alert"
+          heading={2}
+          title={t('reports.error.title')}
+          next={t('screen.error.help')}
+          action={<Button onClick={retry}>{t('jobs.retry')}</Button>}
+          detail={{ label: t('storage.technicalDetail'), text: String(error) }}
+        />
+      )}
+    >
+      <ReportsBody />
+    </Boundary>
+  );
+}
+
+function ReportsBody() {
   const today = useToday();
   const { picked } = useScopeState();
   const data = useTables();
@@ -39,13 +67,22 @@ export function ReportsScreen() {
   useEffect(() => reportOpened(), []);
   const selection = useMemo(() => ({ period, scope: picked }), [period, picked]);
   const [chosenTable, setTable] = useState<TableKey>('byTeam');
+  // Always Bản tin at first; E3b opens a face of its own here (`openReportAt`).
+  const [face, setFace] = useState<Face>('brief');
+  // Bản tin is drawn up as it opens: the hour of its letterhead (mockup `#brief`, "Giờ lập").
+  const db = useDatabase();
+  const [madeAt, setMadeAt] = useState(() => db.clockNow());
+  const [switched, setSwitched] = useState(false);
+  const turn = (next: Face) => {
+    setFace(next);
+    setSwitched(true);
+    if (next === 'brief') setMadeAt(db.clockNow());
+  };
   const exporter = useReportExport(selection);
   const toast = useToast();
 
-  const viewingAt = (at: Period) => ({
-    ...viewingText({ period: at, scope: picked }, today, data.people, data.teams),
-    scope: scopeName(picked, data.teams, data.people),
-  });
+  const viewingAt = (at: Period) =>
+    viewingText({ period: at, scope: picked }, today, data.people, data.teams);
   const viewing = viewingAt(period);
   const rows = useMemo(
     () => reportRows(data, period, picked, today),
@@ -89,36 +126,62 @@ export function ReportsScreen() {
         }
       />
       {exporter.notice && <ExportNoticeLine notice={exporter.notice} />}
-      <section aria-label={summary} className={PANEL}>
-        <div className="flex flex-wrap items-baseline gap-2">
-          <h2 className={HEADING}>{summary}</h2>
-          {/* A long team or RM name breaks on its line rather than push the page (DR6-170). */}
-          <span className="min-w-0 text-xs wrap-anywhere text-fg-3">
-            {summaryMeta(picked, data.people, data.teams)}
-          </span>
-        </div>
-        <ReportTable label={summary} lead="scope" rows={[rows.summary]} />
-      </section>
-      <section aria-label={t(`reports.${shown}`)} className={PANEL}>
-        {/* A heading of its own, read only: the list of headings has the table shown, not
-            "Tổng hợp" alone (DR6-187). */}
-        <h2 className="sr-only">{t(`reports.${shown}`)}</h2>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Segmented
-            label={t('reports.tables')}
-            options={tables.map((key) => ({ value: key, label: t(`reports.${key}`) }))}
-            value={shown}
-            onChange={setTable}
-          />
-          <span className="text-xs text-fg-3">{table.meta}</span>
-        </div>
-        <ReportTable
-          label={t(`reports.${shown}`)}
-          lead={table.lead}
-          rows={table.rows}
-          total={table.total}
+      <div data-part className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Segmented
+          label={t('reports.face')}
+          options={(['brief', 'ledger'] as const).map((key) => ({
+            value: key,
+            label: t(`reports.face.${key}`),
+          }))}
+          value={face}
+          onChange={turn}
         />
-      </section>
+        {face === 'brief' && (
+          <span className="text-sm text-fg-2">
+            {t('reports.face.briefNote', { count: BRIEF_PAGES })}
+          </span>
+        )}
+      </div>
+      {/* The face turned to rises once (chuyen-dong.html `#where`: "nội dung: Hiện một nhịp"); a
+          period or scope picked changes it at once. */}
+      <div key={face} data-rise={switched ? '' : undefined} className="flex flex-col gap-4">
+        {face === 'brief' ? (
+          <BriefPages data={data} period={period} scope={picked} today={today} madeAt={madeAt} />
+        ) : (
+          <>
+            <section aria-label={summary} className={PANEL}>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h2 className={HEADING}>{summary}</h2>
+                {/* A long team or RM name breaks on its line rather than push the page (DR6-170). */}
+                <span className="min-w-0 text-xs wrap-anywhere text-fg-3">
+                  {summaryMeta(picked, data.people, data.teams)}
+                </span>
+              </div>
+              <ReportTable label={summary} lead="scope" rows={[rows.summary]} />
+            </section>
+            <section aria-label={t(`reports.${shown}`)} className={PANEL}>
+              {/* A heading of its own, read only: the list of headings has the table shown, not
+            "Tổng hợp" alone (DR6-187). */}
+              <h2 className="sr-only">{t(`reports.${shown}`)}</h2>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Segmented
+                  label={t('reports.tables')}
+                  options={tables.map((key) => ({ value: key, label: t(`reports.${key}`) }))}
+                  value={shown}
+                  onChange={setTable}
+                />
+                <span className="text-xs text-fg-3">{table.meta}</span>
+              </div>
+              <ReportTable
+                label={t(`reports.${shown}`)}
+                lead={table.lead}
+                rows={table.rows}
+                total={table.total}
+              />
+            </section>
+          </>
+        )}
+      </div>
     </>
   );
 }

@@ -16,6 +16,7 @@ import {
   screenSub,
   scrollAtClick,
   scrolls,
+  openLedger,
 } from './support';
 
 // The simulated data (spec §7, D8): 3 teams of 1 TL + 10 RM, and a shared IS, BD and BDM.
@@ -640,6 +641,7 @@ test('member columns: an RM open customers match the Customers screen', async ({
   await pickCustomPeriod(page, '17/08/2026', '15/09/2026');
   const viewing = screenSub(page);
   await expect(viewing).toHaveText(`17/08 – 15/09/2026 · RM ${rm}`);
+  await openLedger(page);
   const totals = page.getByRole('table', { name: 'Tổng hợp' }).getByRole('cell');
   await expect(totals.nth(4)).toHaveText(appointments30!);
 

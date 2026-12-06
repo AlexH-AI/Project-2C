@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Màn Báo cáo đặt số liệu của một kỳ thành bảng: lịch hẹn, kết quả (các chỉ số của Tổng quan và các số của HĐ hủy) và KH theo nhóm, chia theo team, theo RM hoặc theo từng mốc thời gian. Mọi bảng xuất được ra Excel.
+Màn Báo cáo có hai mặt, đổi bằng công tắc **Bản tin** / **Sổ số** đầu màn. Mở màn là thấy **Bản tin**: các trang có đầu thư để đọc và gửi. **Sổ số** đặt số liệu của kỳ thành bảng: lịch hẹn, kết quả (các chỉ số của Tổng quan và các số của HĐ hủy) và KH theo nhóm, chia theo team, theo RM hoặc theo từng mốc thời gian. Đổi kỳ hay góc nhìn thì màn giữ mặt đang xem. Nút **Xuất Excel** ở cả hai mặt.
 
 ![Báo cáo, kỳ Tháng 09/2026, góc nhìn Toàn bộ](img/07-bao-cao.png)
 
@@ -11,6 +11,30 @@ Màn Báo cáo đặt số liệu của một kỳ thành bảng: lịch hẹn, 
 Viên **kỳ** và viên **góc nhìn** trên thanh công cụ dùng như ở Tổng quan (xem [2. Tổng quan](02-tong-quan.md#chọn-kỳ-và-góc-nhìn)): lùi / tiến kỳ bằng ‹ ›, bấm tên kỳ để mở bảng **Chọn kỳ** (chọn loại kỳ, rồi bấm một tháng, tuần, ngày hay năm trong bảng; **Hôm nay** về kỳ chứa hôm nay), bấm viên góc nhìn để chọn góc nhìn. Chọn xong là bảng đổi ngay. Dòng dưới tên màn cho biết bảng đang tính cho kỳ và góc nhìn nào.
 
 Khác Tổng quan: ở Báo cáo, menu góc nhìn chọn được một team (**Cả team**), và bảng chỉ tính team đó.
+
+## Bản tin
+
+Trang 1 của Bản tin viết từ số của kỳ, theo khuôn cố định (không gọi AI):
+
+- **Đầu thư:** logo, "Báo cáo kết quả kinh doanh", kỳ, các ngày được tính (kỳ đang chạy ghi "(MTD)" hay "(tới hôm nay)"), góc nhìn và giờ lập (lúc mở Bản tin).
+- **Câu tóm tắt:** Doanh số và mức đổi so với kỳ trước, ví dụ "Doanh số 1.38 tỷ, tăng 50 tr so với 01/10 – 10/10.". Doanh số âm thì câu đỏ. Kỳ chưa có HĐ nào: "Kỳ này chưa có hợp đồng phát hành.".
+- **Đoạn dẫn:** tối đa bốn câu ngắn: số HĐ sau khi trừ HĐ hủy, team dẫn đầu (góc nhìn một team: thứ hạng của team), Tỷ lệ hủy, Tỷ lệ chốt.
+- **Bốn số:** Doanh số, Tổng số HĐ, Tỷ lệ chốt, Tỷ lệ hủy, mỗi số kèm phép tính và mức đổi so với kỳ trước.
+  - Mức đổi ghi ▲ ▼ =, xanh là tốt hơn, đỏ là kém hơn; Tỷ lệ hủy tăng là kém hơn.
+  - Dòng dưới bốn số ghi khoảng đem so: kỳ đang chạy so với cùng số ngày của kỳ trước, kỳ đã xong so với cả kỳ liền trước.
+  - Kỳ Tùy chọn, hay kỳ trước chưa có dữ liệu, thì ghi "không so".
+- **KPI tháng:** ở kỳ Tháng, góc nhìn Toàn bộ (khi mọi team đã đặt KPI tháng) hay một team.
+  - Dòng này ghi phần đã đạt kèm một thanh.
+  - Tháng đang chạy ghi "còn …", tháng đã qua ghi "thiếu …"; đã tới KPI thì "vượt …" hay "đúng KPI".
+  - Không ghi số dự kiến.
+
+Kỳ chưa bắt đầu thì trang chỉ có đầu thư và một câu cho biết kỳ bắt đầu ngày nào.
+
+Mỗi trang có chân trang "Trang n / N". Thanh doanh số theo team, phần nhận xét, bảng kết quả và trang 2 (kết quả từng RM, HĐ hủy gần nhất) sẽ thêm sau.
+
+## Sổ số
+
+Bấm **Sổ số** ở công tắc đầu màn. Các mục dưới đây là bảng của Sổ số.
 
 Bấm một ô chỉ số ở [Tổng quan](02-tong-quan.md#doanh-số-và-6-chỉ-số-của-kỳ) là mở Báo cáo ở cùng kỳ và góc nhìn của Tổng quan. Mở Báo cáo từ sidebar thì vẫn là tháng hiện tại.
 

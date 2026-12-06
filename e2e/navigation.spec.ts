@@ -9,6 +9,7 @@ import {
   screenSub,
   teamRow,
   trackConsoleErrors,
+  openLedger,
 } from './support';
 
 const SCREENS = [
@@ -515,6 +516,7 @@ test('the scope goes along from screen to screen; only Tổng quan and Báo cáo
   await expect(screenSub(page)).toHaveText(
     'Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Team Sao Mai',
   );
+  await openLedger(page);
   await expect(page.getByRole('table', { name: 'Tổng hợp' }).getByRole('rowheader')).toHaveText([
     'Team Sao Mai',
   ]);

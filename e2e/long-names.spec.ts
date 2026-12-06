@@ -15,6 +15,7 @@ import {
   scrolls,
   sticksOut,
   teamRow,
+  openLedger,
 } from './support';
 
 // DR6-148: a name has no length cap (the commands refuse only an empty one), so a name with no
@@ -274,6 +275,7 @@ test('an RM and a team of 160 letters leave the figures of Báo cáo readable, s
     rm,
   );
   await page.getByRole('link', { name: 'Báo cáo' }).click();
+  await openLedger(page);
   const tables = page.getByRole('radiogroup', { name: 'Bảng báo cáo' });
 
   for (const width of WIDTHS) {
@@ -599,6 +601,8 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
     }
     expect(page.viewportSize(), `the window Báo cáo opens in, ${kind}`).toEqual(size);
     await open(page, 'Báo cáo');
+    await sweep(page, `Báo cáo, Bản tin, ${kind}`);
+    await openLedger(page);
     await sweepEach(page, 'Bảng báo cáo', `Báo cáo, ${kind}`);
   }
 

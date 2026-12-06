@@ -9,6 +9,7 @@ import {
   pressButton,
   setTransparency,
   token,
+  openLedger,
 } from './support';
 
 // VA3a (mockup components.html 04, 05, 06): a card has no border, a table of numbers shows the row
@@ -96,6 +97,7 @@ test('the name column of a report, which stays put, is a shade of the card aroun
   page,
 }) => {
   await page.goto('/#/reports');
+  await openLedger(page);
   const card = region(page, 'Theo team');
   const name = card.getByRole('rowheader').first();
   await expect(name).toHaveCSS('position', 'sticky');

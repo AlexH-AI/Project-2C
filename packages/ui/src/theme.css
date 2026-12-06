@@ -488,6 +488,25 @@
   background-image: repeating-linear-gradient(135deg, var(--fill-3) 0 1.5px, transparent 1.5px 7px);
 }
 
+/* A page of Bản tin (ui2.css 17, `.paper`): a sheet of its own on the dark of the app, at most
+   860 px wide, its margins narrower in a narrow window so nothing goes past it (mockup `#views`). */
+@utility paper {
+  position: relative;
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  padding: 38px 48px 22px;
+  border-radius: calc(6px * var(--r-k));
+  corner-shape: var(--r-curve);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.045)), var(--bg-0);
+  box-shadow: var(--mat-card-edge), var(--shadow-2);
+  font-variant-numeric: tabular-nums;
+  @media (width < 80rem) {
+    padding: 28px 24px 18px;
+  }
+}
+
 /* A lịch of the dải tuần (ui2.css `.ap`): the colour of the stage of its customer down its left
    edge and, faint, behind it. A lịch khác of a customer already counted has no ground, a lịch thiếu
    case size the orange one (`data-role`). */

@@ -1,4 +1,5 @@
 import {
+  addMoney,
   closeRatePercent,
   compareDates,
   customPeriod,
@@ -249,7 +250,8 @@ export function briefBars({ byTeam, byMark }: LedgerRows, scope: Scope, period: 
     const { revenue, issuedFyp, cancelledFyp } = metrics!;
     const kept = Math.max(revenue, 0);
     const cut = revenue < 0 ? cancelledFyp : Math.min(cancelledFyp, issuedFyp);
-    return { key, name, revenue, kept, cut, rest: Math.max(scale - kept - cut, 0) };
+    const rest = Math.max(addMoney(addMoney(scale, -kept), -cut), 0);
+    return { key, name, revenue, kept, cut, rest };
   });
   const by = scope.kind === 'rm' ? MARK_UNIT[period.kind] : scope.kind === 'all' ? 'team' : 'rm';
   return { by, bars, more };
@@ -263,8 +265,11 @@ export interface BriefGoal {
   readonly share: number;
   /** `còn 620 tr`, `thiếu 620 tr` once the month is over, `vượt 80 tr`, `đúng KPI`. */
   readonly tail: string;
-  /** The amount of `tail`, written bold. */
-  readonly gap: string;
+  /**
+   * What of `tail` is written bold (mockup `goalLine`): the amount below the KPI ("còn", "thiếu"),
+   * all of it at or above.
+   */
+  readonly bold: string;
   /** At or above the KPI: in the colour of success. */
   readonly ok: boolean;
 }
@@ -280,7 +285,7 @@ export function briefGoal(
 ): BriefGoal | null {
   if (target === null || !metrics) return null;
   const { revenue } = metrics;
-  const gap = formatAmountCompact(Math.abs(revenue - target));
+  const gap = formatAmountCompact(Math.abs(addMoney(revenue, -target)));
   const over = compareDates(today, period.end) > 0;
   const tail =
     revenue > target
@@ -294,7 +299,7 @@ export function briefGoal(
     reached: percentText(Math.max(0, closeRatePercent(rate))),
     share: Math.min(1, Math.max(0, revenue / target)),
     tail,
-    gap,
+    bold: revenue >= target ? tail : gap,
     ok: revenue >= target,
   };
 }

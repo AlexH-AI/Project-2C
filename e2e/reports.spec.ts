@@ -1,17 +1,22 @@
 import { expect, test, type Page } from './fixtures';
 import {
+  openLedger,
+  pastTheWindow,
   periodPill,
   pickFirstRm,
   pickPeriodKind,
   pickScope,
   readWorkbook,
+  reportFaces,
   screenSub,
   trackConsoleErrors,
 } from './support';
 
 // The e2e build pins today to Tuesday 15/09/2026 (playwright.config.ts): September is in progress.
+/** Báo cáo on Sổ số, the tables of before E3a: Tổng hợp, then Theo team / RM / mốc. */
 async function openReports(page: Page) {
   await page.goto('/#/reports');
+  await openLedger(page);
   return {
     // The line under the name of the screen: the period, the days counted, the scope.
     viewing: screenSub(page),
@@ -19,6 +24,180 @@ async function openReports(page: Page) {
     tables: page.getByRole('radiogroup', { name: 'Bảng báo cáo' }),
   };
 }
+
+/** Page 1 of Bản tin, the only page until #1700 adds page 2. */
+const firstPage = (page: Page) => page.getByRole('article', { name: 'Trang 1 / 1' });
+/** The four numbers of page 1, by their labels. */
+const FIGURES = ['Doanh số', 'Tổng số HĐ', 'Tỷ lệ chốt', 'Tỷ lệ hủy'];
+/** The number of one of them, the first line under its label. */
+const figure = (page: Page, label: string) =>
+  firstPage(page).getByRole('region', { name: label }).getByRole('paragraph').first();
+
+test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a period or scope keeps it', async ({
+  page,
+}) => {
+  const errors = trackConsoleErrors(page);
+  await page.goto('/#/reports');
+  const faces = reportFaces(page);
+  await expect(faces.getByRole('radio')).toHaveText(['Bản tin', 'Sổ số']);
+  await expect(faces.getByRole('radio', { checked: true })).toHaveText('Bản tin');
+  await expect(page.getByText('1 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
+  await expect(firstPage(page)).toContainText('Trang 1 / 1');
+  await expect(page.getByRole('table', { name: 'Tổng hợp' })).toHaveCount(0);
+
+  await faces.getByRole('radio', { name: 'Sổ số' }).click();
+  await expect(page.getByRole('table', { name: 'Tổng hợp' })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+  await pickPeriodKind(page, 'Năm');
+  await expect(faces.getByRole('radio', { checked: true })).toHaveText('Sổ số');
+  await expect(page.getByRole('table', { name: 'Tổng hợp' })).toBeVisible();
+
+  await faces.getByRole('radio', { name: 'Bản tin' }).click();
+  await expect(firstPage(page)).toContainText('Năm 2026');
+  await pickScope(page, { team: 'Sao Mai' });
+  await expect(faces.getByRole('radio', { checked: true })).toHaveText('Bản tin');
+  await expect(firstPage(page)).toContainText('Team Sao Mai');
+  // Xuất Excel stays on the toolbar of either face.
+  await expect(page.getByRole('button', { name: 'Xuất Excel' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentence, four numbers, KPI tháng', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  const sheet = firstPage(page);
+  await expect(sheet.getByRole('img', { name: 'Heritas L-CRM' })).toBeVisible();
+
+  await expect(sheet).toContainText('Báo cáo kết quả kinh doanh');
+  await expect(sheet).toContainText('Tháng 09/2026');
+  await expect(sheet).toContainText('01/09 – 15/09/2026 (MTD)');
+  await expect(sheet).toContainText('Toàn bộ · 30 RM');
+  await expect(sheet).toContainText(/Lập lúc \d\d:\d\d ngày 15\/09\/2026/);
+  // Compared with as many days of August (C01): the sentence and the line under the numbers.
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(
+    /^Doanh số -?[\d.]+ (tỷ|tr|K|VNĐ)(, (tăng|giảm) [\d.]+ (tỷ|tr|K|VNĐ) so với|, bằng) 01\/08 – 15\/08\.$/,
+  );
+  await expect(sheet).toContainText('Mức đổi so với 01/08 – 15/08');
+  for (const label of FIGURES) {
+    const one = sheet.getByRole('region', { name: label });
+    // The number, how it is worked out, and its change against those days, or "không so".
+    await expect(one.getByRole('paragraph')).toHaveCount(2);
+    await expect(one).toContainText(/[▲▼=]|không so/);
+  }
+  await expect(sheet.getByRole('region', { name: 'Tổng số HĐ' })).toContainText(
+    /\d+ phát hành − \d+ hủy/,
+  );
+  // Every team has its KPI tháng of September: the part done, what is left of it or over.
+  await expect(sheet.getByRole('img', { name: /^Đã đạt [\d.]+% KPI tháng$/ })).toBeVisible();
+  await expect(sheet).toContainText(/KPI tháng [\d.]+ (tỷ|tr)/);
+  await expect(sheet).toContainText(
+    /đã đạt [\d.]+% · (còn [\d.]+ (tỷ|tr|K)|vượt [\d.]+ (tỷ|tr|K)|đúng KPI)/,
+  );
+
+  // The numbers are those of Sổ số: Tổng số HĐ and Doanh số of Tổng hợp.
+  const net = (await figure(page, 'Tổng số HĐ').textContent()) ?? '';
+  const revenue = (await figure(page, 'Doanh số').textContent()) ?? '';
+  await openLedger(page);
+  const summary = page.getByRole('table', { name: 'Tổng hợp' });
+  const columns = await summary.getByRole('row').nth(1).getByRole('columnheader').allTextContents();
+  const cells = summary.getByRole('row').nth(2).getByRole('cell');
+  await expect(cells.nth(columns.indexOf('Tổng số HĐ'))).toHaveText(net);
+  await expect(cells.nth(columns.indexOf('Doanh số'))).toHaveText(revenue);
+});
+
+test('a month over: compared with the whole month before, KPI tháng says what was done', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  const sheet = firstPage(page);
+  await expect(sheet).toContainText('01/08 – 31/08/2026');
+  await expect(sheet).toContainText('Mức đổi so với cả Tháng 07/2026');
+  await expect(sheet).toContainText(
+    /đã đạt [\d.]+% · (thiếu [\d.]+ (tỷ|tr|K)|vượt [\d.]+ (tỷ|tr|K)|đúng KPI)/,
+  );
+  await expect(sheet).not.toContainText(' · còn ');
+});
+
+test('a period not started: the letterhead and what it says alone; a new RM: 0 and "—"', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  await periodPill(page).getByRole('button', { name: 'Kỳ sau' }).click();
+  const sheet = firstPage(page);
+  await expect(sheet).toContainText('01/10 – 31/10/2026 · chưa bắt đầu');
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText('Kỳ chưa bắt đầu.');
+  await expect(sheet).toContainText(
+    'Tháng 10/2026 bắt đầu từ 01/10/2026. Doanh số và các chỉ số kết quả chưa có; lịch hẹn đã đặt trong kỳ vẫn đếm ở Sổ số.',
+  );
+  await expect(sheet.getByRole('region')).toHaveCount(0);
+  await expect(sheet.getByRole('img', { name: /KPI tháng/ })).toHaveCount(0);
+
+  // An RM added today has no numbers yet: 0 and "—", no error.
+  const rm = 'Lý Chưa Có Số';
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
+  await page.getByRole('button', { name: '+ Nhân sự' }).click();
+  const person = page.getByRole('dialog', { name: 'Nhân sự mới' });
+  await person.getByRole('textbox', { name: 'Họ tên' }).fill(rm);
+  await person.getByRole('radio', { name: 'RM', exact: true }).check();
+  await person.getByRole('combobox', { name: 'Team' }).selectOption({ label: 'Sao Mai' });
+  await person.getByRole('button', { name: 'Thêm' }).click();
+  await expect(person).toBeHidden();
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await pickScope(page, { team: 'Sao Mai', rm });
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(
+    'Kỳ này chưa có hợp đồng phát hành.',
+  );
+  await expect(figure(page, 'Doanh số')).toHaveText('0 VNĐ');
+  await expect(figure(page, 'Tổng số HĐ')).toHaveText('0');
+  await expect(figure(page, 'Tỷ lệ chốt')).toHaveText('—');
+  await expect(figure(page, 'Tỷ lệ hủy')).toHaveText('—');
+});
+
+test('a Báo cáo that fails to draw says so in its own words; Thử lại draws it again', async ({
+  page,
+}) => {
+  // The screen writes its dates with `padStart`, which the app shell never calls: breaking it
+  // while the hash is `#/reports` makes this screen alone throw as it renders (as overview.spec.ts).
+  await page.addInitScript(() => {
+    const pad = String.prototype.padStart;
+    String.prototype.padStart = function (this: string, ...args: Parameters<typeof pad>) {
+      const fixed = (window as { p2cRenderFixed?: boolean }).p2cRenderFixed;
+      if (location.hash === '#/reports' && !fixed) throw new Error('e2e: reports render failure');
+      return pad.apply(this, args);
+    };
+  });
+  // Opened from another screen: the data is read at startup, under another hash.
+  await page.goto('/#/customers');
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+
+  const alert = page.getByRole('alert');
+  await expect(alert.getByRole('heading')).toHaveText('Không đọc được dữ liệu để lập báo cáo');
+  await expect(alert).toContainText('Dữ liệu đã lưu không bị ảnh hưởng. Bấm Thử lại;');
+  await expect(alert.locator('code')).toHaveText('Error: e2e: reports render failure');
+  // The sidebar and the toolbar stay.
+  await expect(nav.getByRole('link', { name: 'Tổng quan' })).toBeVisible();
+
+  await page.evaluate(() => ((window as { p2cRenderFixed?: boolean }).p2cRenderFixed = true));
+  await alert.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(firstPage(page)).toBeVisible();
+});
+
+test('the narrowest window, 1 100 × 700: Bản tin goes no further than the window', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.goto('/#/reports');
+  await expect(firstPage(page).getByRole('region', { name: 'Tỷ lệ hủy' })).toBeVisible();
+  expect(await pastTheWindow(page)).toEqual([]);
+  await pickScope(page, { team: 'Hừng Đông' });
+  await expect(firstPage(page)).toContainText('Team Hừng Đông');
+  expect(await pastTheWindow(page)).toEqual([]);
+});
 
 test('Toàn bộ: Tổng hợp over Theo team, and Theo RM can be chosen', async ({ page }) => {
   const errors = trackConsoleErrors(page);
