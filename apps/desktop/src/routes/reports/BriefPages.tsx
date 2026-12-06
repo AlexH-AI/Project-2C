@@ -49,7 +49,7 @@ const LABEL = 'm-0 mb-2.5 text-xs font-bold tracking-widest text-accent uppercas
 const NONE = 'm-0 text-sm text-fg-2';
 const TH = 'border-b border-fg-3 px-2 py-1.25 text-xs font-medium text-fg-2';
 const TD = 'border-b border-hairline px-2 py-0.75 text-right whitespace-nowrap';
-const NAME = 'border-b border-hairline py-0.75 pr-2 text-left font-normal';
+const NAME = 'border-b border-hairline py-0.75 pr-2 text-left';
 /** The mark of each sentence of Nhận xét, in the colour of its rule (mockup `.p-says`). */
 const DOT: Record<HighlightTone, string> = {
   danger: 'before:bg-danger',
@@ -382,7 +382,7 @@ function Bars({ bars }: { bars: BriefBars }) {
               <b className="w-33 flex-none font-semibold max-xl:w-26">{bar.name}</b>
               <span
                 aria-hidden="true"
-                className="flex h-3.5 min-w-10 flex-1 overflow-hidden rounded-xs bg-fill-1"
+                className="flex h-3.5 min-w-10 flex-1 overflow-hidden rounded-control-sm bg-fill-1"
               >
                 {bar.kept > 0 && <i className="bg-accent" style={{ flex: bar.kept }} />}
                 {bar.cut > 0 && <i className="hatch-cut" style={{ flex: bar.cut }} />}
@@ -406,11 +406,11 @@ function Bars({ bars }: { bars: BriefBars }) {
       )}
       <p className="m-0 mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-2">
         <span className="inline-flex items-center gap-1.5">
-          <i className="size-2.5 rounded-xs bg-accent" />
+          <i className="size-2.5 rounded-control-sm bg-accent" />
           {t('overview.kpi.revenue')}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <i className="hatch-cut size-2.5 rounded-xs" />
+          <i className="hatch-cut size-2.5 rounded-control-sm" />
           {t('reports.brief.bars.cut')}
         </span>
       </p>
@@ -442,12 +442,13 @@ function PageTable({
   const dot = ` ${t('sep.dot')} `;
   const line = (row: LedgerRow, kind?: 'team' | 'rm' | 'total') => {
     const cellLook = kind === 'total' ? 'border-b-0 paper-total' : '';
-    const rowLook = kind === 'rm' ? 'text-fg-2' : kind ? 'font-semibold' : '';
+    const bold = kind === 'team' || kind === 'total';
+    const rowLook = kind === 'rm' ? 'text-fg-2' : bold ? 'font-semibold' : '';
     return (
       <tr key={row.key} className={rowLook}>
         <th
           scope="row"
-          className={`${NAME} ${kind === 'rm' ? 'pl-5.5' : 'pl-2'} ${row.metrics ? '' : 'text-fg-3'} ${cellLook}`}
+          className={`${NAME} ${bold ? 'font-semibold' : 'font-normal'} ${kind === 'rm' ? 'pl-5.5' : 'pl-2'} ${row.metrics ? '' : 'text-fg-3'} ${cellLook}`}
         >
           {row.name}
         </th>
