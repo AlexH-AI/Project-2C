@@ -5,7 +5,7 @@
  * most, each with its numbers and where a click on it leads; the words are the interface's.
  */
 import { appointmentCountsByScope } from './appointment-counts';
-import { comparisonWindows, metricDeltas } from './compare';
+import { comparisonWindows, metricDeltas, previousWithData } from './compare';
 import { forecast, forecastWeek, monthProgress, scopeTarget } from './forecast';
 import type { ForecastAppointment, MonthProgressData } from './forecast';
 import type { Scope, StageTransition } from './model';
@@ -151,9 +151,10 @@ function cancelHighlight(
     const params = { kind: 'cancelledOnly', cancelled, revenue: current.revenue } as const;
     return { rule: 1, tone: 'danger', target, params };
   }
-  const windows = comparisonWindows(period, today);
-  if (!windows || !rate) return null;
-  const before = periodMetrics(data, windows.previous, scope);
+  if (!rate) return null;
+  const previous = previousWithData(data, comparisonWindows(period, today));
+  if (!previous) return null;
+  const before = periodMetrics(data, previous, scope);
   const points = metricDeltas(current, before).cancelRatePoints;
   if (!before.cancelRate || points === null || !isSaid(points)) return null;
   const params = {
@@ -162,7 +163,7 @@ function cancelHighlight(
     points,
     cancelled,
     issued,
-    previous: windows.previous,
+    previous,
     wholePrevious: over,
     previousRate: before.cancelRate,
   } as const;
@@ -317,8 +318,8 @@ function teamHighlight(
  * with one line. Null for a period not started, which has no sentence at all.
  *
  * The numbers are those of the screens: the metrics up to `today` (`periodMetrics`), against the
- * window of "so với kỳ trước" (`comparisonWindows`: none for Tùy chọn, so luật 1 and 7 only run
- * as the variant); "Chưa ghi kết quả" of the whole period (`appointmentCounts`); Forecast tuần and
+ * window of "so với kỳ trước" (`previousWithData`: none for Tùy chọn or before `firstRecord`, so
+ * luật 1 and 7 only run as the variant); "Chưa ghi kết quả" of the whole period (`appointmentCounts`); Forecast tuần and
  * its lịch thiếu case size (`forecast`, the count "Lưu ý" shows); the month against its KPI
  * (`monthProgress`, `scopeTarget`). A period over has no rule about what is ahead: luật 3, 5 and
  * the về đích of luật 4 are for one in progress.

@@ -38,7 +38,7 @@ Thẻ **Điểm nhấn** cạnh Doanh số có tối đa 4 câu, app viết từ
 
 | Câu, ví dụ | Hiện khi | Bấm vào thì mở |
 |---|---|---|
-| "Tỷ lệ hủy 3%, tăng 3 điểm %" (đỏ); "… giảm …" (xanh lá) | Tỷ lệ hủy chênh từ 1 điểm % so với kỳ trước; hoặc kỳ có HĐ hủy mà chưa có HĐ phát hành | Báo cáo, cùng kỳ và góc nhìn |
+| "Tỷ lệ hủy 3%, tăng 3 điểm %" (đỏ); "… giảm …" (xanh lá) | Tỷ lệ hủy chênh từ 1 điểm % so với kỳ trước (khi khoảng đem so bắt đầu từ ngày có bản ghi đầu trở về sau); hoặc kỳ có HĐ hủy mà chưa có HĐ phát hành | Báo cáo, cùng kỳ và góc nhìn |
 | "12 buổi hẹn đã qua chưa ghi kết quả" | Trong kỳ có lịch đã qua ngày mà chưa ghi kết quả | Lịch hẹn ở kỳ đó, danh sách chỉ còn các lịch **Chưa ghi kết quả** (bấm **Bỏ lọc** để xem mọi lịch) |
 | "2 lịch hẹn tuần này thiếu case size" | Kỳ đang diễn ra, từ hôm nay tới Thứ Bảy có lịch của KH N3 / N2 / N1 chưa có case size dự kiến | [Forecast](12-forecast.md), bảng lịch thiếu case size mở sẵn |
 | "Đã đạt 46% mục tiêu tháng" | Kỳ Tháng, góc nhìn Toàn bộ hay một team đã có KPI tháng | Forecast, **Tháng này**; tháng đã qua: Báo cáo của tháng đó |

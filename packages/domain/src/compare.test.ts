@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparisonWindows, metricDeltas } from './compare';
+import { comparisonWindows, firstRecord, metricDeltas, previousWithData } from './compare';
 import {
   APPOINTMENTS,
   APPOINTMENTS_B,
@@ -20,6 +20,7 @@ import {
   type Period,
 } from './period';
 import { cancelRate, closeRate, periodMetrics, type PeriodMetrics } from './stats';
+import type { Appointment, Policy, StageTransition } from './model';
 
 const d = (day: number, month: number, year: number) => calendarDate(year, month, day);
 
@@ -321,4 +322,52 @@ describe('metricDeltas (spec Phase 4 §4.2)', () => {
       expect(() => metricDeltas(only(-cap), only(cap))).toThrow(RangeError);
     },
   );
+});
+
+describe('firstRecord and previousWithData', () => {
+  const appointment = (date: CalendarDate): Appointment => ({ ...APPOINTMENTS[0]!, date });
+  const policy = (submittedDate: CalendarDate): Policy => ({ ...POLICIES[0]!, submittedDate });
+  const transition = (date: CalendarDate): StageTransition => ({ ...STAGE_TRANSITIONS[0]!, date });
+  const empty = { appointments: [], policies: [], transitions: [] };
+
+  it('returns null when there are no records', () => {
+    expect(firstRecord(empty)).toBeNull();
+  });
+
+  it('picks the earliest day among appointments, submitted policies, and transitions', () => {
+    expect(
+      firstRecord({
+        appointments: [appointment(d(5, 10, 2026))],
+        policies: [policy(d(10, 10, 2026))],
+        transitions: [transition(d(8, 10, 2026))],
+      }),
+    ).toEqual(d(5, 10, 2026));
+    expect(
+      firstRecord({
+        appointments: [appointment(d(10, 10, 2026))],
+        policies: [policy(d(2, 10, 2026))],
+        transitions: [transition(d(8, 10, 2026))],
+      }),
+    ).toEqual(d(2, 10, 2026));
+    expect(
+      firstRecord({
+        appointments: [appointment(d(10, 10, 2026))],
+        policies: [policy(d(8, 10, 2026))],
+        transitions: [transition(d(1, 10, 2026))],
+      }),
+    ).toEqual(d(1, 10, 2026));
+  });
+
+  it('returns the previous window only when it starts on or after the first record', () => {
+    const nov = comparisonWindows(periodOf('month', d(1, 11, 2026)), d(10, 11, 2026));
+    expect(previousWithData({ ...empty, policies: [policy(d(1, 9, 2026))] }, null)).toBeNull();
+    expect(previousWithData(empty, nov)).toBeNull();
+    expect(previousWithData({ ...empty, policies: [policy(d(2, 10, 2026))] }, nov)).toBeNull();
+    expect(previousWithData({ ...empty, policies: [policy(d(1, 10, 2026))] }, nov)).toEqual(
+      nov!.previous,
+    );
+    expect(
+      previousWithData({ ...empty, appointments: [appointment(d(30, 9, 2026))] }, nov),
+    ).toEqual(nov!.previous);
+  });
 });

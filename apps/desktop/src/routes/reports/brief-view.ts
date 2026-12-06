@@ -9,6 +9,7 @@ import {
   formatPeriodValue,
   formatSignedNumber,
   periodMetricsByScope,
+  previousWithData,
   teamStanding,
   type CalendarDate,
   type MetricsData,
@@ -33,7 +34,6 @@ import {
 } from '../overview/overview-view';
 import type { Headline, HeadlineFigure, LedgerRow, LedgerRows } from './ledger-view';
 import type { ReportData, ReportRow } from './reports-view';
-import { firstRecord } from './trend-view';
 
 /** The sentence page 1 of Bản tin opens with; the Excel file writes its text plain. */
 export interface BriefHeadline {
@@ -57,9 +57,7 @@ const changeText = (change: number, write: (size: number) => string) =>
  * as the days before the data were not counted ("không có dữ liệu của kỳ trước").
  */
 export function previousWindow(data: MetricsData, headline: Headline): Period | null {
-  const previous = headline.compared?.previous;
-  const first = firstRecord(data);
-  return previous && first && compareDates(previous.start, first) >= 0 ? previous : null;
+  return previousWithData(data, headline.compared);
 }
 
 /**

@@ -108,7 +108,7 @@ export type {
   PolicyMetrics,
   Rate,
 } from './stats';
-export { comparisonWindows, metricDeltas } from './compare';
+export { comparisonWindows, firstRecord, metricDeltas, previousWithData } from './compare';
 export type { ComparisonWindows, MetricDeltas } from './compare';
 export {
   appointmentCounts,

@@ -82,6 +82,16 @@ const target = (teamId: string, amount: number, month = '2026-11'): TeamTarget =
   amount: amount * M,
 });
 
+/** A record before 2026 so the previous windows of 2026 periods have data. */
+const START: StageTransition = {
+  id: 'tr-start',
+  customerId: 'kh-0',
+  from: null,
+  to: 'N4',
+  date: calendarDate(2025, 1, 6),
+  appointmentId: null,
+};
+
 const EMPTY: HighlightsData = {
   people: PEOPLE,
   teams: TEAMS,
@@ -110,7 +120,7 @@ describe('highlights: luật 1 và 7, Tỷ lệ hủy so với kỳ trước', (
   ];
 
   it('rises by a point or more: luật 1, against the same days of the month before', () => {
-    expect(run({ policies: rising, teams: [] })).toEqual([
+    expect(run({ policies: rising, transitions: [START], teams: [] })).toEqual([
       {
         rule: 1,
         tone: 'danger',
@@ -130,11 +140,13 @@ describe('highlights: luật 1 và 7, Tỷ lệ hủy so với kỳ trước', (
   });
 
   it('says nothing when either period has no policy issued, or the period is Tùy chọn', () => {
-    expect(run({ policies: rising.slice(10), teams: [] })).toEqual([]);
-    expect(run({ policies: rising, teams: [] }, customPeriod(d(1, 11), d(20, 11)))).toEqual([]);
+    expect(run({ policies: rising.slice(10), transitions: [START], teams: [] })).toEqual([]);
+    expect(
+      run({ policies: rising, transitions: [START], teams: [] }, customPeriod(d(1, 11), d(20, 11))),
+    ).toEqual([]);
   });
 
-  it('a period with policies cancelled and none issued: the variant, Tùy chọn too', () => {
+  it('a period with policies cancelled and none issued: the variant, Tùy chọn and no prior data too', () => {
     const policies = issued('re-an', d(20, 10), 1, 50, d(9, 11));
     const variant = {
       rule: 1,
@@ -144,6 +156,8 @@ describe('highlights: luật 1 và 7, Tỷ lệ hủy so với kỳ trước', (
     };
     expect(run({ policies }, periodOf('week', TODAY))).toEqual([variant]);
     expect(run({ policies }, customPeriod(d(5, 11), d(20, 11)))).toEqual([variant]);
+    // First record is 20/10, after 01/10: the previous window has no data, yet the variant stays.
+    expect(run({ policies }, NOV)).toEqual([variant]);
   });
 
   it('falls by a point or more: luật 7, a period over against the whole one before', () => {
@@ -154,7 +168,7 @@ describe('highlights: luật 1 và 7, Tỷ lệ hủy so với kỳ trước', (
       ...issued('re-an', d(2, 10), 70),
       ...issued('re-an', d(3, 10), 4, 10, d(25, 10)),
     ];
-    const [fall, ...rest] = run({ policies, teams: [] }, OCT) ?? [];
+    const [fall, ...rest] = run({ policies, transitions: [START], teams: [] }, OCT) ?? [];
     expect(rest).toEqual([]);
     expect(fall).toMatchObject({
       rule: 7,
@@ -188,7 +202,60 @@ describe('highlights: luật 1 và 7, Tỷ lệ hủy so với kỳ trước', (
       ...issued('re-an', d(2, 11), 16 - cancelledNow),
       ...issued('re-an', d(2, 11), cancelledNow, 10, d(3, 11)),
     ];
-    expect(rules(run({ policies, teams: [] }))).toEqual(expected);
+    expect(rules(run({ policies, transitions: [START], teams: [] }))).toEqual(expected);
+  });
+
+  it('says nothing when the window before starts before the first record (review #1720)', () => {
+    // First record 02/10/2026, Tháng 11 viewed 10/11 against 01/10 – 10/10: rising (+50 pts) and falling (-50 pts).
+    const risingFromOct2 = [
+      ...issued('re-an', d(2, 10), 1),
+      ...issued('re-an', d(3, 11), 1),
+      ...issued('re-an', d(4, 11), 1, 10, d(5, 11)),
+    ];
+    const fallingFromOct2 = [
+      ...issued('re-an', d(2, 10), 1),
+      ...issued('re-an', d(3, 10), 1, 10, d(5, 10)),
+      ...issued('re-an', d(3, 11), 1),
+    ];
+    expect(run({ policies: risingFromOct2, teams: [] })).toEqual([]);
+    expect(run({ policies: fallingFromOct2, teams: [] })).toEqual([]);
+    // Boundary: first record on 01/10, the start of 01/10 – 10/10, compares as before.
+    const onStart: StageTransition = {
+      id: 'tr-oct1',
+      customerId: 'kh-0',
+      from: null,
+      to: 'N4',
+      date: d(1, 10),
+      appointmentId: null,
+    };
+    expect(rules(run({ policies: risingFromOct2, transitions: [onStart], teams: [] }))).toEqual([
+      1,
+    ]);
+    expect(rules(run({ policies: fallingFromOct2, transitions: [onStart], teams: [] }))).toEqual([
+      7,
+    ]);
+  });
+
+  it('a period over: says nothing when the first record is after the first day of the period before', () => {
+    // Tháng 10 viewed in November against whole Tháng 09; first record 02/09 > 01/09.
+    const risingPast = [
+      ...issued('re-an', d(2, 9), 10),
+      ...issued('re-an', d(2, 10), 9),
+      ...issued('re-an', d(3, 10), 1, 10, d(5, 10)),
+    ];
+    const fallingPast = [
+      ...issued('re-an', d(2, 9), 8),
+      ...issued('re-an', d(3, 9), 2, 10, d(5, 9)),
+      ...issued('re-an', d(2, 10), 10),
+    ];
+    expect(run({ policies: risingPast, teams: [] }, OCT)).toEqual([]);
+    expect(run({ policies: fallingPast, teams: [] }, OCT)).toEqual([]);
+    // Boundary: first record on 01/09, the first day of Tháng 09, compares as before.
+    const onSep1 = [booked('re-binh', d(1, 9))];
+    expect(rules(run({ policies: risingPast, appointments: onSep1, teams: [] }, OCT))).toEqual([1]);
+    expect(rules(run({ policies: fallingPast, appointments: onSep1, teams: [] }, OCT))).toEqual([
+      7,
+    ]);
   });
 });
 
@@ -491,6 +558,7 @@ describe('highlights: thứ tự ưu tiên và các loại kỳ', () => {
       booked('re-an', d(11, 11), null, 1),
       booked('re-an', d(12, 11), 300, 2),
     ],
+    transitions: [START],
     targets: [target('team-a', 1_800), target('team-b', 1_200), target('team-a', 900, '2026-10')],
   });
 

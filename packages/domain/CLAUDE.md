@@ -32,7 +32,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 <!-- codemap:start -->
 - `src/appointment-counts.ts` — type AppointmentGroup, appointmentGroup, type AppointmentCounts, appointmentCounts, appointmentCountsByScope, appointmentCountsByMark
 - `src/appointment-lifecycle.ts` — APPOINTMENT_ACTIONS, type AppointmentAction, OUTCOME_STATUSES, type OutcomeStatus, isOutcomeStatus, appointmentActions, canAppointment
-- `src/compare.ts` — type ComparisonWindows, comparisonWindows, type MetricDeltas, metricDeltas
+- `src/compare.ts` — type ComparisonWindows, comparisonWindows, firstRecord, previousWithData, type MetricDeltas, metricDeltas
 - `src/customer-lifecycle.ts` — assertValidTransition, isRfTransition, sortedByDate, stageAtEndOf
 - `src/evidence-level.ts` — EVIDENCE_LEVELS, type EvidenceLevel, type EvidenceFact, type Evidence, evidenceLevel
 - `src/forecast.ts` — FORECAST_STAGES, type ForecastStage, type ForecastAppointment, type ForecastData, type ForecastRole, type ForecastEntry, type ForecastDay, type ForecastFigures, forecast, forecastWeek, forecastMonth, type TargetData, scopeTarget, type MonthProgressData, type TargetGap, type MonthProgress, monthProgress
