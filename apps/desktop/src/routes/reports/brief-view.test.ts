@@ -14,8 +14,16 @@ import { formatMessage } from '../../i18n';
 import { en } from '../../i18n/en';
 import { vi, type MessageKey } from '../../i18n/vi';
 import { PEOPLE } from '../../../../../packages/domain/src/golden/metrics.fixture';
-import { briefHeadline, briefLead } from './brief-view';
-import { headlineFigures, type LedgerData } from './ledger-view';
+import {
+  briefBars,
+  briefGoal,
+  briefHeadline,
+  briefLead,
+  briefWhen,
+  comparedHeadline,
+  figureChange,
+} from './brief-view';
+import { headlineFigures, ledgerRows, type LedgerData } from './ledger-view';
 
 const d = calendarDate;
 const M = 1_000_000;
@@ -143,12 +151,14 @@ describe('briefHeadline: the sentence the report opens with', () => {
   });
 
   it('not compared: a custom range, or days before that start before the first record', () => {
+    // Not bold: the table of forms of `#brief` (review of PR 1720).
     expect(headlineOf(mtd(1_330), customPeriod(d(2026, 11, 1), TODAY))).toEqual({
       text: 'Doanh số 1.38 tỷ.',
-      strong: ['1.38 tỷ'],
+      strong: [],
       negative: false,
     });
-    // The records start on 02/10/2026: neither 01/10 – 10/10 nor September has data.
+    // The records start on 02/10/2026, after 01/10: 01/10 – 10/10 and September start before
+    // the data, so neither is compared (review of PR 1720).
     const fromOctober = recordsOnly(mtd(1_330));
     expect(headlineOf(fromOctober, NOVEMBER).text).toBe('Doanh số 1.38 tỷ.');
     expect(headlineOf(fromOctober, periodOf('month', d(2026, 10, 1))).text).toBe(
@@ -188,13 +198,15 @@ describe('briefHeadline: the sentence the report opens with', () => {
 
 describe('briefLead: the four short sentences under it', () => {
   // November to today: An 800 tr, Chi 580 tr issued, Bình's 50 tr of 15/10 cancelled on 05/11,
-  // three cuộc gặp chuyển RF; 01/10 – 10/10: one policy, none cancelled.
+  // three cuộc gặp chuyển RF; 01/10 – 10/10: one policy, none cancelled. Chi's 500 tr of 20/11,
+  // after today, would put Hừng Đông in front if it were counted (review of PR 1720).
   const november = scene(
     [
       policy('re-an', d(2026, 11, 3), 800),
       policy('re-chi', d(2026, 11, 4), 580),
       policy('re-binh', d(2026, 10, 15), 50, d(2026, 11, 5)),
       policy('re-an', d(2026, 10, 2), 400),
+      policy('re-chi', d(2026, 11, 20), 500),
     ],
     [rf('re-an', d(2026, 11, 2)), rf('re-an', d(2026, 11, 3)), rf('re-chi', d(2026, 11, 4))],
   );
@@ -260,6 +272,15 @@ describe('briefLead: the four short sentences under it', () => {
     expect(cancelRate(50, recordsOnly(november))).toBe('Tỷ lệ hủy 50%.');
   });
 
+  it('issued and cancelled even out: a sentence with its numbers, not "chưa có" (review of PR 1720)', () => {
+    const even = scene([
+      policy('re-an', d(2026, 11, 3), 50),
+      policy('re-binh', d(2026, 10, 20), 50, d(2026, 11, 5)),
+    ]);
+    expect(headlineOf(even, NOVEMBER).text).toBe('Doanh số 0 VNĐ, bằng 01/10 – 10/10.');
+    expect(leadOf(even, NOVEMBER)[0]).toBe('0 hợp đồng sau khi trừ 1 hợp đồng hủy.');
+  });
+
   it('a sentence without a number is left out: nothing at all leaves no lead', () => {
     expect(leadOf(scene([]), NOVEMBER)).toEqual([]);
     expect(leadOf(scene([]), NOVEMBER, SAO_MAI)).toEqual([]);
@@ -269,6 +290,162 @@ describe('briefLead: the four short sentences under it', () => {
     expect(leadOf(november, periodOf('month', d(2026, 12, 1)))).toEqual([
       'Tháng 12/2026 bắt đầu từ 01/12/2026. Doanh số và các chỉ số kết quả chưa có; lịch hẹn đã đặt trong kỳ vẫn đếm ở Sổ số.',
     ]);
+  });
+});
+
+describe('comparedHeadline and figureChange: the four numbers of page 1', () => {
+  // 01/11 – 10/11: 1.33 tỷ, 1 policy net, Tỷ lệ chốt 2 ÷ 3 RF, Tỷ lệ hủy 1 ÷ 2;
+  // 01/10 – 10/10: 400 tr, 1 policy, no RF, none cancelled.
+  const november = scene(
+    [
+      policy('re-an', d(2026, 11, 3), 800),
+      policy('re-chi', d(2026, 11, 4), 580),
+      policy('re-binh', d(2026, 10, 15), 50, d(2026, 11, 5)),
+      policy('re-an', d(2026, 10, 2), 400),
+    ],
+    [rf('re-an', d(2026, 11, 2)), rf('re-an', d(2026, 11, 3)), rf('re-chi', d(2026, 11, 4))],
+  );
+
+  it('money and policies up or down, a rate in points; a rise of Tỷ lệ hủy is the worse', () => {
+    const headline = headlineFigures(november, NOVEMBER, ALL, TODAY);
+    expect(comparedHeadline(november, headline)).toBe(headline);
+    expect(headline!.figures.map(figureChange)).toEqual([
+      { tone: 'good', text: '▲ 930 tr' },
+      { tone: 'same', text: '=' },
+      null,
+      { tone: 'bad', text: '▲ 50 điểm %' },
+    ]);
+  });
+
+  it('no change where the days before start before the first record, as the sentence (review of PR 1720)', () => {
+    const fromOctober = recordsOnly(november);
+    const headline = comparedHeadline(
+      fromOctober,
+      headlineFigures(fromOctober, NOVEMBER, ALL, TODAY),
+    )!;
+    expect(headline.compared).toBeNull();
+    expect(headline.figures.map(figureChange)).toEqual([null, null, null, null]);
+    expect(headline.figures[0]!.value).toBe(1_330 * M);
+    expect(comparedHeadline(fromOctober, null)).toBeNull();
+  });
+});
+
+describe('briefBars: Doanh số of each part, kept and cancelled', () => {
+  const november = scene([
+    policy('re-an', d(2026, 11, 3), 800),
+    policy('re-chi', d(2026, 11, 4), 580),
+    policy('re-binh', d(2026, 10, 15), 50, d(2026, 11, 5)),
+  ]);
+  const barsOf = (data: LedgerData, period: Period, scope: Scope) =>
+    briefBars(ledgerRows(data, period, scope, TODAY), scope, period);
+
+  it('Toàn bộ: the teams by name, on the scale of the largest FYP', () => {
+    expect(barsOf(november, NOVEMBER, ALL)).toEqual({
+      by: 'team',
+      bars: [
+        {
+          key: 'team-b',
+          name: 'Hừng Đông',
+          revenue: 580 * M,
+          kept: 580 * M,
+          cut: 0,
+          rest: 220 * M,
+        },
+        { key: 'team-a', name: 'Sao Mai', revenue: 750 * M, kept: 750 * M, cut: 50 * M, rest: 0 },
+      ],
+      more: null,
+    });
+  });
+
+  it('a team: its RM with a policy, the most Doanh số first; below 0 all of it cancelled', () => {
+    expect(barsOf(hungDong(), HUNG_DONG_WEEK, HUNG_DONG)).toMatchObject({
+      by: 'rm',
+      bars: [
+        { name: 'Dũng', revenue: 60 * M, kept: 60 * M, cut: 0, rest: 40 * M },
+        { name: 'Chi', revenue: -100 * M, kept: 0, cut: 100 * M, rest: 0 },
+      ],
+      more: null,
+    });
+  });
+
+  it('a team of more than six RM: six bars, then how many more and where they are', () => {
+    const extra = ['g', 'h', 'i', 'k', 'l', 'm'].map((id) => ({
+      id: `re-${id}`,
+      name: `RM ${id}`,
+      role: 'RM' as const,
+      teamId: 'team-b',
+    }));
+    const many = (sold: readonly string[]) => ({
+      ...scene(sold.map((rm, index) => policy(rm, d(2026, 11, 2), 100 + index))),
+      people: [...PEOPLE, ...extra],
+    });
+    const six = ['re-g', 're-h', 're-i', 're-k', 're-l', 're-m'];
+    expect(barsOf(many(six), NOVEMBER, HUNG_DONG).more).toEqual({ count: 2, sold: false });
+    const bars = barsOf(many([...six, 're-chi']), NOVEMBER, HUNG_DONG);
+    expect(bars.bars.map((bar) => bar.name)).toEqual([
+      'Chi',
+      'RM m',
+      'RM l',
+      'RM k',
+      'RM i',
+      'RM h',
+    ]);
+    expect(bars.more).toEqual({ count: 2, sold: true });
+  });
+
+  it('an RM: the marks begun, by week of a month', () => {
+    const bars = barsOf(november, NOVEMBER, AN);
+    expect(bars.by).toBe('week');
+    expect(bars.bars.map((bar) => bar.revenue)).toEqual([0, 800 * M, 0]);
+    expect(barsOf(november, periodOf('year', TODAY), AN).by).toBe('month');
+  });
+});
+
+describe('briefGoal: the line of KPI tháng', () => {
+  const targets = (a: number, b: number) => [
+    { teamId: 'team-a', month: '2026-11', amount: a * M },
+    { teamId: 'team-b', month: '2026-11', amount: b * M },
+  ];
+  const withTargets = (a: number, b: number) => ({
+    ...scene([policy('re-an', d(2026, 11, 3), 800), policy('re-chi', d(2026, 11, 4), 580)]),
+    teamTargets: targets(a, b),
+  });
+  const goalOf = (data: LedgerData, scope: Scope = ALL, today = TODAY, period = NOVEMBER) =>
+    briefGoal(ledgerRows(data, period, scope, today).total, period, today);
+
+  it('what is done of it: còn while the month runs, thiếu once over, vượt above it', () => {
+    expect(goalOf(withTargets(1_000, 1_000))).toEqual({
+      target: '2 tỷ',
+      reached: '69%',
+      share: 0.69,
+      tail: 'còn 620 tr',
+      gap: '620 tr',
+      ok: false,
+    });
+    expect(goalOf(withTargets(1_000, 1_000), ALL, d(2026, 12, 2))?.tail).toBe('thiếu 620 tr');
+    expect(goalOf(withTargets(1_000, 300))).toMatchObject({ tail: 'vượt 80 tr', ok: true });
+    expect(goalOf(withTargets(800, 580))).toMatchObject({ tail: 'đúng KPI', share: 1, ok: true });
+    expect(goalOf(withTargets(1_000, 1_000), HUNG_DONG)?.reached).toBe('58%');
+  });
+
+  it('none for an RM, a month with no KPI of a team, another kind of period, before it starts', () => {
+    const data = withTargets(1_000, 1_000);
+    expect(goalOf(data, AN)).toBeNull();
+    expect(goalOf({ ...data, teamTargets: data.teamTargets.slice(0, 1) })).toBeNull();
+    expect(goalOf(data, ALL, TODAY, periodOf('week', TODAY))).toBeNull();
+    expect(goalOf(data, ALL, d(2026, 10, 30))).toBeNull();
+  });
+});
+
+describe('briefWhen: the days of the letterhead', () => {
+  it('counted so far, the whole period once over, a day by its name, a period not started', () => {
+    expect(briefWhen(NOVEMBER, TODAY)).toBe('01/11 – 10/11/2026 (MTD)');
+    expect(briefWhen(periodOf('week', TODAY), TODAY)).toBe('09/11 – 10/11/2026 (tới hôm nay)');
+    expect(briefWhen(periodOf('month', d(2026, 10, 1)), TODAY)).toBe('01/10 – 31/10/2026');
+    expect(briefWhen(periodOf('day', TODAY), TODAY)).toBe('Thứ Ba 10/11/2026');
+    expect(briefWhen(periodOf('month', d(2026, 12, 1)), TODAY)).toBe(
+      '01/12 – 31/12/2026 · chưa bắt đầu',
+    );
   });
 });
 

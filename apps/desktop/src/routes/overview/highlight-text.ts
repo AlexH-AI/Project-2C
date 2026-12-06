@@ -36,8 +36,8 @@ const against = (achieved: Money, target: Money) =>
 /** `Thứ Bảy 14/11`. */
 const dayName = (date: CalendarDate) => dayText(date, formatDayMonth(date));
 
-/** `Sao Mai`, `Sao Mai và Hừng Đông`, `Sao Mai, Hừng Đông và Bình Minh`. */
-function listed(names: readonly string[]): string {
+/** `Sao Mai`, `Sao Mai và Hừng Đông`, `Sao Mai, Hừng Đông và Bình Minh`; Bản tin writes it too. */
+export function listed(names: readonly string[]): string {
   const last = names.at(-1) ?? '';
   const list = names.slice(0, -1).join(t('sep.list'));
   return list ? t('highlights.and', { parts: list, name: last }) : last;
