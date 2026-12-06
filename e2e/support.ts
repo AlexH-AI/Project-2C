@@ -402,6 +402,14 @@ export const screenSub = (page: Page) => page.getByRole('banner').getByRole('par
 export const periodPill = (page: Page) =>
   page.getByRole('banner').getByRole('group', { name: 'Kỳ thống kê' });
 
+const UNITS: Readonly<Record<string, number>> = { K: 1e3, tr: 1e6, tỷ: 1e9 };
+
+/** What a number of a screen reads as: `1.03 tỷ`, `-530 tr`, `500K`, `66.7%`, `1,204`, `12 / 30` (12). */
+export const amountOf = (text: string) => {
+  const [, digits = '', unit = ''] = /^(-?[\d.,]+)\s*(\S*)/.exec(text) ?? [];
+  return Number(digits.replace(/,/g, '')) * (UNITS[unit] ?? 1);
+};
+
 /** The switch of Báo cáo between its two faces, Bản tin and Sổ số (E2a). */
 export const reportFaces = (page: Page) =>
   page.getByRole('radiogroup', { name: 'Cách xem báo cáo' });

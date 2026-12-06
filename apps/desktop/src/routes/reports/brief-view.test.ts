@@ -19,9 +19,12 @@ import {
   briefGoal,
   briefHeadline,
   briefLead,
+  briefPageCount,
   briefWhen,
   comparedHeadline,
+  comparedLine,
   figureChange,
+  figureFormula,
 } from './brief-view';
 import { headlineFigures, ledgerRows, type HeadlineFigure, type LedgerData } from './ledger-view';
 
@@ -331,6 +334,30 @@ describe('comparedHeadline and figureChange: the four numbers of page 1', () => 
     expect(change('closeRate', -0.04)).toEqual({ tone: 'same', text: '=' });
   });
 
+  it('each number worked out in the words of the tiles of Tổng quan', () => {
+    expect(headlineFigures(november, NOVEMBER, ALL, TODAY)!.figures.map(figureFormula)).toEqual([
+      'FYP phát hành 1.38 tỷ − FYP hủy 50 tr',
+      '2 phát hành − 1 hủy',
+      '2 HĐ phát hành ÷ 3 RF',
+      '1 hủy ÷ 2 phát hành',
+    ]);
+  });
+
+  it('the line under them: the days compared with, or why there are none', () => {
+    const line = (period: Period, data = november) =>
+      comparedLine(
+        comparedHeadline(data, headlineFigures(data, period, ALL, TODAY))!,
+        period,
+        TODAY,
+      );
+    expect(line(NOVEMBER)).toBe('Mức đổi so với 01/10 – 10/10');
+    expect(line(periodOf('month', d(2026, 10, 1)))).toBe('Mức đổi so với cả Tháng 09/2026');
+    expect(line(customPeriod(d(2026, 11, 1), TODAY))).toBe('Kỳ Tùy chọn không so với kỳ trước');
+    expect(line(NOVEMBER, recordsOnly(november))).toBe(
+      'Không so với kỳ trước: chưa có dữ liệu của kỳ đó',
+    );
+  });
+
   it('no change where the days before start before the first record, as the sentence (review of PR 1720)', () => {
     const fromOctober = recordsOnly(november);
     const headline = comparedHeadline(
@@ -407,6 +434,14 @@ describe('briefBars: Doanh số of each part, kept and cancelled', () => {
     expect(bars.more).toEqual({ count: 2, sold: true });
   });
 
+  it('before the period starts: no bar, and no RM said to be left out', () => {
+    expect(barsOf(hungDong(), periodOf('month', d(2026, 12, 1)), HUNG_DONG)).toEqual({
+      by: 'rm',
+      bars: [],
+      more: null,
+    });
+  });
+
   it('an RM: the marks begun, by week of a month', () => {
     const bars = barsOf(november, NOVEMBER, AN);
     expect(bars.by).toBe('week');
@@ -479,6 +514,12 @@ describe('briefWhen: the days of the letterhead', () => {
     expect(briefWhen(periodOf('month', d(2026, 12, 1)), TODAY)).toBe(
       '01/12 – 31/12/2026 · chưa bắt đầu',
     );
+  });
+});
+
+describe('briefPageCount: the pages of Bản tin', () => {
+  it('page 1 alone so far', () => {
+    expect(briefPageCount()).toBe(1);
   });
 });
 

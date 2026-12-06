@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import {
+  amountOf,
   openLedger,
   pastTheWindow,
   periodPill,
@@ -40,11 +41,6 @@ const changeOf = (page: Page, label: string) =>
   firstPage(page)
     .getByRole('region', { name: label })
     .getByText(/^([▲▼] .+|=|không so)$/);
-/** An amount as Báo cáo writes it, `411 tr`, `1.2 tỷ`, in đồng, to tell the larger. */
-const amount = (text: string) => {
-  const [number = '0', unit = ''] = text.split(' ');
-  return Number(number) * ({ tỷ: 1e9, tr: 1e6 }[unit] ?? 1);
-};
 
 test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a period or scope keeps it', async ({
   page,
@@ -56,6 +52,8 @@ test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a pe
   await expect(faces.getByRole('radio', { checked: true })).toHaveText('Bản tin');
   await expect(page.getByText('1 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
   await expect(firstPage(page)).toContainText('Trang 1 / 1');
+  // Each page heads its part of the list of headings, under "Báo cáo".
+  await expect(page.getByRole('heading', { level: 2, name: 'Trang 1 / 1' })).toHaveCount(1);
   await expect(page.getByRole('table', { name: 'Tổng hợp' })).toHaveCount(0);
 
   await faces.getByRole('radio', { name: 'Sổ số' }).click();
@@ -108,7 +106,7 @@ test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentenc
   await expect(sheet.getByRole('img', { name: /^Đã đạt [\d.]+% KPI tháng$/ })).toBeVisible();
   await expect(sheet).toContainText(/KPI tháng [\d.]+ (tỷ|tr)/);
   await expect(sheet).toContainText(
-    /đã đạt [\d.]+% · (còn [\d.]+ (tỷ|tr|K)|vượt [\d.]+ (tỷ|tr|K)|đúng KPI)/,
+    /đã đạt [\d.,]+% · (còn [\d.]+ ?(tỷ|tr|K)|vượt [\d.]+ ?(tỷ|tr|K)|đúng KPI)/,
   );
 
   // The numbers are those of Sổ số: Tổng số HĐ and Doanh số of Tổng hợp.
@@ -146,7 +144,7 @@ test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentenc
     }
   }
   const top = teams.reduce((one, other) =>
-    amount(other.revenue) > amount(one.revenue) ? other : one,
+    amountOf(other.revenue) > amountOf(one.revenue) ? other : one,
   );
   const change = /^([▲▼]) (.+)$/.exec(cancelChange);
   expect(leadText).toBe(
@@ -170,7 +168,7 @@ test('a month over: compared with the whole month before, KPI tháng says what w
   await expect(sheet).toContainText('01/08 – 31/08/2026');
   await expect(sheet).toContainText('Mức đổi so với cả Tháng 07/2026');
   await expect(sheet).toContainText(
-    /đã đạt [\d.]+% · (thiếu [\d.]+ (tỷ|tr|K)|vượt [\d.]+ (tỷ|tr|K)|đúng KPI)/,
+    /đã đạt [\d.,]+% · (thiếu [\d.]+ ?(tỷ|tr|K)|vượt [\d.]+ ?(tỷ|tr|K)|đúng KPI)/,
   );
   await expect(sheet).not.toContainText(' · còn ');
 });

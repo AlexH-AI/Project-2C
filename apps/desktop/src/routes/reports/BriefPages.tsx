@@ -1,9 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import {
-  compareDates,
   formatDate,
   formatLocalTime,
-  formatNumber,
   fromLocalDate,
   type CalendarDate,
   type Period,
@@ -12,25 +10,24 @@ import {
 import type { Tables } from '../../data/tables';
 import { joinParts, t } from '../../i18n';
 import { Brand } from '../../shell/Brand';
-import { formatAmountCompact } from '../money-view';
-import { comparedText, kpiText, periodLongName, strongParts } from '../overview/overview-view';
+import { CHANGE_PILL, CHANGE_TONE, Strong } from '../overview/OverviewTiles';
+import { kpiText, periodLongName } from '../overview/overview-view';
 import {
   briefGoal,
   briefHeadline,
   briefLead,
+  briefPageCount,
   briefWhen,
   comparedHeadline,
+  comparedLine,
   figureChange,
+  figureFormula,
   type BriefGoal,
 } from './brief-view';
-import { headlineFigures, ledgerRows, type Headline, type HeadlineFigure } from './ledger-view';
+import { headlineFigures, ledgerRows, type Headline } from './ledger-view';
 import { summaryMeta } from './reports-view';
 
 const STRONG = 'font-semibold text-fg';
-const TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
-/** The change of a number, a small pill (mockup `.delta`), as the lead number of Tổng quan. */
-const PILL =
-  'label-fill inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
 const FIGURE_LABEL = {
   revenue: 'overview.kpi.revenue',
   netCount: 'overview.kpi.net',
@@ -43,42 +40,6 @@ const FIGURE_KIND = {
   closeRate: 'percent',
   cancelRate: 'percent',
 } as const;
-
-/** Under each number how it is worked out, in the words of the tiles of Tổng quan. */
-function formula({ key, formula: [a, b] }: HeadlineFigure): string {
-  if (key === 'revenue') {
-    return t('overview.formula.revenue', {
-      issued: formatAmountCompact(a),
-      cancelled: formatAmountCompact(b),
-    });
-  }
-  if (key === 'closeRate') return t('overview.formula', { issued: formatNumber(a), count: b });
-  const [x, y] = [formatNumber(a), formatNumber(b)];
-  return key === 'netCount'
-    ? t('overview.formula.net', { issued: x, cancelled: y })
-    : t('overview.formula.cancelRate', { cancelled: x, issued: y });
-}
-
-/** `text`, its pieces `strong` bold. */
-function Bold({
-  text,
-  strong,
-  className = STRONG,
-}: {
-  text: string;
-  strong: readonly string[];
-  className?: string;
-}) {
-  return strongParts(text, strong).map((part, index) =>
-    part.strong ? (
-      <b key={index} className={className}>
-        {part.text}
-      </b>
-    ) : (
-      part.text
-    ),
-  );
-}
 
 /** What the pages are of, and when they were drawn up (`madeAt`, as Bản tin opened). */
 export interface BriefView {
@@ -97,19 +58,19 @@ export interface BriefView {
  * of page 1 and page 2 follow (Issue 1700).
  */
 export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
-  const headline = useMemo(
-    () => comparedHeadline(data, headlineFigures(data, period, scope, today)),
-    [data, period, scope, today],
-  );
-  const total = useMemo(
-    () => ledgerRows(data, period, scope, today).total,
-    [data, period, scope, today],
-  );
+  const { headline, sentence, lead, total } = useMemo(() => {
+    const figures = comparedHeadline(data, headlineFigures(data, period, scope, today));
+    return {
+      headline: figures,
+      sentence: briefHeadline(data, period, today, figures),
+      lead: briefLead(data, period, scope, today, figures),
+      total: ledgerRows(data, period, scope, today).total,
+    };
+  }, [data, period, scope, today]);
   const made = t('reports.brief.madeAt', {
     time: formatLocalTime(madeAt),
     date: formatDate(fromLocalDate(madeAt)),
   });
-  const sentence = briefHeadline(data, period, today, headline);
   const goal = headline && briefGoal(total, period, today);
   const pages: ReactNode[][] = [
     [
@@ -136,19 +97,21 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
         key="headline"
         className={`m-0 mt-6 mb-2 max-w-175 text-2xl font-semibold text-balance ${sentence.negative ? 'text-danger' : ''}`}
       >
-        <Bold text={sentence.text} strong={sentence.strong} className="font-bold" />
+        <Strong text={sentence.text} strong={sentence.strong} className="font-bold" />
       </h3>,
       <p key="lead" className="m-0 max-w-175 text-md text-fg-2">
-        {briefLead(data, period, scope, today, headline).join(' ')}
+        {lead.join(' ')}
       </p>,
       headline && <Figures key="figures" headline={headline} period={period} today={today} />,
       goal && <Goal key="goal" goal={goal} />,
     ],
   ];
   return pages.map((content, index) => {
-    const page = t('reports.brief.page', { number: index + 1, total: pages.length });
+    const page = t('reports.brief.page', { number: index + 1, total: briefPageCount() });
     return (
       <article key={index} data-part aria-label={page} className="paper wrap-anywhere">
+        {/* Each page heads its part of the list of headings: under "Báo cáo", over its own. */}
+        <h2 className="sr-only">{page}</h2>
         {content}
         <footer className="mt-5.5 flex flex-wrap justify-between gap-x-4 border-t border-hairline pt-2.5 text-xs text-fg-3">
           <span>{joinParts([t('app.title'), t('reports.brief.internal')])}</span>
@@ -173,8 +136,6 @@ function Figures({
   period: Period;
   today: CalendarDate;
 }) {
-  const previous = headline.compared?.previous;
-  const over = compareDates(today, period.end) > 0;
   return (
     <>
       <div className="mt-5.5 mb-1 grid grid-cols-4 gap-5.5">
@@ -199,23 +160,15 @@ function Figures({
                   </small>
                 )}
               </p>
-              <p className="m-0 mb-1.5 text-xs text-fg-2">{formula(figure)}</p>
-              <span className={`${PILL} ${change ? TONE[change.tone] : 'text-fg-2'}`}>
+              <p className="m-0 mb-1.5 text-xs text-fg-2">{figureFormula(figure)}</p>
+              <span className={`${CHANGE_PILL} ${change ? CHANGE_TONE[change.tone] : 'text-fg-2'}`}>
                 {change?.text ?? t('reports.brief.noChange')}
               </span>
             </section>
           );
         })}
       </div>
-      <p className="m-0 mt-2 text-xs text-fg-3">
-        {previous
-          ? t('reports.brief.compared', { range: comparedText(previous, period, over) })
-          : t(
-              period.kind === 'custom'
-                ? 'overview.notCompared.custom'
-                : 'reports.brief.notCompared',
-            )}
-      </p>
+      <p className="m-0 mt-2 text-xs text-fg-3">{comparedLine(headline, period, today)}</p>
     </>
   );
 }
@@ -226,7 +179,7 @@ function Goal({ goal }: { goal: BriefGoal }) {
   return (
     <p className="m-0 mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-control bg-fill-1 px-3.5 py-2.5 text-sm text-fg-2 ring-1 ring-hairline ring-inset">
       <span>
-        <Bold text={t('reports.brief.goal', { amount: goal.target })} strong={[goal.target]} />
+        <Strong text={t('reports.brief.goal', { amount: goal.target })} strong={[goal.target]} />
       </span>
       <span
         role="img"
@@ -237,7 +190,7 @@ function Goal({ goal }: { goal: BriefGoal }) {
         <i style={{ flex: left }} />
       </span>
       <span>
-        <Bold
+        <Strong
           text={joinParts([t('reports.brief.goal.reached', { value: goal.reached }), goal.tail])}
           strong={[goal.reached, goal.bold]}
           className={goal.ok ? 'font-semibold text-ok' : STRONG}
