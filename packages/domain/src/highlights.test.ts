@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastAppointment } from './forecast';
 import { PEOPLE, TEAMS } from './golden/metrics.fixture';
-import { highlights, type Highlight, type HighlightsData } from './highlights';
+import { highlights, teamStanding, type Highlight, type HighlightsData } from './highlights';
 import type { Policy, Scope, StageTransition, TeamTarget } from './model';
 import { calendarDate, customPeriod, periodOf } from './period';
 import type { CalendarDate, Period } from './period';
+import { periodMetricsByScope } from './stats';
 import type { Rate } from './stats';
 
 const d = (day: number, month: number): CalendarDate => calendarDate(2026, month, day);
@@ -515,5 +516,41 @@ describe('highlights: thứ tự ưu tiên và các loại kỳ', () => {
 
   it('Tùy chọn: no rule against a period before, the others as they are', () => {
     expect(rules(run(data(0, 2), customPeriod(d(1, 11), d(30, 11))))).toEqual([2, 3, 5, 6]);
+  });
+});
+
+describe('teamStanding: luật 6 without its words', () => {
+  const standing = (policies: Policy[], scope: Scope, teams = TEAMS) =>
+    teamStanding(teams, scope, periodMetricsByScope({ ...EMPTY, policies }, NOV));
+  const policies = [...issued('re-an', d(3, 11), 2, 310), ...issued('re-chi', d(4, 11), 1, 450)];
+
+  it('the whole: the teams in front and their Doanh số; a team: its rank', () => {
+    expect(standing(policies, ALL)).toEqual({
+      kind: 'lead',
+      teamIds: ['team-a'],
+      revenue: 620 * M,
+    });
+    const level = [...policies, ...issued('re-dung', d(5, 11), 1, 170)];
+    expect(standing(level, ALL)).toEqual({
+      kind: 'lead',
+      teamIds: ['team-a', 'team-b'],
+      revenue: 620 * M,
+    });
+    expect(standing(policies, { kind: 'team', teamId: 'team-b' })).toEqual({
+      kind: 'rank',
+      teamId: 'team-b',
+      rank: 2,
+      teams: 2,
+      revenue: 450 * M,
+    });
+  });
+
+  it('none for an RM, with one team, with no Doanh số above 0, or for a team that is gone', () => {
+    expect(standing(policies, AN)).toBeNull();
+    expect(standing(policies, ALL, TEAMS.slice(0, 1))).toBeNull();
+    expect(standing([], ALL)).toBeNull();
+    expect(standing([], TEAM_A)).toBeNull();
+    expect(standing(issued('re-an', d(20, 10), 1, 50, d(9, 11)), ALL)).toBeNull();
+    expect(standing(policies, { kind: 'team', teamId: 'team-x' })).toBeNull();
   });
 });
