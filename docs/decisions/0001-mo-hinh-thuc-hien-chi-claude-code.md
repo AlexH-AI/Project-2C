@@ -400,7 +400,7 @@ M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phi
 
 `CLAUDE.md` (Mô hình thực hiện), skill `auto-issues`, `docs/decisions/README.md` (dòng ADR-0001) và `docs/PROJECT-STATE.md` (Current OWNER decisions) sửa theo phụ lục này.
 
-## Phụ lục — bỏ "chỉ Claude Code": Neon làm việc như Claude; pipeline `agy-issues` của Neon (M19 — Accepted G1 + G6, Owner quyết 06–07/12/2026 · PR #<PR>)
+## Phụ lục — bỏ "chỉ Claude Code": Neon làm việc như Claude; pipeline `agy-issues` của Neon (M19 — Accepted G1 + G6, Owner quyết 06–07/12/2026 · PR #1733)
 
 Owner 06/12/2026, chat ở Home PC (phiên thường Opus), nguyên văn:
 

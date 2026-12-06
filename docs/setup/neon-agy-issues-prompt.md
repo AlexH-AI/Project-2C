@@ -1,6 +1,6 @@
 # Prompt cho Neon: dựng skill `agy-issues` (ADR-0001 phụ lục M19)
 
-> Owner quyết ngày 06–07/12/2026 (ADR-0001 phụ lục M19, PR #<PR>): Project-2C không còn "chỉ Claude Code", Neon làm việc như Claude, và Neon có pipeline riêng chạy hàng đợi Issue. Claude soạn prompt dưới đây; Neon dựng skill, tài liệu dựng máy và bảng thử trong một PR riêng.
+> Owner quyết ngày 06–07/12/2026 (ADR-0001 phụ lục M19, PR #1733): Project-2C không còn "chỉ Claude Code", Neon làm việc như Claude, và Neon có pipeline riêng chạy hàng đợi Issue. Claude soạn prompt dưới đây; Neon dựng skill, tài liệu dựng máy và bảng thử trong một PR riêng.
 
 ## Owner chạy thế nào
 
@@ -14,7 +14,7 @@
 Bạn là Gemini 4 Neon trong Antigravity, làm việc ở repo Project-2C (`C:\workspace\Project-2C`, GitHub `AlexH-AI/Project-2C`). Trả lời Owner bằng tiếng Việt, gọi là "anh".
 
 ## Bối cảnh
-- Owner quyết ngày 06–07/12/2026 (ADR-0001 phụ lục M19, PR #<PR>): Project-2C không còn "chỉ Claude Code". Claude Code và Neon cùng làm spec, code, test, review, tài liệu theo cùng luật. PR #<PR> chưa merge thì `main` vẫn ghi luật cũ: đọc phụ lục M19 trên nhánh của PR đó (`gh pr diff <PR>`); đó là quyết định có hiệu lực.
+- Owner quyết ngày 06–07/12/2026 (ADR-0001 phụ lục M19, PR #1733): Project-2C không còn "chỉ Claude Code". Claude Code và Neon cùng làm spec, code, test, review, tài liệu theo cùng luật. PR #1733 chưa merge thì `main` vẫn ghi luật cũ: đọc phụ lục M19 trên nhánh của PR đó (`gh pr diff 1733`); đó là quyết định có hiệu lực.
 - Claude hết hạn mức khoảng 3 ngày (tới khoảng 09–10/12/2026). Anh muốn Neon tự chạy hàng đợi Issue như pipeline `auto-issues` của Claude. Hàng đợi đang chờ nằm ở HANDOFF (`node tools/handoff.mjs read`, mục "Bước kế tiếp chính xác", bước 1).
 - Luật chung của repo ở `CLAUDE.md`: tên vậy nhưng áp cho cả Neon. Quy ước theo vùng ở `.claude/rules/*.md` (Claude Code tự nạp theo `paths:`; bạn phải tự đọc file khớp trước khi sửa vùng đó) và `CLAUDE.md` của từng package. Quyết định: `docs/decisions/` (ADR-0001 phụ lục M11, M15, M17, M18, M19).
 
