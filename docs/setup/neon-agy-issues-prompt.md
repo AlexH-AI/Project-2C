@@ -27,7 +27,7 @@ Dựng skill `agy-issues` của Neon: chạy hàng đợi Issue không cần Own
 - Skill `code-review` có sẵn của Claude Code không có ở Neon. Thay bằng một lượt rà lỗi đúng / sai của chính Neon, sâu theo mức: low chỉ các lỗi chắc chắn; med thêm lỗi có thể xảy ra, mỗi lỗi kèm kịch bản; high mọi phát hiện. PR chỉ docs không có lượt này, như `review-pr`.
 - Thước chặn: bài thử M17 cho thấy Neon xếp chặn quá tay (7 mục khi Claude xếp 1; `CHANGES` sai ở PR #1630). Mục chặn phải có kịch bản lỗi cụ thể trên code (đầu vào → kết quả sai) hoặc vi phạm một luật có ghi trong repo. Còn lại là ghi chú không chặn, kèm mức, trục và nhãn đích (`review-pr` §4, ADR-0001 M14).
 - Comment REVIEW đúng khuôn của `review-pr` §4 mà `tools/session-core.mjs` đọc (dòng đầu `REVIEW: PASS` hay `REVIEW: CHANGES`, SHA của head); đoạn mở đầu có câu `Phiên review: review-agy (agy-issues).` Kiểm bằng `node tools/auto-wait.mjs review <N> --once`: mã 0 là PASS, 1 là CHANGES, ở đúng head.
-- Mặc định của M19: tối đa 3 vòng `CHANGES` cho một PR; tới vòng thứ 4 thì dừng hỏi Owner (G8), không lặp không trần như M11.
+- Vòng review: lặp tới PASS, không trần, như M11 (Owner quyết M19). Thước chặn ở trên là thứ giữ cho vòng lặp không kéo dài vì mục chặn sai; phiên code vẫn báo `KHÔNG ĐỒNG Ý` kèm bằng chứng khi mục chặn sai, và phiên điều phối hỏi Owner như `auto-issues`.
 
 ### Khác 2: không có /clear, /new — giữ sidebar gọn
 Claude đề xuất cơ chế dưới, nhưng chưa thử. Thử từng bước trên máy trước khi skill dựa vào nó, và ghi kết quả vào tài liệu dựng máy:

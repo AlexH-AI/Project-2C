@@ -1,4 +1,4 @@
-# Project-2C — Kế hoạch triển khai (bản chỉ Claude Code)
+# Project-2C — Kế hoạch triển khai (bản chỉ Claude Code; từ 07/12/2026 Claude Code và Neon — ADR-0001 M19)
 
 Status: **ACCEPTED (G1)** — kế thừa quyết định Q1–Q16 của Project-2 + quyết định riêng C1–C8 (§7.2) · Soạn: Claude Opus 5.5 · Ngày: 2026-09-26
 
@@ -8,7 +8,7 @@ Nguồn: `AlexH-AI/Project-2` → `docs/PROJECT-PLAN.md` tại commit `884dba6` 
 
 **Project-2C là nhánh đối chứng**: cùng yêu cầu sản phẩm với Project-2, khác duy nhất ở cách thực hiện — **toàn bộ do Claude Code (không subagent tới 17/10/2026, sau đó subagent / Workflow khi Owner bật — ADR-0001 phụ lục M8; model và effort do Owner chọn từng phiên — ADR-0001 phụ lục M1, trước 29/09/2026 là Opus 5.5 effort medium)** làm. Quy tắc so sánh và cách ly: `docs/COMPARISON.md`.
 
-> **Cập nhật 11/10/2026 (Owner quyết):** bỏ mục đích so sánh, Project-2 dừng (ADR-0002 Superseded, `COMPARISON.md` hết hiệu lực). Cách làm chỉ Claude Code giữ nguyên tới v1.0 vì đã chứng minh hiệu quả (ADR-0001 phụ lục M3). Các chỗ nhắc "đối chứng", "so sánh công bằng", Project-2 trong file này là bối cảnh lúc lập kế hoạch.
+> **Cập nhật 11/10/2026 (Owner quyết):** bỏ mục đích so sánh, Project-2 dừng (ADR-0002 Superseded, `COMPARISON.md` hết hiệu lực). Cách làm chỉ Claude Code giữ nguyên tới v1.0 vì đã chứng minh hiệu quả (ADR-0001 phụ lục M3). **Cập nhật 07/12/2026 (Owner quyết):** bỏ "chỉ Claude Code", Gemini 4 Neon làm cùng Claude (ADR-0001 phụ lục M19). Các chỗ nhắc "đối chứng", "so sánh công bằng", Project-2 trong file này là bối cảnh lúc lập kế hoạch.
 
 Các mục §1, §2, §4.4–§4.6, §7 giữ nguyên nội dung sản phẩm của Project-2; các mục về cách làm (§0, §3, §4.1–§4.3, §5, §6, §8) đã được viết lại cho 2C.
 
