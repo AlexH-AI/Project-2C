@@ -64,6 +64,15 @@ const rf = (rm: string, date: CalendarDate): [Appointment, StageTransition] => {
     { id: `tr-${id}`, customerId: 'kh-1', from: 'N3', to: 'N2', date, appointmentId: id },
   ];
 };
+/** The first record of a scene: a customer added on 06/01/2025, so the months before have data. */
+const START: StageTransition = {
+  id: 'tr-start',
+  customerId: 'kh-0',
+  from: null,
+  to: 'N4',
+  date: d(2025, 1, 6),
+  appointmentId: null,
+};
 /** Team A and B of the golden people, named as the teams of the mockup. */
 const scene = (
   policies: Policy[],
@@ -77,12 +86,17 @@ const scene = (
   customers: [],
   policies,
   appointments: meetings.map(([appointment]) => appointment),
-  transitions: meetings.map(([, transition]) => transition),
+  transitions: [START, ...meetings.map(([, transition]) => transition)],
   teamTargets: [],
+});
+/** The scene with its records only: the first is the earliest of them. */
+const recordsOnly = (data: LedgerData): LedgerData => ({
+  ...data,
+  transitions: data.transitions.filter((transition) => transition !== START),
 });
 
 const headlineOf = (data: LedgerData, period: Period, scope: Scope = ALL, today = TODAY) =>
-  briefHeadline(headlineFigures(data, period, scope, today), period, today);
+  briefHeadline(data, period, today, headlineFigures(data, period, scope, today));
 const leadOf = (data: LedgerData, period: Period, scope: Scope = ALL, today = TODAY) =>
   briefLead(data, period, scope, today, headlineFigures(data, period, scope, today));
 
@@ -109,26 +123,44 @@ describe('briefHeadline: the sentence the report opens with', () => {
       strong: ['1.38 tỷ', 'tăng 50 tr'],
       negative: false,
     });
-    expect(headlineOf(mtd(1_430), NOVEMBER).text).toBe(
-      'Doanh số 1.38 tỷ, giảm 50 tr so với 01/10 – 10/10.',
-    );
+    expect(headlineOf(mtd(1_430), NOVEMBER)).toEqual({
+      text: 'Doanh số 1.38 tỷ, giảm 50 tr so với 01/10 – 10/10.',
+      strong: ['1.38 tỷ', 'giảm 50 tr'],
+      negative: false,
+    });
     expect(headlineOf(mtd(1_380), NOVEMBER)).toEqual({
       text: 'Doanh số 1.38 tỷ, bằng 01/10 – 10/10.',
       strong: ['1.38 tỷ'],
       negative: false,
     });
-    // A period over is set against the whole one before.
+    // A period over is set against the whole one before; on its last day it is not over (C10).
     expect(headlineOf(mtd(1_330), periodOf('month', d(2026, 10, 1))).text).toBe(
       'Doanh số 1.33 tỷ, tăng 1.33 tỷ so với cả Tháng 09/2026.',
     );
+    expect(headlineOf(mtd(1_330), NOVEMBER, ALL, d(2026, 11, 30)).text).toBe(
+      'Doanh số 1.38 tỷ, tăng 50 tr so với 01/10 – 30/10.',
+    );
   });
 
-  it('not compared: a custom range has no period before', () => {
+  it('not compared: a custom range, or days before that start before the first record', () => {
     expect(headlineOf(mtd(1_330), customPeriod(d(2026, 11, 1), TODAY))).toEqual({
       text: 'Doanh số 1.38 tỷ.',
       strong: ['1.38 tỷ'],
       negative: false,
     });
+    // The records start on 02/10/2026: neither 01/10 – 10/10 nor September has data.
+    const fromOctober = recordsOnly(mtd(1_330));
+    expect(headlineOf(fromOctober, NOVEMBER).text).toBe('Doanh số 1.38 tỷ.');
+    expect(headlineOf(fromOctober, periodOf('month', d(2026, 10, 1))).text).toBe(
+      'Doanh số 1.33 tỷ.',
+    );
+    // A first record on 01/10 itself: 01/10 – 10/10 has data.
+    const fromFirst = recordsOnly(
+      scene([...mtd(1_330).policies.slice(0, 2), policy('re-an', d(2026, 10, 1), 1_330)]),
+    );
+    expect(headlineOf(fromFirst, NOVEMBER).text).toBe(
+      'Doanh số 1.38 tỷ, tăng 50 tr so với 01/10 – 10/10.',
+    );
   });
 
   it('Doanh số below 0: its own sentence, marked for red (Team Hừng Đông, mockup)', () => {
@@ -213,15 +245,19 @@ describe('briefLead: the four short sentences under it', () => {
     ]);
   });
 
-  it('Tỷ lệ hủy with no change is said without one', () => {
-    // 1 of 3 cancelled against 1 of 3.
-    const same = scene([
-      ...[3, 4, 5].map((day) => policy('re-an', d(2026, 11, day), 10)),
-      policy('re-an', d(2026, 10, 25), 10, d(2026, 11, 6)),
-      ...[3, 4, 5].map((day) => policy('re-an', d(2026, 10, day), 10)),
-      policy('re-an', d(2026, 9, 25), 10, d(2026, 10, 6)),
-    ]);
-    expect(leadOf(same, NOVEMBER, AN)).toContain('Tỷ lệ hủy 33.3%.');
+  it('the change of Tỷ lệ hủy: up, down, none once it rounds to 0.0 points or without data before', () => {
+    const headline = headlineFigures(november, NOVEMBER, ALL, TODAY)!;
+    const cancelRate = (change: number, data = november) => {
+      const figures = headline.figures.map((figure) =>
+        figure.key === 'cancelRate' ? { ...figure, change } : figure,
+      );
+      return briefLead(data, NOVEMBER, ALL, TODAY, { ...headline, figures })[2];
+    };
+    expect(cancelRate(0.06)).toBe('Tỷ lệ hủy 50%, tăng 0.1 điểm %.');
+    expect(cancelRate(-0.06)).toBe('Tỷ lệ hủy 50%, giảm 0.1 điểm %.');
+    expect(cancelRate(0.04)).toBe('Tỷ lệ hủy 50%.');
+    // The records start on 02/10/2026: 01/10 – 10/10 is not compared, as in the headline.
+    expect(cancelRate(50, recordsOnly(november))).toBe('Tỷ lệ hủy 50%.');
   });
 
   it('a sentence without a number is left out: nothing at all leaves no lead', () => {

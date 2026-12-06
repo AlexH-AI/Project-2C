@@ -7,6 +7,7 @@ import {
   periodMetricsByScope,
   teamStanding,
   type CalendarDate,
+  type MetricsData,
   type Period,
   type Scope,
   type Team,
@@ -22,6 +23,7 @@ import {
 } from '../overview/overview-view';
 import type { Headline, HeadlineFigure } from './ledger-view';
 import type { ReportData } from './reports-view';
+import { firstRecord } from './trend-view';
 
 /** The sentence page 1 of Bản tin opens with; the Excel file writes its text plain. */
 export interface BriefHeadline {
@@ -40,15 +42,27 @@ const changeText = (change: number, write: (size: number) => string) =>
   t(change > 0 ? 'reports.brief.up' : 'reports.brief.down', { value: write(Math.abs(change)) });
 
 /**
+ * The days Bản tin compares the period with (`headline.compared`), when they have data: none for a
+ * custom range, nor when they start before the first record (mockup `windows`: `prev.a >= FROM`),
+ * as the days before the data were not counted ("không có dữ liệu của kỳ trước").
+ */
+export function previousWindow(data: MetricsData, headline: Headline): Period | null {
+  const previous = headline.compared?.previous;
+  const first = firstRecord(data);
+  return previous && first && compareDates(previous.start, first) >= 0 ? previous : null;
+}
+
+/**
  * The sentence Bản tin opens with, from the four numbers of `headlineFigures` (mockup bao-cao.html
- * `#brief`, "Câu tóm tắt viết từ số": a fixed form for each case, no AI). Against the period before
- * the change is money, the days compared written as the tiles of Tổng quan write them
- * (`comparedText`); a custom range has none to compare with.
+ * `#brief`, "Câu tóm tắt viết từ số": a fixed form for each case, no AI). Against the days before
+ * (`previousWindow`) the change is money, those days written as the tiles of Tổng quan write them
+ * (`comparedText`).
  */
 export function briefHeadline(
-  headline: Headline | null,
+  data: MetricsData,
   period: Period,
   today: CalendarDate,
+  headline: Headline | null,
 ): BriefHeadline {
   const sentence = (text: string, strong: readonly string[] = [], negative = false) => ({
     text,
@@ -62,12 +76,12 @@ export function briefHeadline(
   const amount = formatAmountCompact(value);
   if (value < 0) return sentence(t('reports.brief.negative', { amount }), [amount], true);
   if (issued === 0 && cancelled === 0) return sentence(t('reports.brief.nothing'));
-  const { compared } = headline;
-  if (!compared || revenue.change === null) {
+  const previous = previousWindow(data, headline);
+  if (!previous || revenue.change === null) {
     return sentence(t('reports.brief.revenue', { amount }), [amount]);
   }
   const over = compareDates(today, period.end) > 0;
-  const range = comparedText(compared.previous, period, over);
+  const range = comparedText(previous, period, over);
   if (revenue.change === 0) return sentence(t('reports.brief.same', { amount, range }), [amount]);
   const diff = changeText(revenue.change, formatAmountCompact);
   return sentence(t('reports.brief.changed', { amount, diff, range }), [amount, diff]);
@@ -86,16 +100,19 @@ function standingText(standing: TeamStanding, teams: readonly Team[]): string {
     return t('reports.brief.rank', { number: standing.rank, teams: standing.teams });
   }
   const names = standing.teamIds.map((id) => teams.find((team) => team.id === id)?.name ?? '');
-  return t(names.length > 1 ? 'reports.brief.lead.level' : 'reports.brief.lead', {
+  return t(names.length > 1 ? 'reports.brief.teamLead.level' : 'reports.brief.teamLead', {
     team: listed(names),
     amount: formatAmountCompact(standing.revenue),
   });
 }
 
-/** Tỷ lệ hủy, and its change unless it rounds to 0.0 points, as the tile writes it (`rateTile`). */
-function cancelRateText({ value, change }: HeadlineFigure): string {
+/**
+ * Tỷ lệ hủy, and its change when `compared` (the days before have data, `previousWindow`) unless
+ * it rounds to 0.0 points, as the tile writes it (`rateTile`).
+ */
+function cancelRateText({ value, change }: HeadlineFigure, compared: boolean): string {
   const rate = percentText(value ?? 0);
-  if (change === null || formatPercentage(Math.abs(change)) === '0') {
+  if (!compared || change === null || formatPercentage(Math.abs(change)) === '0') {
     return t('reports.brief.cancelRate', { value: rate });
   }
   const points = (size: number) => t('overview.points', { value: formatPercentage(size) });
@@ -142,7 +159,7 @@ export function briefLead(
         : issued > 0 && t('reports.brief.issuedOnly', { count: issued }),
     standing && standingText(standing, data.teams),
     cancelRate.value !== null
-      ? cancelRateText(cancelRate)
+      ? cancelRateText(cancelRate, previousWindow(data, headline) !== null)
       : cancelled > 0 && t('reports.brief.cancelRate.none'),
     closeRate !== null && t('reports.brief.closeRate', { value: percentText(closeRate) }),
   ];

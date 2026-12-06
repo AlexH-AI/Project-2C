@@ -41,7 +41,7 @@ export interface TrendRow extends LedgerRow {
  * The first day with a record of any scope: an appointment, a policy, a change of stage. A policy
  * is issued, then cancelled, never before it is submitted (`ISSUED_BEFORE_SUBMITTED`).
  */
-function firstRecord(data: MetricsData): CalendarDate | null {
+export function firstRecord(data: MetricsData): CalendarDate | null {
   let first: CalendarDate | null = null;
   const days = [
     ...data.appointments.map((appointment) => appointment.date),
