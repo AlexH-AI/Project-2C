@@ -1366,6 +1366,11 @@ export const vi = {
   'reports.brief.cancelRate.changed': 'Tỷ lệ hủy {value}, {diff}.',
   'reports.brief.cancelRate.none': 'Tỷ lệ hủy không tính được ("—"): kỳ không có HĐ phát hành.',
   'reports.brief.closeRate': 'Tỷ lệ chốt {value}.',
+  // E2a: the days of the letterhead and the line of KPI tháng of page 1 (mockup #brief, whenOf,
+  // goalLine).
+  'reports.brief.when': '{range} ({note})',
+  'reports.brief.goal.left': 'còn {amount}',
+  'reports.brief.goal.exact': 'đúng KPI',
   'reports.export': 'Xuất Excel',
   'reports.exporting': 'Đang xuất…',
   'reports.exported': 'Đã xuất báo cáo · {sheets} sheet: {where}',

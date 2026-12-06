@@ -172,7 +172,7 @@ export const en: EnglishMessages = {
   'reports.brief.up': 'up {value}',
   'reports.brief.down': 'down {value}',
   'reports.brief.lead.notStarted':
-    '{period} starts on {date}. Total FYP and the result metrics are not there yet; the appointments booked in the period still count in the report tables.',
+    '{period} starts on {date}. Total FYP and the result metrics are not there yet; the appointments booked in the period still count in the Ledger.',
   'reports.brief.netBelow': 'Total policies {number}: {issued} issued, {cancelled} cancelled.',
   'reports.brief.netAfter': 'Total policies {number}, net of {cancelled} cancelled.',
   'reports.brief.issuedOnly': {
@@ -186,6 +186,11 @@ export const en: EnglishMessages = {
   'reports.brief.cancelRate.changed': 'Cancellation rate {value}, {diff}.',
   'reports.brief.cancelRate.none': 'No cancellation rate ("—"): no policies issued in the period.',
   'reports.brief.closeRate': 'Close rate {value}.',
+  // E2a: page 1 of the Briefing. Sổ số has no row in the glossary yet: "Ledger", in the lead as in
+  // the switch of the screen (review of PR 1720).
+  'reports.brief.when': '{range} ({note})',
+  'reports.brief.goal.left': '{amount} to go',
+  'reports.brief.goal.exact': 'on target',
   'overview.kpiOpen': 'Open {label} in Reports',
   'overview.wholePeriod': 'the whole of {period}',
   'overview.compared.day': 'against yesterday, {value}',

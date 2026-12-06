@@ -1,28 +1,35 @@
 import {
+  closeRatePercent,
   compareDates,
+  customPeriod,
   formatDate,
   formatNumber,
   formatPercentage,
+  formatPeriodValue,
   formatSignedNumber,
   periodMetricsByScope,
   teamStanding,
   type CalendarDate,
   type MetricsData,
+  type Money,
   type Period,
   type Scope,
   type Team,
   type TeamStanding,
 } from '@p2c/domain';
-import { t } from '../../i18n';
+import { joinParts, t } from '../../i18n';
 import { formatAmountCompact } from '../money-view';
+import { listed } from '../overview/highlight-text';
 import {
   comparedText,
   countedWindow,
   percentText,
+  periodFlag,
   periodLongName,
+  type KpiDelta,
 } from '../overview/overview-view';
-import type { Headline, HeadlineFigure } from './ledger-view';
-import type { ReportData } from './reports-view';
+import type { Headline, HeadlineFigure, LedgerRow, LedgerRows } from './ledger-view';
+import type { ReportData, ReportRow } from './reports-view';
 import { firstRecord } from './trend-view';
 
 /** The sentence page 1 of Bản tin opens with; the Excel file writes its text plain. */
@@ -77,21 +84,12 @@ export function briefHeadline(
   if (value < 0) return sentence(t('reports.brief.negative', { amount }), [amount], true);
   if (issued === 0 && cancelled === 0) return sentence(t('reports.brief.nothing'));
   const previous = previousWindow(data, headline);
-  if (!previous || revenue.change === null) {
-    return sentence(t('reports.brief.revenue', { amount }), [amount]);
-  }
+  if (!previous || revenue.change === null) return sentence(t('reports.brief.revenue', { amount }));
   const over = compareDates(today, period.end) > 0;
   const range = comparedText(previous, period, over);
   if (revenue.change === 0) return sentence(t('reports.brief.same', { amount, range }), [amount]);
   const diff = changeText(revenue.change, formatAmountCompact);
   return sentence(t('reports.brief.changed', { amount, diff, range }), [amount, diff]);
-}
-
-/** `Sao Mai`, `Sao Mai và Hừng Đông`, `Sao Mai, Hừng Đông và Bình Minh`. */
-function listed(names: readonly string[]): string {
-  const last = names.at(-1) ?? '';
-  const list = names.slice(0, -1).join(t('sep.list'));
-  return list ? t('highlights.and', { parts: list, name: last }) : last;
 }
 
 /** The team in front of the whole, or the rank of the team viewed (luật 6, `teamStanding`). */
@@ -164,4 +162,154 @@ export function briefLead(
     closeRate !== null && t('reports.brief.closeRate', { value: percentText(closeRate) }),
   ];
   return sentences.filter((sentence): sentence is string => !!sentence);
+}
+
+/**
+ * The four numbers as Bản tin writes them: no change where the days before are not compared
+ * (`previousWindow`), as the sentence and the lead say (review of PR 1720).
+ */
+export function comparedHeadline(data: MetricsData, headline: Headline | null): Headline | null {
+  if (!headline?.compared || previousWindow(data, headline)) return headline;
+  return {
+    compared: null,
+    figures: headline.figures.map((figure) => ({ ...figure, change: null })),
+  };
+}
+
+/** The change of a number of page 1, as the tiles of Tổng quan write it; null when not compared. */
+export function figureChange({ key, change }: HeadlineFigure): KpiDelta | null {
+  if (change === null) return null;
+  const rate = key === 'closeRate' || key === 'cancelRate';
+  const size = rate && formatPercentage(Math.abs(change)) === '0' ? 0 : change;
+  if (size === 0) return { tone: 'same', text: t('overview.same') };
+  const write = (value: number) =>
+    key === 'revenue'
+      ? formatAmountCompact(value)
+      : rate
+        ? t('overview.points', { value: formatPercentage(value) })
+        : formatNumber(value);
+  // A rise is for the better, but for Tỷ lệ hủy.
+  return {
+    tone: size > 0 === (key !== 'cancelRate') ? 'good' : 'bad',
+    text: t(size > 0 ? 'overview.up' : 'overview.down', { value: write(Math.abs(size)) }),
+  };
+}
+
+/** What the bars of page 1 are of: the teams, the RM of a team, or the marks of an RM. */
+export type BarsBy = 'team' | 'rm' | 'day' | 'week' | 'month' | 'mark';
+
+/** One bar: Doanh số kept, FYP hủy hatched, the rest of the scale empty. */
+export interface BriefBar {
+  readonly key: string;
+  readonly name: string;
+  readonly revenue: Money;
+  readonly kept: Money;
+  readonly cut: Money;
+  readonly rest: Money;
+}
+
+export interface BriefBars {
+  readonly by: BarsBy;
+  readonly bars: readonly BriefBar[];
+  /** A team of more RM than bars: how many more, and whether some of them sold (on page 2). */
+  readonly more: { readonly count: number; readonly sold: boolean } | null;
+}
+
+const MARK_UNIT = {
+  day: 'day',
+  week: 'day',
+  month: 'week',
+  year: 'month',
+  custom: 'mark',
+} as const;
+const RM_BARS = 6;
+
+/**
+ * "Doanh số theo team" of page 1 (mockup `barsHtml`), on one scale, the largest FYP of a bar: the
+ * teams by name; a team, its RM with a policy in the period, the most Doanh số first, six at most;
+ * an RM, the marks of the period begun. Below 0 all of FYP hủy is cancelled.
+ */
+export function briefBars({ byTeam, byMark }: LedgerRows, scope: Scope, period: Period): BriefBars {
+  const fyp = (row: ReportRow) =>
+    row.metrics ? Math.max(row.metrics.issuedFyp, row.metrics.cancelledFyp) : 0;
+  let rows: readonly ReportRow[] = byMark;
+  let more: BriefBars['more'] = null;
+  if (scope.kind === 'all') rows = (byTeam ?? []).flatMap(({ team }) => (team ? [team] : []));
+  if (scope.kind === 'team') {
+    const rms = byTeam?.[0]?.rms ?? [];
+    const sold = rms.filter((row) => fyp(row) > 0);
+    sold.sort((a, b) => b.metrics!.revenue - a.metrics!.revenue);
+    rows = sold.slice(0, RM_BARS);
+    const count = rms.length - rows.length;
+    more = count > 0 ? { count, sold: sold.length > RM_BARS } : null;
+  }
+  const begun = rows.filter((row) => row.metrics);
+  const scale = Math.max(0, ...begun.map(fyp));
+  const bars = begun.map(({ key, name, metrics }) => {
+    const { revenue, issuedFyp, cancelledFyp } = metrics!;
+    const kept = Math.max(revenue, 0);
+    const cut = revenue < 0 ? cancelledFyp : Math.min(cancelledFyp, issuedFyp);
+    return { key, name, revenue, kept, cut, rest: Math.max(scale - kept - cut, 0) };
+  });
+  const by = scope.kind === 'rm' ? MARK_UNIT[period.kind] : scope.kind === 'all' ? 'team' : 'rm';
+  return { by, bars, more };
+}
+
+/** The line of KPI tháng of page 1, what was done of it: its words and the share filled. */
+export interface BriefGoal {
+  readonly target: string;
+  readonly reached: string;
+  /** Of the bar, 0 to 1. */
+  readonly share: number;
+  /** `còn 620 tr`, `thiếu 620 tr` once the month is over, `vượt 80 tr`, `đúng KPI`. */
+  readonly tail: string;
+  /** The amount of `tail`, written bold. */
+  readonly gap: string;
+  /** At or above the KPI: in the colour of success. */
+  readonly ok: boolean;
+}
+
+/**
+ * KPI tháng of Tổng (ADR-0011 phụ lục đợt e, mockup `goalLine`): in a Month, outside the RM scope,
+ * with the KPI of every team set; what was done of it, never a forecast; null otherwise.
+ */
+export function briefGoal(
+  { target, metrics }: LedgerRow,
+  period: Period,
+  today: CalendarDate,
+): BriefGoal | null {
+  if (target === null || !metrics) return null;
+  const { revenue } = metrics;
+  const gap = formatAmountCompact(Math.abs(revenue - target));
+  const over = compareDates(today, period.end) > 0;
+  const tail =
+    revenue > target
+      ? t('forecast.gap.over', { amount: gap })
+      : revenue < target
+        ? t(over ? 'highlights.target.short' : 'reports.brief.goal.left', { amount: gap })
+        : t('reports.brief.goal.exact');
+  const rate = { numerator: revenue, denominator: target };
+  return {
+    target: formatAmountCompact(target),
+    reached: percentText(Math.max(0, closeRatePercent(rate))),
+    share: Math.min(1, Math.max(0, revenue / target)),
+    tail,
+    gap,
+    ok: revenue >= target,
+  };
+}
+
+const span = (from: CalendarDate, to: CalendarDate) => formatPeriodValue(customPeriod(from, to));
+
+/**
+ * The days of the letterhead (mockup `whenOf`): those counted so far, then MTD or "tới hôm nay";
+ * the whole period once it is over; a day by its name; the period, "chưa bắt đầu", before it starts.
+ */
+export function briefWhen(period: Period, today: CalendarDate): string {
+  if (period.kind === 'day') return periodLongName(period);
+  const whole = span(period.start, period.end);
+  if (compareDates(today, period.start) < 0) return joinParts([whole, periodFlag(period, today)]);
+  if (compareDates(today, period.end) > 0) return whole;
+  const range = span(period.start, today);
+  return t('reports.brief.when', { range, note: periodFlag(period, today) });
 }
