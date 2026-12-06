@@ -11,6 +11,7 @@ import { ViewingBar } from '../ViewingBar';
 import { viewingText } from '../overview/overview-view';
 import { Boundary } from '../team/Boundary';
 import { BriefPages } from './BriefPages';
+import { briefPageCount } from './brief-view';
 import { ExportNoticeLine, useReportExport } from './ReportExport';
 import { ReportTable, type ReportLead } from './ReportTable';
 import {
@@ -25,8 +26,8 @@ import {
 type TableKey = 'byTeam' | 'byRm' | 'byMark';
 /** The two faces of the screen (mockup bao-cao.html, G3 đợt e điểm 1, "A · Công tắc"). */
 type Face = 'brief' | 'ledger';
-/** The pages of Bản tin so far: page 1 (page 2 follows, Issue 1700). */
-const BRIEF_PAGES = 1;
+/** The face turned to has risen by then, as the parts of a screen opened (`RISE_MS` of the shell). */
+const RISE_MS = 1_000;
 
 /**
  * Báo cáo (mockup bao-cao.html, G3 đợt e): a switch between Bản tin, which it opens on (`BriefPages`),
@@ -69,27 +70,36 @@ function ReportsBody() {
   const [chosenTable, setTable] = useState<TableKey>('byTeam');
   // Always Bản tin at first; E3b opens a face of its own here (`openReportAt`).
   const [face, setFace] = useState<Face>('brief');
-  // Bản tin is drawn up as it opens: the hour of its letterhead (mockup `#brief`, "Giờ lập").
+  // Bản tin is drawn up as it opens, and again on a new day, which draws its pages anew: the hour
+  // of its letterhead (mockup `#brief`, "Giờ lập"). `today` keeps its object all the day.
   const db = useDatabase();
-  const [madeAt, setMadeAt] = useState(() => db.clockNow());
+  const [made, setMade] = useState(() => ({ day: today, at: db.clockNow() }));
+  if (made.day !== today) setMade({ day: today, at: db.clockNow() });
   const [switched, setSwitched] = useState(false);
   const turn = (next: Face) => {
     if (next === face) return;
     setFace(next);
     setSwitched(true);
-    if (next === 'brief') setMadeAt(db.clockNow());
+    if (next === 'brief') setMade({ day: today, at: db.clockNow() });
   };
+  // The rise is taken off once over, under reduced motion too, where no animation ends.
+  useEffect(() => {
+    if (!switched) return;
+    const settled = setTimeout(() => setSwitched(false), RISE_MS);
+    return () => clearTimeout(settled);
+  }, [switched, face]);
   const exporter = useReportExport(selection);
   const toast = useToast();
 
   const viewingAt = (at: Period) =>
     viewingText({ period: at, scope: picked }, today, data.people, data.teams);
   const viewing = viewingAt(period);
+  // The tables of Sổ số, only on that face: Bản tin counts its own (`ledgerRows`).
   const rows = useMemo(
-    () => reportRows(data, period, picked, today),
-    [data, period, picked, today],
+    () => (face === 'ledger' ? reportRows(data, period, picked, today) : null),
+    [face, data, period, picked, today],
   );
-  const tables = (['byTeam', 'byRm', 'byMark'] as const).filter((key) => rows[key]);
+  const tables = (['byTeam', 'byRm', 'byMark'] as const).filter((key) => rows?.[key]);
   // Theo mốc is always there, so the list is never empty.
   const shown = tables.includes(chosenTable) ? chosenTable : (tables[0] ?? 'byMark');
   const summary = t('reports.summary');
@@ -105,7 +115,7 @@ function ReportsBody() {
     setPeriod(month);
     exportAt(month, reportRows(data, month, picked, today));
   });
-  const table = tableOf(rows, shown);
+  const table = rows && tableOf(rows, shown);
 
   return (
     <>
@@ -120,7 +130,7 @@ function ReportsBody() {
           <Button
             variant="primary"
             aria-disabled={exporter.busy || undefined}
-            onClick={() => exportAt(period, rows)}
+            onClick={() => exportAt(period, rows ?? reportRows(data, period, picked, today))}
           >
             {exporter.busy ? t('reports.exporting') : t('reports.export')}
           </Button>
@@ -139,20 +149,15 @@ function ReportsBody() {
         />
         {face === 'brief' && (
           <span className="text-sm text-fg-2">
-            {t('reports.face.briefNote', { count: BRIEF_PAGES })}
+            {t('reports.face.briefNote', { count: briefPageCount(period, today) })}
           </span>
         )}
       </div>
       {/* The face turned to rises once (chuyen-dong.html `#where`: "nội dung: Hiện một nhịp"); a
           period or scope picked changes it at once. */}
-      <div
-        key={face}
-        data-rise={switched ? '' : undefined}
-        onAnimationEnd={(event) => event.target === event.currentTarget && setSwitched(false)}
-        className="flex flex-col gap-4"
-      >
-        {face === 'brief' ? (
-          <BriefPages data={data} period={period} scope={picked} today={today} madeAt={madeAt} />
+      <div key={face} data-rise={switched ? '' : undefined} className="flex flex-col gap-4">
+        {face === 'brief' || !rows || !table ? (
+          <BriefPages data={data} period={period} scope={picked} today={today} madeAt={made.at} />
         ) : (
           <>
             <section aria-label={summary} className={PANEL}>

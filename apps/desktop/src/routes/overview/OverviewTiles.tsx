@@ -15,13 +15,36 @@ const LABEL = 'text-sm text-fg-2';
 const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-md font-medium text-fg-3';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
-const TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
+/** The colour of a change: the better, the worse, none. Bản tin writes its changes so too. */
+export const CHANGE_TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
 /**
- * The change of the lead number, a small pill (mockup `.delta`): its fill is its own colour mixed
- * into --bg-0 (`label-fill`), which reads 4.5:1 where a tint let through to the card does not.
+ * A change in a small pill (mockup `.delta`), the lead number's and those of Bản tin: its fill is
+ * its own colour mixed into --bg-0 (`label-fill`), which reads 4.5:1 where a tint let through to
+ * the card does not.
  */
-const PILL =
-  'label-fill mr-2 inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
+export const CHANGE_PILL =
+  'label-fill inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
+
+/** `text`, its pieces `strong` bold (`strongParts`): the lead number, the sentences of Bản tin. */
+export function Strong({
+  text,
+  strong,
+  className = 'font-semibold text-fg',
+}: {
+  text: string;
+  strong: readonly string[];
+  className?: string;
+}) {
+  return strongParts(text, strong).map((part, index) =>
+    part.strong ? (
+      <b key={index} className={className}>
+        {part.text}
+      </b>
+    ) : (
+      part.text
+    ),
+  );
+}
 /**
  * The link of a tile covers the whole of it (out of the flow, over the card, which is `relative`),
  * so a press anywhere on the tile opens it, and it takes no room of its own there (review of PR 1473); its focus
@@ -84,8 +107,10 @@ function Change({ tile, className, pill }: { tile: KpiTile; className: string; p
   const tone = tile.delta?.tone ?? 'same';
   return (
     <p className={`m-0 ${className}`}>
-      {tile.delta && pill && <span className={`${PILL} ${TONE[tone]}`}>{tile.delta.text}</span>}
-      {tile.delta && !pill && <span className={TONE[tone]}>{tile.delta.text} </span>}
+      {tile.delta && pill && (
+        <span className={`${CHANGE_PILL} mr-2 ${CHANGE_TONE[tone]}`}>{tile.delta.text}</span>
+      )}
+      {tile.delta && !pill && <span className={CHANGE_TONE[tone]}>{tile.delta.text} </span>}
       {tile.note}
     </p>
   );
@@ -174,15 +199,7 @@ function LeadFigures({
       </p>
       {tile.formula && (
         <p className="m-0 mt-2 text-md text-fg-2 tabular-nums">
-          {strongParts(tile.formula, tile.strong ?? []).map((part, index) =>
-            part.strong ? (
-              <b key={index} className="font-semibold text-fg">
-                {part.text}
-              </b>
-            ) : (
-              part.text
-            ),
-          )}
+          <Strong text={tile.formula} strong={tile.strong ?? []} />
         </p>
       )}
       {tile.amount !== null && (

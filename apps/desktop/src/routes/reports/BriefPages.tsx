@@ -1,36 +1,81 @@
 import { useMemo, type ReactNode } from 'react';
 import {
-  compareDates,
+  addMoney,
   formatDate,
   formatLocalTime,
-  formatNumber,
   fromLocalDate,
+  highlights,
   type CalendarDate,
+  type HighlightTone,
   type Period,
   type Scope,
 } from '@p2c/domain';
 import type { Tables } from '../../data/tables';
 import { joinParts, t } from '../../i18n';
 import { Brand } from '../../shell/Brand';
+import { CustomerName } from '../../shell/NameMask';
 import { formatAmountCompact } from '../money-view';
-import { comparedText, kpiText, periodLongName, strongParts } from '../overview/overview-view';
+import { highlightText, noHighlightText } from '../overview/highlight-text';
+import { CHANGE_PILL, CHANGE_TONE, Strong } from '../overview/OverviewTiles';
+import { kpiText, periodLongName } from '../overview/overview-view';
 import {
+  briefBars,
   briefGoal,
   briefHeadline,
   briefLead,
+  briefPageCount,
   briefWhen,
   comparedHeadline,
+  comparedLine,
   figureChange,
+  figureFormula,
+  type BriefBars,
   type BriefGoal,
 } from './brief-view';
-import { headlineFigures, ledgerRows, type Headline, type HeadlineFigure } from './ledger-view';
+import {
+  cancelledPolicies,
+  headlineFigures,
+  ledgerColumns,
+  ledgerRows,
+  type CancelledRow,
+  type Headline,
+  type LedgerRow,
+} from './ledger-view';
 import { summaryMeta } from './reports-view';
 
 const STRONG = 'font-semibold text-fg';
-const TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
-/** The change of a number, a small pill (mockup `.delta`), as the lead number of Tổng quan. */
-const PILL =
-  'label-fill inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
+const LABEL = 'm-0 mb-2.5 text-xs font-bold tracking-widest text-accent uppercase';
+const NONE = 'm-0 text-sm text-fg-2';
+const TH = 'border-b border-fg-3 px-2 py-1.25 text-right text-xs font-medium text-fg-2';
+const TD = 'px-2 py-0.75 text-right whitespace-nowrap';
+const NAME = 'px-2 py-0.75 text-left font-normal';
+/** The mark of each sentence of Nhận xét, in the colour of its rule (mockup `.p-says`). */
+const DOT: Record<HighlightTone, string> = {
+  danger: 'before:bg-danger',
+  warn: 'before:bg-warn',
+  accent: 'before:bg-accent',
+  info: 'before:bg-info',
+  ok: 'before:bg-ok',
+};
+const CANCELLED_ON_PAGE = 5;
+/** The columns of a table on a page: Kết quả but FYP phát hành, FYP hủy (mockup `PAGE_KEYS`). */
+const PAGE_COLUMNS = new Set([
+  'issuedCount',
+  'cancelledCount',
+  'netCount',
+  'revenue',
+  'cancelRate',
+  'closeRate',
+  'target',
+]);
+/** The heading of the column of marks: their unit (mockup `firstOf`). */
+const MARK_HEADING = {
+  day: 'period.day',
+  week: 'period.day',
+  month: 'period.week',
+  year: 'period.month',
+  custom: 'reports.col.mark',
+} as const;
 const FIGURE_LABEL = {
   revenue: 'overview.kpi.revenue',
   netCount: 'overview.kpi.net',
@@ -44,42 +89,6 @@ const FIGURE_KIND = {
   cancelRate: 'percent',
 } as const;
 
-/** Under each number how it is worked out, in the words of the tiles of Tổng quan. */
-function formula({ key, formula: [a, b] }: HeadlineFigure): string {
-  if (key === 'revenue') {
-    return t('overview.formula.revenue', {
-      issued: formatAmountCompact(a),
-      cancelled: formatAmountCompact(b),
-    });
-  }
-  if (key === 'closeRate') return t('overview.formula', { issued: formatNumber(a), count: b });
-  const [x, y] = [formatNumber(a), formatNumber(b)];
-  return key === 'netCount'
-    ? t('overview.formula.net', { issued: x, cancelled: y })
-    : t('overview.formula.cancelRate', { cancelled: x, issued: y });
-}
-
-/** `text`, its pieces `strong` bold. */
-function Bold({
-  text,
-  strong,
-  className = STRONG,
-}: {
-  text: string;
-  strong: readonly string[];
-  className?: string;
-}) {
-  return strongParts(text, strong).map((part, index) =>
-    part.strong ? (
-      <b key={index} className={className}>
-        {part.text}
-      </b>
-    ) : (
-      part.text
-    ),
-  );
-}
-
 /** What the pages are of, and when they were drawn up (`madeAt`, as Bản tin opened). */
 export interface BriefView {
   readonly data: Tables;
@@ -90,27 +99,33 @@ export interface BriefView {
 }
 
 /**
- * Bản tin (mockup bao-cao.html `#brief`, `#views`, `#states`): each page a block of its own, its
- * letterhead, its foot "Trang n / N", so that a page prints on one sheet (E4). Page 1 so far: the
- * letterhead, the sentence and its lead, the four numbers and their change, KPI tháng. Before the
- * period starts, the letterhead and what it says of the period alone. The bars, Nhận xét, the table
- * of page 1 and page 2 follow (Issue 1700).
+ * Bản tin, pages 1 and 2 (mockup bao-cao.html `#brief`, `#views`, `#states`): each page a block of
+ * its own, with its letterhead or running head and its foot "Trang n / N", so that a page prints on
+ * one sheet (E4). Page 1: the letterhead, the sentence and its lead, the four numbers and their
+ * change, KPI tháng, Doanh số of each part, Nhận xét (the sentences of Điểm nhấn for the period and
+ * scope, no link), Kết quả by team (a team, an RM: by mark). Page 2: each RM under its team (not for
+ * an RM), the latest cancelled policies, the customer through the mask. Before the period starts,
+ * page 1 alone: its letterhead and what it says of the period.
  */
 export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
-  const headline = useMemo(
-    () => comparedHeadline(data, headlineFigures(data, period, scope, today)),
-    [data, period, scope, today],
-  );
-  const total = useMemo(
-    () => ledgerRows(data, period, scope, today).total,
-    [data, period, scope, today],
-  );
+  const brief = useMemo(() => {
+    const headline = comparedHeadline(data, headlineFigures(data, period, scope, today));
+    return {
+      headline,
+      sentence: briefHeadline(data, period, today, headline),
+      lead: briefLead(data, period, scope, today, headline),
+      ledger: ledgerRows(data, period, scope, today),
+      notes: highlights({ ...data, targets: data.teamTargets }, period, scope, today),
+      cancelled: cancelledPolicies(data, period, scope, today),
+    };
+  }, [data, period, scope, today]);
+  const { headline, sentence, ledger } = brief;
+  const when = briefWhen(period, today);
+  const who = summaryMeta(scope, data.people, data.teams);
   const made = t('reports.brief.madeAt', {
     time: formatLocalTime(madeAt),
     date: formatDate(fromLocalDate(madeAt)),
   });
-  const sentence = briefHeadline(data, period, today, headline);
-  const goal = headline && briefGoal(total, period, today);
   const pages: ReactNode[][] = [
     [
       <header
@@ -118,16 +133,16 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
         className="flex items-start justify-between gap-6 border-b-2 border-accent pb-4"
       >
         <Brand />
-        <p className="m-0 min-w-0 text-right text-sm wrap-anywhere text-fg-2">
+        <p className="m-0 min-w-0 text-right text-sm text-fg-2">
           <b className="block text-xs font-bold tracking-widest text-accent uppercase">
             {t('reports.brief.title')}
           </b>
           <strong className="my-0.5 block text-xl font-semibold text-fg">
             {periodLongName(period)}
           </strong>
-          {briefWhen(period, today)}
+          {when}
           <br />
-          {summaryMeta(scope, data.people, data.teams)}
+          {who}
           <br />
           {made}
         </p>
@@ -136,19 +151,95 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
         key="headline"
         className={`m-0 mt-6 mb-2 max-w-175 text-2xl font-semibold text-balance ${sentence.negative ? 'text-danger' : ''}`}
       >
-        <Bold text={sentence.text} strong={sentence.strong} className="font-bold" />
+        <Strong text={sentence.text} strong={sentence.strong} className="font-bold" />
       </h3>,
       <p key="lead" className="m-0 max-w-175 text-md text-fg-2">
-        {briefLead(data, period, scope, today, headline).join(' ')}
+        {brief.lead.join(' ')}
       </p>,
-      headline && <Figures key="figures" headline={headline} period={period} today={today} />,
-      goal && <Goal key="goal" goal={goal} />,
     ],
   ];
+  if (headline) {
+    const byMark = scope.kind !== 'all';
+    const goal = briefGoal(ledger.total, period, today);
+    const groups = ledger.byTeam ?? [];
+    const rms = groups.flatMap((group) => group.rms);
+    pages[0]!.push(
+      <Figures key="figures" headline={headline} period={period} today={today} />,
+      goal && <Goal key="goal" goal={goal} />,
+      <div key="two" className="mt-5.5 grid grid-cols-2 gap-8.5">
+        <Bars bars={briefBars(ledger, scope, period)} />
+        <section aria-label={t('reports.brief.notes')}>
+          <h4 className={LABEL}>{t('reports.brief.notes')}</h4>
+          {brief.notes && brief.notes.length > 0 ? (
+            <ul className="m-0 grid list-none gap-2.25 p-0">
+              {brief.notes.map((one) => {
+                const text = highlightText(one, { period, teams: data.teams, people: data.people });
+                return (
+                  <li
+                    key={one.rule}
+                    className={`relative pl-4 text-sm text-fg-2 before:absolute before:top-1.5 before:left-0 before:size-1.75 before:rounded-full ${DOT[one.tone]}`}
+                  >
+                    <b className={`block ${STRONG}`}>{text.main}</b>
+                    {text.sub}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className={NONE}>{noHighlightText()}</p>
+          )}
+        </section>
+      </div>,
+      <Section
+        key="table"
+        title={t(byMark ? 'reports.brief.byMark' : 'reports.brief.byTeam')}
+        meta={byMark ? t('reports.byMarkMeta', { count: ledger.byMark.length }) : when}
+      >
+        <PageTable
+          heading={t(byMark ? MARK_HEADING[period.kind] : 'reports.col.team')}
+          columns={pageColumns(period, scope, byMark ? 'mark' : 'team')}
+          rows={byMark ? ledger.byMark : groups.flatMap(({ team }) => team ?? [])}
+          total={ledger.total}
+        />
+      </Section>,
+    );
+    pages.push([
+      <div
+        key="run"
+        className="flex flex-wrap justify-between gap-x-4 border-b border-fg-3 pb-2.5 text-sm text-fg-2"
+      >
+        <span>{joinParts([t('app.title'), t('reports.brief.title'), periodLongName(period)])}</span>
+        <span>{joinParts([when, who])}</span>
+      </div>,
+      scope.kind !== 'rm' && (
+        <Section
+          key="rm"
+          title={t('reports.brief.byRm')}
+          meta={
+            scope.kind === 'all'
+              ? t('reports.brief.byRm.all')
+              : t('reports.brief.byRm.team', { count: rms.length })
+          }
+        >
+          <PageTable
+            heading={t(scope.kind === 'all' ? 'reports.col.teamRm' : 'reports.col.rm')}
+            columns={pageColumns(period, scope, 'team')}
+            rows={groups.flatMap(({ team, rms }) => (team ? [team, ...rms] : rms))}
+            total={ledger.total}
+            teams={scope.kind === 'all'}
+          />
+        </Section>
+      ),
+      <Cancelled key="cancelled" list={brief.cancelled} />,
+    ]);
+  }
+  const total = briefPageCount(period, today);
   return pages.map((content, index) => {
-    const page = t('reports.brief.page', { number: index + 1, total: pages.length });
+    const page = t('reports.brief.page', { number: index + 1, total });
     return (
       <article key={index} data-part aria-label={page} className="paper wrap-anywhere">
+        {/* Each page heads its part of the list of headings: under "Báo cáo", over its own. */}
+        <h2 className="sr-only">{page}</h2>
         {content}
         <footer className="mt-5.5 flex flex-wrap justify-between gap-x-4 border-t border-hairline pt-2.5 text-xs text-fg-3">
           <span>{joinParts([t('app.title'), t('reports.brief.internal')])}</span>
@@ -158,6 +249,20 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
       </article>
     );
   });
+}
+
+const pageColumns = (period: Period, scope: Scope, rows: 'team' | 'mark') =>
+  ledgerColumns('results', period, scope, rows).filter(({ key }) => PAGE_COLUMNS.has(key));
+
+function Section({ title, meta, children }: { title: string; meta: string; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h4 className="m-0 mt-6 mb-2 flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
+        {title} <small className="text-sm font-normal text-fg-3">{meta}</small>
+      </h4>
+      {children}
+    </section>
+  );
 }
 
 /**
@@ -173,8 +278,6 @@ function Figures({
   period: Period;
   today: CalendarDate;
 }) {
-  const previous = headline.compared?.previous;
-  const over = compareDates(today, period.end) > 0;
   return (
     <>
       <div className="mt-5.5 mb-1 grid grid-cols-4 gap-5.5">
@@ -199,23 +302,15 @@ function Figures({
                   </small>
                 )}
               </p>
-              <p className="m-0 mb-1.5 text-xs text-fg-2">{formula(figure)}</p>
-              <span className={`${PILL} ${change ? TONE[change.tone] : 'text-fg-2'}`}>
+              <p className="m-0 mb-1.5 text-xs text-fg-2">{figureFormula(figure)}</p>
+              <span className={`${CHANGE_PILL} ${change ? CHANGE_TONE[change.tone] : 'text-fg-2'}`}>
                 {change?.text ?? t('reports.brief.noChange')}
               </span>
             </section>
           );
         })}
       </div>
-      <p className="m-0 mt-2 text-xs text-fg-3">
-        {previous
-          ? t('reports.brief.compared', { range: comparedText(previous, period, over) })
-          : t(
-              period.kind === 'custom'
-                ? 'overview.notCompared.custom'
-                : 'reports.brief.notCompared',
-            )}
-      </p>
+      <p className="m-0 mt-2 text-xs text-fg-3">{comparedLine(headline, period, today)}</p>
     </>
   );
 }
@@ -226,7 +321,7 @@ function Goal({ goal }: { goal: BriefGoal }) {
   return (
     <p className="m-0 mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-control bg-fill-1 px-3.5 py-2.5 text-sm text-fg-2 ring-1 ring-hairline ring-inset">
       <span>
-        <Bold text={t('reports.brief.goal', { amount: goal.target })} strong={[goal.target]} />
+        <Strong text={t('reports.brief.goal', { amount: goal.target })} strong={[goal.target]} />
       </span>
       <span
         role="img"
@@ -237,12 +332,189 @@ function Goal({ goal }: { goal: BriefGoal }) {
         <i style={{ flex: left }} />
       </span>
       <span>
-        <Bold
+        <Strong
           text={joinParts([t('reports.brief.goal.reached', { value: goal.reached }), goal.tail])}
           strong={[goal.reached, goal.bold]}
           className={goal.ok ? 'font-semibold text-ok' : STRONG}
         />
       </span>
     </p>
+  );
+}
+
+/** Doanh số of each part, kept solid and cancelled hatched, then a key of the two (`barsHtml`). */
+function Bars({ bars }: { bars: BriefBars }) {
+  const title = t(`reports.brief.bars.${bars.by}`);
+  return (
+    <section aria-label={title}>
+      <h4 className={LABEL}>{title}</h4>
+      {bars.bars.length === 0 && <p className={NONE}>{t('reports.brief.bars.none')}</p>}
+      <ul className="m-0 list-none p-0">
+        {bars.bars.map((bar) => (
+          <li key={bar.key} className="mb-2.25 flex items-center gap-2.5 text-sm">
+            <b className="w-33 flex-none font-semibold">{bar.name}</b>
+            <span
+              aria-hidden="true"
+              className="flex h-3.5 min-w-10 flex-1 overflow-hidden rounded-xs bg-fill-1"
+            >
+              {bar.kept > 0 && <i className="bg-accent" style={{ flex: bar.kept }} />}
+              {bar.cut > 0 && <i className="hatch-cut" style={{ flex: bar.cut }} />}
+              {bar.rest > 0 && <i style={{ flex: bar.rest }} />}
+            </span>
+            <span
+              className={`w-17 flex-none text-right font-semibold whitespace-nowrap ${bar.revenue < 0 ? 'text-danger' : ''}`}
+            >
+              {formatAmountCompact(bar.revenue)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {bars.more && (
+        <p className="m-0 text-xs text-fg-2">
+          {t(bars.more.sold ? 'reports.brief.bars.more' : 'reports.brief.bars.moreNone', {
+            count: bars.more.count,
+          })}
+        </p>
+      )}
+      <p className="m-0 mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-2">
+        <span className="inline-flex items-center gap-1.5">
+          <i className="size-2.5 rounded-xs bg-accent" />
+          {t('overview.kpi.revenue')}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <i className="hatch-cut size-2.5 rounded-xs" />
+          {t('reports.brief.bars.cut')}
+        </span>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * A table of Kết quả on a page: the names, the six figures, KPI tháng · đạt in a Month, Tổng
+ * under a rule and a double line; red below 0, a 0 or "—" dimmed. `teams`: the team rows bold,
+ * each RM set in under its team.
+ */
+function PageTable({
+  heading,
+  columns,
+  rows,
+  total,
+  teams = false,
+}: {
+  heading: string;
+  columns: ReturnType<typeof pageColumns>;
+  rows: readonly LedgerRow[];
+  total: LedgerRow;
+  teams?: boolean;
+}) {
+  const line = (row: LedgerRow, look: string, name = '') => (
+    <tr key={row.key} className={look}>
+      <th scope="row" className={`${NAME} ${name}`}>
+        {row.name}
+      </th>
+      {columns.map((column) => {
+        const value = column.value(row);
+        const dim = value === 0 || value === null;
+        return (
+          <td
+            key={column.key}
+            className={`${TD} ${(value ?? 0) < 0 ? 'text-danger' : dim ? 'text-fg-3' : ''}`}
+          >
+            {column.text(row)}
+          </td>
+        );
+      })}
+    </tr>
+  );
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm tabular-nums">
+        <thead>
+          <tr>
+            <th scope="col" className={`${TH} text-left`}>
+              {heading}
+            </th>
+            {columns.map((column) => (
+              <th key={column.key} scope="col" className={TH}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) =>
+            teams && row.team !== null
+              ? line(row, '', 'pl-5.5')
+              : line(row, teams ? 'font-semibold' : ''),
+          )}
+          {line(total, 'border-t border-b-3 border-double border-fg-3 font-semibold')}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The policies cancelled in the period, the latest five; the customer through the mask (VA6). */
+function Cancelled({ list }: { list: readonly CancelledRow[] }) {
+  const fyp = list.reduce((sum, one) => addMoney(sum, one.cancelledFyp), 0);
+  const meta =
+    list.length === 0
+      ? t('reports.brief.cancelled.none')
+      : joinParts([
+          t('reports.brief.cancelled.meta', {
+            count: list.length,
+            amount: formatAmountCompact(fyp),
+          }),
+          list.length > CANCELLED_ON_PAGE &&
+            t('reports.brief.cancelled.cut', { count: CANCELLED_ON_PAGE }),
+        ]);
+  const heads = [
+    'policyForm.cancelledDate',
+    'appointments.customer',
+    'reports.col.rm',
+    'reports.col.team',
+    'policyForm.issuedDate',
+    'overview.kpi.cancelledFyp',
+  ] as const;
+  const title = t('reports.brief.cancelled');
+  return (
+    <Section title={title} meta={meta}>
+      {list.length === 0 ? (
+        <p className={NONE}>{t('reports.brief.cancelled.empty')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table aria-label={title} className="w-full border-collapse text-sm tabular-nums">
+            <thead>
+              <tr>
+                {heads.map((key, index) => (
+                  <th
+                    key={key}
+                    scope="col"
+                    className={`${TH} ${index > 0 && index < 4 ? 'text-left' : ''}`}
+                  >
+                    {t(key)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {list.slice(0, CANCELLED_ON_PAGE).map((one) => (
+                <tr key={one.id}>
+                  <td className={TD}>{formatDate(one.cancelledDate)}</td>
+                  <td className={NAME}>
+                    <CustomerName name={one.customer} />
+                  </td>
+                  <td className={NAME}>{one.rm}</td>
+                  <td className={NAME}>{one.team}</td>
+                  <td className={TD}>{formatDate(one.issuedDate)}</td>
+                  <td className={TD}>{formatAmountCompact(one.cancelledFyp)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
   );
 }

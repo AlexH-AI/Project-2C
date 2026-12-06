@@ -124,7 +124,7 @@ export function kpiText(kind: KpiKind, amount: number | null): KpiText {
 }
 
 /** ▲ ▼ = and the size of the change; a rise is for the better, but for Tỷ lệ hủy (`rise` bad). */
-function delta(
+export function delta(
   change: number,
   text: (magnitude: number) => string,
   rise: 'good' | 'bad' = 'good',
@@ -135,6 +135,14 @@ function delta(
     ? { tone: rise, text: t('overview.up', { value }) }
     : { tone: rise === 'good' ? 'bad' : 'good', text: t('overview.down', { value }) };
 }
+
+/** The change of a rate in points; one that rounds to 0.0 points is none ("="). */
+export const pointsDelta = (points: number, rise: 'good' | 'bad'): KpiDelta =>
+  delta(
+    formatPercentage(points) === '0' ? 0 : points,
+    (magnitude) => t('overview.points', { value: formatPercentage(magnitude) }),
+    rise,
+  );
 
 /** A day with its weekday: `Thứ Bảy 14/11`, the date as `written` (`formatDayMonth`, `formatDate`). */
 export const dayText = (date: CalendarDate, written: string): string =>
@@ -351,19 +359,11 @@ function rateTile(
     return { ...base, amount: null, delta: null, note };
   }
   const points = deltas && spec.points(deltas);
-  const roundsToZero = points !== null && formatPercentage(points) === '0';
   const amount = closeRatePercent(rate);
   return {
     ...base,
     amount,
-    delta:
-      points === null
-        ? null
-        : delta(
-            roundsToZero ? 0 : points,
-            (magnitude) => t('overview.points', { value: formatPercentage(magnitude) }),
-            spec.rise,
-          ),
+    delta: points === null ? null : pointsDelta(points, spec.rise),
     note: previous && !spec.rate(previous) ? t(spec.noneBefore) : comparedNote,
   };
 }
