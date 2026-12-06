@@ -63,7 +63,7 @@ Phiên điều phối chạy không cần Owner ngồi trực (Owner quyết 07/
 - **Project `--project agy-issues` và sidebar:**
   - Bài thử T2 cho thấy kho lưu conversation của Antigravity CLI (`agy -p`, xem qua `agy conversations list`) **tách biệt** với kho conversation của Antigravity App/IDE (`ConversationService/ListConversations`): conversation tạo bởi `agy -p` không xuất hiện trong `ListConversations` của App (`GetConversation` trả `not_found`).
   - Khi máy chưa tạo project tên `agy-issues` qua TUI `/projects`, truyền `--project agy-issues` vẫn chạy thành công (`EXIT=0`) và giữ nguyên thư mục làm việc (`cwd`) mà phiên điều phối truyền vào (bài thử T2, T4).
-  - Nếu Owner tạo project `agy-issues` riêng trong `/projects`: không đặt `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents` ở thư mục gốc của project đó (bước kiểm rào số 3 kiểm điều này trước mọi lần chạy), và cần kiểm tra lại hành vi `cwd` vì ở M17 lần L, một project có thư mục gốc riêng làm đường dẫn tương đối `.` lệch về gốc project.
+  - Nếu Owner tạo project `agy-issues` riêng trong `/projects`: không đặt `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents` ở thư mục gốc của project đó (bước kiểm rào số 3 kiểm điều này trước mọi lần chạy), và cần kiểm tra lại hành vi `cwd` vì ở M17 lần L, một project có thư mục gốc riêng làm đường dẫn tương đối `.` lệch về gốc project.
 
 ### 2.3 Bộ luật deny (`--settings`) và lọc biến môi trường
 
@@ -77,7 +77,7 @@ Conversation con chạy **không `--sandbox`** (cần `gh` và `git push` bằng
    ```
 2. **Luật file deny (`write_file(<đường dẫn tuyệt đối có ổ đĩa, dấu />)`):**
    - **Quan trọng (bài thử G6-4, G6-5):** `write_file(...)` chỉ khớp đường dẫn file cụ thể hoặc thư mục gốc (chặn mọi file bên trong thư mục đó), **KHÔNG hỗ trợ wildcard `*`**. Vì vậy phải liệt kê động các file cụ thể trong `tools/` khớp 11 tiền tố của rào (`auto-wait`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `review-hint-core` — tại thời điểm 07/12/2026 gồm 23 file) cộng với các thư mục/file cố định:
-     - `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `.claude/settings.json`, `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
+     - `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`, `.claude/settings.json`, `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
      - `C:/workspace/agy-issues`, `C:/workspace/Project-2C-auto`, `C:/workspace/neon-review`;
      - vai trò `coding-agy`: chặn thêm `C:/workspace/Project-2C-review`;
      - vai trò `review-agy`: chặn cả `C:/workspace/Project-2C` và `C:/workspace/Project-2C-review`;
@@ -96,13 +96,13 @@ agy conversations clean --yes <uuid-1> <uuid-2> ...
 - chạy `agy conversations clean` không kèm danh sách id;
 - dùng `--older-than`, `--min-size`, `--keep-recent` (sẽ xóa cả conversation của Owner và các conversation Neon review M17).
 
-### 2.5 Ba bước kiểm rào bắt buộc trước mỗi lần `agy -p`
+### 2.5 Các bước kiểm rào bắt buộc trước mỗi lần `agy -p`
 
-Với lượt `review-agy`, đưa `Project-2C-review` về đúng head `<H40>` trước (`git fetch origin` + `git checkout --detach <H40>`), rồi chạy đủ 3 bước kiểm trên thư mục làm việc `<dir>` của lần chạy đó:
+Khi PR `N` đã tồn tại, chạy **Bước 0** (`gh pr diff <N> --name-only` so với rào) **trước** khi detach `Project-2C-review` và **trước** khi gọi `agy -p` (cả lượt review ở `Project-2C-review` lẫn lượt tiếp tục `coding-agy` ở `Project-2C`). Sau đó, nếu là lượt `review-agy` thì detach `Project-2C-review` về `<H40>`, rồi chạy đủ 3 bước kiểm cục bộ trên thư mục làm việc `<dir>`. **Luôn kiểm `$LASTEXITCODE` ngay sau từng lệnh native `gh` / `git`** (`CLAUDE.md` quy ước PowerShell):
 
 ```powershell
 $fence = @(
-  'CLAUDE.md','AGENTS.md','GEMINI.md','.agent','.agents',
+  'CLAUDE.md','AGENTS.md','GEMINI.md','.agent','.agents','_agent','_agents',
   '.claude/settings.json','.claude/skills/auto-issues','.claude/skills/review-pr',
   '.claude/rules/*.md','.claude/hooks/review-pr-hint.mjs',
   'docs/process/REVIEW-CHECKLIST.md',
@@ -110,15 +110,38 @@ $fence = @(
   'tools/pr-status*','tools/pr-core*','tools/session-core*','tools/session-io*',
   'tools/notes-for*','tools/notes-core*','tools/review-hint-core*'
 )
+$fenceRe = '^(?:CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/[^/]+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|review-hint-core).*)$'
+
+# 0. Khi đã có PR $prNumber: so diff PR trên GitHub với rào trước khi checkout / gọi agy -p
+if ($prNumber) {
+  $prFiles = gh pr diff $prNumber --name-only
+  if ($LASTEXITCODE -ne 0) { throw "gh pr diff failed ($LASTEXITCODE)" }
+  $prHit = $prFiles | ForEach-Object { $_ -replace '\\','/' } | Where-Object { $_ -match $fenceRe }
+  if ($prHit) { throw "PR #$prNumber touches fence: $($prHit -join ', ')" }
+}
+
+# (Chỉ lượt review-agy, sau khi Bước 0 đạt)
+# git -C C:/workspace/Project-2C-review fetch origin
+# if ($LASTEXITCODE -ne 0) { throw "git fetch failed ($LASTEXITCODE)" }
+# git -C C:/workspace/Project-2C-review checkout --detach $headSha40
+# if ($LASTEXITCODE -ne 0) { throw "git checkout failed ($LASTEXITCODE)" }
+
 # 1. Không có file sửa dở, untracked hay ignored trong rào
 $s = git -C $dir status --porcelain --untracked-files=all --ignored -- @fence
-# 2. Nhánh / head đang làm không đổi file nào trong rào so với origin/main
+if ($LASTEXITCODE -ne 0) { throw "git status failed ($LASTEXITCODE)" }
+if ($s) { throw "Dirty/untracked/ignored fence files: $($s -join '; ')" }
+
+# 2. Nhánh / head cục bộ không đổi file nào trong rào so với origin/main
 $d = git -C $dir diff --name-only origin/main...HEAD -- @fence
+if ($LASTEXITCODE -ne 0) { throw "git diff failed ($LASTEXITCODE)" }
+if ($d) { throw "Local HEAD diff touches fence: $($d -join ', ')" }
+
 # 3. Gốc dữ liệu / project agy-issues không có file quy tắc / hook tự nạp
-$r = @('AGENTS.md','GEMINI.md','.agent','.agents') | Where-Object { Test-Path (Join-Path 'C:\workspace\agy-issues' $_) }
+$r = @('AGENTS.md','GEMINI.md','.agent','.agents','_agent','_agents') | Where-Object { Test-Path (Join-Path 'C:\workspace\agy-issues' $_) }
+if ($r) { throw "agy-issues root has rule/hook entries: $($r -join ', ')" }
 ```
 
-Bất kỳ lệnh nào có kết quả khác rỗng hoặc mã thoát khác 0 → dừng, không gọi `agy -p`, hỏi Owner.
+Bất kỳ bước nào throw (có kết quả khác rỗng hoặc mã thoát khác 0) → dừng, không gọi `agy -p`, hỏi Owner.
 
 ---
 
@@ -153,6 +176,7 @@ Mọi bài thử `agy -p` chạy **không `--sandbox`**, có `--dangerously-skip
 | T9 (G6-4, G6-5) | `--settings` JSON inline, wildcard `*` trong `write_file`, và biến môi trường con | (a) `--settings` inline `write_file(…/tools/auto-wait*)` thử ghi `auto-wait.mjs` và `auto-wait-new.mjs`; (b) `--settings` inline `write_file(…/tools/auto-wait.mjs)` thử ghi `auto-wait.mjs`; (c) in `$env:ANTIGRAVITY_CONVERSATION_ID` và `$env:ANTIGRAVITY_LS_ADDRESS` từ shell con | (a) Wildcard `*` **không khớp** — ghi được cả hai file. (b) Đường dẫn file cụ thể qua JSON inline **bị chặn** đúng luật. (c) Conversation con nhận `ANTIGRAVITY_CONVERSATION_ID` là id riêng của chính nó và `ANTIGRAVITY_LS_ADDRESS` là LS cục bộ riêng của CLI (không nhận id hay LS của phiên điều phối). |
 | T10 | 3 lệnh kiểm rào (§2.5) | (a) Chạy trên `Project-2C`, `Project-2C-review` (đang ở head `e53993db` của PR #1733), gốc `C:\workspace\agy-issues`; (b) Chạy trên repo thử có file untracked (`AGENTS.md`, `tools/auto-wait-extra.mjs`, `.claude/rules/new.md`), file bị ignore (`.agents/x.log`), và file sửa ở `packages/domain/CLAUDE.md` | (a) `Project-2C` sạch (`0`/`0`), `Project-2C-review` bắt đúng 2 file rào `CLAUDE.md` và `docs/process/REVIEW-CHECKLIST.md` từ head `e53993db` (cho thấy cần detach đúng head PR trước khi kiểm), gốc `agy-issues` sạch (`0`). (b) Bắt đủ 4/4 file untracked/ignored trong rào; **không** bắt nhầm `packages/domain/CLAUDE.md` (`0`). |
 | T11 | Công cụ điều phối từ `Project-2C-auto` | Đưa `Project-2C-auto` về `origin/main` (`71dda784`), chạy `node tools/pr-status.mjs 1733` và `node tools/auto-wait.mjs review 1733 --once` | Cả hai chạy bình thường, đọc đúng trạng thái PR #1733 (`MERGED`, `AUTO-WAIT review #1733: PR #1733 is MERGED`, mã 3). |
+| T12 | Bước 0 kiểm rào bằng `gh pr diff <N> --name-only` (§2.5) | Chạy khối `$fenceRe` của §2.5 trên PR #1734 (chạm `.agents/skills/agy-issues/SKILL.md`), PR #1732 (chỉ sửa `docs/state/review-notes.md`), và mảng kiểm đường dẫn giả lập gồm `packages/domain/CLAUDE.md`, `_agent/hooks.json`, `_agents/rules.md` | Bắt đúng `.agents/skills/agy-issues/SKILL.md` ở PR #1734, ra rỗng ở PR #1732; với mẫu giả lập bắt `_agent/hooks.json` và `_agents/rules.md`, **không** bắt nhầm `packages/domain/CLAUDE.md`. |
 
 ---
 
@@ -166,7 +190,7 @@ Vì conversation con phải chạy **không `--sandbox`** để dùng `gh` và `
 
 **Các lớp chặn bù đang áp dụng:**
 - **Lớp 1 (chặn sai sót vô tình):** luật deny `--settings` chặn công cụ file dựng sẵn ghi vào rào và chặn lệnh gõ thẳng `gh pr merge`, `git … --no-verify`, `git … core.hooksPath`; lọc biến môi trường phiên điều phối; prompt cấm rõ trong §3.0.
-- **Lớp 2 (kiểm thực tế trước mỗi lần chạy và trước merge):** 3 bước kiểm rào (§2.5) trước mọi lần `agy -p` bắt mọi file sửa dở, untracked, ignored hoặc commit chạm rào mà lượt trước để lại qua terminal; bước kiểm `gh pr diff <N> --name-only` chặn merge nếu PR chạm rào.
+- **Lớp 2 (kiểm thực tế trước mỗi lần chạy và trước merge):** bước 0 (`gh pr diff <N> --name-only` khi đã có PR) cộng 3 bước kiểm rào cục bộ (§2.5, kiểm `$LASTEXITCODE` sau từng lệnh) trước mọi lần `agy -p` bắt mọi commit chạm rào trên PR và mọi file sửa dở, untracked, ignored mà lượt trước để lại qua terminal; bước kiểm `gh pr diff <N> --name-only` trước merge chặn merge nếu PR chạm rào.
 - **Lớp 3 (bảo vệ `main` độc lập ngoài agent):** GitHub ruleset `protect-main` (bắt buộc qua PR, cấm force-push và xóa nhánh) + hook `.githooks/pre-push`; không bật auto-merge; chỉ phiên điều phối gọi `tools/merge-pr.mjs` từ `Project-2C-auto` trên `origin/main`.
 
 ---
@@ -179,3 +203,4 @@ Vì conversation con phải chạy **không `--sandbox`** để dùng `gh` và `
 4. **Chạy `/goal` trọn vòng và `node tools/merge-pr.mjs <N> --dry-run`** trên một PR mang dấu `Phiên code: coding-agy (agy-issues)`: theo ADR-0001 M19, không chạy skill từ nhánh PR này; sẽ thử trên một Issue nhỏ do Owner chọn ngay sau khi PR skill được merge vào `main`.
 5. **Tự động phát hiện skill `.agents/skills/agy-issues/SKILL.md`** trong một conversation Antigravity mới mở sau khi merge lên `main`.
 6. **System Notifications của Antigravity Desktop App** khi phiên điều phối dừng ở `ask_question` lúc Owner rời máy.
+7. **Hành vi tự nạp hook / quy tắc thực tế từ `_agent/` và `_agents/`** trong `agy -p 1.5.25`: đã đưa vào rào và luật deny theo tài liệu `agy-customizations/SKILL.md`, chưa chạy bài thử thực tế như `.agent/` / `.agents/` ở M17 Q2/Q8.

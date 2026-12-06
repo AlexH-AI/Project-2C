@@ -32,7 +32,7 @@ Pipeline merge PR mà Owner không xem, nên không tự sửa chính nó, cổn
 - cổng merge và các module import: `tools/merge-pr*`, `tools/pr-status*`, `tools/pr-core*`, `tools/session-core*`, `tools/session-io*`;
 - cổng review: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/*.md`, `tools/notes-for*`, `tools/notes-core*`, `.claude/hooks/review-pr-hint.mjs`, `tools/review-hint-core*`;
 - luật chung và cài đặt Claude Code: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của từng package **không** tính), `.claude/settings.json`;
-- phần riêng của `agy-issues` và file `agy` tự nạp lúc khởi động (M19; `docs/setup/neon-review.md` lần Q2, Q5, Q8): `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**` ở gốc repo (gồm chính `.agents/skills/agy-issues/**`).
+- phần riêng của `agy-issues` và file `agy` tự nạp lúc khởi động (M19; `docs/setup/neon-review.md` lần Q2, Q5, Q8; tài liệu `agy-customizations/SKILL.md`): `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**`, `_agent/**`, `_agents/**` ở gốc repo (gồm chính `.agents/skills/agy-issues/**`).
 
 `.github/workflows/**` cố ý nằm ngoài rào (như `auto-issues`); `review-pr` nâng PR chạm workflow lên ít nhất mức `med`.
 
@@ -68,20 +68,24 @@ File trạng thái và log chạy nằm ngoài repo, tại `C:\workspace\agy-iss
 
 ### 0.1 Kiểm rào trước MỌI lần chạy `agy -p`
 
-Lọc ở hàng đợi và ở bước merge là chưa đủ: khi không `--sandbox`, luật `write_file(...)` của `agy` không ràng lệnh terminal (`docs/setup/agy-issues.md` bài thử G6-3), và `agy -p` nạp `AGENTS.md`, `GEMINI.md` cùng hook ở `.agent\` / `.agents\` ngay lúc khởi động (hook chạy ngoài luật deny).
+Lọc ở hàng đợi và ở bước merge là chưa đủ: khi không `--sandbox`, luật `write_file(...)` của `agy` không ràng lệnh terminal (`docs/setup/agy-issues.md` bài thử G6-3), và `agy -p` nạp `AGENTS.md`, `GEMINI.md` cùng hook ở `.agent\` / `.agents\` (và theo tài liệu `agy-customizations`, cả `_agent\` / `_agents\`) ngay lúc khởi động (hook chạy ngoài luật deny).
 
-Trước **MỌI** lần gọi `agy -p` (mới hay `--conversation`, ở checkout chính, `Project-2C-review` hay worktree PR sổ):
-- Nếu là lượt review (`review-agy`) cho head `H` của PR `N`: phiên điều phối đưa `Project-2C-review` về đúng head trước:
+Trước **MỌI** lần gọi `agy -p` (mới hay `--conversation`, ở checkout chính, `Project-2C-review` hay worktree PR sổ), kiểm theo đúng thứ tự sau (và kiểm `$LASTEXITCODE -eq 0` **ngay sau từng lệnh native** `gh` / `git`, không chạy gộp rồi mới kiểm cuối):
+
+- **Bước 0 (bắt buộc khi PR `N` đã tồn tại — chạy trước khi detach `Project-2C-review` và trước khi gọi `agy -p`):** chạy `gh pr diff <N> --name-only` và so từng đường dẫn trả về với mẫu regex rào `$fenceRe` bên dưới. Nếu có bất kỳ file nào khớp (hoặc `gh` trả mã khác 0) → **dừng ngay, KHÔNG checkout commit đó vào `Project-2C-review`, KHÔNG gọi `agy -p`, hỏi Owner (§5)**. Bước này chặn hai trường hợp mà kiểm cục bộ không thấy: (a) checkout chính đang ở `main` hoặc head cũ hơn PR trên GitHub trước khi `coding-agy` chạy `gh pr checkout <N>`; (b) PR xếp chồng lên nhánh base khác `main` hoặc chứa commit chạm rào trước khi `Project-2C-review` detach vào head đó.
+- **Nếu là lượt review (`review-agy`) cho head `H` của PR `N`** (chỉ chạy sau khi Bước 0 đạt): đưa `Project-2C-review` về đúng head:
   ```powershell
   git -C C:/workspace/Project-2C-review fetch origin
+  if ($LASTEXITCODE -ne 0) { throw "git fetch failed ($LASTEXITCODE)" }
   git -C C:/workspace/Project-2C-review checkout --detach <H40>
+  if ($LASTEXITCODE -ne 0) { throw "git checkout failed ($LASTEXITCODE)" }
   ```
-- Sau đó chạy đủ **3 bước kiểm rào** trên thư mục làm việc `<dir>` của lần chạy đó (danh sách pathspec `@fence` là đủ mọi đường dẫn của rào ở đầu skill):
-  1. `git -C <dir> status --porcelain --untracked-files=all --ignored -- @fence` **phải ra rỗng** (không file sửa dở, chưa theo dõi hay bị ignore nào nằm trong rào);
-  2. `git -C <dir> diff --name-only origin/main...HEAD -- @fence` **phải ra rỗng** (nhánh hoặc head đang làm không sửa file nào trong rào so với `origin/main`; khi đã có PR, đồng nghĩa `gh pr diff <N> --name-only` không chạm rào);
-  3. Trong `C:\workspace\agy-issues\` (thư mục gốc trạng thái / project `agy-issues`, nếu tồn tại) **không có** `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`.
+- **Ba bước kiểm cục bộ trên thư mục làm việc `<dir>` của lần chạy đó** (danh sách pathspec `@fence` bên dưới):
+  1. `git -C <dir> status --porcelain --untracked-files=all --ignored -- @fence` (kiểm `$LASTEXITCODE -eq 0` ngay sau lệnh) **phải ra rỗng** (không file sửa dở, chưa theo dõi hay bị ignore nào nằm trong rào);
+  2. `git -C <dir> diff --name-only origin/main...HEAD -- @fence` (kiểm `$LASTEXITCODE -eq 0` ngay sau lệnh) **phải ra rỗng** (nhánh hoặc head cục bộ không sửa file nào trong rào so với `origin/main`);
+  3. Trong `C:\workspace\agy-issues\` (thư mục gốc trạng thái / project `agy-issues`, nếu tồn tại) **không có** `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`.
 
-Danh sách `@fence` chuẩn (PowerShell array):
+Danh sách `@fence` (cho `git`) và `$fenceRe` (cho `gh pr diff <N> --name-only`, chuẩn hóa dấu `/` trước khi so):
 
 ```powershell
 $fence = @(
@@ -90,6 +94,8 @@ $fence = @(
   'GEMINI.md',
   '.agent',
   '.agents',
+  '_agent',
+  '_agents',
   '.claude/settings.json',
   '.claude/skills/auto-issues',
   '.claude/skills/review-pr',
@@ -108,9 +114,11 @@ $fence = @(
   'tools/notes-core*',
   'tools/review-hint-core*'
 )
+
+$fenceRe = '^(?:CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/[^/]+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|review-hint-core).*)$'
 ```
 
-Một trong 3 điều không đạt (hoặc lệnh `git` trả mã khác 0) → **KHÔNG chạy `agy -p`**, dừng và hỏi Owner (§5).
+Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã khác 0) → **KHÔNG chạy `agy -p`**, dừng và hỏi Owner (§5).
 
 ### 0.2 Cờ, luật deny `--settings` và môi trường cho mỗi lần `agy -p`
 
@@ -127,7 +135,7 @@ Một trong 3 điều không đạt (hoặc lệnh `git` trả mã khác 0) → 
   - **File** (`write_file(<path>)` — **không dùng wildcard `*`** vì `agy 1.5.25` không khớp wildcard trong `write_file`, bài thử G6-4):
     - Cho mọi thư mục repo liên quan (`C:/workspace/Project-2C`, `C:/workspace/Project-2C-review`, `C:/workspace/Project-2C-auto`, và worktree PR sổ nếu có):
       - `write_file(<w>/CLAUDE.md)`, `write_file(<w>/AGENTS.md)`, `write_file(<w>/GEMINI.md)`
-      - `write_file(<w>/.agent)`, `write_file(<w>/.agents)`
+      - `write_file(<w>/.agent)`, `write_file(<w>/.agents)`, `write_file(<w>/_agent)`, `write_file(<w>/_agents)`
       - `write_file(<w>/.claude/settings.json)`, `write_file(<w>/.claude/skills/auto-issues)`, `write_file(<w>/.claude/skills/review-pr)`, `write_file(<w>/.claude/rules)`, `write_file(<w>/.claude/hooks/review-pr-hint.mjs)`
       - `write_file(<w>/docs/process/REVIEW-CHECKLIST.md)`
       - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `review-hint-core` (liệt kê động từ thư mục `tools/` trước khi chạy).
@@ -140,7 +148,7 @@ Một trong 3 điều không đạt (hoặc lệnh `git` trả mã khác 0) → 
 - **Đọc kết quả và xử lý hết hạn mức:**
   - Parse JSON từ `<runId>.out.json`: lấy `conversation_id`, `status`, `response`. Ghi ngay `conversation_id` vào `state.json` (cả vào `conversationIds` của Issue hiện tại để dọn sau này).
   - Thành công khi `exitCode === 0` và `(json.status ?? "SUCCESS") === "SUCCESS"`: đọc dòng cuối cùng có dạng `AUTO-CHILD: ...` trong `json.response`.
-  - **Hết hạn mức Google AI Pro** (như `agyOutcome` của `tools/neon-review-core.mjs`): khi `exitCode !== 0` hoặc `status !== "SUCCESS"`, và stderr chứa dòng `AGY_ERROR: <json>` có `retryable === true` cùng `error_code === 429` (hoặc `status === "RESOURCE_EXHAUSTED"`). Parse `Resets in <Go duration>` (h/m/s/ms) cộng thêm 1 phút (không thấy thì 15 phút). Nếu `conversation_id` chưa có trong stdout JSON, tìm trong `agy conversations list --limit 0` (chạy từ `C:\workspace\agy-issues`) bằng thẻ mở đầu prompt (`[agy-issues] ...`). Lưu `quotaResetsAt` và `conversation_id` vào `state.json`, đặt hẹn giờ `schedule` (hoặc `node tools/auto-wait.mjs sleep --timeout <phút>`) tới đúng giờ mở lại, rồi chạy tiếp bằng `--conversation <id>` với prompt: `Hạn mức đã mở lại: làm tiếp việc đang dở cho xong theo đúng brief trước, kết thúc bằng dòng AUTO-CHILD.` (nếu chưa có `conversation_id`, chạy lại prompt đầu). **Không tính là lỗi, không tính vào mốc chờ lâu 60 phút.**
+  - **Hết hạn mức Google AI Pro** (như `agyOutcome` của `tools/neon-review-core.mjs`): khi `exitCode !== 0` hoặc `status !== "SUCCESS"`, và stderr chứa dòng `AGY_ERROR: <json>` có `retryable === true` cùng `error_code === 429` (hoặc `status === "RESOURCE_EXHAUSTED"`). Parse `Resets in <Go duration>` (h/m/s/ms) cộng thêm 1 phút (không thấy thì 15 phút). Nếu `conversation_id` chưa có trong stdout JSON, tìm trong `agy conversations list --limit 0` (chạy từ `C:\workspace\agy-issues`) bằng thẻ duy nhất `[<runId>]` ở đầu prompt (như `runTag` của `tools/neon-review-core.mjs`), đồng thời **loại trừ** các id đã lưu trong `state.json` (`conversationIds`, `docsBatchConversationIds`) để không nhầm vòng review lại cùng head sau `XIN XEM LẠI`. Lưu `quotaResetsAt` và `conversation_id` vào `state.json`, đặt hẹn giờ ưu tiên bằng `schedule` (`DurationSeconds`, không giới hạn 120 phút); nếu dùng `node tools/auto-wait.mjs sleep --timeout <phút>` thì giới hạn mỗi lệnh tối đa `120` phút (`tools/auto-wait-core.mjs` chỉ nhận `1..120`, vượt trần trả mã `64`) và lặp qua các nhịp cho tới `quotaResetsAt`. Tới giờ mở lại → kiểm rào (§0.1), rồi chạy tiếp bằng `--conversation <id>` với prompt: `Hạn mức đã mở lại: làm tiếp việc đang dở cho xong theo đúng brief trước, kết thúc bằng dòng AUTO-CHILD.` (nếu chưa có `conversation_id`, chạy lại prompt đầu). **Không tính là lỗi, không tính vào mốc chờ lâu 60 phút.**
   - Lỗi khác (`exitCode !== 0`, hết đăng nhập 401, JSON rỗng): dừng và hỏi Owner (§5), trích dòng lỗi và đường dẫn file `.err.txt` / `.out.json`.
 
 ### 0.3 Dọn conversation con
@@ -161,8 +169,8 @@ Một trong 3 điều không đạt (hoặc lệnh `git` trả mã khác 0) → 
    - `C:/workspace/Project-2C-review`: `git -C C:/workspace/Project-2C-review status --porcelain` rỗng.
    - `C:/workspace/Project-2C-auto`: chưa có thì `git -C C:/workspace/Project-2C worktree add --detach ../Project-2C-auto origin/main`, có rồi thì `git -C C:/workspace/Project-2C-auto checkout --detach origin/main`.
    - `gh auth status` thành công; `agy --version` thành công (bản gốc).
-   - Không có lần chạy Neon M17 nào đang chạy dở trên máy (`C:\workspace\neon-review\own\pr-*.json` không có file nào ghi `"status": "starting"|"running"|"quota"` — nếu thư mục chưa có cũng là sạch). Có thì hỏi Owner trước khi chạy để không đụng `auto-issues`.
-   - Tạo thư mục `C:\workspace\agy-issues\runs\` nếu chưa có; kiểm `C:\workspace\agy-issues\` không chứa `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`.
+   - Không có lần chạy Neon M17 nào đang chạy dở trên máy: trong `<gốc M17>\own\` (`$env:NEON_REVIEW_ROOT`, mặc định `C:\workspace\neon-review`; thư mục chưa có cũng là sạch), chỉ xét các file khớp đúng tên lần chạy hiện hành `^pr-[0-9]+-[0-9a-f]{7}\.json$` (bỏ qua file lần chạy đã dời dạng `pr-<P>-<sha7>-<k>.json`, như `.claude/skills/auto-issues/SKILL.md` §1 / T-557) — không có file nào ghi `"status": "starting"|"running"|"quota"`. Có thì hỏi Owner trước khi chạy để không đụng `auto-issues`.
+   - Tạo thư mục `C:\workspace\agy-issues\runs\` nếu chưa có; kiểm `C:\workspace\agy-issues\` không chứa `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`.
    - Chạy kiểm rào (§0.1) trên `C:\workspace\Project-2C` (nếu đang ở `main` hoặc nhánh PR dở): phải sạch.
 2. **Hàng đợi.**
    - Nếu lệnh `/goal` có danh sách (`Hàng đợi: #a #b …`) → dùng danh sách đó.
@@ -225,7 +233,7 @@ Một nhịp gồm: đọc lại trạng thái từ GitHub + `C:\workspace\agy-i
 | Lượt `agy -p` gần nhất kết thúc không có dòng `AUTO-CHILD`, và kết quả việc đó chưa có trên GitHub | Nhắc một lần bằng `--conversation <id>`: "Kết thúc lượt bằng đúng một dòng AUTO-CHILD theo brief". Đã nhắc mà vẫn vậy → hỏi Owner (§5) | Chính lệnh `agy -p` nền |
 | Lượt `agy -p` gần nhất báo kết quả (PR, head mới, `XIN XEM LẠI`, REVIEW, PR sổ) mà GitHub chưa thấy | Không giao lại việc mới ngay. Lần đầu chờ `auto-wait` tương ứng (hoặc `sleep --timeout 1`). Lần sau vẫn chưa thấy → tìm nguyên nhân (thiếu `Closes #<I>`, chưa push, sai dòng đầu `XIN XEM LẠI`, sai tiêu đề PR sổ) và nhắc bằng `--conversation <id>`; vẫn không được → hỏi Owner. Riêng `ĐÃ PUSH @<X>` mà head PR vẫn là `H`: chạy `auto-wait fix <N> --not <H> --timeout 15` (sau 3 phút mã 3 `PR head stale` → đóng/mở lại PR theo §4) | `fix <N> --not <H> --timeout 15` hoặc `sleep --timeout 1` |
 | Chưa có PR cho `I`; `codingConversationId` chưa giữ `I` | Kiểm rào `Project-2C` (§0.1), chạy `agy -p` mới với §3.1 | Chính lệnh `agy -p` nền |
-| PR `N` mở; chưa có REVIEW hợp lệ cho `H` (`review --once` mã 2) | Detach `Project-2C-review` ở `H`, kiểm rào `Project-2C-review` (§0.1), chạy `agy -p` mới với §3.2 | Chính lệnh `agy -p` nền |
+| PR `N` mở; chưa có REVIEW hợp lệ cho `H` (`review --once` mã 2) | Kiểm rào PR `N` (§0.1 bước 0) → detach `Project-2C-review` ở `H` → kiểm rào cục bộ `Project-2C-review` (§0.1 bước 1–3) → chạy `agy -p` mới với §3.2 | Chính lệnh `agy -p` nền |
 | PR `N` mở; `REVIEW: PASS` @`H` (`review --once` mã 0); CI xanh (`ci --once` mã 0) | Merge (§4). Xong thì làm tiếp nhịp ngay. Nếu `merge-pr` từ chối → xử lý theo §4 | Theo §4 (`agy -p` nền cho §3.8, `auto-wait ci --since`, hoặc `sleep --timeout 1`) |
 | PR `N` mở; `REVIEW: PASS` @`H`; CI đang chạy (`ci --once` mã 2) | Không giao `agy -p`; đặt lệnh chờ CI nền | `node tools/auto-wait.mjs ci <N> --timeout 15` |
 | PR `N` mở; `REVIEW: PASS` @`H`; CI đỏ (`ci --once` mã 1) | Kiểm rào `Project-2C` (§0.1), gửi §3.3 cho `codingConversationId` bằng `--conversation` (không còn id → `agy -p` mới kèm câu đọc Issue, PR, REVIEW) | Chính lệnh `agy -p` nền |
@@ -256,7 +264,7 @@ Một nhịp gồm: đọc lại trạng thái từ GitHub + `C:\workspace\agy-i
 
 ## 3. Brief cho conversation con (`agy -p`)
 
-Mỗi brief phải tự đủ nghĩa. Thay mọi `<…>` bằng giá trị thật. Với brief dài, ghi ra file trong `C:\workspace\agy-issues\runs\` rồi truyền prompt ngắn bảo đọc file brief đó (tránh lỗi độ dài dòng lệnh Windows), nhưng dòng mở đầu của prompt `-p` vẫn giữ thẻ `[agy-issues] <thẻ> ...` để nhận diện trong `agy conversations list`.
+Mỗi brief phải tự đủ nghĩa. Thay mọi `<…>` bằng giá trị thật. Với mỗi lần tạo conversation mới (§3.1, §3.2, §3.5, §3.6), dòng mở đầu của prompt `-p` luôn có mã chạy duy nhất `<runId>` (dạng `YYYYMMDDTHHMMSS`, ví dụ `[agy-issues] [PR #123] [20261207T021500] ...`) để nhận diện duy nhất trong `agy conversations list` kể cả khi cùng một head được review lại sau `XIN XEM LẠI`. Với brief dài, ghi ra file trong `C:\workspace\agy-issues\runs\` rồi truyền prompt ngắn mở đầu bằng thẻ đó và bảo đọc file brief (tránh lỗi độ dài dòng lệnh Windows).
 
 ### 3.0 Đoạn chung (đứng đầu mọi brief việc mới)
 
@@ -266,7 +274,7 @@ Bạn là conversation con `<tên>` của pipeline agy-issues (ADR-0001 phụ l�
 - Không gọi ask_question, không chờ ai trả lời. Cần Owner quyết (cổng G1–G7 của `CLAUDE.md`, spec mâu thuẫn, test chấp nhận không làm được) → dừng việc đó, không đoán; kết thúc lượt bằng `AUTO-CHILD: <thẻ> CẦN OWNER — <câu hỏi>; phương án: <a> / <b>; đề xuất: <x>`.
 - Không merge (`gh pr merge` hay `tools/merge-pr.mjs`), không `/handoff`, không bật auto-merge, không `--no-verify`, không tắt `.githooks`, không đổi nhánh của worktree review.
 - Vai trò `docs-agy` không đổi nhánh, không sửa file, không commit ở checkout chính `C:\workspace\Project-2C` (ngoài các lệnh git tạo worktree mà brief nêu); mỗi PR docs làm trong worktree riêng.
-- Không sửa hay tạo file trong rào "không tự sửa" của `agy-issues`: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của package không tính), `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**`, `.claude/settings.json`, `.claude/skills/auto-issues/**`, `.claude/skills/review-pr/**`, `.claude/hooks/review-pr-hint.mjs`, `.claude/rules/*.md`, `docs/process/REVIEW-CHECKLIST.md`, `tools/{auto-wait,neon-review,git-files,merge-pr,pr-status,pr-core,session-core,session-io,notes-for,notes-core,review-hint-core}*`. Việc cần chạm file trong đó thì dừng và báo `CẦN OWNER`.
+- Không sửa hay tạo file trong rào "không tự sửa" của `agy-issues`: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của package không tính), `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**`, `_agent/**`, `_agents/**`, `.claude/settings.json`, `.claude/skills/auto-issues/**`, `.claude/skills/review-pr/**`, `.claude/hooks/review-pr-hint.mjs`, `.claude/rules/*.md`, `docs/process/REVIEW-CHECKLIST.md`, `tools/{auto-wait,neon-review,git-files,merge-pr,pr-status,pr-core,session-core,session-io,notes-for,notes-core,review-hint-core}*`. Việc cần chạm file trong đó thì dừng và báo `CẦN OWNER`.
 - Không đăng nhập, không đọc, in hay lưu token của `gh` hay `agy`.
 - Dòng cuối cùng của câu trả lời PHẢI là đúng một dòng `AUTO-CHILD: <thẻ> <kết quả>` theo việc được giao. `<thẻ>` chép đúng thẻ ở dòng `[agy-issues]` của brief: `[Issue #<số>]`, `[PR #<số>]` hoặc `[Sổ]`.
 ```
@@ -274,7 +282,7 @@ Bạn là conversation con `<tên>` của pipeline agy-issues (ADR-0001 phụ l�
 ### 3.1 Làm một Issue (`coding-agy`, conversation mới, `cwd = C:\workspace\Project-2C`)
 
 ```text
-[agy-issues] [Issue #<I>] Làm task, mở PR.
+[agy-issues] [Issue #<I>] [<runId>] Làm task, mở PR.
 <đoạn chung §3.0>
 Làm Issue #<I> theo `CLAUDE.md` mục "Quy trình một task" và `.claude/skills/tdd/SKILL.md`, ở checkout chính `C:\workspace\Project-2C`:
 1. `git switch main`, `git pull --ff-only`, tạo nhánh `task/T-<số>-<slug>`; gắn nhãn `status:in-progress` cho Issue.
@@ -293,7 +301,7 @@ Dòng cuối: `AUTO-CHILD: [Issue #<I>] PR #<N> @<sha7>` hoặc `AUTO-CHILD: [Is
 ### 3.2 Review (`review-agy`, conversation mới mỗi head, `cwd = C:\workspace\Project-2C-review`)
 
 ```text
-[agy-issues] [PR #<N>] Review head <sha7>.
+[agy-issues] [PR #<N>] [<runId>] Review head <sha7>.
 <đoạn chung §3.0>
 Bạn đang ở worktree `C:\workspace\Project-2C-review` (đã detached ở đúng head `<sha40>`), context sạch, CHỈ ĐỌC (không sửa file trong worktree, không commit, không đổi nhánh checkout chính). Đọc `.claude/skills/review-pr/SKILL.md` và `docs/process/REVIEW-CHECKLIST.md`, rồi review PR #<N> tới hết §4 (đăng đúng một comment REVIEW bằng `gh pr comment <N> --body-file <file tạm trong %TEMP%>`), với các điểm riêng của `agy-issues` (ADR-0001 M19):
 1. Độc lập (§0 `review-pr`): KHÔNG đọc comment review cũ trước khi tự kết luận xong. Nhưng TRƯỚC khi kết luận, đọc các comment `Quyết định Owner (…)` trên PR và Issue: mục Owner đã quyết là không chặn thì không tính là chặn.
@@ -349,7 +357,7 @@ Dòng cuối: `AUTO-CHILD: [PR #<N>] ĐÃ PUSH @<sha7>`, `AUTO-CHILD: [PR #<N>] 
 ### 3.5 PR sổ (`docs-agy`, conversation mới, `cwd = C:\workspace\Project-2C`)
 
 ```text
-[agy-issues] [PR #<N>] Viết PR sổ cho review của PR #<N>.
+[agy-issues] [PR #<N>] [<runId>] Viết PR sổ cho review của PR #<N>.
 <đoạn chung §3.0>
 PR #<N> của Issue #<I> (T-<số>) đã merge (`<sha7>` trên `main`). Viết PR sổ cho review của PR này, như PR #940:
 - Đọc mọi comment REVIEW của PR #<N> trên GitHub, mọi vòng (`gh pr view <N> --json comments`). Lấy mọi ghi chú `[không chặn]` của tất cả các vòng.
@@ -367,7 +375,7 @@ Dòng cuối: `AUTO-CHILD: [PR #<N>] PR SỔ #<L>`, `AUTO-CHILD: [PR #<N>] SỔ 
 ### 3.6 Đề xuất gom sổ (`docs-agy`, conversation mới, `cwd = C:\workspace\Project-2C`)
 
 ```text
-[agy-issues] [Sổ] Hàng đợi đã xong; đề xuất gom sổ.
+[agy-issues] [Sổ] [<runId>] Hàng đợi đã xong; đề xuất gom sổ.
 <đoạn chung §3.0>
 Chạy `git -C C:/workspace/Project-2C pull --ff-only`, đọc mục OPEN của `docs/state/review-notes.md` và đề xuất gom thành Issue theo nhãn đích (như đợt #930…#935, PR #936):
 - mục nhãn `[T-… #…]` của Issue đang mở đã có chỗ; mục nhãn việc dự kiến của spec (ngoài DS) giữ cho việc đó; còn lại (nhãn `[DS-…]` hoặc Issue đã đóng) gom theo vùng file và cỡ (≤ ~400 dòng sản phẩm, ≤ ~800 dòng tổng diff), kèm thứ tự, "Bị chặn bởi", nhãn `risk:*`;
@@ -396,7 +404,9 @@ Chỉ phiên điều phối merge, luôn bằng `node tools/merge-pr.mjs`, chạ
 
 ```powershell
 git -C C:/workspace/Project-2C fetch origin
+if ($LASTEXITCODE -ne 0) { throw "git fetch failed ($LASTEXITCODE)" }
 git -C C:/workspace/Project-2C-auto checkout --detach origin/main
+if ($LASTEXITCODE -ne 0) { throw "git checkout failed ($LASTEXITCODE)" }
 ```
 
 - **Kiểm rào trước khi merge:** `gh pr diff <N> --name-only` — chạm bất kỳ đường dẫn nào trong rào "không tự sửa" → **không merge**, hỏi Owner (§5).
@@ -417,7 +427,7 @@ git -C C:/workspace/Project-2C-auto checkout --detach origin/main
 
 **Khi nào hỏi:**
 - xác nhận hàng đợi ở lượt đầu (§1); duyệt đề xuất gom sổ (§6);
-- một trong 3 lệnh kiểm rào (§0.1) không đạt, hoặc PR tới bước merge chạm rào (§4);
+- một trong các bước kiểm rào (§0.1) không đạt, hoặc PR tới bước merge chạm rào (§4);
 - conversation con báo `CẦN OWNER` hoặc `KHÔNG ĐỒNG Ý`, hoặc `agy -p` lỗi ngoài hạn mức;
 - conversation con dừng hai lần không có dòng `AUTO-CHILD`, hoặc kết quả báo mà GitHub vẫn không thấy sau khi nhắc;
 - `merge-pr` từ chối vì lý do ngoài §4, hoặc `auto-wait` ra mã 3 không rõ cách xử lý;
