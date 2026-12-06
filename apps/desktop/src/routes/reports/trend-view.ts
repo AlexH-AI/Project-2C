@@ -1,12 +1,12 @@
 import {
   canShift,
   compareDates,
+  firstRecord,
   formatDate,
   isInPeriod,
   scopeTarget,
   shift,
   type CalendarDate,
-  type MetricsData,
   type Period,
   type Scope,
 } from '@p2c/domain';
@@ -35,21 +35,6 @@ export interface TrendRow extends LedgerRow {
   readonly current: boolean;
   /** Today is in the period, so it is counted up to today ("tới hôm nay"). */
   readonly untilToday: boolean;
-}
-
-/**
- * The first day with a record of any scope: an appointment, a policy, a change of stage. A policy
- * is issued, then cancelled, never before it is submitted (`ISSUED_BEFORE_SUBMITTED`).
- */
-export function firstRecord(data: MetricsData): CalendarDate | null {
-  let first: CalendarDate | null = null;
-  const days = [
-    ...data.appointments.map((appointment) => appointment.date),
-    ...data.policies.map((policy) => policy.submittedDate),
-    ...data.transitions.map((transition) => transition.date),
-  ];
-  for (const day of days) if (!first || compareDates(day, first) < 0) first = day;
-  return first;
 }
 
 /**

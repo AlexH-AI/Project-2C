@@ -10,7 +10,7 @@ import {
   type CalendarDate,
   type Period,
 } from './period';
-import type { PeriodMetrics, Rate } from './stats';
+import type { MetricsData, PeriodMetrics, Rate } from './stats';
 
 const earlier = (a: CalendarDate, b: CalendarDate) => (compareDates(a, b) <= 0 ? a : b);
 
@@ -43,6 +43,30 @@ export function comparisonWindows(period: Period, today: CalendarDate): Comparis
     current: customPeriod(period.start, today),
     previous: customPeriod(before.start, previousEnd),
   };
+}
+
+/** Earliest day with a record of any scope: appointment, submitted policy, or stage transition. */
+export function firstRecord(
+  data: Pick<MetricsData, 'appointments' | 'policies' | 'transitions'>,
+): CalendarDate | null {
+  let first: CalendarDate | null = null;
+  const take = (day: CalendarDate) => {
+    if (!first || compareDates(day, first) < 0) first = day;
+  };
+  for (const appointment of data.appointments) take(appointment.date);
+  for (const policy of data.policies) take(policy.submittedDate);
+  for (const transition of data.transitions) take(transition.date);
+  return first;
+}
+
+/** `windows.previous` when it starts on or after `firstRecord(data)` (mockup `prev.a >= FROM`). */
+export function previousWithData(
+  data: Pick<MetricsData, 'appointments' | 'policies' | 'transitions'>,
+  windows: ComparisonWindows | null,
+): Period | null {
+  if (!windows) return null;
+  const first = firstRecord(data);
+  return first && compareDates(windows.previous.start, first) >= 0 ? windows.previous : null;
 }
 
 /**
