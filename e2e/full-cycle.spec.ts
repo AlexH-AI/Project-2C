@@ -8,6 +8,7 @@ import {
   pickScope,
   screenSub,
   trackConsoleErrors,
+  openLedger,
 } from './support';
 
 // Spec Phase 6 §5 item 1: the whole business round on the web build, every step through the UI as
@@ -120,6 +121,7 @@ async function figures(page: Page) {
   await expect(screenSub(page)).toHaveText(
     `Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Team ${TEAM}`,
   );
+  await openLedger(page);
   const summary = page.getByRole('table', { name: 'Tổng hợp' }).getByRole('cell');
   await expect(summary).toHaveCount(SUMMARY.length);
   return { overview, appointments, reports: await summary.allInnerTexts() };

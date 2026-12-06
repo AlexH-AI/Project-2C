@@ -13,6 +13,7 @@ import {
   readWorkbook,
   seededNames,
   setTransparency,
+  openLedger,
 } from './support';
 
 // VA6b (mockup app-shell.html #privacy): the mask of VA6a on every other screen: Lịch hẹn and its
@@ -113,6 +114,8 @@ test('masked, no full name of a seeded customer is left on any screen nor in the
   await noneOf(page, names, 'Forecast');
 
   await go(page, 'Báo cáo');
+  await noneOf(page, names, 'Báo cáo, Bản tin');
+  await openLedger(page);
   const tables = page.getByRole('radiogroup', { name: 'Bảng báo cáo' }).getByRole('radio');
   for (const table of await tables.all()) {
     await table.click();
@@ -373,6 +376,7 @@ test('Xuất Excel of Báo cáo writes the file masked as unmasked, names in ful
   page,
 }) => {
   await page.goto('/#/reports');
+  await openLedger(page);
   await page
     .getByRole('radiogroup', { name: 'Bảng báo cáo' })
     .getByRole('radio', { name: 'Theo RM' })

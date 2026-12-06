@@ -23,7 +23,7 @@ import {
   comparedHeadline,
   figureChange,
 } from './brief-view';
-import { headlineFigures, ledgerRows, type LedgerData } from './ledger-view';
+import { headlineFigures, ledgerRows, type HeadlineFigure, type LedgerData } from './ledger-view';
 
 const d = calendarDate;
 const M = 1_000_000;
@@ -317,6 +317,20 @@ describe('comparedHeadline and figureChange: the four numbers of page 1', () => 
     ]);
   });
 
+  it('each way of each number: down, a count, a rate, a fall of Tỷ lệ hủy, 0.0 points', () => {
+    const change = (key: HeadlineFigure['key'], by: number) =>
+      figureChange({ key, value: 0, formula: [0, 0], change: by });
+    expect(change('revenue', -50 * M)).toEqual({ tone: 'bad', text: '▼ 50 tr' });
+    expect(change('netCount', 3)).toEqual({ tone: 'good', text: '▲ 3' });
+    expect(change('netCount', -3)).toEqual({ tone: 'bad', text: '▼ 3' });
+    expect(change('closeRate', 12.5)).toEqual({ tone: 'good', text: '▲ 12.5 điểm %' });
+    expect(change('closeRate', -12.5)).toEqual({ tone: 'bad', text: '▼ 12.5 điểm %' });
+    expect(change('cancelRate', -2)).toEqual({ tone: 'good', text: '▼ 2 điểm %' });
+    // A change of a rate that rounds to 0.0 points is none, as on the tiles (`rateTile`).
+    expect(change('cancelRate', 0.04)).toEqual({ tone: 'same', text: '=' });
+    expect(change('closeRate', -0.04)).toEqual({ tone: 'same', text: '=' });
+  });
+
   it('no change where the days before start before the first record, as the sentence (review of PR 1720)', () => {
     const fromOctober = recordsOnly(november);
     const headline = comparedHeadline(
@@ -419,12 +433,31 @@ describe('briefGoal: the line of KPI tháng', () => {
       reached: '69%',
       share: 0.69,
       tail: 'còn 620 tr',
-      gap: '620 tr',
+      bold: '620 tr',
       ok: false,
     });
     expect(goalOf(withTargets(1_000, 1_000), ALL, d(2026, 12, 2))?.tail).toBe('thiếu 620 tr');
-    expect(goalOf(withTargets(1_000, 300))).toMatchObject({ tail: 'vượt 80 tr', ok: true });
-    expect(goalOf(withTargets(800, 580))).toMatchObject({ tail: 'đúng KPI', share: 1, ok: true });
+    // At or above the KPI the whole tail is bold, the bar full (mockup `goalLine`).
+    expect(goalOf(withTargets(1_000, 300))).toMatchObject({
+      tail: 'vượt 80 tr',
+      bold: 'vượt 80 tr',
+      share: 1,
+      ok: true,
+    });
+    expect(goalOf(withTargets(800, 580))).toMatchObject({
+      tail: 'đúng KPI',
+      bold: 'đúng KPI',
+      share: 1,
+      ok: true,
+    });
+    // Doanh số below 0: nothing done of it, the bar empty.
+    const cancelled = scene([policy('re-an', d(2026, 10, 5), 100, d(2026, 11, 3))]);
+    expect(goalOf({ ...cancelled, teamTargets: targets(1_000, 1_000) })).toMatchObject({
+      reached: '0%',
+      share: 0,
+      tail: 'còn 2.1 tỷ',
+      ok: false,
+    });
     expect(goalOf(withTargets(1_000, 1_000), HUNG_DONG)?.reached).toBe('58%');
   });
 

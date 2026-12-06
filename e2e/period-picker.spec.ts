@@ -1,7 +1,14 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 
 import { ANCHOR_MORNING } from './anchor';
-import { periodLayer, periodName, periodPill, screenSub, trackConsoleErrors } from './support';
+import {
+  openLedger,
+  periodLayer,
+  periodName,
+  periodPill,
+  screenSub,
+  trackConsoleErrors,
+} from './support';
 
 // The clock stays on the pinned day so the app's today cannot move during a test.
 const TODAY = ANCHOR_MORNING;
@@ -41,6 +48,8 @@ for (const screen of ['overview', 'reports'] as const) {
   }) => {
     await page.clock.setFixedTime(TODAY);
     await page.goto(`/#/${screen}`);
+    // Báo cáo opens on Bản tin; Tổng hợp is on Sổ số.
+    if (screen === 'reports') await openLedger(page);
     const label = periodName(page);
     const figures =
       screen === 'overview'

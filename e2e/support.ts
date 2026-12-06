@@ -402,6 +402,16 @@ export const screenSub = (page: Page) => page.getByRole('banner').getByRole('par
 export const periodPill = (page: Page) =>
   page.getByRole('banner').getByRole('group', { name: 'Kỳ thống kê' });
 
+/** The switch of Báo cáo between its two faces, Bản tin and Sổ số (E2a). */
+export const reportFaces = (page: Page) =>
+  page.getByRole('radiogroup', { name: 'Cách xem báo cáo' });
+
+/** Báo cáo opens on Bản tin: turns it to Sổ số, the tables of Tổng hợp and the rest (E2a). */
+export async function openLedger(page: Page) {
+  await reportFaces(page).getByRole('radio', { name: 'Sổ số' }).click();
+  await expect(page.getByRole('table', { name: 'Tổng hợp' })).toBeVisible();
+}
+
 /** The name of the period on its pill, between ‹ and ›: it opens the layer of the kinds. */
 export const periodName = (page: Page) => periodPill(page).getByRole('button').nth(1);
 

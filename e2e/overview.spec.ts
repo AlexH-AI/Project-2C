@@ -12,6 +12,7 @@ import {
   screenSub,
   sticksOut,
   trackConsoleErrors,
+  openLedger,
 } from './support';
 
 // The e2e build pins today to Tuesday 15/09/2026 (playwright.config.ts): September is in progress.
@@ -173,7 +174,8 @@ test('a KPI tile opens Báo cáo at the period and scope viewed; the sidebar, on
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
   await expect(periodName(page)).toHaveText('Tháng 08/2026');
   await expect(scopePill(page)).toHaveText(scope);
-  // Tổng hợp has the number of the tile under Tổng số HĐ.
+  // Tổng hợp, on Sổ số, has the number of the tile under Tổng số HĐ.
+  await openLedger(page);
   const summary = page.getByRole('table', { name: 'Tổng hợp' });
   const columns = await summary.getByRole('row').nth(1).getByRole('columnheader').allTextContents();
   await expect(
@@ -266,6 +268,7 @@ test('the scope is everyone, a team or an RM, as on every screen: a team counts 
   await net.click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
   await expect(scopePill(page)).toHaveText('Team Sao Mai');
+  await openLedger(page);
   const summary = page.getByRole('table', { name: 'Tổng hợp' });
   const columns = await summary.getByRole('row').nth(1).getByRole('columnheader').allTextContents();
   await expect(
