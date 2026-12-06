@@ -74,6 +74,7 @@ function ReportsBody() {
   const [madeAt, setMadeAt] = useState(() => db.clockNow());
   const [switched, setSwitched] = useState(false);
   const turn = (next: Face) => {
+    if (next === face) return;
     setFace(next);
     setSwitched(true);
     if (next === 'brief') setMadeAt(db.clockNow());
@@ -144,7 +145,12 @@ function ReportsBody() {
       </div>
       {/* The face turned to rises once (chuyen-dong.html `#where`: "nội dung: Hiện một nhịp"); a
           period or scope picked changes it at once. */}
-      <div key={face} data-rise={switched ? '' : undefined} className="flex flex-col gap-4">
+      <div
+        key={face}
+        data-rise={switched ? '' : undefined}
+        onAnimationEnd={(event) => event.target === event.currentTarget && setSwitched(false)}
+        className="flex flex-col gap-4"
+      >
         {face === 'brief' ? (
           <BriefPages data={data} period={period} scope={picked} today={today} madeAt={madeAt} />
         ) : (

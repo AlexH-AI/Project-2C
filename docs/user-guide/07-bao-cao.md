@@ -12,6 +12,8 @@ Viên **kỳ** và viên **góc nhìn** trên thanh công cụ dùng như ở T�
 
 Khác Tổng quan: ở Báo cáo, menu góc nhìn chọn được một team (**Cả team**), và bảng chỉ tính team đó.
 
+Bấm một ô chỉ số ở [Tổng quan](02-tong-quan.md#doanh-số-và-6-chỉ-số-của-kỳ) là mở Báo cáo ở cùng kỳ và góc nhìn của Tổng quan. Mở Báo cáo từ sidebar thì vẫn là tháng hiện tại.
+
 ## Bản tin
 
 Trang 1 của Bản tin viết từ số của kỳ, theo khuôn cố định (không gọi AI):
@@ -35,8 +37,6 @@ Mỗi trang có chân trang "Trang n / N". Thanh doanh số theo team, phần nh
 ## Sổ số
 
 Bấm **Sổ số** ở công tắc đầu màn. Các mục dưới đây là bảng của Sổ số.
-
-Bấm một ô chỉ số ở [Tổng quan](02-tong-quan.md#doanh-số-và-6-chỉ-số-của-kỳ) là mở Báo cáo ở cùng kỳ và góc nhìn của Tổng quan. Mở Báo cáo từ sidebar thì vẫn là tháng hiện tại.
 
 ## Các cột
 

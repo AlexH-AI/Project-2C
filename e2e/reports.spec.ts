@@ -32,6 +32,19 @@ const FIGURES = ['Doanh số', 'Tổng số HĐ', 'Tỷ lệ chốt', 'Tỷ lệ
 /** The number of one of them, the first line under its label. */
 const figure = (page: Page, label: string) =>
   firstPage(page).getByRole('region', { name: label }).getByRole('paragraph').first();
+/** How one of them is worked out, the line under its number. */
+const formulaOf = (page: Page, label: string) =>
+  firstPage(page).getByRole('region', { name: label }).getByRole('paragraph').nth(1);
+/** The change of one of them against the period before, its pill. */
+const changeOf = (page: Page, label: string) =>
+  firstPage(page)
+    .getByRole('region', { name: label })
+    .getByText(/^([▲▼] .+|=|không so)$/);
+/** An amount as Báo cáo writes it, `411 tr`, `1.2 tỷ`, in đồng, to tell the larger. */
+const amount = (text: string) => {
+  const [number = '0', unit = ''] = text.split(' ');
+  return Number(number) * ({ tỷ: 1e9, tr: 1e6 }[unit] ?? 1);
+};
 
 test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a period or scope keeps it', async ({
   page,
@@ -57,6 +70,9 @@ test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a pe
   await pickScope(page, { team: 'Sao Mai' });
   await expect(faces.getByRole('radio', { checked: true })).toHaveText('Bản tin');
   await expect(firstPage(page)).toContainText('Team Sao Mai');
+  // The lead of a team gives its rank, not the team in front.
+  await expect(firstPage(page)).toContainText(/Đứng thứ [1-3] \/ 3 về doanh số\./);
+  await expect(firstPage(page)).not.toContainText(' dẫn đầu với ');
   // Xuất Excel stays on the toolbar of either face.
   await expect(page.getByRole('button', { name: 'Xuất Excel' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -98,12 +114,51 @@ test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentenc
   // The numbers are those of Sổ số: Tổng số HĐ and Doanh số of Tổng hợp.
   const net = (await figure(page, 'Tổng số HĐ').textContent()) ?? '';
   const revenue = (await figure(page, 'Doanh số').textContent()) ?? '';
+  const [, , cancelled] =
+    /(\d+) phát hành − (\d+) hủy/.exec((await formulaOf(page, 'Tổng số HĐ').textContent()) ?? '') ??
+    [];
+  const cancelRate = (await figure(page, 'Tỷ lệ hủy').textContent()) ?? '';
+  const cancelChange = (await changeOf(page, 'Tỷ lệ hủy').textContent()) ?? '';
+  const closeRate = (await figure(page, 'Tỷ lệ chốt').textContent()) ?? '';
+  const lead = sheet.getByRole('paragraph').filter({ hasText: ' dẫn đầu với ' });
+  const leadText = (await lead.textContent()) ?? '';
   await openLedger(page);
   const summary = page.getByRole('table', { name: 'Tổng hợp' });
   const columns = await summary.getByRole('row').nth(1).getByRole('columnheader').allTextContents();
   const cells = summary.getByRole('row').nth(2).getByRole('cell');
   await expect(cells.nth(columns.indexOf('Tổng số HĐ'))).toHaveText(net);
   await expect(cells.nth(columns.indexOf('Doanh số'))).toHaveText(revenue);
+
+  // The lead under the sentence (mockup `leadText`), from the numbers above it and Theo team:
+  // the policies after those cancelled, the team in front, Tỷ lệ hủy and its change, Tỷ lệ chốt.
+  const byTeam = page.getByRole('table', { name: 'Theo team' });
+  const sales = (
+    await byTeam.getByRole('row').nth(1).getByRole('columnheader').allTextContents()
+  ).indexOf('Doanh số');
+  const teams: { name: string; revenue: string }[] = [];
+  for (const row of await byTeam
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader') })
+    .all()) {
+    const name = (await row.getByRole('rowheader').textContent()) ?? '';
+    if (name !== 'Tổng') {
+      teams.push({ name, revenue: (await row.getByRole('cell').nth(sales).textContent()) ?? '' });
+    }
+  }
+  const top = teams.reduce((one, other) =>
+    amount(other.revenue) > amount(one.revenue) ? other : one,
+  );
+  const change = /^([▲▼]) (.+)$/.exec(cancelChange);
+  expect(leadText).toBe(
+    [
+      `${net} hợp đồng sau khi trừ ${cancelled} hợp đồng hủy.`,
+      `${top.name} dẫn đầu với ${top.revenue}.`,
+      change
+        ? `Tỷ lệ hủy ${cancelRate}, ${change[1] === '▲' ? 'tăng' : 'giảm'} ${change[2]}.`
+        : `Tỷ lệ hủy ${cancelRate}.`,
+      `Tỷ lệ chốt ${closeRate}.`,
+    ].join(' '),
+  );
 });
 
 test('a month over: compared with the whole month before, KPI tháng says what was done', async ({
