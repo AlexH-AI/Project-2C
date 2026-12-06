@@ -15,7 +15,7 @@ Bạn là Gemini 4 Neon trong Antigravity, làm việc ở repo Project-2C (`C:\
 
 ## Bối cảnh
 - Owner quyết ngày 06–07/12/2026 (ADR-0001 phụ lục M19, PR #1733): Project-2C không còn "chỉ Claude Code". Claude Code và Neon cùng làm spec, code, test, review, tài liệu theo cùng luật. PR #1733 chưa merge thì `main` vẫn ghi luật cũ: đọc phụ lục M19 trên nhánh của PR đó (`gh pr diff 1733`); đó là quyết định có hiệu lực.
-- Claude hết hạn mức khoảng 3 ngày (tới khoảng 09–10/12/2026). Anh muốn Neon tự chạy hàng đợi Issue như pipeline `auto-issues` của Claude. Hàng đợi đang chờ nằm ở HANDOFF (`node tools/handoff.mjs read`, mục "Bước kế tiếp chính xác", bước 1).
+- Claude hết hạn mức khoảng 3 ngày (tới khoảng 09–10/12/2026). Anh muốn Neon tự chạy hàng đợi Issue như pipeline `auto-issues` của Claude. Hàng đợi đang chờ nằm ở HANDOFF (`node tools/handoff.mjs read`, mục "Bước kế tiếp chính xác", dòng có chữ "Hàng đợi:").
 - Luật chung của repo ở `CLAUDE.md`: tên vậy nhưng áp cho cả Neon. Quy ước theo vùng ở `.claude/rules/*.md` (Claude Code tự nạp theo `paths:`; bạn phải tự đọc file khớp trước khi sửa vùng đó) và `CLAUDE.md` của từng package. Quyết định: `docs/decisions/` (ADR-0001 phụ lục M11, M15, M17, M18, M19).
 
 ## Việc
@@ -62,10 +62,13 @@ Phiên điều phối phải chạy tiếp được sau khi bị ngắt: mỗi n
   - cấm ghi file trong rào "không tự sửa" (dưới);
   - push lên `main` đã bị ruleset `protect-main` và hook `.githooks/pre-push` chặn; không tắt hook.
 - Thử từng luật như bảng ở `docs/setup/neon-review.md` mục 6 (dạng `command(regex:…)`, `write_file(<đường dẫn tuyệt đối có ổ đĩa, dấu />)`), ghi kết quả. Nhớ: luật `command(…)` chỉ chặn lệnh gõ thẳng, không chặn lệnh bọc (`cmd /c …`) hay ghép.
+- Bảng thử đó chạy mọi lần với `--sandbox` (`docs/setup/neon-review.md` mục 6, đoạn mở đầu), nên kết quả "luật `write_file` ràng cả lệnh terminal" (lần Q4, Q6) chỉ đúng trong sandbox. Thử lại khi không `--sandbox`: lệnh terminal gõ thẳng, bọc (`cmd /c …`) và ghép có ghi được vào một đường dẫn trong rào không. Luật không ràng terminal thì ghi rõ trong tài liệu dựng máy và thân PR skill, để Owner duyệt G6 với đúng chỗ hở.
 - Không đăng nhập, không đọc, in hay lưu token của `gh` hay `agy`. `agy` phải là bản gốc.
 
 ### Rào "không tự sửa" của agy-issues
 Pipeline merge mà Owner không xem, nên không tự sửa: rào của `auto-issues` (đầu skill đó: `CLAUDE.md` ở gốc, `.claude/settings.json`, `.claude/skills/auto-issues/**`, `.claude/skills/review-pr/**`, `.claude/rules/*.md`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md`, `tools/{auto-wait,neon-review,git-files,merge-pr,pr-status,pr-core,session-core,session-io,notes-for,notes-core,review-hint-core}*`), cộng thư mục skill của chính `agy-issues`, và `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**` ở gốc repo. Lý do phần cộng thêm: `agy` nạp quy tắc và hook từ thư mục làm việc, và hook chạy ngoài sandbox (`docs/setup/neon-review.md`, lần Q2, Q5, Q8). Issue chạm các file này thì bỏ khỏi hàng và báo Owner.
+
+Lọc ở hàng đợi và ở bước merge là chưa đủ: `agy -p` nạp `AGENTS.md`, `GEMINI.md` và hook ở `.agent\` / `.agents\` của thư mục làm việc ngay lúc khởi động (lần Q2, Q6, Q7a), và hook chạy ngoài luật deny (lần Q5). Vậy trước mỗi `agy -p` chạy ở thư mục có thay đổi của PR (review một head ở `Project-2C-review`, chạy tiếp conversation code ở checkout chính bằng `--conversation`), phiên điều phối so `gh pr diff <N> --name-only` với rào. Chạm rào thì không chạy, dừng hỏi Owner.
 
 ## Sản phẩm
 1. Skill `agy-issues` ở chỗ Antigravity nạp skill của workspace. Tra `agy help`, `agy changelog` hay tài liệu Antigravity cho đường dẫn đúng của bản đang cài (1.5.25 ngày 07/12/2026), ghi nguồn. Viết tiếng Việt như `auto-issues`, tự đủ nghĩa, kèm câu Owner gõ để chạy, để chạy tiếp sau khi dừng, và để chọn hàng đợi.

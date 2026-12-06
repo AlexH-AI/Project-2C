@@ -1,6 +1,6 @@
 # Checklist review (Project-2C)
 
-Review chạy trong **phiên Claude mới, context sạch**. Đầu vào duy nhất: Issue (spec + test chấp nhận) và diff của PR. Không đọc lịch sử phiên làm task.
+Review chạy trong **phiên Claude hay conversation Neon mới, context sạch** (ADR-0001 M19), không phải phiên đã làm task. Đầu vào duy nhất: Issue (spec + test chấp nhận) và diff của PR. Không đọc lịch sử phiên làm task.
 
 Ghi kết quả thành comment trên PR: `REVIEW: PASS` hoặc `REVIEW: CHANGES` + danh sách mục, mỗi mục trỏ `file:line`.
 

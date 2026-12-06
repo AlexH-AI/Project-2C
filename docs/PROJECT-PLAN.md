@@ -101,15 +101,17 @@ Bảng dưới là bản tóm tắt; định nghĩa đầy đủ, vai trò tính
 
 | Công cụ | Dùng trong 2C? | Ghi chú |
 |---|---|---|
-| **Claude Code** (model / effort do Owner chọn, ADR-0001 M1) | ✅ Duy nhất viết code | Viết spec, code, test, review, tài liệu. Mặc định chạy trong phiên chính; subagent / Workflow khi Owner bật (ADR-0001 M8). |
+| **Claude Code** (model / effort do Owner chọn, ADR-0001 M1) | ✅ Viết code (duy nhất tới 06/12/2026; từ 07/12/2026 cùng Neon, ADR-0001 M19) | Viết spec, code, test, review, tài liệu. Mặc định chạy trong phiên chính; subagent / Workflow khi Owner bật (ADR-0001 M8). |
 | **GitHub** (`gh`, Issues, PR, Actions, Releases) | ✅ | Nguồn sự thật cho 2 máy; CI build exe. |
 | **Antigravity IDE** | ✅ (bàn làm việc) | Owner mở terminal chạy Claude Code; không phải nơi lưu trạng thái. Từ 07/12/2026 (M19) agent Gemini của Antigravity (Neon) làm task trong repo như Claude và chạy pipeline `agy-issues`. Trước đó nó chỉ chạy review, luôn trong thư mục riêng ngoài repo: review đóng phase trong IDE (Owner chạy, M16) và, từ M17, review song song từng PR code của `auto-issues` qua Antigravity CLI `agy -p` (phiên điều phối gọi); dòng Gemini 4 Neon dưới. |
 | **OpenCode Go** | ⚠️ Chỉ làm **AI runtime của sản phẩm** (C2) | **Không** dùng `opencode` CLI để viết/review code. |
 | **Codex** (CLI / Astra) | ⚠️ Chỉ review độc lập khi đóng phase (30/09 – 01/12/2026, ADR-0001 M2; từ M16 không còn là bên mặc định) | Owner chạy; **không viết code**, không review PR task. Báo cáo bổ sung, không thay review phiên sạch; Claude kiểm lại từng phát hiện. |
-| **Gemini 4 Neon** (agent của Antigravity, gói Google AI Pro) | ⚠️ Review độc lập khi đóng phase (từ 01/12/2026, ADR-0001 M16) và review song song từng PR code của `auto-issues` qua Antigravity CLI (`agy -p`); kết luận của Neon không tự quyết, phiên điều phối chờ đủ hai kết quả (từ 01/12/2026, ADR-0001 M17, sửa 02/12/2026) | **Không viết code.** Đóng phase: Owner chạy trong Antigravity IDE, thư mục riêng ngoài repo, không mở checkout chính hay worktree review. PR code của `auto-issues`: phiên điều phối gọi `agy -p … --project neon-review` từ thư mục riêng ngoài repo, mỗi lúc một lần, và luôn chờ đủ REVIEW của Claude lẫn báo cáo Neon của cùng head rồi mới quyết bước tiếp (sửa 02/12/2026); PR ngoài `auto-issues`, PR chỉ docs và PR sổ thì Neon không review. Cả hai vai trò: báo cáo chỉ tham khảo, Claude kiểm lại từng phát hiện, chốt mức và ra kết luận (`REVIEW:` và cổng merge chỉ do Claude). **Từ 07/12/2026 (ADR-0001 M19):** Neon làm spec, code, test, review, tài liệu như Claude, theo cùng luật; pipeline `agy-issues` của Neon chỉ có Neon review (mỗi head một conversation mới, đăng `REVIEW:`), merge mọi mức qua `merge-pr`; hai vai trò trên giữ nguyên. |
+| **Gemini 4 Neon** (agent của Antigravity, gói Google AI Pro) | ⚠️ Review độc lập khi đóng phase (từ 01/12/2026, ADR-0001 M16) và review song song từng PR code của `auto-issues` qua Antigravity CLI (`agy -p`); kết luận của Neon không tự quyết, phiên điều phối chờ đủ hai kết quả (từ 01/12/2026, ADR-0001 M17, sửa 02/12/2026). ✅ Từ 07/12/2026 làm spec, code, test, review, tài liệu như Claude, có pipeline `agy-issues` riêng (ADR-0001 M19) | **Không viết code** (tới 06/12/2026). Đóng phase: Owner chạy trong Antigravity IDE, thư mục riêng ngoài repo, không mở checkout chính hay worktree review. PR code của `auto-issues`: phiên điều phối gọi `agy -p … --project neon-review` từ thư mục riêng ngoài repo, mỗi lúc một lần, và luôn chờ đủ REVIEW của Claude lẫn báo cáo Neon của cùng head rồi mới quyết bước tiếp (sửa 02/12/2026); PR ngoài `auto-issues`, PR chỉ docs và PR sổ thì Neon không review. Cả hai vai trò: báo cáo chỉ tham khảo, Claude kiểm lại từng phát hiện, chốt mức và ra kết luận (`REVIEW:` và cổng merge chỉ do Claude). **Từ 07/12/2026 (ADR-0001 M19):** Neon làm spec, code, test, review, tài liệu như Claude, theo cùng luật; pipeline `agy-issues` của Neon chỉ có Neon review (mỗi head một conversation mới, đăng `REVIEW:`), merge mọi mức qua `merge-pr`; hai vai trò trên giữ nguyên. |
 | Muse Code, Cursor | ❌ | Dành cho Project-2. |
 
 ### 3.2 Mô hình một agent — ưu, nhược, cách bù
+
+> Mục này là lý do của kế hoạch lúc chỉ có Claude Code. Từ 07/12/2026 Neon làm cùng Claude (ADR-0001 M19); Nhược 3 (hạn mức) chính là lý do của M19.
 
 - **Ưu:** nhất quán tuyệt đối về kiến trúc và phong cách; không tốn chi phí điều phối; không có lỗi "bàn giao" giữa các agent.
 - **Nhược 1 — context rot:** không subagent (mặc định, kể cả sau ADR-0001 M8) nên phiên dài sẽ đầy context, chất lượng giảm. → **Mỗi task một phiên mới** (hoặc `/clear`), đầu vào là Issue + HANDOFF + file liên quan; task đủ nhỏ (P1: ≤ ~400 dòng code sản phẩm, ≤ ~800 dòng tổng diff kể cả test).
@@ -121,6 +123,8 @@ Bảng dưới là bản tóm tắt; định nghĩa đầy đủ, vai trò tính
 ## 4. Đề xuất triển khai
 
 ### 4.1 Quy trình làm việc một agent
+
+> Từ 07/12/2026 (ADR-0001 M19) Claude Code và Neon cùng theo quy trình này; review ở phiên Claude hoặc conversation Neon sạch. Pipeline `agy-issues` của Neon chỉ có Neon review.
 
 ```
 Owner ──(chỉ dừng ở cổng G1–G8)──┐
@@ -158,7 +162,7 @@ Ngoài các cổng trên, Owner **trao quyền tự động** cho Claude (C4): t
 
 **Cơ chế kỹ thuật:**
 
-- `CLAUDE.md` là nguồn quy tắc duy nhất (không cần `AGENTS.md` vì chỉ có Claude).
+- `CLAUDE.md` là nguồn quy tắc duy nhất, áp cho cả Neon (ADR-0001 M19). Repo không có `AGENTS.md` / `GEMINI.md`; hai file đó nằm trong rào "không tự sửa" của `agy-issues`, vì `agy` nạp chúng từ thư mục làm việc (M19). Trước 07/12/2026 lý do là "chỉ có Claude".
 - Ghi rõ trong `CLAUDE.md`: ~~**không dùng subagent / Agent tool**~~ (bỏ 17/10/2026, ADR-0001 M8: subagent / Workflow khi Owner bật; đã gỡ `permissions.deny`); model và effort do Owner chọn từng phiên (ADR-0001 M1; ban đầu Opus 5.5, effort medium). Phase 1 kiểm tra khả năng chặn cứng Agent tool bằng `permissions.deny` trong `.claude/settings.json`.
 - Không cần `dispatch.ps1`, không cần worktree song song: làm tuần tự từng task trên nhánh riêng (mặc định; subagent ghi file song song dùng worktree riêng — ADR-0001 M8).
 
