@@ -19,6 +19,7 @@ import {
   briefGoal,
   briefHeadline,
   briefLead,
+  briefMarkUnit,
   briefPageCount,
   briefWhen,
   comparedHeadline,
@@ -344,13 +345,15 @@ describe('comparedHeadline and figureChange: the four numbers of page 1', () => 
   });
 
   it('the line under them: the days compared with, or why there are none', () => {
-    const line = (period: Period, data = november) =>
+    const line = (period: Period, data = november, today = TODAY) =>
       comparedLine(
-        comparedHeadline(data, headlineFigures(data, period, ALL, TODAY))!,
+        comparedHeadline(data, headlineFigures(data, period, ALL, today))!,
         period,
-        TODAY,
+        today,
       );
     expect(line(NOVEMBER)).toBe('Mức đổi so với 01/10 – 10/10');
+    // On the last day of the period it is still in progress: compared with as many days, not whole.
+    expect(line(NOVEMBER, november, d(2026, 11, 30))).toBe('Mức đổi so với 01/10 – 30/10');
     expect(line(periodOf('month', d(2026, 10, 1)))).toBe('Mức đổi so với cả Tháng 09/2026');
     expect(line(customPeriod(d(2026, 11, 1), TODAY))).toBe('Kỳ Tùy chọn không so với kỳ trước');
     expect(line(NOVEMBER, recordsOnly(november))).toBe(
@@ -518,8 +521,20 @@ describe('briefWhen: the days of the letterhead', () => {
 });
 
 describe('briefPageCount: the pages of Bản tin', () => {
-  it('page 1 alone so far', () => {
-    expect(briefPageCount()).toBe(1);
+  it('pages 1 and 2 once the period has started; page 1 alone before', () => {
+    expect(briefPageCount(NOVEMBER, ALL, TODAY)).toBe(2);
+    expect(briefPageCount(NOVEMBER, AN, TODAY)).toBe(2);
+    expect(briefPageCount(periodOf('month', d(2026, 12, 1)), ALL, TODAY)).toBe(1);
+  });
+});
+
+describe('briefMarkUnit: the unit of a mark row on page 1', () => {
+  it('day for a day or week, week for a month, month for a year, mark for a custom range', () => {
+    expect(briefMarkUnit(periodOf('day', TODAY))).toBe('day');
+    expect(briefMarkUnit(periodOf('week', TODAY))).toBe('day');
+    expect(briefMarkUnit(NOVEMBER)).toBe('week');
+    expect(briefMarkUnit(periodOf('year', TODAY))).toBe('month');
+    expect(briefMarkUnit(customPeriod(d(2026, 11, 1), TODAY))).toBe('mark');
   });
 });
 

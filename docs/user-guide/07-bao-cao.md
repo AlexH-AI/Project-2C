@@ -32,7 +32,15 @@ Trang 1 của Bản tin viết từ số của kỳ, theo khuôn cố định (k
 
 Kỳ chưa bắt đầu thì trang chỉ có đầu thư và một câu cho biết kỳ bắt đầu ngày nào.
 
-Mỗi trang có chân trang "Trang n / N". Thanh doanh số theo team, phần nhận xét, bảng kết quả và trang 2 (kết quả từng RM, HĐ hủy gần nhất) sẽ thêm sau.
+Dưới bốn số:
+
+- **Doanh số theo team:** mỗi team một thanh, phần giữ màu vàng và phần HĐ hủy đã trừ gạch chéo đỏ. Góc nhìn một team: theo RM (tối đa sáu RM có HĐ, nhiều Doanh số trước); góc nhìn một RM: theo từng mốc của kỳ.
+- **Nhận xét:** đúng các câu Điểm nhấn của [Tổng quan](02-tong-quan.md) cùng kỳ và góc nhìn, tối đa bốn câu; trên trang không bấm được.
+- **Kết quả theo team:** HĐ phát hành, HĐ hủy, Tổng số HĐ, Doanh số, hai tỷ lệ, kỳ Tháng thêm KPI tháng · đạt; góc nhìn một team hay RM: theo mốc.
+
+Trang 2 ghi kết quả từng RM, xếp dưới team của mình (góc nhìn một RM không có phần này), rồi 5 HĐ hủy gần nhất trong kỳ; đủ danh sách ở Sổ số và file Excel. Khi bật che tên, tên KH ở danh sách HĐ hủy thành chữ cái đầu.
+
+Mỗi trang có chân trang "Trang n / N".
 
 ## Sổ số
 

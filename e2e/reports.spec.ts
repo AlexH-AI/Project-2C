@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures';
 import {
   amountOf,
+  holdClock,
   openLedger,
   pastTheWindow,
   periodPill,
@@ -26,20 +27,22 @@ async function openReports(page: Page) {
   };
 }
 
-/** Page 1 of Bản tin, the only page until #1700 adds page 2. */
-const firstPage = (page: Page) => page.getByRole('article', { name: 'Trang 1 / 1' });
+/** Page 1 of Bản tin: of 2 once the period has started, of 1 before. */
+const firstPage = (page: Page) => page.getByRole('article', { name: /^Trang 1 \// });
+/** Page 2 of Bản tin: each RM under its team, the latest cancelled policies. */
+const secondPage = (page: Page) => page.getByRole('article', { name: 'Trang 2 / 2' });
 /** The four numbers of page 1, by their labels. */
 const FIGURES = ['Doanh số', 'Tổng số HĐ', 'Tỷ lệ chốt', 'Tỷ lệ hủy'];
 /** The number of one of them, the first line under its label. */
 const figure = (page: Page, label: string) =>
-  firstPage(page).getByRole('region', { name: label }).getByRole('paragraph').first();
+  firstPage(page).getByRole('region', { name: label, exact: true }).getByRole('paragraph').first();
 /** How one of them is worked out, the line under its number. */
 const formulaOf = (page: Page, label: string) =>
-  firstPage(page).getByRole('region', { name: label }).getByRole('paragraph').nth(1);
+  firstPage(page).getByRole('region', { name: label, exact: true }).getByRole('paragraph').nth(1);
 /** The change of one of them against the period before, its pill. */
 const changeOf = (page: Page, label: string) =>
   firstPage(page)
-    .getByRole('region', { name: label })
+    .getByRole('region', { name: label, exact: true })
     .getByText(/^([▲▼] .+|=|không so)$/);
 
 test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a period or scope keeps it', async ({
@@ -50,10 +53,11 @@ test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a pe
   const faces = reportFaces(page);
   await expect(faces.getByRole('radio')).toHaveText(['Bản tin', 'Sổ số']);
   await expect(faces.getByRole('radio', { checked: true })).toHaveText('Bản tin');
-  await expect(page.getByText('1 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
-  await expect(firstPage(page)).toContainText('Trang 1 / 1');
+  await expect(page.getByText('2 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
+  await expect(firstPage(page)).toContainText('Trang 1 / 2');
+  await expect(secondPage(page)).toContainText('Trang 2 / 2');
   // Each page heads its part of the list of headings, under "Báo cáo".
-  await expect(page.getByRole('heading', { level: 2, name: 'Trang 1 / 1' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Trang 1 / 2', 'Trang 2 / 2']);
   await expect(page.getByRole('table', { name: 'Tổng hợp' })).toHaveCount(0);
 
   await faces.getByRole('radio', { name: 'Sổ số' }).click();
@@ -90,11 +94,11 @@ test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentenc
   await expect(sheet).toContainText(/Lập lúc \d\d:\d\d ngày 15\/09\/2026/);
   // Compared with as many days of August (C01): the sentence and the line under the numbers.
   await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(
-    /^Doanh số -?[\d.]+ (tỷ|tr|K|VNĐ)(, (tăng|giảm) [\d.]+ (tỷ|tr|K|VNĐ) so với|, bằng) 01\/08 – 15\/08\.$/,
+    /^Doanh số -?[\d.,]+ ?(tỷ|tr|K|VNĐ)(, (tăng|giảm) [\d.,]+ ?(tỷ|tr|K|VNĐ) so với|, bằng) 01\/08 – 15\/08\.$/,
   );
   await expect(sheet).toContainText('Mức đổi so với 01/08 – 15/08');
   for (const label of FIGURES) {
-    const one = sheet.getByRole('region', { name: label });
+    const one = sheet.getByRole('region', { name: label, exact: true });
     // The number, how it is worked out, and its change against those days, or "không so".
     await expect(one.getByRole('paragraph')).toHaveCount(2);
     await expect(one).toContainText(/[▲▼=]|không so/);
@@ -103,10 +107,10 @@ test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentenc
     /\d+ phát hành − \d+ hủy/,
   );
   // Every team has its KPI tháng of September: the part done, what is left of it or over.
-  await expect(sheet.getByRole('img', { name: /^Đã đạt [\d.]+% KPI tháng$/ })).toBeVisible();
-  await expect(sheet).toContainText(/KPI tháng [\d.]+ (tỷ|tr)/);
+  await expect(sheet.getByRole('img', { name: /^Đã đạt [\d.,]+% KPI tháng$/ })).toBeVisible();
+  await expect(sheet).toContainText(/KPI tháng [\d.,]+ ?(tỷ|tr|K|VNĐ)/);
   await expect(sheet).toContainText(
-    /đã đạt [\d.,]+% · (còn [\d.]+ ?(tỷ|tr|K)|vượt [\d.]+ ?(tỷ|tr|K)|đúng KPI)/,
+    /đã đạt [\d.,]+% · (còn [\d.,]+ ?(tỷ|tr|K|VNĐ)|vượt [\d.,]+ ?(tỷ|tr|K|VNĐ)|đúng KPI)/,
   );
 
   // The numbers are those of Sổ số: Tổng số HĐ and Doanh số of Tổng hợp.
@@ -159,6 +163,121 @@ test('page 1 of Toàn bộ · the month in progress: the letterhead, the sentenc
   );
 });
 
+test('page 1, below the numbers: Doanh số by team, Nhận xét as Điểm nhấn, Kết quả by team', async ({
+  page,
+}) => {
+  // The same period and scope on Tổng quan: its sentences of Điểm nhấn.
+  await page.goto('/#/overview');
+  const highlighted = page.getByRole('region', { name: 'Điểm nhấn' }).getByRole('listitem');
+  await expect(highlighted.first()).toBeVisible();
+  const said = await highlighted.allTextContents();
+  expect(said.length).toBeGreaterThan(0);
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Báo cáo' })
+    .click();
+  const sheet = firstPage(page);
+  const bars = sheet.getByRole('region', { name: 'Doanh số theo team' });
+  await expect(bars.getByRole('listitem')).toHaveCount(3);
+  await expect(bars.getByRole('listitem').first()).toContainText('Bình Minh');
+  await expect(bars).toContainText('FYP hủy (đã trừ)');
+  // Nhận xét says the very sentences, in their order, with no link to follow.
+  const notes = sheet.getByRole('region', { name: 'Nhận xét' });
+  await expect(notes.getByRole('listitem')).toHaveText(said);
+  await expect(notes.getByRole('link')).toHaveCount(0);
+  const table = sheet.getByRole('region', { name: 'Kết quả theo team' }).getByRole('table');
+  await expect(table.getByRole('rowheader')).toHaveText([
+    'Bình Minh',
+    'Hừng Đông',
+    'Sao Mai',
+    'Tổng',
+  ]);
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Team',
+    'HĐ phát hành',
+    'HĐ hủy',
+    'Tổng số HĐ',
+    'Doanh số',
+    'Tỷ lệ hủy',
+    'Tỷ lệ chốt',
+    'KPI tháng · đạt',
+  ]);
+});
+
+test('a team, an RM: Doanh số by RM, by week, Kết quả by mark; a month over says nothing ahead', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  await pickScope(page, { team: 'Sao Mai' });
+  const sheet = firstPage(page);
+  await expect(sheet.getByRole('region', { name: 'Doanh số theo RM' })).toBeVisible();
+  const marksSection = sheet.getByRole('region', { name: 'Kết quả theo mốc' });
+  await expect(marksSection).toContainText('mỗi dòng một tuần của kỳ');
+  const marks = marksSection.getByRole('table');
+  await expect(marks.getByRole('columnheader').first()).toHaveText('Tuần');
+  await expect(marks.getByRole('columnheader').last()).toHaveText('Tỷ lệ chốt');
+  await expect(marks.getByRole('rowheader').last()).toHaveText('Tổng');
+  await expect(secondPage(page).getByRole('region', { name: 'Kết quả theo RM' })).toContainText(
+    '10 RM của team',
+  );
+
+  await pickFirstRm(page, 'Sao Mai');
+  await expect(sheet.getByRole('region', { name: 'Doanh số theo tuần' })).toBeVisible();
+  await expect(marksSection).toBeVisible();
+  await expect(secondPage(page).getByRole('region', { name: 'Kết quả theo RM' })).toHaveCount(0);
+  await expect(secondPage(page).getByRole('region', { name: 'HĐ hủy trong kỳ' })).toBeVisible();
+
+  // A month over: Nhận xét has nothing of what is ahead, no Forecast.
+  await pickScope(page, 'all');
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  await expect(sheet).toContainText('01/08 – 31/08/2026');
+  await expect(sheet.getByRole('region', { name: 'Nhận xét' })).not.toContainText('dự kiến');
+});
+
+test('page 2: each RM under its team, the latest five cancelled, the customer masked', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  await pickPeriodKind(page, 'Năm');
+  const sheet = secondPage(page);
+  await expect(sheet).toContainText('Báo cáo kết quả kinh doanh · Năm 2026');
+  const rms = sheet.getByRole('region', { name: 'Kết quả theo RM' }).getByRole('table');
+  await expect(rms.getByRole('rowheader')).toHaveCount(3 + 30 + 1);
+  await expect(rms.getByRole('rowheader').first()).toHaveText('Bình Minh');
+  await expect(rms.getByRole('rowheader').last()).toHaveText('Tổng');
+  const cancelled = sheet.getByRole('region', { name: 'HĐ hủy trong kỳ' });
+  await expect(cancelled).toContainText(
+    'trang này ghi 5 HĐ gần nhất, đủ danh sách ở Sổ số và file Excel',
+  );
+  const customer = cancelled.getByRole('table').getByRole('row').nth(1).getByRole('cell').nth(1);
+  await expect(cancelled.getByRole('table').getByRole('row')).toHaveCount(1 + 5);
+  const name = (await customer.textContent()) ?? '';
+  await page.getByRole('button', { name: 'Che tên khách hàng' }).click();
+  await expect(customer).toHaveText(/^(\p{Lu}\. )*\p{Lu}\.$/u);
+  await expect(customer).not.toHaveText(name);
+  // The names of RM and teams stay.
+  await expect(rms.getByRole('rowheader').first()).toHaveText('Bình Minh');
+});
+
+test('under reduced motion the face switch drops data-rise; past midnight the letterhead updates', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2026, 8, 15, 23, 59) });
+  await page.goto('/#/reports');
+  const sheet = firstPage(page);
+  await expect(sheet).toContainText('Lập lúc 23:59 ngày 15/09/2026');
+  await page.clock.fastForward(2 * 60_000);
+  await expect(sheet).toContainText(/Lập lúc 00:0\d ngày 16\/09\/2026/);
+  await expect(sheet).toContainText('01/09 – 16/09/2026 (MTD)');
+
+  // Reduced motion (the default of e2e): data-rise clears by timer rather than animationend.
+  await holdClock(page);
+  await reportFaces(page).getByRole('radio', { name: 'Sổ số' }).click();
+  await expect(page.locator('main [data-rise]')).toHaveCount(1);
+  await page.clock.runFor(1_100);
+  await expect(page.locator('main [data-rise]')).toHaveCount(0);
+});
+
 test('a month over: compared with the whole month before, KPI tháng says what was done', async ({
   page,
 }) => {
@@ -168,7 +287,7 @@ test('a month over: compared with the whole month before, KPI tháng says what w
   await expect(sheet).toContainText('01/08 – 31/08/2026');
   await expect(sheet).toContainText('Mức đổi so với cả Tháng 07/2026');
   await expect(sheet).toContainText(
-    /đã đạt [\d.,]+% · (thiếu [\d.]+ ?(tỷ|tr|K)|vượt [\d.]+ ?(tỷ|tr|K)|đúng KPI)/,
+    /đã đạt [\d.,]+% · (thiếu [\d.,]+ ?(tỷ|tr|K|VNĐ)|vượt [\d.,]+ ?(tỷ|tr|K|VNĐ)|đúng KPI)/,
   );
   await expect(sheet).not.toContainText(' · còn ');
 });
@@ -179,6 +298,8 @@ test('a period not started: the letterhead and what it says alone; a new RM: 0 a
   await page.goto('/#/reports');
   await periodPill(page).getByRole('button', { name: 'Kỳ sau' }).click();
   const sheet = firstPage(page);
+  await expect(page.getByText('1 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
   await expect(sheet).toContainText('01/10 – 31/10/2026 · chưa bắt đầu');
   await expect(sheet.getByRole('heading', { level: 3 })).toHaveText('Kỳ chưa bắt đầu.');
   await expect(sheet).toContainText(

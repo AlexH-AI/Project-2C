@@ -219,10 +219,13 @@ export function comparedLine(headline: Headline, period: Period, today: Calendar
 }
 
 /**
- * The pages of Bản tin, one number for the line by the switch and the foot of each page: page 1 so
- * far (page 2 follows, Issue 1700).
+ * The pages of Bản tin, by period and scope (mockup `pagesOf`): 1 before the period starts, 2 once
+ * it has (pages 3 and 4 follow in E2b, where an RM has 3 and the rest 4).
  */
-export const briefPageCount = (): number => 1;
+export function briefPageCount(period: Period, scope: Scope, today: CalendarDate): number {
+  void scope;
+  return countedWindow(period, today) ? 2 : 1;
+}
 
 /** What the bars of page 1 are of: the teams, the RM of a team, or the marks of an RM. */
 export type BarsBy = 'team' | 'rm' | 'day' | 'week' | 'month' | 'mark';
@@ -251,6 +254,11 @@ const MARK_UNIT = {
   year: 'month',
   custom: 'mark',
 } as const;
+
+export type MarkUnit = (typeof MARK_UNIT)[keyof typeof MARK_UNIT];
+
+/** The unit of a mark row on page 1 (mockup `firstOf`, `pagesOf`). */
+export const briefMarkUnit = (period: Period): MarkUnit => MARK_UNIT[period.kind];
 const RM_BARS = 6;
 
 /**
