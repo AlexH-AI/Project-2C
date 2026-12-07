@@ -1291,17 +1291,13 @@
     page-break-inside: avoid;
   }
 
-  /* macOS WKWebView (`NSPrintOperation`) keeps its own printable bounds (often US Letter 255.4 mm
-     or printer margins < 271 mm), so stretching `.paper` to 271 mm pushes every `<footer>` onto a
-     blank trailing sheet (4 -> 8 pages). Keep natural block flow on macOS; keep the 271 mm flex
-     column on Windows WebView2 where A4 printable height is exact. */
+  /* macOS WKWebView (`NSPrintOperation`) uses the system default paper size (often US Letter
+     279.4 mm -> 255.4 mm printable after 12 mm margins) instead of CSS `@page size: A4`, so
+     271 mm pushes every `<footer>` onto a blank trailing sheet (4 -> 8 pages). Using 250 mm keeps
+     `<footer>` pinned at the bottom of both US Letter and A4 without overflowing; Windows WebView2
+     keeps the exact 271 mm A4 height. */
   html[data-os='mac'] .paper {
-    display: block;
-    min-height: 0;
-  }
-
-  html[data-os='mac'] .paper > footer {
-    margin-top: 12px;
+    min-height: 250mm;
   }
 
   .paper [data-print-keep] {

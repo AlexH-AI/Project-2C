@@ -1309,33 +1309,26 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
   );
   // Pages 1..3 force a page break after; last page does not add a blank trailing sheet.
   expect(await pageBreaks(articles)).toEqual([true, true, true, false]);
+  const sheetFooters = () =>
+    articles.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const sheet = node.getBoundingClientRect();
+        const foot = node.querySelector('footer')!.getBoundingClientRect();
+        return {
+          height: Math.round(sheet.height),
+          gap: Math.round(Math.abs(sheet.bottom - foot.bottom)),
+        };
+      }),
+    );
   // Windows WebView2 stretches each sheet to A4 printable height (271mm ≈ 1024px) with footer at
-  // the bottom; macOS WKWebView keeps natural block flow so smaller OS printable bounds never push
-  // footers onto blank trailing sheets (4 -> 8 pages).
+  // the bottom; macOS WKWebView uses 250mm (≈ 945px) so `<footer>` stays pinned at the bottom of
+  // both US Letter (255.4mm printable) and A4 without spilling onto blank trailing sheets.
   const os = await page.evaluate(() => document.documentElement.dataset.os);
-  const footers = await articles.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const sheet = node.getBoundingClientRect();
-      const foot = node.querySelector('footer')!.getBoundingClientRect();
-      const style = getComputedStyle(node);
-      return {
-        display: style.display,
-        minHeight: style.minHeight,
-        height: Math.round(sheet.height),
-        gap: Math.round(Math.abs(sheet.bottom - foot.bottom)),
-      };
-    }),
-  );
-  for (const one of footers) {
-    if (os === 'mac') {
-      expect(one.display).toBe('block');
-      expect(one.minHeight).toBe('0px');
-      expect(one.height).toBeLessThan(950);
-    } else {
-      expect(one.height).toBeGreaterThanOrEqual(1020);
-      expect(one.height).toBeLessThanOrEqual(1030);
-      expect(one.gap).toBeLessThanOrEqual(2);
-    }
+  const [minH, maxH] = os === 'mac' ? [940, 952] : [1020, 1030];
+  for (const one of await sheetFooters()) {
+    expect(one.height).toBeGreaterThanOrEqual(minH);
+    expect(one.height).toBeLessThanOrEqual(maxH);
+    expect(one.gap).toBeLessThanOrEqual(2);
   }
   // RM rows stay indented under team rows in print; Cancelled stays together without orphaning its heading.
   await expect(secondPage(page).locator('tr[data-rm] > th').first()).toHaveCSS(
@@ -1366,10 +1359,16 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
     expect(withHf.tj).toBeGreaterThan(0);
     expect(withHf.tj).toBe(withoutHf.tj);
 
-    // Simulate macOS (`data-os="mac"`) on tighter US Letter printable bounds (255.4 mm): still 4 sheets.
+    // Simulate macOS (`data-os="mac"`) on tighter US Letter printable bounds (255.4 mm): still 4 sheets
+    // with footer pinned at 250 mm (no 4 -> 8 spill).
     await page.evaluate(() => {
       document.documentElement.dataset.os = 'mac';
     });
+    for (const one of await sheetFooters()) {
+      expect(one.height).toBeGreaterThanOrEqual(940);
+      expect(one.height).toBeLessThanOrEqual(952);
+      expect(one.gap).toBeLessThanOrEqual(2);
+    }
     const macLetterPdf = pdfStats(
       await page.pdf({
         format: 'Letter',
