@@ -499,6 +499,28 @@
   border-bottom: 3px double var(--text-3);
 }
 
+/* One column bar of Xu hướng on the last page of Bản tin (ui2.css 17, `.trend i`). */
+@utility trend-bar {
+  width: min(100%, 72px);
+  min-height: 2px;
+  border-radius: calc(4px * var(--r-k));
+  corner-shape: var(--r-curve);
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  &[data-current] {
+    background: var(--accent);
+  }
+  &[data-negative] {
+    background: var(--danger);
+  }
+}
+
+/* Metric definitions on the last page of Bản tin (ui2.css 17, `.defs`). */
+@utility paper-defs {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 5px 14px;
+}
+
 /* A page of Bản tin (ui2.css 17, `.paper`): a sheet of its own on the dark of the app, at most
    860 px wide, its margins narrower in a narrow window so nothing goes past it (mockup `#views`). */
 @utility paper {

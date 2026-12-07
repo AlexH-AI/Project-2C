@@ -247,6 +247,48 @@ export const en: EnglishMessages = {
   },
   'reports.brief.cancelled.none': 'none',
   'reports.brief.cancelled.empty': 'No policies were cancelled in this period.',
+  // E2b (Issue 1701): page 3 activity, page 4 Trends, and metric definitions shared with E6a.
+  'reports.brief.appointments': 'Appointments in the period',
+  'reports.brief.appointments.meta': 'four groups; "Scheduled" are upcoming appointments',
+  'reports.brief.conversion': 'From meeting to policy',
+  'reports.brief.conversion.meta': 'each column counts activity in the period',
+  'reports.brief.customers': 'Customers by stage',
+  'reports.brief.customers.meta': 'as of {date}',
+  'reports.brief.trend.title': {
+    one: 'Trend · last {count} period',
+    other: 'Trends · last {count} periods',
+  },
+  'reports.brief.trend.chart': {
+    one: 'Total FYP over the last {count} period',
+    other: 'Total FYP over the last {count} periods',
+  },
+  'reports.brief.trend.each.week': 'Total FYP per week',
+  'reports.brief.trend.each.month': 'Total FYP per month',
+  'reports.brief.trend.each.year': 'Total FYP per year',
+  'reports.def.title': 'Metric definitions',
+  'reports.def.net.term': 'Total policies',
+  'reports.def.net.body':
+    'Policies issued − policies cancelled in the period. Can be negative in a short period.',
+  'reports.def.revenue.term': 'Total FYP',
+  'reports.def.revenue.body':
+    'Issued FYP − cancelled FYP. Cancelled policies count in the period of their cancellation date, so past periods never change later.',
+  'reports.def.cancelRate.term': 'Cancellation rate',
+  'reports.def.cancelRate.body':
+    'Policies cancelled ÷ policies issued in the period. "—" when no policies were issued; can exceed 100%.',
+  'reports.def.closeRate.term': 'Close rate',
+  'reports.def.closeRate.body':
+    'Policies issued ÷ Referrals in the period, before cancelled policies. "—" when there are no referrals.',
+  'reports.def.rf.term': 'Referrals',
+  'reports.def.rf.body':
+    'A Met appointment that moves a customer from N4 / N3 to N2 / N1; counted on the meeting date.',
+  'reports.def.caseSize.term': 'Case size',
+  'reports.def.caseSize.body': 'Sum of submitted FYP of policies submitted in the period.',
+  'reports.def.target.term': 'Monthly target (KPI)',
+  'reports.def.target.body':
+    'Total FYP target of a team for a month; the overall target is the sum of all teams.',
+  'reports.def.compared.term': 'Comparison period',
+  'reports.def.compared.body':
+    'A period in progress is compared with as many days of the previous period (a Year: to the same date); a completed period with the whole previous period.',
   'reports.col.teamRm': 'Team / RM',
   'overview.kpiOpen': 'Open {label} in Reports',
   'overview.wholePeriod': 'the whole of {period}',

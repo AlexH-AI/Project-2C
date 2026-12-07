@@ -4,6 +4,7 @@ import {
   compareDates,
   customPeriod,
   formatDate,
+  formatDayMonth,
   formatNumber,
   formatPercentage,
   formatPeriodValue,
@@ -20,6 +21,7 @@ import {
   type TeamStanding,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
+import { scopeName } from '../../shell/scope';
 import { formatAmountCompact } from '../money-view';
 import { listed } from '../overview/highlight-text';
 import {
@@ -32,8 +34,9 @@ import {
   pointsDelta,
   type KpiDelta,
 } from '../overview/overview-view';
-import type { Headline, HeadlineFigure, LedgerRow, LedgerRows } from './ledger-view';
+import type { Headline, HeadlineFigure, LedgerData, LedgerRow, LedgerRows } from './ledger-view';
 import type { ReportData, ReportRow } from './reports-view';
+import { trendRows, type TrendRow } from './trend-view';
 
 /** The sentence page 1 of Bản tin opens with; the Excel file writes its text plain. */
 export interface BriefHeadline {
@@ -217,12 +220,12 @@ export function comparedLine(headline: Headline, period: Period, today: Calendar
 }
 
 /**
- * The pages of Bản tin, by period and scope (mockup `pagesOf`): 1 before the period starts, 2 once
- * it has (pages 3 and 4 follow in E2b, where an RM has 3 and the rest 4).
+ * The pages of Bản tin, by period and scope (mockup `pagesOf`): 1 before the period starts; once
+ * started, 3 for an RM (page 2 carries cancelled policies and activity) and 4 for Toàn bộ or a team.
  */
 export function briefPageCount(period: Period, scope: Scope, today: CalendarDate): number {
-  void scope;
-  return countedWindow(period, today) ? 2 : 1;
+  if (!countedWindow(period, today)) return 1;
+  return scope.kind === 'rm' ? 3 : 4;
 }
 
 /** What the bars of page 1 are of: the teams, the RM of a team, or the marks of an RM. */
@@ -353,3 +356,103 @@ export function briefWhen(period: Period, today: CalendarDate): string {
   const range = span(period.start, today);
   return t('reports.brief.when', { range, note: periodFlag(period, today) });
 }
+
+/** One column of the Xu hướng chart on the last page (mockup `trendHtml`). */
+export interface BriefTrendColumn {
+  readonly key: string;
+  readonly label: string;
+  readonly amount: string;
+  /** Of the column's bar track, 0 to 1 (0 for negative or 0 Doanh số). */
+  readonly share: number;
+  readonly rest: number;
+  readonly current: boolean;
+  readonly untilToday: boolean;
+  readonly negative: boolean;
+}
+
+/** Xu hướng on the last page of Bản tin: columns and six-row table (G3 đợt e điểm 5). */
+export interface BriefTrend {
+  readonly heading: string;
+  readonly meta: string;
+  readonly chartLabel: string;
+  readonly firstColumn: string;
+  readonly columns: readonly BriefTrendColumn[];
+  readonly rows: readonly TrendRow[];
+}
+
+const trendShortLabel = (period: Period): string =>
+  period.kind === 'week'
+    ? t('sep.range', { from: formatDayMonth(period.start), to: formatDayMonth(period.end) })
+    : formatPeriodValue(period);
+
+/**
+ * Xu hướng for the last page of Bản tin (mockup `trendHtml`, ý 35): null when `trendRows` is null
+ * (day, custom) or has fewer than two periods (review of PR 1717), leaving definitions alone.
+ */
+export function briefTrend(
+  data: LedgerData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+): BriefTrend | null {
+  if (period.kind !== 'week' && period.kind !== 'month' && period.kind !== 'year') return null;
+  const rows = trendRows(data, period, scope, today);
+  if (!rows || rows.length < 2) return null;
+  const top = Math.max(0, ...rows.map((row) => row.metrics?.revenue ?? 0));
+  const columns = rows.map((row): BriefTrendColumn => {
+    const revenue = row.metrics?.revenue ?? null;
+    const share = top > 0 && revenue !== null && revenue > 0 ? revenue / top : 0;
+    return {
+      key: row.key,
+      label: trendShortLabel(row.period),
+      amount: revenue === null ? t('overview.none') : formatAmountCompact(revenue),
+      share,
+      rest: 1 - share,
+      current: row.current,
+      untilToday: row.untilToday,
+      negative: (revenue ?? 0) < 0,
+    };
+  });
+  const running = t('overview.flag.toToday');
+  const named = rows.map((row) => ({
+    ...row,
+    name: joinParts([row.name, row.untilToday && running]),
+  }));
+  return {
+    heading: t('reports.brief.trend.title', { count: rows.length }),
+    meta: joinParts([
+      t(`reports.brief.trend.each.${period.kind}`),
+      scopeName(scope, data.teams, data.people),
+    ]),
+    chartLabel: t('reports.brief.trend.chart', { count: rows.length }),
+    firstColumn: t(`period.${period.kind}`),
+    columns,
+    rows: named,
+  };
+}
+
+const DEFINITION_KEYS = [
+  'net',
+  'revenue',
+  'cancelRate',
+  'closeRate',
+  'rf',
+  'caseSize',
+  'target',
+  'compared',
+] as const;
+
+/** One metric and its definition, shared by the last page of Bản tin and the Định nghĩa sheet (E6a). */
+export interface MetricDefinition {
+  readonly key: (typeof DEFINITION_KEYS)[number];
+  readonly term: string;
+  readonly body: string;
+}
+
+/** Metric definitions (mockup `DEFS`, ADR-0007 and its appendices), read from i18n without UI. */
+export const reportDefinitions = (): MetricDefinition[] =>
+  DEFINITION_KEYS.map((key) => ({
+    key,
+    term: t(`reports.def.${key}.term`),
+    body: t(`reports.def.${key}.body`),
+  }));

@@ -1,6 +1,7 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { Fragment, useId, useMemo, type ReactNode } from 'react';
 import {
   addMoney,
+  compareDates,
   formatDate,
   formatLocalTime,
   fromLocalDate,
@@ -25,13 +26,16 @@ import {
   briefLead,
   briefMarkUnit,
   briefPageCount,
+  briefTrend,
   briefWhen,
   comparedHeadline,
   comparedLine,
   figureChange,
   figureFormula,
+  reportDefinitions,
   type BriefBars,
   type BriefGoal,
+  type BriefTrend,
   type MarkUnit,
 } from './brief-view';
 import {
@@ -41,9 +45,11 @@ import {
   ledgerRows,
   type CancelledRow,
   type Headline,
+  type LedgerColumn,
   type LedgerRow,
 } from './ledger-view';
 import { summaryMeta } from './reports-view';
+import { trendColumns } from './trend-view';
 
 const LABEL = 'm-0 mb-2.5 text-xs font-bold tracking-widest text-accent uppercase';
 const NONE = 'm-0 text-sm text-fg-2';
@@ -99,13 +105,13 @@ export interface BriefView {
 }
 
 /**
- * Bản tin, pages 1 and 2 (mockup bao-cao.html `#brief`, `#views`, `#states`): each page a block of
- * its own, with its letterhead or running head and its foot "Trang n / N", so that a page prints on
- * one sheet (E4). Page 1: the letterhead, the sentence and its lead, the four numbers and their
- * change, KPI tháng, Doanh số of each part, Nhận xét (the sentences of Điểm nhấn for the period and
- * scope, no link), Kết quả by team (a team, an RM: by mark). Page 2: each RM under its team (not for
- * an RM), the latest cancelled policies, the customer through the mask. Before the period starts,
- * page 1 alone: its letterhead and what it says of the period.
+ * Bản tin (mockup bao-cao.html `#brief`, `#trend`, `#views`, `#states`): four pages for Toàn bộ
+ * and a team, three for an RM (whose page 2 carries both cancelled policies and activity). Each
+ * page is a block of its own with letterhead or running head and foot "Trang n / N" (E4 prints one
+ * page per sheet). Page 1: letterhead, sentence and lead, four numbers, KPI tháng, Doanh số bars,
+ * Nhận xét, Kết quả. Page 2: Kết quả by RM and latest five cancelled policies (RM: cancelled +
+ * activity). Page 3: activity (appointments, conversion, customers). Last page: Xu hướng (when
+ * `briefTrend` is non-null) and metric definitions. Before the period starts, page 1 alone.
  */
 export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
   const pageHeadingId = useId();
@@ -118,6 +124,7 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
       ledger: ledgerRows(data, period, scope, today),
       notes: highlights({ ...data, targets: data.teamTargets }, period, scope, today),
       cancelled: cancelledPolicies(data, period, scope, today),
+      trend: headline ? briefTrend(data, period, scope, today) : null,
     };
   }, [data, period, scope, today]);
   const { headline, sentence, ledger } = brief;
@@ -208,7 +215,7 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
       </Section>,
     );
     const brandTitle = t('app.title');
-    pages.push([
+    const run = (
       <div
         key="run"
         className="flex flex-wrap justify-between gap-x-4 border-b border-fg-3 pb-2.5 text-sm text-fg-2"
@@ -220,7 +227,33 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
           />
         </span>
         <span>{joinParts([when, who])}</span>
-      </div>,
+      </div>
+    );
+    const activity = (
+      <Activity
+        key="activity"
+        heading={t(
+          scope.kind === 'all'
+            ? 'reports.col.team'
+            : scope.kind === 'team'
+              ? 'reports.col.rm'
+              : MARK_HEADING[unit],
+        )}
+        period={period}
+        scope={scope}
+        rows={
+          scope.kind === 'all'
+            ? groups.flatMap(({ team }) => team ?? [])
+            : scope.kind === 'team'
+              ? rms
+              : ledger.byMark
+        }
+        total={ledger.total}
+        asOf={formatDate(compareDates(today, period.end) < 0 ? today : period.end)}
+      />
+    );
+    pages.push([
+      run,
       scope.kind !== 'rm' && (
         <Section
           key="rm"
@@ -242,6 +275,15 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
         </Section>
       ),
       <Cancelled key="cancelled" list={brief.cancelled} />,
+      scope.kind === 'rm' && activity,
+    ]);
+    if (scope.kind !== 'rm') pages.push([run, activity]);
+    pages.push([
+      run,
+      brief.trend && (
+        <Trend key="trend" trend={brief.trend} columns={trendColumns(period, scope)} />
+      ),
+      <Definitions key="defs" />,
     ]);
   }
   const total = briefPageCount(period, scope, today);
@@ -276,14 +318,14 @@ function Section({
 }: {
   heading: 3 | 4;
   title: string;
-  meta: string;
+  meta?: string;
   children: ReactNode;
 }) {
   const Heading = heading === 3 ? 'h3' : 'h4';
   return (
     <section aria-label={title}>
       <Heading className="m-0 mt-6 mb-2 flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
-        {title} <small className="text-sm font-normal text-fg-3">{meta}</small>
+        {title} {meta && <small className="text-sm font-normal text-fg-3">{meta}</small>}
       </Heading>
       {children}
     </section>
@@ -432,9 +474,9 @@ function PageTable({
   teams = false,
 }: {
   heading: string;
-  columns: ReturnType<typeof pageColumns>;
+  columns: readonly LedgerColumn[];
   rows: readonly LedgerRow[];
-  total: LedgerRow;
+  total?: LedgerRow;
   bars?: boolean;
   teams?: boolean;
 }) {
@@ -480,8 +522,9 @@ function PageTable({
               ? value / top
               : 0;
           const rest = 1 - share;
-          const tone =
-            (value ?? 0) < 0 ? 'text-danger' : value === 0 || value === null ? 'text-fg-3' : '';
+          // Only dim 0 for counts and money, not rates: 0% keeps full contrast (mockup `cell`, review of PR 1735).
+          const dim = value === null || (value === 0 && column.format !== 'percent');
+          const tone = (value ?? 0) < 0 ? 'text-danger' : dim ? 'text-fg-3' : '';
           return (
             <td
               key={column.key}
@@ -521,7 +564,7 @@ function PageTable({
         </thead>
         <tbody>
           {rows.map((row) => line(row, teams ? (row.team !== null ? 'rm' : 'team') : undefined))}
-          {line(total, 'total')}
+          {total && line(total, 'total')}
         </tbody>
       </table>
     </div>
@@ -584,6 +627,96 @@ function Cancelled({ list }: { list: readonly CancelledRow[] }) {
           </table>
         </div>
       )}
+    </Section>
+  );
+}
+
+/** Page 3 (or page 2 of an RM): appointments, meeting-to-policy funnel, and customers by stage. */
+function Activity({
+  heading,
+  period,
+  scope,
+  rows,
+  total,
+  asOf,
+}: {
+  heading: string;
+  period: Period;
+  scope: Scope;
+  rows: readonly LedgerRow[];
+  total: LedgerRow;
+  asOf: string;
+}) {
+  const tables = [
+    ['appointments', 'reports.brief.appointments', t('reports.brief.appointments.meta')],
+    ['conversion', 'reports.brief.conversion', t('reports.brief.conversion.meta')],
+    ['customers', 'reports.brief.customers', t('reports.brief.customers.meta', { date: asOf })],
+  ] as const;
+  return tables.map(([table, titleKey, meta]) => (
+    <Section key={table} heading={3} title={t(titleKey)} meta={meta}>
+      <PageTable
+        heading={heading}
+        columns={ledgerColumns(table, period, scope)}
+        rows={rows}
+        total={total}
+      />
+    </Section>
+  ));
+}
+
+/** Xu hướng on the last page (mockup `trendHtml`, ý 35): vertical Doanh số bars, then the table. */
+function Trend({ trend, columns }: { trend: BriefTrend; columns: readonly LedgerColumn[] }) {
+  return (
+    <Section heading={3} title={trend.heading} meta={trend.meta}>
+      <ol aria-label={trend.chartLabel} className="m-0 mt-1.5 mb-5 flex list-none p-0">
+        {trend.columns.map((col) => (
+          <li
+            key={col.key}
+            aria-current={col.current ? 'true' : undefined}
+            className="flex min-w-0 flex-1 flex-col items-center"
+          >
+            <div className="flex h-37 w-full flex-col items-center justify-end border-b border-fg-3 px-1.5">
+              <i aria-hidden="true" className="w-full" style={{ flex: col.rest }} />
+              <b
+                className={`mb-1 text-xs font-semibold whitespace-nowrap ${col.negative ? 'text-danger' : ''}`}
+              >
+                {col.amount}
+              </b>
+              <i
+                aria-hidden="true"
+                className="trend-bar"
+                data-current={col.current || undefined}
+                data-negative={col.negative || undefined}
+                style={{ flex: col.share }}
+              />
+            </div>
+            <small
+              className={`mt-1.5 block px-0.5 text-center text-xs ${col.current ? 'font-semibold text-fg' : 'text-fg-2'}`}
+            >
+              {col.label}
+              {col.untilToday && <span className="block">{t('overview.flag.toToday')}</span>}
+            </small>
+          </li>
+        ))}
+      </ol>
+      <PageTable heading={trend.firstColumn} columns={columns} rows={trend.rows} />
+    </Section>
+  );
+}
+
+/** Metric definitions on the last page (mockup `defsHtml`, ADR-0007 and its appendices). */
+function Definitions() {
+  const items = reportDefinitions();
+  return (
+    <Section heading={3} title={t('reports.def.title')}>
+      <dl className="paper-defs m-0 text-sm">
+        {items.map((item) => (
+          <Fragment key={item.key}>
+            <dt className="font-semibold">{item.term}</dt>
+            <dd className="m-0 text-fg-2">{item.body}</dd>
+          </Fragment>
+        ))}
+      </dl>
     </Section>
   );
 }
