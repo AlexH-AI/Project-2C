@@ -1252,12 +1252,16 @@
   }
 
   .paper {
-    @apply paper-palette;
+    display: flex;
+    flex-direction: column;
+    min-height: 271mm;
     width: auto;
     max-width: none;
     margin: 0;
     padding: 0;
     border-radius: 0;
+    background: var(--paper);
+    color: var(--paper-ink);
     box-shadow: none;
   }
 
@@ -1276,8 +1280,12 @@
     margin-bottom: 4px;
   }
 
+  .paper > :has(+ footer) {
+    margin-bottom: 12px;
+  }
+
   .paper > footer {
-    margin-top: 12px;
+    margin-top: auto;
     padding-top: 6px;
     break-inside: avoid;
     page-break-inside: avoid;
@@ -1298,6 +1306,10 @@
   .paper td {
     padding-block: 2px;
     padding-inline: 5px;
+  }
+
+  .paper tr[data-rm] > th {
+    padding-left: 18px;
   }
 
   .paper thead {

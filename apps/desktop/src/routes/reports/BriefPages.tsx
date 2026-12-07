@@ -506,7 +506,7 @@ function PageTable({
     const bold = kind === 'team' || kind === 'total';
     const rowLook = kind === 'rm' ? 'text-fg-2' : bold ? 'font-semibold' : '';
     return (
-      <tr key={row.key} className={rowLook}>
+      <tr key={row.key} data-rm={kind === 'rm' ? '' : undefined} className={rowLook}>
         <th
           scope="row"
           className={`${NAME} ${bold ? 'font-semibold' : 'font-normal'} ${kind === 'rm' ? 'pl-5.5' : 'pl-2'} ${row.metrics ? '' : 'text-fg-3'} ${cellLook}`}
