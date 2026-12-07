@@ -36,11 +36,13 @@ import {
 import {
   comparedHeadline,
   kpiPercent,
+  MARK_UNIT,
   type Headline,
   type HeadlineFigure,
   type LedgerData,
   type LedgerRow,
   type LedgerRows,
+  type MarkUnit,
 } from './ledger-view';
 import type { ReportData, ReportRow } from './reports-view';
 import { trendRows, type TrendRow } from './trend-view';
@@ -245,15 +247,7 @@ export interface BriefBars {
   readonly more: { readonly count: number; readonly sold: boolean } | null;
 }
 
-const MARK_UNIT = {
-  day: 'day',
-  week: 'day',
-  month: 'week',
-  year: 'month',
-  custom: 'mark',
-} as const;
-
-export type MarkUnit = (typeof MARK_UNIT)[keyof typeof MARK_UNIT];
+export type { MarkUnit };
 
 /** The unit of a mark row on page 1 (mockup `firstOf`, `pagesOf`). */
 export const briefMarkUnit = (period: Period): MarkUnit => MARK_UNIT[period.kind];

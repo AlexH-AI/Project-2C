@@ -91,14 +91,14 @@ const onGround = (page: Page, colors: string[]) =>
   }, colors);
 
 // The material of a card is see-through, and the name column of a report stays put over figures
-// that scroll under it: it is solid, in a shade the card has between its top and its bottom, so
-// the column is no band of another colour (review of PR 1402).
+// that scroll under it: it is solid, at the midpoint of the card's vertical gradient so the column
+// is no band of another colour (review of PR 1402).
 test('the name column of a report, which stays put, is a shade of the card around it', async ({
   page,
 }) => {
   await page.goto('/#/reports');
   await openLedger(page);
-  const card = region(page, 'Theo team');
+  const card = region(page, 'Kết quả');
   const name = card.getByRole('rowheader').first();
   await expect(name).toHaveCSS('position', 'sticky');
   const style = (box: Locator, property: 'backgroundColor' | 'backgroundImage') =>
@@ -114,6 +114,10 @@ test('the name column of a report, which stays put, is a shade of the card aroun
     const [dark = 0, light = 0] = [top[channel]!, bottom[channel]!].sort((a, b) => a - b);
     expect(shade, `channel ${channel}`).toBeGreaterThanOrEqual(dark);
     expect(shade, `channel ${channel}`).toBeLessThanOrEqual(light);
+    // Midpoint of the two stops (5.25% white between 7% and 3.5%), within 1 RGB step of rounding.
+    expect(Math.abs(shade - (dark + light) / 2), `channel ${channel} midpoint`).toBeLessThanOrEqual(
+      1,
+    );
   });
   // Under the light of the card as the rest of it: an index of its own would lift it above.
   await expect(name).toHaveCSS('z-index', 'auto');

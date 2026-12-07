@@ -330,8 +330,8 @@ type ReportColumnKey =
   (typeof APPOINTMENT_SUMS)[number] | MetricSum | RateKey | (typeof REPORT_STAGES)[number];
 
 /**
- * A figure column of the report tables. The table on screen (`ReportTable`, `reportCells`) and the
- * Excel file read the one list below (DR6-67): a column added, dropped or moved is so in both.
+ * A figure column of the report tables. `ledgerColumns` and the Excel export (`report-workbook.ts`,
+ * until E5a) read this single list (DR6-67).
  */
 export interface ReportColumn {
   /** Which figure; the table colours some headings by it. */

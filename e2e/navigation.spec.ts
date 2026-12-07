@@ -517,9 +517,9 @@ test('the scope goes along from screen to screen; only Tổng quan and Báo cáo
     'Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Team Sao Mai',
   );
   await openLedger(page);
-  await expect(page.getByRole('table', { name: 'Tổng hợp' }).getByRole('rowheader')).toHaveText([
-    'Team Sao Mai',
-  ]);
+  const results = page.getByRole('table', { name: 'Kết quả' });
+  await expect(results.getByRole('columnheader').first()).toHaveText('RM');
+  await expect(results.getByRole('rowheader')).toHaveCount(11);
 
   // Tổng quan too shows the team picked (G3 đợt c điểm 6).
   await sidebar.getByRole('link', { name: 'Tổng quan' }).click();

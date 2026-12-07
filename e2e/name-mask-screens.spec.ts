@@ -116,7 +116,7 @@ test('masked, no full name of a seeded customer is left on any screen nor in the
   await go(page, 'Báo cáo');
   await noneOf(page, names, 'Báo cáo, Bản tin');
   await openLedger(page);
-  const tables = page.getByRole('radiogroup', { name: 'Bảng báo cáo' }).getByRole('radio');
+  const tables = page.getByRole('radiogroup', { name: 'Bảng của Sổ số' }).getByRole('radio');
   for (const table of await tables.all()) {
     await table.click();
     await noneOf(page, names, `Báo cáo, ${await table.textContent()}`);
@@ -377,16 +377,9 @@ test('Xuất Excel of Báo cáo writes the file masked as unmasked, names in ful
 }) => {
   await page.goto('/#/reports');
   await openLedger(page);
-  await page
-    .getByRole('radiogroup', { name: 'Bảng báo cáo' })
-    .getByRole('radio', { name: 'Theo RM' })
-    .click();
-  const rm =
-    (await page
-      .getByRole('table', { name: 'Theo RM' })
-      .locator('tbody tr th, tbody tr td')
-      .first()
-      .textContent()) ?? '';
+  const results = page.getByRole('table', { name: 'Kết quả' });
+  await results.getByRole('button').first().click();
+  const rm = (await results.locator('tbody tr[data-rm] th').first().textContent()) ?? '';
   expect(rm).not.toBe('');
   const exported = async () => {
     const download = page.waitForEvent('download');

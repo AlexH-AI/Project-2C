@@ -176,10 +176,12 @@ test('a KPI tile opens Báo cáo at the period and scope viewed; the sidebar, on
   await expect(scopePill(page)).toHaveText(scope);
   // Tổng hợp, on Sổ số, has the number of the tile under Tổng số HĐ.
   await openLedger(page);
-  const summary = page.getByRole('table', { name: 'Tổng hợp' });
-  const columns = await summary.getByRole('row').nth(1).getByRole('columnheader').allTextContents();
   await expect(
-    summary.getByRole('row').nth(2).getByRole('cell').nth(columns.indexOf('Tổng số HĐ')),
+    page
+      .getByRole('region', { name: 'Chỉ số của kỳ', exact: true })
+      .getByRole('region', { name: 'Tổng số HĐ', exact: true })
+      .getByRole('paragraph')
+      .first(),
   ).toHaveText(shown);
 
   // Báo cáo reached another way opens on the month of today, as before.
@@ -269,10 +271,12 @@ test('the scope is everyone, a team or an RM, as on every screen: a team counts 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
   await expect(scopePill(page)).toHaveText('Team Sao Mai');
   await openLedger(page);
-  const summary = page.getByRole('table', { name: 'Tổng hợp' });
-  const columns = await summary.getByRole('row').nth(1).getByRole('columnheader').allTextContents();
   await expect(
-    summary.getByRole('row').nth(2).getByRole('cell').nth(columns.indexOf('Tổng số HĐ')),
+    page
+      .getByRole('region', { name: 'Chỉ số của kỳ', exact: true })
+      .getByRole('region', { name: 'Tổng số HĐ', exact: true })
+      .getByRole('paragraph')
+      .first(),
   ).toHaveText(shown);
 
   // An RM: named in the line and by the lead number, counted alone.

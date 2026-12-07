@@ -521,6 +521,62 @@
   gap: 5px 14px;
 }
 
+/* Table card and numeric table of Sổ số (bao-cao.html `.lg`, `.lg .tbl`; tighter under 1 280 px
+   so Kết quả of a Month with a team unfolded fits 1 100 × 700 on Windows and macOS, review #1408). */
+@utility ledger-card {
+  padding: 16px 18px 14px;
+  @media (width < 80rem) {
+    padding-inline: 12px;
+  }
+}
+@utility ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  & th,
+  & td {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+  }
+  & thead th {
+    padding-block: 8px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--text-3);
+    text-transform: none;
+  }
+  & th[data-highlighted] {
+    color: var(--accent);
+    background-color: var(--accent-soft);
+  }
+  & td[data-highlighted] {
+    --text-2: var(--text);
+    --text-3: var(--text);
+    background-color: var(--accent-soft);
+  }
+  & tr[data-rm] th {
+    padding-left: 30px;
+  }
+  & tr[data-total] th,
+  & tr[data-total] td {
+    font-weight: 700;
+    border-top: 1.5px solid var(--text-3);
+    border-bottom: 0;
+  }
+  @media (width < 80rem) {
+    font-size: 11.5px;
+    & th,
+    & td {
+      padding-inline: 4px;
+    }
+    & tr[data-rm] th {
+      padding-left: 18px;
+    }
+  }
+}
+
 /* A page of Bản tin (ui2.css 17, `.paper`): a sheet of its own on the dark of the app, at most
    860 px wide, its margins narrower in a narrow window so nothing goes past it (mockup `#views`). */
 @utility paper {

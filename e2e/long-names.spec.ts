@@ -56,17 +56,6 @@ const lineTops = (box: Locator, text: string) =>
 
 const top = (box: Locator) => box.evaluate((node) => node.getBoundingClientRect().top);
 
-/** The width of what `box` holds: its own width, less its padding. */
-const contentWidth = (box: Locator) =>
-  box.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return (
-      node.getBoundingClientRect().width -
-      parseFloat(style.paddingLeft) -
-      parseFloat(style.paddingRight)
-    );
-  });
-
 /** `beside` (an arrow, a count) sits by the first of the lines the name `text` takes in `box`. */
 async function expectByFirstLine(box: Locator, text: string, beside: Locator, at: string) {
   const tops = await lineTops(box, text);
@@ -276,23 +265,24 @@ test('an RM and a team of 160 letters leave the figures of Báo cáo readable, s
   );
   await page.getByRole('link', { name: 'Báo cáo' }).click();
   await openLedger(page);
-  const tables = page.getByRole('radiogroup', { name: 'Bảng báo cáo' });
+  const table = page.getByRole('table', { name: 'Kết quả' });
+  const teamButton = table.getByRole('button', { name: team });
+  await teamButton.click();
+  await expect(teamButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(table.getByRole('rowheader', { name: rm, exact: true })).toBeVisible();
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     for (const [label, name] of [
-      ['Theo team', team],
-      ['Theo RM', rm],
+      ['Team', team],
+      ['RM', rm],
     ] as const) {
-      await tables.getByRole('radio', { name: label }).click();
-      const table = page.getByRole('table', { name: label });
-      await expect(table.getByRole('rowheader', { name, exact: true })).toBeVisible();
       // Scrolled to the far right: the pinned name column takes well under half of the box, and
       // each figure of the row right of it is the element seen there, not covered.
       const seen = await table.evaluate((element, name) => {
         const box = element.parentElement!;
-        const row = [...element.querySelectorAll('tbody tr')].find(
-          (tr) => tr.querySelector('th')?.textContent === name,
+        const row = [...element.querySelectorAll('tbody tr')].find((tr) =>
+          tr.querySelector('th')?.textContent?.includes(name),
         )!;
         row.scrollIntoView({ block: 'center' });
         box.scrollLeft = box.scrollWidth;
@@ -305,9 +295,8 @@ test('an RM and a team of 160 letters leave the figures of Báo cáo readable, s
           const x = rect.left + rect.width / 2;
           const y = rect.top + rect.height / 2;
           if (x <= pinned.right || x >= view.right) continue;
-          (document.elementFromPoint(x, y) === cell ? figures : covered).push(
-            cell.textContent ?? '',
-          );
+          const hit = document.elementFromPoint(x, y);
+          (hit && cell.contains(hit) ? figures : covered).push(cell.textContent ?? '');
         }
         return {
           narrow: pinned.right - view.left <= view.width * 0.4,
@@ -320,15 +309,8 @@ test('an RM and a team of 160 letters leave the figures of Báo cáo readable, s
         figures: expect.any(Number),
         covered: [],
       });
-      expect(seen.figures, `${label} at ${width}`).toBeGreaterThanOrEqual(8);
+      expect(seen.figures, `${label} at ${width}`).toBeGreaterThanOrEqual(6);
     }
-    // The Team column of Theo RM, not pinned, breaks the long team name at the cap of a name too
-    // (DR6-174 c).
-    const teamCell = page
-      .getByRole('table', { name: 'Theo RM' })
-      .getByRole('cell', { name: team, exact: true })
-      .first();
-    expect(await contentWidth(teamCell), `Team of Theo RM at ${width}`).toBeLessThanOrEqual(240);
   }
 });
 
@@ -603,7 +585,7 @@ test('a customer of 81 letters, an RM and a team of 160, a model of 100 push no 
     await open(page, 'Báo cáo');
     await sweep(page, `Báo cáo, Bản tin, ${kind}`);
     await openLedger(page);
-    await sweepEach(page, 'Bảng báo cáo', `Báo cáo, ${kind}`);
+    await sweepEach(page, 'Bảng của Sổ số', `Báo cáo, ${kind}`);
   }
 
   await open(page, 'Team & nhân sự');

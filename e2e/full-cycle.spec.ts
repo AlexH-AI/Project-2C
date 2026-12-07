@@ -122,9 +122,28 @@ async function figures(page: Page) {
     `Tháng 09/2026 · 01/09 – 15/09/2026 (MTD) · Team ${TEAM}`,
   );
   await openLedger(page);
-  const summary = page.getByRole('table', { name: 'Tổng hợp' }).getByRole('cell');
-  await expect(summary).toHaveCount(SUMMARY.length);
-  return { overview, appointments, reports: await summary.allInnerTexts() };
+  const tabs = page.getByRole('radiogroup', { name: 'Bảng của Sổ số' });
+  const totalOf = async (tab: string) => {
+    await tabs.getByRole('radio', { name: tab }).click();
+    const row = page
+      .getByRole('table', { name: tab })
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: 'Tổng', exact: true }) });
+    return row.getByRole('cell').allInnerTexts();
+  };
+  const results = await totalOf('Kết quả');
+  const conversion = await totalOf('Chuyển đổi');
+  const apptTotals = await totalOf('Lịch hẹn');
+  const customers = await totalOf('Khách hàng');
+  const reports = [
+    ...apptTotals,
+    ...conversion.slice(1, 4),
+    ...results.slice(0, 8),
+    ...customers.slice(0, 4),
+    ...customers.slice(5),
+  ];
+  expect(reports).toHaveLength(SUMMARY.length);
+  return { overview, appointments, reports };
 }
 
 /**
