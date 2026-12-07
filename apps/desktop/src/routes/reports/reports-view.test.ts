@@ -41,12 +41,14 @@ import {
   openReportAt,
   reportCells,
   reportOpened,
+  reportOpening,
   reportPeriod,
   reportRows,
   summaryMeta,
   type ReportColumn,
   type ReportData,
   type ReportFigures,
+  type ReportTarget,
 } from './reports-view';
 
 const GOLDEN = {
@@ -275,18 +277,37 @@ describe('reportRows, cancelled policies (golden B)', () => {
   });
 });
 
-describe('the period Báo cáo opens on', () => {
+describe('the period and place Báo cáo opens on', () => {
   const today = d(2026, 9, 15);
+  const month = periodOf('month', today);
 
-  it('is the month of today, or once the period a tile of Tổng quan opened it at', () => {
-    expect(reportPeriod(today)).toEqual(periodOf('month', today));
+  it('defaults to Bản tin of the month of today; omitting `at` opens Bản tin of that period', () => {
+    expect(reportOpening(today)).toEqual({ period: month, target: { face: 'bulletin' } });
+    expect(reportPeriod(today)).toEqual(month);
 
     const week = periodOf('week', d(2026, 8, 3));
     openReportAt(week);
+    expect(reportOpening(today)).toEqual({ period: week, target: { face: 'bulletin' } });
     expect(reportPeriod(today)).toEqual(week);
     reportOpened();
-    // A later visit, from the sidebar, opens on the month again.
-    expect(reportPeriod(today)).toEqual(periodOf('month', today));
+    // A later visit, from the sidebar, opens on Bản tin of the month again.
+    expect(reportOpening(today)).toEqual({ period: month, target: { face: 'bulletin' } });
+  });
+
+  it.each<[string, ReportTarget]>([
+    ['Bản tin scrolled to KPI tháng', { face: 'bulletin', anchor: 'monthTarget' }],
+    ['Sổ số Kết quả, column highlighted', { face: 'ledger', table: 'results', column: 'netCount' }],
+    ['Sổ số HĐ hủy', { face: 'ledger', table: 'cancelled' }],
+    [
+      'Sổ số Kết quả across all teams, Doanh số highlighted',
+      { face: 'ledger', table: 'results', column: 'revenue', scope: 'all' },
+    ],
+  ])('remembers %s once and forgets it after reportOpened()', (_, target) => {
+    const aug = periodOf('month', d(2026, 8, 1));
+    openReportAt(aug, target);
+    expect(reportOpening(today)).toEqual({ period: aug, target });
+    reportOpened();
+    expect(reportOpening(today)).toEqual({ period: month, target: { face: 'bulletin' } });
   });
 });
 

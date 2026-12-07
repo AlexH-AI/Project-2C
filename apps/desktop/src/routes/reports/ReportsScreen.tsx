@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { periodOf, type Period } from '@p2c/domain';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { periodOf, type Period, type Scope } from '@p2c/domain';
 import { Button, Segmented, StateNote } from '@p2c/ui';
 import { useDatabase, useTables, useToday } from '../../data/AppDataContext';
 import { t } from '../../i18n';
@@ -14,12 +14,17 @@ import { briefPageCount } from './brief-view';
 import { initialLedgerState, type LedgerState } from './ledger-view';
 import { LedgerView } from './LedgerView';
 import { ExportNoticeLine, useReportExport } from './ReportExport';
-import { reportOpened, reportPeriod, reportRows } from './reports-view';
+import { reportOpened, reportOpening, reportRows } from './reports-view';
 
 /** The two faces of the screen (mockup bao-cao.html, G3 đợt e điểm 1, "A · Công tắc"). */
 type Face = 'brief' | 'ledger';
 /** The face turned to has risen by then, as the parts of a screen opened (`RISE_MS` of the shell). */
 const RISE_MS = 1_000;
+
+const scopeKey = (scope: Scope): string =>
+  scope.kind === 'all'
+    ? 'all'
+    : `${scope.kind}:${scope.kind === 'team' ? scope.teamId : scope.rmId}`;
 
 /**
  * Báo cáo (mockup bao-cao.html, G3 đợt e): a switch between Bản tin, which it opens on (`BriefPages`),
@@ -52,15 +57,50 @@ export function ReportsScreen() {
 
 function ReportsBody() {
   const today = useToday();
-  const { picked } = useScopeState();
+  const { picked, showAll } = useScopeState();
   const data = useTables();
-  const [period, setPeriod] = useState(() => reportPeriod(today));
-  // Once drawn: the period a tile asked for is not the one of the next visit.
+  const [opening] = useState(() => reportOpening(today));
+  const needsAll = opening.target.face === 'ledger' && opening.target.scope === 'all';
+  const [period, setPeriod] = useState(opening.period);
+  // Once drawn: the period and target Tổng quan asked for are not those of the next visit.
   useEffect(() => reportOpened(), []);
+  // Luật 6 opened from a Team scope widens to Toàn bộ so every team is listed (`#arrive`).
+  useLayoutEffect(() => {
+    if (needsAll) showAll();
+  }, [needsAll, showAll]);
   const selection = useMemo(() => ({ period, scope: picked }), [period, picked]);
-  const [ledger, setLedger] = useState<LedgerState>(initialLedgerState);
-  // Always Bản tin at first; E3b opens a face of its own here (`openReportAt`).
-  const [face, setFace] = useState<Face>('brief');
+  const [ledger, setLedger] = useState<LedgerState>(() =>
+    opening.target.face === 'ledger'
+      ? { ...initialLedgerState(), table: opening.target.table, column: opening.target.column }
+      : initialLedgerState(),
+  );
+  const [face, setFace] = useState<Face>(opening.target.face === 'ledger' ? 'ledger' : 'brief');
+  const [anchor, setAnchor] = useState<'monthTarget' | undefined>(
+    opening.target.face === 'bulletin' ? opening.target.anchor : undefined,
+  );
+  // Clear arrival highlights when the user changes scope (not on the initial `showAll` of luật 6).
+  const currentScope = scopeKey(picked);
+  const prevScope = useRef(currentScope);
+  const expectingAll = useRef(needsAll && picked.kind !== 'all');
+  useEffect(() => {
+    if (prevScope.current === currentScope) return;
+    prevScope.current = currentScope;
+    if (expectingAll.current && picked.kind === 'all') {
+      expectingAll.current = false;
+      return;
+    }
+    expectingAll.current = false;
+    setLedger((current) => (current.column ? { ...current, column: undefined } : current));
+    setAnchor(undefined);
+  }, [currentScope, picked.kind]);
+  const clearArrival = () => {
+    setLedger((current) => (current.column ? { ...current, column: undefined } : current));
+    setAnchor(undefined);
+  };
+  const changePeriod = (next: Period) => {
+    setPeriod(next);
+    clearArrival();
+  };
   // Bản tin is drawn up as it opens, and again on a new day, which draws its pages anew: the hour
   // of its letterhead (mockup `#brief`, "Giờ lập"). `today` keeps its object all the day.
   const db = useDatabase();
@@ -71,6 +111,7 @@ function ReportsBody() {
     if (next === face) return;
     setFace(next);
     setSwitched(true);
+    clearArrival();
     if (next === 'brief') setMade({ day: today, at: db.clockNow() });
   };
   // The rise is taken off once over, under reduced motion too, where no animation ends.
@@ -96,7 +137,7 @@ function ReportsBody() {
   useCommand('export', () => {
     if (exporter.busy) return toast.show({ text: t('jobs.busy.export'), tone: 'info' });
     const month = periodOf('month', today);
-    setPeriod(month);
+    changePeriod(month);
     exportAt(month);
   });
 
@@ -105,7 +146,7 @@ function ReportsBody() {
       {/* Xuất Excel, the main button of the screen, is on the toolbar (app-shell.html #toolbar). */}
       <ViewingBar
         period={period}
-        onPeriod={setPeriod}
+        onPeriod={changePeriod}
         today={today}
         viewing={viewing}
         actions={
@@ -140,7 +181,14 @@ function ReportsBody() {
           period or scope picked changes it at once. */}
       <div key={face} data-rise={switched ? '' : undefined} className="flex flex-col gap-4">
         {face === 'brief' ? (
-          <BriefPages data={data} period={period} scope={picked} today={today} madeAt={made.at} />
+          <BriefPages
+            data={data}
+            period={period}
+            scope={picked}
+            today={today}
+            madeAt={made.at}
+            anchor={anchor}
+          />
         ) : (
           <LedgerView
             data={data}
@@ -150,7 +198,7 @@ function ReportsBody() {
             state={ledger}
             onChange={setLedger}
             onCurrentPeriod={() =>
-              setPeriod(periodOf(period.kind === 'custom' ? 'month' : period.kind, today))
+              changePeriod(periodOf(period.kind === 'custom' ? 'month' : period.kind, today))
             }
           />
         )}

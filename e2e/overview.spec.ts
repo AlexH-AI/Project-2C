@@ -7,6 +7,7 @@ import {
   pickCustomPeriod,
   pickFirstRm,
   pickScope,
+  reportFaces,
   scopeMenu,
   scopePill,
   screenSub,
@@ -174,8 +175,14 @@ test('a KPI tile opens Báo cáo at the period and scope viewed; the sidebar, on
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
   await expect(periodName(page)).toHaveText('Tháng 08/2026');
   await expect(scopePill(page)).toHaveText(scope);
-  // Tổng hợp, on Sổ số, has the number of the tile under Tổng số HĐ.
-  await openLedger(page);
+  // Arrives straight on Sổ số · Kết quả with Tổng số HĐ highlighted (E3b, bao-cao.html `#arrive`).
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Sổ số');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Bảng của Sổ số' }).getByRole('radio', { checked: true }),
+  ).toHaveText('Kết quả');
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('th[data-highlighted]'),
+  ).toHaveText('Tổng số HĐ');
   await expect(
     page
       .getByRole('region', { name: 'Chỉ số của kỳ', exact: true })
@@ -184,11 +191,16 @@ test('a KPI tile opens Báo cáo at the period and scope viewed; the sidebar, on
       .first(),
   ).toHaveText(shown);
 
-  // Báo cáo reached another way opens on the month of today, as before.
+  // Báo cáo reached from the sidebar opens on Bản tin of the month of today, nothing highlighted.
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   await nav.getByRole('link', { name: 'Tổng quan' }).click();
   await nav.getByRole('link', { name: 'Báo cáo' }).click();
   await expect(periodName(page)).toHaveText('Tháng 09/2026');
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Bản tin');
+  await openLedger(page);
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('[data-highlighted]'),
+  ).toHaveCount(0);
 });
 
 test('‹ › on the pill step one period, and "Hôm nay" comes back to the one of today', async ({
@@ -264,13 +276,16 @@ test('the scope is everyone, a team or an RM, as on every screen: a team counts 
       .getByRole('img', { name: /^Diễn biến khách hàng theo nhóm/ }),
   ).toHaveCount(1);
 
-  // The tile opens Báo cáo on the same team: Tổng hợp has its number.
+  // The tile opens Báo cáo on the same team, straight on Sổ số · Kết quả with Tổng số HĐ highlighted.
   const net = kpis.getByRole('region', { name: 'Tổng số HĐ' });
   const shown = (await net.getByRole('paragraph').first().textContent()) ?? '';
   await net.click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
   await expect(scopePill(page)).toHaveText('Team Sao Mai');
-  await openLedger(page);
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Sổ số');
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('th[data-highlighted]'),
+  ).toHaveText('Tổng số HĐ');
   await expect(
     page
       .getByRole('region', { name: 'Chỉ số của kỳ', exact: true })

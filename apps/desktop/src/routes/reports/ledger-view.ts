@@ -27,6 +27,9 @@ import { countedWindow } from '../overview/overview-view';
 import {
   REPORT_COLUMNS,
   reportRows,
+  type LedgerColumnKey,
+  type LedgerTab,
+  type LedgerTable,
   type ReportColumn,
   type ReportData,
   type ReportFigures,
@@ -34,16 +37,12 @@ import {
   type ReportRow,
 } from './reports-view';
 
+export type { LedgerTab, LedgerTable };
+
 /** What Sổ số reads: the records of Báo cáo, and the KPI tháng of the teams. */
 export interface LedgerData extends ReportData {
   readonly teamTargets: readonly TeamTarget[];
 }
-
-/** The four tables of numbers of Sổ số (mockup bao-cao.html `#ledger`); HĐ hủy is a list. */
-export type LedgerTable = 'results' | 'conversion' | 'appointments' | 'customers';
-
-/** All five tabs of Sổ số (G3 đợt e điểm 7). */
-export type LedgerTab = LedgerTable | 'cancelled';
 
 export const LEDGER_TABS: readonly LedgerTab[] = [
   'results',
@@ -154,7 +153,7 @@ export interface LedgerRows {
 
 /** A figure column of Sổ số: one of Báo cáo, KH đang mở, or KPI tháng · đạt. */
 export interface LedgerColumn {
-  readonly key: ReportColumn['key'] | 'open' | 'target';
+  readonly key: LedgerColumnKey;
   readonly label: string;
   readonly format: ReportColumn['format'];
   /** From other numbers of its row (Tổng số HĐ, Doanh số, the rates, Đạt KPI): an Excel formula. */

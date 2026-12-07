@@ -12,7 +12,7 @@ Viên **kỳ** và viên **góc nhìn** trên thanh công cụ dùng như ở T�
 
 Khác Tổng quan: ở Báo cáo, menu góc nhìn chọn được một team (**Cả team**), và bảng chỉ tính team đó.
 
-Bấm một ô chỉ số ở [Tổng quan](02-tong-quan.md#doanh-số-và-6-chỉ-số-của-kỳ) là mở Báo cáo ở cùng kỳ và góc nhìn của Tổng quan. Mở Báo cáo từ sidebar thì vẫn là tháng hiện tại.
+Bấm một ô chỉ số hoặc câu Điểm nhấn ở [Tổng quan](02-tong-quan.md) là mở Báo cáo ở đúng chỗ tương ứng, cùng kỳ và góc nhìn: ô **Tổng số HĐ**, **Tỷ lệ hủy** tới Sổ số → **Kết quả** (cột đó được tô); ô **Tỷ lệ chốt**, **Chuyển RF**, **HĐ nộp**, **Case size** tới Sổ số → **Chuyển đổi** (cột đó được tô); câu **Tỷ lệ hủy** tới danh sách **HĐ hủy**; câu **team dẫn đầu / thứ hạng** tới **Kết quả** theo team với cột **Doanh số** được tô (từ góc nhìn một team thì chuyển góc nhìn dùng chung sang **Toàn bộ**); câu **mục tiêu tháng** của kỳ Tháng đã qua tới **Bản tin** của tháng đó, cuộn tới dòng **KPI tháng** ở trang 1. Mở Báo cáo từ sidebar luôn về **Bản tin** của tháng hiện tại và không tô cột.
 
 ## Bản tin
 

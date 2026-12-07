@@ -547,8 +547,10 @@
     color: var(--text-3);
     text-transform: none;
   }
+  /* `--text` (not `--accent` of mockup bao-cao.html:73): `--accent` on `--accent-soft` over a card
+     on the brightest macOS glass drops to 4.45:1 (< 4.5:1 WCAG AA; review of PR 1744, as YearGrid). */
   & th[data-highlighted] {
-    color: var(--accent);
+    color: var(--text);
     background-color: var(--accent-soft);
   }
   & td[data-highlighted] {

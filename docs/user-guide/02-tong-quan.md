@@ -38,12 +38,12 @@ Thẻ **Điểm nhấn** cạnh Doanh số có tối đa 4 câu, app viết từ
 
 | Câu, ví dụ | Hiện khi | Bấm vào thì mở |
 |---|---|---|
-| "Tỷ lệ hủy 3%, tăng 3 điểm %" (đỏ); "… giảm …" (xanh lá) | Tỷ lệ hủy chênh từ 1 điểm % so với kỳ trước (khi khoảng đem so bắt đầu từ ngày có bản ghi đầu trở về sau); hoặc kỳ có HĐ hủy mà chưa có HĐ phát hành | Báo cáo, cùng kỳ và góc nhìn |
+| "Tỷ lệ hủy 3%, tăng 3 điểm %" (đỏ); "… giảm …" (xanh lá) | Tỷ lệ hủy chênh từ 1 điểm % so với kỳ trước (khi khoảng đem so bắt đầu từ ngày có bản ghi đầu trở về sau); hoặc kỳ có HĐ hủy mà chưa có HĐ phát hành | Báo cáo → **Sổ số** · danh sách **HĐ hủy**, cùng kỳ và góc nhìn |
 | "12 buổi hẹn đã qua chưa ghi kết quả" | Trong kỳ có lịch đã qua ngày mà chưa ghi kết quả | Lịch hẹn ở kỳ đó, danh sách chỉ còn các lịch **Chưa ghi kết quả** (bấm **Bỏ lọc** để xem mọi lịch) |
 | "2 lịch hẹn tuần này thiếu case size" | Kỳ đang diễn ra, từ hôm nay tới Thứ Bảy có lịch của KH N3 / N2 / N1 chưa có case size dự kiến | [Forecast](12-forecast.md), bảng lịch thiếu case size mở sẵn |
-| "Đã đạt 46% mục tiêu tháng" | Kỳ Tháng, góc nhìn Toàn bộ hay một team đã có KPI tháng | Forecast, **Tháng này**; tháng đã qua: Báo cáo của tháng đó |
+| "Đã đạt 46% mục tiêu tháng" | Kỳ Tháng, góc nhìn Toàn bộ hay một team đã có KPI tháng | Forecast, **Tháng này**; tháng đã qua: Báo cáo → **Bản tin** của tháng đó, cuộn tới dòng **KPI tháng** ở trang 1 |
 | "Tuần này dự kiến 555 tr" | Kỳ đang diễn ra, Forecast tuần lớn hơn 0 | Forecast, **Tuần này** |
-| "Sao Mai dẫn đầu doanh số: 620 tr"; một team: "… đứng thứ 1 / 3 về doanh số" | Góc nhìn Toàn bộ hay một team, có từ 2 team | Báo cáo, cùng kỳ |
+| "Sao Mai dẫn đầu doanh số: 620 tr"; một team: "… đứng thứ 1 / 3 về doanh số" | Góc nhìn Toàn bộ hay một team, có từ 2 team | Báo cáo → **Sổ số** · bảng **Kết quả** theo team (cột **Doanh số** được tô), cùng kỳ. Ở góc nhìn một team, app chuyển góc nhìn dùng chung sang **Toàn bộ** để thấy các team (khi quay lại Tổng quan, góc nhìn cũng ở **Toàn bộ**) |
 
 Kỳ đã qua chỉ có các câu về số đã đạt. Không luật nào khớp thì thẻ ghi "Kỳ này không có điểm nào cần lưu ý"; kỳ chưa bắt đầu thì ghi "Kỳ chưa bắt đầu". Câu không ghi tên KH.
 
@@ -82,7 +82,7 @@ Dòng nhỏ dưới Doanh số và cuối mỗi ô so với kỳ trước. Kỳ 
 
 Kỳ chưa bắt đầu: Doanh số và 6 ô ghi "—", dưới Doanh số có nút **Về kỳ đang chạy**; ô Lịch hẹn vẫn đếm lịch đã đặt trong kỳ.
 
-Bấm một ô để mở [Báo cáo](07-bao-cao.md) ở cùng kỳ và góc nhìn; số của Báo cáo bằng số của ô.
+Bấm một ô để mở [Báo cáo](07-bao-cao.md) ở mặt **Sổ số**, đúng kỳ và góc nhìn đang xem, mở sẵn bảng có cột đó và tô nền cột: **Tổng số HĐ**, **Tỷ lệ hủy** tới bảng **Kết quả**; **Tỷ lệ chốt**, **Chuyển RF**, **HĐ nộp**, **Case size** tới bảng **Chuyển đổi**. Số của Báo cáo bằng số của ô.
 
 ### Đường lũy kế của Doanh số
 
