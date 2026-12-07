@@ -48,13 +48,13 @@ for (const screen of ['overview', 'reports'] as const) {
   }) => {
     await page.clock.setFixedTime(TODAY);
     await page.goto(`/#/${screen}`);
-    // Báo cáo opens on Bản tin; Tổng hợp is on Sổ số.
+    // Báo cáo opens on Bản tin; Chỉ số của kỳ is on Sổ số.
     if (screen === 'reports') await openLedger(page);
     const label = periodName(page);
     const figures =
       screen === 'overview'
         ? page.getByRole('region', { name: 'Lịch hẹn · cả tháng' })
-        : page.getByRole('table', { name: 'Tổng hợp' });
+        : page.getByRole('region', { name: 'Chỉ số của kỳ', exact: true });
     await expect(label).toHaveText('Tháng 09/2026');
     const september = await figures.textContent();
 

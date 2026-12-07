@@ -264,6 +264,26 @@ describe('ledgerRows Theo mốc', () => {
       ]);
       expect([metInConversion.value(mark), metInConversion.text(mark)]).toEqual([null, '—']);
     }
+
+    // Once a mark or period has started (`metrics !== null`), BEGUN_ONLY columns keep their counts (review of PR 1742).
+    const started = ledgerRows(GOLDEN, JAN_2027, ALL, MARCH_2027);
+    const activeMark = started.byMark.find((mark) => mark.appointments.met > 0)!;
+    expect(activeMark).toBeDefined();
+    for (const row of [activeMark, started.total]) {
+      expect(
+        appointments.map((column) => [column.key, column.value(row), column.text(row)]),
+      ).toEqual([
+        ['met', row.appointments.met, String(row.appointments.met)],
+        ['missed', row.appointments.missed, String(row.appointments.missed)],
+        ['unrecorded', row.appointments.unrecorded, String(row.appointments.unrecorded)],
+        ['planned', row.appointments.planned, String(row.appointments.planned)],
+        ['total', row.appointments.total, String(row.appointments.total)],
+      ]);
+      expect([metInConversion.value(row), metInConversion.text(row)]).toEqual([
+        row.appointments.met,
+        String(row.appointments.met),
+      ]);
+    }
   });
 });
 

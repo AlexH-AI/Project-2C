@@ -414,10 +414,10 @@ export const amountOf = (text: string) => {
 export const reportFaces = (page: Page) =>
   page.getByRole('radiogroup', { name: 'Cách xem báo cáo' });
 
-/** Báo cáo opens on Bản tin: turns it to Sổ số, the tables of Tổng hợp and the rest (E2a). */
+/** Báo cáo opens on Bản tin: turns it to Sổ số, the four numbers and five tables (E3a). */
 export async function openLedger(page: Page) {
   await reportFaces(page).getByRole('radio', { name: 'Sổ số' }).click();
-  await expect(page.getByRole('table', { name: 'Tổng hợp' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Bảng của Sổ số' })).toBeVisible();
 }
 
 /** The name of the period on its pill, between ‹ and ›: it opens the layer of the kinds. */

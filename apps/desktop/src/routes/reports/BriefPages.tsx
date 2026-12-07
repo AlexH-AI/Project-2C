@@ -35,13 +35,13 @@ import {
   type BriefBars,
   type BriefGoal,
   type BriefTrend,
-  type MarkUnit,
 } from './brief-view';
 import {
   cancelledPolicies,
   ledgerColumns,
   ledgerHeadline,
   ledgerRows,
+  MARK_HEADING,
   targetCell,
   type CancelledRow,
   type Headline,
@@ -75,13 +75,6 @@ const PAGE_COLUMNS = new Set([
   'closeRate',
   'target',
 ]);
-/** The heading of the column of marks, by their unit (mockup `firstOf`). */
-const MARK_HEADING = {
-  day: 'period.day',
-  week: 'period.week',
-  month: 'period.month',
-  mark: 'reports.col.mark',
-} as const satisfies Record<MarkUnit, string>;
 const FIGURE_LABEL = {
   revenue: 'overview.kpi.revenue',
   netCount: 'overview.kpi.net',
@@ -501,12 +494,10 @@ function PageTable({
             return (
               <td key={column.key} className={`${TD} ${cell ? '' : 'text-fg-3'} ${cellLook}`}>
                 {cell ? (
-                  <>
-                    {cell.target}
-                    <b className={`ml-1.5 font-semibold ${cell.ok ? 'text-ok' : ''}`}>
-                      {cell.share}
-                    </b>
-                  </>
+                  <span className="inline-flex items-baseline gap-1.5">
+                    {cell.target}{' '}
+                    <b className={`font-semibold ${cell.ok ? 'text-ok' : ''}`}>{cell.share}</b>
+                  </span>
                 ) : (
                   text
                 )}

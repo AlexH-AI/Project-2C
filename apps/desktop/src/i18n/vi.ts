@@ -1344,6 +1344,25 @@ export const vi = {
   'reports.ledger.appointments': 'Tổng lịch',
   'reports.ledger.open': 'KH đang mở',
   'reports.ledger.target': 'KPI tháng · đạt',
+  // E3a (Issue 1702): Sổ số strip, five table tabs, row grouping, and empty states (mockup `#ledger`, `#states`).
+  'reports.ledger.summary': 'Chỉ số của kỳ',
+  'reports.ledger.tables': 'Bảng của Sổ số',
+  'reports.ledger.tab.results': 'Kết quả',
+  'reports.ledger.tab.conversion': 'Chuyển đổi',
+  'reports.ledger.tab.appointments': 'Lịch hẹn',
+  'reports.ledger.tab.customers': 'Khách hàng',
+  'reports.ledger.tab.cancelled': 'HĐ hủy',
+  'reports.ledger.rows': 'Cách xếp dòng',
+  'reports.ledger.rows.label': 'Dòng',
+  'reports.ledger.rows.rmOnly': 'Theo mốc · góc nhìn một RM',
+  'reports.ledger.notStarted.title': 'Kỳ chưa bắt đầu',
+  'reports.ledger.notStarted.body':
+    '{period} bắt đầu từ {date}. Chỉ số kết quả chưa có; lịch hẹn đã đặt trong kỳ vẫn đếm ở bảng Lịch hẹn.',
+  'reports.ledger.backToCurrent': 'Về kỳ đang chạy',
+  'reports.ledger.cancelled.emptyTitle': 'Không có hợp đồng nào hủy trong kỳ',
+  'reports.ledger.cancelled.emptyBody':
+    'Danh sách ghi mọi HĐ có ngày hủy trong {period}, theo góc nhìn {scope}.',
+  'reports.ledger.cancelled.count': '{count} HĐ',
   // E3a (T-568a): notes under the five tables of Sổ số (mockup bao-cao.html `ledgerTable`).
   'reports.ledger.note.results':
     'Tổng số HĐ = HĐ phát hành − HĐ hủy · Doanh số = FYP phát hành − FYP hủy · Tỷ lệ hủy = HĐ hủy ÷ HĐ phát hành · Tỷ lệ chốt = HĐ phát hành ÷ Chuyển RF.',

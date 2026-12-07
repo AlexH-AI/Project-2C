@@ -74,17 +74,28 @@ export const initialLedgerState = (): LedgerState => ({
 export const effectiveRowMode = (rows: LedgerRowMode, scope: Scope): LedgerRowMode =>
   scope.kind === 'rm' ? 'mark' : rows;
 
-const FIRST_MARK_KEY = {
-  day: 'period.day',
-  week: 'period.day',
-  month: 'period.week',
-  year: 'period.month',
-  custom: 'reports.col.mark',
+/** The unit of a mark row for each period kind, shared by Sổ số and Bản tin (review of PR 1742). */
+export const MARK_UNIT = {
+  day: 'day',
+  week: 'day',
+  month: 'week',
+  year: 'month',
+  custom: 'mark',
 } as const;
+
+export type MarkUnit = (typeof MARK_UNIT)[keyof typeof MARK_UNIT];
+
+/** The i18n key of the first column heading for a mark table, by unit (mockup `firstOf`). */
+export const MARK_HEADING = {
+  day: 'period.day',
+  week: 'period.week',
+  month: 'period.month',
+  mark: 'reports.col.mark',
+} as const satisfies Record<MarkUnit, string>;
 
 /** Heading of the first column of a Sổ số numeric table (mockup `firstOf`). */
 export function ledgerFirstColumn(period: Period, scope: Scope, rows: LedgerRowMode): string {
-  if (effectiveRowMode(rows, scope) === 'mark') return t(FIRST_MARK_KEY[period.kind]);
+  if (effectiveRowMode(rows, scope) === 'mark') return t(MARK_HEADING[MARK_UNIT[period.kind]]);
   return t(scope.kind === 'team' ? 'reports.col.rm' : 'reports.col.teamRm');
 }
 

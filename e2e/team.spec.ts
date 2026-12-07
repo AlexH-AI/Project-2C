@@ -642,12 +642,24 @@ test('member columns: an RM open customers match the Customers screen', async ({
   const viewing = screenSub(page);
   await expect(viewing).toHaveText(`17/08 – 15/09/2026 · RM ${rm}`);
   await openLedger(page);
-  const totals = page.getByRole('table', { name: 'Tổng hợp' }).getByRole('cell');
-  await expect(totals.nth(4)).toHaveText(appointments30!);
+  const ledgerTabs = page.getByRole('radiogroup', { name: 'Bảng của Sổ số' });
+  await ledgerTabs.getByRole('radio', { name: 'Lịch hẹn' }).click();
+  const apptsTotal = page
+    .getByRole('table', { name: 'Lịch hẹn' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Tổng', exact: true }) })
+    .getByRole('cell');
+  await expect(apptsTotal.last()).toHaveText(appointments30!);
 
   await pickPeriodKind(page, 'Năm');
   await expect(viewing).toContainText(`Năm ${ANCHOR_YEAR}`);
-  await expect(totals.nth(8)).toHaveText(issued!);
+  await ledgerTabs.getByRole('radio', { name: 'Kết quả' }).click();
+  const resultsTotal = page
+    .getByRole('table', { name: 'Kết quả' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Tổng', exact: true }) })
+    .getByRole('cell');
+  await expect(resultsTotal.first()).toHaveText(issued!);
 });
 
 test('deletes an empty team', async ({ page }) => {

@@ -162,6 +162,25 @@ export const en: EnglishMessages = {
   'reports.ledger.appointments': 'Total appointments',
   'reports.ledger.open': 'Open customers',
   'reports.ledger.target': 'Monthly target (KPI) · achieved',
+  // E3a (Issue 1702): Ledger strip, five table tabs, row grouping, and empty states.
+  'reports.ledger.summary': 'Period metrics',
+  'reports.ledger.tables': 'Ledger tables',
+  'reports.ledger.tab.results': 'Results',
+  'reports.ledger.tab.conversion': 'Conversion',
+  'reports.ledger.tab.appointments': 'Appointments',
+  'reports.ledger.tab.customers': 'Customers',
+  'reports.ledger.tab.cancelled': 'Policies cancelled',
+  'reports.ledger.rows': 'Row grouping',
+  'reports.ledger.rows.label': 'Rows',
+  'reports.ledger.rows.rmOnly': 'By interval · single-RM view',
+  'reports.ledger.notStarted.title': 'Period has not started',
+  'reports.ledger.notStarted.body':
+    '{period} starts on {date}. Result metrics are not there yet; appointments booked in the period still count in Appointments.',
+  'reports.ledger.backToCurrent': 'Back to current period',
+  'reports.ledger.cancelled.emptyTitle': 'No policies cancelled in this period',
+  'reports.ledger.cancelled.emptyBody':
+    'Lists every policy with a cancellation date in {period}, for {scope}.',
+  'reports.ledger.cancelled.count': { one: '{count} policy', other: '{count} policies' },
   // E3a (T-568a): notes under the five tables of the Ledger (mockup bao-cao.html `ledgerTable`).
   'reports.ledger.note.results':
     'Total policies = Policies issued − Policies cancelled · Total FYP = Issued FYP − Cancelled FYP · Cancellation rate = Policies cancelled ÷ Policies issued · Close rate = Policies issued ÷ Referrals.',

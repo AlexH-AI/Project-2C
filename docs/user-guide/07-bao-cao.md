@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Màn Báo cáo có hai mặt, đổi bằng công tắc **Bản tin** / **Sổ số** đầu màn. Mở màn là thấy **Bản tin**: các trang có đầu thư để đọc và gửi. **Sổ số** đặt số liệu của kỳ thành bảng: lịch hẹn, kết quả (các chỉ số của Tổng quan và các số của HĐ hủy) và KH theo nhóm, chia theo team, theo RM hoặc theo từng mốc thời gian. Đổi kỳ hay góc nhìn thì màn giữ mặt đang xem. Nút **Xuất Excel** ở cả hai mặt.
+Màn Báo cáo có hai mặt, đổi bằng công tắc **Bản tin** / **Sổ số** đầu màn. Mở màn là thấy **Bản tin**: các trang có đầu thư để đọc và gửi. **Sổ số** để tra chi tiết: bốn số của góc nhìn trên cùng, rồi năm bảng (**Kết quả**, **Chuyển đổi**, **Lịch hẹn**, **Khách hàng**, **HĐ hủy**) xếp theo team (bấm team để mở các RM) hoặc theo từng mốc thời gian. Đổi kỳ hay góc nhìn thì màn giữ mặt đang xem. Nút **Xuất Excel** ở cả hai mặt.
 
 ![Báo cáo, kỳ Tháng 09/2026, góc nhìn Toàn bộ](img/07-bao-cao.png)
 
@@ -55,37 +55,24 @@ Bản tin gồm bốn trang với góc nhìn Toàn bộ hoặc một team, ba tr
 
 ## Sổ số
 
-Bấm **Sổ số** ở công tắc đầu màn. Các mục dưới đây là bảng của Sổ số.
+Bấm **Sổ số** ở công tắc đầu màn. Trên cùng là **bốn số** của góc nhìn đang chọn (**Doanh số**, **Tổng số HĐ**, **Tỷ lệ chốt**, **Tỷ lệ hủy**) kèm phép tính và mức đổi so với kỳ trước (như Bản tin); kỳ chưa bắt đầu thì thay bằng thông báo và nút **Về kỳ đang chạy**. Bên dưới là **năm bảng** chọn bằng thanh viên; các bảng không có cột so sánh kỳ trước:
 
-## Các cột
-
-Mọi bảng có cùng ba nhóm cột:
-
-| Nhóm cột | Cột | Tính thế nào |
+| Bảng | Cột | Ghi chú |
 |---|---|---|
-| **Lịch hẹn · cả kỳ** | Đã gặp · Dời – hủy – không đến · Chưa ghi kết quả · Dự kiến · Tổng | Mọi lịch hẹn trong cả kỳ, kể cả lịch sau hôm nay; 4 nhóm như ô Lịch hẹn của [Tổng quan](02-tong-quan.md#ô-lịch-hẹn) |
-| **Kết quả · tới hôm nay** | Chuyển RF · HĐ nộp · Case size · HĐ phát hành · HĐ hủy · Tổng số HĐ · FYP phát hành · FYP hủy · Doanh số · Tỷ lệ hủy · Tỷ lệ chốt | Như các ô của [Tổng quan](02-tong-quan.md#doanh-số-và-6-chỉ-số-của-kỳ), tính tới hôm nay; thêm HĐ phát hành, HĐ hủy (HĐ có ngày hủy trong kỳ), FYP phát hành và FYP hủy. Doanh số = FYP phát hành − FYP hủy |
-| **KH cuối kỳ** | N4 · N3 · N2 · N1 · Tạm hoãn · Mất cơ hội | Số KH ở mỗi nhóm vào cuối ngày cuối kỳ (kỳ chưa hết: hôm nay), kể cả nhóm đã đóng |
+| **Kết quả** | HĐ phát hành · HĐ hủy · Tổng số HĐ · FYP phát hành · FYP hủy · Doanh số · Tỷ lệ hủy · Tỷ lệ chốt (kỳ Tháng thêm **KPI tháng · đạt** ở dòng team và dòng Tổng) | Doanh số = FYP phát hành − FYP hủy; số âm màu đỏ, có dấu "-" đứng đầu. Kỳ chưa bắt đầu ghi "—" |
+| **Chuyển đổi** | Đã gặp · Chuyển RF · HĐ nộp · Case size · HĐ phát hành · Tỷ lệ chốt | Mỗi cột đếm việc xảy ra trong kỳ; Case size là tổng FYP nộp |
+| **Lịch hẹn** | Đã gặp · Dời – hủy – không đến · Chưa ghi kết quả · Dự kiến · Tổng lịch | Bốn nhóm như ô Lịch hẹn của [Tổng quan](02-tong-quan.md#ô-lịch-hẹn); lịch Dự kiến vẫn đếm cho kỳ / mốc sau hôm nay |
+| **Khách hàng** | N4 · N3 · N2 · N1 · KH đang mở · Tạm hoãn · Mất cơ hội | Ảnh chụp cuối kỳ (kỳ đang chạy: cuối ngày hôm nay); KH đang mở = N4 + N3 + N2 + N1 |
+| **HĐ hủy** | Ngày hủy · Khách hàng · RM · Team · Ngày phát hành · FYP hủy | Danh sách mọi HĐ có ngày hủy trong kỳ, mới nhất trước; bấm tên KH mở hồ sơ KH; dòng Tổng ghi số HĐ và tổng FYP hủy. Kỳ không có HĐ hủy hiện khuôn trống trong bảng |
 
-Kỳ chưa bắt đầu thì Kết quả và KH cuối kỳ hiện "—". Tỷ lệ chốt hiện "—" khi không có RF, Tỷ lệ hủy khi không có HĐ phát hành. Tổng số HĐ và Doanh số âm (hủy nhiều hơn phát hành trong kỳ) ghi dấu "-" đứng đầu, chữ đỏ.
+Dòng **Tổng** kẻ trên, cộng các dòng; hai tỷ lệ của dòng Tổng tính từ tổng, không lấy trung bình: Tỷ lệ chốt = tổng HĐ phát hành ÷ tổng RF, Tỷ lệ hủy = tổng HĐ hủy ÷ tổng HĐ phát hành. Ô 0 và "—" viết nhạt (riêng tỷ lệ `0%` giữ màu chữ thường).
 
-## Tổng hợp
+### Theo team và Theo mốc
 
-Bảng **Tổng hợp** luôn ở trên: một dòng cho cả góc nhìn đang xem (ví dụ "Toàn bộ · 30 RM").
+Với bốn bảng số, công tắc **Dòng** ở góc phải chọn **Theo team** hoặc **Theo mốc**:
 
-## Theo team, Theo RM, Theo mốc
-
-Bảng thứ hai chọn bằng ô **Theo team** / **Theo RM** / **Theo mốc**:
-
-- **Theo team**: mỗi team một dòng, xếp theo tên, dòng **Tổng** ở cuối.
-- **Theo RM**: mỗi RM một dòng (cột Team, RM), xếp theo team rồi tên, dòng **Tổng** ở cuối.
-- **Theo mốc**: mỗi mốc thời gian của kỳ một dòng, cho góc nhìn đang xem. Không có dòng Tổng: cộng các mốc ra đúng bảng Tổng hợp.
-
-Dòng **Tổng** cộng các dòng trên; hai tỷ lệ của dòng Tổng tính từ tổng, không lấy trung bình: Tỷ lệ chốt = tổng HĐ phát hành ÷ tổng RF, Tỷ lệ hủy = tổng HĐ hủy ÷ tổng HĐ phát hành.
-
-Bảng nào trùng Tổng hợp thì không có: góc nhìn Team không có Theo team; góc nhìn RM chỉ có Theo mốc.
-
-### Theo mốc
+- **Theo team** (mặc định): ở góc nhìn **Toàn bộ**, mỗi team một dòng theo tên — bấm vào một team để mở các RM của team ngay bên dưới, bấm lại để thu gọn. Ở góc nhìn một team, bảng liệt kê thẳng các RM của team.
+- **Theo mốc**: mỗi mốc thời gian của kỳ một dòng, cho góc nhìn đang xem. Góc nhìn một RM chỉ có cách xếp này.
 
 ![Bảng Theo mốc của kỳ Tháng 09/2026](img/07-bao-cao-theo-moc.png)
 
@@ -97,7 +84,7 @@ Bảng nào trùng Tổng hợp thì không có: góc nhìn Team không có Theo
 | Năm | Một tháng |
 | Tùy chọn | Một ngày (kỳ tới 31 ngày) hoặc một tháng (kỳ dài hơn) |
 
-Mốc có hôm nay được đánh dấu và ghi "tới …" (ví dụ "14–20/09 (tới 15/09)"): kết quả của mốc đó tính tới hôm nay. Mốc sau hôm nay chỉ có lịch hẹn Dự kiến; Kết quả và KH cuối kỳ hiện "—".
+Mốc có hôm nay được đánh dấu và ghi "tới …" (ví dụ "14–20/09 (tới 15/09)"): kết quả của mốc đó tính tới hôm nay. Mốc sau hôm nay chỉ có lịch hẹn Dự kiến và Tổng lịch; các cột còn lại hiện "—".
 
 ## Xuất Excel
 
@@ -106,7 +93,7 @@ Mốc có hôm nay được đánh dấu và ghi "tới …" (ví dụ "14–20/
 
 File `.xlsx` có mỗi bảng đang có một sheet (Tổng hợp, rồi các bảng của góc nhìn): Toàn bộ 4 sheet, Team 3 sheet, RM 2 sheet. Dòng đầu mỗi sheet ghi tên bảng, kỳ, góc nhìn và ngày xuất. Ô giữ số thật (tiền theo đồng, số âm vẫn là số âm, hai tỷ lệ dạng %) để tính tiếp trong Excel.
 
-Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), file vẫn ghi tên đầy đủ, như khi không che. Bảng báo cáo trên màn không ghi tên KH.
+Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), tên KH ở danh sách HĐ hủy trên màn thành chữ cái đầu; file Excel vẫn ghi tên đầy đủ, như khi không che.
 
 - (bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu (xem [1. Bắt đầu → Nơi để dữ liệu](01-bat-dau.md#nơi-để-dữ-liệu-bản-máy-tính)), tên dạng `bao-cao_<kỳ>_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `bao-cao_2026-10_toan-bo_2026-10-15.xlsx`. App báo "Đã xuất báo cáo · 4 sheet: …" kèm đường dẫn và nút **Mở thư mục**.
 - Bản web: file tải về thư mục tải xuống của trình duyệt.
