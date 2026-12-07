@@ -5,6 +5,7 @@ import {
   openLedger,
   pastTheWindow,
   periodPill,
+  pickCustomPeriod,
   pickFirstRm,
   pickPeriodKind,
   pickScope,
@@ -27,10 +28,14 @@ async function openReports(page: Page) {
   };
 }
 
-/** Page 1 of Bản tin: of 2 once the period has started, of 1 before. */
+/** Page 1 of Bản tin: of 4 (RM: 3) once the period has started, of 1 before. */
 const firstPage = (page: Page) => page.getByRole('article', { name: /^Trang 1 \// });
-/** Page 2 of Bản tin: each RM under its team, the latest cancelled policies. */
-const secondPage = (page: Page) => page.getByRole('article', { name: 'Trang 2 / 2' });
+/** Page 2 of Bản tin: RM results + cancelled policies (RM: cancelled + activity). */
+const secondPage = (page: Page) => page.getByRole('article', { name: /^Trang 2 \// });
+/** Page 3 of Bản tin: activity (RM: Xu hướng + definitions). */
+const thirdPage = (page: Page) => page.getByRole('article', { name: /^Trang 3 \// });
+/** Page 4 of Bản tin: Xu hướng + definitions (Toàn bộ and team). */
+const fourthPage = (page: Page) => page.getByRole('article', { name: 'Trang 4 / 4' });
 /** The four numbers of page 1, by their labels. */
 const FIGURES = ['Doanh số', 'Tổng số HĐ', 'Tỷ lệ chốt', 'Tỷ lệ hủy'];
 /** The number of one of them, the first line under its label. */
@@ -53,11 +58,18 @@ test('Báo cáo opens on Bản tin; the switch turns to Sổ số and back, a pe
   const faces = reportFaces(page);
   await expect(faces.getByRole('radio')).toHaveText(['Bản tin', 'Sổ số']);
   await expect(faces.getByRole('radio', { checked: true })).toHaveText('Bản tin');
-  await expect(page.getByText('2 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
-  await expect(firstPage(page)).toContainText('Trang 1 / 2');
-  await expect(secondPage(page)).toContainText('Trang 2 / 2');
+  await expect(page.getByText('4 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
+  await expect(firstPage(page)).toContainText('Trang 1 / 4');
+  await expect(secondPage(page)).toContainText('Trang 2 / 4');
+  await expect(thirdPage(page)).toContainText('Trang 3 / 4');
+  await expect(fourthPage(page)).toContainText('Trang 4 / 4');
   // Each page heads its part of the list of headings, under "Báo cáo".
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Trang 1 / 2', 'Trang 2 / 2']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Trang 1 / 4',
+    'Trang 2 / 4',
+    'Trang 3 / 4',
+    'Trang 4 / 4',
+  ]);
   await expect(page.getByRole('table', { name: 'Tổng hợp' })).toHaveCount(0);
 
   await faces.getByRole('radio', { name: 'Sổ số' }).click();
@@ -222,10 +234,28 @@ test('a team, an RM: Doanh số by RM, by week, Kết quả by mark; a month ove
   );
 
   await pickFirstRm(page, 'Sao Mai');
+  await expect(page.getByText('3 trang · câu chữ viết từ số của kỳ, theo luật')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Trang 1 / 3',
+    'Trang 2 / 3',
+    'Trang 3 / 3',
+  ]);
   await expect(sheet.getByRole('region', { name: 'Doanh số theo tuần' })).toBeVisible();
   await expect(marksSection).toBeVisible();
-  await expect(secondPage(page).getByRole('region', { name: 'Kết quả theo RM' })).toHaveCount(0);
-  await expect(secondPage(page).getByRole('region', { name: 'HĐ hủy trong kỳ' })).toBeVisible();
+  const rmPage2 = secondPage(page);
+  await expect(rmPage2.getByRole('region', { name: 'Kết quả theo RM' })).toHaveCount(0);
+  await expect(rmPage2.getByRole('region', { name: 'HĐ hủy trong kỳ' })).toBeVisible();
+  await expect(
+    rmPage2.getByRole('region', { name: 'Lịch hẹn trong kỳ' }).getByRole('columnheader').first(),
+  ).toHaveText('Tuần');
+  await expect(rmPage2.getByRole('region', { name: 'Từ buổi gặp tới hợp đồng' })).toBeVisible();
+  await expect(rmPage2.getByRole('region', { name: 'Khách hàng theo nhóm' })).toBeVisible();
+  const rmPage3 = thirdPage(page);
+  const rmTrend = rmPage3.getByRole('region', { name: 'Xu hướng 6 kỳ gần nhất' });
+  await expect(rmTrend.getByRole('table').getByRole('columnheader').last()).toHaveText(
+    'Tỷ lệ chốt',
+  );
+  await expect(rmPage3.getByRole('region', { name: 'Định nghĩa chỉ số' })).toBeVisible();
 
   // A month over: Nhận xét has nothing of what is ahead, no Forecast.
   await pickScope(page, 'all');
@@ -257,6 +287,152 @@ test('page 2: each RM under its team, the latest five cancelled, the customer ma
   await expect(customer).not.toHaveText(name);
   // The names of RM and teams stay.
   await expect(rms.getByRole('rowheader').first()).toHaveText('Bình Minh');
+  // A 0% rate keeps full contrast, unlike a 0 count which dims (mockup `cell`, review of PR 1735).
+  const zeroPct = rms.getByRole('cell', { name: '0%', exact: true }).first();
+  const zeroCount = rms.getByRole('cell', { name: '0', exact: true }).first();
+  expect(await zeroPct.evaluate((el) => getComputedStyle(el).color)).not.toBe(
+    await zeroCount.evaluate((el) => getComputedStyle(el).color),
+  );
+});
+
+test('page 3 and page 4 of Toàn bộ · the month in progress: activity, 6-month trend, definitions', async ({
+  page,
+}) => {
+  const errors = trackConsoleErrors(page);
+  await page.goto('/#/reports');
+
+  const page3 = thirdPage(page);
+  await expect(page3).toContainText('Báo cáo kết quả kinh doanh · Tháng 09/2026');
+  const teams = ['Bình Minh', 'Hừng Đông', 'Sao Mai', 'Tổng'];
+  const appts = page3.getByRole('region', { name: 'Lịch hẹn trong kỳ' }).getByRole('table');
+  await expect(appts.getByRole('columnheader')).toHaveText([
+    'Team',
+    'Đã gặp',
+    'Dời – hủy – không đến',
+    'Chưa ghi kết quả',
+    'Dự kiến',
+    'Tổng lịch',
+  ]);
+  await expect(appts.getByRole('rowheader')).toHaveText(teams);
+
+  const conv = page3.getByRole('region', { name: 'Từ buổi gặp tới hợp đồng' }).getByRole('table');
+  await expect(conv.getByRole('columnheader')).toHaveText([
+    'Team',
+    'Đã gặp',
+    'Chuyển RF',
+    'HĐ nộp',
+    'Case size',
+    'HĐ phát hành',
+    'Tỷ lệ chốt',
+  ]);
+  await expect(conv.getByRole('rowheader')).toHaveText(teams);
+
+  const khSection = page3.getByRole('region', { name: 'Khách hàng theo nhóm' });
+  await expect(khSection).toContainText('cuối kỳ: 15/09/2026');
+  const kh = khSection.getByRole('table');
+  await expect(kh.getByRole('columnheader')).toHaveText([
+    'Team',
+    'N4',
+    'N3',
+    'N2',
+    'N1',
+    'KH đang mở',
+    'Tạm hoãn',
+    'Mất cơ hội',
+  ]);
+  await expect(kh.getByRole('rowheader')).toHaveText(teams);
+
+  const page4 = fourthPage(page);
+  const trendSection = page4.getByRole('region', { name: 'Xu hướng 6 kỳ gần nhất' });
+  await expect(trendSection).toContainText('Doanh số của từng tháng · Toàn bộ');
+  const bars = trendSection.getByRole('list', { name: 'Doanh số của 6 kỳ gần nhất' });
+  await expect(bars.getByRole('listitem')).toHaveCount(6);
+  const currentBar = bars.getByRole('listitem').last();
+  await expect(currentBar).toHaveAttribute('aria-current', 'true');
+  await expect(currentBar).toContainText('09/2026');
+  await expect(currentBar).toContainText('tới hôm nay');
+  const labelWeight = await currentBar
+    .locator('small')
+    .evaluate((el) => Number(getComputedStyle(el).fontWeight));
+  expect(labelWeight).toBeGreaterThanOrEqual(600);
+
+  const trendTable = trendSection.getByRole('table');
+  await expect(trendTable.getByRole('columnheader')).toHaveText([
+    'Tháng',
+    'HĐ phát hành',
+    'HĐ hủy',
+    'Tổng số HĐ',
+    'Doanh số',
+    'Tỷ lệ hủy',
+    'Tỷ lệ chốt',
+    'KPI tháng · đạt',
+  ]);
+  await expect(trendTable.getByRole('rowheader')).toHaveText([
+    'Tháng 04/2026',
+    'Tháng 05/2026',
+    'Tháng 06/2026',
+    'Tháng 07/2026',
+    'Tháng 08/2026',
+    'Tháng 09/2026 · tới hôm nay',
+  ]);
+
+  const defs = page4.getByRole('region', { name: 'Định nghĩa chỉ số' });
+  for (const term of [
+    'Tổng số HĐ',
+    'Doanh số',
+    'Tỷ lệ hủy',
+    'Tỷ lệ chốt',
+    'Chuyển RF',
+    'Case size',
+    'KPI tháng',
+    'Kỳ so sánh',
+  ]) {
+    await expect(defs.getByRole('term').filter({ hasText: term })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('week · team has 6-week trend with no KPI column; day and custom have definitions alone', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  await pickScope(page, { team: 'Sao Mai' });
+  await pickPeriodKind(page, 'Tuần');
+
+  const page3 = thirdPage(page);
+  const appts = page3.getByRole('region', { name: 'Lịch hẹn trong kỳ' }).getByRole('table');
+  await expect(appts.getByRole('columnheader').first()).toHaveText('RM');
+  await expect(appts.getByRole('rowheader')).toHaveCount(10 + 1);
+
+  const page4 = fourthPage(page);
+  const trend = page4.getByRole('region', { name: 'Xu hướng 6 kỳ gần nhất' });
+  await expect(trend).toContainText('Doanh số của từng tuần · Team Sao Mai');
+  const items = trend
+    .getByRole('list', { name: 'Doanh số của 6 kỳ gần nhất' })
+    .getByRole('listitem');
+  await expect(items).toHaveCount(6);
+  await expect(items.last()).toHaveAttribute('aria-current', 'true');
+  await expect(items.last()).toContainText('tới hôm nay');
+  await expect(trend.getByRole('table').getByRole('columnheader')).toHaveText([
+    'Tuần',
+    'HĐ phát hành',
+    'HĐ hủy',
+    'Tổng số HĐ',
+    'Doanh số',
+    'Tỷ lệ hủy',
+    'Tỷ lệ chốt',
+  ]);
+  await expect(trend.getByRole('table').getByRole('rowheader')).toHaveCount(6);
+
+  // Day: last page keeps definitions alone.
+  await pickPeriodKind(page, 'Ngày');
+  await expect(page4.getByRole('region', { name: /^Xu hướng / })).toHaveCount(0);
+  await expect(page4.getByRole('region', { name: 'Định nghĩa chỉ số' })).toBeVisible();
+
+  // Custom range: last page keeps definitions alone.
+  await pickCustomPeriod(page, '01/09/2026', '15/09/2026');
+  await expect(page4.getByRole('region', { name: /^Xu hướng / })).toHaveCount(0);
+  await expect(page4.getByRole('region', { name: 'Định nghĩa chỉ số' })).toBeVisible();
 });
 
 test('under reduced motion the face switch drops data-rise; past midnight the letterhead updates', async ({
@@ -366,10 +542,17 @@ test('the narrowest window, 1 100 × 700: Bản tin goes no further than the win
 }) => {
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.goto('/#/reports');
-  await expect(firstPage(page).getByRole('region', { name: 'Tỷ lệ hủy' })).toBeVisible();
+  await expect(fourthPage(page).getByRole('region', { name: 'Định nghĩa chỉ số' })).toBeVisible();
   expect(await pastTheWindow(page)).toEqual([]);
   await pickScope(page, { team: 'Hừng Đông' });
-  await expect(firstPage(page)).toContainText('Team Hừng Đông');
+  await pickPeriodKind(page, 'Tuần');
+  await expect(
+    fourthPage(page).getByRole('region', { name: 'Xu hướng 6 kỳ gần nhất' }),
+  ).toBeVisible();
+  expect(await pastTheWindow(page)).toEqual([]);
+  await pickFirstRm(page, 'Sao Mai');
+  await pickPeriodKind(page, 'Tháng');
+  await expect(thirdPage(page).getByRole('region', { name: 'Định nghĩa chỉ số' })).toBeVisible();
   expect(await pastTheWindow(page)).toEqual([]);
 });
 

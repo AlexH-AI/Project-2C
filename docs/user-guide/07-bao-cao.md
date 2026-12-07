@@ -38,9 +38,20 @@ Dưới bốn số:
 - **Nhận xét:** đúng các câu Điểm nhấn của [Tổng quan](02-tong-quan.md) cùng kỳ và góc nhìn, tối đa bốn câu; trên trang không bấm được.
 - **Kết quả theo team:** HĐ phát hành, HĐ hủy, Tổng số HĐ, Doanh số, hai tỷ lệ, kỳ Tháng thêm KPI tháng · đạt; góc nhìn một team hay RM: theo mốc.
 
-Trang 2 ghi kết quả từng RM, xếp dưới team của mình (góc nhìn một RM không có phần này), rồi 5 HĐ hủy gần nhất trong kỳ; đủ danh sách ở Sổ số và file Excel. Khi bật che tên, tên KH ở danh sách HĐ hủy thành chữ cái đầu.
+Trang 2 ghi kết quả từng RM, xếp dưới team của mình, rồi 5 HĐ hủy gần nhất trong kỳ; đủ danh sách ở Sổ số và file Excel. Khi bật che tên, tên KH ở danh sách HĐ hủy thành chữ cái đầu.
 
-Mỗi trang có chân trang "Trang n / N".
+Trang 3 (**Hoạt động**) gồm ba bảng (Toàn bộ: theo team; một team: theo RM; một RM: theo từng mốc của kỳ, gộp ngay dưới danh sách HĐ hủy ở trang 2):
+
+- **Lịch hẹn trong kỳ:** bốn nhóm lịch hẹn (Đã gặp, Dời – hủy – không đến, Chưa ghi kết quả, Dự kiến) và Tổng lịch.
+- **Từ buổi gặp tới hợp đồng:** Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Tỷ lệ chốt.
+- **Khách hàng theo nhóm:** ảnh chụp cuối kỳ (kỳ đang chạy: cuối ngày hôm nay) với N4, N3, N2, N1, KH đang mở, Tạm hoãn, Mất cơ hội.
+
+Trang 4 (**Xu hướng và định nghĩa**; là trang 3 ở góc nhìn một RM):
+
+- **Xu hướng:** tối đa sáu kỳ gần nhất cùng loại (kỳ Tuần, Tháng, Năm, khi dữ liệu có ít nhất hai kỳ): sáu cột Doanh số (cột đậm là kỳ đang xem, kỳ đang chạy ghi "tới hôm nay") và bảng sáu dòng (kỳ Tháng và góc nhìn không phải RM có thêm cột **KPI tháng · đạt**). Kỳ Ngày và kỳ Tùy chọn không có phần Xu hướng, trang cuối chỉ còn định nghĩa.
+- **Định nghĩa chỉ số:** giải thích ngắn tám chỉ số chính (Tổng số HĐ, Doanh số, Tỷ lệ hủy, Tỷ lệ chốt, Chuyển RF, Case size, KPI tháng, Kỳ so sánh) để người nhận không phải hỏi lại.
+
+Bản tin gồm bốn trang với góc nhìn Toàn bộ hoặc một team, ba trang với góc nhìn một RM (trang 2 gộp HĐ hủy và hoạt động), và một trang khi kỳ chưa bắt đầu. Mỗi trang có chân trang "Trang n / N".
 
 ## Sổ số
 

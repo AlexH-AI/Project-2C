@@ -21,11 +21,13 @@ import {
   briefLead,
   briefMarkUnit,
   briefPageCount,
+  briefTrend,
   briefWhen,
   comparedHeadline,
   comparedLine,
   figureChange,
   figureFormula,
+  reportDefinitions,
 } from './brief-view';
 import { headlineFigures, ledgerRows, type HeadlineFigure, type LedgerData } from './ledger-view';
 
@@ -521,10 +523,91 @@ describe('briefWhen: the days of the letterhead', () => {
 });
 
 describe('briefPageCount: the pages of Bản tin', () => {
-  it('pages 1 and 2 once the period has started; page 1 alone before', () => {
-    expect(briefPageCount(NOVEMBER, ALL, TODAY)).toBe(2);
-    expect(briefPageCount(NOVEMBER, AN, TODAY)).toBe(2);
-    expect(briefPageCount(periodOf('month', d(2026, 12, 1)), ALL, TODAY)).toBe(1);
+  it('4 for Toàn bộ and a team, 3 for an RM once started; 1 alone before', () => {
+    expect(briefPageCount(NOVEMBER, ALL, TODAY)).toBe(4);
+    expect(briefPageCount(NOVEMBER, HUNG_DONG, TODAY)).toBe(4);
+    expect(briefPageCount(NOVEMBER, AN, TODAY)).toBe(3);
+    const future = periodOf('month', d(2026, 12, 1));
+    expect(briefPageCount(future, ALL, TODAY)).toBe(1);
+    expect(briefPageCount(future, HUNG_DONG, TODAY)).toBe(1);
+    expect(briefPageCount(future, AN, TODAY)).toBe(1);
+  });
+});
+
+describe('briefTrend: Xu hướng on the last page', () => {
+  const history = scene([
+    policy('re-an', d(2025, 2, 5), 200),
+    policy('re-an', d(2026, 6, 10), 400),
+    policy('re-an', d(2026, 10, 5), 500),
+    policy('re-an', d(2026, 11, 3), 250),
+  ]);
+
+  it('null for a day, a custom range, or fewer than two periods (review of PR 1717)', () => {
+    expect(briefTrend(history, periodOf('day', TODAY), ALL, TODAY)).toBeNull();
+    expect(briefTrend(history, customPeriod(d(2026, 11, 1), TODAY), ALL, TODAY)).toBeNull();
+    // Only November has data: trendRows returns one row, so Xu hướng is left out.
+    const single = { ...scene([policy('re-an', d(2026, 11, 3), 100)]), transitions: [] };
+    expect(briefTrend(single, NOVEMBER, ALL, TODAY)).toBeNull();
+    expect(briefTrend({ ...scene([]), transitions: [] }, NOVEMBER, ALL, TODAY)).toBeNull();
+  });
+
+  it('six months scaled to the peak, the running month marked tới hôm nay', () => {
+    const trend = briefTrend(history, NOVEMBER, ALL, TODAY)!;
+    expect(trend.heading).toBe('Xu hướng 6 kỳ gần nhất');
+    expect(trend.meta).toBe('Doanh số của từng tháng · Toàn bộ');
+    expect(trend.chartLabel).toBe('Doanh số của 6 kỳ gần nhất');
+    expect(trend.firstColumn).toBe('Tháng');
+    expect(
+      trend.columns.map((col) => [col.label, col.amount, col.share, col.current, col.untilToday]),
+    ).toEqual([
+      ['06/2026', '400 tr', 0.8, false, false],
+      ['07/2026', '0 VNĐ', 0, false, false],
+      ['08/2026', '0 VNĐ', 0, false, false],
+      ['09/2026', '0 VNĐ', 0, false, false],
+      ['10/2026', '500 tr', 1, false, false],
+      ['11/2026', '250 tr', 0.5, true, true],
+    ]);
+    expect(trend.rows.at(-2)!.name).toBe('Tháng 10/2026');
+    expect(trend.rows.at(-1)!.name).toBe('Tháng 11/2026 · tới hôm nay');
+  });
+
+  it('weeks use dd/mm – dd/mm, years use yyyy, and negative Doanh số has share 0 and negative true', () => {
+    const neg = scene([
+      policy('re-chi', d(2026, 10, 5), 100),
+      policy('re-chi', d(2026, 10, 12), 200, d(2026, 11, 10)),
+    ]);
+    const week = briefTrend(neg, periodOf('week', TODAY), HUNG_DONG, TODAY)!;
+    expect(week.firstColumn).toBe('Tuần');
+    expect(week.meta).toBe('Doanh số của từng tuần · Team Hừng Đông');
+    expect(week.columns.at(-1)).toMatchObject({
+      label: '09/11 – 15/11',
+      amount: '-200 tr',
+      share: 0,
+      rest: 1,
+      current: true,
+      untilToday: true,
+      negative: true,
+    });
+    const year = briefTrend(history, periodOf('year', TODAY), AN, TODAY)!;
+    expect(year.firstColumn).toBe('Năm');
+    expect(year.columns.map((col) => col.label)).toEqual(['2025', '2026']);
+  });
+});
+
+describe('reportDefinitions: shared definitions for page 4 and Excel', () => {
+  it('lists the eight metrics in the order of the mockup', () => {
+    const defs = reportDefinitions();
+    expect(defs.map((item) => item.term)).toEqual([
+      'Tổng số HĐ',
+      'Doanh số',
+      'Tỷ lệ hủy',
+      'Tỷ lệ chốt',
+      'Chuyển RF',
+      'Case size',
+      'KPI tháng',
+      'Kỳ so sánh',
+    ]);
+    for (const item of defs) expect(item.body.length).toBeGreaterThan(10);
   });
 });
 
@@ -540,7 +623,9 @@ describe('briefMarkUnit: the unit of a mark row on page 1', () => {
 
 describe('the English of Bản tin', () => {
   const slots = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-  const keys = Object.keys(vi).filter((key) => key.startsWith('reports.brief.')) as MessageKey[];
+  const keys = Object.keys(vi).filter(
+    (key) => key.startsWith('reports.brief.') || key.startsWith('reports.def.'),
+  ) as MessageKey[];
 
   it('has every sentence, with the very slots of the Vietnamese', () => {
     expect(keys.length).toBeGreaterThan(0);
