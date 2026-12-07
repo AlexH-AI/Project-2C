@@ -207,9 +207,7 @@ function ReportsBody() {
                 size="sm"
                 variant={paperLight ? 'quiet' : 'default'}
                 aria-pressed={paperLight}
-                className={
-                  paperLight ? 'bg-accent-soft text-accent inset-ring inset-ring-accent' : undefined
-                }
+                className={paperLight ? 'bg-accent-soft inset-ring inset-ring-accent' : undefined}
                 onClick={() => setPaperLight((on) => !on)}
               >
                 {t('reports.brief.printPreview')}
