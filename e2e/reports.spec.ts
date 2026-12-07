@@ -1,4 +1,5 @@
-import { expect, test, type Page } from './fixtures';
+import { inflateSync } from 'node:zlib';
+import { expect, test, type Locator, type Page } from './fixtures';
 import {
   amountOf,
   createKycCustomer,
@@ -1244,8 +1245,39 @@ test('Xem bản in switches Bản tin to white paper and back; In… invokes pri
   expect(errors).toEqual([]);
 });
 
+function pageBreaks(articles: Locator) {
+  return articles.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const style = getComputedStyle(node);
+      return style.breakAfter === 'page' || style.pageBreakAfter === 'always';
+    }),
+  );
+}
+
+/** Counts PDF pages and text-drawing operators (TJ/Tj) across decompressed streams. */
+function pdfStats(pdf: Buffer) {
+  const latin = pdf.toString('latin1');
+  const pages = (latin.match(/\/Type \/Page\b/g) ?? []).length;
+  let tj = 0;
+  for (let i = 0; ;) {
+    const start = latin.indexOf('stream\n', i);
+    if (start === -1) break;
+    const end = latin.indexOf('\nendstream', start);
+    if (end === -1) break;
+    try {
+      const text = inflateSync(pdf.subarray(start + 7, end)).toString('latin1');
+      tj += (text.match(/\b(?:TJ|Tj)\b/g) ?? []).length;
+    } catch {
+      /* non-flate stream */
+    }
+    i = end + 10;
+  }
+  return { pages, tj };
+}
+
 test('emulateMedia print: prints only Bản tin in light paper with page breaks and Trang n / 4 (RM: / 3)', async ({
   page,
+  browserName,
 }) => {
   const errors = trackConsoleErrors(page);
   await page.goto('/#/reports');
@@ -1262,7 +1294,7 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
   await expect(page.getByRole('button', { name: 'Xem bản in' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'In…' })).toBeHidden();
 
-  const articles = page.locator('article.paper');
+  const articles = page.getByRole('article', { name: /^Trang \d+ \// });
   await expect(articles).toHaveCount(4);
   for (let i = 0; i < 4; i += 1) {
     const one = articles.nth(i);
@@ -1276,13 +1308,12 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
     'rgb(22, 36, 58)',
   );
   // Pages 1..3 force a page break after; last page does not add a blank trailing sheet.
-  const breaks = await articles.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const style = getComputedStyle(node);
-      return style.breakAfter === 'page' || style.pageBreakAfter === 'always';
-    }),
+  expect(await pageBreaks(articles)).toEqual([true, true, true, false]);
+  // Cancelled section stays together so its heading is never orphaned across a sheet break.
+  await expect(secondPage(page).getByRole('region', { name: 'HĐ hủy trong kỳ' })).toHaveCSS(
+    'break-inside',
+    'avoid',
   );
-  expect(breaks).toEqual([true, true, true, false]);
   // Table headers repeat across pages and wrappers drop scroll clipping.
   const tablePrint = await firstPage(page)
     .locator('table')
@@ -1293,7 +1324,17 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
     }));
   expect(tablePrint).toEqual({ thead: 'table-header-group', overflowX: 'visible' });
 
-  // RM scope: 3 pages, Trang n / 3, breaks on pages 1..2.
+  // Chromium / Edge (WebView2 engine): verify actual A4 PDF page count and zero browser header/footer.
+  if (browserName === 'chromium') {
+    const withHf = pdfStats(await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: true }));
+    const withoutHf = pdfStats(
+      await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: false }),
+    );
+    expect(withHf.pages).toBe(4);
+    expect(withHf.tj).toBe(withoutHf.tj);
+  }
+
+  // RM scope (Tháng): 3 pages, Trang n / 3, breaks on pages 1..2.
   await page.emulateMedia({ media: 'screen' });
   await pickFirstRm(page, 'Sao Mai');
   await page.emulateMedia({ media: 'print' });
@@ -1301,13 +1342,21 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
   for (let i = 0; i < 3; i += 1) {
     await expect(articles.nth(i)).toContainText(`Trang ${i + 1} / 3`);
   }
-  const rmBreaks = await articles.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const style = getComputedStyle(node);
-      return style.breakAfter === 'page' || style.pageBreakAfter === 'always';
-    }),
-  );
-  expect(rmBreaks).toEqual([true, true, false]);
+  expect(await pageBreaks(articles)).toEqual([true, true, false]);
+  if (browserName === 'chromium') {
+    const rmPdf = pdfStats(await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: true }));
+    expect(rmPdf.pages).toBe(3);
+
+    // Worst-case Page 2 (Toàn bộ · Năm: 30 RM + 5 cancelled policies) still fits on 4 A4 sheets.
+    await page.emulateMedia({ media: 'screen' });
+    await pickScope(page, 'all');
+    await pickPeriodKind(page, 'Năm');
+    await page.emulateMedia({ media: 'print' });
+    const yearPdf = pdfStats(
+      await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: true }),
+    );
+    expect(yearPdf.pages).toBe(4);
+  }
   await page.emulateMedia({ media: 'screen' });
   expect(errors).toEqual([]);
 });

@@ -1191,13 +1191,21 @@
 }
 
 /* ---------- Print (E4, ADR-0011 round e appendix, bao-cao.html `#print`) ----------
-   A4 portrait with 12 mm margins. Prints only the Bản tin pages, always in the light paper palette
+   A4 portrait with 12 mm margins. Empty top/bottom page margin boxes suppress Chromium/WebView2's
+   default header/footer (date, title, `tauri.localhost/#/reports`, `n/N`) while keeping 12 mm
+   margins on every physical sheet. Prints only the Bản tin pages, always in the light paper palette
    even when the on-screen preview toggle is off. Ancestors of `.paper` switch to `display: block`
    so Chromium (WebView2) and WebKit (WKWebView) honor `break-after: page` and repeat `<thead>` when
    a long table flows onto a second sheet. */
 @page {
   size: A4 portrait;
   margin: 12mm;
+  @top-center {
+    content: '';
+  }
+  @bottom-center {
+    content: '';
+  }
 }
 
 @media print {
@@ -1205,9 +1213,7 @@
   html[data-backdrop],
   html[data-backdrop][data-os='win'],
   body {
-    color-scheme: light;
-    background: var(--paper);
-    color: var(--paper-ink);
+    @apply paper-palette;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -1264,13 +1270,33 @@
     overflow: visible;
   }
 
+  .paper section > h3,
+  .paper section > h4 {
+    margin-top: 12px;
+    margin-bottom: 4px;
+  }
+
+  .paper > footer {
+    margin-top: 12px;
+    padding-top: 6px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .paper [data-print-keep] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   .paper table {
-    font-size: 11px;
+    font-size: 10.5px;
+    line-height: 1.3;
     break-inside: auto;
   }
 
   .paper th,
   .paper td {
+    padding-block: 2px;
     padding-inline: 5px;
   }
 

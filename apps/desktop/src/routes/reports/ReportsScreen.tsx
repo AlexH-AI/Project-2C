@@ -125,8 +125,10 @@ function ReportsBody() {
   }, [switched, face]);
   const exporter = useReportExport(selection);
   const toast = useToast();
+  const printingRef = useRef(false);
   const onPrint = async () => {
-    if (printing) return;
+    if (printingRef.current) return;
+    printingRef.current = true;
     setPrinting(true);
     try {
       const result = await printBrief();
@@ -138,6 +140,7 @@ function ReportsBody() {
         });
       }
     } finally {
+      printingRef.current = false;
       setPrinting(false);
     }
   };

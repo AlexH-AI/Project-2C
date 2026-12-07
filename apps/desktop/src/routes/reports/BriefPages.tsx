@@ -321,16 +321,18 @@ function Section({
   heading,
   title,
   meta,
+  keepTogether = false,
   children,
 }: {
   heading: 3 | 4;
   title: string;
   meta?: string;
+  keepTogether?: boolean;
   children: ReactNode;
 }) {
   const Heading = heading === 3 ? 'h3' : 'h4';
   return (
-    <section aria-label={title}>
+    <section aria-label={title} data-print-keep={keepTogether || undefined}>
       <Heading className="paper-heading m-0 mt-6 mb-2 flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
         {title} {meta && <small className="text-sm font-normal text-fg-3">{meta}</small>}
       </Heading>
@@ -624,7 +626,7 @@ function Cancelled({ list, paperLight }: { list: readonly CancelledRow[]; paperL
   ] as const;
   const title = t('reports.brief.cancelled');
   return (
-    <Section heading={3} title={title} meta={meta}>
+    <Section heading={3} title={title} meta={meta} keepTogether>
       {list.length === 0 ? (
         <p className={NONE}>{t('reports.brief.cancelled.empty')}</p>
       ) : (
