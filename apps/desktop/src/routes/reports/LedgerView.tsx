@@ -38,6 +38,7 @@ const HEADLINE_META = {
 
 const STICKY = 'sticky left-0 card-cover';
 const NAME = 'block w-max max-w-60 whitespace-normal wrap-anywhere';
+const CANCELLED_NAME = `${CELL_NAME} whitespace-normal`;
 const TODAY_BAR = 'before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-date-today';
 const CANCELLED_HEADS = [
   ['policyForm.cancelledDate', 'text-left'],
@@ -286,20 +287,18 @@ function NumericTable({
       const rest = 1 - share;
       const dim = value === null || (value === 0 && column.format !== 'percent');
       const tone = (value ?? 0) < 0 ? 'text-danger' : dim ? (lit ? 'text-fg-2' : 'text-fg-3') : '';
+      // Static grid overlay keeps the bar and text in the non-positioned paint layer so they scroll
+      // strictly behind the sticky name column without giving the sticky th a z-index (review of PR 1744).
       return (
-        <td
-          key={column.key}
-          data-highlighted={hi}
-          className={`text-right ${share > 0 ? 'relative' : ''} ${tone}`}
-        >
+        <td key={column.key} data-highlighted={hi} className={`text-right ${tone}`}>
           {share > 0 ? (
-            <>
-              <span aria-hidden="true" className="absolute inset-x-1 inset-y-1.5 flex">
+            <span className="grid items-center">
+              <span aria-hidden="true" className="col-start-1 row-start-1 flex h-5">
                 <i className="rounded-control-sm bg-accent-soft" style={{ flex: share }} />
                 <i style={{ flex: rest }} />
               </span>
-              <span className="relative">{text}</span>
-            </>
+              <span className="col-start-1 row-start-1">{text}</span>
+            </span>
           ) : (
             text
           )}
@@ -445,16 +444,16 @@ function CancelledTable({
                     <a
                       href={routeToHash({ screen: 'customer', id: row.customerId })}
                       data-open="row"
-                      className={`${LINK} ${CELL_NAME}`}
+                      className={`${LINK} ${CANCELLED_NAME}`}
                     >
                       <CustomerName name={row.customer} />
                     </a>
                   </td>
                   <td className="text-left">
-                    <span className={CELL_NAME}>{row.rm}</span>
+                    <span className={CANCELLED_NAME}>{row.rm}</span>
                   </td>
                   <td className="text-left">
-                    <span className={CELL_NAME}>{row.team}</span>
+                    <span className={CANCELLED_NAME}>{row.team}</span>
                   </td>
                   <td className="text-right">{formatDate(row.issuedDate)}</td>
                   <td className="text-right">{formatAmount(row.cancelledFyp)}</td>

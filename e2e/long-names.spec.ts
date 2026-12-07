@@ -7,6 +7,7 @@ import {
   discoveryFacts,
   panelOf,
   pastTheWindow,
+  pickPeriodKind,
   pickScope,
   right,
   scopeMenu,
@@ -312,6 +313,63 @@ test('an RM and a team of 160 letters leave the figures of Báo cáo readable, s
       expect(seen.figures, `${label} at ${width}`).toBeGreaterThanOrEqual(6);
     }
   }
+
+  // Narrower box where Doanh số (carrying a data bar) scrolls directly behind the pinned name
+  // column: the sticky th stays on top and the bar never paints over it (review of PR 1744).
+  await page.setViewportSize({ width: 760, height: 900 });
+  const behindPinned = await table.evaluate((element, name) => {
+    const box = element.parentElement!;
+    const row = [...element.querySelectorAll('tbody tr')].find((tr) =>
+      tr.querySelector('th')?.textContent?.includes(name),
+    )!;
+    row.scrollIntoView({ block: 'center' });
+    const th = row.querySelector('th')!;
+    const sales = row.querySelectorAll('td')[5]!;
+    box.scrollLeft = 0;
+    const startSales = sales.getBoundingClientRect();
+    const startTh = th.getBoundingClientRect();
+    box.scrollLeft = Math.max(0, startSales.left - startTh.right + startSales.width / 2);
+    const thRect = th.getBoundingClientRect();
+    const salesRect = sales.getBoundingClientRect();
+    const overlapLeft = Math.max(thRect.left, salesRect.left);
+    const overlapRight = Math.min(thRect.right, salesRect.right);
+    if (overlapRight <= overlapLeft) return { overlapped: false, covered: false };
+    const hit = document.elementFromPoint(
+      (overlapLeft + overlapRight) / 2,
+      thRect.top + thRect.height / 2,
+    );
+    return { overlapped: true, covered: !(hit && th.contains(hit)) };
+  }, team);
+  expect(behindPinned, 'Doanh số bar behind pinned name').toEqual({
+    overlapped: true,
+    covered: false,
+  });
+
+  // HĐ hủy: long customer / RM / Team names wrap inside their 240 px box instead of overflowing
+  // across neighbouring columns (review of PR 1744).
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await pickPeriodKind(page, 'Năm');
+  await page
+    .getByRole('radiogroup', { name: 'Bảng của Sổ số' })
+    .getByRole('radio', { name: 'HĐ hủy' })
+    .click();
+  const cancelled = page.getByRole('table', { name: 'HĐ hủy' });
+  const longRow = cancelled.getByRole('row').filter({ hasText: team }).first();
+  await expect(longRow).toBeVisible();
+  const wrapped = await longRow.evaluate((tr) =>
+    [1, 2, 3].map((index) => {
+      const box = tr.querySelectorAll('td')[index]!.firstElementChild as HTMLElement;
+      return {
+        whiteSpace: getComputedStyle(box).whiteSpace,
+        overflows: box.scrollWidth > box.clientWidth + 1,
+      };
+    }),
+  );
+  expect(wrapped).toEqual([
+    { whiteSpace: 'normal', overflows: false },
+    { whiteSpace: 'normal', overflows: false },
+    { whiteSpace: 'normal', overflows: false },
+  ]);
 });
 
 /** The scopes of the top bar: everyone, the team of 160 letters, its RM of 160 letters. */
