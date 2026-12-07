@@ -82,22 +82,60 @@ export interface ReportRows {
   readonly byMark: readonly ReportMarkRow[];
 }
 
-/** The period a tile of Tổng quan asked Báo cáo to open on, until Báo cáo has opened on it. */
-let asked: Period | null = null;
+/** The four tables of numbers of Sổ số (mockup bao-cao.html `#ledger`); HĐ hủy is a list. */
+export type LedgerTable = 'results' | 'conversion' | 'appointments' | 'customers';
 
-/** A tile of Tổng quan opens Báo cáo at the period viewed (mockup tong-quan.html `#tiles`). */
-export function openReportAt(period: Period): void {
-  asked = period;
+/** All five tabs of Sổ số (G3 đợt e điểm 7). */
+export type LedgerTab = LedgerTable | 'cancelled';
+
+/** A figure column key of Sổ số: one of Báo cáo, KH đang mở, or KPI tháng · đạt. */
+export type LedgerColumnKey = ReportColumnKey | 'open' | 'target';
+
+/**
+ * Where Báo cáo lands when opened from Tổng quan (mockup bao-cao.html `#arrive`, G3 đợt e điểm 8, 9):
+ * Bản tin (optionally scrolled to its KPI tháng line) or Sổ số on a table and highlighted column
+ * (`scope: 'all'` widens a Team scope to Toàn bộ so every team is listed, luật 6).
+ */
+export type ReportTarget =
+  | { readonly face: 'bulletin'; readonly anchor?: 'monthTarget' }
+  | {
+      readonly face: 'ledger';
+      readonly table: LedgerTab;
+      readonly column?: LedgerColumnKey;
+      readonly scope?: 'all';
+    };
+
+/** What Báo cáo opens on: its period and the place inside it. */
+export interface ReportOpening {
+  readonly period: Period;
+  readonly target: ReportTarget;
+}
+
+const DEFAULT_TARGET: ReportTarget = { face: 'bulletin' };
+
+/** What Tổng quan asked Báo cáo to open on, until Báo cáo has opened on it. */
+let asked: ReportOpening | null = null;
+
+/**
+ * Tổng quan opens Báo cáo at `period` and optionally a specific place (`at`, mockup bao-cao.html
+ * `#arrive`); omitting `at` opens Bản tin of `period`.
+ */
+export function openReportAt(period: Period, at: ReportTarget = DEFAULT_TARGET): void {
+  asked = { period, target: at };
 }
 
 /**
- * The period Báo cáo opens on: the one a tile of Tổng quan asked for, else the month of today.
- * Read as the screen is first drawn; `reportOpened` then forgets it, so the sidebar opens on the
- * month as before.
+ * What Báo cáo opens on: what Tổng quan asked for, else Bản tin of the month of today. Read as the
+ * screen is first drawn; `reportOpened` then forgets it, so the sidebar opens on Bản tin of the
+ * month of today with no column highlighted.
  */
-export const reportPeriod = (today: CalendarDate): Period => asked ?? periodOf('month', today);
+export const reportOpening = (today: CalendarDate): ReportOpening =>
+  asked ?? { period: periodOf('month', today), target: DEFAULT_TARGET };
 
-/** Báo cáo is open: a later visit opens on the month of today again. */
+/** The period Báo cáo opens on (`reportOpening(today).period`). */
+export const reportPeriod = (today: CalendarDate): Period => reportOpening(today).period;
+
+/** Báo cáo is open: a later visit opens on Bản tin of the month of today again. */
 export function reportOpened(): void {
   asked = null;
 }

@@ -1,11 +1,14 @@
 import { expect, test, type Page } from './fixtures';
 import {
   amountOf,
+  asExe,
   createKycCustomer,
   holdClock,
+  lowestContrast,
   markOs,
   openLedger,
   pastTheWindow,
+  periodName,
   periodPill,
   pickCustomPeriod,
   pickFirstRm,
@@ -13,7 +16,9 @@ import {
   pickScope,
   readWorkbook,
   reportFaces,
+  scopePill,
   screenSub,
+  setTransparency,
   token,
   trackConsoleErrors,
 } from './support';
@@ -960,4 +965,191 @@ test('the export line is back with the period and scope it was exported for', as
   await pickPeriodKind(page, 'Tháng');
   await expect(viewing).toContainText('Tháng 09/2026');
   await expect(exported).toBeVisible();
+});
+
+// E3b (mockup bao-cao.html `#arrive`, G3 đợt e điểm 8, 9; review of PR 1744 contrast of highlighted column).
+test('from Tổng quan: every KPI tile opens its table and highlighted column in Sổ số; sidebar forgets it', async ({
+  page,
+}) => {
+  const errors = trackConsoleErrors(page);
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  const tiles = [
+    ['Tổng số HĐ', 'Kết quả'],
+    ['Tỷ lệ hủy', 'Kết quả'],
+    ['Tỷ lệ chốt', 'Chuyển đổi'],
+    ['Chuyển RF', 'Chuyển đổi'],
+    ['HĐ nộp', 'Chuyển đổi'],
+    ['Case size', 'Chuyển đổi'],
+  ] as const;
+
+  for (const [label, table] of tiles) {
+    await page.goto('/#/overview');
+    await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+    await expect(periodName(page)).toHaveText('Tháng 08/2026');
+    await page
+      .getByRole('region', { name: 'Chỉ số của kỳ' })
+      .getByRole('region', { name: label, exact: true })
+      .click();
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
+    await expect(periodName(page)).toHaveText('Tháng 08/2026');
+    await expect(scopePill(page)).toHaveText('Toàn bộ');
+    await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Sổ số');
+    await expect(
+      page
+        .getByRole('radiogroup', { name: 'Bảng của Sổ số' })
+        .getByRole('radio', { checked: true }),
+    ).toHaveText(table);
+    const grid = page.getByRole('table', { name: table });
+    await expect(grid.locator('th[data-highlighted]')).toHaveText(label);
+    const bodyRows = await grid.locator('tbody tr').count();
+    await expect(grid.locator('td[data-highlighted]')).toHaveCount(bodyRows);
+  }
+
+  // Highlighted column meets WCAG AA (4.5:1) on Windows, macOS and brightest macOS glass (review of PR 1744).
+  await asExe(page);
+  const results = page.getByRole('table', { name: 'Chuyển đổi' });
+  const hiHeader = results.locator('th[data-highlighted]');
+  const hiCell = results.locator('td[data-highlighted]').first();
+  for (const os of ['win', 'mac'] as const) {
+    await markOs(page, os);
+    expect(await lowestContrast(hiHeader), `th ${os}`).toBeGreaterThanOrEqual(4.5);
+    expect(await lowestContrast(hiCell), `td ${os}`).toBeGreaterThanOrEqual(4.5);
+  }
+  await setTransparency(page, 'no-preference');
+  await page.evaluate(() => {
+    document.getElementById('exe-window-stand-in')?.remove();
+    document.documentElement.dataset.os = 'mac';
+    document.documentElement.dataset.backdrop = 'glass';
+    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
+  });
+  expect(await lowestContrast(hiHeader), 'th brightest glass').toBeGreaterThanOrEqual(4.5);
+  expect(await lowestContrast(hiCell), 'td brightest glass').toBeGreaterThanOrEqual(4.5);
+
+  // Switching tab clears the highlight; opening Báo cáo from the sidebar returns to Bản tin of today's month.
+  await page
+    .getByRole('radiogroup', { name: 'Bảng của Sổ số' })
+    .getByRole('radio', { name: 'Kết quả' })
+    .click();
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('[data-highlighted]'),
+  ).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await expect(periodName(page)).toHaveText('Tháng 09/2026');
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Bản tin');
+  await openLedger(page);
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('[data-highlighted]'),
+  ).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('from Tổng quan Điểm nhấn: luật 1/7 opens HĐ hủy, luật 6 opens Kết quả in Toàn bộ, luật 4 past month scrolls to KPI tháng', async ({
+  page,
+}) => {
+  const errors = trackConsoleErrors(page);
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+
+  // Use a short viewport so the KPI tháng line starts below the fold and scrolling is really verified.
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/#/overview');
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  await expect(periodName(page)).toHaveText('Tháng 08/2026');
+
+  // Luật 4 of a past month (Tháng 08/2026): Bản tin of August, KPI tháng line scrolled into viewport.
+  const highlights = page.getByRole('region', { name: 'Điểm nhấn' });
+  const targetLink = highlights.getByRole('link', { name: /mục tiêu tháng/ });
+  await expect(targetLink).toBeVisible();
+  await targetLink.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
+  await expect(periodName(page)).toHaveText('Tháng 08/2026');
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Bản tin');
+  const goalLine = firstPage(page).locator('p[data-highlighted]');
+  await expect(goalLine).toContainText('KPI tháng');
+  await expect(goalLine).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  // Luật 6 in Toàn bộ: Sổ số · Kết quả theo team, Doanh số highlighted.
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  const leadLink = highlights.getByRole('link', { name: /dẫn đầu doanh số/ });
+  await expect(leadLink).toBeVisible();
+  await leadLink.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
+  await expect(periodName(page)).toHaveText('Tháng 08/2026');
+  await expect(scopePill(page)).toHaveText('Toàn bộ');
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('th[data-highlighted]'),
+  ).toHaveText('Doanh số');
+
+  // Luật 6 in a Team scope: widens to Toàn bộ, Sổ số · Kết quả theo team, Doanh số highlighted.
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  await pickScope(page, { team: 'Sao Mai' });
+  const rankLink = highlights.getByRole('link', { name: /đứng thứ \d+ \/ \d+ về doanh số/ });
+  await expect(rankLink).toBeVisible();
+  await rankLink.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
+  await expect(periodName(page)).toHaveText('Tháng 08/2026');
+  await expect(scopePill(page)).toHaveText('Toàn bộ');
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Sổ số');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Bảng của Sổ số' }).getByRole('radio', { checked: true }),
+  ).toHaveText('Kết quả');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Cách xếp dòng' }).getByRole('radio', { checked: true }),
+  ).toHaveText('Theo team');
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('th[data-highlighted]'),
+  ).toHaveText('Doanh số');
+  // Changing period clears the column highlight.
+  await periodPill(page).getByRole('button', { name: 'Kỳ sau' }).click();
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('[data-highlighted]'),
+  ).toHaveCount(0);
+
+  // Luật 1 / 7 (cancelledPolicies): create a cancelled policy today so kỳ Ngày has a cancel highlight.
+  await createKycCustomer(page, 'Lê Điểm Nhấn Hủy');
+  const policies = page.getByRole('region', { name: 'Hợp đồng', exact: true });
+  await policies.getByRole('button', { name: '+ Hợp đồng' }).first().click();
+  const added = page.getByRole('dialog', { name: 'Hợp đồng mới · đã nộp' });
+  await added.getByRole('textbox', { name: /^Ngày nộp/ }).fill('20/08');
+  await added.getByRole('textbox', { name: /^FYP nộp/ }).fill('120 tr');
+  await added.getByRole('button', { name: 'Lưu HĐ' }).click();
+  await policies.getByRole('button', { name: /^Phát hành HĐ nộp 20\/08/ }).click();
+  const issue = page.getByRole('dialog', { name: 'Phát hành HĐ' });
+  await issue.getByRole('textbox', { name: /^Ngày phát hành/ }).fill('25/08');
+  await issue.getByRole('button', { name: 'Phát hành', exact: true }).click();
+  await policies.getByRole('button', { name: /^Hủy HĐ nộp/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Hủy HĐ' })
+    .getByRole('button', { name: 'Hủy HĐ', exact: true })
+    .click();
+  await expect(policies).toContainText('Đã hủy 15/09/2026');
+
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await pickPeriodKind(page, 'Ngày');
+  const cancelLink = highlights.getByRole('link', { name: /Tỷ lệ hủy|HĐ hủy/ });
+  await expect(cancelLink).toBeVisible();
+  await cancelLink.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
+  await expect(periodName(page)).toHaveText('15/09/2026');
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Sổ số');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Bảng của Sổ số' }).getByRole('radio', { checked: true }),
+  ).toHaveText('HĐ hủy');
+  await expect(page.getByRole('table', { name: 'HĐ hủy' })).toContainText('Lê Điểm Nhấn Hủy');
+
+  // Opening Báo cáo from the sidebar afterwards opens Bản tin of today's month, no highlight.
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await expect(periodName(page)).toHaveText('Tháng 09/2026');
+  await expect(reportFaces(page).getByRole('radio', { checked: true })).toHaveText('Bản tin');
+  await expect(firstPage(page).locator('[data-highlighted]')).toHaveCount(0);
+  await openLedger(page);
+  await expect(
+    page.getByRole('table', { name: 'Kết quả' }).locator('[data-highlighted]'),
+  ).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

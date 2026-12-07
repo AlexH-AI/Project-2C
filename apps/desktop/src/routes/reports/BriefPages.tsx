@@ -1,4 +1,4 @@
-import { Fragment, useId, useMemo, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import {
   addMoney,
   compareDates,
@@ -95,6 +95,7 @@ export interface BriefView {
   readonly scope: Scope;
   readonly today: CalendarDate;
   readonly madeAt: Date;
+  readonly anchor?: 'monthTarget';
 }
 
 /**
@@ -106,7 +107,7 @@ export interface BriefView {
  * activity). Page 3: activity (appointments, conversion, customers). Last page: Xu hướng (when
  * `briefTrend` is non-null) and metric definitions. Before the period starts, page 1 alone.
  */
-export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
+export function BriefPages({ data, period, scope, today, madeAt, anchor }: BriefView) {
   const pageHeadingId = useId();
   const brief = useMemo(() => {
     const headline = ledgerHeadline(data, period, scope, today);
@@ -167,7 +168,7 @@ export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
     const rms = groups.flatMap((group) => group.rms);
     pages[0]!.push(
       <Figures key="figures" headline={headline} period={period} today={today} />,
-      goal && <Goal key="goal" goal={goal} />,
+      goal && <Goal key="goal" goal={goal} focus={anchor === 'monthTarget'} />,
       <div key="two" className="mt-5.5 grid grid-cols-2 gap-8.5 max-xl:gap-5">
         <Bars bars={briefBars(ledger, scope, period)} />
         <section aria-label={t('reports.brief.notes')} className="min-w-0">
@@ -376,10 +377,21 @@ function Figures({
 }
 
 /** KPI tháng, a bar of what was done of it, and what is left or over (mockup `goalLine`). */
-function Goal({ goal }: { goal: BriefGoal }) {
+function Goal({ goal, focus }: { goal: BriefGoal; focus?: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    // Scheduled after AppShell's `useScreenFocus` resets scroll to the top of the new screen.
+    const frame = requestAnimationFrame(() => ref.current?.scrollIntoView?.({ block: 'center' }));
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
   const left = 1 - goal.share;
   return (
-    <p className="m-0 mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-control bg-fill-1 px-3.5 py-2.5 text-sm text-fg-2 ring-1 ring-hairline ring-inset">
+    <p
+      ref={ref}
+      data-highlighted={focus || undefined}
+      className={`m-0 mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-control bg-fill-1 px-3.5 py-2.5 text-sm text-fg-2 ring-1 ring-inset ${focus ? 'ring-accent' : 'ring-hairline'}`}
+    >
       <span>
         <Strong text={t('reports.brief.goal', { amount: goal.target })} strong={[goal.target]} />
       </span>

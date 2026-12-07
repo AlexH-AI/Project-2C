@@ -213,8 +213,8 @@ function LeadFigures({
  * One KPI (mockup tong-quan.html `#tiles`, `#states`): under its number how it is worked out or
  * what it counts, then its change against the previous window, or why there is none. The number
  * and how it is worked out are `KpiFigure`, as on the page of an RM; the line of the change under
- * them changes at once. The whole tile opens Báo cáo at the period and scope viewed (`onOpen`
- * keeps the period; the scope is shared).
+ * them changes at once. The whole tile opens Báo cáo at the period, scope, table and column of
+ * that metric (`onOpen` keeps the period and target; the scope is shared).
  */
 export function KpiCard({ tile, onOpen }: { tile: KpiTile; onOpen: () => void }) {
   return (

@@ -11,6 +11,7 @@ import { navigate } from '../shell/useRoute';
 import { CARD_SKIN } from './classes';
 import { ViewingBar } from './ViewingBar';
 import { cumulativeView } from './overview/cumulative-view';
+import { KPI_REPORT_TARGET } from './overview/highlight-links';
 import { Highlights } from './overview/Highlights';
 import { AppointmentsTile, KpiCard, LeadNumber } from './overview/OverviewTiles';
 import { StageBlock } from './overview/StageBlock';
@@ -181,7 +182,11 @@ function OverviewBody() {
             not under the block before them (DR6-187). */}
         <h2 className="sr-only">{t('overview.kpis')}</h2>
         {tiles.map((tile) => (
-          <KpiCard key={tile.key} tile={tile} onOpen={() => openReportAt(period)} />
+          <KpiCard
+            key={tile.key}
+            tile={tile}
+            onOpen={() => openReportAt(period, KPI_REPORT_TARGET[tile.key])}
+          />
         ))}
       </section>
       <div className="grid grid-cols-12 gap-4 *:first:col-span-4 *:last:col-span-8 max-xl:*:first:col-span-5 max-xl:*:last:col-span-7">
