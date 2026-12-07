@@ -25,9 +25,18 @@ import {
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import {
   cancelledPolicies,
+  comparedHeadline,
+  effectiveRowMode,
   headlineFigures,
+  initialLedgerState,
+  kpiPercent,
+  LEDGER_TABS,
   ledgerColumns,
+  ledgerFirstColumn,
+  ledgerHeadline,
   ledgerRows,
+  ledgerTableNote,
+  targetCell,
   type LedgerData,
   type LedgerFigures,
   type LedgerRows,
@@ -233,15 +242,27 @@ describe('ledgerRows Theo mốc', () => {
     }
   });
 
-  it('a mark after today still counts its appointments; results and customers "—"', () => {
+  it('a mark after today still counts planned and total appointments; met, missed, unrecorded, results and customers are "—"', () => {
     // Every mark of January is after 20/12/2026, yet they hold every appointment of the month.
     const { byMark, total } = ledgerRows(GOLDEN, JAN_2027, ALL, d(2026, 12, 20));
+    const appointments = ledgerColumns('appointments', JAN_2027, ALL);
+    const metInConversion = ledgerColumns('conversion', JAN_2027, ALL)[0]!;
     expect(total.appointments.total).toBeGreaterThan(0);
     expect(byMark.reduce((sum, mark) => sum + mark.appointments.total, 0)).toBe(
       total.appointments.total,
     );
     for (const mark of byMark) {
       expect([mark.metrics, mark.stages, openColumn.value(mark)]).toEqual([null, null, null]);
+      expect(
+        appointments.map((column) => [column.key, column.value(mark), column.text(mark)]),
+      ).toEqual([
+        ['met', null, '—'],
+        ['missed', null, '—'],
+        ['unrecorded', null, '—'],
+        ['planned', mark.appointments.planned, String(mark.appointments.planned)],
+        ['total', mark.appointments.total, String(mark.appointments.total)],
+      ]);
+      expect([metInConversion.value(mark), metInConversion.text(mark)]).toEqual([null, '—']);
     }
   });
 });
@@ -259,20 +280,20 @@ describe('KPI tháng · đạt', () => {
 
   it('a team: Doanh số ÷ its KPI of the month; Tổng: Doanh số ÷ Σ team KPI', () => {
     expect(cells(GOLDEN, JAN_2027, ALL, MARCH_2027)).toEqual([
-      [2 * BILLION, 0.75, '2 tỷ · 75%'],
-      [1 * BILLION, 0.8, '1 tỷ · 80%'],
-      [3 * BILLION, 2_300_000_000 / (3 * BILLION), '3 tỷ · 76.7%'],
+      [2 * BILLION, 0.75, '2 tỷ 75%'],
+      [1 * BILLION, 0.8, '1 tỷ 80%'],
+      [3 * BILLION, 2_300_000_000 / (3 * BILLION), '3 tỷ 76.7%'],
     ]);
   });
 
   it('a month in progress: only what is achieved up to today (900 tr of 3 tỷ)', () => {
-    expect(cells(GOLDEN, JAN_2027, ALL, MTD).at(-1)).toEqual([3 * BILLION, 0.3, '3 tỷ · 30%']);
+    expect(cells(GOLDEN, JAN_2027, ALL, MTD).at(-1)).toEqual([3 * BILLION, 0.3, '3 tỷ 30%']);
   });
 
   it('none for a team without KPI that month, nor for Tổng then; none before the month starts', () => {
     const missing = { ...GOLDEN, teamTargets: TARGETS.filter((t) => t.teamId !== 'team-b') };
     expect(cells(missing, JAN_2027, ALL, MARCH_2027)).toEqual([
-      [2 * BILLION, 0.75, '2 tỷ · 75%'],
+      [2 * BILLION, 0.75, '2 tỷ 75%'],
       [null, null, '—'],
       [null, null, '—'],
     ]);
@@ -287,9 +308,9 @@ describe('KPI tháng · đạt', () => {
     const teamTargets = [target('team-a', '2028-02', 2), target('team-b', '2028-02', 1)];
     const feb = periodOf('month', d(2028, 2, 1));
     expect(cells({ ...GOLDEN_B, teamTargets }, feb, ALL, MARCH_2028)).toEqual([
-      [2 * BILLION, 0.1, '2 tỷ · 10%'],
-      [1 * BILLION, -0.4, '1 tỷ · 0%'],
-      [3 * BILLION, -200_000_000 / (3 * BILLION), '3 tỷ · 0%'],
+      [2 * BILLION, 0.1, '2 tỷ 10%'],
+      [1 * BILLION, -0.4, '1 tỷ 0%'],
+      [3 * BILLION, -200_000_000 / (3 * BILLION), '3 tỷ 0%'],
     ]);
   });
 
@@ -300,13 +321,43 @@ describe('KPI tháng · đạt', () => {
       null,
       null,
     ]);
-    expect(cells(GOLDEN, JAN_2027, TEAM_A, MARCH_2027)).toEqual([
-      [2 * BILLION, 0.75, '2 tỷ · 75%'],
-    ]);
+    expect(cells(GOLDEN, JAN_2027, TEAM_A, MARCH_2027)).toEqual([[2 * BILLION, 0.75, '2 tỷ 75%']]);
     const team = ledgerRows(GOLDEN, JAN_2027, TEAM_A, MARCH_2027);
     expect(team.byTeam![0]!.rms.map((rm) => rm.target)).toEqual([null, null]);
     expect(cells(GOLDEN, JAN_2027, AN, MARCH_2027)).toEqual([[null, null, '—']]);
     expect(cells(GOLDEN, periodOf('week', MTD), ALL, MARCH_2027).at(-1)![0]).toBeNull();
+  });
+
+  it('targetCell separates KPI and share, sets ok at or above KPI, clamps below 0 to 0%', () => {
+    const jan = ledgerRows(GOLDEN, JAN_2027, ALL, MARCH_2027);
+    expect(targetCell(jan.total)).toEqual({ target: '3 tỷ', share: '76.7%', ok: false });
+    expect(
+      targetCell({
+        ...jan.total,
+        target: 2_300_000_000,
+      }),
+    ).toEqual({ target: '2.3 tỷ', share: '100%', ok: true });
+    expect(
+      targetCell({
+        ...jan.total,
+        target: 2_000_000_000,
+      }),
+    ).toEqual({ target: '2 tỷ', share: '115%', ok: true });
+    const feb = periodOf('month', d(2028, 2, 1));
+    const neg = ledgerRows(
+      {
+        ...GOLDEN_B,
+        teamTargets: [target('team-a', '2028-02', 2), target('team-b', '2028-02', 1)],
+      },
+      feb,
+      ALL,
+      MARCH_2028,
+    );
+    expect(targetCell(neg.total)).toEqual({ target: '3 tỷ', share: '0%', ok: false });
+    expect(targetCell(ledgerRows(GOLDEN, JAN_2027, ALL, d(2026, 12, 20)).total)).toBeNull();
+    expect(targetCell(ledgerRows(GOLDEN, JAN_2027, AN, MARCH_2027).total)).toBeNull();
+    expect(kpiPercent({ numerator: -50, denominator: 100 })).toBe('0%');
+    expect(kpiPercent({ numerator: 150, denominator: 100 })).toBe('150%');
   });
 });
 
@@ -422,5 +473,117 @@ describe('headlineFigures', () => {
         tile.delta === null,
       ]);
     });
+  });
+
+  it('ledgerHeadline drops changes when the previous window starts before the first record (review of PR 1720)', () => {
+    // First record on 02/10/2026; viewing Nov 2026 on 10/11 compares against 01/10–10/10 (< 02/10).
+    const oct2 = d(2026, 10, 2);
+    const nov = periodOf('month', d(2026, 11, 1));
+    const nov10 = d(2026, 11, 10);
+    const data: LedgerData = {
+      ...GOLDEN,
+      appointments: [],
+      policies: [
+        {
+          id: 'p-oct',
+          customerId: 'kh-1',
+          rmId: 're-an',
+          submittedDate: oct2,
+          submittedFyp: 100_000_000,
+          issuedDate: oct2,
+          issuedFyp: 100_000_000,
+          cancelledDate: null,
+        },
+        {
+          id: 'p-nov',
+          customerId: 'kh-1',
+          rmId: 're-an',
+          submittedDate: d(2026, 11, 5),
+          submittedFyp: 150_000_000,
+          issuedDate: d(2026, 11, 5),
+          issuedFyp: 150_000_000,
+          cancelledDate: null,
+        },
+      ],
+    };
+    expect(headlineFigures(data, nov, ALL, nov10)!.figures[0]!.change).toBe(50_000_000);
+    const ledger = ledgerHeadline(data, nov, ALL, nov10)!;
+    expect(ledger.compared).toBeNull();
+    expect(ledger.figures.map((figure) => figure.change)).toEqual([null, null, null, null]);
+    expect(comparedHeadline(data, headlineFigures(data, nov, ALL, nov10))).toEqual(ledger);
+    // Once the first record is on or before 01/10/2026, the comparison stays.
+    const withOct1: LedgerData = {
+      ...data,
+      policies: data.policies.map((p) =>
+        p.id === 'p-oct' ? { ...p, submittedDate: d(2026, 10, 1), issuedDate: d(2026, 10, 1) } : p,
+      ),
+    };
+    const kept = ledgerHeadline(withOct1, nov, ALL, nov10)!;
+    expect(kept.compared).not.toBeNull();
+    expect(kept.figures[0]!.change).toBe(50_000_000);
+    expect(ledgerHeadline(data, periodOf('month', d(2026, 12, 1)), ALL, nov10)).toBeNull();
+  });
+});
+
+describe('ledger state, headings and table notes', () => {
+  it('opens on results · team with no open teams and no highlighted column; RM forces mark', () => {
+    expect(LEDGER_TABS).toEqual([
+      'results',
+      'conversion',
+      'appointments',
+      'customers',
+      'cancelled',
+    ]);
+    const initial = initialLedgerState();
+    expect(initial.table).toBe('results');
+    expect(initial.rows).toBe('team');
+    expect(initial.open.size).toBe(0);
+    expect(initial.column).toBeUndefined();
+    expect(effectiveRowMode('team', ALL)).toBe('team');
+    expect(effectiveRowMode('team', TEAM_A)).toBe('team');
+    expect(effectiveRowMode('mark', TEAM_A)).toBe('mark');
+    expect(effectiveRowMode('team', AN)).toBe('mark');
+  });
+
+  it('ledgerFirstColumn matches mockup firstOf across periods, scopes and row modes', () => {
+    expect(ledgerFirstColumn(JAN_2027, ALL, 'team')).toBe('Team / RM');
+    expect(ledgerFirstColumn(JAN_2027, TEAM_A, 'team')).toBe('RM');
+    expect(ledgerFirstColumn(periodOf('day', MTD), ALL, 'mark')).toBe('Ngày');
+    expect(ledgerFirstColumn(periodOf('week', MTD), ALL, 'mark')).toBe('Ngày');
+    expect(ledgerFirstColumn(JAN_2027, ALL, 'mark')).toBe('Tuần');
+    expect(ledgerFirstColumn(JAN_2027, AN, 'team')).toBe('Tuần');
+    expect(ledgerFirstColumn(periodOf('year', MTD), ALL, 'mark')).toBe('Tháng');
+    expect(ledgerFirstColumn(customPeriod(d(2027, 1, 5), d(2027, 1, 20)), ALL, 'mark')).toBe('Mốc');
+  });
+
+  it('ledgerTableNote explains each of the five tables, with row hints and snapshot dates', () => {
+    expect(ledgerTableNote('results', JAN_2027, ALL, 'team', MTD)).toContain(
+      'Bấm một team để xem RM.',
+    );
+    expect(ledgerTableNote('results', JAN_2027, TEAM_A, 'team', MTD)).not.toContain(
+      'Bấm một team để xem RM.',
+    );
+    expect(ledgerTableNote('conversion', JAN_2027, ALL, 'mark', MTD)).toContain(
+      'Mốc sau hôm nay: lịch hẹn vẫn đếm, các cột khác ghi "—".',
+    );
+    expect(ledgerTableNote('appointments', JAN_2027, AN, 'team', MTD)).toContain(
+      'Mốc sau hôm nay: lịch hẹn vẫn đếm, các cột khác ghi "—".',
+    );
+    // Customers: snapshot date is today while running, end of period once over, none before start.
+    expect(ledgerTableNote('customers', JAN_2027, ALL, 'team', MTD)).toContain(
+      'Ảnh chụp cuối kỳ: cuối ngày 15/01/2027.',
+    );
+    expect(ledgerTableNote('customers', JAN_2027, ALL, 'team', MARCH_2027)).toContain(
+      'Ảnh chụp cuối kỳ: cuối ngày 31/01/2027.',
+    );
+    expect(ledgerTableNote('customers', JAN_2027, ALL, 'team', d(2026, 12, 20))).toContain(
+      'Ảnh chụp cuối kỳ.',
+    );
+    expect(ledgerTableNote('customers', JAN_2027, ALL, 'mark', MTD)).toContain(
+      'Ảnh chụp cuối mỗi mốc.',
+    );
+    const cut = ledgerTableNote('cancelled', JAN_2027, ALL, 'team', MTD);
+    expect(cut).toContain('ngày hủy');
+    expect(cut).not.toContain('Bấm một team');
   });
 });

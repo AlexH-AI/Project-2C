@@ -1,10 +1,7 @@
 import ExcelJS from 'exceljs';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { calendarDate, customPeriod, periodOf } from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { viewingText } from '../overview/overview-view';
-import { ReportTable } from './ReportTable';
 import {
   buildReportWorkbook,
   exportFailedHelp,
@@ -14,7 +11,14 @@ import {
   reportWorkbookMeta,
   type ReportWorkbookMeta,
 } from './report-workbook';
-import type { ReportFigures, ReportMarkRow, ReportRow, ReportRows } from './reports-view';
+import {
+  REPORT_COLUMNS,
+  REPORT_GROUPS,
+  type ReportFigures,
+  type ReportMarkRow,
+  type ReportRow,
+  type ReportRows,
+} from './reports-view';
 
 const META: ReportWorkbookMeta = {
   period: 'Tháng 10/2026 (MTD 01/10 – 15/10/2026)',
@@ -143,20 +147,10 @@ describe('buildReportWorkbook', () => {
     expect(sheet.rowCount).toBe(6);
   });
 
-  // DR6-67: the table of the screen and the sheet read one list of columns, so neither adds, drops
-  // or moves a column alone.
-  it('has the columns and groups of the table on screen, in its order', async () => {
+  // DR6-67: the workbook reads the shared REPORT_GROUPS / REPORT_COLUMNS definitions (kept until
+  // E5a replaces report-workbook.ts; decoupled from ReportTable ahead of its removal in E3a).
+  it('has the columns and groups of REPORT_COLUMNS and REPORT_GROUPS, in their order', async () => {
     const sheet = (await read(ALL)).getWorksheet('Theo team')!;
-    const html = renderToStaticMarkup(
-      createElement(ReportTable, { label: 'Theo team', lead: 'team', ...ALL.byTeam! }),
-    );
-    const headers = (scope: string) =>
-      [...html.matchAll(new RegExp(`<th([^>]*)scope="${scope}"[^>]*>([^<]*)</th>`, 'g'))].map(
-        ([, attributes = '', text]) => ({
-          text,
-          span: Number(/colspan="(\d+)"/i.exec(attributes)?.[1] ?? 1),
-        }),
-      );
     const groups: { text: string; span: number }[] = [];
     for (let column = 2; column <= sheet.columnCount; column++) {
       const cell = sheet.getCell(2, column);
@@ -166,12 +160,12 @@ describe('buildReportWorkbook', () => {
       else groups.push({ text: cell.text, span: 1 });
     }
 
-    expect(groups).toEqual(headers('colgroup'));
+    expect(groups).toEqual(REPORT_GROUPS.map(({ label, span }) => ({ text: label, span })));
     expect(
       (sheet.getRow(3).values as unknown[])
         .slice(1)
         .map((label) => String(label).replace(' (VNĐ)', '')),
-    ).toEqual(headers('col').map(({ text }) => text));
+    ).toEqual(['Team', ...REPORT_COLUMNS.map(({ label }) => label)]);
   });
 
   it('keeps real numbers: money in đồng, the two rates as a percentage', async () => {

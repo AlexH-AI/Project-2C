@@ -162,6 +162,24 @@ export const en: EnglishMessages = {
   'reports.ledger.appointments': 'Total appointments',
   'reports.ledger.open': 'Open customers',
   'reports.ledger.target': 'Monthly target (KPI) · achieved',
+  // E3a (T-568a): notes under the five tables of the Ledger (mockup bao-cao.html `ledgerTable`).
+  'reports.ledger.note.results':
+    'Total policies = Policies issued − Policies cancelled · Total FYP = Issued FYP − Cancelled FYP · Cancellation rate = Policies cancelled ÷ Policies issued · Close rate = Policies issued ÷ Referrals.',
+  'reports.ledger.note.conversion':
+    'Each column counts activity in the period: meetings met, referrals, policies submitted (Case size is sum of submitted FYP), policies issued. Close rate = Policies issued ÷ Referrals.',
+  'reports.ledger.note.appointments':
+    'Four groups of Appointments. "Outcome not recorded" are past scheduled appointments; "Scheduled" are upcoming appointments.',
+  'reports.ledger.note.customers':
+    'End-of-period snapshot: end of {date}. Open customers = N4 + N3 + N2 + N1; On hold and Lost opportunity are closed customers.',
+  'reports.ledger.note.customersFuture':
+    'End-of-period snapshot. Open customers = N4 + N3 + N2 + N1; On hold and Lost opportunity are closed customers.',
+  'reports.ledger.note.customersMark':
+    'Snapshot at the end of each interval. Open customers = N4 + N3 + N2 + N1; On hold and Lost opportunity are closed customers.',
+  'reports.ledger.note.cancelled':
+    "Cancelled policies count in the period of their cancellation date; Cancelled FYP equals the policy's issued FYP.",
+  'reports.ledger.note.mark':
+    'Intervals after today still count appointments; other columns show "—".',
+  'reports.ledger.note.team': 'Click a team to see its RMs.',
   // E1b: the sentence the Briefing opens with and the lead under it (mockup bao-cao.html #brief).
   'reports.brief.notStarted': 'The period has not started.',
   'reports.brief.nothing': 'No policies issued in this period yet.',

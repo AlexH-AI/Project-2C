@@ -250,6 +250,6 @@ describe('trendRows and trendColumns: KPI tháng · đạt', () => {
     }
     // Doanh số of January 2027 against its KPI, as the column of Sổ số writes it.
     const january = trendRows(GOLDEN, FEB_2027, ALL, MARCH_2027)!.at(-2)!;
-    expect(trendColumns(FEB_2027, ALL).at(-1)!.text(january)).toBe('3 tỷ · 76.7%');
+    expect(trendColumns(FEB_2027, ALL).at(-1)!.text(january)).toBe('3 tỷ 76.7%');
   });
 });

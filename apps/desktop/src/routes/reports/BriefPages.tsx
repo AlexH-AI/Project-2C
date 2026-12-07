@@ -28,7 +28,6 @@ import {
   briefPageCount,
   briefTrend,
   briefWhen,
-  comparedHeadline,
   comparedLine,
   figureChange,
   figureFormula,
@@ -40,9 +39,10 @@ import {
 } from './brief-view';
 import {
   cancelledPolicies,
-  headlineFigures,
   ledgerColumns,
+  ledgerHeadline,
   ledgerRows,
+  targetCell,
   type CancelledRow,
   type Headline,
   type LedgerColumn,
@@ -116,7 +116,7 @@ export interface BriefView {
 export function BriefPages({ data, period, scope, today, madeAt }: BriefView) {
   const pageHeadingId = useId();
   const brief = useMemo(() => {
-    const headline = comparedHeadline(data, headlineFigures(data, period, scope, today));
+    const headline = ledgerHeadline(data, period, scope, today);
     return {
       headline,
       sentence: briefHeadline(data, period, today, headline),
@@ -481,7 +481,6 @@ function PageTable({
   teams?: boolean;
 }) {
   const top = bars ? Math.max(0, ...rows.map((row) => row.metrics?.revenue ?? 0)) : 0;
-  const dot = ` ${t('sep.dot')} `;
   const line = (row: LedgerRow, kind?: 'team' | 'rm' | 'total') => {
     const cellLook = kind === 'total' ? 'border-b-0 paper-total' : '';
     const bold = kind === 'team' || kind === 'total';
@@ -498,19 +497,16 @@ function PageTable({
           const value = column.value(row);
           const text = column.text(row);
           if (column.key === 'target') {
-            const [, share] = value === null ? [] : text.split(dot);
-            const ok = value !== null && value >= 1;
+            const cell = targetCell(row);
             return (
-              <td
-                key={column.key}
-                className={`${TD} ${value === null ? 'text-fg-3' : ''} ${cellLook}`}
-              >
-                {share ? (
-                  <Strong
-                    text={text}
-                    strong={[share]}
-                    className={ok ? 'font-semibold text-ok' : undefined}
-                  />
+              <td key={column.key} className={`${TD} ${cell ? '' : 'text-fg-3'} ${cellLook}`}>
+                {cell ? (
+                  <>
+                    {cell.target}
+                    <b className={`ml-1.5 font-semibold ${cell.ok ? 'text-ok' : ''}`}>
+                      {cell.share}
+                    </b>
+                  </>
                 ) : (
                   text
                 )}

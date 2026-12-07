@@ -1344,6 +1344,23 @@ export const vi = {
   'reports.ledger.appointments': 'Tổng lịch',
   'reports.ledger.open': 'KH đang mở',
   'reports.ledger.target': 'KPI tháng · đạt',
+  // E3a (T-568a): notes under the five tables of Sổ số (mockup bao-cao.html `ledgerTable`).
+  'reports.ledger.note.results':
+    'Tổng số HĐ = HĐ phát hành − HĐ hủy · Doanh số = FYP phát hành − FYP hủy · Tỷ lệ hủy = HĐ hủy ÷ HĐ phát hành · Tỷ lệ chốt = HĐ phát hành ÷ Chuyển RF.',
+  'reports.ledger.note.conversion':
+    'Mỗi cột đếm việc xảy ra trong kỳ: buổi đã gặp, buổi gặp chuyển RF, HĐ nộp (Case size là tổng FYP nộp), HĐ phát hành. Tỷ lệ chốt = HĐ phát hành ÷ Chuyển RF.',
+  'reports.ledger.note.appointments':
+    'Bốn nhóm của màn Lịch hẹn. "Chưa ghi kết quả" là lịch đã qua ngày mà còn Đã lên lịch; "Dự kiến" là lịch chưa tới ngày.',
+  'reports.ledger.note.customers':
+    'Ảnh chụp cuối kỳ: cuối ngày {date}. KH đang mở = N4 + N3 + N2 + N1; Tạm hoãn và Mất cơ hội là KH đã đóng.',
+  'reports.ledger.note.customersFuture':
+    'Ảnh chụp cuối kỳ. KH đang mở = N4 + N3 + N2 + N1; Tạm hoãn và Mất cơ hội là KH đã đóng.',
+  'reports.ledger.note.customersMark':
+    'Ảnh chụp cuối mỗi mốc. KH đang mở = N4 + N3 + N2 + N1; Tạm hoãn và Mất cơ hội là KH đã đóng.',
+  'reports.ledger.note.cancelled':
+    'HĐ hủy tính vào kỳ của ngày hủy; FYP hủy bằng FYP phát hành của HĐ đó.',
+  'reports.ledger.note.mark': 'Mốc sau hôm nay: lịch hẹn vẫn đếm, các cột khác ghi "—".',
+  'reports.ledger.note.team': 'Bấm một team để xem RM.',
   // E1b: the sentence Bản tin opens with and the lead under it (mockup bao-cao.html #brief, khuôn
   // cố định, G3 đợt e điểm 3).
   'reports.brief.notStarted': 'Kỳ chưa bắt đầu.',
