@@ -422,8 +422,8 @@ function CancelledTable({
         </thead>
         <tbody>
           {list.length === 0 ? (
-            <tr>
-              <td colSpan={CANCELLED_HEADS.length} className="border-b-0 whitespace-normal">
+            <tr data-empty="">
+              <td colSpan={CANCELLED_HEADS.length}>
                 <StateNote
                   size="table"
                   icon="info"

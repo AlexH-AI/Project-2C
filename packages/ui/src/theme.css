@@ -565,6 +565,10 @@
     border-top: 1.5px solid var(--text-3);
     border-bottom: 0;
   }
+  & tr[data-empty] td {
+    border-bottom: 0;
+    white-space: normal;
+  }
   @media (width < 80rem) {
     font-size: 11.5px;
     & th,

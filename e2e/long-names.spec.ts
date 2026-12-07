@@ -370,6 +370,27 @@ test('an RM and a team of 160 letters leave the figures of Báo cáo readable, s
     { whiteSpace: 'normal', overflows: false },
     { whiteSpace: 'normal', overflows: false },
   ]);
+
+  // HĐ hủy empty state: a 160-letter scope name inside StateNote wraps without forcing horizontal
+  // scroll, and the empty row has no trailing bottom border (review of PR 1744).
+  await pickPeriodKind(page, 'Tháng');
+  await pickScope(page, { team, rm });
+  await expect(cancelled).toContainText('Không có hợp đồng nào hủy trong kỳ');
+  const emptyState = await cancelled.evaluate((element) => {
+    const box = element.parentElement!;
+    const cell = element.querySelector('tbody td') as HTMLElement;
+    const style = getComputedStyle(cell);
+    return {
+      whiteSpace: style.whiteSpace,
+      borderBottomWidth: style.borderBottomWidth,
+      overflows: box.scrollWidth > box.clientWidth + 1,
+    };
+  });
+  expect(emptyState, 'empty HĐ hủy state').toEqual({
+    whiteSpace: 'normal',
+    borderBottomWidth: '0px',
+    overflows: false,
+  });
 });
 
 /** The scopes of the top bar: everyone, the team of 160 letters, its RM of 160 letters. */
