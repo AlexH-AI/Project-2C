@@ -1,6 +1,5 @@
 import {
   addMoney,
-  closeRatePercent,
   compareDates,
   customPeriod,
   formatDate,
@@ -34,7 +33,15 @@ import {
   pointsDelta,
   type KpiDelta,
 } from '../overview/overview-view';
-import type { Headline, HeadlineFigure, LedgerData, LedgerRow, LedgerRows } from './ledger-view';
+import {
+  comparedHeadline,
+  kpiPercent,
+  type Headline,
+  type HeadlineFigure,
+  type LedgerData,
+  type LedgerRow,
+  type LedgerRows,
+} from './ledger-view';
 import type { ReportData, ReportRow } from './reports-view';
 import { trendRows, type TrendRow } from './trend-view';
 
@@ -168,17 +175,7 @@ export function briefLead(
   return sentences.filter((sentence): sentence is string => !!sentence);
 }
 
-/**
- * The four numbers as Bản tin writes them: no change where the days before are not compared
- * (`previousWindow`), as the sentence and the lead say (review of PR 1720).
- */
-export function comparedHeadline(data: MetricsData, headline: Headline | null): Headline | null {
-  if (!headline?.compared || previousWindow(data, headline)) return headline;
-  return {
-    compared: null,
-    figures: headline.figures.map((figure) => ({ ...figure, change: null })),
-  };
-}
+export { comparedHeadline };
 
 /**
  * The change of a number of page 1, written by the very functions of the tiles of Tổng quan
@@ -334,7 +331,7 @@ export function briefGoal(
   const rate = { numerator: revenue, denominator: target };
   return {
     target: formatAmountCompact(target),
-    reached: percentText(Math.max(0, closeRatePercent(rate))),
+    reached: kpiPercent(rate),
     share: Math.min(1, Math.max(0, revenue / target)),
     tail,
     bold: revenue >= target ? tail : gap,

@@ -4,10 +4,13 @@ import {
   closeRatePercent,
   compareDates,
   comparisonWindows,
+  formatDate,
   formatSignedNumber,
   metricDeltas,
   periodMetrics,
+  previousWithData,
   scopeTarget,
+  snapshotDate,
   type CalendarDate,
   type ComparisonWindows,
   type MetricsData,
@@ -17,9 +20,10 @@ import {
   type Scope,
   type TeamTarget,
 } from '@p2c/domain';
-import { joinParts, t } from '../../i18n';
+import { t } from '../../i18n';
+import { kpiShare } from '../forecast/forecast-view';
 import { formatAmountCompact } from '../money-view';
-import { countedWindow, percentText } from '../overview/overview-view';
+import { countedWindow } from '../overview/overview-view';
 import {
   REPORT_COLUMNS,
   reportRows,
@@ -37,6 +41,84 @@ export interface LedgerData extends ReportData {
 
 /** The four tables of numbers of Sổ số (mockup bao-cao.html `#ledger`); HĐ hủy is a list. */
 export type LedgerTable = 'results' | 'conversion' | 'appointments' | 'customers';
+
+/** All five tabs of Sổ số (G3 đợt e điểm 7). */
+export type LedgerTab = LedgerTable | 'cancelled';
+
+export const LEDGER_TABS: readonly LedgerTab[] = [
+  'results',
+  'conversion',
+  'appointments',
+  'customers',
+  'cancelled',
+];
+
+export type LedgerRowMode = 'team' | 'mark';
+
+/** State of Sổ số: active tab, row mode, expanded teams, optional highlighted column (E3b). */
+export interface LedgerState {
+  readonly table: LedgerTab;
+  readonly rows: LedgerRowMode;
+  readonly open: ReadonlySet<string>;
+  readonly column?: LedgerColumn['key'];
+}
+
+/** Sổ số opens on Kết quả · Theo team, with no team open and no column highlighted. */
+export const initialLedgerState = (): LedgerState => ({
+  table: 'results',
+  rows: 'team',
+  open: new Set(),
+});
+
+/** In the RM scope, Sổ số only shows Theo mốc (mockup `ledgerTable`). */
+export const effectiveRowMode = (rows: LedgerRowMode, scope: Scope): LedgerRowMode =>
+  scope.kind === 'rm' ? 'mark' : rows;
+
+const FIRST_MARK_KEY = {
+  day: 'period.day',
+  week: 'period.day',
+  month: 'period.week',
+  year: 'period.month',
+  custom: 'reports.col.mark',
+} as const;
+
+/** Heading of the first column of a Sổ số numeric table (mockup `firstOf`). */
+export function ledgerFirstColumn(period: Period, scope: Scope, rows: LedgerRowMode): string {
+  if (effectiveRowMode(rows, scope) === 'mark') return t(FIRST_MARK_KEY[period.kind]);
+  return t(scope.kind === 'team' ? 'reports.col.rm' : 'reports.col.teamRm');
+}
+
+/** Footnote under each of the five tables of Sổ số (mockup `ledgerTable`). */
+export function ledgerTableNote(
+  table: LedgerTab,
+  period: Period,
+  scope: Scope,
+  rows: LedgerRowMode,
+  today: CalendarDate,
+): string {
+  if (table === 'cancelled') return t('reports.ledger.note.cancelled');
+  const mode = effectiveRowMode(rows, scope);
+  let base: string;
+  if (table === 'customers') {
+    if (mode === 'mark') {
+      base = t('reports.ledger.note.customersMark');
+    } else {
+      const asOf = snapshotDate(period, today);
+      base = asOf
+        ? t('reports.ledger.note.customers', { date: formatDate(asOf) })
+        : t('reports.ledger.note.customersFuture');
+    }
+  } else {
+    base = t(`reports.ledger.note.${table}`);
+  }
+  const suffix =
+    mode === 'mark'
+      ? t('reports.ledger.note.mark')
+      : scope.kind === 'all'
+        ? t('reports.ledger.note.team')
+        : '';
+  return suffix ? `${base} ${suffix}` : base;
+}
 
 export interface LedgerFigures extends ReportFigures {
   /** KPI tháng of a team row, or of Tổng, in a Month period when set (`scopeTarget`); else null. */
@@ -89,6 +171,8 @@ const TABLES: Readonly<Record<LedgerTable, readonly LedgerColumn['key'][]>> = {
 };
 
 const COMPUTED = new Set(['netCount', 'revenue', 'cancelRate', 'closeRate', 'target']);
+/** Appointment columns counted only once a mark or period has started (mockup `cell`). */
+const BEGUN_ONLY = new Set<LedgerColumn['key']>(['met', 'missed', 'unrecorded']);
 
 /** KH đang mở at the end of the period: N4 + N3 + N2 + N1. */
 const openCount = ({ stages }: ReportFigures) =>
@@ -97,6 +181,28 @@ const openCount = ({ stages }: ReportFigures) =>
 /** Đạt KPI: Doanh số up to today ÷ KPI tháng; none before the period starts or without a KPI. */
 const reached = ({ metrics, target }: LedgerFigures): Rate | null =>
   metrics && target ? { numerator: metrics.revenue, denominator: target } : null;
+
+/** Share of KPI tháng as a percent string, never below 0% (via `kpiShare`, mockup `pct`). */
+export const kpiPercent = (rate: Rate): string =>
+  `${kpiShare(closeRatePercent(rate))}${t('overview.percentUnit')}`;
+
+/** The parts of a "KPI tháng · đạt" cell (mockup `tableHtml`): KPI, bold %, ok once ≥ KPI. */
+export interface TargetCell {
+  readonly target: string;
+  readonly share: string;
+  readonly ok: boolean;
+}
+
+/** KPI tháng and its share achieved, for rendering without parsing a formatted string; null if none. */
+export function targetCell(figures: LedgerFigures): TargetCell | null {
+  const rate = reached(figures);
+  if (!rate) return null;
+  return {
+    target: formatAmountCompact(rate.denominator),
+    share: kpiPercent(rate),
+    ok: rate.numerator >= rate.denominator,
+  };
+}
 
 const none = t('overview.none');
 
@@ -121,17 +227,26 @@ function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
       const rate = reached(figures);
       return rate && rate.numerator / rate.denominator;
     };
-    // "3 tỷ · 76.7%": the KPI, then the part of it achieved, never below 0% though Doanh số may
-    // be (mockup `pct`, as `kpiShare` of Forecast); `value` keeps the true ratio.
+    // "3 tỷ 76.7%": the KPI, then the part of it achieved, never below 0% (`kpiPercent`);
+    // `value` keeps the true ratio. Screens render bold / colour via `targetCell`.
     const text = (figures: LedgerFigures) => {
-      const rate = reached(figures);
-      if (!rate) return none;
-      const share = percentText(Math.max(0, closeRatePercent(rate)));
-      return joinParts([formatAmountCompact(rate.denominator), share]);
+      const cell = targetCell(figures);
+      return cell ? `${cell.target} ${cell.share}` : none;
     };
     return { key, label: t('reports.ledger.target'), format: 'percent', computed, value, text };
   }
-  const { label, format, value, text } = REPORT_COLUMNS.find((column) => column.key === key)!;
+  const {
+    label,
+    format,
+    value: rawValue,
+    text: rawText,
+  } = REPORT_COLUMNS.find((column) => column.key === key)!;
+  const value = BEGUN_ONLY.has(key)
+    ? (figures: LedgerFigures) => (figures.metrics ? rawValue(figures) : null)
+    : rawValue;
+  const text = BEGUN_ONLY.has(key)
+    ? (figures: LedgerFigures) => (figures.metrics ? rawText(figures) : none)
+    : rawText;
   // Tổng of Lịch hẹn is "Tổng lịch": the table has a Tổng row too.
   const named = key === 'total' ? t('reports.ledger.appointments') : label;
   return { key, label: named, format, computed, value, text };
@@ -304,3 +419,23 @@ export function headlineFigures(
     ],
   };
 }
+
+/**
+ * The four numbers of Bản tin and Sổ số: no change where the days before start before the first
+ * record (`previousWithData`), so both faces follow the same comparison rule (review of PR 1720).
+ */
+export function comparedHeadline(data: MetricsData, headline: Headline | null): Headline | null {
+  if (!headline?.compared || previousWithData(data, headline.compared)) return headline;
+  return {
+    compared: null,
+    figures: headline.figures.map((figure) => ({ ...figure, change: null })),
+  };
+}
+
+/** The four numbers of a report, compared only when the previous window has data (review of PR 1720). */
+export const ledgerHeadline = (
+  data: MetricsData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+): Headline | null => comparedHeadline(data, headlineFigures(data, period, scope, today));
