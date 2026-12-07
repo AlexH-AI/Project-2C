@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import {
   addMoney,
-  compareDates,
   formatDate,
   formatLocalTime,
   fromLocalDate,
   highlights,
+  snapshotDate,
   type CalendarDate,
   type HighlightTone,
   type Period,
@@ -14,7 +14,7 @@ import {
 import type { Tables } from '../../data/tables';
 import { joinParts, t } from '../../i18n';
 import { Brand } from '../../shell/Brand';
-import { CustomerName } from '../../shell/NameMask';
+import { useMasked } from '../../shell/NameMask';
 import { formatAmountCompact } from '../money-view';
 import { highlightText, noHighlightText } from '../overview/highlight-text';
 import { CHANGE_PILL, CHANGE_TONE, Strong } from '../overview/OverviewTiles';
@@ -96,18 +96,25 @@ export interface BriefView {
   readonly today: CalendarDate;
   readonly madeAt: Date;
   readonly anchor?: 'monthTarget';
+  readonly paperLight?: boolean;
 }
 
 /**
- * Bản tin (mockup bao-cao.html `#brief`, `#trend`, `#views`, `#states`): four pages for Toàn bộ
- * and a team, three for an RM (whose page 2 carries both cancelled policies and activity). Each
- * page is a block of its own with letterhead or running head and foot "Trang n / N" (E4 prints one
- * page per sheet). Page 1: letterhead, sentence and lead, four numbers, KPI tháng, Doanh số bars,
- * Nhận xét, Kết quả. Page 2: Kết quả by RM and latest five cancelled policies (RM: cancelled +
- * activity). Page 3: activity (appointments, conversion, customers). Last page: Xu hướng (when
- * `briefTrend` is non-null) and metric definitions. Before the period starts, page 1 alone.
+ * Bản tin (mockup bao-cao.html `#brief`, `#trend`, `#print`, `#views`, `#states`): four pages for
+ * Toàn bộ and a team, three for an RM (whose page 2 carries both cancelled policies and activity).
+ * Each page is a block of its own with letterhead or running head and foot "Trang n / N" (one page
+ * per A4 sheet in print). With `paperLight` on, pages render in the light paper palette of ADR-0011
+ * and always show full customer names (as `@media print` always does).
  */
-export function BriefPages({ data, period, scope, today, madeAt, anchor }: BriefView) {
+export function BriefPages({
+  data,
+  period,
+  scope,
+  today,
+  madeAt,
+  anchor,
+  paperLight = false,
+}: BriefView) {
   const pageHeadingId = useId();
   const brief = useMemo(() => {
     const headline = ledgerHeadline(data, period, scope, today);
@@ -139,7 +146,7 @@ export function BriefPages({ data, period, scope, today, madeAt, anchor }: Brief
           <b className="block text-xs font-bold tracking-widest text-accent uppercase">
             {t('reports.brief.title')}
           </b>
-          <strong className="my-0.5 block text-xl font-semibold text-fg">
+          <strong className="paper-heading my-0.5 block text-xl font-semibold">
             {periodLongName(period)}
           </strong>
           {when}
@@ -151,7 +158,7 @@ export function BriefPages({ data, period, scope, today, madeAt, anchor }: Brief
       </header>,
       <h3
         key="headline"
-        className={`m-0 mt-6 mb-2 max-w-175 text-2xl font-semibold text-balance ${sentence.negative ? 'text-danger' : ''}`}
+        className={`m-0 mt-6 mb-2 max-w-175 text-2xl font-semibold text-balance ${sentence.negative ? 'text-danger' : 'paper-heading'}`}
       >
         <Strong text={sentence.text} strong={sentence.strong} className="font-bold" />
       </h3>,
@@ -243,7 +250,7 @@ export function BriefPages({ data, period, scope, today, madeAt, anchor }: Brief
               : ledger.byMark
         }
         total={ledger.total}
-        asOf={formatDate(compareDates(today, period.end) < 0 ? today : period.end)}
+        asOf={formatDate(snapshotDate(period, today) ?? today)}
       />
     );
     pages.push([
@@ -268,7 +275,7 @@ export function BriefPages({ data, period, scope, today, madeAt, anchor }: Brief
           />
         </Section>
       ),
-      <Cancelled key="cancelled" list={brief.cancelled} />,
+      <Cancelled key="cancelled" list={brief.cancelled} paperLight={paperLight} />,
       scope.kind === 'rm' && activity,
     ]);
     if (scope.kind !== 'rm') pages.push([run, activity]);
@@ -285,7 +292,13 @@ export function BriefPages({ data, period, scope, today, madeAt, anchor }: Brief
     const page = t('reports.brief.page', { number: index + 1, total });
     const id = `${pageHeadingId}-${index + 1}`;
     return (
-      <article key={index} data-part aria-labelledby={id} className="paper wrap-anywhere">
+      <article
+        key={index}
+        data-part
+        data-paper={paperLight ? 'light' : undefined}
+        aria-labelledby={id}
+        className="paper wrap-anywhere"
+      >
         {/* Each page heads its part of the list of headings: under "Báo cáo", over its own. */}
         <h2 id={id} className="sr-only">
           {page}
@@ -318,7 +331,7 @@ function Section({
   const Heading = heading === 3 ? 'h3' : 'h4';
   return (
     <section aria-label={title}>
-      <Heading className="m-0 mt-6 mb-2 flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
+      <Heading className="paper-heading m-0 mt-6 mb-2 flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
         {title} {meta && <small className="text-sm font-normal text-fg-3">{meta}</small>}
       </Heading>
       {children}
@@ -570,8 +583,25 @@ function PageTable({
   );
 }
 
-/** The policies cancelled in the period, the latest five; the customer through the mask (VA6). */
-function Cancelled({ list }: { list: readonly CancelledRow[] }) {
+/**
+ * Customer name on a Bản tin page (G3 đợt a, bao-cao.html `#mask`, E4 Issue 1704): light-paper preview
+ * and printed output always show the full name; on the dark screen while the mask is on, the full
+ * name is `display: none` (`hidden print:inline`) so `innerText` and screen readers stay masked
+ * while `@media print` renders the full name with no JS race on WKWebView.
+ */
+function PaperCustomerName({ name, paperLight }: { name: string; paperLight: boolean }) {
+  const masked = useMasked().name(name);
+  if (paperLight || masked === name) return name;
+  return (
+    <>
+      <span className="print:hidden">{masked}</span>
+      <span className="hidden print:inline">{name}</span>
+    </>
+  );
+}
+
+/** The policies cancelled in the period, the latest five; masked on screen, full on paper/print. */
+function Cancelled({ list, paperLight }: { list: readonly CancelledRow[]; paperLight: boolean }) {
   const fyp = list.reduce((sum, one) => addMoney(sum, one.cancelledFyp), 0);
   const meta =
     list.length === 0
@@ -614,7 +644,7 @@ function Cancelled({ list }: { list: readonly CancelledRow[] }) {
                 <tr key={one.id}>
                   <td className={TD}>{formatDate(one.cancelledDate)}</td>
                   <td className={`${NAME} pl-2`}>
-                    <CustomerName name={one.customer} />
+                    <PaperCustomerName name={one.customer} paperLight={paperLight} />
                   </td>
                   <td className={`${NAME} pl-2`}>{one.rm}</td>
                   <td className={`${NAME} pl-2`}>{one.team}</td>

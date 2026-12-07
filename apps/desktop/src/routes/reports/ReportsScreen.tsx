@@ -13,6 +13,7 @@ import { BriefPages } from './BriefPages';
 import { briefPageCount } from './brief-view';
 import { initialLedgerState, type LedgerState } from './ledger-view';
 import { LedgerView } from './LedgerView';
+import { printBrief } from './print-brief';
 import { ExportNoticeLine, useReportExport } from './ReportExport';
 import { reportOpened, reportOpening, reportRows } from './reports-view';
 
@@ -75,6 +76,8 @@ function ReportsBody() {
       : initialLedgerState(),
   );
   const [face, setFace] = useState<Face>(opening.target.face === 'ledger' ? 'ledger' : 'brief');
+  const [paperLight, setPaperLight] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [anchor, setAnchor] = useState<'monthTarget' | undefined>(
     opening.target.face === 'bulletin' ? opening.target.anchor : undefined,
   );
@@ -122,6 +125,22 @@ function ReportsBody() {
   }, [switched, face]);
   const exporter = useReportExport(selection);
   const toast = useToast();
+  const onPrint = async () => {
+    if (printing) return;
+    setPrinting(true);
+    try {
+      const result = await printBrief();
+      if (!result.ok) {
+        toast.show({
+          text: t('reports.brief.printFailed'),
+          detail: t('reports.brief.printFailedHelp'),
+          tone: 'error',
+        });
+      }
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   const viewingAt = (at: Period) =>
     viewingText({ period: at, scope: picked }, today, data.people, data.teams);
@@ -160,8 +179,12 @@ function ReportsBody() {
           </Button>
         }
       />
-      {exporter.notice && <ExportNoticeLine notice={exporter.notice} />}
-      <div data-part className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {exporter.notice && (
+        <div data-print-hide>
+          <ExportNoticeLine notice={exporter.notice} />
+        </div>
+      )}
+      <div data-part data-print-hide className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Segmented
           label={t('reports.face')}
           options={(['brief', 'ledger'] as const).map((key) => ({
@@ -172,14 +195,43 @@ function ReportsBody() {
           onChange={turn}
         />
         {face === 'brief' && (
-          <span className="text-sm text-fg-2">
-            {t('reports.face.briefNote', { count: briefPageCount(period, picked, today) })}
-          </span>
+          <>
+            <span className="text-sm text-fg-2">
+              {t('reports.face.briefNote', { count: briefPageCount(period, picked, today) })}
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                size="sm"
+                variant={paperLight ? 'quiet' : 'default'}
+                aria-pressed={paperLight}
+                className={
+                  paperLight ? 'bg-accent-soft text-accent inset-ring inset-ring-accent' : undefined
+                }
+                onClick={() => setPaperLight((on) => !on)}
+              >
+                {t('reports.brief.printPreview')}
+              </Button>
+              {/* Off by `aria-disabled` while printing, which keeps the focus on it (DR6-186). */}
+              <Button
+                size="sm"
+                aria-disabled={printing || undefined}
+                onClick={() => void onPrint()}
+              >
+                {printing ? t('reports.brief.printing') : t('reports.brief.print')}
+              </Button>
+            </div>
+          </>
         )}
       </div>
       {/* The face turned to rises once (chuyen-dong.html `#where`: "nội dung: Hiện một nhịp"); a
           period or scope picked changes it at once. */}
-      <div key={face} data-rise={switched ? '' : undefined} className="flex flex-col gap-4">
+      <div
+        key={face}
+        data-rise={switched ? '' : undefined}
+        className={
+          face === 'brief' && paperLight ? 'paper-stage flex flex-col gap-5' : 'flex flex-col gap-4'
+        }
+      >
         {face === 'brief' ? (
           <BriefPages
             data={data}
@@ -188,6 +240,7 @@ function ReportsBody() {
             today={today}
             madeAt={made.at}
             anchor={anchor}
+            paperLight={paperLight}
           />
         ) : (
           <LedgerView

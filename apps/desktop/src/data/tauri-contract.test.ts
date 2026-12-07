@@ -424,7 +424,9 @@ describe('the release configuration (DR6-12…14)', () => {
     // CloseGuard: `onCloseRequested` listens (and stops) for the close event, then `destroy`.
     // AppShell: `setTitle` names the window after the screen. The drag regions of macOS (VA5:
     // `data-tauri-drag-region`, Tauri's own script): `start_dragging` moves the window,
-    // `internal_toggle_maximize` zooms it on a double click. The app's own commands need none.
+    // `internal_toggle_maximize` zooms it on a double click. Briefing print (E4, Issue 1704): on macOS
+    // Tauri's `webview` plugin shims `window.print()` via `plugin:webview|print`, which needs
+    // `core:webview:allow-print`. The app's own commands need none.
     expect(JSON.parse(desktop('src-tauri/capabilities/default.json'))).toEqual({
       $schema: expect.any(String),
       identifier: 'default',
@@ -433,6 +435,7 @@ describe('the release configuration (DR6-12…14)', () => {
       permissions: [
         'core:event:allow-listen',
         'core:event:allow-unlisten',
+        'core:webview:allow-print',
         'core:window:allow-destroy',
         'core:window:allow-set-title',
         'core:window:allow-start-dragging',

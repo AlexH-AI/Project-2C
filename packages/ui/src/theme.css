@@ -583,8 +583,62 @@
   }
 }
 
+/* Light paper tokens (ADR-0011 round e appendix; ui2.css §17, `.paper.light`): maps the theme's
+   tokens onto `--paper-*` so tables, bars, pills and definitions inside a page of Bản tin render
+   on white paper with navy headings and high-contrast champagne-ink accents, both in screen preview
+   and in `@media print`. */
+@utility paper-palette {
+  color-scheme: light;
+  --text: var(--paper-ink);
+  --text-2: var(--paper-ink-2);
+  --text-3: var(--paper-ink-3);
+  --heading: var(--paper-navy);
+  --bg-0: var(--paper);
+  --hairline: var(--paper-line);
+  --fill-1: var(--paper-well);
+  --fill-2: #e9ecf0;
+  --fill-3: #d5dae1;
+  --border-strong: #c3cad4;
+  --accent: var(--paper-gold-ink);
+  --accent-soft: var(--paper-gold-soft);
+  --ok: var(--paper-green);
+  --danger: var(--paper-red);
+  --warn: #8a5300;
+  --info: #1d5bb8;
+  --n4: #55627a;
+  --n3: #1d5bb8;
+  --n2: #6a45c9;
+  --n1: var(--paper-green);
+  --on-hold: #8a5300;
+  --lost: var(--paper-red);
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+
+/* Soft desk frame behind light-paper preview pages on screen (bao-cao.html `.rp-pages.print`). */
+@utility paper-stage {
+  padding: 24px 0;
+  border-radius: calc(var(--r-card) * var(--r-k));
+  corner-shape: var(--r-curve);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+/* Headings inside a Bản tin page: `--text` on dark screen, `--paper-navy` on light paper and print. */
+@utility paper-heading {
+  color: var(--text);
+  .paper[data-paper='light'] & {
+    color: var(--paper-navy);
+  }
+  @media print {
+    color: var(--paper-navy);
+  }
+}
+
 /* A page of Bản tin (ui2.css 17, `.paper`): a sheet of its own on the dark of the app, at most
-   860 px wide, its margins narrower in a narrow window so nothing goes past it (mockup `#views`). */
+   860 px wide, its margins narrower in a narrow window so nothing goes past it (mockup `#views`).
+   With `data-paper="light"`, switches to the light paper palette of ADR-0011 without opening a new
+   window. */
 @utility paper {
   position: relative;
   width: 100%;
@@ -599,6 +653,13 @@
   font-variant-numeric: tabular-nums;
   @media (width < 80rem) {
     padding: 28px 24px 18px;
+  }
+  &[data-paper='light'] {
+    @apply paper-palette;
+    border-radius: calc(2px * var(--r-k));
+    box-shadow:
+      0 0 0 1px var(--paper-line),
+      var(--shadow-2);
   }
 }
 
@@ -1126,5 +1187,105 @@
     color: var(--text);
     font-family: var(--font-ui);
     font-size: var(--fs-md);
+  }
+}
+
+/* ---------- Print (E4, ADR-0011 round e appendix, bao-cao.html `#print`) ----------
+   A4 portrait with 12 mm margins. Prints only the Bản tin pages, always in the light paper palette
+   even when the on-screen preview toggle is off. Ancestors of `.paper` switch to `display: block`
+   so Chromium (WebView2) and WebKit (WKWebView) honor `break-after: page` and repeat `<thead>` when
+   a long table flows onto a second sheet. */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  html[data-backdrop],
+  html[data-backdrop][data-os='win'],
+  body {
+    color-scheme: light;
+    background: var(--paper);
+    color: var(--paper-ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  *,
+  ::before,
+  ::after {
+    animation: none;
+    transition: none;
+  }
+
+  #root > div,
+  #root > div > div:has(> main),
+  main,
+  main:has(.paper) > div:not([data-print-hide]),
+  .paper-stage {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  aside.sidebar,
+  header.toolbar,
+  [data-slot='content-pane'],
+  [data-slot='content-edge'],
+  dialog,
+  [data-print-hide],
+  #root > div > div:has(> [aria-live]),
+  [role='alert']:has(+ header.toolbar) {
+    display: none;
+  }
+
+  .paper {
+    @apply paper-palette;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .paper:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .paper .overflow-x-auto {
+    overflow: visible;
+  }
+
+  .paper table {
+    font-size: 11px;
+    break-inside: auto;
+  }
+
+  .paper th,
+  .paper td {
+    padding-inline: 5px;
+  }
+
+  .paper thead {
+    display: table-header-group;
+  }
+
+  .paper tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .paper h3,
+  .paper h4 {
+    break-after: avoid;
+    page-break-after: avoid;
   }
 }
