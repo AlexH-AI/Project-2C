@@ -1,8 +1,9 @@
-import { expect, test, type Page } from './fixtures';
+import { inflateSync } from 'node:zlib';
+import { expect, test, type Locator, type Page } from './fixtures';
 import {
   amountOf,
-  asExe,
   createKycCustomer,
+  fullNamesShown,
   holdClock,
   lowestContrast,
   markOs,
@@ -14,6 +15,7 @@ import {
   pickFirstRm,
   pickPeriodKind,
   pickScope,
+  pressButton,
   readWorkbook,
   reportFaces,
   scopePill,
@@ -289,10 +291,11 @@ test('page 2: each RM under its team, the latest five cancelled, the customer ma
   );
   const customer = cancelled.getByRole('table').getByRole('row').nth(1).getByRole('cell').nth(1);
   await expect(cancelled.getByRole('table').getByRole('row')).toHaveCount(1 + 5);
-  const name = (await customer.textContent()) ?? '';
+  const name = (await customer.innerText()).trim();
   await page.getByRole('button', { name: 'Che tên khách hàng' }).click();
-  await expect(customer).toHaveText(/^(\p{Lu}\. )*\p{Lu}\.$/u);
-  await expect(customer).not.toHaveText(name);
+  await expect(customer).toHaveText(/^(\p{Lu}\. )*\p{Lu}\.$/u, { useInnerText: true });
+  await expect(customer).not.toHaveText(name, { useInnerText: true });
+  expect(await fullNamesShown(page, [name])).toEqual([]);
   // The names of RM and teams stay.
   await expect(rms.getByRole('rowheader').first()).toHaveText('Bình Minh');
   // A 0% rate keeps full contrast, unlike a 0 count which dims (mockup `cell`, review of PR 1735).
@@ -556,7 +559,7 @@ test('the narrowest window, 1 100 × 700: Bản tin goes no further than the win
   await pickPeriodKind(page, 'Tuần');
   await expect(
     fourthPage(page).getByRole('region', { name: 'Xu hướng 6 kỳ gần nhất' }),
-  ).toBeVisible();
+  ).toContainText('Doanh số của từng tuần · Team Hừng Đông');
   expect(await pastTheWindow(page)).toEqual([]);
   await pickFirstRm(page, 'Sao Mai');
   await pickPeriodKind(page, 'Tháng');
@@ -1007,10 +1010,9 @@ test('from Tổng quan: every KPI tile opens its table and highlighted column in
   }
 
   // Highlighted column meets WCAG AA (4.5:1) on Windows, macOS and brightest macOS glass (review of PR 1744).
-  await asExe(page);
-  const results = page.getByRole('table', { name: 'Chuyển đổi' });
-  const hiHeader = results.locator('th[data-highlighted]');
-  const hiCell = results.locator('td[data-highlighted]').first();
+  const conversion = page.getByRole('table', { name: 'Chuyển đổi' });
+  const hiHeader = conversion.locator('th[data-highlighted]');
+  const hiCell = conversion.locator('td[data-highlighted]').first();
   for (const os of ['win', 'mac'] as const) {
     await markOs(page, os);
     expect(await lowestContrast(hiHeader), `th ${os}`).toBeGreaterThanOrEqual(4.5);
@@ -1018,7 +1020,6 @@ test('from Tổng quan: every KPI tile opens its table and highlighted column in
   }
   await setTransparency(page, 'no-preference');
   await page.evaluate(() => {
-    document.getElementById('exe-window-stand-in')?.remove();
     document.documentElement.dataset.os = 'mac';
     document.documentElement.dataset.backdrop = 'glass';
     document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
@@ -1151,5 +1152,295 @@ test('from Tổng quan Điểm nhấn: luật 1/7 opens HĐ hủy, luật 6 open
   await expect(
     page.getByRole('table', { name: 'Kết quả' }).locator('[data-highlighted]'),
   ).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// E4 (Issue 1704, mockup bao-cao.html `#print`, `#mask`): light-paper preview toggle, OS print
+// button with aria-disabled focus retention, `@media print` A4 rules, and unmasked customer names.
+test('Xem bản in switches Bản tin to white paper and back; In… invokes print, keeps focus while busy, and reports errors', async ({
+  page,
+  context,
+}) => {
+  const errors = trackConsoleErrors(page);
+  await page.addInitScript(() => {
+    const state = {
+      calls: 0,
+      mode: 'pending' as 'pending' | 'fail',
+      resolve: undefined as (() => void) | undefined,
+    };
+    (window as unknown as { p2cPrint: typeof state }).p2cPrint = state;
+    window.print = () => {
+      state.calls += 1;
+      if (state.mode === 'fail') return Promise.reject(new Error('print unavailable')) as never;
+      return new Promise<void>((resolve) => {
+        state.resolve = resolve;
+      }) as never;
+    };
+  });
+
+  await page.goto('/#/reports');
+  const preview = page.getByRole('button', { name: 'Xem bản in' });
+  const printBtn = page.getByRole('button', { name: 'In…' });
+  await expect(preview).toHaveAttribute('aria-pressed', 'false');
+  await expect(printBtn).toBeVisible();
+
+  const sheet = firstPage(page);
+  const darkBg = await sheet.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(darkBg).not.toBe('rgb(255, 255, 255)');
+
+  // Toggle Xem bản in on: white paper, navy headings, champagne-ink accents; no new window.
+  await preview.click();
+  await expect(preview).toHaveAttribute('aria-pressed', 'true');
+  expect(context.pages()).toHaveLength(1);
+  await expect(sheet).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(sheet).toHaveCSS('color', 'rgb(27, 36, 51)');
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveCSS('color', 'rgb(22, 36, 58)');
+  await expect(sheet.getByRole('heading', { name: 'Nhận xét' })).toHaveCSS(
+    'color',
+    'rgb(122, 90, 18)',
+  );
+  expect(await lowestContrast(sheet.getByRole('heading', { level: 3 }))).toBeGreaterThanOrEqual(
+    4.5,
+  );
+  expect(
+    await lowestContrast(sheet.getByRole('heading', { name: 'Nhận xét' })),
+  ).toBeGreaterThanOrEqual(4.5);
+
+  // Toggle Xem bản in off: back to dark sheet.
+  await preview.click();
+  await expect(preview).toHaveAttribute('aria-pressed', 'false');
+  await expect(sheet).toHaveCSS('background-color', darkBg);
+
+  // Hidden on Sổ số, back on Bản tin.
+  await openLedger(page);
+  await expect(preview).toHaveCount(0);
+  await expect(printBtn).toHaveCount(0);
+  await reportFaces(page).getByRole('radio', { name: 'Bản tin' }).click();
+  await expect(preview).toBeVisible();
+
+  // In… stays focused via aria-disabled while an async print call (macOS Tauri shim) is pending.
+  await pressButton(printBtn);
+  const busyBtn = page.getByRole('button', { name: 'Đang mở hộp in…' });
+  await expect(busyBtn).toHaveAttribute('aria-disabled', 'true');
+  await expect(busyBtn).toBeFocused();
+  await busyBtn.click({ force: true });
+  await expect(busyBtn).toBeFocused();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { p2cPrint: { calls: number } }).p2cPrint.calls,
+    ),
+  ).toBe(1);
+  await page.evaluate(() =>
+    (window as unknown as { p2cPrint: { resolve?: () => void } }).p2cPrint.resolve?.(),
+  );
+  await expect(printBtn).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(printBtn).toBeFocused();
+
+  // Fallback error toast via i18n when printing fails.
+  await page.evaluate(() => {
+    (window as unknown as { p2cPrint: { mode: string } }).p2cPrint.mode = 'fail';
+  });
+  await printBtn.click();
+  await expect(page.getByRole('alert')).toContainText('Không mở được hộp in');
+  expect(errors).toEqual([]);
+});
+
+function pageBreaks(articles: Locator) {
+  return articles.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const style = getComputedStyle(node);
+      return style.breakAfter === 'page' || style.pageBreakAfter === 'always';
+    }),
+  );
+}
+
+/** Counts PDF pages and text-drawing operators (TJ/Tj) across decompressed streams. */
+function pdfStats(pdf: Buffer) {
+  const latin = pdf.toString('latin1');
+  const pages = (latin.match(/\/Type \/Page\b/g) ?? []).length;
+  let tj = 0;
+  for (let i = 0; ;) {
+    const start = latin.indexOf('stream\n', i);
+    if (start === -1) break;
+    const end = latin.indexOf('\nendstream', start);
+    if (end === -1) break;
+    try {
+      const text = inflateSync(pdf.subarray(start + 7, end)).toString('latin1');
+      tj += (text.match(/\b(?:TJ|Tj)\b/g) ?? []).length;
+    } catch {
+      /* non-flate stream */
+    }
+    i = end + 10;
+  }
+  return { pages, tj };
+}
+
+test('emulateMedia print: prints only Bản tin in light paper with page breaks and Trang n / 4 (RM: / 3)', async ({
+  page,
+  browserName,
+}) => {
+  const errors = trackConsoleErrors(page);
+  await page.goto('/#/reports');
+  // Preview toggle stays OFF: print still uses light paper.
+  await expect(page.getByRole('button', { name: 'Xem bản in' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('navigation', { name: 'Điều hướng chính' })).toBeHidden();
+  await expect(page.getByRole('banner')).toBeHidden();
+  await expect(reportFaces(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Xem bản in' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'In…' })).toBeHidden();
+
+  const articles = page.getByRole('article', { name: /^Trang \d+ \// });
+  await expect(articles).toHaveCount(4);
+  for (let i = 0; i < 4; i += 1) {
+    const one = articles.nth(i);
+    await expect(one).toBeVisible();
+    await expect(one).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(one).toHaveCSS('color', 'rgb(27, 36, 51)');
+    await expect(one).toContainText(`Trang ${i + 1} / 4`);
+  }
+  await expect(firstPage(page).getByRole('heading', { level: 3 })).toHaveCSS(
+    'color',
+    'rgb(22, 36, 58)',
+  );
+  // Pages 1..3 force a page break after; last page does not add a blank trailing sheet.
+  expect(await pageBreaks(articles)).toEqual([true, true, true, false]);
+  const sheetFooters = () =>
+    articles.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const sheet = node.getBoundingClientRect();
+        const foot = node.querySelector('footer')!.getBoundingClientRect();
+        return {
+          height: Math.round(sheet.height),
+          gap: Math.round(Math.abs(sheet.bottom - foot.bottom)),
+        };
+      }),
+    );
+  // Windows WebView2 stretches each sheet to A4 printable height (271mm ≈ 1024px) with footer at
+  // the bottom; macOS WKWebView uses 250mm (≈ 945px) so `<footer>` stays pinned at the bottom of
+  // both US Letter (255.4mm printable) and A4 without spilling onto blank trailing sheets.
+  const os = await page.evaluate(() => document.documentElement.dataset.os);
+  const [minH, maxH] = os === 'mac' ? [940, 952] : [1020, 1030];
+  for (const one of await sheetFooters()) {
+    expect(one.height).toBeGreaterThanOrEqual(minH);
+    expect(one.height).toBeLessThanOrEqual(maxH);
+    expect(one.gap).toBeLessThanOrEqual(2);
+  }
+  // RM rows stay indented under team rows in print; Cancelled stays together without orphaning its heading.
+  await expect(secondPage(page).locator('tr[data-rm] > th').first()).toHaveCSS(
+    'padding-left',
+    '18px',
+  );
+  await expect(secondPage(page).getByRole('region', { name: 'HĐ hủy trong kỳ' })).toHaveCSS(
+    'break-inside',
+    'avoid',
+  );
+  // Table headers repeat across pages and wrappers drop scroll clipping.
+  const tablePrint = await firstPage(page)
+    .locator('table')
+    .first()
+    .evaluate((table) => ({
+      thead: getComputedStyle(table.querySelector('thead')!).display,
+      overflowX: getComputedStyle(table.parentElement!).overflowX,
+    }));
+  expect(tablePrint).toEqual({ thead: 'table-header-group', overflowX: 'visible' });
+
+  // Chromium / Edge (WebView2 engine): verify actual A4 PDF page count and zero browser header/footer.
+  if (browserName === 'chromium') {
+    const withHf = pdfStats(await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: true }));
+    const withoutHf = pdfStats(
+      await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: false }),
+    );
+    expect(withHf.pages).toBe(4);
+    expect(withHf.tj).toBeGreaterThan(0);
+    expect(withHf.tj).toBe(withoutHf.tj);
+
+    // Simulate macOS (`data-os="mac"`) on tighter US Letter printable bounds (255.4 mm): still 4 sheets
+    // with footer pinned at 250 mm (no 4 -> 8 spill).
+    await page.evaluate(() => {
+      document.documentElement.dataset.os = 'mac';
+    });
+    for (const one of await sheetFooters()) {
+      expect(one.height).toBeGreaterThanOrEqual(940);
+      expect(one.height).toBeLessThanOrEqual(952);
+      expect(one.gap).toBeLessThanOrEqual(2);
+    }
+    const macLetterPdf = pdfStats(
+      await page.pdf({
+        format: 'Letter',
+        preferCSSPageSize: false,
+        margin: { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' },
+      }),
+    );
+    expect(macLetterPdf.pages).toBe(4);
+    await page.evaluate((saved) => {
+      if (saved) document.documentElement.dataset.os = saved;
+    }, os);
+  }
+
+  // RM scope (Tháng): 3 pages, Trang n / 3, breaks on pages 1..2.
+  await page.emulateMedia({ media: 'screen' });
+  await pickFirstRm(page, 'Sao Mai');
+  await page.emulateMedia({ media: 'print' });
+  await expect(articles).toHaveCount(3);
+  for (let i = 0; i < 3; i += 1) {
+    await expect(articles.nth(i)).toContainText(`Trang ${i + 1} / 3`);
+  }
+  expect(await pageBreaks(articles)).toEqual([true, true, false]);
+  if (browserName === 'chromium') {
+    const rmPdf = pdfStats(await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: true }));
+    expect(rmPdf.pages).toBe(3);
+
+    // Worst-case Page 2 (Toàn bộ · Năm: 30 RM + 5 cancelled policies) still fits on 4 A4 sheets.
+    await page.emulateMedia({ media: 'screen' });
+    await pickScope(page, 'all');
+    await pickPeriodKind(page, 'Năm');
+    await page.emulateMedia({ media: 'print' });
+    const yearPdf = pdfStats(
+      await page.pdf({ preferCSSPageSize: true, displayHeaderFooter: true }),
+    );
+    expect(yearPdf.pages).toBe(4);
+  }
+  await page.emulateMedia({ media: 'screen' });
+  expect(errors).toEqual([]);
+});
+
+test('customer mask on: Bản tin stays masked on screen, shows full name in Xem bản in and print', async ({
+  page,
+}) => {
+  const errors = trackConsoleErrors(page);
+  await page.goto('/#/reports');
+  await pickPeriodKind(page, 'Năm');
+  const customer = secondPage(page)
+    .getByRole('region', { name: 'HĐ hủy trong kỳ' })
+    .getByRole('table')
+    .getByRole('row')
+    .nth(1)
+    .getByRole('cell')
+    .nth(1);
+  const fullName = (await customer.innerText()).trim();
+  expect(fullName).not.toBe('');
+
+  await page.getByRole('button', { name: 'Che tên khách hàng' }).click();
+  // Dark screen (preview off): masked initials only, no full name exposed.
+  await expect(customer).toHaveText(/^(\p{Lu}\. )*\p{Lu}\.$/u, { useInnerText: true });
+  expect(await fullNamesShown(page, [fullName])).toEqual([]);
+
+  // Light-paper preview on: full customer name shown.
+  const preview = page.getByRole('button', { name: 'Xem bản in' });
+  await preview.click();
+  await expect(customer).toHaveText(fullName, { useInnerText: true });
+
+  // Preview off again, then emulateMedia print: full customer name in print even while masked.
+  await preview.click();
+  await expect(customer).toHaveText(/^(\p{Lu}\. )*\p{Lu}\.$/u, { useInnerText: true });
+  expect(await fullNamesShown(page, [fullName])).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(customer).toHaveText(fullName, { useInnerText: true });
+  await page.emulateMedia({ media: 'screen' });
   expect(errors).toEqual([]);
 });

@@ -19,6 +19,26 @@ const blockB = mockup.slice(
   mockup.indexOf('/* B. New tokens'),
   mockup.indexOf('/* C. Mockup only'),
 );
+// Section 17 of the mockup stylesheet: the 13 paper tokens approved at G3 on 13/11/2026 (ADR-0011).
+const paperBlock = mockup.slice(
+  mockup.indexOf('/* Paper:'),
+  mockup.indexOf('/* One page of "Bản tin"'),
+);
+
+/** Relative luminance (WCAG 2.1) of a 6-digit hex colour `#rrggbb`. */
+function luminance(hex: string): number {
+  const channels = [1, 3, 5].map((i) => {
+    const s = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+}
+
+/** Contrast ratio between two 6-digit hex colours (WCAG 2.1). */
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
 
 describe('tokens.css (VA1)', () => {
   it('holds every token of block B of the mockup, by name, value and system', () => {
@@ -60,5 +80,49 @@ describe('tokens.css (VA1)', () => {
     ]);
     const families = [...read('../src/fonts.css').matchAll(/font-family:\s*([^;]+);/g)];
     expect(families.map((family) => family[1])).toEqual(["'Playfair Display'"]);
+  });
+
+  it('holds all 13 paper tokens of ADR-0011 round e, with approved values and contrast', () => {
+    const expected: Record<string, string> = {
+      '--paper': '#ffffff',
+      '--paper-well': '#f4f5f7',
+      '--paper-line': '#dfe3e8',
+      '--paper-ink': '#1b2433',
+      '--paper-ink-2': '#4a5568',
+      '--paper-ink-3': '#5f6876',
+      '--paper-navy': '#16243a',
+      '--paper-gold': '#e9cf9a',
+      '--paper-gold-soft': '#f6ecd2',
+      '--paper-gold-ink': '#7a5a12',
+      '--paper-red': '#a12a22',
+      '--paper-red-soft': '#fde8e6',
+      '--paper-green': '#1c6b45',
+    };
+    const approved = tokens(paperBlock);
+    expect(approved).toHaveLength(13);
+    expect(tokens(app)).toEqual(expect.arrayContaining(approved));
+    const byName = new Map(
+      tokens(app)
+        .filter((entry) => entry.startsWith(':root|--paper'))
+        .map((entry) => {
+          const [, name, value] = entry.split('|');
+          return [name!, value!] as const;
+        }),
+    );
+    expect(Object.fromEntries(byName)).toEqual(expected);
+
+    // Contrast table of ADR-0011 round e appendix (to 1 decimal place).
+    const ratio = (fg: string, bg: string) =>
+      Math.round(contrastRatio(byName.get(fg)!, byName.get(bg)!) * 10) / 10;
+    expect(ratio('--paper-navy', '--paper')).toBeCloseTo(15.6, 1);
+    expect(ratio('--paper-gold', '--paper-navy')).toBeCloseTo(10.3, 1);
+    expect(ratio('--paper-gold-ink', '--paper')).toBeCloseTo(6.4, 1);
+    expect(ratio('--paper-ink', '--paper-gold-soft')).toBeCloseTo(13.3, 1);
+    expect(ratio('--paper-ink', '--paper')).toBeCloseTo(15.6, 1);
+    expect(ratio('--paper-ink-2', '--paper')).toBeCloseTo(7.5, 1);
+    expect(ratio('--paper-ink-3', '--paper')).toBeCloseTo(5.6, 1);
+    expect(ratio('--paper-red', '--paper')).toBeCloseTo(7.3, 1);
+    expect(ratio('--paper-red', '--paper-red-soft')).toBeCloseTo(6.2, 1);
+    expect(ratio('--paper-green', '--paper')).toBeCloseTo(6.5, 1);
   });
 });

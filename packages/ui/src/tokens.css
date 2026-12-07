@@ -77,6 +77,22 @@
      the depth of its scroll edge below it, where what scrolls under it fades out */
   --toolbar-h: 68px;
   --toolbar-edge: 18px;
+
+  /* Paper palette (ADR-0011 round e appendix; ui2.css §17): shared by the printed Briefing and
+     Excel. The app itself stays dark (ADR-0013). */
+  --paper: #ffffff;
+  --paper-well: #f4f5f7;
+  --paper-line: #dfe3e8;
+  --paper-ink: #1b2433;
+  --paper-ink-2: #4a5568;
+  --paper-ink-3: #5f6876;
+  --paper-navy: #16243a;
+  --paper-gold: #e9cf9a;
+  --paper-gold-soft: #f6ecd2;
+  --paper-gold-ink: #7a5a12;
+  --paper-red: #a12a22;
+  --paper-red-soft: #fde8e6;
+  --paper-green: #1c6b45;
 }
 
 /* The shell of the two systems (ADR-0013 appendix 11/11/2026): block B of the mockups' ui2.css,

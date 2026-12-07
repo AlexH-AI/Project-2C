@@ -1412,6 +1412,13 @@ export const vi = {
   'reports.face.brief': 'Bản tin',
   'reports.face.ledger': 'Sổ số',
   'reports.face.briefNote': '{count} trang · câu chữ viết từ số của kỳ, theo luật',
+  // E4 (Issue 1704): light-paper preview toggle and OS print button (mockup bao-cao.html #print).
+  'reports.brief.printPreview': 'Xem bản in',
+  'reports.brief.print': 'In…',
+  'reports.brief.printing': 'Đang mở hộp in…',
+  'reports.brief.printFailed': 'Không mở được hộp in',
+  'reports.brief.printFailedHelp':
+    'Thử lại; nếu vẫn không mở được, xuất file Excel để lưu hoặc in.',
   'reports.brief.title': 'Báo cáo kết quả kinh doanh',
   'reports.brief.madeAt': 'Lập lúc {time} ngày {date}',
   'reports.brief.internal': 'tài liệu nội bộ',

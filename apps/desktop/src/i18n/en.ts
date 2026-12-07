@@ -235,6 +235,13 @@ export const en: EnglishMessages = {
     one: '{count} page · written from the numbers of the period, by rule',
     other: '{count} pages · written from the numbers of the period, by rule',
   },
+  // E4 (Issue 1704): light-paper preview toggle and OS print button (mockup bao-cao.html #print).
+  'reports.brief.printPreview': 'Print preview',
+  'reports.brief.print': 'Print…',
+  'reports.brief.printing': 'Opening print dialog…',
+  'reports.brief.printFailed': 'Could not open the print dialog',
+  'reports.brief.printFailedHelp':
+    'Try again; if it still does not open, export to Excel to save or print.',
   'reports.brief.title': 'Business results report',
   'reports.brief.madeAt': 'Drawn up at {time} on {date}',
   'reports.brief.internal': 'internal document',

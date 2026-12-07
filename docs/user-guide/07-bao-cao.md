@@ -53,6 +53,15 @@ Trang 4 (**Xu hướng và định nghĩa**; là trang 3 ở góc nhìn một RM
 
 Bản tin gồm bốn trang với góc nhìn Toàn bộ hoặc một team, ba trang với góc nhìn một RM (trang 2 gộp HĐ hủy và hoạt động), và một trang khi kỳ chưa bắt đầu. Mỗi trang có chân trang "Trang n / N".
 
+### Xem bản in và In…
+
+Ở mặt **Bản tin**, bên phải thanh công tắc có hai nút:
+
+- **Xem bản in:** bật để xem ngay các trang Bản tin trên nền giấy sáng (nền trắng, chữ navy, vạch và nhấn champagne đậm, phần hủy và số âm đỏ giấy) mà không mở cửa sổ mới; bấm lại để quay về giao diện tối.
+- **In…:** mở hộp in của hệ điều hành (Windows 11 hoặc macOS). Từ hộp in chọn máy in hoặc **Lưu thành PDF** (macOS: **PDF → Save as PDF…**).
+
+Bản in luôn dùng bảng màu giấy sáng kể cả khi **Xem bản in** đang tắt, khổ A4 dọc, lề 12 mm, chỉ in các trang Bản tin (không in thanh bên, thanh công cụ hay các nút điều khiển), mỗi trang một tờ và tự lặp dòng tiêu đề nếu bảng dài sang tờ tiếp theo. Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), tên KH ở danh sách HĐ hủy trên màn tối thành chữ cái đầu; khi bật **Xem bản in** và khi in / lưu PDF, tên KH luôn ghi đầy đủ.
+
 ## Sổ số
 
 Bấm **Sổ số** ở công tắc đầu màn. Trên cùng là **bốn số** của góc nhìn đang chọn (**Doanh số**, **Tổng số HĐ**, **Tỷ lệ chốt**, **Tỷ lệ hủy**) kèm phép tính và mức đổi so với kỳ trước (như Bản tin); kỳ chưa bắt đầu thì thay bằng thông báo và nút **Về kỳ đang chạy**. Bên dưới là **năm bảng** chọn bằng thanh viên; các bảng không có cột so sánh kỳ trước:
