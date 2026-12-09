@@ -1514,6 +1514,7 @@ export const vi = {
   'reports.excel.change.down': '▼ giảm {value} so với {range}',
   'reports.excel.change.same': 'Không đổi so với {range}',
   'reports.excel.change.none': 'Không so với {range}',
+  'reports.excel.change.rate': '{value}%',
   'reports.excel.file': 'bao-cao',
   'reports.excel.fileRange': '{from}-den-{to}',
   'storage.openFailed': 'Không mở được file dữ liệu',

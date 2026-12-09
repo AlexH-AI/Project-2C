@@ -810,18 +810,19 @@ describe('summaryChange', () => {
       text: '▼ giảm 108.5 tr so với 01/08 – 15/08',
     });
     expect(change('netCount', 3)).toEqual({ tone: 'good', text: '▲ tăng 3 so với 01/08 – 15/08' });
+    // A rate in "%" without "điểm" (Owner on PR 1752, after the samples of 4182bac); Bản tin keeps it.
     expect(change('closeRate', -12.5)).toEqual({
       tone: 'bad',
-      text: '▼ giảm 12.5 điểm % so với 01/08 – 15/08',
+      text: '▼ giảm 12.5% so với 01/08 – 15/08',
     });
     // A rise of Tỷ lệ hủy is the worse, as on the tiles.
     expect(change('cancelRate', 2)).toEqual({
       tone: 'bad',
-      text: '▲ tăng 2 điểm % so với 01/08 – 15/08',
+      text: '▲ tăng 2% so với 01/08 – 15/08',
     });
     expect(change('cancelRate', -2)).toEqual({
       tone: 'good',
-      text: '▼ giảm 2 điểm % so với 01/08 – 15/08',
+      text: '▼ giảm 2% so với 01/08 – 15/08',
     });
   });
 
@@ -837,6 +838,7 @@ describe('summaryChange', () => {
     try {
       setDataCurrency('USD', 'vi');
       expect(change('netCount', -3).text).toBe('▼ down 3 against 01/08 – 15/08');
+      expect(change('closeRate', 100.7).text).toBe('▲ up 100.7% against 01/08 – 15/08');
       expect(change('netCount', 0).text).toBe('Level with 01/08 – 15/08');
       expect(change('cancelRate', null).text).toBe('Not compared with 01/08 – 15/08');
     } finally {

@@ -176,6 +176,7 @@ export const en: EnglishMessages = {
   'reports.excel.change.down': '▼ down {value} against {range}',
   'reports.excel.change.same': 'Level with {range}',
   'reports.excel.change.none': 'Not compared with {range}',
+  'reports.excel.change.rate': '{value}%',
   // E3a (Issue 1702): Ledger strip, five table tabs, row grouping, and empty states.
   'reports.ledger.summary': 'Period metrics',
   'reports.ledger.tables': 'Ledger tables',

@@ -106,7 +106,8 @@ export interface SummaryFigure {
  * The change of one of the four numbers in its own cell, with the days it is against, so it reads
  * without a line of its own (Owner on PR 1752, for the pill of Bản tin and its line "Mức đổi so
  * với …"): "▼ giảm 108.5 tr so với 01/08 – 15/08", "Không đổi so với …", in the tone and size of
- * `figureChange`; "Không so với …" for a rate with nothing to divide by.
+ * `figureChange`; "Không so với …" for a rate with nothing to divide by. A rate changes by "12.5%",
+ * not the "12.5 điểm %" of Bản tin (Owner on PR 1752, after the samples of 4182bac).
  */
 export function summaryChange(figure: HeadlineFigure, range: string): SummaryChange {
   const change = figureChange(figure);
@@ -121,7 +122,7 @@ export function summaryChange(figure: HeadlineFigure, range: string): SummaryCha
       ? formatAmountCompact(size)
       : figure.key === 'netCount'
         ? formatNumber(size)
-        : t('overview.points', { value: formatPercentage(size) });
+        : t('reports.excel.change.rate', { value: formatPercentage(size) });
   const key = by > 0 ? 'reports.excel.change.up' : 'reports.excel.change.down';
   return { tone: change.tone, text: t(key, { value, range }) };
 }
