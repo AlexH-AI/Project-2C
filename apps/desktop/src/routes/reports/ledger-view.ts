@@ -156,7 +156,10 @@ export interface LedgerColumn {
   readonly key: LedgerColumnKey;
   readonly label: string;
   readonly format: ReportColumn['format'];
-  /** From other numbers of its row (Tổng số HĐ, Doanh số, the rates, Đạt KPI): an Excel formula. */
+  /**
+   * From other numbers of its row (Tổng số HĐ, Doanh số, the rates, Đạt KPI, Tổng lịch, KH đang
+   * mở): an Excel formula (mockup bao-cao.html `fxOf`).
+   */
   readonly computed: boolean;
   /** The number Excel writes; null leaves its cell empty, where the screen shows "—". */
   readonly value: (figures: LedgerFigures) => number | null;
@@ -180,7 +183,15 @@ const TABLES: Readonly<Record<LedgerTable, readonly LedgerColumn['key'][]>> = {
   customers: ['N4', 'N3', 'N2', 'N1', 'open', 'ON_HOLD', 'LOST'],
 };
 
-const COMPUTED = new Set(['netCount', 'revenue', 'cancelRate', 'closeRate', 'target']);
+const COMPUTED = new Set([
+  'netCount',
+  'revenue',
+  'cancelRate',
+  'closeRate',
+  'target',
+  'total',
+  'open',
+]);
 /** Appointment columns counted only once a mark or period has started (mockup `cell`). */
 const BEGUN_ONLY = new Set<LedgerColumn['key']>(['met', 'missed', 'unrecorded']);
 

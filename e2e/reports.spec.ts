@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
@@ -24,6 +26,15 @@ import {
   token,
   trackConsoleErrors,
 } from './support';
+
+/** The zip reader the app's ExcelJS opens a file with: neither the app nor the root has one. */
+const JSZip = createRequire(
+  createRequire(new URL('../apps/desktop/package.json', import.meta.url)).resolve('exceljs'),
+)('jszip') as {
+  loadAsync(data: Uint8Array): Promise<{
+    file(name: string): { async(type: 'string'): Promise<string> } | null;
+  }>;
+};
 
 // The e2e build pins today to Tuesday 15/09/2026 (playwright.config.ts): September is in progress.
 /** Báo cáo on Sổ số: four headline numbers, then one of five tables (E3a). */
@@ -864,7 +875,7 @@ test('1 100 × 700: Sổ số Kết quả of a Month with a team expanded fits w
   }
 });
 
-test('Xuất Excel downloads the report of the period and scope viewed, a sheet per table', async ({
+test('Xuất Excel downloads the ledgers of the period and scope viewed, teams over their RMs', async ({
   page,
 }) => {
   const errors = trackConsoleErrors(page);
@@ -876,40 +887,51 @@ test('Xuất Excel downloads the report of the period and scope viewed, a sheet 
 
   expect(file.suggestedFilename()).toBe('bao-cao_2026-09_toan-bo_2026-09-15.xlsx');
   await expect(page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' })).toHaveText(
-    'Đã xuất báo cáo · 4 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
+    'Đã xuất báo cáo · 2 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
   );
 
-  // The file itself opens, and Theo team holds the rows and counts of the table on screen.
+  // The file itself opens, and Team – RM holds each team and Tổng of Kết quả on screen.
   const workbook = await readWorkbook(file);
-  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
-    'Tổng hợp',
-    'Theo team',
-    'Theo RM',
-    'Theo mốc',
-  ]);
-  const sheet = workbook.getWorksheet('Theo team')!;
-  expect(sheet.getCell('A1').text).toBe(
-    'Báo cáo Theo team · Tháng 09/2026 (MTD 01/09 – 15/09/2026) · Toàn bộ · xuất 15/09/2026',
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Team – RM', 'Theo mốc']);
+  const sheet = workbook.getWorksheet('Team – RM')!;
+  expect(sheet.getCell('A1').text).toBe('Sổ theo team và RM');
+  expect(sheet.getCell('A2').text).toMatch(
+    /^Tháng 09\/2026 \(MTD 01\/09 – 15\/09\/2026\) · Toàn bộ · Lập lúc \d\d:\d\d ngày 15\/09\/2026$/,
   );
+  // Doanh số after the two rates, next to KPI tháng (Owner on PR 1750).
+  expect([7, 8, 9, 10].map((column) => sheet.getRow(4).getCell(column).text)).toEqual([
+    'Tỷ lệ hủy',
+    'Tỷ lệ chốt',
+    'Doanh số (VNĐ)',
+    'KPI tháng (VNĐ)',
+  ]);
   const onScreen = page.getByRole('table', { name: 'Kết quả' }).getByRole('row');
   const rows = await onScreen.evaluateAll((trs) =>
     trs.slice(1).map((tr) => [...tr.children].map((cell) => cell.textContent ?? '')),
   );
   expect(rows).toHaveLength(4);
-  rows.forEach((cells, index) => {
-    const row = sheet.getRow(4 + index);
-    expect(row.getCell(1).value).toBe(cells[0]!.replace(/^[▸▾]/, ''));
-    // HĐ phát hành (col 10), HĐ hủy (col 11), Tổng số HĐ (col 12) in the pre-E5a Theo team sheet.
-    for (const [screenIdx, sheetCol] of [
-      [1, 10],
-      [2, 11],
-      [3, 12],
-    ] as const) {
-      expect(row.getCell(sheetCol).value, `${cells[0]} col ${sheetCol}`).toBe(
-        Number(cells[screenIdx]!.replace(/,/g, '')),
-      );
+  const names = sheet.getColumn(1).values;
+  for (const cells of rows) {
+    const name = cells[0]!.replace(/^[▸▾]/, '');
+    const row = sheet.getRow(names.indexOf(name));
+    // HĐ phát hành, HĐ hủy, Tổng số HĐ: columns B … D, a formula with its result on a team row
+    // (ExcelJS reads a result of 0 back as none).
+    for (const column of [1, 2, 3]) {
+      const value = row.getCell(column + 1).value;
+      const formula = value && typeof value === 'object' && 'formula' in value;
+      const number = formula ? (value.result ?? 0) : value;
+      expect(number, `${name} col ${column}`).toBe(Number(cells[column]!.replace(/,/g, '')));
     }
-  });
+    expect(row.outlineLevel ?? 0, name).toBe(0);
+  }
+  // ExcelJS reads the tags of <sheetPr> back in any order; Excel opens the file only with the fold
+  // before the fit to a page (CT_SheetPr), so the XML of Team – RM is read as written.
+  const zip = await JSZip.loadAsync(readFileSync(await file.path()));
+  const xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+  expect(/<sheetPr>(.*?)<\/sheetPr>/.exec(xml)?.[1]?.match(/<\w+/g)).toEqual([
+    '<outlinePr',
+    '<pageSetUpPr',
+  ]);
   expect(errors).toEqual([]);
 });
 
@@ -924,12 +946,8 @@ test('Xuất Excel exports the period and scope just picked, with no Lọc', asy
 
   expect(file.suggestedFilename()).toBe('bao-cao_2026_team-binh-minh_2026-09-15.xlsx');
   const workbook = await readWorkbook(file);
-  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
-    'Tổng hợp',
-    'Theo RM',
-    'Theo mốc',
-  ]);
-  const title = workbook.getWorksheet('Tổng hợp')!.getCell('A1').text;
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Team – RM', 'Theo mốc']);
+  const title = workbook.getWorksheet('Theo mốc')!.getCell('A2').text;
   expect(title).toContain('Năm 2026');
   expect(title).toContain('Team Bình Minh');
 });
