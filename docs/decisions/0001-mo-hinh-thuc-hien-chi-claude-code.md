@@ -485,4 +485,4 @@ Claude trình ba hướng (chạy không có người review thứ hai khi Neon 
   - Issue công cụ 1: bộ chạy `gpt` của `tools/neon-review.mjs` theo G6, test với `codex` giả, cập nhật `docs/setup/gpt-review.md` theo lệnh thật, rồi chạy thật `start <N> --dry-run` trên một PR đã merge.
   - Issue công cụ 2: nối vào pipeline. Gồm skill `auto-issues` (ô người review thứ hai, luật chuyển 30 phút), `review-pr` (kiểm báo cáo của người review thứ hai, dòng `GPT:`), `tools/session-core.mjs`, `pr-core.mjs`, `auto-wait*`, `pr-status.mjs`, `merge-pr.mjs` (đọc `REVIEW-GPT:` và dòng `GPT:`); `CLAUDE.md` bước 4 của quy trình một task.
 
-`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§3.1 dòng Codex, §7.2 C1) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
+`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§0 dòng Mô hình làm việc, §3.1 dòng Codex, §7.2 C1), `docs/README.md` (dòng `reviews/raw/<ngày>/`) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.

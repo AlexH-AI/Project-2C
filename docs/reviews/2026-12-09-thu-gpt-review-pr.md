@@ -22,7 +22,7 @@ Mục đích: xem GPT Sol 6.2 (`gpt-6.2-sol`, mức `xhigh`, qua `codex exec` c�
 | Test không kiểm giá trị mức đổi Tỷ lệ chốt / hủy (`ledger-view.test.ts:396`) | Low · T | NEON-1715-3 (đột biến) | GPT-1715-1 (chặn), đột biến 28/28 xanh |
 | Tên team đè tên KH khi trùng ID (`ledger-view.ts:217`) | Low · E | NEON-1715-2 | GPT-1715-4, probe qua `importBackup` thật |
 | `openColumn.text(total)` chưa có ca (`ledger-view.test.ts:131`) | Nit · T | NEON-1715-3 (ý thứ hai) | sót |
-| Test Theo mốc thiếu M02 (`ledger-view.test.ts:217`) | Nit · T | sót | sót (chạy M02 bằng probe, thấy đúng, không nêu thiếu test) |
+| Test Theo mốc thiếu M02 (`ledger-view.test.ts:217`) | Nit · T | sót | sót (dẫn test M01–M04 của `reports-view.test.ts`, không nêu thiếu ca M02 ở `ledger-view.test.ts`) |
 
 | | Neon (06/12, M17) | GPT lần 2 |
 |---|---|---|
@@ -36,7 +36,7 @@ Mục đích: xem GPT Sol 6.2 (`gpt-6.2-sol`, mức `xhigh`, qua `codex exec` c�
 
 **Tổng:** trên một head, GPT bắt đủ bốn mục từ Low trở lên của REVIEW cuối, gồm mục chặn duy nhất, và cờ `computed` mà Neon sót; sót hai mục Nit về test (Neon bắt được một). Bằng chứng mạnh hơn ở chỗ chạy thật: đột biến, nhập backup qua API thật, e2e trên bản build. Thước chặn lệch như Neon: GPT xếp chặn 3 mục, Claude 1 (bài thử M17: Neon 7, Claude 1). Một PR chưa đủ để kết luận chung về độ phủ.
 
-Lần 1 (bị nhiễm) ra 3 phát hiện: mục chặn (bằng chứng dựa vào câu của thân PR sửa sau), trùng ID, test mức đổi; sót cờ `computed`.
+Lần 1 (bị nhiễm) ra 3 phát hiện: mục chặn (bằng chứng dựa vào câu của thân PR sửa sau), trùng ID, test mức đổi; sót cờ `computed`; chạy M02 bằng probe, thấy đúng, không nêu thiếu test.
 
 **Hạn mức của gói Business** (đọc `rate_limits` trong log phiên `~\.codex\sessions\…\rollout-*.jsonl`): mỗi lần review ≈ 13–14 % cửa sổ 5 giờ (2 → 16 %, 16 → 29 %) và ≈ 2 % cửa sổ tuần (2 → 4 %, 4 → 6 %); số chỉ nguyên phần trăm. Tức ≈ 7 head mỗi 5 giờ, ≈ 40–50 head mỗi tuần, chung với phần Owner dùng ChatGPT / Codex khác. `credits.has_credits: false`: hết hạn mức thì dừng, không tự tiêu credit.
 
@@ -44,5 +44,5 @@ Lần 1 (bị nhiễm) ra 3 phát hiện: mục chặn (bằng chứng dựa và
 
 - GPT dùng được làm người review thứ hai thay Neon, cùng vai trò M17: kết luận không tự quyết gì, phiên review của Claude kiểm và chốt mức.
 - Đầu vào phải là đầu vào của head (thân PR của lúc review), không phải trạng thái hiện tại của PR.
-- Model và mức suy luận lấy từ log phiên, không theo tự khai: cả hai báo cáo ghi "GPT-6" và "không cung cấp mức suy luận", trong khi log ghi `gpt-6.2-sol` / `xhigh`.
+- Model và mức suy luận lấy từ log phiên, không theo tự khai: cả hai báo cáo tự khai model là GPT-6 và không biết mức suy luận (lần 1: "Công cụ không hiển thị mức suy luận của phiên"; lần 2: "Công cụ không cung cấp mức suy luận"), trong khi log ghi `gpt-6.2-sol` / `xhigh`.
 - `pnpm verify` trong sandbox đỏ ở `tools/neon-review.test.mjs` (tiến trình Windows) và lần 1 gặp `EPERM` ở `node_modules/.vite-temp`: prompt nên nói rõ chỉ chạy test của vùng diff, và Issue công cụ xem lại hai lỗi này.
