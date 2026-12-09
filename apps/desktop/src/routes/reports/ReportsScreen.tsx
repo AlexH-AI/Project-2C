@@ -15,7 +15,7 @@ import { initialLedgerState, type LedgerState } from './ledger-view';
 import { LedgerView } from './LedgerView';
 import { printBrief } from './print-brief';
 import { ExportNoticeLine, useReportExport } from './ReportExport';
-import { reportOpened, reportOpening, reportRows } from './reports-view';
+import { reportOpened, reportOpening } from './reports-view';
 
 /** The two faces of the screen (mockup bao-cao.html, G3 đợt e điểm 1, "A · Công tắc"). */
 type Face = 'brief' | 'ledger';
@@ -150,8 +150,8 @@ function ReportsBody() {
   const viewing = viewingAt(period);
   const exportAt = (at: Period) => {
     if (!exporter.busy) {
-      const atRows = reportRows(data, at, picked, today);
-      void exporter.run({ rows: atRows, period: at, viewing: viewingAt(at), today });
+      const madeAt = db.clockNow();
+      void exporter.run({ data, period: at, scope: picked, viewing: viewingAt(at), today, madeAt });
     }
   };
   // "Xuất Excel Báo cáo tháng này" of the command bar: the month of today on screen, and its file.

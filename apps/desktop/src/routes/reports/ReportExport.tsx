@@ -58,7 +58,7 @@ export function useReportExport(shown: PeriodScope) {
           ? { kind: 'failed', step: outcome.step, inFolder: data.hasFile }
           : {
               kind: 'exported',
-              sheets: reportSheetCount(report.rows),
+              sheets: reportSheetCount(),
               where: outcome.path ?? outcome.name,
               inFolder: outcome.path !== undefined,
             };

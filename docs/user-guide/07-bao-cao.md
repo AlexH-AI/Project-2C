@@ -100,11 +100,11 @@ Mốc có hôm nay được đánh dấu và ghi "tới …" (ví dụ "14–20/
 1. Chọn kỳ và góc nhìn: file xuất đúng kỳ và góc nhìn đang xem.
 2. Bấm **Xuất Excel** (bên phải thanh công cụ). Nút ghi "Đang xuất…" trong lúc tạo file.
 
-File `.xlsx` có mỗi bảng đang có một sheet (Tổng hợp, rồi các bảng của góc nhìn): Toàn bộ 4 sheet, Team 3 sheet, RM 2 sheet. Dòng đầu mỗi sheet ghi tên bảng, kỳ, góc nhìn và ngày xuất. Ô giữ số thật (tiền theo đồng, số âm vẫn là số âm, hai tỷ lệ dạng %) để tính tiếp trong Excel.
+File `.xlsx` có hai sheet sổ, ở mọi góc nhìn: **Team – RM** (mỗi team một dòng, các RM của team nằm dưới, gập / mở bằng nút +/− của Excel ở mép trái; góc nhìn một team: các RM; góc nhìn một RM: một dòng) và **Theo mốc** (mỗi mốc của kỳ một dòng). Mỗi dòng có đủ 23 cột số của Sổ số, chia bốn nhóm Kết quả, Chuyển đổi, Lịch hẹn, Khách hàng cuối kỳ; kỳ Tháng thêm **KPI tháng** và **Đạt KPI** ở dòng team và dòng Tổng của sheet Team – RM. Đầu sheet ghi tên sổ, kỳ, góc nhìn và giờ lập file. Ô giữ số thật (tiền theo tiền tệ của dữ liệu, số âm chữ đỏ, hai tỷ lệ dạng %); Tổng số HĐ, Doanh số, hai tỷ lệ, Đạt KPI, dòng team và dòng Tổng là công thức, nên sửa một số của RM thì dòng team và dòng Tổng tính lại. Cột Doanh số có thanh dữ liệu; dòng tiêu đề và cột tên đứng yên khi cuộn; in ra A4 ngang, vừa chiều ngang tờ giấy.
 
 Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), tên KH ở danh sách HĐ hủy trên màn thành chữ cái đầu; file Excel vẫn ghi tên đầy đủ, như khi không che.
 
-- (bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu (xem [1. Bắt đầu → Nơi để dữ liệu](01-bat-dau.md#nơi-để-dữ-liệu-bản-máy-tính)), tên dạng `bao-cao_<kỳ>_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `bao-cao_2026-10_toan-bo_2026-10-15.xlsx`. App báo "Đã xuất báo cáo · 4 sheet: …" kèm đường dẫn và nút **Mở thư mục**.
+- (bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu (xem [1. Bắt đầu → Nơi để dữ liệu](01-bat-dau.md#nơi-để-dữ-liệu-bản-máy-tính)), tên dạng `bao-cao_<kỳ>_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `bao-cao_2026-10_toan-bo_2026-10-15.xlsx`. App báo "Đã xuất báo cáo · 2 sheet: …" kèm đường dẫn và nút **Mở thư mục**.
 - Bản web: file tải về thư mục tải xuống của trình duyệt.
 
 Không xuất được (ổ đĩa đầy, không có quyền ghi): app báo **Không xuất được báo cáo** kèm lý do. Dữ liệu trong app không bị ảnh hưởng; sửa lỗi rồi bấm lại.

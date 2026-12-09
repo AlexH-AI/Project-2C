@@ -1,7 +1,24 @@
 import ExcelJS from 'exceljs';
-import { calendarDate, customPeriod, periodOf } from '@p2c/domain';
+import {
+  calendarDate,
+  customPeriod,
+  periodOf,
+  type Money,
+  type PeriodMetrics,
+  type Scope,
+} from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  APPOINTMENTS,
+  CUSTOMERS,
+  PEOPLE,
+  POLICIES,
+  STAGE_TRANSITIONS,
+  TEAMS,
+} from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { setDataCurrency } from '../../i18n/language';
 import { viewingText } from '../overview/overview-view';
+import { ledgerRows, type LedgerData, type LedgerRow, type LedgerRows } from './ledger-view';
 import {
   buildReportWorkbook,
   exportFailedHelp,
@@ -9,123 +26,110 @@ import {
   reportFileName,
   reportSheetCount,
   reportWorkbookMeta,
+  type ReportBook,
   type ReportWorkbookMeta,
 } from './report-workbook';
-import {
-  REPORT_COLUMNS,
-  REPORT_GROUPS,
-  type ReportFigures,
-  type ReportMarkRow,
-  type ReportRow,
-  type ReportRows,
-} from './reports-view';
 
 const META: ReportWorkbookMeta = {
   period: 'Tháng 10/2026 (MTD 01/10 – 15/10/2026)',
   scope: 'Toàn bộ',
-  exported: '15/10/2026',
+  made: 'Lập lúc 13:35 ngày 15/10/2026',
 };
 
-const FIGURES: ReportFigures = {
-  appointments: { met: 22, missed: 3, unrecorded: 1, planned: 4, total: 30 },
-  metrics: {
-    rfCount: 5,
-    submittedCount: 4,
-    caseSize: 150_000_000,
-    issuedCount: 3,
-    cancelledCount: 0,
-    netCount: 3,
-    issuedFyp: 165_000_000,
-    cancelledFyp: 0,
-    revenue: 165_000_000,
-    closeRate: { numerator: 3, denominator: 5 },
-    cancelRate: { numerator: 0, denominator: 3 },
-  },
-  stages: { N4: 6, N3: 5, N2: 4, N1: 3, ON_HOLD: 2, LOST: 1 },
-};
-
-const row = (name: string, team: string | null = null, figures = FIGURES): ReportRow => ({
-  key: name,
-  name,
-  team,
-  ...figures,
+const results = (
+  issued: number,
+  cancelled: number,
+  fyp: Money,
+  cancelledFyp: Money,
+  rf = 5,
+): PeriodMetrics => ({
+  rfCount: rf,
+  submittedCount: 4,
+  caseSize: 150_000_000,
+  issuedCount: issued,
+  cancelledCount: cancelled,
+  netCount: issued - cancelled,
+  issuedFyp: fyp,
+  cancelledFyp,
+  revenue: fyp - cancelledFyp,
+  closeRate: rf ? { numerator: issued, denominator: rf } : null,
+  cancelRate: issued ? { numerator: cancelled, denominator: issued } : null,
 });
-const table = (rows: readonly ReportRow[]) => ({ rows, total: row('Tổng') });
-const mark = (name: string): ReportMarkRow => ({ ...row(name), today: false });
 
-const ALL: ReportRows = {
-  summary: row('Toàn bộ'),
-  byTeam: table([row('Bình Minh'), row('Sao Mai')]),
-  byRm: table([row('Bùi Ngọc Trâm', 'Bình Minh')]),
-  byMark: [mark('01–04/10 (T5–CN)'), mark('05–11/10')],
+const line = (name: string, metrics: PeriodMetrics | null, target: Money | null = null) =>
+  ({
+    key: name,
+    name,
+    team: null,
+    appointments: { met: 22, missed: 3, unrecorded: 1, planned: 4, total: 30 },
+    metrics,
+    stages: { N4: 6, N3: 5, N2: 4, N1: 3, ON_HOLD: 2, LOST: 1 },
+    target,
+  }) satisfies LedgerRow;
+const mark = (name: string) => ({
+  ...line(name, results(1, 0, 50e6, 0)),
+  today: false,
+  target: null,
+});
+/** The conditional formats ExcelJS reads back, which its types leave out. */
+const formats = (sheet: ExcelJS.Worksheet) =>
+  (sheet as unknown as { conditionalFormattings: ExcelJS.ConditionalFormattingOptions[] })
+    .conditionalFormattings;
+
+const OCT = periodOf('month', calendarDate(2026, 10, 15));
+const WEEK = periodOf('week', calendarDate(2026, 10, 15));
+const ALL: Scope = { kind: 'all' };
+const AN = line('An', results(3, 0, 165e6, 0));
+const BUI = line('Bùi', results(2, 1, 400e6, 100e6));
+const ROWS: LedgerRows = {
+  byTeam: [
+    { team: line('Bình Minh', results(5, 1, 565e6, 100e6), 300e6), rms: [AN, BUI] },
+    { team: line('Sao Mai', results(1, 2, 250e6, 780e6), 200e6), rms: [line('Chi', null)] },
+  ],
+  byMark: [mark('01–04/10'), mark('05–11/10')],
+  total: line('Tổng', results(6, 3, 815e6, 880e6), 500e6),
 };
+const BOOK: ReportBook = { period: OCT, scope: ALL, rows: ROWS, rm: '' };
 
-async function read(rows: ReportRows, meta = META): Promise<ExcelJS.Workbook> {
+async function read(book: ReportBook, meta = META): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load((await buildReportWorkbook(rows, meta)).buffer);
+  await workbook.xlsx.load((await buildReportWorkbook(book, meta)).buffer);
   return workbook;
 }
-
-const sheetNames = (workbook: ExcelJS.Workbook) => workbook.worksheets.map((sheet) => sheet.name);
+const ledger = async (book = BOOK) => (await read(book)).getWorksheet('Team – RM')!;
+const values = (sheet: ExcelJS.Worksheet, row: number) =>
+  (sheet.getRow(row).values as unknown[]).slice(1);
+/** The bands of row 3: each merged run of cells, by its text and span. */
+function bands(sheet: ExcelJS.Worksheet): [string, number][] {
+  const out: [string, number][] = [];
+  for (let column = 2; column <= sheet.columnCount; column++) {
+    const cell = sheet.getCell(3, column);
+    const last = out.at(-1);
+    if (last && cell.master.address !== cell.address) last[1]++;
+    else out.push([cell.text, 1]);
+  }
+  return out;
+}
 
 describe('buildReportWorkbook', () => {
-  it('has one sheet per table the scope shows: 4 for Toàn bộ, 3 for a team, 2 for an RM', async () => {
-    expect(sheetNames(await read(ALL))).toEqual(['Tổng hợp', 'Theo team', 'Theo RM', 'Theo mốc']);
-    expect(sheetNames(await read({ ...ALL, byTeam: null }))).toEqual([
-      'Tổng hợp',
-      'Theo RM',
+  it('has two sheets, Team – RM then Theo mốc (E5b, E6a add the others)', async () => {
+    expect((await read(BOOK)).worksheets.map((sheet) => sheet.name)).toEqual([
+      'Team – RM',
       'Theo mốc',
     ]);
-    expect(sheetNames(await read({ ...ALL, byTeam: null, byRm: null }))).toEqual([
-      'Tổng hợp',
-      'Theo mốc',
+    expect(reportSheetCount()).toBe(2);
+  });
+
+  it('heads the columns in four named bands; Team – RM of a Month adds the KPI', async () => {
+    const sheet = await ledger();
+    expect(bands(sheet)).toEqual([
+      ['Kết quả', 10],
+      ['Chuyển đổi', 3],
+      ['Lịch hẹn', 5],
+      ['Khách hàng cuối kỳ', 7],
     ]);
-    expect(reportSheetCount(ALL)).toBe(4);
-    expect(reportSheetCount({ ...ALL, byTeam: null, byRm: null })).toBe(2);
-  });
-
-  it('opens every sheet with the table, the period, the scope and the export day', async () => {
-    const workbook = await read(ALL);
-
-    expect(workbook.getWorksheet('Theo team')?.getCell('A1').text).toBe(
-      'Báo cáo Theo team · Tháng 10/2026 (MTD 01/10 – 15/10/2026) · Toàn bộ · xuất 15/10/2026',
-    );
-    expect(workbook.getWorksheet('Tổng hợp')?.getCell('A1').text).toBe(
-      'Báo cáo Tổng hợp · Tháng 10/2026 (MTD 01/10 – 15/10/2026) · Toàn bộ · xuất 15/10/2026',
-    );
-  });
-
-  it('keeps the three title and heading rows and the name column in view on scroll', async () => {
-    const workbook = await read(ALL);
-
-    expect(workbook.getWorksheet('Theo team')?.views[0]).toMatchObject({
-      state: 'frozen',
-      xSplit: 1,
-      ySplit: 3,
-    });
-    expect(workbook.getWorksheet('Theo RM')?.views[0]).toMatchObject({ xSplit: 2, ySplit: 3 });
-  });
-
-  it('heads the columns as the screen does, money in đồng', async () => {
-    const sheet = (await read(ALL)).getWorksheet('Theo team')!;
-
-    expect(['B2', 'G2', 'R2'].map((address) => sheet.getCell(address).text)).toEqual([
-      'Lịch hẹn · cả kỳ',
-      'Kết quả · tới hôm nay',
-      'KH cuối kỳ',
-    ]);
-    expect(sheet.getCell('Q2').master.address).toBe('G2');
-    // `values` starts at index 1, as the columns do.
-    expect((sheet.getRow(3).values as unknown[]).slice(1)).toEqual([
-      'Team',
-      'Đã gặp',
-      'Dời – hủy – không đến',
-      'Chưa ghi kết quả',
-      'Dự kiến',
-      'Tổng',
-      'Chuyển RF',
-      'HĐ nộp',
-      'Case size (VNĐ)',
+    expect(values(sheet, 4)).toEqual([
+      'Team / RM',
       'HĐ phát hành',
       'HĐ hủy',
       'Tổng số HĐ',
@@ -134,155 +138,202 @@ describe('buildReportWorkbook', () => {
       'Doanh số (VNĐ)',
       'Tỷ lệ hủy',
       'Tỷ lệ chốt',
+      'KPI tháng (VNĐ)',
+      'Đạt KPI',
+      'Chuyển RF',
+      'HĐ nộp',
+      'Case size (VNĐ)',
+      'Đã gặp',
+      'Dời – hủy – không đến',
+      'Chưa ghi kết quả',
+      'Dự kiến',
+      'Tổng lịch',
       'N4',
       'N3',
       'N2',
       'N1',
+      'KH đang mở',
       'Tạm hoãn',
       'Mất cơ hội',
     ]);
-    expect(sheet.getRow(4).getCell(1).value).toBe('Bình Minh');
-    expect(sheet.getRow(6).getCell(1).value).toBe('Tổng');
-    expect(sheet.getRow(6).font?.bold).toBe(true);
-    expect(sheet.rowCount).toBe(6);
-  });
-
-  // DR6-67: the workbook reads the shared REPORT_GROUPS / REPORT_COLUMNS definitions (kept until
-  // E5a replaces report-workbook.ts; decoupled from ReportTable ahead of its removal in E3a).
-  it('has the columns and groups of REPORT_COLUMNS and REPORT_GROUPS, in their order', async () => {
-    const sheet = (await read(ALL)).getWorksheet('Theo team')!;
-    const groups: { text: string; span: number }[] = [];
-    for (let column = 2; column <= sheet.columnCount; column++) {
-      const cell = sheet.getCell(2, column);
-      const last = groups.at(-1);
-      // A merged cell past the first is the first one's.
-      if (last && cell.master.address !== cell.address) last.span++;
-      else groups.push({ text: cell.text, span: 1 });
+    const week = await read({ ...BOOK, period: WEEK });
+    for (const name of ['Team – RM', 'Theo mốc']) {
+      expect(bands(week.getWorksheet(name)!).map(([, span]) => span)).toEqual([8, 3, 5, 7]);
     }
-
-    expect(groups).toEqual(REPORT_GROUPS.map(({ label, span }) => ({ text: label, span })));
-    expect(
-      (sheet.getRow(3).values as unknown[])
-        .slice(1)
-        .map((label) => String(label).replace(' (VNĐ)', '')),
-    ).toEqual(['Team', ...REPORT_COLUMNS.map(({ label }) => label)]);
+    expect(bands((await read(BOOK)).getWorksheet('Theo mốc')!).map(([, n]) => n)).toEqual([
+      8, 3, 5, 7,
+    ]);
+    expect(week.getWorksheet('Theo mốc')!.getCell('A4').text).toBe('Ngày');
   });
 
-  it('keeps real numbers: money in đồng, the two rates as a percentage', async () => {
-    const sheet = (await read(ALL)).getWorksheet('Theo team')!;
-    const cell = (address: string) => sheet.getCell(address);
-
-    expect(cell('B4').value).toBe(22);
-    expect(cell('I4').value).toBe(150_000_000);
-    expect(cell('I4').numFmt).toBe('#,##0');
-    expect(cell('M4').value).toBe(165_000_000);
-    expect(cell('M4').numFmt).toBe('#,##0');
-    expect(cell('O4').value).toBe(165_000_000);
-    expect(cell('O4').numFmt).toBe('#,##0');
-    expect(cell('P4').value).toBe(0);
-    expect(cell('P4').numFmt).toBe('0.0%');
-    expect(cell('Q4').value).toBe(0.6);
-    expect(cell('Q4').numFmt).toBe('0.0%');
-    expect(cell('R4').value).toBe(6);
-    expect(cell('W4').value).toBe(1);
+  it('opens with the report in bold navy, then period · scope · time over a champagne rule', async () => {
+    const sheet = await ledger();
+    expect(sheet.getCell('A1').text).toBe('Sổ theo team và RM');
+    expect(sheet.getCell('A1').font).toMatchObject({ bold: true, color: { argb: 'FF16243A' } });
+    expect(sheet.getCell('A2').text).toBe(
+      'Tháng 10/2026 (MTD 01/10 – 15/10/2026) · Toàn bộ · Lập lúc 13:35 ngày 15/10/2026',
+    );
+    expect(sheet.getCell('Z2').border.bottom).toEqual({
+      style: 'medium',
+      color: { argb: 'FF7A5A12' },
+    });
+    expect(sheet.getCell('B4').fill).toMatchObject({ fgColor: { argb: 'FF16243A' } });
+    expect(sheet.getCell('B4').font).toMatchObject({ bold: true, color: { argb: 'FFE9CF9A' } });
+    expect(sheet.getCell('A5').fill).toMatchObject({ fgColor: { argb: 'FFFAF6EC' } });
+    expect(sheet.getCell('A5').font).toMatchObject({ name: 'Calibri', size: 11, bold: true });
+    expect(sheet.getCell('Z10').border).toMatchObject({
+      top: { style: 'thin' },
+      bottom: { style: 'double' },
+    });
   });
 
-  it('Tổng has Tỷ lệ hủy Σ hủy ÷ Σ phát hành, below 0 a number below 0 (G30, G28)', async () => {
-    // An (G32) and Bình (G33) of Team A, Tháng 01/2028; Tổng is G30, not the mean of 50% and 100%.
-    const results = (issued: number, cancelled: number, fyp: number, cancelledFyp: number) => ({
-      ...FIGURES,
-      metrics: {
-        ...FIGURES.metrics!,
-        issuedCount: issued,
-        cancelledCount: cancelled,
-        netCount: issued - cancelled,
-        issuedFyp: fyp,
-        cancelledFyp,
-        revenue: fyp - cancelledFyp,
-        cancelRate: { numerator: cancelled, denominator: issued },
+  it('writes the computed cells, team rows and Tổng as formulas with their results', async () => {
+    const sheet = await ledger();
+    const at = (address: string) => sheet.getCell(address).value;
+    // Bình Minh, row 5: its RMs on rows 6–7; Sao Mai on row 8; Tổng on row 10.
+    expect(at('B5')).toEqual({ formula: 'SUM(B6:B7)', result: 5 });
+    expect(at('D5')).toEqual({ formula: 'B5-C5', result: 4 });
+    expect(at('G5')).toEqual({ formula: 'E5-F5', result: 465e6 });
+    expect(at('H5')).toEqual({ formula: 'IFERROR(C5/B5,"")', result: 0.2 });
+    expect(at('I5')).toEqual({ formula: 'IFERROR(B5/L5,"")', result: 1 });
+    expect(at('J5')).toBe(300e6);
+    expect(at('K5')).toEqual({ formula: 'IFERROR(G5/J5,"")', result: 465e6 / 300e6 });
+    expect(at('S5')).toEqual({ formula: 'SUM(O5:R5)', result: 30 });
+    expect(at('X5')).toEqual({ formula: 'SUM(T5:W5)', result: 18 });
+    expect(at('T5')).toEqual({ formula: 'SUM(T6:T7)', result: 6 });
+    expect(at('D6')).toEqual({ formula: 'B6-C6', result: 3 });
+    expect([at('J6'), at('K6')]).toEqual([null, null]);
+    expect(at('B10')).toEqual({ formula: 'B5+B8', result: 6 });
+    expect(at('J10')).toEqual({ formula: 'J5+J8', result: 500e6 });
+    expect(at('K10')).toEqual({ formula: 'IFERROR(G10/J10,"")', result: -65e6 / 500e6 });
+    expect(at('A10')).toBe('Tổng');
+    expect(sheet.rowCount).toBe(10);
+  });
+
+  it('folds each team over its RMs, open, with a champagne data bar on Doanh số', async () => {
+    const sheet = await ledger();
+    expect([5, 6, 7, 8, 9, 10].map((row) => sheet.getRow(row).outlineLevel ?? 0)).toEqual([
+      0, 1, 1, 0, 1, 0,
+    ]);
+    expect([6, 7, 9].some((row) => sheet.getRow(row).hidden)).toBe(false);
+    expect(sheet.properties.outlineProperties).toMatchObject({ summaryBelow: false });
+    // A team against the largest team, an RM against the largest RM (mockup `ledgerSheet`).
+    expect(formats(sheet).map(({ ref, rules }) => [ref, rules.map((rule) => rule.type)])).toEqual([
+      ['G5 G8', ['dataBar']],
+      ['G6 G7 G9', ['dataBar']],
+    ]);
+    expect(formats(sheet)[0]!.rules[0]).toMatchObject({
+      color: { argb: 'FFE9CF9A' },
+    });
+  });
+
+  it('keeps the headings and names in view, and prints A4 landscape, one page wide', async () => {
+    for (const sheet of (await read(BOOK)).worksheets) {
+      expect(sheet.views[0]).toMatchObject({ state: 'frozen', xSplit: 1, ySplit: 4 });
+      expect(sheet.pageSetup).toMatchObject({
+        paperSize: 9,
+        orientation: 'landscape',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        printTitlesRow: '3:4',
+      });
+      expect(sheet.headerFooter.oddHeader).toBe(`&L${sheet.getCell('A1').text}`);
+      expect(sheet.headerFooter.oddFooter).toBe('&CTrang &P / &N');
+    }
+  });
+
+  it('keeps real numbers, negatives in red; a "—" of the screen is an empty cell', async () => {
+    const sheet = await ledger();
+    expect(sheet.getCell('E6').value).toBe(165e6);
+    expect(sheet.getCell('E6').numFmt).toBe('#,##0;[Red]-#,##0');
+    expect(sheet.getCell('B6').numFmt).toBe('#,##0;[Red]-#,##0');
+    expect(sheet.getCell('H6').numFmt).toBe('0.0%;[Red]-0.0%');
+    expect(sheet.getCell('G8').value).toEqual({ formula: 'E8-F8', result: -530e6 });
+    // Chi, row 9, has no results yet: those cells are empty, as Đã gặp; Dự kiến is counted.
+    expect(values(sheet, 9).slice(1, 15)).toEqual(Array(14).fill(undefined));
+    expect(sheet.getCell('R9').value).toBe(4);
+    // No RF: Tỷ lệ chốt is a formula that shows nothing; ExcelJS reads its "" result back as none.
+    const noRf = { ...ROWS, total: line('Tổng', results(3, 0, 1e6, 0, 0)) };
+    const marks = (await read({ ...BOOK, period: WEEK, rows: noRf })).getWorksheet('Theo mốc')!;
+    expect(marks.getCell('I7').value).toEqual({ formula: 'IFERROR(B7/J7,"")' });
+  });
+
+  it('Theo mốc adds up the marks, but its Khách hàng are those at the end of the period', async () => {
+    const sheet = (await read({ ...BOOK, period: WEEK })).getWorksheet('Theo mốc')!;
+    expect(values(sheet, 5)[0]).toBe('01–04/10');
+    expect(sheet.getCell('B7').value).toEqual({ formula: 'SUM(B5:B6)', result: 6 });
+    expect(sheet.getCell('R7').value).toBe(6);
+    expect(sheet.getCell('V7').value).toEqual({ formula: 'SUM(R7:U7)', result: 18 });
+    expect(sheet.properties.outlineLevelRow).toBe(0);
+    expect(formats(sheet).map(({ ref }) => ref)).toEqual(['G5 G6']);
+  });
+
+  it('writes any name as text that reads back as written, in a file Excel opens (DR6-191)', async () => {
+    const names = ['=SUM(B4:B9)', '007', '_x0041_ Đông', 'Sao\uFFFE\uFFFF Mai\u0001\u0008\uD800'];
+    const rows = { ...ROWS, byTeam: [{ team: null, rms: names.map((name) => line(name, null)) }] };
+    const sheet = await ledger({ ...BOOK, scope: { kind: 'team', teamId: 't' }, rows });
+    const cells = [5, 6, 7, 8].map((row) => sheet.getCell(row, 1));
+
+    expect(cells.map((cell) => cell.value)).toEqual([
+      '=SUM(B4:B9)',
+      '007',
+      '_x0041_ Đông',
+      'Sao Mai',
+    ]);
+    expect(cells.map((cell) => cell.type)).toEqual(Array(4).fill(ExcelJS.ValueType.String));
+  });
+
+  it('lists a team as its RMs and Tổng, an RM as its one row', async () => {
+    const team = await ledger({
+      ...BOOK,
+      scope: { kind: 'team', teamId: 't' },
+      rows: { ...ROWS, byTeam: [{ team: null, rms: [AN, BUI] }], total: ROWS.byTeam![0]!.team! },
+    });
+    expect([5, 6, 7].map((row) => team.getCell(row, 1).text)).toEqual(['An', 'Bùi', 'Bình Minh']);
+    expect(team.getCell('A4').text).toBe('RM');
+    expect(team.getCell('B7').value).toEqual({ formula: 'SUM(B5:B6)', result: 5 });
+    expect(team.getCell('J7').value).toBe(300e6);
+    expect(team.properties.outlineLevelRow).toBe(0);
+
+    const rm = await ledger({
+      ...BOOK,
+      scope: { kind: 'rm', rmId: 'an' },
+      rm: 'An',
+      rows: {
+        ...ROWS,
+        byTeam: null,
+        total: AN,
       },
     });
-    const byRm = {
-      rows: [
-        row('An', 'Team A', results(2, 1, 400e6, 100e6)),
-        row('Bình', 'Team A', results(1, 1, 500e6, 500e6)),
-      ],
-      total: row('Tổng', null, results(3, 2, 900e6, 600e6)),
-    };
-    const g28 = row('Toàn bộ', null, results(1, 2, 250e6, 780e6));
-    const workbook = await read({ ...ALL, summary: g28, byTeam: null, byRm });
-    // HĐ hủy, Tổng số HĐ, FYP phát hành, FYP hủy, Doanh số, Tỷ lệ hủy: columns L … Q of Theo RM.
-    const cancels = (sheet: string, index: number) =>
-      (workbook.getWorksheet(sheet)!.getRow(index).values as unknown[]).slice(12, 18);
-
-    expect(cancels('Theo RM', 6)).toEqual([2, 1, 900e6, 600e6, 300e6, 2 / 3]);
-    expect(workbook.getWorksheet('Theo RM')!.getCell('Q6').numFmt).toBe('0.0%');
-    // `values` of Tổng hợp start one column earlier: it has one name column.
-    expect(
-      (workbook.getWorksheet('Tổng hợp')!.getRow(4).values as unknown[]).slice(11, 17),
-    ).toEqual([2, -1, 250e6, 780e6, -530e6, 2]);
+    expect(rm.rowCount).toBe(5);
+    expect(values(rm, 5).slice(0, 4)).toEqual(['An', 3, 0, { formula: 'B5-C5', result: 3 }]);
+    expect(values(rm, 4)).toHaveLength(24);
   });
 
-  it('leaves the cells of "—" empty: no results or stages yet, no RF for a close rate', async () => {
-    const before = { ...FIGURES, metrics: null, stages: null };
-    const noRf = { ...FIGURES, metrics: { ...FIGURES.metrics!, rfCount: 0, closeRate: null } };
-    const sheet = (
-      await read({ ...ALL, byTeam: table([row('A', null, before), row('B', null, noRf)]) })
-    ).getWorksheet('Theo team')!;
-    const values = (index: number) => sheet.getRow(index).values as unknown[];
-
-    expect(values(4).slice(2, 7)).toEqual([22, 3, 1, 4, 30]);
-    expect(values(4).slice(7)).toEqual([]);
-    expect(values(5).slice(7, 18)).toEqual([
-      0,
-      4,
-      150_000_000,
-      3,
-      0,
-      3,
-      165_000_000,
-      0,
-      165_000_000,
-      0,
-      undefined,
-    ]);
-  });
-
-  it('writes team and RM names as they are: text, never a formula or a number', async () => {
-    const names = ['=SUM(B4:B9)', '+84 Đông', '007', '  Hừng  Đông '];
-    const rows = {
-      ...ALL,
-      byTeam: table(names.map((name) => row(name))),
-      byRm: table([row('=HYPERLINK("x")', '@Sao Mai')]),
-    };
-    const workbook = await read(rows);
-    const byTeam = workbook.getWorksheet('Theo team')!;
-    const byRm = workbook.getWorksheet('Theo RM')!;
-    const cells = [
-      ...names.map((_, index) => byTeam.getCell(4 + index, 1)),
-      byRm.getCell('A4'),
-      byRm.getCell('B4'),
-    ];
-
-    expect(cells.map((cell) => cell.value)).toEqual([...names, '@Sao Mai', '=HYPERLINK("x")']);
-    expect(cells.map((cell) => cell.type)).toEqual(Array(6).fill(ExcelJS.ValueType.String));
-  });
-
-  it('puts Team before RM on Theo RM', async () => {
-    const sheet = (await read(ALL)).getWorksheet('Theo RM')!;
-
-    expect((sheet.getRow(3).values as unknown[]).slice(1, 4)).toEqual(['Team', 'RM', 'Đã gặp']);
-    expect((sheet.getRow(4).values as unknown[]).slice(1, 4)).toEqual([
-      'Bình Minh',
-      'Bùi Ngọc Trâm',
-      22,
-    ]);
-    expect(sheet.getCell('B5').value).toBe('Tổng');
+  it('is in the language of the app, its money in the currency of the data', async () => {
+    try {
+      setDataCurrency('USD', 'vi');
+      const workbook = await read(BOOK);
+      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Team – RM', 'By interval']);
+      const sheet = workbook.getWorksheet('Team – RM')!;
+      expect(bands(sheet).map(([text]) => text)).toEqual([
+        'Results',
+        'Conversion',
+        'Appointments',
+        'Customers at period end',
+      ]);
+      expect(sheet.getCell('J4').text).toBe('Monthly target (KPI) ($)');
+      expect(sheet.getCell('E6').value).toBe(165e4);
+      expect(sheet.getCell('E6').numFmt).toBe('#,##0.00;[Red]-#,##0.00');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 
 describe('reportWorkbookMeta', () => {
-  const today = calendarDate(2026, 10, 15);
+  const madeAt = new Date(2026, 9, 15, 13, 35);
   const viewing = {
     period: 'Tháng 10/2026',
     mtd: true,
@@ -290,17 +341,17 @@ describe('reportWorkbookMeta', () => {
     scope: 'Team Bình Minh',
   };
 
-  it('gives the period and scope as "Đang xem" does, with the days counted so far', () => {
-    expect(reportWorkbookMeta(viewing, today)).toEqual({
+  it('gives the period and scope as "Đang xem" does, and the time it is drawn up', () => {
+    expect(reportWorkbookMeta(viewing, madeAt)).toEqual({
       period: 'Tháng 10/2026 (MTD 01/10 – 15/10/2026)',
       scope: 'Team Bình Minh',
-      exported: '15/10/2026',
+      made: 'Lập lúc 13:35 ngày 15/10/2026',
     });
-    expect(reportWorkbookMeta({ ...viewing, period: 'Năm 2026', mtd: false }, today).period).toBe(
+    expect(reportWorkbookMeta({ ...viewing, period: 'Năm 2026', mtd: false }, madeAt).period).toBe(
       'Năm 2026 (01/10 – 15/10/2026)',
     );
     const ended = { ...viewing, period: 'Tháng 09/2026', mtd: false, range: null };
-    expect(reportWorkbookMeta(ended, today).period).toBe('Tháng 09/2026');
+    expect(reportWorkbookMeta(ended, madeAt).period).toBe('Tháng 09/2026');
   });
 
   it('writes one day as that day on the first of the month', () => {
@@ -312,21 +363,35 @@ describe('reportWorkbookMeta', () => {
       [],
     );
 
-    expect(reportWorkbookMeta(shown, firstOfApril).period).toBe('Tháng 04/2027 (MTD 01/04/2027)');
+    expect(reportWorkbookMeta(shown, madeAt).period).toBe('Tháng 04/2027 (MTD 01/04/2027)');
   });
 });
 
 describe('exportReport', () => {
-  const today = calendarDate(2026, 10, 15);
-  const report = {
-    rows: ALL,
-    period: periodOf('month', today),
-    viewing: { period: 'Tháng 10/2026', mtd: true, range: '01/10 – 15/10/2026', scope: 'Toàn bộ' },
-    today,
+  const today = calendarDate(2027, 3, 10);
+  const data: LedgerData = {
+    people: PEOPLE,
+    teams: TEAMS,
+    customers: CUSTOMERS,
+    policies: POLICIES,
+    appointments: APPOINTMENTS,
+    transitions: STAGE_TRANSITIONS,
+    teamTargets: [
+      { teamId: 'team-a', month: '2027-01', amount: 2e9 },
+      { teamId: 'team-b', month: '2027-01', amount: 1e9 },
+    ],
   };
-  const NAME = 'bao-cao_2026-10_toan-bo_2026-10-15.xlsx';
+  const report = {
+    data,
+    period: periodOf('month', calendarDate(2027, 1, 1)),
+    scope: ALL,
+    viewing: { period: 'Tháng 01/2027', mtd: false, range: null, scope: 'Toàn bộ' },
+    today,
+    madeAt: new Date(2027, 2, 10, 9, 5),
+  };
+  const NAME = 'bao-cao_2027-01_toan-bo_2027-03-10.xlsx';
 
-  it('writes the workbook under its file name and gives back where it went', async () => {
+  it('writes the workbook under its file name, with the numbers of Sổ số as results', async () => {
     const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<string>>(
       async (name) => `C:\\data\\exports\\${name}`,
     );
@@ -338,7 +403,26 @@ describe('exportReport', () => {
     });
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(write.mock.calls[0]![1].buffer);
-    expect(sheetNames(workbook)).toEqual(['Tổng hợp', 'Theo team', 'Theo RM', 'Theo mốc']);
+    const sheet = workbook.getWorksheet('Team – RM')!;
+    expect(sheet.getCell('A2').text).toBe(
+      'Tháng 01/2027 · Toàn bộ · Lập lúc 09:05 ngày 10/03/2027',
+    );
+    // Team A (row 5) with An, Bình; Team B (row 8) with Chi, Dũng; Tổng (row 11).
+    const { byTeam, total } = ledgerRows(data, report.period, ALL, today);
+    const result = (address: string) =>
+      (sheet.getCell(address).value as ExcelJS.CellFormulaValue).result;
+    for (const [row, figures] of [
+      [5, byTeam![0]!.team!],
+      [8, byTeam![1]!.team!],
+      [11, total],
+    ] as const) {
+      expect([`B${row}`, `G${row}`, `K${row}`].map(result)).toEqual([
+        figures.metrics!.issuedCount,
+        figures.metrics!.revenue,
+        figures.metrics!.revenue / figures.target!,
+      ]);
+    }
+    expect(sheet.getCell('A6').text).toBe('An');
   });
 
   it('fails at writing when the file cannot be written', async () => {

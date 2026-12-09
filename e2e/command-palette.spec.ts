@@ -208,7 +208,7 @@ test('Sao lưu ngay exports a backup in Dữ liệu, from AI of Cài đặt too;
   await open(page, 'xuat file', /^Xuất Excel Báo cáo tháng 09\/2026/);
   expect((await report).suggestedFilename()).toBe('bao-cao_2026-09_toan-bo_2026-09-15.xlsx');
   await expect(page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' })).toHaveText(
-    'Đã xuất báo cáo · 4 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
+    'Đã xuất báo cáo · 2 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
   );
 });
 

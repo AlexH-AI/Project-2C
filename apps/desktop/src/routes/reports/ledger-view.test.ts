@@ -135,6 +135,12 @@ describe('ledgerColumns', () => {
       'closeRate',
       'target',
     ]);
+    const sums = (table: LedgerTable) =>
+      ledgerColumns(table, JAN_2027, ALL).filter((column) => column.computed);
+    expect([...sums('appointments'), ...sums('customers')].map(({ key }) => key)).toEqual([
+      'total',
+      'open',
+    ]);
   });
 
   it('KH đang mở is N4 + N3 + N2 + N1 at the end of the period; "—" before it starts', () => {
