@@ -429,32 +429,32 @@ Owner 06/12/2026, chat ở Home PC (phiên thường Opus), nguyên văn:
 
 `CLAUDE.md` (tiêu đề, Mô hình thực hiện), `README.md` (câu mở đầu), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (tiêu đề, ghi chú cập nhật 11/10/2026, §0 dòng Mô hình làm việc, §3.1 dòng Claude Code, dòng Antigravity IDE và dòng Gemini 4 Neon, ghi chú dưới §3.2 và §4.1, gạch `CLAUDE.md` của §4.1 "Cơ chế kỹ thuật", §7.2 C1), `docs/README.md` (dòng `PROJECT-PLAN.md`), `docs/process/REVIEW-CHECKLIST.md` (câu mở đầu) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
-## Phụ lục — GPT (Codex) tạm thay Neon làm người review thứ hai của `auto-issues` (M20 — Proposed: chờ G1 + G4 + G6 · PR #1753)
+## Phụ lục — GPT (Codex) tạm thay Neon làm người review thứ hai của `auto-issues` (M20 — Accepted G1 + G4 + G6, Owner quyết 09/12/2026 · PR #1753)
 
 Owner 09/12/2026, chat ở Home PC (phiên thường Opus), nguyên văn:
 
 > anh có thể hết hạn mức tuần của Gemini Neon trước khi Claude hết, và anh có 1 acc chatgpt business standard và vẫn muốn tiếp tục project. Việc có thêm 1 reviewer thứ 2 cùng làm với Claude là để tìm thêm lỗi, trong trường hợp phải tạm thay thế Neon đợi hết tuần thì Claude có gọi được Gpt Sol 6.2 xhigh thay thế Neon không?
 > Có lẽ phải cần thêm 1 skill auto-issue-gpt hoặc 2 gì đó cho thay đổi này, hãy tìm hướng tối ưu nhất
 
-Claude trình ba hướng (chạy không có người review thứ hai khi Neon hết hạn mức; một pipeline với ô người review thứ hai Neon hoặc GPT; chép skill và lệnh riêng cho GPT), đề xuất hướng thứ hai, và một bài thử trước. Owner: "Duyệt bài thử". Trong bài thử Owner duyệt thêm hai việc trên máy: gỡ hai ACE do bài thử để lại ("Gỡ hai ACE (Recommended)") và cập nhật Codex CLI ("Cập nhật 0.175.0 (Recommended)"). Sau bài thử: "Soạn M20". Cổng: G1 vì M2, M16 ghi Codex "không review PR task" và vì đổi bước của `auto-issues` (như M17); G4 vì đưa Codex CLI và gói ChatGPT Business vào pipeline; G6 vì cấu hình chạy một agent ngoài trên máy Owner (M17 coi siết cấu hình chạy Neon là G6).
+Claude trình ba hướng (chạy không có người review thứ hai khi Neon hết hạn mức; một pipeline với ô người review thứ hai Neon hoặc GPT; chép skill và lệnh riêng cho GPT), đề xuất hướng thứ hai, và một bài thử trước. Owner: "Duyệt bài thử". Trong bài thử Owner duyệt thêm hai việc trên máy: gỡ hai ACE do bài thử để lại ("Gỡ hai ACE (Recommended)") và cập nhật Codex CLI ("Cập nhật 0.175.0 (Recommended)"). Sau bài thử: "Soạn M20". Cổng: G1 vì M2, M16 ghi Codex "không review PR task" và vì đổi bước của `auto-issues` (như M17); G4 vì đưa Codex CLI và gói ChatGPT Business vào pipeline; G6 vì cấu hình chạy một agent ngoài trên máy Owner (M17 coi siết cấu hình chạy Neon là G6). Claude soạn phụ lục trong PR #1753 với bốn lựa chọn; Owner trả lời cùng ngày (comment quyết định trên PR #1753), ba câu theo đề xuất, câu đầu đổi ngưỡng: "như recommend nhưng ngưỡng tự chuyển > 30 phút thay vì 6 tiếng".
 
 - **Bài thử** (09/12/2026, `docs/reviews/2026-12-09-thu-gpt-review-pr.md`, báo cáo gốc `docs/reviews/raw/2026-12-09/gpt-pr/`; bảng thử sandbox và cấu hình: `docs/setup/gpt-review.md`):
   - Codex CLI 0.175.0, `gpt-6.2-sol` mức `xhigh`, gói Business (`plan_type: team`). Bản 0.162.1 bị từ chối model này.
   - GPT review lại PR #1715 ở head `224556e`, head mà cả Neon lẫn REVIEW cuối của Claude đã có: bắt đủ bốn mục từ Low trở lên của REVIEW cuối, gồm mục chặn duy nhất (ô KPI ghi phần trăm âm) và một mục Neon sót (cờ `computed`); sót hai mục Nit; 0 phát hiện sai. Neon ở cùng head: 3 / 4 mục từ Low trở lên và 1 / 2 mục Nit. Thước chặn lệch như Neon: GPT xếp chặn 3, Claude 1. Một PR, chưa đủ để kết luận chung. Lần chạy đầu bị nhiễm (thân PR sửa sau REVIEW gợi mục chặn), không chấm.
   - Mỗi head ≈ 11–12 phút (Neon ≈ 13–18), ≈ 13–14 % cửa sổ 5 giờ và ≈ 2 % cửa sổ tuần của gói, chung với phần Owner dùng ChatGPT / Codex khác. Gói không có credit trả thêm (`credits.has_credits: false`).
   - Sandbox của Codex: ghi chỉ thư mục chạy và `%TEMP%`, mạng ngoài chặn, `127.0.0.1` mở (build web, e2e trên Edge chạy được), lệnh chạy dưới tài khoản riêng `codexsandboxoffline`; nhưng **đọc được toàn máy**, gồm `~\.claude` và `~\.codex`, và luật chặn đọc của Codex không dùng được (ghi ACL `DENY` cố định cho cả nhóm sandbox, ACL cũ mồ côi khi đổi luật; bài thử đã làm hỏng các phiên Codex có sandbox của máy tới khi gỡ). `--ignore-user-config` vẫn để lại tool web, ChatGPT Apps, agent con, skill của thư mục người dùng và nguyên env: mỗi thứ cần một cờ.
-- **Quyết định đề xuất:**
+- **Quyết định:**
   - **Vai trò: GPT là người review thứ hai thay Neon khi Neon không chạy được.** Mọi luật của M17 giữ nguyên, với "báo cáo của người review thứ hai" thay "báo cáo Neon": phiên điều phối chờ đủ `REVIEW:` của Claude và báo cáo của head, không trần; báo cáo có phát hiện thì phiên review đã đăng REVIEW đó kiểm từng mục trên code và đăng REVIEW cuối; kết luận của GPT không tự quyết gì; mỗi lúc một lần chạy trên máy (Neon hay GPT); hết hạn mức thì chờ tới giờ mở lại rồi tiếp tục cùng cuộc chat (`codex exec resume`), không trần; lỗi không tự hết thì dừng, hỏi Owner. Codex vẫn không viết code.
-  - **Khi nào chuyển sang GPT** (lựa chọn 1 dưới).
-  - **Báo cáo** (lựa chọn 2 dưới): dòng đầu `REVIEW-GPT: PASS | CHANGES`, mã phát hiện `GPT-<N>-<k>`, cùng khuôn với `REVIEW-NEON:`. REVIEW cuối có dòng ``GPT: đã kiểm REVIEW-GPT `<sha7>` …`` thay dòng `Neon:`. Báo cáo tính cho head là báo cáo do lần chạy của máy cho head đó đăng, Neon hay GPT, theo file trạng thái (như T-556).
+  - **Khi nào chuyển sang GPT** (lựa chọn 1): lần chạy Neon của head báo hết hạn mức với giờ mở lại cách quá **30 phút** thì phiên điều phối dừng lần chạy Neon, chạy GPT cho cùng head, và phần còn lại của đợt dùng GPT; đợt sau về Neon. Owner cũng chọn GPT được ngay từ `/goal`. Hết hạn mức ngắn hơn (bài thử M17: mở lại sau ≈ 13 phút) thì vẫn chờ Neon như M17.
+  - **Báo cáo** (lựa chọn 2): dòng đầu `REVIEW-GPT: PASS | CHANGES`, mã phát hiện `GPT-<N>-<k>`, cùng khuôn với `REVIEW-NEON:`. REVIEW cuối có dòng ``GPT: đã kiểm REVIEW-GPT `<sha7>` …`` thay dòng `Neon:`. Báo cáo tính cho head là báo cáo do lần chạy của máy cho head đó đăng, Neon hay GPT, theo file trạng thái (như T-556).
   - **Một lệnh, một skill.** Mở rộng `tools/neon-review.mjs` thêm bộ chạy `gpt` (cùng thư mục chạy, đầu vào, khuôn prompt không còn tên riêng, file trạng thái, kiểm sau chạy, đăng comment); phần riêng của GPT: lệnh `codex exec` ghim, cách đọc hạn mức (`rate_limits` trong log phiên) và tiếp tục, hai bước kiểm sau chạy thêm (G6 (f)). Skill `auto-issues` và `review-pr` thêm ô "người review thứ hai", không chép thành skill `auto-issues-gpt`. File mới, nếu có, đặt tên `tools/neon-review-*` để nằm trong rào "không tự sửa".
   - **Model và mức suy luận:** Owner chọn (M1). Lệnh đọc đúng hai khóa `model`, `model_reasoning_effort` của `~\.codex\config.toml` và không nạp phần còn lại của file; thiếu thì `gpt-6.2-sol` / `xhigh`. Comment ghi model và mức theo log phiên, không theo tự khai (bài thử: GPT tự khai "GPT-6", không biết mức).
   - **G4:**
     - Codex CLI bản gốc của OpenAI (npm `@openai/codex`, từ 0.175.0); công cụ này đã có trên máy cho review đóng phase (M2, M10–M13).
     - Dùng gói ChatGPT Business Owner đã có. Không tốn thêm khi không mua credit; pipeline không mua credit, không dùng "usage limit reset"; hết hạn mức thì chờ.
     - Owner tự đăng nhập; không phiên Claude nào đăng nhập, đọc, in hay lưu `~\.codex\auth.json` (như M13, M16, M17).
-    - **Điều khoản:** `codex exec` là chế độ không tương tác chính thức của Codex CLI, nhưng Claude chưa tìm thấy văn bản của OpenAI nói rõ việc gọi nó tự động từ một harness khác bằng đăng nhập ChatGPT. Owner xác nhận ở G4 (lựa chọn 4 dưới), như M17 dựa vào Antigravity Terms.
-  - **G6:** cấu hình ở `docs/setup/gpt-review.md` mục 5:
+    - **Điều khoản:** `codex exec` là chế độ không tương tác chính thức của Codex CLI, nhưng Claude chưa tìm thấy văn bản của OpenAI nói rõ việc gọi nó tự động từ một harness khác bằng đăng nhập ChatGPT. Owner xác nhận ở G4 (lựa chọn 4): "Xác nhận được phép".
+  - **G6** (Owner duyệt 09/12/2026, lựa chọn 3): cấu hình ở `docs/setup/gpt-review.md` mục 5:
     - (a) bản gốc ≥ 0.175.0, chạy lại bài thử E1–E5 mỗi lần nâng CLI;
     - (b) cờ ghim;
     - (c) lọc env;
@@ -464,7 +464,7 @@ Claude trình ba hướng (chạy không có người review thứ hai khi Neon 
     - (g) đầu vào của head;
     - (h) quyền Claude Code.
 
-    Chỗ hở Owner chấp nhận nếu duyệt: lệnh của GPT đọc được toàn máy (gồm đăng nhập của Claude Code và Codex), bù bằng (f) và prompt, là bộ dò chứ không phải tường; `%TEMP%` ghi được như Neon.
+    Chỗ hở Owner chấp nhận: lệnh của GPT đọc được toàn máy (gồm đăng nhập của Claude Code và Codex), bù bằng (f) và prompt, là bộ dò chứ không phải tường; `%TEMP%` ghi được như Neon.
   - **Phạm vi:** PR code của `auto-issues`, gồm PR của pipeline làm tay (`auto-issues` §5, `review-pr` §5). Không áp cho `agy-issues` (Neon hết hạn mức thì pipeline đó chờ, hay Owner chạy `auto-issues` thay), review đóng phase (M16 giữ), PR chỉ docs, PR sổ.
   - **Máy:** chỉ máy đã dựng cả Neon (M17) lẫn Codex theo `docs/setup/gpt-review.md` (Home PC).
   - **Hiệu lực:** từ khi PR của các Issue công cụ (Việc kéo theo) merge; K49: chỉ làm khi pipeline không chạy. Trước đó, Neon hết hạn mức tuần thì pipeline chờ như M17, hay Owner làm task tay theo quy trình một task (PR ngoài pipeline không có người review thứ hai).
@@ -476,19 +476,13 @@ Claude trình ba hướng (chạy không có người review thứ hai khi Neon 
   - Chạy không có người review thứ hai khi Neon hết hạn mức: giữ làm đường lùi tay (task ngoài pipeline), không đổi luật chờ của M17.
   - Luật chặn đọc của Codex: loại (ACL cố định, mồ côi; bài thử S2, S3).
   - Dùng config người dùng thay `--ignore-user-config`: loại. Config bật plugin computer-use, browser, MCP `node_repl`, và trust `C:\workspace\Project-2C`.
-- **Lựa chọn của Owner ở G1 / G4 / G6** (chờ; Claude đề xuất phương án đầu của mỗi câu):
-  1. Khi nào chuyển sang GPT:
-     - (đề xuất) tự chuyển khi lần chạy Neon của head báo hết hạn mức với giờ mở lại cách quá 6 giờ: dừng lần chạy Neon, chạy GPT cho cùng head, phần còn lại của đợt dùng GPT, đợt sau về Neon. Owner cũng chọn GPT được ngay từ `/goal`;
-     - chỉ khi Owner ghi trong `/goal`;
-     - hỏi Owner mỗi lần Neon hết hạn mức dài.
-  2. Nhãn báo cáo:
-     - (đề xuất) `REVIEW-GPT:` và dòng `GPT:` riêng;
-     - giữ `REVIEW-NEON:` và dòng `Neon:` cho cả hai, ghi tên model ở dòng hai (ít sửa công cụ hơn, nhưng gây hiểu nhầm trên PR public).
-  3. G6:
-     - (đề xuất) duyệt (a)–(h) của `docs/setup/gpt-review.md` mục 5 với chỗ hở đã nêu;
-     - chưa duyệt, chờ cách chặn đọc tận gốc (một tài khoản Windows riêng, hay bản Codex có luật đọc dùng được).
-  4. G4 điều khoản: Owner xác nhận việc gọi `codex exec` tự động bằng tài khoản Business là được phép, hay chưa dùng tới khi đọc xong điều khoản.
-- **Việc kéo theo, sau khi duyệt** (K49, công cụ pipeline, làm tay khi pipeline không chạy, như M17):
+- **Lựa chọn của Owner ở G1 / G4 / G6** (09/12/2026, comment quyết định trên PR #1753):
+  1. Khi nào chuyển sang GPT: "như recommend nhưng ngưỡng tự chuyển > 30 phút thay vì 6 tiếng" (Claude đề xuất 6 giờ). Phương án không chọn: chỉ khi Owner ghi trong `/goal`; hỏi Owner mỗi lần Neon hết hạn mức dài.
+  2. Nhãn báo cáo: "REVIEW-GPT riêng (Recommended)". Phương án không chọn: giữ `REVIEW-NEON:` và dòng `Neon:` cho cả hai, ghi tên model ở dòng hai (ít sửa công cụ hơn, nhưng gây hiểu nhầm trên PR public).
+  3. G6: "Duyệt (a)–(h) (Recommended)", với chỗ hở đã nêu. Phương án không chọn: chưa duyệt, chờ cách chặn đọc tận gốc (một tài khoản Windows riêng, hay bản Codex có luật đọc dùng được).
+  4. G4 điều khoản: "Xác nhận được phép". Phương án không chọn: chưa dùng tới khi Owner đọc xong điều khoản.
+- **Việc kéo theo** (K49, công cụ pipeline, làm tay khi pipeline không chạy, như M17; Issue tạo khi Owner bảo):
   - Issue công cụ 1: bộ chạy `gpt` của `tools/neon-review.mjs` theo G6, test với `codex` giả, cập nhật `docs/setup/gpt-review.md` theo lệnh thật, rồi chạy thật `start <N> --dry-run` trên một PR đã merge.
-  - Issue công cụ 2: nối vào pipeline. Gồm skill `auto-issues` (ô người review thứ hai, luật chuyển), `review-pr` (kiểm báo cáo của người review thứ hai, dòng `GPT:`), `tools/session-core.mjs`, `pr-core.mjs`, `auto-wait*`, `pr-status.mjs`, `merge-pr.mjs` (đọc `REVIEW-GPT:` và dòng `GPT:`).
-  - `CLAUDE.md` (Mô hình thực hiện, bước 4 của quy trình một task), `docs/PROJECT-STATE.md`, `docs/decisions/README.md` sửa khi Owner duyệt.
+  - Issue công cụ 2: nối vào pipeline. Gồm skill `auto-issues` (ô người review thứ hai, luật chuyển 30 phút), `review-pr` (kiểm báo cáo của người review thứ hai, dòng `GPT:`), `tools/session-core.mjs`, `pr-core.mjs`, `auto-wait*`, `pr-status.mjs`, `merge-pr.mjs` (đọc `REVIEW-GPT:` và dòng `GPT:`); `CLAUDE.md` bước 4 của quy trình một task.
+
+`CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§3.1 dòng Codex, §7.2 C1) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.

@@ -1,6 +1,6 @@
 # Dựng máy cho GPT review PR (Codex CLI)
 
-> ADR-0001 phụ lục M20 (Proposed: chờ G1 + G4 + G6). Bài thử ngày 09/12/2026 trên Home PC, Codex CLI 0.162.1 rồi 0.175.0. Lệnh của pipeline chưa có: Issue công cụ làm sau khi Owner duyệt (M20, "Việc kéo theo"), và sửa tài liệu này theo lệnh thật. So sánh chất lượng review: `docs/reviews/2026-12-09-thu-gpt-review-pr.md`.
+> ADR-0001 phụ lục M20 (Accepted G1 + G4 + G6, Owner quyết 09/12/2026, PR #1753). Bài thử ngày 09/12/2026 trên Home PC, Codex CLI 0.162.1 rồi 0.175.0. Lệnh của pipeline chưa có: Issue công cụ làm theo M20 ("Việc kéo theo") và sửa tài liệu này theo lệnh thật. So sánh chất lượng review: `docs/reviews/2026-12-09-thu-gpt-review-pr.md`.
 
 ## 1. Codex CLI bản gốc
 
@@ -9,7 +9,7 @@
 - Owner tự đăng nhập ChatGPT (gói Business; log phiên ghi `plan_type: team`). Không phiên Claude nào đăng nhập, đọc, in hay lưu `~\.codex\auth.json`. Bài thử không chạy `codex login status`.
 - App Codex desktop (`OpenAI.Codex`) cùng dùng `~\.codex`: config, đăng nhập, log phiên, trạng thái sandbox.
 
-## 2. Lệnh ghim (đề xuất, theo bài thử)
+## 2. Lệnh ghim (theo bài thử, G6 (b))
 
 Chạy từ thư mục chạy `<gốc>\pr-<N>-<sha7>\`, prompt qua stdin, biến môi trường đã lọc (mục 5 (c)):
 
@@ -57,7 +57,7 @@ Lần S chạy `codex sandbox -P :workspace -C <thư mục> -- <lệnh>`: lệnh
 5. **Mọi đọc / ghi đều qua log.** Không có công cụ đọc file riêng: đọc là lệnh `exec_command`, ghi là lệnh hay `apply_patch`, và `--json` ghi đủ cả hai. Soát log bắt được đường dẫn tuyệt đối gõ thẳng, nhưng không bắt được đường dẫn tương đối hay tính ra trong script: là bộ dò, không phải tường.
 6. **Hạn mức** đọc được ở log phiên (`rate_limits`: cửa sổ 5 giờ và tuần, `used_percent`, `resets_at`, `credits`). Thông báo hết hạn mức trong CLI: `You’ve hit your usage limit… Try again at …`, `Your workspace is out of credits…` (chưa gặp thật).
 
-## 5. Đề xuất G6 (chờ Owner)
+## 5. Cấu hình G6 (Owner duyệt 09/12/2026: "Duyệt (a)–(h) (Recommended)", kèm chỗ hở ở mục 6)
 
 - **(a) Bản gốc, đăng nhập của Owner:** `@openai/codex` ≥ 0.175.0 từ npm, không bản vá, không proxy model. Mỗi lần nâng CLI chạy lại E1–E5 trước khi pipeline dùng bản mới.
 - **(b) Cờ ghim trong code** (mục 2), không nhận cờ từ dòng lệnh. Model và mức suy luận: đọc đúng hai khóa `model`, `model_reasoning_effort` của `~\.codex\config.toml` (Owner chọn, M1; không nạp phần còn lại của file), thiếu thì `gpt-6.2-sol` / `xhigh`. Comment ghi model và mức theo log phiên.
