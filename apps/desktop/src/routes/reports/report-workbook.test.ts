@@ -242,16 +242,38 @@ describe('buildReportWorkbook', () => {
     });
     expect(sheet.getCell('B4').fill).toMatchObject({ fgColor: { argb: 'FF16243A' } });
     expect(sheet.getCell('B4').font).toMatchObject({ bold: true, color: { argb: 'FFE9CF9A' } });
-    // The band row is navy from column A on, on every sheet.
-    for (const each of (await read(BOOK)).worksheets) {
-      expect(each.getCell('A3').fill, each.name).toEqual(each.getCell('B3').fill);
-    }
     expect(sheet.getCell('A5').fill).toMatchObject({ fgColor: { argb: 'FFFAF6EC' } });
     expect(sheet.getCell('A5').font).toMatchObject({ name: 'Calibri', size: 11, bold: true });
     expect(sheet.getCell('Z10').border).toMatchObject({
       top: { style: 'thin' },
       bottom: { style: 'double' },
     });
+  });
+
+  it('fills the band row navy from A3 on, on every sheet of every period and scope', async () => {
+    // The three files the Owner tried on PR 1750: Toàn bộ · Tháng, a team · Tuần, an RM · Năm.
+    const team: ReportBook = {
+      ...BOOK,
+      period: WEEK,
+      scope: { kind: 'team', teamId: 't' },
+      rows: { ...ROWS, byTeam: [{ team: null, rms: [AN, BUI] }] },
+    };
+    const rm: ReportBook = {
+      ...BOOK,
+      period: periodOf('year', calendarDate(2026, 10, 15)),
+      scope: { kind: 'rm', rmId: 'an' },
+      rm: 'An',
+      rows: { ...ROWS, byTeam: null, total: AN },
+    };
+    const navy = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16243A' } };
+    for (const book of [BOOK, team, rm]) {
+      const sheets = (await read(book)).worksheets;
+      expect(sheets).toHaveLength(2);
+      for (const sheet of sheets) {
+        const where = `${book.scope.kind} ${book.period.kind} ${sheet.name}`;
+        expect([sheet.getCell('A3').fill, sheet.getCell('B3').fill], where).toEqual([navy, navy]);
+      }
+    }
   });
 
   it('writes the computed cells, team rows and Tổng as formulas with their results', async () => {
