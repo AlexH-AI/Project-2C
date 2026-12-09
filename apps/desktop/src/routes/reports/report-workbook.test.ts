@@ -251,6 +251,7 @@ describe('buildReportWorkbook', () => {
       { formula: 'G17', result: 0.5 },
     ]);
     expect(sheet.getCell('A8').numFmt).toBe('#,##0;[Red]-#,##0');
+    expect(sheet.getCell('A8').alignment).toMatchObject({ horizontal: 'left' });
     expect(sheet.getCell('C8').border.bottom).toMatchObject({ style: 'medium' });
     expect(texts(sheet, 'A9', 'D9', 'F10', 'H10', 'A10', 'A11', 'A12')).toEqual([
       '815 tr − 880 tr hủy',

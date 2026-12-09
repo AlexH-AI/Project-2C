@@ -200,7 +200,8 @@ export function setText(
     cell.value = written[0]!.text;
     cell.font = written[0]!.font;
   } else cell.value = { richText: written };
-  cell.alignment = { vertical: 'top', wrapText: true };
+  // A number too reads from the left, as the four numbers of Bản tin (mockup `.kv`).
+  cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
   let width = 0;
   for (let column = from; column <= to; column++) width += worksheet.getColumn(column).width ?? 9;
   const size = Math.max(...written.map(({ font }) => font.size ?? FONT.size));
