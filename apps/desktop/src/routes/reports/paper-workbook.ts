@@ -123,6 +123,8 @@ export function addHeadings(
   bands: readonly ColumnBand[],
   headings: readonly string[],
 ) {
+  // The band row is navy from column A on, over the names too.
+  if (bands.length) styleHeading(worksheet.getCell(TABLE_ROW, 1), 'left');
   let column = 2;
   for (const { label, span } of bands) {
     worksheet.mergeCells(TABLE_ROW, column, TABLE_ROW, column + span - 1);

@@ -898,6 +898,13 @@ test('Xuất Excel downloads the ledgers of the period and scope viewed, teams o
   expect(sheet.getCell('A2').text).toMatch(
     /^Tháng 09\/2026 \(MTD 01\/09 – 15\/09\/2026\) · Toàn bộ · Lập lúc \d\d:\d\d ngày 15\/09\/2026$/,
   );
+  // Doanh số after the two rates, next to KPI tháng (Owner on PR 1750).
+  expect([7, 8, 9, 10].map((column) => sheet.getRow(4).getCell(column).text)).toEqual([
+    'Tỷ lệ hủy',
+    'Tỷ lệ chốt',
+    'Doanh số (VNĐ)',
+    'KPI tháng (VNĐ)',
+  ]);
   const onScreen = page.getByRole('table', { name: 'Kết quả' }).getByRole('row');
   const rows = await onScreen.evaluateAll((trs) =>
     trs.slice(1).map((tr) => [...tr.children].map((cell) => cell.textContent ?? '')),

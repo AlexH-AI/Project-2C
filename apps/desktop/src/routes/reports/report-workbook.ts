@@ -106,6 +106,11 @@ const FORMULA: Partial<
 const RATES = new Set<SheetColumn['key']>(['cancelRate', 'closeRate']);
 /** Chuyển đổi without the two columns Kết quả has (mockup `XL_KEYS`). */
 const CONVERSION = new Set<SheetColumn['key']>(['rfCount', 'submittedCount', 'caseSize']);
+/**
+ * The last of Kết quả in the file: Doanh số after the two rates, next to the KPI it is weighed
+ * against (Owner on PR 1750, 09/12/2026; Sổ số and the mockup have it before the rates).
+ */
+const RESULTS_LAST: readonly SheetColumn['key'][] = ['revenue', 'kpi', 'target'];
 
 const money = (label: string) => t('reports.excel.money', { label, currency: moneySymbol() });
 
@@ -137,7 +142,9 @@ function sheetBands(period: Period, scope: Scope, sheet: SheetKey) {
   return [
     {
       label: t('reports.ledger.tab.results'),
-      columns: of('results').flatMap((c) => sheetColumn(c)),
+      columns: of('results')
+        .flatMap((c) => sheetColumn(c))
+        .sort((a, b) => RESULTS_LAST.indexOf(a.key) - RESULTS_LAST.indexOf(b.key)),
     },
     {
       label: t('reports.ledger.tab.conversion'),

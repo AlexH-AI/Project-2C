@@ -189,9 +189,9 @@ describe('buildReportWorkbook', () => {
       'Tổng số HĐ',
       'FYP phát hành (VNĐ)',
       'FYP hủy (VNĐ)',
-      'Doanh số (VNĐ)',
       'Tỷ lệ hủy',
       'Tỷ lệ chốt',
+      'Doanh số (VNĐ)',
       'KPI tháng (VNĐ)',
       'Đạt KPI',
       'Chuyển RF',
@@ -218,6 +218,15 @@ describe('buildReportWorkbook', () => {
       8, 3, 5, 7,
     ]);
     expect(week.getWorksheet('Theo mốc')!.getCell('A4').text).toBe('Ngày');
+    // Doanh số after the two rates on every sheet, KPI or not (Owner on PR 1750, not the mockup).
+    for (const each of [...week.worksheets, (await read(BOOK)).getWorksheet('Theo mốc')!]) {
+      expect(values(each, 4).slice(5, 9), each.name).toEqual([
+        'FYP hủy (VNĐ)',
+        'Tỷ lệ hủy',
+        'Tỷ lệ chốt',
+        'Doanh số (VNĐ)',
+      ]);
+    }
   });
 
   it('opens with the report in bold navy, then period · scope · time over a champagne rule', async () => {
@@ -233,6 +242,10 @@ describe('buildReportWorkbook', () => {
     });
     expect(sheet.getCell('B4').fill).toMatchObject({ fgColor: { argb: 'FF16243A' } });
     expect(sheet.getCell('B4').font).toMatchObject({ bold: true, color: { argb: 'FFE9CF9A' } });
+    // The band row is navy from column A on, on every sheet.
+    for (const each of (await read(BOOK)).worksheets) {
+      expect(each.getCell('A3').fill, each.name).toEqual(each.getCell('B3').fill);
+    }
     expect(sheet.getCell('A5').fill).toMatchObject({ fgColor: { argb: 'FFFAF6EC' } });
     expect(sheet.getCell('A5').font).toMatchObject({ name: 'Calibri', size: 11, bold: true });
     expect(sheet.getCell('Z10').border).toMatchObject({
@@ -247,11 +260,11 @@ describe('buildReportWorkbook', () => {
     // Bình Minh, row 5: its RMs on rows 6–7; Sao Mai on row 8; Tổng on row 10.
     expect(at('B5')).toEqual({ formula: 'SUM(B6:B7)', result: 5 });
     expect(at('D5')).toEqual({ formula: 'B5-C5', result: 4 });
-    expect(at('G5')).toEqual({ formula: 'E5-F5', result: 465e6 });
-    expect(at('H5')).toEqual({ formula: 'IFERROR(C5/B5,"")', result: 0.2 });
-    expect(at('I5')).toEqual({ formula: 'IFERROR(B5/L5,"")', result: 1 });
+    expect(at('G5')).toEqual({ formula: 'IFERROR(C5/B5,"")', result: 0.2 });
+    expect(at('H5')).toEqual({ formula: 'IFERROR(B5/L5,"")', result: 1 });
+    expect(at('I5')).toEqual({ formula: 'E5-F5', result: 465e6 });
     expect(at('J5')).toBe(300e6);
-    expect(at('K5')).toEqual({ formula: 'IFERROR(G5/J5,"")', result: 465e6 / 300e6 });
+    expect(at('K5')).toEqual({ formula: 'IFERROR(I5/J5,"")', result: 465e6 / 300e6 });
     expect(at('S5')).toEqual({ formula: 'SUM(O5:R5)', result: 30 });
     expect(at('X5')).toEqual({ formula: 'SUM(T5:W5)', result: 18 });
     expect(at('T5')).toEqual({ formula: 'SUM(T6:T7)', result: 6 });
@@ -259,7 +272,7 @@ describe('buildReportWorkbook', () => {
     expect([at('J6'), at('K6')]).toEqual([null, null]);
     expect(at('B10')).toEqual({ formula: 'B5+B8', result: 6 });
     expect(at('J10')).toEqual({ formula: 'J5+J8', result: 500e6 });
-    expect(at('K10')).toEqual({ formula: 'IFERROR(G10/J10,"")', result: -65e6 / 500e6 });
+    expect(at('K10')).toEqual({ formula: 'IFERROR(I10/J10,"")', result: -65e6 / 500e6 });
     expect(at('A10')).toBe('Tổng');
     expect(sheet.rowCount).toBe(10);
   });
@@ -273,8 +286,8 @@ describe('buildReportWorkbook', () => {
     expect(sheet.properties.outlineProperties).toMatchObject({ summaryBelow: false });
     // A team against the largest team, an RM against the largest RM (mockup `ledgerSheet`).
     expect(formats(sheet).map(({ ref, rules }) => [ref, rules.map((rule) => rule.type)])).toEqual([
-      ['G5 G8', ['dataBar']],
-      ['G6 G7 G9', ['dataBar']],
+      ['I5 I8', ['dataBar']],
+      ['I6 I7 I9', ['dataBar']],
     ]);
     expect(formats(sheet)[0]!.rules[0]).toMatchObject({
       color: { argb: 'FFE9CF9A' },
@@ -313,15 +326,15 @@ describe('buildReportWorkbook', () => {
     expect(sheet.getCell('E6').value).toBe(165e6);
     expect(sheet.getCell('E6').numFmt).toBe('#,##0;[Red]-#,##0');
     expect(sheet.getCell('B6').numFmt).toBe('#,##0;[Red]-#,##0');
-    expect(sheet.getCell('H6').numFmt).toBe('0.0%;[Red]-0.0%');
-    expect(sheet.getCell('G8').value).toEqual({ formula: 'E8-F8', result: -530e6 });
+    expect(sheet.getCell('G6').numFmt).toBe('0.0%;[Red]-0.0%');
+    expect(sheet.getCell('I8').value).toEqual({ formula: 'E8-F8', result: -530e6 });
     // Chi, row 9, has no results yet: those cells are empty, as Đã gặp; Dự kiến is counted.
     expect(values(sheet, 9).slice(1, 15)).toEqual(Array(14).fill(undefined));
     expect(sheet.getCell('R9').value).toBe(4);
     // No RF: Tỷ lệ chốt is a formula that shows nothing; ExcelJS reads its "" result back as none.
     const noRf = { ...ROWS, total: line('Tổng', results(3, 0, 1e6, 0, 0)) };
     const marks = (await read({ ...BOOK, period: WEEK, rows: noRf })).getWorksheet('Theo mốc')!;
-    expect(marks.getCell('I7').value).toEqual({ formula: 'IFERROR(B7/J7,"")' });
+    expect(marks.getCell('H7').value).toEqual({ formula: 'IFERROR(B7/J7,"")' });
   });
 
   it('Theo mốc adds up the marks, but its Khách hàng are those at the end of the period', async () => {
@@ -334,7 +347,7 @@ describe('buildReportWorkbook', () => {
     expect(sheet.getCell('R7').value).toBe(6);
     expect(sheet.getCell('V7').value).toEqual({ formula: 'SUM(R7:U7)', result: 18 });
     expect(sheet.properties.outlineLevelRow).toBe(0);
-    expect(formats(sheet).map(({ ref }) => ref)).toEqual(['G5 G6']);
+    expect(formats(sheet).map(({ ref }) => ref)).toEqual(['I5 I6']);
   });
 
   it('gives each formula the result Excel works out of it, past a mark after today too', async () => {
@@ -509,7 +522,7 @@ describe('exportReport', () => {
       [8, byTeam![1]!.team!],
       [11, total],
     ] as const) {
-      expect([`B${row}`, `G${row}`, `K${row}`].map(result)).toEqual([
+      expect([`B${row}`, `I${row}`, `K${row}`].map(result)).toEqual([
         figures.metrics!.issuedCount,
         figures.metrics!.revenue,
         figures.metrics!.revenue / figures.target!,
