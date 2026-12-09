@@ -112,8 +112,8 @@ export interface PaperSheet {
   /** The width of each column, the names first. */
   readonly widths: readonly number[];
   /**
-   * The rows of headings over the table, kept in view and printed on every page of A4 landscape;
-   * none for a sheet that is one page, A4 portrait (Tóm tắt).
+   * The rows of headings over the table, kept in view and printed on every page; none for a sheet
+   * that is one page (Tóm tắt).
    */
   readonly headRows?: number;
 }
@@ -121,8 +121,9 @@ export interface PaperSheet {
 /**
  * A sheet with its heading: the logo over the report's name in navy, then period · scope · time over
  * a champagne rule; the report's name on top of each printed page and the page number under it
- * (mockup `#excel`, "Màu và kiểu chữ", "Luật của file"). A table's names and headings stay in view
- * on scrolling, printed A4 landscape one page wide with its headings on every page.
+ * (mockup `#excel`, "Màu và kiểu chữ", "Luật của file"). Printed A4 landscape one page wide (Tóm
+ * tắt too: Owner on PR 1752); a table's names and headings stay in view on scrolling and are on
+ * every page, a sheet without them is one page.
  */
 export function addPaperSheet(
   workbook: ExcelJS.Workbook,
@@ -131,11 +132,17 @@ export function addPaperSheet(
 ): ExcelJS.Worksheet {
   const last = TABLE_ROW + (sheet.headRows ?? 0) - 1;
   const page = sheet.headRows
-    ? { orientation: 'landscape' as const, fitToHeight: 0, printTitlesRow: `${TABLE_ROW}:${last}` }
-    : { orientation: 'portrait' as const, fitToHeight: 1 };
+    ? { fitToHeight: 0, printTitlesRow: `${TABLE_ROW}:${last}` }
+    : { fitToHeight: 1 };
   const worksheet = workbook.addWorksheet(sheet.name, {
     views: sheet.headRows ? [{ state: 'frozen', xSplit: 1, ySplit: last }] : [],
-    pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, ...page } as const,
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      ...page,
+    } as const,
     headerFooter: {
       oddHeader: `&L${cellText(sheet.title).replaceAll('&', '&&')}`,
       oddFooter: `&C${t('reports.brief.page', { number: '&P', total: '&N' })}`,

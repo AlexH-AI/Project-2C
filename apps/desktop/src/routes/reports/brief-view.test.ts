@@ -25,6 +25,7 @@ import {
   briefWhen,
   comparedHeadline,
   comparedLine,
+  comparedRange,
   figureChange,
   figureFormula,
   reportDefinitions,
@@ -361,6 +362,17 @@ describe('comparedHeadline and figureChange: the four numbers of page 1', () => 
     expect(line(NOVEMBER, recordsOnly(november))).toBe(
       'Không so với kỳ trước: chưa có dữ liệu của kỳ đó',
     );
+    // The days alone, for the cells of the Excel file (`summaryChange`); none when not compared.
+    const range = (period: Period, data = november) =>
+      comparedRange(
+        comparedHeadline(data, headlineFigures(data, period, ALL, TODAY))!,
+        period,
+        TODAY,
+      );
+    expect(range(NOVEMBER)).toBe('01/10 – 10/10');
+    expect(range(periodOf('month', d(2026, 10, 1)))).toBe('cả Tháng 09/2026');
+    expect(range(NOVEMBER, recordsOnly(november))).toBeNull();
+    expect(range(customPeriod(d(2026, 11, 1), TODAY))).toBeNull();
   });
 
   it('no change where the days before start before the first record, as the sentence (review of PR 1720)', () => {

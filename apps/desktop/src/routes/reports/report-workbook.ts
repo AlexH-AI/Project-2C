@@ -3,6 +3,8 @@ import {
   formatDate,
   formatIsoDate,
   formatLocalTime,
+  formatNumber,
+  formatPercentage,
   fromLocalDate,
   highlights,
   stripDiacritics,
@@ -12,6 +14,7 @@ import {
   type Scope,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
+import { formatAmountCompact } from '../money-view';
 import { highlightText, noHighlightText, type HighlightText } from '../overview/highlight-text';
 import type { KpiDelta, ViewingText } from '../overview/overview-view';
 import {
@@ -19,6 +22,7 @@ import {
   briefHeadline,
   briefLead,
   comparedLine,
+  comparedRange,
   figureChange,
   figureFormula,
   type BriefHeadline,
@@ -81,12 +85,45 @@ export function reportWorkbookMeta(
   };
 }
 
-/** One of the four numbers of Tóm tắt: how it is worked out and its change, as Bản tin writes them. */
+/** The change of a number of Tóm tắt, said in full; a tone of null when the number is not compared. */
+export interface SummaryChange {
+  readonly tone: KpiDelta['tone'] | null;
+  readonly text: string;
+}
+
+/**
+ * One of the four numbers of Tóm tắt: how it is worked out, as Bản tin writes it, and its change
+ * said in full (`summaryChange`).
+ */
 export interface SummaryFigure {
   readonly key: HeadlineFigure['key'];
   readonly formula: string;
-  /** Null when not compared ("không so"). */
-  readonly change: KpiDelta | null;
+  /** Null when the four numbers are not compared (`ReportSummary.notCompared`). */
+  readonly change: SummaryChange | null;
+}
+
+/**
+ * The change of one of the four numbers in its own cell, with the days it is against, so it reads
+ * without a line of its own (Owner on PR 1752, for the pill of Bản tin and its line "Mức đổi so
+ * với …"): "▼ giảm 108.5 tr so với 01/08 – 15/08", "Không đổi so với …", in the tone and size of
+ * `figureChange`; "Không so với …" for a rate with nothing to divide by.
+ */
+export function summaryChange(figure: HeadlineFigure, range: string): SummaryChange {
+  const change = figureChange(figure);
+  if (!change) return { tone: null, text: t('reports.excel.change.none', { range }) };
+  if (change.tone === 'same') {
+    return { tone: 'same', text: t('reports.excel.change.same', { range }) };
+  }
+  const by = figure.change!;
+  const size = Math.abs(by);
+  const value =
+    figure.key === 'revenue'
+      ? formatAmountCompact(size)
+      : figure.key === 'netCount'
+        ? formatNumber(size)
+        : t('overview.points', { value: formatPercentage(size) });
+  const key = by > 0 ? 'reports.excel.change.up' : 'reports.excel.change.down';
+  return { tone: change.tone, text: t(key, { value, range }) };
 }
 
 /** The words of Tóm tắt: those of page 1 of Bản tin (E1a, E1b, D7). */
@@ -95,8 +132,8 @@ export interface ReportSummary {
   readonly lead: readonly string[];
   /** Doanh số, Tổng số HĐ, Tỷ lệ chốt, Tỷ lệ hủy; null before the period starts. */
   readonly figures: readonly SummaryFigure[] | null;
-  /** The days the changes are against, or why they are not (`comparedLine`). */
-  readonly compared: string;
+  /** Why the four numbers are not compared, as Bản tin says it (`comparedLine`); null when they are. */
+  readonly notCompared: string | null;
   /** "KPI tháng … · đã đạt …" in a Month outside the RM scope (`briefGoal`), else null. */
   readonly goal: string | null;
   /** Nhận xét: the sentences of Điểm nhấn, four at most. */
@@ -115,6 +152,7 @@ export function reportSummary(
   total: LedgerRow,
 ): ReportSummary {
   const headline = ledgerHeadline(data, period, scope, today);
+  const range = headline && comparedRange(headline, period, today);
   const goal = headline && briefGoal(total, period, today);
   const view = { period, teams: data.teams, people: data.people };
   const notes =
@@ -126,9 +164,9 @@ export function reportSummary(
       headline?.figures.map((figure) => ({
         key: figure.key,
         formula: figureFormula(figure),
-        change: figureChange(figure),
+        change: range ? summaryChange(figure, range) : null,
       })) ?? null,
-    compared: headline ? comparedLine(headline, period, today) : '',
+    notCompared: headline && !range ? comparedLine(headline, period, today) : null,
     goal:
       goal &&
       joinParts([
@@ -398,13 +436,15 @@ const FIGURE_LABEL = {
 const TONE = { good: 'green', bad: 'red', same: 'ink2' } as const;
 const SMALL = { size: 10 } as const;
 /** Rows of Tóm tắt: the sentence, the lead, the four numbers from 7, its table from 14. */
-const SUMMARY_ROW = { sentence: 4, lead: 5, figures: 7, compared: 11, goal: 12, table: 14 };
+const SUMMARY_ROW = { sentence: 4, lead: 5, figures: 7, goal: 12, table: 14 };
 
 /**
- * Tóm tắt, page 1 of Bản tin on one sheet of A4 portrait (ADR-0011 phụ lục đợt e, mockup
- * `sumSheet`): the sentence and its lead; the four numbers, each a formula of Tổng of the table,
- * with how it is worked out and its change; KPI tháng; Kết quả by team (a team, an RM: by mark),
- * with KPI tháng and Đạt KPI in a Month; Nhận xét. Before the period starts, the sentence and lead.
+ * Tóm tắt, page 1 of Bản tin on one sheet of A4 landscape (ADR-0011 phụ lục đợt e, mockup
+ * `sumSheet`; landscape: Owner on PR 1752): the sentence and its lead; the four numbers, each a
+ * formula of Tổng of the table, with how it is worked out and its change said in full
+ * (`summaryChange`), or once why they are not compared; KPI tháng; Kết quả by team (a team, an RM:
+ * by mark), with KPI tháng and Đạt KPI in a Month; Nhận xét. Before the period starts, the sentence
+ * and lead.
  */
 function addSummarySheet(
   workbook: ExcelJS.Workbook,
@@ -460,14 +500,17 @@ function addSummarySheet(
       };
     }
     setText(worksheet, y + 2, span, [{ text: formula, font: SMALL, ink: 'ink2' }]);
-    const said = change?.text ?? t('reports.brief.noChange');
-    setText(worksheet, y + 3, span, [
-      { text: said, font: SMALL, ink: change ? TONE[change.tone] : 'ink3' },
+    if (change) {
+      setText(worksheet, y + 3, span, [
+        { text: change.text, font: SMALL, ink: change.tone ? TONE[change.tone] : 'ink3' },
+      ]);
+    }
+  }
+  if (summary.notCompared) {
+    setText(worksheet, SUMMARY_ROW.figures + 3, across, [
+      { text: summary.notCompared, font: SMALL, ink: 'ink3' },
     ]);
   }
-  setText(worksheet, SUMMARY_ROW.compared, across, [
-    { text: summary.compared, font: SMALL, ink: 'ink3' },
-  ]);
   if (summary.goal) {
     setText(worksheet, SUMMARY_ROW.goal, across, [{ text: summary.goal, font: { bold: true } }]);
   }

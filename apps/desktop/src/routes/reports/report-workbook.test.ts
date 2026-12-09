@@ -6,6 +6,7 @@ import {
   highlights,
   periodOf,
   type Money,
+  type Period,
   type PeriodMetrics,
   type Scope,
 } from '@p2c/domain';
@@ -22,15 +23,23 @@ import { setDataCurrency } from '../../i18n/language';
 import { highlightText } from '../overview/highlight-text';
 import { addPaperSheet, newPaperWorkbook } from './paper-workbook';
 import { viewingText } from '../overview/overview-view';
-import { briefHeadline, briefLead, comparedLine, figureChange, figureFormula } from './brief-view';
-import { ledgerHeadline, ledgerRows, type LedgerRow, type LedgerRows } from './ledger-view';
+import { briefHeadline, briefLead, comparedLine, figureFormula } from './brief-view';
+import {
+  ledgerHeadline,
+  ledgerRows,
+  type HeadlineFigure,
+  type LedgerRow,
+  type LedgerRows,
+} from './ledger-view';
 import {
   buildReportWorkbook,
   exportFailedHelp,
   exportReport,
   reportFileName,
   reportSheetCount,
+  reportSummary,
   reportWorkbookMeta,
+  summaryChange,
   type ExportData,
   type ReportBook,
   type ReportSummary,
@@ -109,12 +118,28 @@ const SUMMARY: ReportSummary = {
   sentence: { text: 'Doanh số âm 65 tr trong kỳ', strong: ['65 tr'], negative: true },
   lead: ['Còn 3 HĐ sau 3 HĐ hủy.', 'Bình Minh dẫn đầu với 465 tr.'],
   figures: [
-    { key: 'revenue', formula: '815 tr − 880 tr hủy', change: { tone: 'bad', text: '▼ 100 tr' } },
-    { key: 'netCount', formula: '6 phát hành − 3 hủy', change: { tone: 'good', text: '▲ 1' } },
-    { key: 'closeRate', formula: '6 HĐ ÷ 5 RF', change: null },
-    { key: 'cancelRate', formula: '3 hủy ÷ 6 phát hành', change: { tone: 'same', text: '=' } },
+    {
+      key: 'revenue',
+      formula: '815 tr − 880 tr hủy',
+      change: { tone: 'bad', text: '▼ giảm 100 tr so với 01/09 – 15/09' },
+    },
+    {
+      key: 'netCount',
+      formula: '6 phát hành − 3 hủy',
+      change: { tone: 'good', text: '▲ tăng 1 so với 01/09 – 15/09' },
+    },
+    {
+      key: 'closeRate',
+      formula: '6 HĐ ÷ 5 RF',
+      change: { tone: null, text: 'Không so với 01/09 – 15/09' },
+    },
+    {
+      key: 'cancelRate',
+      formula: '3 hủy ÷ 6 phát hành',
+      change: { tone: 'same', text: 'Không đổi so với 01/09 – 15/09' },
+    },
   ],
-  compared: 'Mức đổi so với 01/09 – 15/09',
+  notCompared: null,
   goal: 'KPI tháng 500 tr · đã đạt 0% · còn 565 tr',
   notes: [
     { main: 'Tỷ lệ hủy 50%', sub: '3 hủy ÷ 6 phát hành' },
@@ -253,18 +278,40 @@ describe('buildReportWorkbook', () => {
     expect(sheet.getCell('A8').numFmt).toBe('#,##0;[Red]-#,##0');
     expect(sheet.getCell('A8').alignment).toMatchObject({ horizontal: 'left' });
     expect(sheet.getCell('C8').border.bottom).toMatchObject({ style: 'medium' });
-    expect(texts(sheet, 'A9', 'D9', 'F10', 'H10', 'A10', 'A11', 'A12')).toEqual([
+    // Under each number how it is worked out, then its change said in full in the cell, against
+    // which days (Owner on PR 1752): no line of its own for the days compared with.
+    expect(texts(sheet, 'A9', 'D9', 'A10', 'D10', 'F10', 'H10', 'A11', 'A12')).toEqual([
       '815 tr − 880 tr hủy',
       '6 phát hành − 3 hủy',
-      'không so',
-      '=',
-      '▼ 100 tr',
-      'Mức đổi so với 01/09 – 15/09',
+      '▼ giảm 100 tr so với 01/09 – 15/09',
+      '▲ tăng 1 so với 01/09 – 15/09',
+      'Không so với 01/09 – 15/09',
+      'Không đổi so với 01/09 – 15/09',
+      '',
       'KPI tháng 500 tr · đã đạt 0% · còn 565 tr',
     ]);
-    expect(sheet.getCell('A10').font.color).toEqual({ argb: 'FFA12A22' });
-    expect(sheet.getCell('D10').font.color).toEqual({ argb: 'FF1C6B45' });
+    expect(['A10', 'D10', 'F10', 'H10'].map((at) => sheet.getCell(at).font.color)).toEqual([
+      { argb: 'FFA12A22' },
+      { argb: 'FF1C6B45' },
+      { argb: 'FF5F6876' },
+      { argb: 'FF4A5568' },
+    ]);
     expect(misworked(sheet)).toEqual([]);
+  });
+
+  it('says once, under the four numbers, why they are not compared, as Bản tin does', async () => {
+    const figures = SUMMARY.figures!.map((figure) => ({ ...figure, change: null }));
+    const why = 'Không so với kỳ trước: chưa có dữ liệu của kỳ đó';
+    const sheet = await summary({ ...BOOK, summary: { ...SUMMARY, figures, notCompared: why } });
+    expect(texts(sheet, 'A9', 'A10', 'D10', 'H10', 'A11')).toEqual([
+      '815 tr − 880 tr hủy',
+      why,
+      why,
+      why,
+      '',
+    ]);
+    expect(sheet.getCell('K10').master.address).toBe('A10');
+    expect(sheet.getCell('A10').font.color).toEqual({ argb: 'FF5F6876' });
   });
 
   it('lists the teams of Tóm tắt with KPI tháng and Đạt KPI in a Month, then Nhận xét', async () => {
@@ -343,17 +390,17 @@ describe('buildReportWorkbook', () => {
     expect(values(rm, 14)).toHaveLength(9);
     expect(misworked(rm)).toEqual([]);
 
-    const notBegun = { ...SUMMARY, figures: null, compared: '', goal: null, notes: [] };
+    const notBegun = { ...SUMMARY, figures: null, notCompared: null, goal: null, notes: [] };
     const before = await summary({ ...BOOK, summary: notBegun });
     expect(before.rowCount).toBe(5);
   });
 
-  it('prints Tóm tắt on one sheet of A4 portrait, nothing kept in view', async () => {
+  it('prints Tóm tắt on one sheet of A4 landscape (Owner on PR 1752), nothing kept in view', async () => {
     const sheet = await summary();
     expect(sheet.views ?? []).toEqual([]);
     expect(sheet.pageSetup).toMatchObject({
       paperSize: 9,
-      orientation: 'portrait',
+      orientation: 'landscape',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 1,
@@ -717,6 +764,53 @@ describe('buildReportWorkbook', () => {
   });
 });
 
+describe('summaryChange', () => {
+  const range = '01/08 – 15/08';
+  const change = (key: HeadlineFigure['key'], by: number | null) =>
+    summaryChange({ key, value: 0, formula: [0, 0], change: by }, range);
+
+  it('says a change in full in its cell: which way, how much, against which days', () => {
+    // Owner on PR 1752: "Ghi rõ trong ô", for the "▼ 108.5 tr" of the tile and a line of its own.
+    expect(change('revenue', -108.5e6)).toEqual({
+      tone: 'bad',
+      text: '▼ giảm 108.5 tr so với 01/08 – 15/08',
+    });
+    expect(change('netCount', 3)).toEqual({ tone: 'good', text: '▲ tăng 3 so với 01/08 – 15/08' });
+    expect(change('closeRate', -12.5)).toEqual({
+      tone: 'bad',
+      text: '▼ giảm 12.5 điểm % so với 01/08 – 15/08',
+    });
+    // A rise of Tỷ lệ hủy is the worse, as on the tiles.
+    expect(change('cancelRate', 2)).toEqual({
+      tone: 'bad',
+      text: '▲ tăng 2 điểm % so với 01/08 – 15/08',
+    });
+    expect(change('cancelRate', -2)).toEqual({
+      tone: 'good',
+      text: '▼ giảm 2 điểm % so với 01/08 – 15/08',
+    });
+  });
+
+  it('"Không đổi" for none, 0.0 points too; "Không so" for a rate with nothing to divide by', () => {
+    const same = { tone: 'same', text: 'Không đổi so với 01/08 – 15/08' };
+    expect(change('revenue', 0)).toEqual(same);
+    expect(change('closeRate', 0.04)).toEqual(same);
+    expect(change('cancelRate', -0.04)).toEqual(same);
+    expect(change('closeRate', null)).toEqual({ tone: null, text: 'Không so với 01/08 – 15/08' });
+  });
+
+  it('is in the language of the app', () => {
+    try {
+      setDataCurrency('USD', 'vi');
+      expect(change('netCount', -3).text).toBe('▼ down 3 against 01/08 – 15/08');
+      expect(change('netCount', 0).text).toBe('Level with 01/08 – 15/08');
+      expect(change('cancelRate', null).text).toBe('Not compared with 01/08 – 15/08');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+});
+
 describe('reportWorkbookMeta', () => {
   const madeAt = new Date(2026, 9, 15, 13, 35);
   const viewing = {
@@ -828,16 +922,19 @@ describe('exportReport', () => {
     const headline = ledgerHeadline(data, period, ALL, today)!;
     const notes = highlights({ ...data, targets: data.teamTargets }, period, ALL, today)!;
     const view = { period, teams: data.teams, people: data.people };
-    expect(texts(sheet, 'A4', 'A5', 'A11')).toEqual([
+    expect(texts(sheet, 'A4', 'A5')).toEqual([
       briefHeadline(data, period, today, headline).text,
       briefLead(data, period, ALL, today, headline).join(' '),
-      comparedLine(headline, period, today),
     ]);
     const [revenue] = headline.figures;
-    expect([sheet.getCell('A9').text, sheet.getCell('A10').text]).toEqual([
+    // Over, so against the whole month before, as the line under the four numbers of Bản tin.
+    expect(comparedLine(headline, period, today)).toBe('Mức đổi so với cả Tháng 12/2026');
+    expect(texts(sheet, 'A9', 'A10', 'A11')).toEqual([
       figureFormula(revenue!),
-      figureChange(revenue!)?.text ?? 'không so',
+      summaryChange(revenue!, 'cả Tháng 12/2026').text,
+      '',
     ]);
+    expect(sheet.getCell('A10').text).toMatch(/^(▲ tăng|▼ giảm) .+ so với cả Tháng 12\/2026$/);
     expect((sheet.getCell('A8').value as ExcelJS.CellFormulaValue).result).toBe(revenue!.value);
     expect(sheet.getCell('A12').text).toMatch(/^KPI tháng 3 tỷ · đã đạt [\d.,]+% · /);
     const said = notes.map((one) => highlightText(one, view));
@@ -846,6 +943,23 @@ describe('exportReport', () => {
     expect(texts(sheet, ...said.map((_, k) => `A${rows - said.length + 1 + k}`))).toEqual(
       said.map(({ main, sub }) => (sub ? `${main} · ${sub}` : main)),
     );
+  });
+
+  it('gives the change of each number against the days before, or once why there is none', () => {
+    const { period } = report;
+    const said = (one: Period) => {
+      const total = ledgerRows(data, one, ALL, today).total;
+      const { figures, notCompared } = reportSummary(data, one, ALL, today, total);
+      return { changes: figures!.map(({ change }) => change), notCompared };
+    };
+    const month = said(period);
+    expect(month.notCompared).toBeNull();
+    for (const change of month.changes) expect(change!.text).toMatch(/ so với cả Tháng 12\/2026$/);
+    // A custom range is not compared: no change in any cell, the reason Bản tin gives under them.
+    expect(said(customPeriod(calendarDate(2027, 1, 1), calendarDate(2027, 1, 20)))).toEqual({
+      changes: [null, null, null, null],
+      notCompared: 'Kỳ Tùy chọn không so với kỳ trước',
+    });
   });
 
   it('names the one row of Team – RM after the RM viewed', async () => {

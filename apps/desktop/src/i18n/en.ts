@@ -172,6 +172,10 @@ export const en: EnglishMessages = {
   'reports.excel.kpi': 'Monthly target (KPI)',
   'reports.excel.kpiShare': 'KPI achieved',
   'reports.excel.money': '{label} ({currency})',
+  'reports.excel.change.up': '▲ up {value} against {range}',
+  'reports.excel.change.down': '▼ down {value} against {range}',
+  'reports.excel.change.same': 'Level with {range}',
+  'reports.excel.change.none': 'Not compared with {range}',
   // E3a (Issue 1702): Ledger strip, five table tabs, row grouping, and empty states.
   'reports.ledger.summary': 'Period metrics',
   'reports.ledger.tables': 'Ledger tables',

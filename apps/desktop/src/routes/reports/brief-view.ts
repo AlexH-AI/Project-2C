@@ -206,15 +206,22 @@ export function figureFormula({ key, formula: [a, b] }: HeadlineFigure): string 
 }
 
 /**
- * The line under the four numbers: the days they are compared with (`comparedText`, the whole
- * period before once this one is over), or why they are not.
+ * The days the four numbers are compared with (`comparedText`, the whole period before once this
+ * one is over); null when they are not.
  */
-export function comparedLine(headline: Headline, period: Period, today: CalendarDate): string {
+export function comparedRange(
+  headline: Headline,
+  period: Period,
+  today: CalendarDate,
+): string | null {
   const previous = headline.compared?.previous;
-  if (previous) {
-    const range = comparedText(previous, period, compareDates(today, period.end) > 0);
-    return t('reports.brief.compared', { range });
-  }
+  return previous ? comparedText(previous, period, compareDates(today, period.end) > 0) : null;
+}
+
+/** The line under the four numbers: the days they are compared with (`comparedRange`), or why not. */
+export function comparedLine(headline: Headline, period: Period, today: CalendarDate): string {
+  const range = comparedRange(headline, period, today);
+  if (range) return t('reports.brief.compared', { range });
   return t(period.kind === 'custom' ? 'overview.notCompared.custom' : 'reports.brief.notCompared');
 }
 
