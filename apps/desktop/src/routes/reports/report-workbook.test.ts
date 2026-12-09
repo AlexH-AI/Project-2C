@@ -299,6 +299,24 @@ describe('buildReportWorkbook', () => {
     expect(misworked(sheet)).toEqual([]);
   });
 
+  it('makes a row of the four numbers as high as its tallest cell, wherever it is', async () => {
+    // A change said in full can take two or three lines in its two columns.
+    const longAt = (index: number) =>
+      summary({
+        ...BOOK,
+        summary: {
+          ...SUMMARY,
+          figures: SUMMARY.figures!.map((figure, at) => ({
+            ...figure,
+            change: { tone: 'good' as const, text: at === index ? 'x'.repeat(60) : 'ok' },
+          })),
+        },
+      });
+    const height = async (index: number) => (await longAt(index)).getRow(10).height!;
+    expect(await height(1)).toBe(await height(3));
+    expect(await height(1)).toBeGreaterThan(await height(-1));
+  });
+
   it('says once, under the four numbers, why they are not compared, as Bản tin does', async () => {
     const figures = SUMMARY.figures!.map((figure) => ({ ...figure, change: null }));
     const why = 'Không so với kỳ trước: chưa có dữ liệu của kỳ đó';

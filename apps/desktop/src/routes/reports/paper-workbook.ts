@@ -189,7 +189,8 @@ const LINE = 1.4;
 
 /**
  * Text over columns `from` … `to` of row `y`, wrapped, the row as high as its lines: Excel sizes
- * no row by a merged cell. Its lines are counted from the width of the columns, in characters.
+ * no row by a merged cell. Its lines are counted from the width of the columns, in characters; a
+ * row of several such cells (the four numbers of Tóm tắt) is as high as the tallest.
  */
 export function setText(
   worksheet: ExcelJS.Worksheet,
@@ -214,7 +215,8 @@ export function setText(
   const size = Math.max(...written.map(({ font }) => font.size ?? FONT.size));
   const length = written.reduce((sum, { text }) => sum + text.length, 0);
   const lines = Math.max(1, Math.ceil((length * size) / (width * FONT.size)));
-  worksheet.getRow(y).height = Math.ceil(lines * size * LINE);
+  const row = worksheet.getRow(y);
+  row.height = Math.max(row.height ?? 0, Math.ceil(lines * size * LINE));
   return cell;
 }
 
