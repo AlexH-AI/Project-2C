@@ -1498,7 +1498,8 @@ export const vi = {
   'reports.exportFailedHelpWeb': 'Không tạo được file. Dữ liệu trong app không bị ảnh hưởng.',
   'reports.exportBuildFailedHelp':
     'Không tạo được file Excel. Thử lại; nếu vẫn lỗi, mở lại app. Dữ liệu trong app không bị ảnh hưởng.',
-  // E5a: the two ledger sheets of the file (mockup bao-cao.html `#excel`, `ledgerSheet`).
+  // E5a, E5b: the sheets of the file (mockup bao-cao.html `#excel`, `sumSheet`, `ledgerSheet`).
+  'reports.excel.sheet.summary': 'Tóm tắt',
   'reports.excel.sheet.ledger': 'Team – RM',
   'reports.excel.sheet.marks': 'Theo mốc',
   'reports.excel.title.ledger': 'Sổ theo team và RM',
@@ -1509,6 +1510,11 @@ export const vi = {
   'reports.excel.money': '{label} ({currency})',
   'reports.excel.period': '{period} ({range})',
   'reports.excel.mtd': 'MTD {range}',
+  'reports.excel.change.up': '▲ tăng {value} so với {range}',
+  'reports.excel.change.down': '▼ giảm {value} so với {range}',
+  'reports.excel.change.same': 'Không đổi so với {range}',
+  'reports.excel.change.none': 'Không so với {range}',
+  'reports.excel.change.rate': '{value}%',
   'reports.excel.file': 'bao-cao',
   'reports.excel.fileRange': '{from}-den-{to}',
   'storage.openFailed': 'Không mở được file dữ liệu',

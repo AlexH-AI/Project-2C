@@ -162,7 +162,8 @@ export const en: EnglishMessages = {
   'reports.ledger.appointments': 'Total appointments',
   'reports.ledger.open': 'Open customers',
   'reports.ledger.target': 'Monthly target (KPI) · achieved',
-  // E5a: the two ledger sheets of the Excel file (mockup bao-cao.html `#excel`).
+  // E5a, E5b: the sheets of the Excel file (mockup bao-cao.html `#excel`).
+  'reports.excel.sheet.summary': 'Summary',
   'reports.excel.sheet.ledger': 'Team – RM',
   'reports.excel.sheet.marks': 'By interval',
   'reports.excel.title.ledger': 'Ledger by team and RM',
@@ -171,6 +172,11 @@ export const en: EnglishMessages = {
   'reports.excel.kpi': 'Monthly target (KPI)',
   'reports.excel.kpiShare': 'KPI achieved',
   'reports.excel.money': '{label} ({currency})',
+  'reports.excel.change.up': '▲ up {value} against {range}',
+  'reports.excel.change.down': '▼ down {value} against {range}',
+  'reports.excel.change.same': 'Level with {range}',
+  'reports.excel.change.none': 'Not compared with {range}',
+  'reports.excel.change.rate': '{value}%',
   // E3a (Issue 1702): Ledger strip, five table tabs, row grouping, and empty states.
   'reports.ledger.summary': 'Period metrics',
   'reports.ledger.tables': 'Ledger tables',

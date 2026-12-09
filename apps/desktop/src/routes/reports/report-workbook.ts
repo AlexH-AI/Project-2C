@@ -3,19 +3,36 @@ import {
   formatDate,
   formatIsoDate,
   formatLocalTime,
+  formatNumber,
+  formatPercentage,
   fromLocalDate,
+  highlights,
   stripDiacritics,
   type CalendarDate,
+  type HighlightsData,
   type Period,
   type Scope,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
-import { moneySymbol } from '../money-view';
-import type { ViewingText } from '../overview/overview-view';
+import { formatAmountCompact } from '../money-view';
+import { highlightText, noHighlightText, type HighlightText } from '../overview/highlight-text';
+import type { KpiDelta, ViewingText } from '../overview/overview-view';
+import {
+  briefGoal,
+  briefHeadline,
+  briefLead,
+  comparedLine,
+  comparedRange,
+  figureChange,
+  figureFormula,
+  type BriefHeadline,
+} from './brief-view';
 import {
   ledgerColumns,
   ledgerFirstColumn,
+  ledgerHeadline,
   ledgerRows,
+  type HeadlineFigure,
   type LedgerColumn,
   type LedgerData,
   type LedgerRow,
@@ -26,12 +43,17 @@ import {
   addHeadings,
   addPaperSheet,
   cellText,
+  currencyHeading,
+  newPaperWorkbook,
+  PAPER,
   setFigure,
+  setText,
   styleLine,
   TABLE_ROW,
   writePaperWorkbook,
   type FigureFormat,
   type LineKind,
+  type PaperLogo,
 } from './paper-workbook';
 import type { LedgerColumnKey } from './reports-view';
 
@@ -63,17 +85,112 @@ export function reportWorkbookMeta(
   };
 }
 
-/** What the two ledger sheets are drawn from: the rows of Sổ số (E1a). */
+/** The change of a number of Tóm tắt, said in full; a tone of null when the number is not compared. */
+export interface SummaryChange {
+  readonly tone: KpiDelta['tone'] | null;
+  readonly text: string;
+}
+
+/**
+ * One of the four numbers of Tóm tắt: how it is worked out, as Bản tin writes it, and its change
+ * said in full (`summaryChange`).
+ */
+export interface SummaryFigure {
+  readonly key: HeadlineFigure['key'];
+  readonly formula: string;
+  /** Null when the four numbers are not compared (`ReportSummary.notCompared`). */
+  readonly change: SummaryChange | null;
+}
+
+/**
+ * The change of one of the four numbers in its own cell, with the days it is against, so it reads
+ * without a line of its own (Owner on PR 1752, for the pill of Bản tin and its line "Mức đổi so
+ * với …"): "▼ giảm 108.5 tr so với 01/08 – 15/08", "Không đổi so với …", in the tone and size of
+ * `figureChange`; "Không so với …" for a rate with nothing to divide by. A rate changes by "12.5%",
+ * not the "12.5 điểm %" of Bản tin (Owner on PR 1752, after the samples of 4182bac).
+ */
+export function summaryChange(figure: HeadlineFigure, range: string): SummaryChange {
+  const change = figureChange(figure);
+  if (!change) return { tone: null, text: t('reports.excel.change.none', { range }) };
+  if (change.tone === 'same') {
+    return { tone: 'same', text: t('reports.excel.change.same', { range }) };
+  }
+  const by = figure.change!;
+  const size = Math.abs(by);
+  const value =
+    figure.key === 'revenue'
+      ? formatAmountCompact(size)
+      : figure.key === 'netCount'
+        ? formatNumber(size)
+        : t('reports.excel.change.rate', { value: formatPercentage(size) });
+  const key = by > 0 ? 'reports.excel.change.up' : 'reports.excel.change.down';
+  return { tone: change.tone, text: t(key, { value, range }) };
+}
+
+/** The words of Tóm tắt: those of page 1 of Bản tin (E1a, E1b, D7). */
+export interface ReportSummary {
+  readonly sentence: BriefHeadline;
+  readonly lead: readonly string[];
+  /** Doanh số, Tổng số HĐ, Tỷ lệ chốt, Tỷ lệ hủy; null before the period starts. */
+  readonly figures: readonly SummaryFigure[] | null;
+  /** Why the four numbers are not compared, as Bản tin says it (`comparedLine`); null when they are. */
+  readonly notCompared: string | null;
+  /** "KPI tháng … · đã đạt …" in a Month outside the RM scope (`briefGoal`), else null. */
+  readonly goal: string | null;
+  /** Nhận xét: the sentences of Điểm nhấn, four at most. */
+  readonly notes: readonly HighlightText[];
+}
+
+/** What the file is drawn from: Sổ số, and the appointments of Điểm nhấn (Forecast). */
+export type ExportData = LedgerData & Pick<HighlightsData, 'appointments'>;
+
+/** Page 1 of Bản tin for the period and scope, in words, by the functions of Bản tin. */
+export function reportSummary(
+  data: ExportData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+  total: LedgerRow,
+): ReportSummary {
+  const headline = ledgerHeadline(data, period, scope, today);
+  const range = headline && comparedRange(headline, period, today);
+  const goal = headline && briefGoal(total, period, today);
+  const view = { period, teams: data.teams, people: data.people };
+  const notes =
+    headline && highlights({ ...data, targets: data.teamTargets }, period, scope, today);
+  return {
+    sentence: briefHeadline(data, period, today, headline),
+    lead: briefLead(data, period, scope, today, headline),
+    figures:
+      headline?.figures.map((figure) => ({
+        key: figure.key,
+        formula: figureFormula(figure),
+        change: range ? summaryChange(figure, range) : null,
+      })) ?? null,
+    notCompared: headline && !range ? comparedLine(headline, period, today) : null,
+    goal:
+      goal &&
+      joinParts([
+        t('reports.brief.goal', { amount: goal.target }),
+        t('reports.brief.goal.reached', { value: goal.reached }),
+        goal.tail,
+      ]),
+    notes: (notes ?? []).map((one) => highlightText(one, view)),
+  };
+}
+
+/** What the sheets are drawn from: the rows of Sổ số (E1a), and the words of Tóm tắt. */
 export interface ReportBook {
   readonly period: Period;
   readonly scope: Scope;
   readonly rows: LedgerRows;
   /** The RM viewed, by name: the one row of Team – RM in the RM scope. */
   readonly rm: string;
+  readonly summary: ReportSummary;
 }
 
-/** The sheets of the file, in their order (E5b adds Tóm tắt first; E6a the last four). */
-const SHEETS = ['ledger', 'marks'] as const;
+/** The sheets of the file, in their order (E6a adds four after them). */
+const SHEETS = ['summary', 'ledger', 'marks'] as const;
 type SheetKey = (typeof SHEETS)[number];
 
 export const reportSheetCount = (): number => SHEETS.length;
@@ -92,15 +209,15 @@ interface SheetColumn {
 
 /** The formula of a computed column on a row, from the address of a cell of that row. */
 const FORMULA: Partial<
-  Record<SheetColumn['key'], (at: (key: SheetColumn['key']) => string) => string>
+  Record<SheetColumn['key'], (address: (key: SheetColumn['key']) => string) => string>
 > = {
-  netCount: (at) => `${at('issuedCount')}-${at('cancelledCount')}`,
-  revenue: (at) => `${at('issuedFyp')}-${at('cancelledFyp')}`,
-  cancelRate: (at) => `IFERROR(${at('cancelledCount')}/${at('issuedCount')},"")`,
-  closeRate: (at) => `IFERROR(${at('issuedCount')}/${at('rfCount')},"")`,
-  target: (at) => `IFERROR(${at('revenue')}/${at('kpi')},"")`,
-  total: (at) => `SUM(${at('met')}:${at('planned')})`,
-  open: (at) => `SUM(${at('N4')}:${at('N1')})`,
+  netCount: (address) => `${address('issuedCount')}-${address('cancelledCount')}`,
+  revenue: (address) => `${address('issuedFyp')}-${address('cancelledFyp')}`,
+  cancelRate: (address) => `IFERROR(${address('cancelledCount')}/${address('issuedCount')},"")`,
+  closeRate: (address) => `IFERROR(${address('issuedCount')}/${address('rfCount')},"")`,
+  target: (address) => `IFERROR(${address('revenue')}/${address('kpi')},"")`,
+  total: (address) => `SUM(${address('met')}:${address('planned')})`,
+  open: (address) => `SUM(${address('N4')}:${address('N1')})`,
 };
 /** A rate of a row that has begun still divides, by 0 where the screen shows "—". */
 const RATES = new Set<SheetColumn['key']>(['cancelRate', 'closeRate']);
@@ -112,7 +229,7 @@ const CONVERSION = new Set<SheetColumn['key']>(['rfCount', 'submittedCount', 'ca
  */
 const RESULTS_LAST: readonly SheetColumn['key'][] = ['revenue', 'kpi', 'target'];
 
-const money = (label: string) => t('reports.excel.money', { label, currency: moneySymbol() });
+const money = (label: string) => t('reports.excel.money', { label, currency: currencyHeading() });
 
 function sheetColumn(column: LedgerColumn, snapshot = false): SheetColumn[] {
   const { key, label, format, value, computed } = column;
@@ -131,21 +248,22 @@ function sheetColumn(column: LedgerColumn, snapshot = false): SheetColumn[] {
   ];
 }
 
+/** Kết quả: a table by team of a Month adds KPI tháng and Đạt KPI, outside the RM scope. */
+const resultColumns = (period: Period, scope: Scope, rows: 'team' | 'mark') =>
+  ledgerColumns('results', period, scope, rows)
+    .flatMap((c) => sheetColumn(c))
+    .sort((a, b) => RESULTS_LAST.indexOf(a.key) - RESULTS_LAST.indexOf(b.key));
+
 /**
  * The four named bands of a ledger sheet: Kết quả 8, Chuyển đổi 3, Lịch hẹn 5, Khách hàng cuối kỳ
  * 7; Team – RM of a Month adds KPI tháng and Đạt KPI to Kết quả, outside the RM scope (G3 đợt e
  * điểm 9, 11; ADR-0011 phụ lục đợt e).
  */
-function sheetBands(period: Period, scope: Scope, sheet: SheetKey) {
+function sheetBands(period: Period, scope: Scope, rows: 'team' | 'mark') {
   const of = (table: Parameters<typeof ledgerColumns>[0]) =>
-    ledgerColumns(table, period, scope, sheet === 'ledger' ? 'team' : 'mark');
+    ledgerColumns(table, period, scope, rows);
   return [
-    {
-      label: t('reports.ledger.tab.results'),
-      columns: of('results')
-        .flatMap((c) => sheetColumn(c))
-        .sort((a, b) => RESULTS_LAST.indexOf(a.key) - RESULTS_LAST.indexOf(b.key)),
-    },
+    { label: t('reports.ledger.tab.results'), columns: resultColumns(period, scope, rows) },
     {
       label: t('reports.ledger.tab.conversion'),
       columns: of('conversion')
@@ -168,11 +286,10 @@ interface Line {
   readonly row: LedgerRow;
   readonly name: string;
   readonly kind: LineKind;
-  readonly folded?: boolean;
   readonly sum?: (column: SheetColumn, letter: string) => string | undefined;
 }
 
-/** The first row of the table, under the bands and the headings. */
+/** The first row of the table of a ledger sheet, under the bands and the headings. */
 const FIRST = TABLE_ROW + 2;
 
 /** `SUM` of a column over rows `from` … `to`, unless `skip`: KPI tháng is not the sum of its RMs. */
@@ -184,13 +301,14 @@ const noKpi = (column: SheetColumn) => column.key === 'kpi';
 
 /**
  * Team – RM: each team, then its RMs folded under it (Toàn bộ), or the RMs of the team, then Tổng;
- * the RM scope has its one row. Theo mốc: the marks, then Tổng.
+ * the RM scope has its one row. Theo mốc: the marks, then Tổng. Tóm tắt, as page 1 of Bản tin: the
+ * teams of Toàn bộ, else the marks, then Tổng. The table starts on row `first`.
  */
-function sheetLines({ rows, rm }: ReportBook, sheet: SheetKey): Line[] {
+function sheetLines({ rows, rm, scope }: ReportBook, sheet: SheetKey, first: number): Line[] {
   const lines: Line[] = [];
   const total = (sum?: Line['sum']) =>
     lines.push({ row: rows.total, name: rows.total.name, kind: 'total', sum });
-  if (sheet === 'marks') {
+  if (sheet === 'marks' || (sheet === 'summary' && scope.kind !== 'all')) {
     const marks = rows.byMark;
     for (const row of marks) lines.push({ row, name: row.name, kind: 'detail' });
     // Tổng adds up the marks, but for the customers at the end of the period, and for a count it
@@ -200,66 +318,48 @@ function sheetLines({ rows, rm }: ReportBook, sheet: SheetKey): Line[] {
       marks.reduce((sum, row) => sum + (column.value(row) ?? 0), 0);
     const skip = (column: SheetColumn) =>
       column.snapshot || shown(column) !== column.value(rows.total);
-    total(sumOver(FIRST, FIRST + marks.length - 1, skip));
+    total(marks.length ? sumOver(first, first + marks.length - 1, skip) : undefined);
+    return lines;
+  }
+  if (sheet === 'summary') {
+    for (const { team } of rows.byTeam ?? [])
+      if (team) lines.push({ row: team, name: team.name, kind: 'detail' });
+    total(lines.length ? sumOver(first, first + lines.length - 1, () => false) : undefined);
     return lines;
   }
   if (!rows.byTeam) return [{ row: rows.total, name: rm, kind: 'detail' }];
   const teams: number[] = [];
   for (const { team, rms } of rows.byTeam) {
-    const at = FIRST + lines.length;
+    const y = first + lines.length;
     if (team) {
-      teams.push(at);
-      const sum = rms.length ? sumOver(at + 1, at + rms.length, noKpi) : undefined;
+      teams.push(y);
+      const sum = rms.length ? sumOver(y + 1, y + rms.length, noKpi) : undefined;
       lines.push({ row: team, name: team.name, kind: 'team', sum });
     }
-    for (const row of rms) lines.push({ row, name: row.name, kind: 'detail', folded: !!team });
+    for (const row of rms) lines.push({ row, name: row.name, kind: team ? 'sub' : 'detail' });
   }
-  if (teams.length) total((_, letter) => teams.map((at) => `${letter}${at}`).join('+'));
-  else total(lines.length ? sumOver(FIRST, FIRST + lines.length - 1, noKpi) : undefined);
+  if (teams.length) total((_, letter) => teams.map((y) => `${letter}${y}`).join('+'));
+  else total(lines.length ? sumOver(first, first + lines.length - 1, noKpi) : undefined);
   return lines;
 }
 
-/** Names and columns wide enough to read; a heading wraps. */
-const NAME_WIDTH = 26;
-const FIGURE_WIDTH = 13;
-
-function addLedgerSheet(
-  workbook: ExcelJS.Workbook,
-  book: ReportBook,
-  meta: ReportWorkbookMeta,
-  sheet: SheetKey,
+/**
+ * The rows of a table from row `first`, each figure a number or a formula with its result, a data
+ * bar on Doanh số: a team against the largest team, an RM or a mark against the largest of its kind.
+ */
+function writeLines(
+  worksheet: ExcelJS.Worksheet,
+  columns: readonly SheetColumn[],
+  lines: readonly Line[],
+  first: number,
 ) {
-  const { period, scope } = book;
-  const bands = sheetBands(period, scope, sheet);
-  const columns = bands.flatMap((band) => band.columns);
-  const worksheet = addPaperSheet(workbook, {
-    name: t(`reports.excel.sheet.${sheet}`),
-    title: t(`reports.excel.title.${sheet}`),
-    subtitle: joinParts([meta.period, meta.scope, meta.made]),
-    widths: [NAME_WIDTH, ...columns.map(() => FIGURE_WIDTH)],
-    headRows: 2,
-  });
-  const first =
-    sheet === 'marks'
-      ? ledgerFirstColumn(period, scope, 'mark')
-      : t(scope.kind === 'all' ? 'reports.col.teamRm' : 'reports.col.rm');
-  addHeadings(
-    worksheet,
-    bands.map(({ label, columns: each }) => ({ label, span: each.length })),
-    [first, ...columns.map((column) => column.heading)],
-  );
   const letterOf = (key: SheetColumn['key']) =>
     worksheet.getColumn(columns.findIndex((column) => column.key === key) + 2).letter;
   const bars: Record<'team' | 'detail', string[]> = { team: [], detail: [] };
-  sheetLines(book, sheet).forEach((line, index) => {
-    const y = FIRST + index;
+  lines.forEach((line, index) => {
+    const y = first + index;
     const row = worksheet.getRow(y);
-    const name = row.getCell(1);
-    name.value = cellText(line.name);
-    if (line.folded) {
-      row.outlineLevel = 1;
-      name.alignment = { horizontal: 'left', indent: 1 };
-    }
+    row.getCell(1).value = cellText(line.name);
     // A row not begun has no formula (mockup `ledgerSheet`): its "—" cells are empty, yet a
     // meeting moved or cancelled ahead of its day counts in Tổng lịch (review of PR 1750).
     const begun = line.row.metrics !== null;
@@ -267,46 +367,195 @@ function addLedgerSheet(
       const value = column.value(line.row);
       if (value === null && !(RATES.has(column.key) && begun)) return;
       const own = column.computed ? FORMULA[column.key] : undefined;
+      // A rate is never a sum: one not worked out of its row is its number (Tóm tắt).
       const formula = !begun
         ? undefined
         : own
           ? own((key) => `${letterOf(key)}${y}`)
-          : line.sum?.(column, letterOf(column.key));
+          : column.format === 'percent'
+            ? undefined
+            : line.sum?.(column, letterOf(column.key));
       setFigure(row.getCell(index + 2), { value, format: column.format, formula });
     });
-    if (line.kind !== 'total') bars[line.kind].push(`${letterOf('revenue')}${y}`);
+    if (line.kind !== 'total')
+      bars[line.kind === 'team' ? 'team' : 'detail'].push(`${letterOf('revenue')}${y}`);
     styleLine(row, line.kind, columns.length + 1);
   });
-  // A team against the largest team, an RM or a mark against the largest of its kind.
   for (const cells of [bars.team, bars.detail])
     if (cells.length) addDataBar(worksheet, cells.join(' '));
-  if (bars.team.length) {
+  if (lines.some((line) => line.kind === 'sub')) {
     worksheet.properties.outlineLevelRow = 1;
     worksheet.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
   }
 }
 
+/** Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps. */
+const WIDTH = { name: 26, money: 17, count: 13, percent: 13 } as const;
+/** Tóm tắt narrower, to read well on one sheet of A4. */
+const SUMMARY_WIDTH = { name: 20, money: 16, count: 10, percent: 10 } as const;
+
+const subtitleOf = (meta: ReportWorkbookMeta) => joinParts([meta.period, meta.scope, meta.made]);
+
+function addLedgerSheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  book: ReportBook,
+  meta: ReportWorkbookMeta,
+  sheet: 'ledger' | 'marks',
+) {
+  const { period, scope } = book;
+  const bands = sheetBands(period, scope, sheet === 'ledger' ? 'team' : 'mark');
+  const columns = bands.flatMap((band) => band.columns);
+  const worksheet = addPaperSheet(workbook, logo, {
+    name: t(`reports.excel.sheet.${sheet}`),
+    title: t(`reports.excel.title.${sheet}`),
+    subtitle: subtitleOf(meta),
+    widths: [WIDTH.name, ...columns.map((column) => WIDTH[column.format])],
+    headRows: 2,
+  });
+  const firstHeading =
+    sheet === 'marks'
+      ? ledgerFirstColumn(period, scope, 'mark')
+      : t(scope.kind === 'all' ? 'reports.col.teamRm' : 'reports.col.rm');
+  addHeadings(
+    worksheet,
+    bands.map(({ label, columns: each }) => ({ label, span: each.length })),
+    [firstHeading, ...columns.map((column) => column.heading)],
+  );
+  writeLines(worksheet, columns, sheetLines(book, sheet, FIRST), FIRST);
+}
+
+/** The four numbers of Tóm tắt over columns A … I, 3 · 2 · 2 · 2 (mockup `sumSheet`). */
+const FIGURE_SPAN = { revenue: 3, netCount: 2, closeRate: 2, cancelRate: 2 } as const;
+const FIGURE_LABEL = {
+  revenue: 'overview.kpi.revenue',
+  netCount: 'overview.kpi.net',
+  closeRate: 'overview.kpi.closeRate',
+  cancelRate: 'overview.kpi.cancelRate',
+} as const;
+/** A change for the better in the green of the paper, for the worse in its red. */
+const TONE = { good: 'green', bad: 'red', same: 'ink2' } as const;
+const SMALL = { size: 10 } as const;
+/** Rows of Tóm tắt: the sentence, the lead, the four numbers from 7, its table from 14. */
+const SUMMARY_ROW = { sentence: 4, lead: 5, figures: 7, goal: 12, table: 14 };
+
 /**
- * The report as an `.xlsx` file (ADR-0011 phụ lục đợt e, mockup bao-cao.html `#excel`): the two
- * ledger sheets, Team – RM and Theo mốc, each row with every figure of Sổ số in four named bands.
- * Figures stay numbers (money in the currency of the data, the two rates fractions shown as %), and
- * the computed cells, the team rows and Tổng are formulas with their results, so Excel goes on
- * counting what the receiver changes; a "—" of the screen is an empty cell.
+ * Tóm tắt, page 1 of Bản tin on one sheet of A4 landscape (ADR-0011 phụ lục đợt e, mockup
+ * `sumSheet`; landscape: Owner on PR 1752): the sentence and its lead; the four numbers, each a
+ * formula of Tổng of the table, with how it is worked out and its change said in full
+ * (`summaryChange`), or once why they are not compared; KPI tháng; Kết quả by team (a team, an RM:
+ * by mark), with KPI tháng and Đạt KPI in a Month; Nhận xét. Before the period starts, the sentence
+ * and lead.
+ */
+function addSummarySheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  book: ReportBook,
+  meta: ReportWorkbookMeta,
+) {
+  const { period, scope, rows, summary } = book;
+  const by = scope.kind === 'all' ? 'team' : 'mark';
+  // The table has no Chuyển RF: Tỷ lệ chốt is a number (mockup `sumSheet`).
+  const columns = resultColumns(period, scope, by).map((column) =>
+    column.key === 'closeRate' ? { ...column, computed: false } : column,
+  );
+  const worksheet = addPaperSheet(workbook, logo, {
+    name: t('reports.excel.sheet.summary'),
+    title: t('reports.brief.title'),
+    subtitle: subtitleOf(meta),
+    widths: [SUMMARY_WIDTH.name, ...columns.map((column) => SUMMARY_WIDTH[column.format])],
+  });
+  const across = [1, columns.length + 1] as const;
+  const { sentence, figures } = summary;
+  const ink = sentence.negative ? 'red' : 'navy';
+  setText(worksheet, SUMMARY_ROW.sentence, across, [
+    { text: sentence.text, font: { size: 14, bold: true }, ink },
+  ]);
+  setText(worksheet, SUMMARY_ROW.lead, across, [{ text: summary.lead.join(' '), ink: 'ink2' }]);
+  if (!figures) return;
+  const head = SUMMARY_ROW.table;
+  const lines = sheetLines(book, 'summary', head + 1);
+  const total = head + lines.length;
+  const letterOf = (key: SheetColumn['key']) =>
+    worksheet.getColumn(columns.findIndex((column) => column.key === key) + 2).letter;
+  let x = 1;
+  for (const { key, formula, change } of figures) {
+    const span = [x, x + FIGURE_SPAN[key] - 1] as const;
+    x = span[1] + 1;
+    const y = SUMMARY_ROW.figures;
+    const column = columns.find((each) => each.key === key)!;
+    const label = t(FIGURE_LABEL[key]);
+    const heading = column.format === 'money' ? money(label) : label;
+    setText(worksheet, y, span, [{ text: heading, font: SMALL, ink: 'ink3' }]);
+    const value = column.value(rows.total);
+    const none = value === null ? t('overview.none') : '';
+    const cell = setText(worksheet, y + 1, span, [
+      { text: none, font: { size: 18, bold: true }, ink: 'navy' },
+    ]);
+    if (value !== null) {
+      setFigure(cell, { value, format: column.format, formula: `${letterOf(key)}${total}` });
+    }
+    for (let at = span[0]; at <= span[1]; at++) {
+      worksheet.getCell(y + 1, at).border = {
+        bottom: { style: 'medium', color: { argb: PAPER.gold } },
+      };
+    }
+    setText(worksheet, y + 2, span, [{ text: formula, font: SMALL, ink: 'ink2' }]);
+    if (change) {
+      setText(worksheet, y + 3, span, [
+        { text: change.text, font: SMALL, ink: change.tone ? TONE[change.tone] : 'ink3' },
+      ]);
+    }
+  }
+  if (summary.notCompared) {
+    setText(worksheet, SUMMARY_ROW.figures + 3, across, [
+      { text: summary.notCompared, font: SMALL, ink: 'ink3' },
+    ]);
+  }
+  if (summary.goal) {
+    setText(worksheet, SUMMARY_ROW.goal, across, [{ text: summary.goal, font: { bold: true } }]);
+  }
+  const firstHeading =
+    by === 'team' ? t('reports.col.team') : ledgerFirstColumn(period, scope, 'mark');
+  addHeadings(worksheet, [], [firstHeading, ...columns.map((column) => column.heading)], head);
+  writeLines(worksheet, columns, lines, head + 1);
+  const notes = total + 2;
+  const label = t('reports.brief.notes').toUpperCase();
+  setText(worksheet, notes, across, [
+    { text: label, font: { ...SMALL, bold: true }, ink: 'goldInk' },
+  ]);
+  if (!summary.notes.length) {
+    setText(worksheet, notes + 1, across, [{ text: noHighlightText(), ink: 'ink2' }]);
+  }
+  summary.notes.forEach(({ main, sub }, index) => {
+    const after = sub ? [{ text: ` ${t('sep.dot')} ${sub}`, ink: 'ink2' as const }] : [];
+    setText(worksheet, notes + 1 + index, across, [{ text: main, font: { bold: true } }, ...after]);
+  });
+}
+
+/**
+ * The report as an `.xlsx` file (ADR-0011 phụ lục đợt e, mockup bao-cao.html `#excel`): Tóm tắt,
+ * page 1 of Bản tin; then the two ledger sheets, Team – RM and Theo mốc, each row with every figure
+ * of Sổ số in four named bands. Each sheet has the logo over its heading. Figures stay numbers
+ * (money in the currency of the data, the two rates fractions shown as %), and the computed cells,
+ * the team rows and Tổng are formulas with their results, so Excel goes on counting what the
+ * receiver changes; a "—" of the screen is an empty cell.
  */
 export async function buildReportWorkbook(
   book: ReportBook,
   meta: ReportWorkbookMeta,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  // Loaded on the first export only: the library is most of the size of the app's code.
-  const { default: Excel } = await import('exceljs');
-  const workbook = new Excel.Workbook();
-  for (const sheet of SHEETS) addLedgerSheet(workbook, book, meta, sheet);
+  const { workbook, logo } = await newPaperWorkbook();
+  for (const sheet of SHEETS) {
+    if (sheet === 'summary') addSummarySheet(workbook, logo, book, meta);
+    else addLedgerSheet(workbook, logo, book, meta, sheet);
+  }
   return writePaperWorkbook(workbook);
 }
 
 /** What Xuất Excel exports: Sổ số of the period and scope viewed. */
 export interface ExportedReport {
-  readonly data: LedgerData;
+  readonly data: ExportData;
   readonly period: Period;
   readonly scope: Scope;
   readonly viewing: ViewingText;
@@ -340,12 +589,9 @@ export async function exportReport(
   try {
     name = reportFileName(period, viewing.scope, today);
     const rm = data.people.find((person) => scope.kind === 'rm' && person.id === scope.rmId);
-    const book = {
-      period,
-      scope,
-      rows: ledgerRows(data, period, scope, today),
-      rm: rm?.name ?? '',
-    };
+    const rows = ledgerRows(data, period, scope, today);
+    const summary = reportSummary(data, period, scope, today, rows.total);
+    const book = { period, scope, rows, rm: rm?.name ?? '', summary };
     bytes = await buildReportWorkbook(book, reportWorkbookMeta(viewing, madeAt));
   } catch {
     return { kind: 'failed', step: 'build' };
