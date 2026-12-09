@@ -28,7 +28,7 @@ const solid = (argb: string): ExcelJS.Fill => ({
 });
 
 /** Not a Char of XML 1.0: controls but tab and line breaks, lone surrogates, U+FFFE, U+FFFF. */
-const NOT_XML = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu;
+const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
 
 /**
  * Text as a cell holds it, the one way every sheet writes a name or a sentence (DR6-191): no
@@ -87,7 +87,7 @@ export function addPaperSheet(workbook: ExcelJS.Workbook, sheet: PaperSheet): Ex
       printTitlesRow: `${TABLE_ROW}:${last}`,
     },
     headerFooter: {
-      oddHeader: `&L${sheet.title.replaceAll('&', '&&')}`,
+      oddHeader: `&L${cellText(sheet.title).replaceAll('&', '&&')}`,
       oddFooter: `&C${t('reports.brief.page', { number: '&P', total: '&N' })}`,
     },
   });
@@ -129,6 +129,8 @@ export function addHeadings(
     const cell = worksheet.getCell(TABLE_ROW, column);
     cell.value = cellText(label);
     styleHeading(cell, 'center');
+    // A champagne rule between two bands (mockup `td.band + td.band`).
+    if (column > 2) cell.border = { left: { style: 'thin', color: { argb: PAPER.gold } } };
     column += span;
   }
   const row = worksheet.getRow(TABLE_ROW + (bands.length ? 1 : 0));

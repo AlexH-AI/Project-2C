@@ -111,6 +111,52 @@ function bands(sheet: ExcelJS.Worksheet): [string, number][] {
   return out;
 }
 
+/**
+ * Each formula of `sheet` whose result, worked out as Excel does from the cells it points at, is not
+ * the result written with it (review of PR 1750). ExcelJS reads a result of 0 or "" back as none.
+ */
+function misworked(sheet: ExcelJS.Worksheet): string[] {
+  const number = (address: string): number => {
+    const value = sheet.getCell(address).value;
+    if (value && typeof value === 'object' && 'formula' in value) return Number(value.result ?? 0);
+    return typeof value === 'number' ? value : 0;
+  };
+  const sum = (from: ExcelJS.Cell, to: ExcelJS.Cell) => {
+    let total = 0;
+    for (let row = Number(from.row); row <= Number(to.row); row++) {
+      for (let column = Number(from.col); column <= Number(to.col); column++) {
+        total += number(sheet.getCell(row, column).address);
+      }
+    }
+    return total;
+  };
+  const work = (formula: string): number | '' => {
+    const rate = /^IFERROR\((\w+)\/(\w+),""\)$/.exec(formula);
+    if (rate) return number(rate[2]!) ? number(rate[1]!) / number(rate[2]!) : '';
+    const range = /^SUM\((\w+):(\w+)\)$/.exec(formula);
+    if (range) return sum(sheet.getCell(range[1]!), sheet.getCell(range[2]!));
+    return formula
+      .split(/(?=[+-])/)
+      .reduce(
+        (total, term) => total + (term[0] === '-' ? -1 : 1) * number(term.replace(/^[+-]/, '')),
+        0,
+      );
+  };
+  const out: string[] = [];
+  sheet.eachRow((row) =>
+    row.eachCell((cell) => {
+      const value = cell.value;
+      if (!value || typeof value !== 'object' || !('formula' in value) || !value.formula) return;
+      const worked = work(value.formula);
+      const written = value.result ?? (worked === '' ? '' : 0);
+      const same =
+        typeof worked === 'number' ? Math.abs(worked - Number(written)) < 1e-9 : worked === written;
+      if (!same) out.push(`${cell.address} =${value.formula}: ${String(written)} ≠ ${worked}`);
+    }),
+  );
+  return out;
+}
+
 describe('buildReportWorkbook', () => {
   it('has two sheets, Team – RM then Theo mốc (E5b, E6a add the others)', async () => {
     expect((await read(BOOK)).worksheets.map((sheet) => sheet.name)).toEqual([
@@ -260,13 +306,41 @@ describe('buildReportWorkbook', () => {
   });
 
   it('Theo mốc adds up the marks, but its Khách hàng are those at the end of the period', async () => {
-    const sheet = (await read({ ...BOOK, period: WEEK })).getWorksheet('Theo mốc')!;
+    const total = line('Tổng', results(2, 0, 100e6, 0));
+    const sheet = (await read({ ...BOOK, period: WEEK, rows: { ...ROWS, total } })).getWorksheet(
+      'Theo mốc',
+    )!;
     expect(values(sheet, 5)[0]).toBe('01–04/10');
-    expect(sheet.getCell('B7').value).toEqual({ formula: 'SUM(B5:B6)', result: 6 });
+    expect(sheet.getCell('B7').value).toEqual({ formula: 'SUM(B5:B6)', result: 2 });
     expect(sheet.getCell('R7').value).toBe(6);
     expect(sheet.getCell('V7').value).toEqual({ formula: 'SUM(R7:U7)', result: 18 });
     expect(sheet.properties.outlineLevelRow).toBe(0);
     expect(formats(sheet).map(({ ref }) => ref)).toEqual(['G5 G6']);
+  });
+
+  it('gives each formula the result Excel works out of it, past a mark after today too', async () => {
+    // A meeting moved ahead of a day after today counts in its mark and the period, in no "—" cell.
+    const ahead = { met: 0, missed: 1, unrecorded: 0, planned: 2, total: 3 };
+    const later = { ...line('19–25/10', null), appointments: ahead, stages: null };
+    const total = {
+      ...line('Tổng', results(1, 0, 50e6, 0)),
+      appointments: { met: 22, missed: 4, unrecorded: 1, planned: 6, total: 33 },
+    };
+    const byMark = [mark('12–18/10'), { ...later, today: false, target: null }];
+    const marks = (
+      await read({ ...BOOK, period: WEEK, rows: { ...ROWS, byMark, total } })
+    ).getWorksheet('Theo mốc')!;
+    expect(misworked(marks)).toEqual([]);
+    expect([marks.getCell('Q6').value, marks.getCell('N7').value]).toEqual([3, 4]);
+    expect(marks.getCell('M7').value).toEqual({ formula: 'SUM(M5:M6)', result: 22 });
+
+    // A period not begun has no formula: Tổng lịch is a number.
+    const team = { ...later, name: 'Bình Minh', target: 300e6 };
+    const rows = { byTeam: [{ team, rms: [later] }], byMark, total: { ...later, target: 300e6 } };
+    const sheet = await ledger({ ...BOOK, rows });
+    expect(misworked(sheet)).toEqual([]);
+    expect([5, 6, 7].map((row) => sheet.getCell(`S${row}`).value)).toEqual([3, 3, 3]);
+    expect(sheet.getCell('J7').value).toBe(300e6);
   });
 
   it('writes any name as text that reads back as written, in a file Excel opens (DR6-191)', async () => {
@@ -423,6 +497,19 @@ describe('exportReport', () => {
       ]);
     }
     expect(sheet.getCell('A6').text).toBe('An');
+    for (const each of workbook.worksheets) expect(misworked(each), each.name).toEqual([]);
+  });
+
+  it('names the one row of Team – RM after the RM viewed', async () => {
+    const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<undefined>>(
+      async () => undefined,
+    );
+    const viewing = { ...report.viewing, scope: 'RM An' };
+    await exportReport({ ...report, scope: { kind: 'rm', rmId: 're-an' }, viewing }, write);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(write.mock.calls[0]![1].buffer);
+    const sheet = workbook.getWorksheet('Team – RM')!;
+    expect([sheet.rowCount, sheet.getCell('A5').text]).toEqual([5, 'An']);
   });
 
   it('fails at writing when the file cannot be written', async () => {

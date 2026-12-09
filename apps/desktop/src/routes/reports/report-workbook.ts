@@ -167,8 +167,8 @@ interface Line {
 /** The first row of the table, under the bands and the headings. */
 const FIRST = TABLE_ROW + 2;
 
-/** `SUM` of a column over rows `from` … `to`; KPI tháng is not the sum of its RMs. */
-const range =
+/** `SUM` of a column over rows `from` … `to`, unless `skip`: KPI tháng is not the sum of its RMs. */
+const sumOver =
   (from: number, to: number, skip: (column: SheetColumn) => boolean) =>
   (column: SheetColumn, letter: string) =>
     skip(column) ? undefined : `SUM(${letter}${from}:${letter}${to})`;
@@ -183,8 +183,16 @@ function sheetLines({ rows, rm }: ReportBook, sheet: SheetKey): Line[] {
   const total = (sum?: Line['sum']) =>
     lines.push({ row: rows.total, name: rows.total.name, kind: 'total', sum });
   if (sheet === 'marks') {
-    for (const row of rows.byMark) lines.push({ row, name: row.name, kind: 'detail' });
-    total(range(FIRST, FIRST + rows.byMark.length - 1, (column) => column.snapshot));
+    const marks = rows.byMark;
+    for (const row of marks) lines.push({ row, name: row.name, kind: 'detail' });
+    // Tổng adds up the marks, but for the customers at the end of the period, and for a count it
+    // has more of than the marks show: a meeting moved or cancelled ahead of a mark after today,
+    // whose cells are "—" (review of PR 1750).
+    const shown = (column: SheetColumn) =>
+      marks.reduce((sum, row) => sum + (column.value(row) ?? 0), 0);
+    const skip = (column: SheetColumn) =>
+      column.snapshot || shown(column) !== column.value(rows.total);
+    total(sumOver(FIRST, FIRST + marks.length - 1, skip));
     return lines;
   }
   if (!rows.byTeam) return [{ row: rows.total, name: rm, kind: 'detail' }];
@@ -193,13 +201,13 @@ function sheetLines({ rows, rm }: ReportBook, sheet: SheetKey): Line[] {
     const at = FIRST + lines.length;
     if (team) {
       teams.push(at);
-      const sum = rms.length ? range(at + 1, at + rms.length, noKpi) : undefined;
+      const sum = rms.length ? sumOver(at + 1, at + rms.length, noKpi) : undefined;
       lines.push({ row: team, name: team.name, kind: 'team', sum });
     }
     for (const row of rms) lines.push({ row, name: row.name, kind: 'detail', folded: !!team });
   }
   if (teams.length) total((_, letter) => teams.map((at) => `${letter}${at}`).join('+'));
-  else total(lines.length ? range(FIRST, FIRST + lines.length - 1, noKpi) : undefined);
+  else total(lines.length ? sumOver(FIRST, FIRST + lines.length - 1, noKpi) : undefined);
   return lines;
 }
 
@@ -242,15 +250,21 @@ function addLedgerSheet(
     name.value = cellText(line.name);
     if (line.folded) {
       row.outlineLevel = 1;
-      name.alignment = { indent: 1 };
+      name.alignment = { horizontal: 'left', indent: 1 };
     }
-    columns.forEach((column, at) => {
+    // A row not begun has no formula (mockup `ledgerSheet`): its "—" cells are empty, yet a
+    // meeting moved or cancelled ahead of its day counts in Tổng lịch (review of PR 1750).
+    const begun = line.row.metrics !== null;
+    columns.forEach((column, index) => {
       const value = column.value(line.row);
-      if (value === null && !(RATES.has(column.key) && line.row.metrics)) return;
+      if (value === null && !(RATES.has(column.key) && begun)) return;
       const own = column.computed ? FORMULA[column.key] : undefined;
-      const letter = letterOf(column.key);
-      const formula = own ? own((key) => `${letterOf(key)}${y}`) : line.sum?.(column, letter);
-      setFigure(row.getCell(at + 2), { value, format: column.format, formula });
+      const formula = !begun
+        ? undefined
+        : own
+          ? own((key) => `${letterOf(key)}${y}`)
+          : line.sum?.(column, letterOf(column.key));
+      setFigure(row.getCell(index + 2), { value, format: column.format, formula });
     });
     if (line.kind !== 'total') bars[line.kind].push(`${letterOf('revenue')}${y}`);
     styleLine(row, line.kind, columns.length + 1);
