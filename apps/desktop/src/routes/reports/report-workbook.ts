@@ -390,7 +390,7 @@ function writeLines(
 
 /** Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps. */
 const WIDTH = { name: 26, money: 17, count: 13, percent: 13 } as const;
-/** Tóm tắt narrower, to read well on one sheet of A4 portrait. */
+/** Tóm tắt narrower, to read well on one sheet of A4. */
 const SUMMARY_WIDTH = { name: 20, money: 16, count: 10, percent: 10 } as const;
 
 const subtitleOf = (meta: ReportWorkbookMeta) => joinParts([meta.period, meta.scope, meta.made]);

@@ -625,9 +625,25 @@ describe('buildReportWorkbook', () => {
     expect(values(sheet, 9).slice(1, 15)).toEqual(Array(14).fill(undefined));
     expect(sheet.getCell('R9').value).toBe(4);
     // No RF: Tỷ lệ chốt is a formula that shows nothing; ExcelJS reads its "" result back as none.
-    const noRf = { ...ROWS, total: line('Tổng', results(3, 0, 1e6, 0, 0)) };
-    const marks = (await read({ ...BOOK, period: WEEK, rows: noRf })).getWorksheet('Theo mốc')!;
+    const [first, second] = ROWS.byTeam!;
+    const noRf = {
+      ...ROWS,
+      byTeam: [first!, { ...second!, team: line('Sao Mai', results(1, 2, 250e6, 780e6, 0)) }],
+      total: line('Tổng', results(3, 0, 1e6, 0, 0)),
+    };
+    const workbook = await read({ ...BOOK, period: WEEK, rows: noRf });
+    const marks = workbook.getWorksheet('Theo mốc')!;
     expect(marks.getCell('H7').value).toEqual({ formula: 'IFERROR(B7/J7,"")' });
+    // Tóm tắt has no Chuyển RF, so its Tỷ lệ chốt is a number: a row begun without RF leaves its
+    // cell empty, and the big number over Tổng is "—" with no formula, as on page 1 of Bản tin.
+    const tóm = workbook.getWorksheet('Tóm tắt')!;
+    expect(texts(tóm, 'H14', 'A16', 'A17')).toEqual(['Tỷ lệ chốt', 'Sao Mai', 'Tổng']);
+    expect(['H15', 'H16', 'H17'].map((address) => tóm.getCell(address).value)).toEqual([
+      1,
+      null,
+      null,
+    ]);
+    expect(tóm.getCell('F8').value).toBe('—');
   });
 
   it('Theo mốc adds up the marks, but its Khách hàng are those at the end of the period', async () => {
