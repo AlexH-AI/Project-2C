@@ -29,6 +29,7 @@ import {
   setFigure,
   styleLine,
   TABLE_ROW,
+  writePaperWorkbook,
   type FigureFormat,
   type LineKind,
 } from './paper-workbook';
@@ -293,7 +294,7 @@ export async function buildReportWorkbook(
   const { default: Excel } = await import('exceljs');
   const workbook = new Excel.Workbook();
   for (const sheet of SHEETS) addLedgerSheet(workbook, book, meta, sheet);
-  return new Uint8Array(await workbook.xlsx.writeBuffer());
+  return writePaperWorkbook(workbook);
 }
 
 /** What Xuất Excel exports: Sổ số of the period and scope viewed. */

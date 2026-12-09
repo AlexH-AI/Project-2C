@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import ExcelJS from 'exceljs';
 import {
   calendarDate,
@@ -29,6 +30,13 @@ import {
   type ReportBook,
   type ReportWorkbookMeta,
 } from './report-workbook';
+
+/** The zip reader ExcelJS opens a file with: the app has none of its own. */
+const JSZip = createRequire(createRequire(import.meta.url).resolve('exceljs'))('jszip') as {
+  loadAsync(data: Uint8Array): Promise<{
+    file(name: string): { async(type: 'string'): Promise<string> } | null;
+  }>;
+};
 
 const META: ReportWorkbookMeta = {
   period: 'Tháng 10/2026 (MTD 01/10 – 15/10/2026)',
@@ -287,6 +295,17 @@ describe('buildReportWorkbook', () => {
       expect(sheet.headerFooter.oddHeader).toBe(`&L${sheet.getCell('A1').text}`);
       expect(sheet.headerFooter.oddFooter).toBe('&CTrang &P / &N');
     }
+  });
+
+  it('writes the fold before the fit to a page, the one order Excel opens (CT_SheetPr)', async () => {
+    // ExcelJS reads the tags back in any order, so the test reads the sheets' XML in the file.
+    const zip = await JSZip.loadAsync(await buildReportWorkbook(BOOK, META));
+    const tags = async (sheet: number) =>
+      /<sheetPr>(.*?)<\/sheetPr>/
+        .exec(await zip.file(`xl/worksheets/sheet${sheet}.xml`)!.async('string'))![1]!
+        .match(/<\w+/g);
+    expect(await tags(1)).toEqual(['<outlinePr', '<pageSetUpPr']);
+    expect(await tags(2)).toEqual(['<pageSetUpPr']);
   });
 
   it('keeps real numbers, negatives in red; a "—" of the screen is an empty cell', async () => {

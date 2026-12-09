@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
@@ -24,6 +26,15 @@ import {
   token,
   trackConsoleErrors,
 } from './support';
+
+/** The zip reader the app's ExcelJS opens a file with: neither the app nor the root has one. */
+const JSZip = createRequire(
+  createRequire(new URL('../apps/desktop/package.json', import.meta.url)).resolve('exceljs'),
+)('jszip') as {
+  loadAsync(data: Uint8Array): Promise<{
+    file(name: string): { async(type: 'string'): Promise<string> } | null;
+  }>;
+};
 
 // The e2e build pins today to Tuesday 15/09/2026 (playwright.config.ts): September is in progress.
 /** Báo cáo on Sổ số: four headline numbers, then one of five tables (E3a). */
@@ -906,6 +917,14 @@ test('Xuất Excel downloads the ledgers of the period and scope viewed, teams o
     }
     expect(row.outlineLevel ?? 0, name).toBe(0);
   }
+  // ExcelJS reads the tags of <sheetPr> back in any order; Excel opens the file only with the fold
+  // before the fit to a page (CT_SheetPr), so the XML of Team – RM is read as written.
+  const zip = await JSZip.loadAsync(readFileSync(await file.path()));
+  const xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+  expect(/<sheetPr>(.*?)<\/sheetPr>/.exec(xml)?.[1]?.match(/<\w+/g)).toEqual([
+    '<outlinePr',
+    '<pageSetUpPr',
+  ]);
   expect(errors).toEqual([]);
 });
 

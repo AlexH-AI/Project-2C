@@ -172,6 +172,42 @@ export function styleLine(row: ExcelJS.Row, kind: LineKind, columns: number) {
   }
 }
 
+/** The step of ExcelJS 4.4.0's writer that puts each sheet's XML in the file (not in its types). */
+interface SheetsStep {
+  addWorksheets(
+    zip: { append(data: unknown, entry: { name: string }): void },
+    model: unknown,
+  ): unknown;
+}
+
+/**
+ * The workbook as an `.xlsx` file. ExcelJS 4.4.0 writes the fit to a page of a sheet
+ * (`pageSetUpPr`) before its fold (`outlinePr`), an order the schema forbids (CT_SheetPr: tabColor,
+ * outlinePr, pageSetUpPr), so Excel does not open a sheet with both. Its step for the sheets, the
+ * same in the bundle the app loads, gets each sheet's XML with the two put right.
+ */
+export async function writePaperWorkbook(
+  workbook: ExcelJS.Workbook,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const xlsx = workbook.xlsx;
+  const step = Object.getPrototypeOf(xlsx) as SheetsStep;
+  (xlsx as unknown as SheetsStep).addWorksheets = (zip, model) =>
+    step.addWorksheets.call(
+      xlsx,
+      {
+        append: (data, entry) =>
+          zip.append(
+            /^xl\/worksheets\/sheet\d+\.xml$/.test(entry.name)
+              ? String(data).replace(/(<pageSetUpPr[^>]*\/>)(<outlinePr[^>]*\/>)/, '$2$1')
+              : data,
+            entry,
+          ),
+      },
+      model,
+    );
+  return new Uint8Array(await xlsx.writeBuffer());
+}
+
 /** A solid champagne data bar over `ref` (ranges apart by a space), from 0 to the largest. */
 export function addDataBar(worksheet: ExcelJS.Worksheet, ref: string) {
   // ExcelJS numbers the rules (`priority`) and writes the colour of a data bar, which its types
