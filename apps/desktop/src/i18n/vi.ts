@@ -1488,6 +1488,14 @@ export const vi = {
   'reports.def.compared.term': 'Kỳ so sánh',
   'reports.def.compared.body':
     'Kỳ đang chạy so với cùng số ngày của kỳ trước (kỳ Năm: cùng ngày tháng); kỳ đã xong so với cả kỳ liền trước.',
+  // E6a: the three of Forecast on the sheet Định nghĩa (mockup bao-cao.html `defSheet`).
+  'reports.def.forecast.term': 'Forecast',
+  'reports.def.forecast.body':
+    'Tổng case size dự kiến của các lịch Đã lên lịch, ngày từ hôm nay, không phải Chủ Nhật, của KH đang ở N3 / N2 / N1. Cộng thẳng, không nhân hệ số; mỗi KH tính một lần, theo số nhập gần nhất.',
+  'reports.def.achieved.term': 'Đã đạt',
+  'reports.def.achieved.body': 'Doanh số từ ngày 1 của tháng tới hôm nay.',
+  'reports.def.landing.term': 'Về đích',
+  'reports.def.landing.body': 'Đã đạt + Forecast tới cuối tháng.',
   'reports.col.teamRm': 'Team / RM',
   'reports.export': 'Xuất Excel',
   'reports.exporting': 'Đang xuất…',
@@ -1517,6 +1525,22 @@ export const vi = {
   'reports.excel.change.rate': '{value}%',
   'reports.excel.file': 'bao-cao',
   'reports.excel.fileRange': '{from}-den-{to}',
+  // E6a: the four last sheets (mockup bao-cao.html `cutSheet`, `trendSheet`, `forecastSheet`, `defSheet`).
+  'reports.excel.sheet.trend': 'Xu hướng',
+  'reports.excel.sheet.definitions': 'Định nghĩa',
+  'reports.excel.trend.from': 'Từ ngày',
+  'reports.excel.trend.to': 'Đến ngày',
+  'reports.excel.forecast.week': '{label} {range}',
+  'reports.excel.forecast.month': 'Tháng {month} · {range}',
+  'reports.excel.forecast.count': 'Số lịch tới cuối tháng',
+  'reports.excel.forecast.weekTotal': 'Tổng tuần',
+  'reports.excel.forecast.ahead': 'Dự kiến tới cuối tháng',
+  'reports.excel.forecast.landing': 'Về đích',
+  'reports.excel.forecast.percent': '% về đích',
+  'reports.excel.forecast.carrying': 'Có case size',
+  'reports.excel.forecast.missing': 'Thiếu case size',
+  'reports.excel.def.term': 'Chỉ số',
+  'reports.excel.def.body': 'Định nghĩa',
   'storage.openFailed': 'Không mở được file dữ liệu',
   'storage.dataFolderModes':
     'Windows: %LOCALAPPDATA%\\com.heritas.lcrm, hoặc Project2C-data cạnh exe khi chạy portable; macOS: ~/Library/Application Support/com.heritas.lcrm',

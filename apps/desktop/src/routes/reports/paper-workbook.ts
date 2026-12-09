@@ -213,8 +213,15 @@ export function setText(
   let width = 0;
   for (let column = from; column <= to; column++) width += worksheet.getColumn(column).width ?? 9;
   const size = Math.max(...written.map(({ font }) => font.size ?? FONT.size));
-  const length = written.reduce((sum, { text }) => sum + text.length, 0);
-  const lines = Math.max(1, Math.ceil((length * size) / (width * FONT.size)));
+  // Each paragraph wraps on its own: a line break starts a line.
+  const paragraphs = written
+    .map(({ text }) => text)
+    .join('')
+    .split(/\r?\n/);
+  const lines = paragraphs.reduce(
+    (sum, text) => sum + Math.max(1, Math.ceil((text.length * size) / (width * FONT.size))),
+    0,
+  );
   const row = worksheet.getRow(y);
   row.height = Math.max(row.height ?? 0, Math.ceil(lines * size * LINE));
   return cell;
@@ -229,32 +236,32 @@ export interface ColumnBand {
 /** Navy, its text in champagne, as every heading of a table. */
 function styleHeading(cell: ExcelJS.Cell, horizontal: 'left' | 'center') {
   cell.fill = solid(PAPER.navy);
-  cell.font = { ...FONT, bold: true, color: { argb: PAPER.gold } };
+  cell.font = paperFont({ bold: true }, 'gold');
   cell.alignment = { horizontal, vertical: 'middle', wrapText: true };
 }
 
 /**
- * The headings of a table from row `at`: the bands over the figures, then a heading a column, navy
+ * The headings of a table from row `y`: the bands over the figures, then a heading a column, navy
  * from column A on (Owner on PR 1750: "ô A3 cần được fill trên tất cả các sheet").
  */
 export function addHeadings(
   worksheet: ExcelJS.Worksheet,
   bands: readonly ColumnBand[],
   headings: readonly string[],
-  at = TABLE_ROW,
+  y = TABLE_ROW,
 ) {
-  if (bands.length) styleHeading(worksheet.getCell(at, 1), 'left');
+  if (bands.length) styleHeading(worksheet.getCell(y, 1), 'left');
   let column = 2;
   for (const { label, span } of bands) {
-    worksheet.mergeCells(at, column, at, column + span - 1);
-    const cell = worksheet.getCell(at, column);
+    worksheet.mergeCells(y, column, y, column + span - 1);
+    const cell = worksheet.getCell(y, column);
     cell.value = cellText(label);
     styleHeading(cell, 'center');
     // A champagne rule between two bands (mockup `td.band + td.band`).
     if (column > 2) cell.border = { left: { style: 'thin', color: { argb: PAPER.gold } } };
     column += span;
   }
-  const row = worksheet.getRow(at + (bands.length ? 1 : 0));
+  const row = worksheet.getRow(y + (bands.length ? 1 : 0));
   headings.forEach((heading, index) => {
     const cell = row.getCell(index + 1);
     cell.value = cellText(heading);
