@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import {
   calendarDate,
   customPeriod,
+  highlights,
   periodOf,
   type Money,
   type PeriodMetrics,
@@ -18,8 +19,11 @@ import {
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import { setDataCurrency } from '../../i18n/language';
+import { highlightText } from '../overview/highlight-text';
+import { addPaperSheet, newPaperWorkbook } from './paper-workbook';
 import { viewingText } from '../overview/overview-view';
-import { ledgerRows, type LedgerData, type LedgerRow, type LedgerRows } from './ledger-view';
+import { briefHeadline, briefLead, comparedLine, figureChange, figureFormula } from './brief-view';
+import { ledgerHeadline, ledgerRows, type LedgerRow, type LedgerRows } from './ledger-view';
 import {
   buildReportWorkbook,
   exportFailedHelp,
@@ -27,13 +31,16 @@ import {
   reportFileName,
   reportSheetCount,
   reportWorkbookMeta,
+  type ExportData,
   type ReportBook,
+  type ReportSummary,
   type ReportWorkbookMeta,
 } from './report-workbook';
 
 /** The zip reader ExcelJS opens a file with: the app has none of its own. */
 const JSZip = createRequire(createRequire(import.meta.url).resolve('exceljs'))('jszip') as {
   loadAsync(data: Uint8Array): Promise<{
+    files: Record<string, unknown>;
     file(name: string): { async(type: 'string'): Promise<string> } | null;
   }>;
 };
@@ -97,7 +104,24 @@ const ROWS: LedgerRows = {
   byMark: [mark('01–04/10'), mark('05–11/10')],
   total: line('Tổng', results(6, 3, 815e6, 880e6), 500e6),
 };
-const BOOK: ReportBook = { period: OCT, scope: ALL, rows: ROWS, rm: '' };
+/** The words of page 1 of Bản tin, as `reportSummary` gives them. */
+const SUMMARY: ReportSummary = {
+  sentence: { text: 'Doanh số âm 65 tr trong kỳ', strong: ['65 tr'], negative: true },
+  lead: ['Còn 3 HĐ sau 3 HĐ hủy.', 'Bình Minh dẫn đầu với 465 tr.'],
+  figures: [
+    { key: 'revenue', formula: '815 tr − 880 tr hủy', change: { tone: 'bad', text: '▼ 100 tr' } },
+    { key: 'netCount', formula: '6 phát hành − 3 hủy', change: { tone: 'good', text: '▲ 1' } },
+    { key: 'closeRate', formula: '6 HĐ ÷ 5 RF', change: null },
+    { key: 'cancelRate', formula: '3 hủy ÷ 6 phát hành', change: { tone: 'same', text: '=' } },
+  ],
+  compared: 'Mức đổi so với 01/09 – 15/09',
+  goal: 'KPI tháng 500 tr · đã đạt 0% · còn 565 tr',
+  notes: [
+    { main: 'Tỷ lệ hủy 50%', sub: '3 hủy ÷ 6 phát hành' },
+    { main: 'Sao Mai âm 530 tr', sub: '' },
+  ],
+};
+const BOOK: ReportBook = { period: OCT, scope: ALL, rows: ROWS, rm: '', summary: SUMMARY };
 
 async function read(book: ReportBook, meta = META): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();
@@ -105,6 +129,10 @@ async function read(book: ReportBook, meta = META): Promise<ExcelJS.Workbook> {
   return workbook;
 }
 const ledger = async (book = BOOK) => (await read(book)).getWorksheet('Team – RM')!;
+const summary = async (book = BOOK) => (await read(book)).getWorksheet('Tóm tắt')!;
+const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16243A' } };
+const texts = (sheet: ExcelJS.Worksheet, ...addresses: string[]) =>
+  addresses.map((address) => sheet.getCell(address).text);
 const values = (sheet: ExcelJS.Worksheet, row: number) =>
   (sheet.getRow(row).values as unknown[]).slice(1);
 /** The bands of row 3: each merged run of cells, by its text and span. */
@@ -166,12 +194,174 @@ function misworked(sheet: ExcelJS.Worksheet): string[] {
 }
 
 describe('buildReportWorkbook', () => {
-  it('has two sheets, Team – RM then Theo mốc (E5b, E6a add the others)', async () => {
+  it('has three sheets, Tóm tắt, Team – RM, Theo mốc (E6a adds the others)', async () => {
     expect((await read(BOOK)).worksheets.map((sheet) => sheet.name)).toEqual([
+      'Tóm tắt',
       'Team – RM',
       'Theo mốc',
     ]);
-    expect(reportSheetCount()).toBe(2);
+    expect(reportSheetCount()).toBe(3);
+  });
+
+  it('heads every sheet with the logo over row 1, both pieces put in the file once', async () => {
+    const workbook = await read(BOOK);
+    for (const sheet of workbook.worksheets) {
+      const images = sheet.getImages();
+      expect(
+        images.map(({ range }) => [range.tl.nativeRow, range.tl.nativeCol]),
+        sheet.name,
+      ).toEqual([
+        [0, 0],
+        [0, 0],
+      ]);
+      expect(images.map(({ range }) => (range as unknown as { ext: unknown }).ext)).toEqual([
+        { width: 30, height: 28 },
+        { width: 73, height: 18 },
+      ]);
+      expect(sheet.getRow(1).height).toBe(48);
+      expect(sheet.getCell('A1').alignment).toMatchObject({ vertical: 'bottom' });
+    }
+    const zip = await JSZip.loadAsync(await buildReportWorkbook(BOOK, META));
+    expect(Object.keys(zip.files).filter((name) => /^xl\/media\/.+\.png$/.test(name))).toHaveLength(
+      2,
+    );
+  });
+
+  it('opens Tóm tắt with page 1 of Bản tin: its sentence, lead and four numbers', async () => {
+    const sheet = await summary();
+    expect(texts(sheet, 'A1', 'A2', 'A4', 'A5')).toEqual([
+      'Báo cáo kết quả kinh doanh',
+      'Tháng 10/2026 (MTD 01/10 – 15/10/2026) · Toàn bộ · Lập lúc 13:35 ngày 15/10/2026',
+      'Doanh số âm 65 tr trong kỳ',
+      'Còn 3 HĐ sau 3 HĐ hủy. Bình Minh dẫn đầu với 465 tr.',
+    ]);
+    // Doanh số âm: the sentence in the red of the paper.
+    expect(sheet.getCell('A4').font).toMatchObject({ bold: true, color: { argb: 'FFA12A22' } });
+    // Doanh số A–C, Tổng số HĐ D–E, Tỷ lệ chốt F–G, Tỷ lệ hủy H–I: each from Tổng of the table.
+    expect(texts(sheet, 'A7', 'D7', 'F7', 'H7')).toEqual([
+      'Doanh số (VNĐ)',
+      'Tổng số HĐ',
+      'Tỷ lệ chốt',
+      'Tỷ lệ hủy',
+    ]);
+    expect(['A8', 'D8', 'F8', 'H8'].map((address) => sheet.getCell(address).value)).toEqual([
+      { formula: 'I17', result: -65e6 },
+      { formula: 'D17', result: 3 },
+      { formula: 'H17', result: 6 / 5 },
+      { formula: 'G17', result: 0.5 },
+    ]);
+    expect(sheet.getCell('A8').numFmt).toBe('#,##0;[Red]-#,##0');
+    expect(sheet.getCell('C8').border.bottom).toMatchObject({ style: 'medium' });
+    expect(texts(sheet, 'A9', 'D9', 'F10', 'H10', 'A10', 'A11', 'A12')).toEqual([
+      '815 tr − 880 tr hủy',
+      '6 phát hành − 3 hủy',
+      'không so',
+      '=',
+      '▼ 100 tr',
+      'Mức đổi so với 01/09 – 15/09',
+      'KPI tháng 500 tr · đã đạt 0% · còn 565 tr',
+    ]);
+    expect(sheet.getCell('A10').font.color).toEqual({ argb: 'FFA12A22' });
+    expect(sheet.getCell('D10').font.color).toEqual({ argb: 'FF1C6B45' });
+    expect(misworked(sheet)).toEqual([]);
+  });
+
+  it('lists the teams of Tóm tắt with KPI tháng and Đạt KPI in a Month, then Nhận xét', async () => {
+    const sheet = await summary();
+    expect(values(sheet, 14)).toEqual([
+      'Team',
+      'HĐ phát hành',
+      'HĐ hủy',
+      'Tổng số HĐ',
+      'FYP phát hành (VNĐ)',
+      'FYP hủy (VNĐ)',
+      'Tỷ lệ hủy',
+      'Tỷ lệ chốt',
+      'Doanh số (VNĐ)',
+      'KPI tháng (VNĐ)',
+      'Đạt KPI',
+    ]);
+    expect([sheet.getCell('A14').fill, sheet.getCell('K14').fill]).toEqual([NAVY, NAVY]);
+    expect(values(sheet, 15).slice(0, 3)).toEqual(['Bình Minh', 5, 1]);
+    expect(sheet.getCell('H15').value).toBe(1);
+    expect(sheet.getCell('J15').value).toBe(300e6);
+    expect(sheet.getCell('K15').value).toEqual({
+      formula: 'IFERROR(I15/J15,"")',
+      result: 465e6 / 300e6,
+    });
+    expect(texts(sheet, 'A16', 'A17')).toEqual(['Sao Mai', 'Tổng']);
+    expect(sheet.getCell('B17').value).toEqual({ formula: 'SUM(B15:B16)', result: 6 });
+    expect(sheet.getCell('H17').value).toBe(6 / 5);
+    expect(sheet.getCell('J17').value).toEqual({ formula: 'SUM(J15:J16)', result: 500e6 });
+    expect(sheet.getCell('K17').value).toEqual({
+      formula: 'IFERROR(I17/J17,"")',
+      result: -65e6 / 500e6,
+    });
+    expect(sheet.getCell('A17').border.bottom).toMatchObject({ style: 'double' });
+    expect(formats(sheet).map(({ ref }) => ref)).toEqual(['I15 I16']);
+    expect(texts(sheet, 'A19', 'A20', 'A21')).toEqual([
+      'NHẬN XÉT',
+      'Tỷ lệ hủy 50% · 3 hủy ÷ 6 phát hành',
+      'Sao Mai âm 530 tr',
+    ]);
+    expect(sheet.rowCount).toBe(21);
+    expect(misworked(sheet)).toEqual([]);
+
+    const none = await summary({ ...BOOK, summary: { ...SUMMARY, notes: [] } });
+    expect(none.getCell('A20').text).toBe('Kỳ này không có điểm nào cần lưu ý');
+  });
+
+  it('gives Tóm tắt the marks of a team or an RM, without KPI, and stops before a start', async () => {
+    const team = await summary({
+      ...BOOK,
+      period: WEEK,
+      scope: { kind: 'team', teamId: 't' },
+      rows: { ...ROWS, total: line('Tổng', results(2, 0, 100e6, 0)) },
+      summary: { ...SUMMARY, goal: null },
+    });
+    expect(values(team, 14)).toHaveLength(9);
+    expect(texts(team, 'A12', 'A14', 'A15', 'A16', 'A17')).toEqual([
+      '',
+      'Ngày',
+      '01–04/10',
+      '05–11/10',
+      'Tổng',
+    ]);
+    expect(team.getCell('A8').value).toEqual({ formula: 'I17', result: 100e6 });
+    expect(team.getCell('B17').value).toEqual({ formula: 'SUM(B15:B16)', result: 2 });
+    expect(misworked(team)).toEqual([]);
+
+    const rm = await summary({
+      ...BOOK,
+      period: periodOf('year', calendarDate(2026, 10, 15)),
+      scope: { kind: 'rm', rmId: 'an' },
+      rows: { ...ROWS, byTeam: null, total: AN },
+      summary: { ...SUMMARY, goal: null },
+    });
+    expect(rm.getCell('A14').text).toBe('Tháng');
+    expect(values(rm, 14)).toHaveLength(9);
+    expect(misworked(rm)).toEqual([]);
+
+    const notBegun = { ...SUMMARY, figures: null, compared: '', goal: null, notes: [] };
+    const before = await summary({ ...BOOK, summary: notBegun });
+    expect(before.rowCount).toBe(5);
+  });
+
+  it('prints Tóm tắt on one sheet of A4 portrait, nothing kept in view', async () => {
+    const sheet = await summary();
+    expect(sheet.views ?? []).toEqual([]);
+    expect(sheet.pageSetup).toMatchObject({
+      paperSize: 9,
+      orientation: 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
+    });
+    expect(sheet.pageSetup.printTitlesRow).toBeUndefined();
+    // Excel sizes no row of a merged cell: a long text gets the rows of its lines.
+    const long = { ...SUMMARY, lead: Array(8).fill('Câu dẫn có đúng ba mươi hai chữ cái.') };
+    const tall = await summary({ ...BOOK, summary: long });
+    expect(tall.getRow(5).height).toBeGreaterThan(2 * sheet.getRow(5).height!);
   });
 
   it('heads the columns in four named bands; Team – RM of a Month adds the KPI', async () => {
@@ -219,7 +409,10 @@ describe('buildReportWorkbook', () => {
     ]);
     expect(week.getWorksheet('Theo mốc')!.getCell('A4').text).toBe('Ngày');
     // Doanh số after the two rates on every sheet, KPI or not (Owner on PR 1750, not the mockup).
-    for (const each of [...week.worksheets, (await read(BOOK)).getWorksheet('Theo mốc')!]) {
+    for (const each of [
+      ...week.worksheets.slice(1),
+      (await read(BOOK)).getWorksheet('Theo mốc')!,
+    ]) {
       expect(values(each, 4).slice(5, 9), each.name).toEqual([
         'FYP hủy (VNĐ)',
         'Tỷ lệ hủy',
@@ -236,6 +429,16 @@ describe('buildReportWorkbook', () => {
     expect(sheet.getCell('A2').text).toBe(
       'Tháng 10/2026 (MTD 01/10 – 15/10/2026) · Toàn bộ · Lập lúc 13:35 ngày 15/10/2026',
     );
+    // The ink of the paper; row 2 and an RM in its second ink (mockup `td.sub`, `tr.sub2`).
+    expect(sheet.getCell('B6').font.color).toEqual({ argb: 'FF1B2433' });
+    expect([sheet.getCell('A2').font.color, sheet.getCell('A6').font.color]).toEqual([
+      { argb: 'FF4A5568' },
+      { argb: 'FF4A5568' },
+    ]);
+    // Money wide enough for 100 tỷ in bold; a count stays narrow (review of PR 1750).
+    expect(['B', 'E', 'I', 'J'].map((column) => sheet.getColumn(column).width)).toEqual([
+      13, 17, 17, 17,
+    ]);
     expect(sheet.getCell('Z2').border.bottom).toEqual({
       style: 'medium',
       color: { argb: 'FF7A5A12' },
@@ -265,14 +468,15 @@ describe('buildReportWorkbook', () => {
       rm: 'An',
       rows: { ...ROWS, byTeam: null, total: AN },
     };
-    const navy = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16243A' } };
     for (const book of [BOOK, team, rm]) {
-      const sheets = (await read(book)).worksheets;
+      const [first, ...sheets] = (await read(book)).worksheets;
       expect(sheets).toHaveLength(2);
       for (const sheet of sheets) {
         const where = `${book.scope.kind} ${book.period.kind} ${sheet.name}`;
-        expect([sheet.getCell('A3').fill, sheet.getCell('B3').fill], where).toEqual([navy, navy]);
+        expect([sheet.getCell('A3').fill, sheet.getCell('B3').fill], where).toEqual([NAVY, NAVY]);
       }
+      // Tóm tắt: its one row of headings, navy from A on.
+      expect([first!.getCell('A14').fill, first!.getCell('B14').fill]).toEqual([NAVY, NAVY]);
     }
   });
 
@@ -317,7 +521,7 @@ describe('buildReportWorkbook', () => {
   });
 
   it('keeps the headings and names in view, and prints A4 landscape, one page wide', async () => {
-    for (const sheet of (await read(BOOK)).worksheets) {
+    for (const sheet of (await read(BOOK)).worksheets.slice(1)) {
       expect(sheet.views[0]).toMatchObject({ state: 'frozen', xSplit: 1, ySplit: 4 });
       expect(sheet.pageSetup).toMatchObject({
         paperSize: 9,
@@ -339,8 +543,9 @@ describe('buildReportWorkbook', () => {
       /<sheetPr>(.*?)<\/sheetPr>/
         .exec(await zip.file(`xl/worksheets/sheet${sheet}.xml`)!.async('string'))![1]!
         .match(/<\w+/g);
-    expect(await tags(1)).toEqual(['<outlinePr', '<pageSetUpPr']);
-    expect(await tags(2)).toEqual(['<pageSetUpPr']);
+    expect(await tags(1)).toEqual(['<pageSetUpPr']);
+    expect(await tags(2)).toEqual(['<outlinePr', '<pageSetUpPr']);
+    expect(await tags(3)).toEqual(['<pageSetUpPr']);
   });
 
   it('keeps real numbers, negatives in red; a "—" of the screen is an empty cell', async () => {
@@ -443,7 +648,11 @@ describe('buildReportWorkbook', () => {
     try {
       setDataCurrency('USD', 'vi');
       const workbook = await read(BOOK);
-      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Team – RM', 'By interval']);
+      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+        'Summary',
+        'Team – RM',
+        'By interval',
+      ]);
       const sheet = workbook.getWorksheet('Team – RM')!;
       expect(bands(sheet).map(([text]) => text)).toEqual([
         'Results',
@@ -454,9 +663,56 @@ describe('buildReportWorkbook', () => {
       expect(sheet.getCell('J4').text).toBe('Monthly target (KPI) ($)');
       expect(sheet.getCell('E6').value).toBe(165e4);
       expect(sheet.getCell('E6').numFmt).toBe('#,##0.00;[Red]-#,##0.00');
+      expect(workbook.worksheets[0]!.getCell('A19').text).toBe('REMARKS');
+      // A dollar but USD names its code: no "($)" shared by four currencies (ADR-0018 §4).
+      setDataCurrency('AUD', 'vi');
+      expect((await ledger()).getCell('J4').text).toBe('Monthly target (KPI) ($ AUD)');
     } finally {
       setDataCurrency('VND', 'vi');
     }
+  });
+
+  it('folds RMs only when a team has some, and adds up no mark of an empty Theo mốc', async () => {
+    const alone = { byTeam: [{ team: ROWS.byTeam![0]!.team, rms: [] }], byMark: [], total: AN };
+    const workbook = await read({ ...BOOK, rows: alone });
+    const sheet = workbook.getWorksheet('Team – RM')!;
+    expect([sheet.properties.outlineLevelRow, sheet.properties.outlineProperties]).toEqual([
+      0,
+      undefined,
+    ]);
+    expect(sheet.getCell('B5').value).toBe(5);
+    expect(workbook.getWorksheet('Theo mốc')!.getCell('B5').value).toBe(3);
+  });
+
+  it('leaves KPI tháng of Tổng empty unless every team has one, on both tables', async () => {
+    const [first, second] = ROWS.byTeam!;
+    const rows = {
+      ...ROWS,
+      byTeam: [first!, { ...second!, team: { ...second!.team!, target: null } }],
+      total: { ...ROWS.total, target: null },
+    };
+    const workbook = await read({ ...BOOK, rows });
+    const [tóm, sổ] = [workbook.getWorksheet('Tóm tắt')!, workbook.getWorksheet('Team – RM')!];
+    expect(['J17', 'K17'].map((address) => tóm.getCell(address).value)).toEqual([null, null]);
+    expect(['J10', 'K10', 'J8'].map((address) => sổ.getCell(address).value)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('writes row 2 and the top of the page as text that reads back as written', async () => {
+    const scope = 'Team A&B _x0041_\u0001';
+    const sheet = (await read(BOOK, { ...META, scope })).getWorksheet('Tóm tắt')!;
+    expect(sheet.getCell('A2').text).toContain(' · Team A&B _x0041_ · ');
+    const { workbook, logo } = await newPaperWorkbook();
+    const page = addPaperSheet(workbook, logo, {
+      name: 'X',
+      title: 'A & B',
+      subtitle: '',
+      widths: [9],
+    });
+    expect(page.headerFooter.oddHeader).toBe('&LA && B');
   });
 });
 
@@ -497,12 +753,17 @@ describe('reportWorkbookMeta', () => {
 
 describe('exportReport', () => {
   const today = calendarDate(2027, 3, 10);
-  const data: LedgerData = {
+  const data: ExportData = {
     people: PEOPLE,
     teams: TEAMS,
     customers: CUSTOMERS,
     policies: POLICIES,
-    appointments: APPOINTMENTS,
+    appointments: APPOINTMENTS.map((one) => ({
+      ...one,
+      time: null,
+      expectedCaseSizeAt: null,
+      createdAt: '2026-12-01T00:00:00Z',
+    })),
     transitions: STAGE_TRANSITIONS,
     teamTargets: [
       { teamId: 'team-a', month: '2027-01', amount: 2e9 },
@@ -552,6 +813,38 @@ describe('exportReport', () => {
     }
     expect(sheet.getCell('A6').text).toBe('An');
     for (const each of workbook.worksheets) expect(misworked(each), each.name).toEqual([]);
+  });
+
+  it('writes on Tóm tắt the words of page 1 of Bản tin, of the same period and scope', async () => {
+    const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<undefined>>(
+      async () => undefined,
+    );
+    await exportReport(report, write);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(write.mock.calls[0]![1].buffer);
+    const sheet = workbook.getWorksheet('Tóm tắt')!;
+    const { period } = report;
+    const headline = ledgerHeadline(data, period, ALL, today)!;
+    const notes = highlights({ ...data, targets: data.teamTargets }, period, ALL, today)!;
+    const view = { period, teams: data.teams, people: data.people };
+    expect(texts(sheet, 'A4', 'A5', 'A11')).toEqual([
+      briefHeadline(data, period, today, headline).text,
+      briefLead(data, period, ALL, today, headline).join(' '),
+      comparedLine(headline, period, today),
+    ]);
+    const [revenue] = headline.figures;
+    expect([sheet.getCell('A9').text, sheet.getCell('A10').text]).toEqual([
+      figureFormula(revenue!),
+      figureChange(revenue!)?.text ?? 'không so',
+    ]);
+    expect((sheet.getCell('A8').value as ExcelJS.CellFormulaValue).result).toBe(revenue!.value);
+    expect(sheet.getCell('A12').text).toMatch(/^KPI tháng 3 tỷ · đã đạt [\d.,]+% · /);
+    const said = notes.map((one) => highlightText(one, view));
+    expect(said.length).toBeGreaterThan(0);
+    const rows = sheet.rowCount;
+    expect(texts(sheet, ...said.map((_, k) => `A${rows - said.length + 1 + k}`))).toEqual(
+      said.map(({ main, sub }) => (sub ? `${main} · ${sub}` : main)),
+    );
   });
 
   it('names the one row of Team – RM after the RM viewed', async () => {

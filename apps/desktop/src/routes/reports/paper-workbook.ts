@@ -18,9 +18,17 @@ export const PAPER = {
   /** A team row: the faintest champagne of the mockup (`.xl-sheet tr.grp`). */
   goldFaint: 'FFFAF6EC',
   ink: 'FF1B2433',
+  ink2: 'FF4A5568',
+  ink3: 'FF5F6876',
+  red: 'FFA12A22',
+  green: 'FF1C6B45',
 } as const;
 
-const FONT = { name: 'Calibri', size: 11 } as const;
+/** Text in the ink of the paper (ADR-0011: "chữ thường"). */
+const FONT = { name: 'Calibri', size: 11, color: { argb: PAPER.ink } } as const;
+/** A look over the paper's font: `ink` is one of `PAPER`. */
+export const paperFont = (look: Partial<ExcelJS.Font> = {}, ink?: keyof typeof PAPER) =>
+  ({ ...FONT, ...look, ...(ink && { color: { argb: PAPER[ink] } }) }) as Partial<ExcelJS.Font>;
 const solid = (argb: string): ExcelJS.Fill => ({
   type: 'pattern',
   pattern: 'solid',
@@ -54,6 +62,44 @@ export function numberFormat(format: FigureFormat): string {
 const excelNumber = (value: number, format: FigureFormat) =>
   format === 'money' ? value / 10 ** CURRENCIES[dataCurrency()].decimals : value;
 
+/** The currency a heading names: `VNĐ`, `$`; a dollar but USD with its code, `$ AUD` (ADR-0018 §4). */
+export function currencyHeading(): string {
+  const code = dataCurrency();
+  const { symbol, codeAfter } = CURRENCIES[code];
+  return codeAfter ? `${symbol} ${code}` : symbol;
+}
+
+/** The two pieces of the logo on paper, each put in the workbook once (mockup `sumSheet`). */
+export interface PaperLogo {
+  readonly tree: number;
+  readonly wordmark: number;
+}
+
+/**
+ * A workbook with the logo in it, the tree and "Heritas" without the outline of the dark sidebar.
+ * ExcelJS and the images load on the first export only: the library is most of the size of the
+ * app's code.
+ */
+export async function newPaperWorkbook(): Promise<{ workbook: ExcelJS.Workbook; logo: PaperLogo }> {
+  const [{ default: Excel }, { default: tree }, { default: wordmark }] = await Promise.all([
+    import('exceljs'),
+    import('../../assets/brand/heritas-tree.png?inline'),
+    import('../../assets/brand/heritas-wordmark.png?inline'),
+  ]);
+  const workbook = new Excel.Workbook();
+  const image = (base64: string) => workbook.addImage({ base64, extension: 'png' });
+  return { workbook, logo: { tree: image(tree), wordmark: image(wordmark) } };
+}
+
+/** Each piece over row 1, in pixels: the tree 28 high, "Heritas" 18 high beside it, as drawn. */
+const LOGO = [
+  { piece: 'tree', left: 4, top: 4, width: 30, height: 28 },
+  { piece: 'wordmark', left: 40, top: 9, width: 73, height: 18 },
+] as const;
+const EMU_PER_PIXEL = 9525;
+/** Row 1 holds the logo over the report's name, which sits at its foot. */
+const HEAD_HEIGHT = 48;
+
 /** Rows 1 and 2 are the heading of the sheet; its table starts on row 3. */
 export const TABLE_ROW = 3;
 
@@ -65,43 +111,103 @@ export interface PaperSheet {
   readonly subtitle: string;
   /** The width of each column, the names first. */
   readonly widths: readonly number[];
-  /** The rows of headings over the table, kept in view and printed on every page. */
-  readonly headRows: number;
+  /**
+   * The rows of headings over the table, kept in view and printed on every page of A4 landscape;
+   * none for a sheet that is one page, A4 portrait (Tóm tắt).
+   */
+  readonly headRows?: number;
 }
 
 /**
- * A sheet with its heading, its names and headings kept in view on scrolling, printed A4 landscape
- * one page wide with its headings on every page, the report's name on top and the page number
- * under it (mockup `#excel`, "Luật của file"). The logo of E5b goes over row 1.
+ * A sheet with its heading: the logo over the report's name in navy, then period · scope · time over
+ * a champagne rule; the report's name on top of each printed page and the page number under it
+ * (mockup `#excel`, "Màu và kiểu chữ", "Luật của file"). A table's names and headings stay in view
+ * on scrolling, printed A4 landscape one page wide with its headings on every page.
  */
-export function addPaperSheet(workbook: ExcelJS.Workbook, sheet: PaperSheet): ExcelJS.Worksheet {
-  const last = TABLE_ROW + sheet.headRows - 1;
+export function addPaperSheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  sheet: PaperSheet,
+): ExcelJS.Worksheet {
+  const last = TABLE_ROW + (sheet.headRows ?? 0) - 1;
+  const page = sheet.headRows
+    ? { orientation: 'landscape' as const, fitToHeight: 0, printTitlesRow: `${TABLE_ROW}:${last}` }
+    : { orientation: 'portrait' as const, fitToHeight: 1 };
   const worksheet = workbook.addWorksheet(sheet.name, {
-    views: [{ state: 'frozen', xSplit: 1, ySplit: last }],
-    pageSetup: {
-      paperSize: 9,
-      orientation: 'landscape',
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
-      printTitlesRow: `${TABLE_ROW}:${last}`,
-    },
+    views: sheet.headRows ? [{ state: 'frozen', xSplit: 1, ySplit: last }] : [],
+    pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, ...page } as const,
     headerFooter: {
       oddHeader: `&L${cellText(sheet.title).replaceAll('&', '&&')}`,
       oddFooter: `&C${t('reports.brief.page', { number: '&P', total: '&N' })}`,
     },
   });
   worksheet.columns = sheet.widths.map((width) => ({ width, style: { font: FONT } }));
+  for (const { piece, left, top, width, height } of LOGO) {
+    worksheet.addImage(logo[piece], {
+      tl: {
+        nativeCol: 0,
+        nativeColOff: left * EMU_PER_PIXEL,
+        nativeRow: 0,
+        nativeRowOff: top * EMU_PER_PIXEL,
+      } as unknown as ExcelJS.Anchor,
+      ext: { width, height },
+      editAs: 'oneCell',
+    });
+  }
+  worksheet.getRow(1).height = HEAD_HEIGHT;
   const title = worksheet.getCell(1, 1);
   title.value = cellText(sheet.title);
-  title.font = { ...FONT, size: 14, bold: true, color: { argb: PAPER.navy } };
-  worksheet.getCell(2, 1).value = cellText(sheet.subtitle);
+  title.font = paperFont({ size: 14, bold: true }, 'navy');
+  title.alignment = { vertical: 'bottom' };
+  const subtitle = worksheet.getCell(2, 1);
+  subtitle.value = cellText(sheet.subtitle);
+  subtitle.font = paperFont({}, 'ink2');
   for (let column = 1; column <= sheet.widths.length; column++) {
     worksheet.getCell(2, column).border = {
       bottom: { style: 'medium', color: { argb: PAPER.goldInk } },
     };
   }
   return worksheet;
+}
+
+/** A run of text and its look over the paper's font. */
+export interface TextRun {
+  readonly text: string;
+  readonly font?: Partial<ExcelJS.Font>;
+  readonly ink?: keyof typeof PAPER;
+}
+
+/** The height of a line of text in points, for each point of its size (Calibri). */
+const LINE = 1.4;
+
+/**
+ * Text over columns `from` … `to` of row `y`, wrapped, the row as high as its lines: Excel sizes
+ * no row by a merged cell. Its lines are counted from the width of the columns, in characters.
+ */
+export function setText(
+  worksheet: ExcelJS.Worksheet,
+  y: number,
+  [from, to]: readonly [number, number],
+  runs: readonly TextRun[],
+): ExcelJS.Cell {
+  if (to > from) worksheet.mergeCells(y, from, y, to);
+  const cell = worksheet.getCell(y, from);
+  const written = runs.map((run) => ({
+    text: cellText(run.text),
+    font: paperFont(run.font, run.ink),
+  }));
+  if (written.length === 1) {
+    cell.value = written[0]!.text;
+    cell.font = written[0]!.font;
+  } else cell.value = { richText: written };
+  cell.alignment = { vertical: 'top', wrapText: true };
+  let width = 0;
+  for (let column = from; column <= to; column++) width += worksheet.getColumn(column).width ?? 9;
+  const size = Math.max(...written.map(({ font }) => font.size ?? FONT.size));
+  const length = written.reduce((sum, { text }) => sum + text.length, 0);
+  const lines = Math.max(1, Math.ceil((length * size) / (width * FONT.size)));
+  worksheet.getRow(y).height = Math.ceil(lines * size * LINE);
+  return cell;
 }
 
 /** A band over named columns: its label and how many columns it spans. */
@@ -117,25 +223,28 @@ function styleHeading(cell: ExcelJS.Cell, horizontal: 'left' | 'center') {
   cell.alignment = { horizontal, vertical: 'middle', wrapText: true };
 }
 
-/** The headings of a table from `TABLE_ROW`: the bands over the figures, then a heading a column. */
+/**
+ * The headings of a table from row `at`: the bands over the figures, then a heading a column, navy
+ * from column A on (Owner on PR 1750: "ô A3 cần được fill trên tất cả các sheet").
+ */
 export function addHeadings(
   worksheet: ExcelJS.Worksheet,
   bands: readonly ColumnBand[],
   headings: readonly string[],
+  at = TABLE_ROW,
 ) {
-  // The band row is navy from column A on, over the names too.
-  if (bands.length) styleHeading(worksheet.getCell(TABLE_ROW, 1), 'left');
+  if (bands.length) styleHeading(worksheet.getCell(at, 1), 'left');
   let column = 2;
   for (const { label, span } of bands) {
-    worksheet.mergeCells(TABLE_ROW, column, TABLE_ROW, column + span - 1);
-    const cell = worksheet.getCell(TABLE_ROW, column);
+    worksheet.mergeCells(at, column, at, column + span - 1);
+    const cell = worksheet.getCell(at, column);
     cell.value = cellText(label);
     styleHeading(cell, 'center');
     // A champagne rule between two bands (mockup `td.band + td.band`).
     if (column > 2) cell.border = { left: { style: 'thin', color: { argb: PAPER.gold } } };
     column += span;
   }
-  const row = worksheet.getRow(TABLE_ROW + (bands.length ? 1 : 0));
+  const row = worksheet.getRow(at + (bands.length ? 1 : 0));
   headings.forEach((heading, index) => {
     const cell = row.getCell(index + 1);
     cell.value = cellText(heading);
@@ -159,15 +268,21 @@ export function setFigure(cell: ExcelJS.Cell, { value, format, formula }: Figure
   cell.numFmt = numberFormat(format);
 }
 
-/** How a row of figures reads: a team over its RMs, one of them, or Tổng. */
-export type LineKind = 'team' | 'detail' | 'total';
+/** How a row of figures reads: a team over its RMs, one of them, a row of its own, or Tổng. */
+export type LineKind = 'team' | 'sub' | 'detail' | 'total';
 
 export function styleLine(row: ExcelJS.Row, kind: LineKind, columns: number) {
-  if (kind === 'detail') return;
+  if (kind === 'sub') {
+    // An RM under its team, folded, its name in the second ink (mockup `tr.sub2`).
+    row.outlineLevel = 1;
+    row.getCell(1).font = paperFont({}, 'ink2');
+    row.getCell(1).alignment = { horizontal: 'left', indent: 1 };
+  }
+  if (kind === 'sub' || kind === 'detail') return;
   const ink = { argb: PAPER.ink };
   for (let column = 1; column <= columns; column++) {
     const cell = row.getCell(column);
-    cell.font = { ...FONT, bold: true };
+    cell.font = paperFont({ bold: true });
     if (kind === 'team') cell.fill = solid(PAPER.goldFaint);
     else
       cell.border = { top: { style: 'thin', color: ink }, bottom: { style: 'double', color: ink } };

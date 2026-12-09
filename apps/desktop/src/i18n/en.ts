@@ -162,7 +162,8 @@ export const en: EnglishMessages = {
   'reports.ledger.appointments': 'Total appointments',
   'reports.ledger.open': 'Open customers',
   'reports.ledger.target': 'Monthly target (KPI) · achieved',
-  // E5a: the two ledger sheets of the Excel file (mockup bao-cao.html `#excel`).
+  // E5a, E5b: the sheets of the Excel file (mockup bao-cao.html `#excel`).
+  'reports.excel.sheet.summary': 'Summary',
   'reports.excel.sheet.ledger': 'Team – RM',
   'reports.excel.sheet.marks': 'By interval',
   'reports.excel.title.ledger': 'Ledger by team and RM',

@@ -32,6 +32,7 @@ const JSZip = createRequire(
   createRequire(new URL('../apps/desktop/package.json', import.meta.url)).resolve('exceljs'),
 )('jszip') as {
   loadAsync(data: Uint8Array): Promise<{
+    files: Record<string, unknown>;
     file(name: string): { async(type: 'string'): Promise<string> } | null;
   }>;
 };
@@ -887,12 +888,19 @@ test('Xuất Excel downloads the ledgers of the period and scope viewed, teams o
 
   expect(file.suggestedFilename()).toBe('bao-cao_2026-09_toan-bo_2026-09-15.xlsx');
   await expect(page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' })).toHaveText(
-    'Đã xuất báo cáo · 2 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
+    'Đã xuất báo cáo · 3 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
   );
 
   // The file itself opens, and Team – RM holds each team and Tổng of Kết quả on screen.
   const workbook = await readWorkbook(file);
-  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Team – RM', 'Theo mốc']);
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+    'Tóm tắt',
+    'Team – RM',
+    'Theo mốc',
+  ]);
+  // Tóm tắt opens as page 1 of Bản tin; every sheet has the logo over its heading.
+  expect(workbook.worksheets[0]!.getCell('A1').text).toBe('Báo cáo kết quả kinh doanh');
+  for (const each of workbook.worksheets) expect(each.getImages(), each.name).toHaveLength(2);
   const sheet = workbook.getWorksheet('Team – RM')!;
   expect(sheet.getCell('A1').text).toBe('Sổ theo team và RM');
   expect(sheet.getCell('A2').text).toMatch(
@@ -927,7 +935,9 @@ test('Xuất Excel downloads the ledgers of the period and scope viewed, teams o
   // ExcelJS reads the tags of <sheetPr> back in any order; Excel opens the file only with the fold
   // before the fit to a page (CT_SheetPr), so the XML of Team – RM is read as written.
   const zip = await JSZip.loadAsync(readFileSync(await file.path()));
-  const xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+  const media = Object.keys(zip.files).filter((name) => /^xl\/media\/.+\.png$/.test(name));
+  expect(media).toHaveLength(2);
+  const xml = await zip.file('xl/worksheets/sheet2.xml')!.async('string');
   expect(/<sheetPr>(.*?)<\/sheetPr>/.exec(xml)?.[1]?.match(/<\w+/g)).toEqual([
     '<outlinePr',
     '<pageSetUpPr',
@@ -946,7 +956,11 @@ test('Xuất Excel exports the period and scope just picked, with no Lọc', asy
 
   expect(file.suggestedFilename()).toBe('bao-cao_2026_team-binh-minh_2026-09-15.xlsx');
   const workbook = await readWorkbook(file);
-  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Team – RM', 'Theo mốc']);
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+    'Tóm tắt',
+    'Team – RM',
+    'Theo mốc',
+  ]);
   const title = workbook.getWorksheet('Theo mốc')!.getCell('A2').text;
   expect(title).toContain('Năm 2026');
   expect(title).toContain('Team Bình Minh');
