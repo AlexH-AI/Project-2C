@@ -429,7 +429,7 @@ Owner 06/12/2026, chat ở Home PC (phiên thường Opus), nguyên văn:
 
 `CLAUDE.md` (tiêu đề, Mô hình thực hiện), `README.md` (câu mở đầu), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (tiêu đề, ghi chú cập nhật 11/10/2026, §0 dòng Mô hình làm việc, §3.1 dòng Claude Code, dòng Antigravity IDE và dòng Gemini 4 Neon, ghi chú dưới §3.2 và §4.1, gạch `CLAUDE.md` của §4.1 "Cơ chế kỹ thuật", §7.2 C1), `docs/README.md` (dòng `PROJECT-PLAN.md`), `docs/process/REVIEW-CHECKLIST.md` (câu mở đầu) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
-## Phụ lục — GPT (Codex) tạm thay Neon làm người review thứ hai của `auto-issues` (M20 — Proposed: chờ G1 + G4 + G6)
+## Phụ lục — GPT (Codex) tạm thay Neon làm người review thứ hai của `auto-issues` (M20 — Proposed: chờ G1 + G4 + G6 · PR #1753)
 
 Owner 09/12/2026, chat ở Home PC (phiên thường Opus), nguyên văn:
 
