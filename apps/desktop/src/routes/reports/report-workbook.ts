@@ -8,6 +8,7 @@ import {
   formatPercentage,
   fromLocalDate,
   highlights,
+  isInPeriod,
   stripDiacritics,
   type CalendarDate,
   type HighlightsData,
@@ -15,6 +16,7 @@ import {
   type Scope,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
+import { forecastTable, type ForecastTable } from '../forecast/forecast-view';
 import { formatAmountCompact } from '../money-view';
 import { highlightText, noHighlightText, type HighlightText } from '../overview/highlight-text';
 import type { KpiDelta, ViewingText } from '../overview/overview-view';
@@ -31,6 +33,7 @@ import {
   type BriefHeadline,
   type BriefTrend,
 } from './brief-view';
+import { addForecastSheet, forecastDefinitions, forecastToday } from './forecast-workbook';
 import {
   cancelledPolicies,
   ledgerColumns,
@@ -187,7 +190,7 @@ export function reportSummary(
 
 /**
  * What the sheets are drawn from: the rows of Sổ số and its list HĐ hủy (E1a), the words of Tóm
- * tắt, Xu hướng of Bản tin (E1b).
+ * tắt, Xu hướng of Bản tin (E1b), Forecast of `today` (D2a, D2b).
  */
 export interface ReportBook {
   readonly period: Period;
@@ -198,17 +201,27 @@ export interface ReportBook {
   readonly rm: string;
   readonly summary: ReportSummary;
   readonly cancelled: readonly CancelledRow[];
-  /** Null when the report has no sheet Xu hướng (`reportSheets`). */
+  /** Null when the report has no sheet Xu hướng, none Forecast (`reportSheets`). */
   readonly trend: BriefTrend | null;
+  readonly forecast: ForecastTable | null;
 }
 
-/** The sheets of the file, in their order (G3 đợt e điểm 11; Forecast, after Xu hướng, to come). */
-const SHEETS = ['summary', 'ledger', 'marks', 'cancelled', 'trend', 'definitions'] as const;
+/** The seven sheets of the file, in their order (G3 đợt e điểm 11). */
+const SHEETS = [
+  'summary',
+  'ledger',
+  'marks',
+  'cancelled',
+  'trend',
+  'forecast',
+  'definitions',
+] as const;
 export type ReportSheet = (typeof SHEETS)[number];
 
 /**
  * The sheets of the report of `period` and `scope` on `today`, in their order: Xu hướng only where
- * Bản tin has it, a Week, Month or Year of two periods at least (`briefTrend`; mockup `sheetsOf`).
+ * Bản tin has it, a Week, Month or Year of two periods at least (`briefTrend`; mockup `sheetsOf`);
+ * Forecast while the period is in progress (Owner 11/11/2026: a period over has none).
  */
 export function reportSheets(
   data: LedgerData,
@@ -216,8 +229,10 @@ export function reportSheets(
   scope: Scope,
   today: CalendarDate,
 ): ReportSheet[] {
-  const trend = briefTrend(data, period, scope, today);
-  return SHEETS.filter((sheet) => sheet !== 'trend' || trend);
+  const [trend, forecast] = [briefTrend(data, period, scope, today), isInPeriod(today, period)];
+  return SHEETS.filter(
+    (sheet) => (sheet !== 'trend' || trend) && (sheet !== 'forecast' || forecast),
+  );
 }
 
 /** How many sheets the file of a report has: the line after an export says it. */
@@ -444,6 +459,8 @@ function writeLines(
 const WIDTH = { name: 26, money: 17, count: 16, percent: 13, date: 13 } as const;
 /** Tóm tắt narrower, to read well on one sheet of A4. */
 const SUMMARY_WIDTH = { name: 20, money: 16, count: 10, percent: 10 } as const;
+/** Xu hướng wider: "Tuần 29/12/2026 – 04/01/2027 · tới hôm nay" whole (review of PR 1762). */
+const TREND_NAME_WIDTH = 38;
 
 const subtitleOf = (meta: ReportWorkbookMeta) => joinParts([meta.period, meta.scope, meta.made]);
 
@@ -645,7 +662,7 @@ function addTrendSheet(
     name: t('reports.excel.sheet.trend'),
     title: trend.heading,
     subtitle: subtitleOf(meta),
-    widths: [WIDTH.name, WIDTH.date, WIDTH.date, ...columns.map((column) => WIDTH[column.format])],
+    widths: [TREND_NAME_WIDTH, WIDTH.date, WIDTH.date, ...columns.map((c) => WIDTH[c.format])],
     headRows: 1,
   });
   const days = [t('reports.excel.trend.from'), t('reports.excel.trend.to')];
@@ -695,8 +712,8 @@ export function addDefinitionsSheet(
 /**
  * The report as an `.xlsx` file (ADR-0011 phụ lục đợt e, mockup bao-cao.html `#excel`): Tóm tắt,
  * page 1 of Bản tin; the two ledger sheets, Team – RM and Theo mốc, each row with every figure of
- * Sổ số in four named bands; HĐ hủy; Xu hướng when the report has it (`reportSheets`); Định
- * nghĩa. Each sheet has the logo over its heading. Figures stay numbers
+ * Sổ số in four named bands; HĐ hủy; Xu hướng and Forecast when the report has them
+ * (`reportSheets`); Định nghĩa. Each sheet has the logo over its heading. Figures stay numbers
  * (money in the currency of the data, the rates fractions shown as %), and the computed cells, the
  * team rows and Tổng are formulas with their results, so Excel goes on counting what the receiver
  * changes; a "—" of the screen is an empty cell.
@@ -711,7 +728,13 @@ export async function buildReportWorkbook(
     addLedgerSheet(workbook, logo, book, meta, sheet);
   addCancelledSheet(workbook, logo, book, meta);
   if (book.trend) addTrendSheet(workbook, logo, book, book.trend, meta);
-  addDefinitionsSheet(workbook, logo, reportDefinitions(), subtitleOf(meta));
+  if (book.forecast) {
+    const { scope, rm, today, forecast: table } = book;
+    const subtitle = joinParts([forecastToday(today), meta.scope, meta.made]);
+    addForecastSheet(workbook, logo, { table, scope, rm, today, subtitle });
+  }
+  const definitions = [...reportDefinitions(), ...forecastDefinitions()];
+  addDefinitionsSheet(workbook, logo, definitions, subtitleOf(meta));
   return writePaperWorkbook(workbook);
 }
 
@@ -762,6 +785,7 @@ export async function exportReport(
       summary,
       trend: briefTrend(data, period, scope, today),
       cancelled: cancelledPolicies(data, period, scope, today),
+      forecast: isInPeriod(today, period) ? forecastTable(data, scope, today) : null,
     };
     bytes = await buildReportWorkbook(book, reportWorkbookMeta(viewing, madeAt));
   } catch {
