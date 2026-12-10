@@ -888,7 +888,7 @@ test('Xuất Excel downloads the ledgers of the period and scope viewed, teams o
 
   expect(file.suggestedFilename()).toBe('bao-cao_2026-09_toan-bo_2026-09-15.xlsx');
   await expect(page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' })).toHaveText(
-    'Đã xuất báo cáo · 3 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
+    'Đã xuất báo cáo · 6 sheet: bao-cao_2026-09_toan-bo_2026-09-15.xlsx',
   );
 
   // The file itself opens, and Team – RM holds each team and Tổng of Kết quả on screen.
@@ -897,6 +897,9 @@ test('Xuất Excel downloads the ledgers of the period and scope viewed, teams o
     'Tóm tắt',
     'Team – RM',
     'Theo mốc',
+    'HĐ hủy',
+    'Xu hướng',
+    'Định nghĩa',
   ]);
   // Tóm tắt opens as page 1 of Bản tin; every sheet has the logo over its heading.
   expect(workbook.worksheets[0]!.getCell('A1').text).toBe('Báo cáo kết quả kinh doanh');
@@ -960,6 +963,9 @@ test('Xuất Excel exports the period and scope just picked, with no Lọc', asy
     'Tóm tắt',
     'Team – RM',
     'Theo mốc',
+    'HĐ hủy',
+    'Xu hướng',
+    'Định nghĩa',
   ]);
   const title = workbook.getWorksheet('Theo mốc')!.getCell('A2').text;
   expect(title).toContain('Năm 2026');

@@ -1,5 +1,6 @@
 import type ExcelJS from 'exceljs';
 import {
+  addMoney,
   formatDate,
   formatIsoDate,
   formatLocalTime,
@@ -21,17 +22,22 @@ import {
   briefGoal,
   briefHeadline,
   briefLead,
+  briefTrend,
   comparedLine,
   comparedRange,
   figureChange,
   figureFormula,
+  reportDefinitions,
   type BriefHeadline,
+  type BriefTrend,
 } from './brief-view';
 import {
+  cancelledPolicies,
   ledgerColumns,
   ledgerFirstColumn,
   ledgerHeadline,
   ledgerRows,
+  type CancelledRow,
   type HeadlineFigure,
   type LedgerColumn,
   type LedgerData,
@@ -179,21 +185,44 @@ export function reportSummary(
   };
 }
 
-/** What the sheets are drawn from: the rows of Sổ số (E1a), and the words of Tóm tắt. */
+/**
+ * What the sheets are drawn from: the rows of Sổ số and its list HĐ hủy (E1a), the words of Tóm
+ * tắt, Xu hướng of Bản tin (E1b).
+ */
 export interface ReportBook {
   readonly period: Period;
   readonly scope: Scope;
+  readonly today: CalendarDate;
   readonly rows: LedgerRows;
   /** The RM viewed, by name: the one row of Team – RM in the RM scope. */
   readonly rm: string;
   readonly summary: ReportSummary;
+  readonly cancelled: readonly CancelledRow[];
+  /** Null when the report has no sheet Xu hướng (`reportSheets`). */
+  readonly trend: BriefTrend | null;
 }
 
-/** The sheets of the file, in their order (E6a adds four after them). */
-const SHEETS = ['summary', 'ledger', 'marks'] as const;
-type SheetKey = (typeof SHEETS)[number];
+/** The sheets of the file, in their order (G3 đợt e điểm 11; Forecast, after Xu hướng, to come). */
+const SHEETS = ['summary', 'ledger', 'marks', 'cancelled', 'trend', 'definitions'] as const;
+export type ReportSheet = (typeof SHEETS)[number];
 
-export const reportSheetCount = (): number => SHEETS.length;
+/**
+ * The sheets of the report of `period` and `scope` on `today`, in their order: Xu hướng only where
+ * Bản tin has it, a Week, Month or Year of two periods at least (`briefTrend`; mockup `sheetsOf`).
+ */
+export function reportSheets(
+  data: LedgerData,
+  period: Period,
+  scope: Scope,
+  today: CalendarDate,
+): ReportSheet[] {
+  const trend = briefTrend(data, period, scope, today);
+  return SHEETS.filter((sheet) => sheet !== 'trend' || trend);
+}
+
+/** How many sheets the file of a report has: the line after an export says it. */
+export const reportSheetCount = ({ data, period, scope, today }: ExportedReport): number =>
+  reportSheets(data, period, scope, today).length;
 
 /** A figure column of the ledger sheets; KPI tháng is the amount of Đạt KPI (`target`). */
 interface SheetColumn {
@@ -254,6 +283,12 @@ const resultColumns = (period: Period, scope: Scope, rows: 'team' | 'mark') =>
     .flatMap((c) => sheetColumn(c))
     .sort((a, b) => RESULTS_LAST.indexOf(a.key) - RESULTS_LAST.indexOf(b.key));
 
+/** Kết quả of a table without Chuyển RF (Tóm tắt, Xu hướng): Tỷ lệ chốt is a number (`sumSheet`). */
+const tableColumns = (period: Period, scope: Scope, rows: 'team' | 'mark') =>
+  resultColumns(period, scope, rows).map((column) =>
+    column.key === 'closeRate' ? { ...column, computed: false } : column,
+  );
+
 /**
  * The four named bands of a ledger sheet: Kết quả 8, Chuyển đổi 3, Lịch hẹn 5, Khách hàng cuối kỳ
  * 7; Team – RM of a Month adds KPI tháng and Đạt KPI to Kết quả, outside the RM scope (G3 đợt e
@@ -304,7 +339,11 @@ const noKpi = (column: SheetColumn) => column.key === 'kpi';
  * the RM scope has its one row. Theo mốc: the marks, then Tổng. Tóm tắt, as page 1 of Bản tin: the
  * teams of Toàn bộ, else the marks, then Tổng. The table starts on row `first`.
  */
-function sheetLines({ rows, rm, scope }: ReportBook, sheet: SheetKey, first: number): Line[] {
+function sheetLines(
+  { rows, rm, scope }: ReportBook,
+  sheet: 'summary' | 'ledger' | 'marks',
+  first: number,
+): Line[] {
   const lines: Line[] = [];
   const total = (sum?: Line['sum']) =>
     lines.push({ row: rows.total, name: rows.total.name, kind: 'total', sum });
@@ -343,18 +382,27 @@ function sheetLines({ rows, rm, scope }: ReportBook, sheet: SheetKey, first: num
   return lines;
 }
 
+/** The letter of the column of `key`, the figures from column `x` on (B, unless Xu hướng). */
+const letterOf = (
+  worksheet: ExcelJS.Worksheet,
+  columns: readonly SheetColumn[],
+  key: SheetColumn['key'],
+  x = 2,
+) => worksheet.getColumn(columns.findIndex((column) => column.key === key) + x).letter;
+
 /**
- * The rows of a table from row `first`, each figure a number or a formula with its result, a data
- * bar on Doanh số: a team against the largest team, an RM or a mark against the largest of its kind.
+ * The rows of a table from row `first`, its figures from column `x`, each a number or a formula with
+ * its result, a data bar on Doanh số: a team against the largest team, an RM or a mark against the
+ * largest of its kind.
  */
 function writeLines(
   worksheet: ExcelJS.Worksheet,
   columns: readonly SheetColumn[],
   lines: readonly Line[],
   first: number,
+  x = 2,
 ) {
-  const letterOf = (key: SheetColumn['key']) =>
-    worksheet.getColumn(columns.findIndex((column) => column.key === key) + 2).letter;
+  const letter = (key: SheetColumn['key']) => letterOf(worksheet, columns, key, x);
   const bars: Record<'team' | 'detail', string[]> = { team: [], detail: [] };
   lines.forEach((line, index) => {
     const y = first + index;
@@ -371,15 +419,15 @@ function writeLines(
       const formula = !begun
         ? undefined
         : own
-          ? own((key) => `${letterOf(key)}${y}`)
+          ? own((key) => `${letter(key)}${y}`)
           : column.format === 'percent'
             ? undefined
-            : line.sum?.(column, letterOf(column.key));
-      setFigure(row.getCell(index + 2), { value, format: column.format, formula });
+            : line.sum?.(column, letter(column.key));
+      setFigure(row.getCell(index + x), { value, format: column.format, formula });
     });
     if (line.kind !== 'total')
-      bars[line.kind === 'team' ? 'team' : 'detail'].push(`${letterOf('revenue')}${y}`);
-    styleLine(row, line.kind, columns.length + 1);
+      bars[line.kind === 'team' ? 'team' : 'detail'].push(`${letter('revenue')}${y}`);
+    styleLine(row, line.kind, columns.length + x - 1);
   });
   for (const cells of [bars.team, bars.detail])
     if (cells.length) addDataBar(worksheet, cells.join(' '));
@@ -389,8 +437,11 @@ function writeLines(
   }
 }
 
-/** Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps. */
-const WIDTH = { name: 26, money: 17, count: 13, percent: 13 } as const;
+/**
+ * Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps, a count
+ * one in two lines ("Total appointments").
+ */
+const WIDTH = { name: 26, money: 17, count: 16, percent: 13, date: 13 } as const;
 /** Tóm tắt narrower, to read well on one sheet of A4. */
 const SUMMARY_WIDTH = { name: 20, money: 16, count: 10, percent: 10 } as const;
 
@@ -455,10 +506,7 @@ function addSummarySheet(
 ) {
   const { period, scope, rows, summary } = book;
   const by = scope.kind === 'all' ? 'team' : 'mark';
-  // The table has no Chuyển RF: Tỷ lệ chốt is a number (mockup `sumSheet`).
-  const columns = resultColumns(period, scope, by).map((column) =>
-    column.key === 'closeRate' ? { ...column, computed: false } : column,
-  );
+  const columns = tableColumns(period, scope, by);
   const worksheet = addPaperSheet(workbook, logo, {
     name: t('reports.excel.sheet.summary'),
     title: t('reports.brief.title'),
@@ -476,12 +524,10 @@ function addSummarySheet(
   const head = SUMMARY_ROW.table;
   const lines = sheetLines(book, 'summary', head + 1);
   const total = head + lines.length;
-  const letterOf = (key: SheetColumn['key']) =>
-    worksheet.getColumn(columns.findIndex((column) => column.key === key) + 2).letter;
-  let x = 1;
+  let from = 1;
   for (const { key, formula, change } of figures) {
-    const span = [x, x + FIGURE_SPAN[key] - 1] as const;
-    x = span[1] + 1;
+    const span = [from, from + FIGURE_SPAN[key] - 1] as const;
+    from = span[1] + 1;
     const y = SUMMARY_ROW.figures;
     const column = columns.find((each) => each.key === key)!;
     const label = t(FIGURE_LABEL[key]);
@@ -493,10 +539,11 @@ function addSummarySheet(
       { text: none, font: { size: 18, bold: true }, ink: 'navy' },
     ]);
     if (value !== null) {
-      setFigure(cell, { value, format: column.format, formula: `${letterOf(key)}${total}` });
+      const formula = `${letterOf(worksheet, columns, key)}${total}`;
+      setFigure(cell, { value, format: column.format, formula });
     }
-    for (let at = span[0]; at <= span[1]; at++) {
-      worksheet.getCell(y + 1, at).border = {
+    for (let x = span[0]; x <= span[1]; x++) {
+      worksheet.getCell(y + 1, x).border = {
         bottom: { style: 'medium', color: { argb: PAPER.gold } },
       };
     }
@@ -533,23 +580,138 @@ function addSummarySheet(
   });
 }
 
+/** The columns of the list HĐ hủy of Sổ số, FYP hủy last (mockup `cutSheet`, without Số HĐ). */
+const CANCELLED_HEADS = [
+  'policyForm.cancelledDate',
+  'appointments.customer',
+  'reports.col.rm',
+  'reports.col.team',
+  'policyForm.issuedDate',
+] as const;
+
+/**
+ * HĐ hủy (mockup `cutSheet`): the list of Sổ số, each policy cancelled in the period with the full
+ * name of its customer, whatever the screen masks (ADR-0011 phụ lục đợt e); Tổng adds up FYP hủy.
+ * None cancelled: the headings alone.
+ */
+function addCancelledSheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  { cancelled }: ReportBook,
+  meta: ReportWorkbookMeta,
+) {
+  const worksheet = addPaperSheet(workbook, logo, {
+    name: t('reports.ledger.tab.cancelled'),
+    title: t('reports.brief.cancelled'),
+    subtitle: subtitleOf(meta),
+    widths: [WIDTH.date, WIDTH.name, WIDTH.name, WIDTH.name, WIDTH.date, WIDTH.money],
+    headRows: 1,
+  });
+  const headings = [...CANCELLED_HEADS.map((key) => t(key)), money(t('overview.kpi.cancelledFyp'))];
+  addHeadings(worksheet, [], headings);
+  const first = TABLE_ROW + 1;
+  cancelled.forEach((one, index) => {
+    const row = worksheet.getRow(first + index);
+    const texts = [one.cancelledDate, one.customer, one.rm, one.team, one.issuedDate];
+    texts.forEach((text, x) => {
+      row.getCell(x + 1).value = cellText(typeof text === 'string' ? text : formatDate(text));
+    });
+    setFigure(row.getCell(6), { value: one.cancelledFyp, format: 'money' });
+  });
+  if (!cancelled.length) return;
+  const y = first + cancelled.length;
+  const total = worksheet.getRow(y);
+  total.getCell(1).value = t('reports.total');
+  total.getCell(2).value = t('reports.ledger.cancelled.count', { count: cancelled.length });
+  const fyp = cancelled.reduce((sum, one) => addMoney(sum, one.cancelledFyp), 0);
+  setFigure(total.getCell(6), { value: fyp, format: 'money', formula: `SUM(F${first}:F${y - 1})` });
+  styleLine(total, 'total', headings.length);
+}
+
+/**
+ * Xu hướng (mockup `trendSheet`): the periods of Bản tin, a row each, with their first and last
+ * day counted, and Kết quả as Tóm tắt has it: KPI tháng and Đạt KPI in a Month outside the RM
+ * scope, Doanh số after the two rates (Owner on PR 1750), with a data bar.
+ */
+function addTrendSheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  { period, scope, today }: ReportBook,
+  trend: BriefTrend,
+  meta: ReportWorkbookMeta,
+) {
+  const columns = tableColumns(period, scope, 'team');
+  const worksheet = addPaperSheet(workbook, logo, {
+    name: t('reports.excel.sheet.trend'),
+    title: trend.heading,
+    subtitle: subtitleOf(meta),
+    widths: [WIDTH.name, WIDTH.date, WIDTH.date, ...columns.map((column) => WIDTH[column.format])],
+    headRows: 1,
+  });
+  const days = [t('reports.excel.trend.from'), t('reports.excel.trend.to')];
+  addHeadings(worksheet, [], [trend.firstColumn, ...days, ...columns.map((c) => c.heading)]);
+  const first = TABLE_ROW + 1;
+  const lines = trend.rows.map((row) => ({ row, name: row.name, kind: 'detail' as const }));
+  writeLines(worksheet, columns, lines, first, 4);
+  trend.rows.forEach(({ period: { start, end }, untilToday }, index) => {
+    const row = worksheet.getRow(first + index);
+    row.getCell(2).value = formatDate(start);
+    row.getCell(3).value = formatDate(untilToday ? today : end);
+  });
+}
+
+/** A term and what it means, as the last page of Bản tin has it. */
+export interface Definition {
+  readonly term: string;
+  readonly body: string;
+}
+
+/**
+ * Định nghĩa (mockup `defSheet`): a metric a row, its name in bold, what it means beside it; the
+ * file of the screen Forecast (E6b) has it too.
+ */
+export function addDefinitionsSheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  definitions: readonly Definition[],
+  subtitle: string,
+): ExcelJS.Worksheet {
+  const worksheet = addPaperSheet(workbook, logo, {
+    name: t('reports.excel.sheet.definitions'),
+    title: t('reports.def.title'),
+    subtitle,
+    widths: [24, 100],
+    headRows: 1,
+  });
+  addHeadings(worksheet, [], [t('reports.excel.def.term'), t('reports.excel.def.body')]);
+  definitions.forEach(({ term, body }, index) => {
+    const y = TABLE_ROW + 1 + index;
+    setText(worksheet, y, [1, 1], [{ text: term, font: { bold: true } }]);
+    setText(worksheet, y, [2, 2], [{ text: body }]);
+  });
+  return worksheet;
+}
+
 /**
  * The report as an `.xlsx` file (ADR-0011 phụ lục đợt e, mockup bao-cao.html `#excel`): Tóm tắt,
- * page 1 of Bản tin; then the two ledger sheets, Team – RM and Theo mốc, each row with every figure
- * of Sổ số in four named bands. Each sheet has the logo over its heading. Figures stay numbers
- * (money in the currency of the data, the two rates fractions shown as %), and the computed cells,
- * the team rows and Tổng are formulas with their results, so Excel goes on counting what the
- * receiver changes; a "—" of the screen is an empty cell.
+ * page 1 of Bản tin; the two ledger sheets, Team – RM and Theo mốc, each row with every figure of
+ * Sổ số in four named bands; HĐ hủy; Xu hướng when the report has it (`reportSheets`); Định
+ * nghĩa. Each sheet has the logo over its heading. Figures stay numbers
+ * (money in the currency of the data, the rates fractions shown as %), and the computed cells, the
+ * team rows and Tổng are formulas with their results, so Excel goes on counting what the receiver
+ * changes; a "—" of the screen is an empty cell.
  */
 export async function buildReportWorkbook(
   book: ReportBook,
   meta: ReportWorkbookMeta,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { workbook, logo } = await newPaperWorkbook();
-  for (const sheet of SHEETS) {
-    if (sheet === 'summary') addSummarySheet(workbook, logo, book, meta);
-    else addLedgerSheet(workbook, logo, book, meta, sheet);
-  }
+  addSummarySheet(workbook, logo, book, meta);
+  for (const sheet of ['ledger', 'marks'] as const)
+    addLedgerSheet(workbook, logo, book, meta, sheet);
+  addCancelledSheet(workbook, logo, book, meta);
+  if (book.trend) addTrendSheet(workbook, logo, book, book.trend, meta);
+  addDefinitionsSheet(workbook, logo, reportDefinitions(), subtitleOf(meta));
   return writePaperWorkbook(workbook);
 }
 
@@ -591,7 +753,16 @@ export async function exportReport(
     const rm = data.people.find((person) => scope.kind === 'rm' && person.id === scope.rmId);
     const rows = ledgerRows(data, period, scope, today);
     const summary = reportSummary(data, period, scope, today, rows.total);
-    const book = { period, scope, rows, rm: rm?.name ?? '', summary };
+    const book: ReportBook = {
+      period,
+      scope,
+      today,
+      rows,
+      rm: rm?.name ?? '',
+      summary,
+      trend: briefTrend(data, period, scope, today),
+      cancelled: cancelledPolicies(data, period, scope, today),
+    };
     bytes = await buildReportWorkbook(book, reportWorkbookMeta(viewing, madeAt));
   } catch {
     return { kind: 'failed', step: 'build' };

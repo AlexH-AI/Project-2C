@@ -177,6 +177,12 @@ export const en: EnglishMessages = {
   'reports.excel.change.same': 'Level with {range}',
   'reports.excel.change.none': 'Not compared with {range}',
   'reports.excel.change.rate': '{value}%',
+  'reports.excel.sheet.trend': 'Trends',
+  'reports.excel.sheet.definitions': 'Definitions',
+  'reports.excel.trend.from': 'From',
+  'reports.excel.trend.to': 'To',
+  'reports.excel.def.term': 'Metric',
+  'reports.excel.def.body': 'Definition',
   // E3a (Issue 1702): Ledger strip, five table tabs, row grouping, and empty states.
   'reports.ledger.summary': 'Period metrics',
   'reports.ledger.tables': 'Ledger tables',

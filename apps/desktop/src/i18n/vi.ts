@@ -1517,6 +1517,13 @@ export const vi = {
   'reports.excel.change.rate': '{value}%',
   'reports.excel.file': 'bao-cao',
   'reports.excel.fileRange': '{from}-den-{to}',
+  // E6a: HĐ hủy, Xu hướng, Định nghĩa (mockup bao-cao.html `cutSheet`, `trendSheet`, `defSheet`).
+  'reports.excel.sheet.trend': 'Xu hướng',
+  'reports.excel.sheet.definitions': 'Định nghĩa',
+  'reports.excel.trend.from': 'Từ ngày',
+  'reports.excel.trend.to': 'Đến ngày',
+  'reports.excel.def.term': 'Chỉ số',
+  'reports.excel.def.body': 'Định nghĩa',
   'storage.openFailed': 'Không mở được file dữ liệu',
   'storage.dataFolderModes':
     'Windows: %LOCALAPPDATA%\\com.heritas.lcrm, hoặc Project2C-data cạnh exe khi chạy portable; macOS: ~/Library/Application Support/com.heritas.lcrm',

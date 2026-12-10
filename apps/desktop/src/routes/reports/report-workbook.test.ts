@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import {
   calendarDate,
   customPeriod,
+  formatDate,
   highlights,
   periodOf,
   type Money,
@@ -14,17 +15,28 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   APPOINTMENTS,
   CUSTOMERS,
+  CUSTOMERS_B,
   PEOPLE,
   POLICIES,
+  POLICY_ROWS_B,
   STAGE_TRANSITIONS,
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import { setDataCurrency } from '../../i18n/language';
+import { nameMask } from '../../shell/name-mask';
 import { highlightText } from '../overview/highlight-text';
 import { addPaperSheet, newPaperWorkbook } from './paper-workbook';
 import { viewingText } from '../overview/overview-view';
-import { briefHeadline, briefLead, comparedLine, figureFormula } from './brief-view';
 import {
+  briefHeadline,
+  briefLead,
+  briefTrend,
+  comparedLine,
+  figureFormula,
+  reportDefinitions,
+} from './brief-view';
+import {
+  cancelledPolicies,
   ledgerHeadline,
   ledgerRows,
   type HeadlineFigure,
@@ -37,10 +49,12 @@ import {
   exportReport,
   reportFileName,
   reportSheetCount,
+  reportSheets,
   reportSummary,
   reportWorkbookMeta,
   summaryChange,
   type ExportData,
+  type ExportedReport,
   type ReportBook,
   type ReportSummary,
   type ReportWorkbookMeta,
@@ -146,7 +160,16 @@ const SUMMARY: ReportSummary = {
     { main: 'Sao Mai âm 530 tr', sub: '' },
   ],
 };
-const BOOK: ReportBook = { period: OCT, scope: ALL, rows: ROWS, rm: '', summary: SUMMARY };
+const BOOK: ReportBook = {
+  period: OCT,
+  scope: ALL,
+  today: calendarDate(2026, 10, 15),
+  rows: ROWS,
+  rm: '',
+  summary: SUMMARY,
+  cancelled: [],
+  trend: null,
+};
 
 async function read(book: ReportBook, meta = META): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();
@@ -219,13 +242,14 @@ function misworked(sheet: ExcelJS.Worksheet): string[] {
 }
 
 describe('buildReportWorkbook', () => {
-  it('has three sheets, Tóm tắt, Team – RM, Theo mốc (E6a adds the others)', async () => {
+  it('writes Xu hướng only when the book has it', async () => {
     expect((await read(BOOK)).worksheets.map((sheet) => sheet.name)).toEqual([
       'Tóm tắt',
       'Team – RM',
       'Theo mốc',
+      'HĐ hủy',
+      'Định nghĩa',
     ]);
-    expect(reportSheetCount()).toBe(3);
   });
 
   it('heads every sheet with the logo over row 1, both pieces put in the file once', async () => {
@@ -476,7 +500,7 @@ describe('buildReportWorkbook', () => {
     expect(week.getWorksheet('Theo mốc')!.getCell('A4').text).toBe('Ngày');
     // Doanh số after the two rates on every sheet, KPI or not (Owner on PR 1750, not the mockup).
     for (const each of [
-      ...week.worksheets.slice(1),
+      ...week.worksheets.slice(1, 3),
       (await read(BOOK)).getWorksheet('Theo mốc')!,
     ]) {
       expect(values(each, 4).slice(5, 9), each.name).toEqual([
@@ -503,7 +527,7 @@ describe('buildReportWorkbook', () => {
     ]);
     // Money wide enough for 100 tỷ in bold; a count stays narrow (review of PR 1750).
     expect(['B', 'E', 'I', 'J'].map((column) => sheet.getColumn(column).width)).toEqual([
-      13, 17, 17, 17,
+      16, 17, 17, 17,
     ]);
     expect(sheet.getCell('Z2').border.bottom).toEqual({
       style: 'medium',
@@ -536,7 +560,7 @@ describe('buildReportWorkbook', () => {
     };
     for (const book of [BOOK, team, rm]) {
       const [first, ...sheets] = (await read(book)).worksheets;
-      expect(sheets).toHaveLength(2);
+      expect(sheets).toHaveLength(4);
       for (const sheet of sheets) {
         const where = `${book.scope.kind} ${book.period.kind} ${sheet.name}`;
         expect([sheet.getCell('A3').fill, sheet.getCell('B3').fill], where).toEqual([NAVY, NAVY]);
@@ -587,7 +611,7 @@ describe('buildReportWorkbook', () => {
   });
 
   it('keeps the headings and names in view, and prints A4 landscape, one page wide', async () => {
-    for (const sheet of (await read(BOOK)).worksheets.slice(1)) {
+    for (const sheet of (await read(BOOK)).worksheets.slice(1, 3)) {
       expect(sheet.views[0]).toMatchObject({ state: 'frozen', xSplit: 1, ySplit: 4 });
       expect(sheet.pageSetup).toMatchObject({
         paperSize: 9,
@@ -636,14 +660,14 @@ describe('buildReportWorkbook', () => {
     expect(marks.getCell('H7').value).toEqual({ formula: 'IFERROR(B7/J7,"")' });
     // Tóm tắt has no Chuyển RF, so its Tỷ lệ chốt is a number: a row begun without RF leaves its
     // cell empty, and the big number over Tổng is "—" with no formula, as on page 1 of Bản tin.
-    const tóm = workbook.getWorksheet('Tóm tắt')!;
-    expect(texts(tóm, 'H14', 'A16', 'A17')).toEqual(['Tỷ lệ chốt', 'Sao Mai', 'Tổng']);
-    expect(['H15', 'H16', 'H17'].map((address) => tóm.getCell(address).value)).toEqual([
+    const front = workbook.getWorksheet('Tóm tắt')!;
+    expect(texts(front, 'H14', 'A16', 'A17')).toEqual(['Tỷ lệ chốt', 'Sao Mai', 'Tổng']);
+    expect(['H15', 'H16', 'H17'].map((address) => front.getCell(address).value)).toEqual([
       1,
       null,
       null,
     ]);
-    expect(tóm.getCell('F8').value).toBe('—');
+    expect(front.getCell('F8').value).toBe('—');
   });
 
   it('Theo mốc adds up the marks, but its Khách hàng are those at the end of the period', async () => {
@@ -734,6 +758,8 @@ describe('buildReportWorkbook', () => {
         'Summary',
         'Team – RM',
         'By interval',
+        'Policies cancelled',
+        'Definitions',
       ]);
       const sheet = workbook.getWorksheet('Team – RM')!;
       expect(bands(sheet).map(([text]) => text)).toEqual([
@@ -749,6 +775,34 @@ describe('buildReportWorkbook', () => {
       // A dollar but USD names its code: no "($)" shared by four currencies (ADR-0018 §4).
       setDataCurrency('AUD', 'vi');
       expect((await ledger()).getCell('J4').text).toBe('Monthly target (KPI) ($ AUD)');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  it('writes on Định nghĩa the words of the last page of Bản tin, and nothing after', async () => {
+    const written = async (name: string) => {
+      const sheet = (await read(BOOK)).getWorksheet(name)!;
+      const said = reportDefinitions();
+      expect(said.map((_, k) => texts(sheet, `A${4 + k}`, `B${4 + k}`))).toEqual(
+        said.map(({ term, body }) => [term, body]),
+      );
+      expect(sheet.rowCount).toBe(3 + said.length);
+      return sheet;
+    };
+    expect(texts(await written('Định nghĩa'), 'A3', 'B3', 'A4', 'A11')).toEqual([
+      'Chỉ số',
+      'Định nghĩa',
+      'Tổng số HĐ',
+      'Kỳ so sánh',
+    ]);
+    try {
+      setDataCurrency('USD', 'vi');
+      expect(texts(await written('Definitions'), 'A1', 'A4', 'A11')).toEqual([
+        'Metric definitions',
+        'Total policies',
+        'Comparison period',
+      ]);
     } finally {
       setDataCurrency('VND', 'vi');
     }
@@ -774,9 +828,10 @@ describe('buildReportWorkbook', () => {
       total: { ...ROWS.total, target: null },
     };
     const workbook = await read({ ...BOOK, rows });
-    const [tóm, sổ] = [workbook.getWorksheet('Tóm tắt')!, workbook.getWorksheet('Team – RM')!];
-    expect(['J17', 'K17'].map((address) => tóm.getCell(address).value)).toEqual([null, null]);
-    expect(['J10', 'K10', 'J8'].map((address) => sổ.getCell(address).value)).toEqual([
+    const front = workbook.getWorksheet('Tóm tắt')!;
+    const teams = workbook.getWorksheet('Team – RM')!;
+    expect(['J17', 'K17'].map((address) => front.getCell(address).value)).toEqual([null, null]);
+    expect(['J10', 'K10', 'J8'].map((address) => teams.getCell(address).value)).toEqual([
       null,
       null,
       null,
@@ -1008,6 +1063,128 @@ describe('exportReport', () => {
     await workbook.xlsx.load(write.mock.calls[0]![1].buffer);
     const sheet = workbook.getWorksheet('Team – RM')!;
     expect([sheet.rowCount, sheet.getCell('A5').text]).toEqual([5, 'An']);
+  });
+
+  /** The workbook `exportReport` writes for `report` with `over`. */
+  async function exported(over: Partial<ExportedReport> = {}): Promise<ExcelJS.Workbook> {
+    const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<undefined>>(
+      async () => undefined,
+    );
+    await exportReport({ ...report, ...over }, write);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(write.mock.calls[0]![1].buffer);
+    return workbook;
+  }
+
+  it('lists the sheets of a report by its period, its scope and today (G3 đợt e điểm 11)', async () => {
+    const all = ['summary', 'ledger', 'marks', 'cancelled', 'trend', 'definitions'];
+    const but = (...gone: string[]) => all.filter((sheet) => !gone.includes(sheet));
+    const sheets = (period: Period) => reportSheets(data, period, ALL, today);
+    expect(sheets(periodOf('month', today))).toEqual(all);
+    expect(sheets(report.period)).toEqual(all);
+    expect(sheets(periodOf('week', today))).toEqual(all);
+    expect(sheets(periodOf('year', today))).toEqual(all);
+    expect(sheets(periodOf('day', today))).toEqual(but('trend'));
+    const custom = customPeriod(calendarDate(2027, 1, 1), calendarDate(2027, 1, 20));
+    expect(sheets(custom)).toEqual(but('trend'));
+    // The first month of the data has no month before it: no Xu hướng, as Bản tin.
+    expect(sheets(periodOf('month', calendarDate(2026, 12, 1)))).toEqual(but('trend'));
+    const running = { ...report, period: periodOf('month', today) };
+    expect(reportSheetCount(running)).toBe(6);
+    expect(reportSheetCount({ ...report, period: periodOf('day', today) })).toBe(5);
+    expect((await exported(running)).worksheets.map((sheet) => sheet.name)).toEqual([
+      'Tóm tắt',
+      'Team – RM',
+      'Theo mốc',
+      'HĐ hủy',
+      'Xu hướng',
+      'Định nghĩa',
+    ]);
+  });
+
+  it('lists on HĐ hủy each policy cancelled in the period, its customer in full, then Tổng', async () => {
+    const policies = POLICY_ROWS_B.filter((row) => !row.deleted).map((row) => row.policy);
+    const scenarioB = { ...data, customers: CUSTOMERS_B, policies };
+    const period = periodOf('month', calendarDate(2028, 1, 1));
+    const on = { ...report, data: scenarioB, period, today: calendarDate(2028, 2, 20) };
+    nameMask.set(true);
+    const workbook = await exported(on).finally(() => nameMask.set(false));
+    const sheet = workbook.getWorksheet('HĐ hủy')!;
+    const list = cancelledPolicies(scenarioB, period, ALL, on.today);
+    expect(list.map((one) => one.customer)).toEqual(['KH 12', 'KH 14', 'KH 13', 'KH 11']);
+    expect(values(sheet, 3)).toEqual([
+      'Ngày hủy',
+      'Khách hàng',
+      'RM',
+      'Team',
+      'Ngày phát hành',
+      'FYP hủy (VNĐ)',
+    ]);
+    list.forEach((one, k) =>
+      expect(values(sheet, 4 + k)).toEqual([
+        formatDate(one.cancelledDate),
+        one.customer,
+        one.rm,
+        one.team,
+        formatDate(one.issuedDate),
+        one.cancelledFyp,
+      ]),
+    );
+    expect(texts(sheet, 'A8', 'B8')).toEqual(['Tổng', '4 HĐ']);
+    expect(sheet.getCell('F8').value).toEqual({ formula: 'SUM(F4:F7)', result: 1_080e6 });
+    expect(sheet.getCell('F8').border.bottom).toMatchObject({ style: 'double' });
+    expect(misworked(sheet)).toEqual([]);
+    // None cancelled: the headings alone.
+    const before = customPeriod(calendarDate(2028, 1, 1), calendarDate(2028, 1, 10));
+    expect((await exported({ ...on, period: before })).getWorksheet('HĐ hủy')!.rowCount).toBe(3);
+  });
+
+  it('gives Xu hướng the periods of Bản tin, Doanh số after the rates, KPI in a Month', async () => {
+    const march = periodOf('month', today);
+    const sheet = (await exported({ ...report, period: march })).getWorksheet('Xu hướng')!;
+    const trend = briefTrend(data, march, ALL, today)!;
+    expect(sheet.getCell('A1').text).toBe(trend.heading);
+    expect(values(sheet, 3)).toEqual([
+      'Tháng',
+      'Từ ngày',
+      'Đến ngày',
+      'HĐ phát hành',
+      'HĐ hủy',
+      'Tổng số HĐ',
+      'FYP phát hành (VNĐ)',
+      'FYP hủy (VNĐ)',
+      'Tỷ lệ hủy',
+      'Tỷ lệ chốt',
+      'Doanh số (VNĐ)',
+      'KPI tháng (VNĐ)',
+      'Đạt KPI',
+    ]);
+    expect(trend.rows.map((_, k) => texts(sheet, `A${4 + k}`, `B${4 + k}`, `C${4 + k}`))).toEqual(
+      trend.rows.map(({ name, period, untilToday }) => [
+        name,
+        formatDate(period.start),
+        formatDate(untilToday ? today : period.end),
+      ]),
+    );
+    // January has a KPI tháng: Đạt KPI is Doanh số ÷ KPI tháng, Doanh số FYP phát hành − FYP hủy.
+    const y = 4 + trend.rows.findIndex((row) => row.period.start.month === 1);
+    expect(sheet.getCell(`L${y}`).value).toBe(3e9);
+    expect(sheet.getCell(`K${y}`).value).toMatchObject({ formula: `G${y}-H${y}` });
+    expect(sheet.getCell(`M${y}`).value).toMatchObject({ formula: `IFERROR(K${y}/L${y},"")` });
+    expect(misworked(sheet)).toEqual([]);
+    expect(formats(sheet).map(({ ref }) => ref)).toEqual([
+      trend.rows.map((_, k) => `K${4 + k}`).join(' '),
+    ]);
+    // A Week, a Year, the RM scope: no KPI tháng, no Đạt KPI.
+    const rm: Scope = { kind: 'rm', rmId: 're-an' };
+    for (const over of [
+      { period: periodOf('week', today) },
+      { period: periodOf('year', today) },
+      { period: march, scope: rm },
+    ]) {
+      const other = (await exported({ ...report, ...over })).getWorksheet('Xu hướng')!;
+      expect(values(other, 3).at(-1)).toBe('Doanh số (VNĐ)');
+    }
   });
 
   it('fails at writing when the file cannot be written', async () => {
