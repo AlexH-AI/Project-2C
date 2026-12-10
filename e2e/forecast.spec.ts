@@ -1,3 +1,4 @@
+import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Page } from './fixtures';
 import {
   fullNamesShown,
@@ -582,6 +583,8 @@ test('Xuất Excel, last on the toolbar, in a window of 1 100 × 700 too, downlo
   expect(await pastTheWindow(page)).toEqual([]);
 
   await pickScope(page, { team: 'Sao Mai' });
+  // The names masked on screen: the file holds them in full.
+  await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
   const download = page.waitForEvent('download');
   await buttons.last().click();
   const file = await download;
@@ -592,7 +595,11 @@ test('Xuất Excel, last on the toolbar, in a window of 1 100 × 700 too, downlo
     'Lịch hẹn',
     'Định nghĩa',
   ]);
-  expect(workbook.getWorksheet('Lịch hẹn')!.getCell('A2').text).toMatch(
+  const schedule = workbook.getWorksheet('Lịch hẹn')!;
+  expect(schedule.getCell('A2').text).toMatch(
     /^15\/09\/2026 – 30\/09\/2026 · Team Sao Mai · \d+ lịch · Lập lúc \d\d:\d\d ngày 15\/09\/2026$/,
   );
+  const names = schedule.getColumn(4).values.slice(4) as string[];
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) expect(name).not.toBe(maskName(name));
 });

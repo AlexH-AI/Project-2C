@@ -1932,7 +1932,7 @@ export const vi = {
   'forecast.schedule.carrying': 'tính ở ngày này',
   'forecast.schedule.other': 'không cộng: KH tính theo số ở lịch {date}',
   'forecast.schedule.missing': 'chưa tính: thiếu case size',
-  // File Excel của màn Forecast (E6b; mockup bao-cao.html `apptSheet`): tên file ASCII như file Báo cáo.
+  // The Excel file of Forecast (E6b; mockup bao-cao.html `apptSheet`): an ASCII file name, as Báo cáo's.
   'forecast.excel.file': 'forecast',
   'forecast.excel.schedule': 'Lịch hẹn thuộc Forecast',
   'forecast.excel.count': '{count} lịch',
