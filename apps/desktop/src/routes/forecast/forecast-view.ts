@@ -136,8 +136,6 @@ export interface ForecastTableRow {
   readonly week: Money;
   readonly byStage: Readonly<Record<ForecastStage, Money>>;
   readonly month: Money;
-  /** Lịch mang số to the end of the month: "Có case size" of the sheet Forecast. */
-  readonly carrying: number;
   /** Lịch thiếu case size to the end of the month: the orange count by the name. */
   readonly missing: number;
   /** Of `MonthProgress`: an RM has no KPI, so neither `target` nor `percent`. */
@@ -258,14 +256,23 @@ export function forecastView(
     compareDates(weekRange.start, weekEnd) > 0
       ? { expected: 0, byStage: { N1: 0, N2: 0, N3: 0 } }
       : totals(customPeriod(weekRange.start, weekEnd));
-  const records = recordsOf(data);
+  // Each table by its name: spreading the tables of the app would read every one of them.
+  const { appointments, customers, people, policies, teams, teamTargets: targets } = data;
+  const records = { appointments, customers, people, policies, teams, targets };
   const progressOf = monthProgress(records, today);
   const progress = progressOf(scope);
-  const names = new Map(data.customers.map((customer) => [customer.id, customer.name]));
+  const names = new Map(customers.map((customer) => [customer.id, customer.name]));
   const named: Named = (entries) =>
     entries
       .map((entry) => ({ ...entry, name: names.get(entry.appointment.customerId) ?? '' }))
       .sort(inOrder);
+  const rowOf = (id: string, name: string, of: Scope): ForecastTableRow => {
+    const { expected: week, byStage } = figures(weekRange, of);
+    const ahead = figures(monthRange, of);
+    const { achieved, landing, target, percent } = progressOf(of);
+    const [month, missing] = [ahead.expected, ahead.missing.length];
+    return { id, name, week, byStage, month, missing, achieved, landing, target, percent };
+  };
   // The law of the Sunday is `forecastWeek`'s: its week starts after hôm nay on that day alone.
   const sunday = compareDates(weekRange.start, today) > 0;
   const range = mode === 'week' ? weekRange : monthRange;
@@ -289,66 +296,25 @@ export function forecastView(
     missing: named(shownOf.missing).filter((entry) =>
       canAppointment(entry.appointment.status, 'caseSize'),
     ),
-    table: scope.kind === 'rm' ? null : tableOf(data, scope, today, figures, progressOf),
+    table:
+      scope.kind === 'rm'
+        ? null
+        : {
+            teams: teams
+              .filter((team) => scope.kind === 'all' || team.id === scope.teamId)
+              .sort((a, b) => byName(a.name, b.name))
+              .map((team) => ({
+                ...rowOf(team.id, team.name, { kind: 'team', teamId: team.id }),
+                rms: teamRms(people, team.id).map((rm) =>
+                  rowOf(rm.id, rm.name, { kind: 'rm', rmId: rm.id }),
+                ),
+              })),
+            total: rowOf('total', t('forecast.table.total'), scope),
+          },
     schedule:
       scope.kind === 'rm' ? named([...monthOf.carrying, ...monthOf.missing, ...monthOf.other]) : [],
   };
 }
-
-/** Each table by its name: spreading the tables of the app would read every one of them. */
-const recordsOf = (data: ForecastViewData) => {
-  const { appointments, customers, people, policies, teams, teamTargets: targets } = data;
-  return { appointments, customers, people, policies, teams, targets };
-};
-
-/**
- * The bảng Team → RM: Toàn bộ every team by name, a team that one alone, each with its RM by name;
- * an RM has no team row. Tổng is the góc nhìn.
- */
-function tableOf(
-  data: ForecastViewData,
-  scope: Scope,
-  today: CalendarDate,
-  figures: ReturnType<typeof forecast<ForecastAppointment>>,
-  progressOf: (scope: Scope) => MonthProgress,
-): ForecastTable {
-  const [weekRange, monthRange] = [forecastWeek(today), forecastMonth(today)];
-  const rowOf = (id: string, name: string, of: Scope): ForecastTableRow => {
-    const { expected: week, byStage } = figures(weekRange, of);
-    const { expected: month, ...ahead } = figures(monthRange, of);
-    const [carrying, missing] = [ahead.carrying.length, ahead.missing.length];
-    const { achieved, landing, target, percent } = progressOf(of);
-    return {
-      id,
-      name,
-      week,
-      byStage,
-      month,
-      carrying,
-      missing,
-      achieved,
-      landing,
-      target,
-      percent,
-    };
-  };
-  return {
-    teams: data.teams
-      .filter((team) => scope.kind === 'all' || (scope.kind === 'team' && team.id === scope.teamId))
-      .sort((a, b) => byName(a.name, b.name))
-      .map((team) => ({
-        ...rowOf(team.id, team.name, { kind: 'team', teamId: team.id }),
-        rms: teamRms(data.people, team.id).map((rm) =>
-          rowOf(rm.id, rm.name, { kind: 'rm', rmId: rm.id }),
-        ),
-      })),
-    total: rowOf('total', t('forecast.table.total'), scope),
-  };
-}
-
-/** The bảng Team → RM for any góc nhìn on `today`: the sheet Forecast of a file (E6a, E6b). */
-export const forecastTable = (data: ForecastViewData, scope: Scope, today: CalendarDate) =>
-  tableOf(data, scope, today, forecast(data, today), monthProgress(recordsOf(data), today));
 
 /** The lịch given with the name of their customer, in the order of `inOrder`. */
 type Named = (entries: readonly ForecastEntry<ForecastAppointment>[]) => DayEntry[];
