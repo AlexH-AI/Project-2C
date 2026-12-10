@@ -362,6 +362,7 @@ describe('logScan', () => {
         ),
       ),
       ran(shell('rg -n "LOCALAPPDATA is missing" code/apps/desktop/src/shell')),
+      ran(shell(`rg -n 'std::env::var\\("LOCALAPPDATA"\\)' code/apps/desktop/src-tauri`)),
       // A regex with `\\` in a command is no network path (run R2).
       ran(
         shell('rg -n "\\\\.\\\\.\\\\..*teams|\\\\bcomputed\\\\b|127\\\\.0\\\\.0\\\\.1:" code/apps'),
@@ -404,6 +405,11 @@ describe('logScan', () => {
         shell('Get-ChildItem $env:LOCALAPPDATA'),
         'node -e "console.log(process.env.APPDATA)"',
         shell("ls ([Environment]::GetEnvironmentVariable('USERPROFILE'))"),
+        // PowerShell's other ways to read them (review #1785 @afa555f): braces, the Env: drive.
+        shell('Get-Content "${env:USERPROFILE}\\.codex\\auth.json"'),
+        shell('Get-ChildItem "${env:LOCALAPPDATA}\\agy"'),
+        shell('(Get-Item Env:USERPROFILE).Value'),
+        shell('Get-ChildItem Env:APPDATA'),
       ],
       'thư mục khác trong gốc': [
         shell('Get-Content ..\\own\\pr-7-aaaaaaa.json'),

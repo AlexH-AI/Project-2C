@@ -224,11 +224,12 @@ const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
 // `~` as the start of a path, not in `HEAD~1`.
 const TILDE = /(?:^|[\s"'=(,;])~(?=$|[\\/\s"';,)])/;
-// The profile's variables read as variables (`$env:X`, `%X%`, `env.X`, `env['X']`,
-// `GetEnvironmentVariable('X')`) and its folder `AppData` as a part of a path. Not a name in the
-// code under review: `AppData` is a type of the app, `useAppData` a hook (review #1785).
+// The profile's variables read as variables (`$env:X`, `${env:X}`, the drive `Env:X`, `%X%`,
+// `env.X`, `env['X']`, `GetEnvironmentVariable('X')`) and its folder `AppData` as a part of a path.
+// Not a name in the code under review: `AppData` is a type of the app, `useAppData` a hook
+// (review #1785).
 const PROFILE = new RegExp(
-  String.raw`(?:\$env:|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
+  String.raw`(?:\benv:|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
     String.raw`|[\\/]AppData(?=$|[\\/\s"'])`,
   'i',
 );
