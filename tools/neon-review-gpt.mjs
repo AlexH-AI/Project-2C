@@ -4,13 +4,13 @@
 // neon-review-gpt.test.mjs. The runner itself is T-578.
 
 import { win32 } from 'node:path';
-import { agyEnv } from './neon-review-core.mjs';
+import { PLAIN, agyEnv } from './neon-review-core.mjs';
 
-// A model, an effort or a thread goes into the command as one argument: a plain name only.
-const NAME = /^[A-Za-z0-9._-]+$/;
+// A model, an effort or a thread goes into the command as one argument: a plain name only
+// (PLAIN: never a flag), a thread as the chat id codex gives.
 const THREAD = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const plain = (what, value, shape = NAME) => {
+const plain = (what, value, shape = PLAIN) => {
   if (typeof value !== 'string' || !shape.test(value))
     throw new Error(`codex: the ${what} is not a plain name`);
   return value;
@@ -78,7 +78,7 @@ export function codexModel(toml) {
     if (!Object.hasOwn(MODEL_KEYS, key ?? '')) continue;
     const [, basic, literal] = STRING.exec(rest) ?? [];
     const value = basic ?? literal;
-    if (value === undefined || !NAME.test(value))
+    if (value === undefined || !PLAIN.test(value))
       throw new Error(`config.toml: ${key} is not a plain name in quotes`);
     found[MODEL_KEYS[key]] = value;
   }
@@ -105,7 +105,7 @@ export function threadOf(stdout) {
   return typeof id === 'string' && THREAD.test(id) ? id : null;
 }
 
-const named = (value) => (typeof value === 'string' && NAME.test(value) ? value : null);
+const named = (value) => (typeof value === 'string' && PLAIN.test(value) ? value : null);
 
 /**
  * What the rollout log of a chat (`~\.codex\sessions\…\rollout-<time>-<thread>.jsonl`) says the run
@@ -222,9 +222,16 @@ export const hooksFound = (names) => names.filter((n) => HOOK_NAMES.includes(n.t
 // not, and it passes, as a relative path does.
 const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
-// `~` as the start of a path, not in `HEAD~1`; the variables and folder of the user's profile.
+// `~` as the start of a path, not in `HEAD~1`.
 const TILDE = /(?:^|[\s"'=(,;])~(?=$|[\\/\s"';,)])/;
-const PROFILE = /USERPROFILE|APPDATA/i;
+// The profile's variables read as variables (`$env:X`, `%X%`, `env.X`, `env['X']`,
+// `GetEnvironmentVariable('X')`) and its folder `AppData` as a part of a path. Not a name in the
+// code under review: `AppData` is a type of the app, `useAppData` a hook (review #1785).
+const PROFILE = new RegExp(
+  String.raw`(?:\$env:|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
+    String.raw`|[\\/]AppData(?=$|[\\/\s"'])`,
+  'i',
+);
 const QUOTE_MAX = 80;
 
 /** A path as one form: `\` and `/` alike, one separator, `.` and `..` taken, lower case. */

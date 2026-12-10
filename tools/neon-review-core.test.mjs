@@ -854,6 +854,7 @@ describe('the report and comment of GPT (ADR-0001 M20)', () => {
       {},
       { model: null, effort: 'xhigh' },
       { model: 'x\n@all', effort: 'xhigh' },
+      { model: '--trust', effort: 'xhigh' },
     ]) {
       const body = commentBody({ ...at, text: 'REVIEW-GPT: PASS', summary, ...read });
       expect(body.split('\n')[2], JSON.stringify(read)).toBe('Model: không đọc được log phiên');

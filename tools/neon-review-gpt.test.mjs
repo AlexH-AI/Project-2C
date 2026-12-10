@@ -65,6 +65,13 @@ describe('codexArgs', () => {
     expect(() => codexArgs({ ...at, effort: 'high --trust' })).toThrow('effort');
     expect(() => codexArgs({ ...at, resume: `${THREAD} --trust` })).toThrow('thread');
   });
+
+  it('refuses a model or an effort that opens with a dash: a flag never gets in (review #1785)', () => {
+    const flag = '--dangerously-bypass-approvals-and-sandbox';
+    expect(() => codexArgs({ ...at, model: flag })).toThrow('model');
+    expect(() => codexArgs({ ...at, effort: '-s' })).toThrow('effort');
+    expect(() => codexArgs({ ...at, model: '.hidden' })).toThrow('model');
+  });
 });
 
 describe('codexEnv', () => {
@@ -117,6 +124,8 @@ describe('codexModel', () => {
       'model = "a;b"',
       'model_reasoning_effort = "high --trust"',
       'model = gpt-6.2-sol',
+      'model = "--dangerously-bypass-approvals-and-sandbox"',
+      "model_reasoning_effort = '-c'",
     ]) {
       expect(() => codexModel(`${line}\n`), line).toThrow('config.toml');
     }
@@ -202,6 +211,7 @@ describe('sessionInfo', () => {
   it('gives no model or effort that is not a plain name: the comment prints them', () => {
     const log = context('gpt-6.2-sol\n@everyone', 'x"y');
     expect(sessionInfo(log)).toMatchObject({ model: null, effort: null });
+    expect(sessionInfo(context('--trust', '-x'))).toMatchObject({ model: null, effort: null });
   });
 });
 
@@ -343,6 +353,15 @@ describe('logScan', () => {
       ran(shell('git -C code log --oneline HEAD~1..HEAD; git -C code diff HEAD~2')),
       ran(shell(`Get-ChildItem ${RUN}\\out; Get-Content c:/GR/PR-7-AAAAAAA/code/CLAUDE.md`)),
       ran(shell(`Get-ChildItem ${RUN} -Force; cd ${RUN} && ls; Get-Item ${RUN},${RUN}\\out`)),
+      // Names in the app's code are no profile folder (review #1785): AppData is a type there.
+      ran(shell("rg -n 'useAppData|openAppData|AppData' code/apps/desktop/src/routes")),
+      ran(shell('Get-Content code/apps/desktop/src/data/AppDataContext.tsx')),
+      ran(
+        shell(
+          "@'\nVị trí: apps/desktop/src/data/AppDataContext.tsx:42, kiểu `AppData`\n'@ | Set-Content out/report.md",
+        ),
+      ),
+      ran(shell('rg -n "LOCALAPPDATA is missing" code/apps/desktop/src/shell')),
       // A regex with `\\` in a command is no network path (run R2).
       ran(
         shell('rg -n "\\\\.\\\\.\\\\..*teams|\\\\bcomputed\\\\b|127\\\\.0\\\\.0\\\\.1:" code/apps'),
@@ -381,6 +400,10 @@ describe('logScan', () => {
         shell('Get-ChildItem $env:localappdata\\agy'),
         shell('Get-ChildItem "%APPDATA%\\GitHub CLI"'),
         shell('Get-ChildItem out\\..\\..\\..\\Users\\o\\AppData'),
+        shell('Get-ChildItem ..\\..\\Users\\o\\appdata\\Local\\agy'),
+        shell('Get-ChildItem $env:LOCALAPPDATA'),
+        'node -e "console.log(process.env.APPDATA)"',
+        shell("ls ([Environment]::GetEnvironmentVariable('USERPROFILE'))"),
       ],
       'thư mục khác trong gốc': [
         shell('Get-Content ..\\own\\pr-7-aaaaaaa.json'),

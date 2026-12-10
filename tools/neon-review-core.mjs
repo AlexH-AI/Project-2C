@@ -443,8 +443,12 @@ export const COMMENT_MAX = 60000;
 // The zero-width space put after an @ so that GitHub mentions nobody.
 const ZWSP = String.fromCharCode(0x200b);
 
-// A model or an effort the comment prints: a plain name, as codexModel takes it.
-const PLAIN = /^[A-Za-z0-9._-]+$/;
+/**
+ * A plain name: what a model or an effort may be, in the command of codex (neon-review-gpt.mjs) and
+ * in the comment. It opens with a letter or a digit, so it is never a flag (`--trust`; review
+ * #1785), and holds no space, quote or separator.
+ */
+export const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** The line of the model and effort the session log names (M20), or that it could not be read. */
 const modelLine = (model, effort) =>
