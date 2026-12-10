@@ -69,6 +69,10 @@ export function currencyHeading(): string {
   return codeAfter ? `${symbol} ${code}` : symbol;
 }
 
+/** The heading of a column of money, its currency after it: "Doanh số (VNĐ)". */
+export const moneyHeading = (label: string): string =>
+  t('reports.excel.money', { label, currency: currencyHeading() });
+
 /** The two pieces of the logo on paper, each put in the workbook once (mockup `sumSheet`). */
 export interface PaperLogo {
   readonly tree: number;

@@ -20,6 +20,7 @@ import { navigate } from '../../shell/useRoute';
 import { CARD_SKIN, HEADING } from '../classes';
 import { formatAmountCompact } from '../money-view';
 import { KPI_STEP, kpiText } from '../overview/overview-view';
+import { useExport } from '../reports/ReportExport';
 import { Boundary } from '../team/Boundary';
 import { TeamDialog } from '../team/TeamDialogs';
 import { groupByTeam } from '../team/team-view';
@@ -428,6 +429,7 @@ function ForecastBody() {
   const closeKpi = () => setKpiTeam(null);
   const { start, end } = view.range;
   const scope = scopeName(picked, data.teams, data.people);
+  const exporter = useExport('forecast');
 
   return (
     <>
@@ -436,6 +438,17 @@ function ForecastBody() {
           <span aria-live="polite">
             {joinParts([t('forecast.today', { date: day(today, formatDate(today)) }), scope])}
           </span>
+        }
+        // Xuất Excel, the main button (D-f; mockup forecast.html): the file of the góc nhìn, on
+        // "Lưu ý"; off by `aria-disabled` while it writes, which keeps the focus on it (DR6-186).
+        actions={
+          <Button
+            variant="primary"
+            aria-disabled={exporter.busy || undefined}
+            onClick={() => exporter.start({ file: 'forecast', scope: picked })}
+          >
+            {exporter.busy ? t('reports.exporting') : t('reports.export')}
+          </Button>
         }
       />
       <div data-part className="flex min-h-8.5 items-center gap-3">

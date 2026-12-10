@@ -1,10 +1,13 @@
+import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Page } from './fixtures';
 import {
   fullNamesShown,
   lowestContrast,
   markOs,
+  pastTheWindow,
   pickScope,
   pressButton,
+  readWorkbook,
   recordMoves,
   screenSub,
   seededNames,
@@ -119,7 +122,7 @@ test('the đường băng of the month stands on both sides of the switch; its K
   await expect(card).toContainText('Doanh số 01/09 – 15/09');
   await expect(card).toContainText(/15\/09 – 30\/09 · \d+ lịch/);
   // The whole: the KPI is the sum of the teams, with its mark on the bar and the line of the nhịp.
-  await expect(card).toContainText(/tổng 3 team · đã đạt [\d.]+%/);
+  await expect(card).toContainText(/tổng 3 team · đã đạt [\d.,]+%/);
   await expect(card).toContainText(/về đích .+ · [\d.,]+% KPI · (còn thiếu|vượt) /);
   await expect(card.getByRole('img')).toHaveAccessibleName(
     /^Đường băng: đã đạt .+, dự kiến .+, KPI .+$/,
@@ -140,7 +143,7 @@ test('the đường băng of the month stands on both sides of the switch; its K
   expect(await card.innerText()).toBe(ofMonth);
 
   await pickScope(page, { team: 'Sao Mai' });
-  await expect(card).toContainText(/Team Sao Mai · đã đạt [\d.]+%/);
+  await expect(card).toContainText(/Team Sao Mai · đã đạt [\d.,]+%/);
   await expect(card).toContainText(PACE);
 
   // An RM has no KPI of its own: no mark, no percentage, no nhịp.
@@ -566,4 +569,37 @@ test('a Forecast that fails to draw says so in its own words; Thử lại draws 
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(lead(page, MONTH)).toBeVisible();
+});
+
+test('Xuất Excel, last on the toolbar, in a window of 1 100 × 700 too, downloads the file of Forecast (E6b)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await openForecast(page);
+  const buttons = page.getByRole('banner').getByRole('button');
+  await expect(buttons.last()).toHaveText('Xuất Excel');
+  const last = (await buttons.last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(1100);
+  expect(await pastTheWindow(page)).toEqual([]);
+
+  await pickScope(page, { team: 'Sao Mai' });
+  // The names masked on screen: the file holds them in full.
+  await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
+  const download = page.waitForEvent('download');
+  await buttons.last().click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('forecast_team-sao-mai_2026-09-15.xlsx');
+  const workbook = await readWorkbook(file);
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+    'Forecast',
+    'Lịch hẹn',
+    'Định nghĩa',
+  ]);
+  const schedule = workbook.getWorksheet('Lịch hẹn')!;
+  expect(schedule.getCell('A2').text).toMatch(
+    /^15\/09\/2026 – 30\/09\/2026 · Team Sao Mai · \d+ lịch · Lập lúc \d\d:\d\d ngày 15\/09\/2026$/,
+  );
+  const names = schedule.getColumn(4).values.slice(4) as string[];
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) expect(name).not.toBe(maskName(name));
 });

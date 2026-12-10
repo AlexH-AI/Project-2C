@@ -1402,13 +1402,18 @@ describe('addForecastSheet', () => {
     policies: POLICIES_D,
     teamTargets: TEAM_TARGETS_D,
   };
-  async function sheetOf(scope: Scope, rm = '') {
-    const table = forecastTable(DATA, scope, FORECAST_TODAY);
+  async function sheetOf(
+    scope: Scope,
+    rm = '',
+    today = FORECAST_TODAY,
+    table = forecastTable(DATA, scope, today),
+  ) {
     const { workbook, logo } = await newPaperWorkbook();
-    addForecastSheet(workbook, logo, { table, scope, rm, today: FORECAST_TODAY, subtitle: '' });
+    addForecastSheet(workbook, logo, { table, scope, rm, today, subtitle: '' });
+    const bytes = await writePaperWorkbook(workbook);
     const book = new ExcelJS.Workbook();
-    await book.xlsx.load((await writePaperWorkbook(workbook)).buffer);
-    return { sheet: book.worksheets[0]!, table };
+    await book.xlsx.load(bytes.buffer);
+    return { sheet: book.worksheets[0]!, table, bytes };
   }
   /** B … L of a row: a formula by its result (ExcelJS reads a result of 0 back as none). */
   const figuresAt = (sheet: ExcelJS.Worksheet, y: number) =>
@@ -1470,6 +1475,9 @@ describe('addForecastSheet', () => {
     const team = await sheetOf(teamA);
     expect(team.table).toEqual(forecastView(DATA, teamA, 'month', FORECAST_TODAY).table);
     expect(texts(team.sheet, 'A4', 'A5', 'A6', 'A7')).toEqual(['RM', 'An', 'Bình', 'Tổng']);
+    team.table.teams[0]!.rms.forEach((row, k) =>
+      expect(figuresAt(team.sheet, 5 + k), row.name).toEqual(figures(row)),
+    );
     expect(figuresAt(team.sheet, 7)).toEqual(figures(team.table.total));
     expect(team.sheet.getCell('F7').value).toMatchObject({ formula: 'SUM(F5:F6)' });
     expect(misworked(team.sheet)).toEqual([]);
@@ -1493,6 +1501,36 @@ describe('addForecastSheet', () => {
       month!.lead.carrying,
       month!.lead.missing,
     ]);
+    expect(figuresAt(an.sheet, 6)).toEqual(figures(an.table.total));
+    expect(misworked(an.sheet)).toEqual([]);
     expect(an.sheet.properties.outlineLevelRow).toBe(0);
+  });
+
+  it('holds the number of a team, and of Tổng, its rows shown do not add up to', async () => {
+    const { table } = await sheetOf(ALL);
+    const [first, ...rest] = table.teams;
+    // Team A one million more to the end of the month than its RM, and as much nearer its KPI.
+    const more = 1_000_000;
+    const odd = { ...first!, month: first!.month + more, landing: first!.landing + more };
+    const { sheet } = await sheetOf(ALL, '', FORECAST_TODAY, { ...table, teams: [odd, ...rest] });
+    // Dự kiến tới cuối tháng (F) of Team A and of Tổng: numbers, as the table has them.
+    expect(sheet.getCell('F5').value).toBe(odd.month);
+    expect(sheet.getCell('F11').value).toBe(table.total.month);
+    expect(sheet.getCell('G5').value).toMatchObject({ formula: 'SUM(G6:G7)' });
+    expect(misworked(sheet)).toEqual([]);
+  });
+
+  it('names the week of a Sunday Tuần sau, the week after it', async () => {
+    const { sheet } = await sheetOf(ALL, '', calendarDate(2029, 3, 18));
+    expect(bands(sheet)[0]).toEqual(['Tuần sau 19/03 – 24/03', 4]);
+  });
+
+  it('writes the fold of the sheet before its fit to a page, as Excel opens it', async () => {
+    const zip = await JSZip.loadAsync((await sheetOf(ALL)).bytes);
+    const xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    expect(/<sheetPr>(.*?)<\/sheetPr>/.exec(xml)?.[1]?.match(/<\w+/g)).toEqual([
+      '<outlinePr',
+      '<pageSetUpPr',
+    ]);
   });
 });

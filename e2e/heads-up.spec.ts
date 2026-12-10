@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import type ExcelJS from '../apps/desktop/node_modules/exceljs';
 import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Page } from './fixtures';
 import {
@@ -15,6 +17,11 @@ import {
   screenSub,
   useOpenCode,
 } from './support';
+
+// ExcelJS is a dependency of the app only (as in support.ts): a file written is read with it.
+const excel = createRequire(new URL('../apps/desktop/package.json', import.meta.url))(
+  'exceljs',
+) as typeof ExcelJS;
 
 // VA9 (mockup search-rm-team.html #now): "Lưu ý", a pill between the name of the screen and its
 // buttons on every screen, with the next appointment of the scope picked and the time left; a
@@ -592,6 +599,8 @@ interface Files {
   /** `export_write` fails, as a full disk would. */
   fail: boolean;
   release: () => void;
+  /** The bytes of each file `export_write` was given, failed or not. */
+  written: number[][];
 }
 declare global {
   interface Window {
@@ -603,12 +612,13 @@ declare global {
 async function asExeWithFiles(page: Page) {
   await asExe(page);
   await page.addInitScript(() => {
-    const control: Files = { held: false, fail: false, release: () => undefined };
+    const control: Files = { held: false, fail: false, release: () => undefined, written: [] };
     type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
     const invoke = internals.invoke;
     internals.invoke = async (command, ...rest) => {
+      if (command === 'export_write') control.written.push([...(rest[0] as Uint8Array)]);
       if (command === 'export_write' && control.held)
         await new Promise<void>((resolve) => (control.release = resolve));
       if (command === 'export_write' && control.fail)
@@ -688,6 +698,8 @@ test('a job changing on the pill under a pointer kept still sets nothing to meas
   const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
   await page.mouse.move(...at);
   const before = await observed();
+  // A job on the pill: nothing measures it, even with the pointer on it (`|| busy` of HeadsUp).
+  expect(before).toBe(0);
   // The job changes: done, the pill says so about 3 s.
   await holdClock(page);
   await release(page);
@@ -711,7 +723,8 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   await page.goto('/#/reports');
   await page.evaluate(() => (window.files.fail = true));
   await exportButton(page).click();
-  const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · bấm để thử lại';
+  const failed =
+    'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được vào thư mục exports · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
   await expect(pill(page)).not.toHaveAttribute('aria-haspopup');
   // DS-34: no panel opens on a failure, so the words of the pill, cut in a narrow window, are
@@ -751,6 +764,87 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   await pressButton(pill(page));
   await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã xuất ${SEPTEMBER}`);
   await expect(pill(page)).toBeFocused();
+});
+
+/** The last file `export_write` was given, as Excel reads it. */
+async function lastWritten(page: Page): Promise<ExcelJS.Workbook> {
+  const bytes = await page.evaluate(() => window.files.written.at(-1)!);
+  const workbook = new excel.Workbook();
+  await workbook.xlsx.load(Uint8Array.from(bytes).buffer);
+  return workbook;
+}
+
+test('a failed export pressed after the data changed, Báo cáo left meanwhile, writes the numbers of now and says so on Báo cáo (E6b)', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/reports');
+  await page.evaluate(() => (window.files.fail = true));
+  await exportButton(page).click();
+  const failed =
+    'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được vào thư mục exports · bấm để thử lại';
+  await expect(pill(page)).toHaveAccessibleName(failed);
+
+  // Meanwhile Sao Mai gets another KPI tháng, on Forecast.
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Forecast' }).click();
+  await pressButton(page.getByTitle('Sửa KPI tháng của team Sao Mai'));
+  const dialog = page.getByRole('dialog', { name: 'Sửa team' });
+  await dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ }).fill('7.77 tỷ');
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Back on a Báo cáo drawn anew, the press writes the file of the data of now.
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await page.evaluate(() => (window.files.fail = false));
+  await pressButton(pill(page));
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã xuất ${SEPTEMBER}`);
+  const sheet = (await lastWritten(page)).getWorksheet('Team – RM')!;
+  const row = sheet.getRow(sheet.getColumn(1).values.indexOf('Sao Mai'));
+  expect(sheet.getRow(4).getCell(10).text).toBe('KPI tháng (VNĐ)');
+  expect(row.getCell(10).value).toBe(7_770_000_000);
+  // Its line is on the Báo cáo shown now, not on the one left.
+  await expect(page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' })).toHaveText(
+    'Đã xuất báo cáo · 7 sheet: C:\\Project2C-data\\exports\\export.p2cbackup',
+  );
+  await expect(page.getByRole('button', { name: 'Mở thư mục' })).toBeVisible();
+});
+
+test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs nothing, the focus kept on it (E6b)', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/forecast');
+  await hold(page);
+  const button = toolbar(page).getByRole('button', { name: /^(Xuất Excel|Đang xuất…)$/ });
+  await pressButton(button);
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đang xuất Excel Forecast');
+  // Off by `aria-disabled`, which keeps the focus on it (DR6-186).
+  await expect(button).toHaveText('Đang xuất…');
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).not.toHaveAttribute('disabled');
+  await expect(button).toBeFocused();
+  // Pressed again, as a keyboard can (Playwright waits for a click on a button off).
+  await page.keyboard.press('Enter');
+
+  await release(page);
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đã xuất forecast_toan-bo_2026-09-15.xlsx');
+  await expect(button).toHaveText('Xuất Excel');
+  await expect(button).toBeFocused();
+  expect(await page.evaluate(() => window.files.written.length)).toBe(1);
+  const workbook = await lastWritten(page);
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+    'Forecast',
+    'Lịch hẹn',
+    'Định nghĩa',
+  ]);
+
+  // A failure says why on the pill (bao-cao.html `#states`), as the screen has no line for it.
+  await page.evaluate(() => (window.files.fail = true));
+  await pressButton(button);
+  await expect(pill(page)).toHaveAccessibleName(
+    'Lưu ý: Xuất Excel Forecast không xong · không ghi được vào thư mục exports · bấm để thử lại',
+  );
 });
 
 test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cáo kept on its period (review #1491)', async ({
