@@ -143,17 +143,19 @@ export function askedAgain(comments, sha) {
 }
 
 /**
- * The newest Neon report of head `sha` (ADR-0001 M17): a comment by a REVIEWER whose first line is
- * `REVIEW-NEON: PASS | CHANGES` and whose second names the head, as tools/neon-review.mjs posts it
+ * The newest report of head `sha` of the second reviewer `label` names (ADR-0001 M17, M20):
+ * `REVIEW-NEON` (Neon, the default) or `REVIEW-GPT` (GPT). A comment by a REVIEWER whose first line
+ * is `<label>: PASS | CHANGES` and whose second names the head, as tools/neon-review.mjs posts it
  * (commentBody of neon-review-core.mjs): verdict, the count of its "Phát hiện: <n>" (null when it
- * has none), the SHA and the comment's link; null when there is none.
+ * has none), the SHA, the comment's link and the label; null when there is none.
  */
-export function neonReport(comments, sha) {
+export function neonReport(comments, sha, label = 'REVIEW-NEON') {
+  const top = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: (PASS|CHANGES)\\b`);
   let found = null;
   for (const c of comments) {
     if (!REVIEWERS.has(c.authorAssociation)) continue;
     const [first, second = ''] = linesOf(c.body);
-    const verdict = /^REVIEW-NEON: (PASS|CHANGES)\b/.exec(first)?.[1];
+    const verdict = top.exec(first)?.[1];
     const named = /head `([0-9a-f]{7,40})`/.exec(second)?.[1];
     if (!verdict || !named || !sameSha(named, sha)) continue;
     const findings = /Phát hiện: (\d+)/.exec(second)?.[1];
@@ -162,6 +164,7 @@ export function neonReport(comments, sha) {
       findings: findings === undefined ? null : Number(findings),
       sha: named,
       url: c.url ?? null,
+      label,
     };
   }
   return found;

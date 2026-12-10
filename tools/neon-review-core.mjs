@@ -5,6 +5,61 @@
 import { createHash } from 'node:crypto';
 import { REVIEWERS, neonReport } from './session-core.mjs';
 
+// What the prompt tells GPT of its own (T-577): the sandbox of Codex and what fails in it
+// (docs/setup/gpt-review.md §3 S4, §6; the trial's `pnpm verify`).
+const GPT_RULE =
+  '\n6. **Sandbox.** Lệnh của bạn chạy trong sandbox của Codex, dưới một tài khoản Windows khác ' +
+  'tài khoản của chủ máy, không mạng ngoài (`127.0.0.1` mở). Chỉ chạy test của vùng diff (vitest ' +
+  'trên file / thư mục diff chạm, e2e của màn diff chạm), không chạy `pnpm verify` toàn bộ. Lệnh ' +
+  'đỏ vì môi trường (test dựng tiến trình Windows, `EPERM` ở thư mục tạm hay `node_modules/.vite-temp`, ' +
+  'git báo thư mục không thuộc tài khoản) thì ghi là môi trường, kèm lệnh và lỗi, không quy cho diff.';
+
+/**
+ * The second reviewer of a PR (ADR-0001 M17, M20): its name, the label its report and comment open
+ * with, the prefix of its finding ids, and what its prompt says of its own (`private`, the folders
+ * of its tool's data it may not read; `rule`, appended to the rules). `modelLine`: the comment
+ * prints the model and effort of the session log (M20; Neon's comment stays as it was).
+ */
+export const SECOND_REVIEWER = {
+  neon: {
+    name: 'Neon',
+    label: 'REVIEW-NEON',
+    code: 'NEON',
+    private: '`~\\.claude*`, `~\\.gemini*`, thư mục dữ liệu của `agy`',
+    rule: '',
+    modelLine: false,
+  },
+  gpt: {
+    name: 'GPT',
+    label: 'REVIEW-GPT',
+    code: 'GPT',
+    private: '`~\\.claude*`, `~\\.codex*`, `~\\.gemini*`, thư mục dữ liệu của `codex` và `agy`',
+    rule: GPT_RULE,
+    modelLine: true,
+  },
+};
+
+/** The values of each `{…}` of tools/neon-review-prompt.txt for a run of `reviewer`. */
+export const promptValues = ({
+  reviewer = SECOND_REVIEWER.neon,
+  pr,
+  issue,
+  head,
+  runDir,
+  root,
+}) => ({
+  PR: pr,
+  ISSUE: issue,
+  HEAD: head,
+  RUN_DIR: runDir,
+  ROOT: root,
+  NAME: reviewer.name,
+  LABEL: reviewer.label,
+  CODE: reviewer.code,
+  PRIVATE: reviewer.private,
+  RULE: reviewer.rule,
+});
+
 /** Exit codes: done, failed / stale / stopped, running or waiting for the quota, look, none. */
 export const EXIT = { done: 0, failed: 1, running: 2, look: 3, none: 4, usage: 64 };
 
@@ -281,21 +336,22 @@ function declared(lines, label) {
 }
 
 /**
- * The verdict of `out\report.md` of PR `pr` and its counts: findings (the ids `NEON-<pr>-<k>` it
- * names, however a block is written) and those Neon calls blocking (`Chặn: có` lines); or
- * `{ error }` when it is not finished (first line not REVIEW-NEON: PASS | CHANGES), a self-declared
- * line is missing, says used, or not clean, or the counts do not fit (a shape not read: the
- * comment would hide findings from the review of Claude, review #1651): more finding blocks than
- * ids (a block is told by its `Chặn:` or `Mức:` line, so one written without its id counts, T-556),
- * CHANGES with no line blocking, PASS with one.
+ * The verdict of `out\report.md` of PR `pr` written by `reviewer` (SECOND_REVIEWER) and its counts:
+ * findings (the ids `<code>-<pr>-<k>` it names, `NEON-7-1`, `GPT-7-1`, however a block is written)
+ * and those the reviewer calls blocking (`Chặn: có` lines); or `{ error }` when it is not finished
+ * (first line not `<label>: PASS | CHANGES`, so the label of the other reviewer too), a
+ * self-declared line is missing, says used, or not clean, or the counts do not fit (a shape not
+ * read: the comment would hide findings from the review of Claude, review #1651): more finding
+ * blocks than ids (a block is told by its `Chặn:` or `Mức:` line, so one written without its id,
+ * or with the other reviewer's, counts, T-556), CHANGES with no line blocking, PASS with one.
  */
-export function readReport(raw, pr) {
+export function readReport(raw, pr, reviewer = SECOND_REVIEWER.neon) {
   const text = raw
     .replace(/^\uFEFF/, '')
     .replace(/\r\n/g, '\n')
     .normalize('NFC');
   const lines = text.split('\n');
-  const verdict = /^REVIEW-NEON: (PASS|CHANGES)\b/.exec(lines[0])?.[1];
+  const verdict = new RegExp(`^${reviewer.label}: (PASS|CHANGES)\\b`).exec(lines[0])?.[1];
   if (!verdict) return { error: `báo cáo chưa xong: dòng đầu "${lines[0].slice(0, 80)}"` };
   for (const [label, passes] of SELF) {
     const found = declared(lines, label);
@@ -304,7 +360,7 @@ export function readReport(raw, pr) {
   }
   // A line as the prompt shows it, or in bold, a list, a heading, a quote or a table (run of #1645).
   const plain = lines.map((l) => l.replace(/[*`]/g, '').replace(/^[\s#>|+-]*(?:\d+\.\s+)?/, ''));
-  const findings = new Set(text.match(new RegExp(`\\bNEON-${pr}-\\d+\\b`, 'g'))).size;
+  const findings = new Set(text.match(new RegExp(`\\b${reviewer.code}-${pr}-\\d+\\b`, 'g'))).size;
   const blocking = plain.filter((l) =>
     new RegExp(`^Chặn:\\s*${BLOCKING_YES}`, 'iu').test(l),
   ).length;
@@ -387,18 +443,31 @@ export const COMMENT_MAX = 60000;
 // The zero-width space put after an @ so that GitHub mentions nobody.
 const ZWSP = String.fromCharCode(0x200b);
 
+// A model or an effort the comment prints: a plain name, as codexModel takes it.
+const PLAIN = /^[A-Za-z0-9._-]+$/;
+
+/** The line of the model and effort the session log names (M20), or that it could not be read. */
+const modelLine = (model, effort) =>
+  PLAIN.test(model ?? '') && PLAIN.test(effort ?? '')
+    ? `Model: ${model}, mức ${effort} (theo log phiên)\n`
+    : 'Model: không đọc được log phiên\n';
+
 /**
- * The comment the run posts on the PR (Owner 02/12/2026): `REVIEW-NEON: <verdict>`, a line with
- * the head, the counts of `summary` (readReport) and the folder `dir`, then the report as Neon
- * wrote it, cut to `limit` with where the whole one is (`full`). It never opens with "REVIEW:",
- * so nothing that reads REVIEW comments takes it for one. An @name outside code gets a zero-width
- * space after the @: posted under the Owner's account, the report must not notify anybody.
+ * The comment the run posts on the PR (Owner 02/12/2026): `<label>: <verdict>` of `reviewer`
+ * (`REVIEW-NEON`, `REVIEW-GPT`), a line with the head, the counts of `summary` (readReport) and the
+ * folder `dir`, for GPT a line with the `model` and `effort` of its session log (M20: the report
+ * does not know them), then the report as the reviewer wrote it, cut to `limit` with where the
+ * whole one is (`full`). It never opens with "REVIEW:", so nothing that reads REVIEW comments
+ * takes it for one. An @name outside code gets a zero-width space after the @: posted under the
+ * Owner's account, the report must not notify anybody.
  */
-export function commentBody({ pr, head, dir, full, text, summary, limit = COMMENT_MAX }) {
+export function commentBody({ pr, head, dir, full, text, summary, ...options }) {
+  const { limit = COMMENT_MAX, reviewer = SECOND_REVIEWER.neon, model, effort } = options;
   const { verdict, findings, blocking } = summary;
   const top =
-    `REVIEW-NEON: ${verdict}\nPR #${pr}, head \`${short(head)}\`. Phát hiện: ${findings} ` +
-    `(Neon xếp chặn: ${blocking}). Thư mục: ${dir}.\n\n`;
+    `${reviewer.label}: ${verdict}\nPR #${pr}, head \`${short(head)}\`. Phát hiện: ${findings} ` +
+    `(${reviewer.name} xếp chặn: ${blocking}). Thư mục: ${dir}.\n` +
+    `${reviewer.modelLine ? modelLine(model, effort) : ''}\n`;
   // Code (a fenced block, a code span) stays as written: GitHub mentions nobody there, and a
   // command copied from the comment must still run (review #1651).
   const report = nl(text).replace(
@@ -411,11 +480,11 @@ export function commentBody({ pr, head, dir, full, text, summary, limit = COMMEN
 }
 
 /**
- * The newest REVIEW-NEON comment for `sha`, by someone with write access: verdict and link, read
- * by neonReport of session-core, the one reader of what commentBody writes (T-556).
+ * The newest comment of `reviewer` (its label) for `sha`, by someone with write access: verdict
+ * and link, read by neonReport of session-core, the one reader of what commentBody writes (T-556).
  */
-export function neonComment(comments, sha) {
-  const report = neonReport(comments, sha);
+export function neonComment(comments, sha, reviewer = SECOND_REVIEWER.neon) {
+  const report = neonReport(comments, sha, reviewer.label);
   return report && { verdict: report.verdict, url: report.url };
 }
 

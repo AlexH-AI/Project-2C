@@ -264,6 +264,7 @@ describe('neonReport', () => {
       findings: 2,
       sha: 'abc1234',
       url: 'u2',
+      label: 'REVIEW-NEON',
     });
     expect(neonReport(comments, 'abc1234')).toMatchObject({ url: 'u2' });
   });
@@ -288,6 +289,33 @@ describe('neonReport', () => {
     expect(neonReport(comments, H)).toMatchObject({ verdict: 'CHANGES', findings: null });
   });
 
+  it('reads the report of the label asked for, REVIEW-GPT too, never the other one (ADR-0001 M20)', () => {
+    const gptOf = (verdict, sha, findings, url) =>
+      say(
+        `REVIEW-GPT: ${verdict}\nPR #9, head \`${sha.slice(0, 7)}\`. Phát hiện: ${findings} ` +
+          `(GPT xếp chặn: 1).\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)\n\n# Báo cáo`,
+        'OWNER',
+        url,
+      );
+    const comments = [
+      gptOf('CHANGES', H, 4, 'g1'),
+      neonOf('PASS', H, 0, 'OWNER', 'n1'),
+      gptOf('PASS', OLD, 1, 'g-old'),
+    ];
+    expect(neonReport(comments, H, 'REVIEW-GPT')).toEqual({
+      verdict: 'CHANGES',
+      findings: 4,
+      sha: 'abc1234',
+      url: 'g1',
+      label: 'REVIEW-GPT',
+    });
+    expect(neonReport(comments, H)).toMatchObject({ verdict: 'PASS', url: 'n1' });
+    expect(neonReport(comments, H, 'REVIEW-NEON')).toMatchObject({ url: 'n1' });
+    expect(neonReport([gptOf('PASS', H, 0, 'g')], H)).toBeNull();
+    expect(neonReport([neonOf('PASS', H, 0)], H, 'REVIEW-GPT')).toBeNull();
+    expect(neonReport([gptOf('PASS', H, 0, 'g')], H, 'REVIEW')).toBeNull();
+  });
+
   it('reads the comment tools/neon-review.mjs posts', () => {
     const body = commentBody({
       pr: 9,
@@ -302,6 +330,7 @@ describe('neonReport', () => {
       findings: 1,
       sha: 'abc1234',
       url: 'u',
+      label: 'REVIEW-NEON',
     });
   });
 });
