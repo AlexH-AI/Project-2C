@@ -109,8 +109,8 @@ Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), tên 
 - (bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu (xem [1. Bắt đầu → Nơi để dữ liệu](01-bat-dau.md#nơi-để-dữ-liệu-bản-máy-tính)), tên dạng `bao-cao_<kỳ>_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `bao-cao_2026-10_toan-bo_2026-10-15.xlsx`. App báo "Đã xuất báo cáo · 7 sheet: …" (hay số sheet của file đó) kèm đường dẫn và nút **Mở thư mục**.
 - Bản web: file tải về thư mục tải xuống của trình duyệt.
 
-Không xuất được (ổ đĩa đầy, không có quyền ghi): app báo **Không xuất được báo cáo** kèm lý do. Dữ liệu trong app không bị ảnh hưởng; sửa lỗi rồi bấm lại.
+Không xuất được (ổ đĩa đầy, không có quyền ghi): app báo **Không xuất được báo cáo** kèm lý do, và viên "Lưu ý" trên thanh công cụ đỏ "Xuất Excel Báo cáo không xong · bấm để thử lại" tới khi bấm, cả khi sang màn khác. Dữ liệu trong app không bị ảnh hưởng. Sửa lỗi rồi bấm viên: file xuất lại cho kỳ và góc nhìn của lần bấm đầu, với số và ngày của lúc bấm lại (đã sửa số hay nạp lại dữ liệu giữa hai lần thì file mang số mới); kết quả hiện ở màn Báo cáo đang mở.
 
-Thông báo xuất gắn với kỳ và góc nhìn lúc bấm: đổi sang kỳ hay góc nhìn khác thì thông báo ẩn đi (số trên màn không còn là số của file đó), quay về đúng kỳ và góc nhìn đã xuất thì thông báo hiện lại.
+Thông báo xuất gắn với kỳ và góc nhìn lúc bấm: đổi sang kỳ hay góc nhìn khác thì thông báo ẩn đi (số trên màn không còn là số của file đó), quay về đúng kỳ và góc nhìn đã xuất thì thông báo hiện lại, cả khi đã rời Báo cáo rồi quay lại.
 
 [← 6. KYC Intelligence](06-ai.md) · [8. Team & nhân sự →](08-team.md)

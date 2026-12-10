@@ -172,6 +172,20 @@ Chọn một RM ở viên góc nhìn thì bảng cuối màn thành **Lịch c�
 
 Bấm tên KH để mở hồ sơ. RM không có KPI riêng, nên thẻ Đường băng không có vạch KPI và không có nhịp.
 
+## Xuất Excel
+
+Bấm **Xuất Excel** (cuối thanh công cụ) để lưu Forecast của góc nhìn đang chọn ra file Excel. Nút ghi "Đang xuất…" trong lúc tạo file, bấm lần nữa lúc đó không xuất thêm; màn vẫn dùng được, cả khi sang màn khác. Viên "Lưu ý" trên thanh công cụ ghi "Đang xuất Excel Forecast", xong thì "Đã xuất <tên file>" khoảng 3 giây.
+
+File `.xlsx` có ba sheet, mỗi sheet có logo, tên, góc nhìn và giờ lập file:
+
+- **Forecast**: bảng Team → RM tính tới hôm nay, như sheet Forecast của file [Báo cáo](07-bao-cao.md#xuất-excel).
+- **Lịch hẹn**: mọi lịch tính trong Forecast từ hôm nay tới cuối tháng, theo ngày rồi giờ: ngày, thứ, giờ, KH, nhóm, RM, team, case size dự kiến và cột **Trong Forecast** như bảng ở góc nhìn một RM; lịch thiếu case size ghi chữ đỏ. Tên KH luôn ghi đầy đủ, kể cả khi đang che tên.
+- **Định nghĩa**: Forecast, Đã đạt, Về đích, KPI tháng.
+
+(bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu, tên dạng `forecast_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `forecast_toan-bo_2026-11-10.xlsx`. Bản web: file tải về thư mục tải xuống của trình duyệt.
+
+Không xuất được (ổ đĩa đầy, không có quyền ghi): viên "Lưu ý" đỏ "Xuất Excel Forecast không xong · bấm để thử lại" tới khi bấm. Sửa lỗi rồi bấm viên: file xuất lại cho góc nhìn của lần bấm đầu, với số của lúc bấm lại.
+
 ## Khi chưa có lịch
 
 Góc nhìn không có lịch nào tính được từ hôm nay tới cuối tháng thì số dự kiến là "0 VNĐ" và chỗ của dải tuần, lưới tháng là khối "Chưa có lịch hẹn nào từ hôm nay tới …". Riêng ở **Tuần này**, khi tuần chạy sang tháng sau và các ngày đó có lịch, dải tuần vẫn hiện. Bấm **+ Lịch hẹn** trong khối đó để sang màn Lịch hẹn và mở hộp đặt lịch.

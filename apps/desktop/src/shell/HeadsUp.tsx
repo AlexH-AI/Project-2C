@@ -64,10 +64,12 @@ function useMinute(): Date {
   return useSyncExternalStore(clock.subscribe, clock.current);
 }
 
-const JOB_ICON = { export: 'export', backup: 'data', ai: 'ai' } as const satisfies Record<
-  JobKind,
-  NavIconName
->;
+const JOB_ICON = {
+  export: 'export',
+  forecast: 'export',
+  backup: 'data',
+  ai: 'ai',
+} as const satisfies Record<JobKind, NavIconName>;
 
 /** A job's icon: its kind's while it runs, then the check or the alert of a toast. */
 function JobIcon({ job }: { job: BackgroundJob }) {

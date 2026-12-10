@@ -261,11 +261,7 @@ export function forecastView(
   const records = recordsOf(data);
   const progressOf = monthProgress(records, today);
   const progress = progressOf(scope);
-  const names = new Map(data.customers.map((customer) => [customer.id, customer.name]));
-  const named: Named = (entries) =>
-    entries
-      .map((entry) => ({ ...entry, name: names.get(entry.appointment.customerId) ?? '' }))
-      .sort(inOrder);
+  const named = namedBy(data);
   // The law of the Sunday is `forecastWeek`'s: its week starts after hôm nay on that day alone.
   const sunday = compareDates(weekRange.start, today) > 0;
   const range = mode === 'week' ? weekRange : monthRange;
@@ -352,6 +348,20 @@ export const forecastTable = (data: ForecastViewData, scope: Scope, today: Calen
 
 /** The lịch given with the name of their customer, in the order of `inOrder`. */
 type Named = (entries: readonly ForecastEntry<ForecastAppointment>[]) => DayEntry[];
+
+function namedBy({ customers }: Pick<ForecastViewData, 'customers'>): Named {
+  const names = new Map(customers.map((customer) => [customer.id, customer.name]));
+  return (entries) =>
+    entries
+      .map((entry) => ({ ...entry, name: names.get(entry.appointment.customerId) ?? '' }))
+      .sort(inOrder);
+}
+
+/** The lịch of Forecast tháng of a góc nhìn, by day and hour: Lịch hẹn of the file (E6b). */
+export function forecastSchedule(data: ForecastViewData, scope: Scope, today: CalendarDate) {
+  const { carrying, missing, other } = forecast(data, today)(forecastMonth(today), scope);
+  return namedBy(data)([...carrying, ...missing, ...other]);
+}
 
 /** A lịch before another: the earlier day, then hour (one with none first), then by name. */
 const inOrder = (a: DayEntry, b: DayEntry): number =>

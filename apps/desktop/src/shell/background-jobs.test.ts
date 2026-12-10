@@ -130,4 +130,18 @@ describe('job texts', () => {
     // Only a failure asks for a press.
     expect(jobPillText(jobs.list()[1]!)).toBe('Đã sao lưu lúc 12:10');
   });
+
+  it('names the export of Forecast apart from that of Báo cáo, whose failure it leaves (E6b)', () => {
+    jobs.start('export', 'export').fail(() => undefined);
+    const file = jobs.start('forecast', 'forecast');
+    expect(jobText(jobs.list()[0]!)).toBe('Đang xuất Excel Forecast');
+    expect(jobs.busy('forecast')).toBe(true);
+    expect(jobs.busy('export')).toBe(false);
+    file.fail(() => undefined);
+    expect(jobPillText(jobs.list()[0]!)).toBe('Xuất Excel Forecast không xong · bấm để thử lại');
+    jobs.start('forecast', 'forecast').done('forecast_toan-bo_2026-11-10.xlsx');
+    expect(jobText(onPill()!)).toBe('Đã xuất forecast_toan-bo_2026-11-10.xlsx');
+    vi.advanceTimersByTime(DONE_MS);
+    expect(jobPillText(onPill()!)).toBe('Xuất Excel Báo cáo không xong · bấm để thử lại');
+  });
 });

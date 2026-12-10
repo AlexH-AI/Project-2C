@@ -145,22 +145,14 @@ function ReportsBody() {
     }
   };
 
-  const viewingAt = (at: Period) =>
-    viewingText({ period: at, scope: picked }, today, data.people, data.teams);
-  const viewing = viewingAt(period);
-  const exportAt = (at: Period) => {
-    if (!exporter.busy) {
-      const madeAt = db.clockNow();
-      void exporter.run({ data, period: at, scope: picked, viewing: viewingAt(at), today, madeAt });
-    }
-  };
+  const viewing = viewingText({ period, scope: picked }, today, data.people, data.teams);
   // "Xuất Excel Báo cáo tháng này" of the command bar: the month of today on screen, and its file.
   // While an export runs, it says so and changes nothing (review of PR 1491).
   useCommand('export', () => {
     if (exporter.busy) return toast.show({ text: t('jobs.busy.export'), tone: 'info' });
     const month = periodOf('month', today);
     changePeriod(month);
-    exportAt(month);
+    exporter.run(month);
   });
 
   return (
@@ -176,7 +168,7 @@ function ReportsBody() {
           <Button
             variant="primary"
             aria-disabled={exporter.busy || undefined}
-            onClick={() => exportAt(period)}
+            onClick={() => exporter.run(period)}
           >
             {exporter.busy ? t('reports.exporting') : t('reports.export')}
           </Button>

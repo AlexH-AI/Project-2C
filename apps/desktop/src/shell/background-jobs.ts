@@ -12,11 +12,12 @@ export const DONE_MS = 3_000;
  */
 const KEPT = 5;
 
-export type JobKind = 'export' | 'backup' | 'ai';
+export type JobKind = 'export' | 'forecast' | 'backup' | 'ai';
 
 /**
  * A job the app runs in the background, the screen still in use (VA9b-a, mockup
- * search-rm-team.html `#now`): Xuất Excel of Báo cáo, a backup, an AI analysis of a customer.
+ * search-rm-team.html `#now`): Xuất Excel of Báo cáo or of Forecast (E6b), a backup, an AI
+ * analysis of a customer.
  */
 export interface BackgroundJob {
   readonly id: number;

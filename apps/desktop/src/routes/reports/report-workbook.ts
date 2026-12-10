@@ -87,12 +87,16 @@ export function reportWorkbookMeta(
   return {
     period: range ? t('reports.excel.period', { period, range }) : period,
     scope,
-    made: t('reports.brief.madeAt', {
-      time: formatLocalTime(madeAt),
-      date: formatDate(fromLocalDate(madeAt)),
-    }),
+    made: madeText(madeAt),
   };
 }
+
+/** "Lập lúc 13:35 ngày 15/10/2026": when a file was drawn up, at the end of row 2 of its sheets. */
+export const madeText = (madeAt: Date): string =>
+  t('reports.brief.madeAt', {
+    time: formatLocalTime(madeAt),
+    date: formatDate(fromLocalDate(madeAt)),
+  });
 
 /** The change of a number of Tóm tắt, said in full; a tone of null when the number is not compared. */
 export interface SummaryChange {
@@ -761,6 +765,31 @@ export type ExportOutcome =
     }
   | { readonly kind: 'failed'; readonly step: ExportStep };
 
+/** Writes a file: the exe into `exports\`, giving its path; web mode hands it on (`undefined`). */
+export type ExportWrite = (
+  name: string,
+  bytes: Uint8Array<ArrayBuffer>,
+) => Promise<string | undefined>;
+
+/** A file of Báo cáo or Forecast, named and its tables read by `build` before it awaits anything. */
+export async function exportWorkbook(
+  build: () => readonly [name: string, bytes: Promise<Uint8Array<ArrayBuffer>>],
+  write: ExportWrite,
+): Promise<ExportOutcome> {
+  let file: readonly [string, Uint8Array<ArrayBuffer>];
+  try {
+    const [name, bytes] = build();
+    file = [name, await bytes];
+  } catch {
+    return { kind: 'failed', step: 'build' };
+  }
+  try {
+    return { kind: 'exported', name: file[0], path: await write(...file) };
+  } catch {
+    return { kind: 'failed', step: 'write' };
+  }
+}
+
 /**
  * Builds the report's workbook and gives it to `write` under its file name. A failure says only at
  * which step it happened, so the line under Lọc names the right cause.
@@ -769,10 +798,7 @@ export async function exportReport(
   { data, period, scope, viewing, today, madeAt }: ExportedReport,
   write: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<string | undefined>,
 ): Promise<ExportOutcome> {
-  let name: string;
-  let bytes: Uint8Array<ArrayBuffer>;
-  try {
-    name = reportFileName(period, viewing.scope, today);
+  return exportWorkbook(() => {
     const rm = data.people.find((person) => scope.kind === 'rm' && person.id === scope.rmId);
     const rows = ledgerRows(data, period, scope, today);
     const summary = reportSummary(data, period, scope, today, rows.total);
@@ -787,15 +813,9 @@ export async function exportReport(
       cancelled: cancelledPolicies(data, period, scope, today),
       forecast: isInPeriod(today, period) ? forecastTable(data, scope, today) : null,
     };
-    bytes = await buildReportWorkbook(book, reportWorkbookMeta(viewing, madeAt));
-  } catch {
-    return { kind: 'failed', step: 'build' };
-  }
-  try {
-    return { kind: 'exported', name, path: await write(name, bytes) };
-  } catch {
-    return { kind: 'failed', step: 'write' };
-  }
+    const name = reportFileName(period, viewing.scope, today);
+    return [name, buildReportWorkbook(book, reportWorkbookMeta(viewing, madeAt))];
+  }, write);
 }
 
 /** Why an export failed, under "Không xuất được báo cáo"; `inFolder` is the exe's `exports\`. */
@@ -815,7 +835,7 @@ export const exportFailedHelp = (step: ExportStep, inFolder: boolean): string =>
 const SCOPE_SLUG_MAX = 60;
 
 /** Lower-case ASCII letters and digits joined by `-`: `Team Đông Á` → `team-dong-a`. */
-const slug = (text: string) =>
+export const slug = (text: string) =>
   stripDiacritics(text.toLowerCase())
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-/, '')
