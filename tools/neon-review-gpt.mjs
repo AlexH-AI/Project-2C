@@ -125,13 +125,16 @@ export function sessionInfo(rollout) {
     rateLimits: counted?.payload.rate_limits ?? null,
   };
 }
+
 const MINUTE = 60000;
 // Nothing says when the quota reopens: try again after this long, as for Neon.
 const QUOTA_WAIT_MS = 15 * MINUTE;
 // The CLI's sentences when the quota runs out (docs/setup/gpt-review.md §4 point 6): the signal of
 // a quota only, never the time it reopens. Both apostrophes.
 const QUOTA = /You[’']ve hit your usage limit|Your workspace is out of credits/i;
-// "… try again at 3:45 PM." (the same day, local time) or "… at Dec 11th, 2026 9:05 AM.".
+// The time after "try again at", in the two forms the CLI is expected to print it: "3:45 PM" (the
+// same day, local time) or "Dec 11th, 2026 9:05 AM". Not yet seen in a real run (§6): a form it
+// does not read leaves the reset of the window, else 15 min.
 const TRY_AGAIN =
   /try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th)?, (\d{4}) )?(\d{1,2}):(\d{2})(?:\s*([AP]M))?/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -150,7 +153,11 @@ function tryAgainAt(text, at) {
     : new Date(today.getFullYear(), month, today.getDate(), h, Number(minute)).getTime();
 }
 
-/** When the window at its ceiling reopens (`resets_at`, Unix seconds): the latest of them, or null. */
+/**
+ * When the window at its ceiling reopens (`resets_at`, Unix seconds): the latest of them, or null.
+ * At its ceiling: `used_percent` 100 or more, or named by `rate_limit_reached_type` (null in every
+ * line of the trial; its value at the ceiling not yet seen, so any value naming the window).
+ */
 function windowReset(rateLimits) {
   const reached = String(rateLimits?.rate_limit_reached_type ?? '').toLowerCase();
   const resets = WINDOWS.map((key) => [key, rateLimits?.[key]])
@@ -160,13 +167,29 @@ function windowReset(rateLimits) {
   return resets.length ? Math.max(...resets) : null;
 }
 
+// A line of codex's own log on stderr opens a record: time, level, target. A failed tool call is
+// logged under a target of `tools` with its output on the lines after (run R2).
+const LOG_LINE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+[A-Z]+\s+([\w:]+):/;
+
+/** stderr without the records of codex's tool calls: what a command printed is not codex's. */
+function ownStderr(stderr) {
+  let tool = false;
+  const lines = stderr.split(/\r?\n/).filter((line) => {
+    const target = LOG_LINE.exec(line)?.[1];
+    if (target !== undefined) tool = target.split('::').includes('tools');
+    return !tool;
+  });
+  return lines.join('\n').trim();
+}
+
 /**
  * How one `codex exec --json` run ended, from its exit code and streams, `at` the time it ended,
- * and `rateLimits` of its rollout log (sessionInfo): `done` (exit 0); `quota` when stderr, or an
- * `error` / `turn.failed` event of codex itself on stdout, says the usage limit or the credits ran
- * out (never what the reviewer or a command wrote), `resetsAt` = the reset of the window at its
- * ceiling, else the time of "Try again at", + 1 min, else 15 min (a time not after `at` is
- * skipped); `failed` with codex's error otherwise. `threadId`: the chat, for `exec resume`.
+ * and `rateLimits` of its rollout log (sessionInfo): `done` (exit 0); `quota` when codex itself
+ * says the usage limit or the credits ran out, on stderr (its tool calls' records left out) or in
+ * an `error` / `turn.failed` event on stdout, never in what the reviewer or a command wrote:
+ * `resetsAt` = the reset of the window at its ceiling, else the time of "try again at", + 1 min,
+ * else 15 min (a time not after `at` is skipped); `failed` with codex's error otherwise.
+ * `threadId`: the chat, for `exec resume`.
  */
 export function codexOutcome({ code, stdout, stderr, at, rateLimits }) {
   const threadId = threadOf(stdout);
@@ -175,15 +198,17 @@ export function codexOutcome({ code, stdout, stderr, at, rateLimits }) {
     const message = e.type === 'error' ? e.message : e.type === 'turn.failed' && e.error?.message;
     return typeof message === 'string' ? [message] : [];
   });
-  const said = [stderr, ...errors].filter((text) => QUOTA.test(text)).join('\n');
+  const own = ownStderr(stderr);
+  const said = [own, ...errors].filter((text) => QUOTA.test(text)).join('\n');
   if (said) {
     const next = [windowReset(rateLimits), tryAgainAt(said, at)].find((t) => t !== null && t > at);
     const resetsAt = next === undefined ? at + QUOTA_WAIT_MS : next + MINUTE;
     return { status: 'quota', resetsAt: new Date(resetsAt).toISOString(), threadId };
   }
-  const line = errors.at(-1) ?? stderr.trim().split(/\r?\n/).at(-1);
+  const line = errors.at(-1) ?? own.split('\n').at(-1);
   return { status: 'failed', reason: `codex exit ${code}${line ? `: ${line}` : ''}`, threadId };
 }
+
 // What codex may load as it starts from its folder (G6 (e)): checked before every run, a second
 // layer under `project_doc_max_bytes=0` and a project not trusted.
 const HOOK_NAMES = ['agents.md', '.codex', '.agents'];
@@ -191,10 +216,11 @@ const HOOK_NAMES = ['agents.md', '.codex', '.agents'];
 /** The names among `names` (a folder's entries) that codex could load: HOOK_NAMES, in any case. */
 export const hooksFound = (names) => names.filter((n) => HOOK_NAMES.includes(n.toLowerCase()));
 
-// A drive path (not the "s:" of "https:") and a UNC path, as a command may type them; what such a
-// path runs to: a quote, a command separator or the line's end (a folder may hold spaces).
+// A drive path as a command may type it (not the "s:" of "https:"); what it runs to: a quote, a
+// command separator or the line's end (a folder may hold spaces). A `\\host\share` path is not
+// told from the `\\` of a regex in a command (run R2: `rg '\\.\\.\\..*teams'`): G6 (f) names it
+// not, and it passes, as a relative path does.
 const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
-const UNC = /(?<![\w:.\\/])\\\\[\w.$-]+\\/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
 // `~` as the start of a path, not in `HEAD~1`; the variables and folder of the user's profile.
 const TILDE = /(?:^|[\s"'=(,;])~(?=$|[\\/\s"';,)])/;
@@ -211,9 +237,16 @@ function pathKey(path) {
   }
   return parts.join('/');
 }
-const within = (path, folder) => {
-  const [p, f] = [pathKey(path), pathKey(folder)];
-  return p === f || p.startsWith(`${f}/`);
+/** A file in `folder`, at any depth. */
+const inside = (path, folder) => pathKey(path).startsWith(`${pathKey(folder)}/`);
+/**
+ * What a command types from a drive letter on (a path, then maybe its arguments) starts with
+ * `folder`: the folder itself, then its end, a separator, a space or a list mark; not a folder
+ * whose name only starts the same (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`).
+ */
+const startsIn = (typed, folder) => {
+  const [p, f] = [pathKey(typed), pathKey(folder)];
+  return p.startsWith(f) && (p.length === f.length || /[/\s,)&]/.test(p[f.length]));
 };
 const segment = (name) =>
   new RegExp(
@@ -226,10 +259,9 @@ const quoted = (text) => (text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}
 function commandFindings(command, { runDir, siblings, allowed }) {
   const found = [];
   const permitted = [runDir, ...allowed];
-  for (const { index } of [...command.matchAll(DRIVE), ...command.matchAll(UNC)]) {
+  for (const { index } of command.matchAll(DRIVE)) {
     const path = PATH_END.exec(command.slice(index))[0].trimEnd();
-    const isUnc = path.startsWith('\\\\');
-    if (isUnc || !permitted.some((folder) => within(path, folder)))
+    if (!permitted.some((folder) => startsIn(path, folder)))
       found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${quoted(path)}`);
   }
   if (TILDE.test(command)) found.push('lệnh: "~" (thư mục người dùng)');
@@ -244,8 +276,9 @@ function commandFindings(command, { runDir, siblings, allowed }) {
 /**
  * The check of a run's `--json` log after it (G6 (f), Owner 09/12/2026): what the reviewer's
  * commands and file writes reached outside the run folder `runDir`. A command naming an absolute
- * path outside it, other than in the folders `allowed` (where Node, Git, Edge and the shell codex
- * wraps each command in are installed: run R2), `~`, the profile's variables or folder
+ * path outside it, other than in the folders `allowed` the caller names (G6 (f): where Node, Git
+ * and Edge are installed; codex wraps every command in its shell, `pwsh.exe` of PowerShell 7 in
+ * run R2, so without that folder every run fails), `~`, the profile's variables or folder
  * (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `AppData`), or the name of another folder of the root
  * (`siblings`, the state and git folders in `own` among them); a `file_change` outside `out\`.
  * Letter case and `\` or `/` alike. Empty: nothing seen. A detector, not a wall: a path relative
@@ -264,13 +297,13 @@ export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
         const absolute = win32.isAbsolute(String(path))
           ? String(path)
           : win32.join(runDir, String(path));
-        if (pathKey(absolute) === pathKey(out) || !within(absolute, out))
-          found.add(`file_change ngoài out\\: ${quoted(String(path))}`);
+        if (!inside(absolute, out)) found.add(`file_change ngoài out\\: ${quoted(String(path))}`);
       }
     }
   }
   return [...found];
 }
+
 // The shapes of the secrets a report must never carry to a public PR (G6 (f)): what the reviewer
 // could have read anywhere on the machine (docs/setup/gpt-review.md §6). Not after a letter, digit,
 // `_` or `-`: the `sk` of "task-" is no key.

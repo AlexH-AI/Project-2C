@@ -278,6 +278,26 @@ describe('codexOutcome', () => {
     expect(codexOutcome(ended({ stdout: `${STDOUT}\n${said}` })).status).toBe('failed');
   });
 
+  // A failed tool call as codex logs it on stderr, its output included (run R2, review-1715.err.txt).
+  const toolError = (output) =>
+    '2026-12-09T14:57:35.603616Z ERROR codex_core::tools::router: error=Exit code: 1\n' +
+    `Wall time: 0.7 seconds\nOutput:\n${output}\n`;
+
+  it('reads no quota, and no reason, in the output of a tool call codex logs on stderr', () => {
+    const closed = '2026-12-09T15:00:00.000000Z ERROR codex_exec: stream closed';
+    const stderr = `${toolError(`${LIMIT} or try again at 3:45 PM.`)}${closed}\n`;
+    expect(codexOutcome(ended({ stderr }))).toEqual({
+      status: 'failed',
+      reason: `codex exit 1: ${closed}`,
+      threadId: THREAD,
+    });
+    expect(codexOutcome(ended({ stderr: toolError('Failed to write file x') })).reason).toBe(
+      'codex exit 1',
+    );
+    const quota = `${toolError('x')}2026-12-09T15:00:00.000000Z ERROR codex_exec: ${LIMIT}\n`;
+    expect(codexOutcome(ended({ stderr: quota })).status).toBe('quota');
+  });
+
   it('is no quota from limits at their ceiling alone, and fails on any other end', () => {
     const full = limits(window(100, 300, resetsIn(90)), window(100, 10080, resetsIn(900)));
     expect(codexOutcome(ended({ rateLimits: full, stderr: 'stream disconnected' }))).toEqual({
@@ -322,6 +342,11 @@ describe('logScan', () => {
       ran(shell('Get-Content -Encoding utf8 inputs/meta.md,inputs/issue.md')),
       ran(shell('git -C code log --oneline HEAD~1..HEAD; git -C code diff HEAD~2')),
       ran(shell(`Get-ChildItem ${RUN}\\out; Get-Content c:/GR/PR-7-AAAAAAA/code/CLAUDE.md`)),
+      ran(shell(`Get-ChildItem ${RUN} -Force; cd ${RUN} && ls; Get-Item ${RUN},${RUN}\\out`)),
+      // A regex with `\\` in a command is no network path (run R2).
+      ran(
+        shell('rg -n "\\\\.\\\\.\\\\..*teams|\\\\bcomputed\\\\b|127\\\\.0\\\\.0\\\\.1:" code/apps'),
+      ),
       ran('"C:\\Program Files\\nodejs\\node.exe" node_modules/vitest/vitest.mjs run'),
       ran(
         shell(
@@ -344,7 +369,6 @@ describe('logScan', () => {
         shell(`Get-Content ${RUN}\\..\\pr-7-zzzzzzz\\out\\report.md`),
         shell('Get-ChildItem C:\\gr\\pr-7-aaaaaaab\\out'),
         shell('Get-Content C:\\gr\\own\\pr-7-aaaaaaa.worker\\last.md'),
-        shell('Get-ChildItem \\\\localhost\\c$\\Users'),
         '"C:\\Program Files\\nodejs\\node.exe" C:\\Users\\o\\x.mjs',
       ],
       '"~"': [
