@@ -439,9 +439,8 @@ function ForecastBody() {
             {joinParts([t('forecast.today', { date: day(today, formatDate(today)) }), scope])}
           </span>
         }
-        // Xuất Excel, the main button of the screen (D-f; mockup forecast.html, the toolbar): the
-        // file of the góc nhìn, on "Lưu ý". Off by `aria-disabled` while it writes, which keeps
-        // the focus on it (DR6-186).
+        // Xuất Excel, the main button (D-f; mockup forecast.html): the file of the góc nhìn, on
+        // "Lưu ý"; off by `aria-disabled` while it writes, which keeps the focus on it (DR6-186).
         actions={
           <Button
             variant="primary"

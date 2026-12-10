@@ -21,13 +21,7 @@ import {
   writePaperWorkbook,
   type PaperLogo,
 } from '../reports/paper-workbook';
-import {
-  addDefinitionsSheet,
-  exportWorkbook,
-  madeText,
-  slug,
-  type ExportWrite,
-} from '../reports/report-workbook';
+import { addDefinitionsSheet, exportWorkbook, madeText, slug } from '../reports/report-workbook';
 import {
   forecastSchedule,
   forecastTable,
@@ -42,7 +36,6 @@ export interface ExportedForecast {
   readonly scope: Scope;
   readonly scopeName: string;
   readonly today: CalendarDate;
-  /** When Xuất Excel was pressed: the time row 2 of each sheet gives. */
   readonly madeAt: Date;
 }
 
@@ -115,7 +108,10 @@ function addScheduleSheet(
  * as the sheet of the file of Báo cáo; Lịch hẹn; Định nghĩa of Forecast and KPI tháng (mockup
  * `defSheet`). Every table is read before the first `await` (`exportWorkbook`).
  */
-export const exportForecast = (forecast: ExportedForecast, write: ExportWrite) =>
+export const exportForecast = (
+  forecast: ExportedForecast,
+  write: Parameters<typeof exportWorkbook>[1],
+) =>
   exportWorkbook(() => {
     const { data, scope, scopeName, today, madeAt } = forecast;
     const table = forecastTable(data, scope, today);

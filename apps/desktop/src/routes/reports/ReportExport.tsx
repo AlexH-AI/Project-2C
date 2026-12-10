@@ -38,48 +38,50 @@ export type ExportAsk =
 const JOB = { report: 'export', forecast: 'forecast' } as const;
 
 /**
- * The line of Báo cáo after its last export, kept by the app, not by a screen: a failure pressed
- * on "Lưu ý" says how it went on the Báo cáo shown then (E6b). Each change of it comes just
- * before one of the jobs, which tells the screens.
+ * The line of Báo cáo after its last export, kept by the app for the Báo cáo shown then (E6b);
+ * each change of it comes just before one of the jobs, which tells the screens.
  */
 let last: { readonly notice: ExportNotice; readonly for: PeriodScope } | null = null;
 
 /**
- * Exports `ask` from the data and the day of now, every table read before the first `await`. A
- * failure stays on "Lưu ý" until pressed, which exports it again from the data and the day of
- * then (E6b), as a backup or an AI analysis run again: the period and scope asked for are kept,
- * a team or RM gone since giving way as the góc nhìn of the screens does (`resolveScope`).
+ * Exports `ask` from the data and the day of now, unless one of its file runs. Its failure, pressed
+ * on "Lưu ý", runs it again from the data and the day of then (E6b): the period and scope asked
+ * for are kept, a team or RM gone since giving way as the góc nhìn does (`resolveScope`).
  */
-async function runExport(app: AppData, jobs: BackgroundJobs, ask: ExportAsk): Promise<void> {
-  const data = app.tables();
-  const today = app.today();
-  const madeAt = app.db().clockNow();
+async function runExport(data: AppData, jobs: BackgroundJobs, ask: ExportAsk): Promise<void> {
+  if (jobs.busy(JOB[ask.file])) return;
+  const tables = data.tables();
+  const today = data.today();
+  const madeAt = data.db().clockNow();
   const { kind } = ask.scope;
   const id = kind === 'team' ? ask.scope.teamId : kind === 'rm' ? ask.scope.rmId : undefined;
-  const scope = resolveScope({ kind, id }, data.teams, data.people);
+  const scope = resolveScope({ kind, id }, tables.teams, tables.people);
   if (ask.file === 'report') last = null;
   // Its time is not measured: the bar of "Lưu ý" has no percent.
   const job = jobs.start(JOB[ask.file], JOB[ask.file]);
-  const again = () => void runExport(app, jobs, ask);
+  const again = () => void runExport(data, jobs, ask);
   const write = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
-    const path = await app.exportFile(name, bytes);
+    const path = await data.exportFile(name, bytes);
     if (path === undefined) download(name, bytes);
     return path;
   };
   try {
     let outcome: ExportOutcome;
     if (ask.file === 'forecast') {
-      const named = scopeName(scope, data.teams, data.people);
-      outcome = await exportForecast({ data, scope, scopeName: named, today, madeAt }, write);
+      const named = scopeName(scope, tables.teams, tables.people);
+      outcome = await exportForecast(
+        { data: tables, scope, scopeName: named, today, madeAt },
+        write,
+      );
     } else {
       const shown = { period: ask.period, scope };
-      const viewing = viewingText(shown, today, data.people, data.teams);
-      const report = { ...shown, data, viewing, today, madeAt };
+      const viewing = viewingText(shown, today, tables.people, tables.teams);
+      const report = { ...shown, data: tables, viewing, today, madeAt };
       const sheets = reportSheetCount(report);
       outcome = await exportReport(report, write);
       const notice: ExportNotice =
         outcome.kind === 'failed'
-          ? { kind: 'failed', step: outcome.step, inFolder: app.hasFile }
+          ? { kind: 'failed', step: outcome.step, inFolder: data.hasFile }
           : {
               kind: 'exported',
               sheets,
@@ -88,7 +90,8 @@ async function runExport(app: AppData, jobs: BackgroundJobs, ask: ExportAsk): Pr
             };
       last = { notice, for: shown };
     }
-    if (outcome.kind === 'failed') job.fail(again);
+    const onDisk = outcome.kind === 'failed' && outcome.step === 'write' && data.hasFile;
+    if (outcome.kind === 'failed') job.fail(again, t(`jobs.reason.${onDisk ? 'write' : 'build'}`));
     else job.done(outcome.name);
   } catch (error) {
     // A bug: the job ends, so Xuất Excel is not off until the app is opened again.
@@ -99,13 +102,10 @@ async function runExport(app: AppData, jobs: BackgroundJobs, ask: ExportAsk): Pr
 
 /** Xuất Excel of a file of Báo cáo or Forecast: `start` runs nothing while one of it runs. */
 export function useExport(file: ExportAsk['file']) {
-  const app = useAppData();
+  const data = useAppData();
   const jobs = useJobs();
   const busy = useSyncExternalStore(jobs.subscribe, () => jobs.busy(JOB[file]));
-  const start = (ask: ExportAsk) => {
-    if (!jobs.busy(JOB[ask.file])) void runExport(app, jobs, ask);
-  };
-  return { busy, start };
+  return { busy, start: (ask: ExportAsk) => void runExport(data, jobs, ask) };
 }
 
 /**

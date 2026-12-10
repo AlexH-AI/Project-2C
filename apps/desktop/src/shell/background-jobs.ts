@@ -16,8 +16,7 @@ export type JobKind = 'export' | 'forecast' | 'backup' | 'ai';
 
 /**
  * A job the app runs in the background, the screen still in use (VA9b-a, mockup
- * search-rm-team.html `#now`): Xuất Excel of Báo cáo or of Forecast (E6b), a backup, an AI
- * analysis of a customer.
+ * search-rm-team.html `#now`): Xuất Excel of Báo cáo or Forecast, a backup, an AI analysis.
  */
 export interface BackgroundJob {
   readonly id: number;
@@ -41,13 +40,15 @@ export interface BackgroundJob {
   readonly changed: number;
   /** Runs it again; a failure's. */
   readonly retry?: () => void;
+  /** Why a failure failed, when its caller can say (an export): on the pill, before the press. */
+  readonly reason?: string;
 }
 
 /** What the caller of a job tells of it as it goes. */
 export interface JobHandle {
   progress(share: number): void;
   done(file?: string): void;
-  fail(retry: () => void): void;
+  fail(retry: () => void, reason?: string): void;
   /** Gone with no word: cancelled, or nothing ran. */
   drop(): void;
 }
@@ -97,7 +98,7 @@ export function createBackgroundJobs(now: () => Date): BackgroundJobs {
           end({ state: 'done', file });
           setTimeout(() => update(id, { shown: false }), DONE_MS);
         },
-        fail: (retry) => end({ state: 'failed', retry }),
+        fail: (retry, reason) => end({ state: 'failed', retry, reason }),
         drop: () => set(jobs.filter((other) => other.id !== id)),
       };
     },
@@ -126,10 +127,10 @@ export function jobText(job: BackgroundJob, name = ''): string {
   return t(`jobs.${job.state}.${job.kind}`, { file: job.file ?? '', time, name });
 }
 
-/** The words of the pill: a failure says that a press runs it again (mockup `#now`). */
+/** The words of the pill: a failure says why, and that a press runs it again (mockup `#now`). */
 export const jobPillText = (job: BackgroundJob, name = ''): string =>
   job.state === 'failed'
-    ? joinParts([jobText(job, name), t('jobs.retryHint')])
+    ? joinParts([jobText(job, name), job.reason, t('jobs.retryHint')])
     : jobText(job, name);
 
 /** "60%" of a job running whose progress is measured; none else. */

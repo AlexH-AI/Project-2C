@@ -121,6 +121,8 @@ export const en: EnglishMessages = {
   'jobs.failed.forecast': 'Forecast export to Excel did not finish',
   'jobs.failed.backup': 'Backup did not finish',
   'jobs.failed.ai': 'AI analysis of {name} did not finish',
+  'jobs.reason.build': 'the file could not be made',
+  'jobs.reason.write': 'could not write to the exports folder',
   'jobs.retryHint': 'click to retry',
   'jobs.retry': 'Try again',
   'jobs.percent': '{value}%',

@@ -184,7 +184,7 @@ File `.xlsx` có ba sheet, mỗi sheet có logo, tên, góc nhìn và giờ lậ
 
 (bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu, tên dạng `forecast_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `forecast_toan-bo_2026-11-10.xlsx`. Bản web: file tải về thư mục tải xuống của trình duyệt.
 
-Không xuất được (ổ đĩa đầy, không có quyền ghi): viên "Lưu ý" đỏ "Xuất Excel Forecast không xong · bấm để thử lại" tới khi bấm. Sửa lỗi rồi bấm viên: file xuất lại cho góc nhìn của lần bấm đầu, với số của lúc bấm lại.
+Không xuất được (ổ đĩa đầy, không có quyền ghi): viên "Lưu ý" đỏ "Xuất Excel Forecast không xong · <lý do> · bấm để thử lại" tới khi bấm; lý do là "không ghi được vào thư mục exports" hay "không lập được file". Sửa lỗi rồi bấm viên: file xuất lại cho góc nhìn của lần bấm đầu, với số của lúc bấm lại.
 
 ## Khi chưa có lịch
 

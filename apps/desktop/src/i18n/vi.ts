@@ -124,6 +124,8 @@ export const vi = {
   'jobs.failed.forecast': 'Xuất Excel Forecast không xong',
   'jobs.failed.backup': 'Sao lưu không xong',
   'jobs.failed.ai': 'Phân tích AI {name} không xong',
+  'jobs.reason.build': 'không lập được file',
+  'jobs.reason.write': 'không ghi được vào thư mục exports',
   'jobs.retryHint': 'bấm để thử lại',
   'jobs.retry': 'Thử lại',
   'jobs.percent': '{value}%',

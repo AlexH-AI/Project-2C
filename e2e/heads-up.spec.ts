@@ -723,7 +723,8 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   await page.goto('/#/reports');
   await page.evaluate(() => (window.files.fail = true));
   await exportButton(page).click();
-  const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · bấm để thử lại';
+  const failed =
+    'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được vào thư mục exports · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
   await expect(pill(page)).not.toHaveAttribute('aria-haspopup');
   // DS-34: no panel opens on a failure, so the words of the pill, cut in a narrow window, are
@@ -780,7 +781,8 @@ test('a failed export pressed after the data changed, Báo cáo left meanwhile, 
   await page.goto('/#/reports');
   await page.evaluate(() => (window.files.fail = true));
   await exportButton(page).click();
-  const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · bấm để thử lại';
+  const failed =
+    'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được vào thư mục exports · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
 
   // Meanwhile Sao Mai gets another KPI tháng, on Forecast.
@@ -836,6 +838,13 @@ test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs
     'Lịch hẹn',
     'Định nghĩa',
   ]);
+
+  // A failure says why on the pill (bao-cao.html `#states`), as the screen has no line for it.
+  await page.evaluate(() => (window.files.fail = true));
+  await pressButton(button);
+  await expect(pill(page)).toHaveAccessibleName(
+    'Lưu ý: Xuất Excel Forecast không xong · không ghi được vào thư mục exports · bấm để thử lại',
+  );
 });
 
 test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cáo kept on its period (review #1491)', async ({

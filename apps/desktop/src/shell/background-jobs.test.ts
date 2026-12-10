@@ -137,8 +137,11 @@ describe('job texts', () => {
     expect(jobText(jobs.list()[0]!)).toBe('Đang xuất Excel Forecast');
     expect(jobs.busy('forecast')).toBe(true);
     expect(jobs.busy('export')).toBe(false);
-    file.fail(() => undefined);
-    expect(jobPillText(jobs.list()[0]!)).toBe('Xuất Excel Forecast không xong · bấm để thử lại');
+    file.fail(() => undefined, 'không ghi được vào thư mục exports');
+    // Why it failed, between what failed and the press that runs it again (bao-cao.html `#states`).
+    expect(jobPillText(jobs.list()[0]!)).toBe(
+      'Xuất Excel Forecast không xong · không ghi được vào thư mục exports · bấm để thử lại',
+    );
     jobs.start('forecast', 'forecast').done('forecast_toan-bo_2026-11-10.xlsx');
     expect(jobText(onPill()!)).toBe('Đã xuất forecast_toan-bo_2026-11-10.xlsx');
     vi.advanceTimersByTime(DONE_MS);

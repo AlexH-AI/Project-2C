@@ -765,16 +765,10 @@ export type ExportOutcome =
     }
   | { readonly kind: 'failed'; readonly step: ExportStep };
 
-/** Writes a file: the exe into `exports\`, giving its path; web mode hands it on (`undefined`). */
-export type ExportWrite = (
-  name: string,
-  bytes: Uint8Array<ArrayBuffer>,
-) => Promise<string | undefined>;
-
 /** A file of Báo cáo or Forecast, named and its tables read by `build` before it awaits anything. */
 export async function exportWorkbook(
   build: () => readonly [name: string, bytes: Promise<Uint8Array<ArrayBuffer>>],
-  write: ExportWrite,
+  write: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<string | undefined>,
 ): Promise<ExportOutcome> {
   let file: readonly [string, Uint8Array<ArrayBuffer>];
   try {
