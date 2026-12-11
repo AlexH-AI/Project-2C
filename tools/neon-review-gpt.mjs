@@ -217,9 +217,8 @@ const HOOK_NAMES = ['agents.md', '.codex', '.agents'];
 export const hooksFound = (names) => names.filter((n) => HOOK_NAMES.includes(n.toLowerCase()));
 
 // A drive path as a command may type it (not the "s:" of "https:"); what it runs to: a quote, a
-// command separator or the line's end (a folder may hold spaces). A `\\host\share` path is not
-// told from the `\\` of a regex in a command (run R2: `rg '\\.\\.\\..*teams'`): G6 (f) names it
-// not, and it passes, as a relative path does.
+// command separator or the line's end (a folder may hold spaces). A `\\host\share` path passes, as
+// a relative path does: G6 (f) names it not.
 const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
 // `~` as the start of a path, not in `HEAD~1`.
@@ -270,6 +269,60 @@ const segment = (name) =>
   );
 const quoted = (text) => (text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}…` : text);
 
+// How codex logs the argv of a command: joined by `try_join` of Rust's `shlex` (review #1785;
+// shlex 2.0.1, src/bytes.rs). Each word is cut into chunks, each bare, in `'…'`, or in `"…"` with a
+// `\` before `$`, `` ` ``, `"` and `\`: `'` and `\` only in `"…"`; `$`, `` ` ``, `!` only in `'…'`;
+// `^` only first in `'…'`. So `C:\x` after a `$` of the same word is logged `C:'"\\x"`.
+const BARE = /^[\w+\-./:@\]]$/;
+const [BARE_OK, SINGLE_OK, DOUBLE_OK] = [1, 2, 4];
+function quoteWord(word) {
+  if (word === '') return "''";
+  let out = '';
+  for (let start = 0; start < word.length;) {
+    let ok = word[start] === '^' ? SINGLE_OK : BARE_OK | SINGLE_OK | DOUBLE_OK;
+    let end = word[start] === '^' ? start + 1 : start;
+    for (; end < word.length; end++) {
+      let next = ok;
+      if (!BARE.test(word[end])) next &= ~BARE_OK;
+      if ("'^\\".includes(word[end])) next &= ~SINGLE_OK;
+      if ('`$!^'.includes(word[end])) next &= ~DOUBLE_OK;
+      if (!next) break;
+      ok = next;
+    }
+    const chunk = word.slice(start, end);
+    if (ok & BARE_OK) out += chunk;
+    else if (ok & SINGLE_OK) out += `'${chunk}'`;
+    else out += `"${chunk.replace(/[$`"\\]/g, '\\$&')}"`;
+    start = end;
+  }
+  return out;
+}
+
+/** The `command` codex logs for the argv `words`. */
+export const loggedCommand = (words) => words.map(quoteWord).join(' ');
+
+// One piece of a logged command: `'…'`, `"…"` with only the escapes shlex writes, a bare run,
+// blanks, or anything else (a quote left open, a `\` out of quotes).
+const PIECE = /'([^']*)'|"((?:[^"\\]|\\[$`"\\])*)"|([^ \t\n'"\\]+)|([ \t\n]+)|([\s\S])/gy;
+
+/**
+ * The argv of a command as codex logged it (`loggedCommand`), each word as typed. Null when `text`
+ * is not in that form, that is when quoting the words again does not give it back.
+ */
+export function loggedWords(text) {
+  const words = [];
+  let word;
+  for (const [, single, double, bare, blank] of text.matchAll(PIECE)) {
+    if (blank !== undefined) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else if (single === undefined && double === undefined && bare === undefined) return null;
+    else word = (word ?? '') + (single ?? double?.replace(/\\([\s\S])/g, '$1') ?? bare);
+  }
+  if (word !== undefined) words.push(word);
+  return loggedCommand(words) === text ? words : null;
+}
+
 /** What one command of a run names outside its folder (G6 (f)), each as a line. */
 function commandFindings(command, { runDir, siblings, allowed }) {
   const found = [];
@@ -296,16 +349,18 @@ function commandFindings(command, { runDir, siblings, allowed }) {
  * run R2, so without that folder every run fails), `~`, the profile's variables or folder
  * (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `AppData`), or the name of another folder of the root
  * (`siblings`, the state and git folders in `own` among them); a `file_change` outside `out\`.
- * Letter case and `\` or `/` alike. Empty: nothing seen. A detector, not a wall: a path relative
- * or built in a script passes (docs/setup/gpt-review.md §4 point 5).
+ * Letter case and `\` or `/` alike. A command is read as the words it ran (`loggedWords`), not as
+ * codex quoted them; one not in that form, as it is. Empty: nothing seen. A detector, not a wall:
+ * a path relative or built in a script passes (docs/setup/gpt-review.md §4 point 5).
  */
 export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
   const found = new Set();
   const out = `${runDir}\\out`;
   for (const { item } of jsonLines(jsonl)) {
     if (item?.type === 'command_execution' && typeof item.command === 'string') {
-      for (const line of commandFindings(item.command, { runDir, siblings, allowed }))
-        found.add(line);
+      for (const word of loggedWords(item.command) ?? [item.command]) {
+        for (const line of commandFindings(word, { runDir, siblings, allowed })) found.add(line);
+      }
     }
     if (item?.type === 'file_change' && Array.isArray(item.changes)) {
       for (const { path } of item.changes) {

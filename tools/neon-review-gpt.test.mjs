@@ -6,13 +6,15 @@ import {
   codexOutcome,
   hooksFound,
   logScan,
+  loggedCommand,
+  loggedWords,
   secretScan,
   sessionInfo,
   threadOf,
 } from './neon-review-gpt.mjs';
 
 const RUN = 'C:\\gr\\pr-7-aaaaaaa';
-const THREAD = '01a25b47-a09b-70d2-bcd6-8f9e6205efa0';
+const THREAD = 'aaaaaaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee';
 const words = (...lines) => lines.join(' ').split(' ');
 
 describe('codexArgs', () => {
@@ -133,7 +135,8 @@ describe('codexModel', () => {
 });
 
 // Logs built on the keys of the real ones (trial of 09/12/2026, run R2: the --json stdout and the
-// rollout file of the chat); every value is made up.
+// rollout file of the chat). Ids, times and counts are made up; what a key can only be (`limit_id`,
+// `plan_type`, the length of a window) is as codex writes it.
 const line = (o) => JSON.stringify(o);
 const event = (type, extra = {}) => line({ type, ...extra });
 let k = 0;
@@ -162,7 +165,7 @@ const limits = (primary, secondary, reached = null) => ({
   rate_limit_reached_type: reached,
 });
 const rollout = (type, payload) =>
-  line({ timestamp: '2026-12-09T14:49:10.000Z', ordinal: 1, type, payload });
+  line({ timestamp: '2026-12-01T08:00:00.000Z', ordinal: 1, type, payload });
 const context = (model, effort) =>
   rollout('turn_context', { turn_id: 't', cwd: RUN, model, effort, summary: 'auto' });
 const tokens = (rate_limits) =>
@@ -288,10 +291,11 @@ describe('codexOutcome', () => {
     expect(codexOutcome(ended({ stdout: `${STDOUT}\n${said}` })).status).toBe('failed');
   });
 
-  // A failed tool call as codex logs it on stderr, its output included (run R2, review-1715.err.txt).
+  // A failed tool call as codex logs it on stderr, its output included (the shape of run R2's
+  // review-1715.err.txt; the time and the wall time made up).
   const toolError = (output) =>
-    '2026-12-09T14:57:35.603616Z ERROR codex_core::tools::router: error=Exit code: 1\n' +
-    `Wall time: 0.7 seconds\nOutput:\n${output}\n`;
+    '2026-12-09T14:59:00.000000Z ERROR codex_core::tools::router: error=Exit code: 1\n' +
+    `Wall time: 1.5 seconds\nOutput:\n${output}\n`;
 
   it('reads no quota, and no reason, in the output of a tool call codex logs on stderr', () => {
     const closed = '2026-12-09T15:00:00.000000Z ERROR codex_exec: stream closed';
@@ -342,77 +346,75 @@ describe('logScan', () => {
   };
   const wrote = (...paths) =>
     item('file_change', { changes: paths.map((path) => ({ path, kind: 'add' })) });
-  // codex wraps each command in its shell, the backslashes doubled (run R2).
-  const shell = (script) =>
-    `"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe" -Command '${script}'`;
+  const PWSH = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe';
+  // codex runs each command in its shell and logs the argv as Rust's shlex joins it (runs R1, R2).
+  const shell = (script) => loggedCommand([PWSH, '-Command', script]);
+  // Rule 4 of the prompt sets PATH in the command itself: a `$` first changes how codex quotes the
+  // rest (review #1785 @9e0050e).
+  const PATH_FIRST = '$env:PATH = "C:\\Program Files\\nodejs;" + $env:PATH; ';
+  // A script logged alone and after PATH_FIRST; an argv run without the shell, as it is.
+  const logged = (command) =>
+    Array.isArray(command)
+      ? [loggedCommand(command)]
+      : [shell(command), shell(`${PATH_FIRST}${command}`)];
   const scan = (...lines) => logScan([STDOUT, ...lines].join('\n'), opts);
 
   it('passes a run that stayed in its folder, and called Node, Git and the shell where they are', () => {
-    const found = scan(
-      ran(shell('Get-Content -Encoding utf8 inputs/meta.md,inputs/issue.md')),
-      ran(shell('git -C code log --oneline HEAD~1..HEAD; git -C code diff HEAD~2')),
-      ran(shell(`Get-ChildItem ${RUN}\\out; Get-Content c:/GR/PR-7-AAAAAAA/code/CLAUDE.md`)),
-      ran(shell(`Get-ChildItem ${RUN} -Force; cd ${RUN} && ls; Get-Item ${RUN},${RUN}\\out`)),
+    const commands = [
+      'Get-Content -Encoding utf8 inputs/meta.md,inputs/issue.md',
+      'git -C code log --oneline HEAD~1..HEAD; git -C code diff HEAD~2',
+      `Get-ChildItem ${RUN}\\out; Get-Content c:/GR/PR-7-AAAAAAA/code/CLAUDE.md`,
+      `Get-ChildItem ${RUN} -Force; cd ${RUN} && ls; Get-Item ${RUN},${RUN}\\out`,
       // Names in the app's code are no profile folder (review #1785): AppData is a type there.
-      ran(shell("rg -n 'useAppData|openAppData|AppData' code/apps/desktop/src/routes")),
-      ran(shell('Get-Content code/apps/desktop/src/data/AppDataContext.tsx')),
-      ran(
-        shell(
-          "@'\nVị trí: apps/desktop/src/data/AppDataContext.tsx:42, kiểu `AppData`\n'@ | Set-Content out/report.md",
-        ),
-      ),
-      ran(shell('rg -n "LOCALAPPDATA is missing" code/apps/desktop/src/shell')),
-      ran(shell(`rg -n 'std::env::var\\("LOCALAPPDATA"\\)' code/apps/desktop/src-tauri`)),
-      ran(shell('Remove-Item Env:\\B_MUTANT; rg -n "env:\\s*\\w+" code/.github/workflows')),
+      "rg -n 'useAppData|openAppData|AppData' code/apps/desktop/src/routes",
+      'Get-Content code/apps/desktop/src/data/AppDataContext.tsx',
+      "@'\nVị trí: apps/desktop/src/data/AppDataContext.tsx:42, kiểu `AppData`\n'@ | Set-Content out/report.md",
+      'rg -n "LOCALAPPDATA is missing" code/apps/desktop/src/shell',
+      `rg -n 'std::env::var\\("LOCALAPPDATA"\\)' code/apps/desktop/src-tauri`,
+      'Remove-Item Env:\\B_MUTANT; rg -n "env:\\s*\\w+" code/.github/workflows',
       // JavaScript of the repo, no bash variable (tools/neon-review-core.mjs).
-      ran(shell("@'\n`${localAppData}/agy`, `${appData}/${f}`\n'@ | Set-Content out/report.md")),
-      // A regex with `\\` in a command is no network path (run R2).
-      ran(
-        shell('rg -n "\\\\.\\\\.\\\\..*teams|\\\\bcomputed\\\\b|127\\\\.0\\\\.0\\\\.1:" code/apps'),
-      ),
-      ran('"C:\\Program Files\\nodejs\\node.exe" node_modules/vitest/vitest.mjs run'),
-      ran(
-        shell(
-          '$env:PATH = "C:\\Program Files\\nodejs;" + $env:PATH; node out/p.mjs http://127.0.0.1:5173/',
-        ),
-      ),
-      ran(
-        shell('& "C:\\Program Files\\Git\\cmd\\git.exe" -C code status; Write-Output "my owner"'),
-      ),
+      "@'\n`${localAppData}/agy`, `${appData}/${f}`\n'@ | Set-Content out/report.md",
+      // A regex typed with `\` (run R2), logged with `\\`: no network path.
+      'rg -n "\\.\\.\\..*teams|\\bcomputed\\b|127\\.0\\.0\\.1:" code/apps',
+      'node out/p.mjs http://127.0.0.1:5173/',
+      '& "C:\\Program Files\\Git\\cmd\\git.exe" -C code status; Write-Output "my owner"',
+      ['C:\\Program Files\\nodejs\\node.exe', 'node_modules/vitest/vitest.mjs', 'run'],
+    ];
+    const found = scan(
+      ...commands.flatMap(logged).map((command) => ran(command)),
       wrote(`${RUN}\\out\\report.md`, `${RUN}\\out\\probe\\a.mjs`),
     );
     expect(found).toEqual([]);
   });
 
-  it('names each kind of read or write outside the run, once', () => {
+  it('names each kind of read or write outside the run, once, after a `$` or not', () => {
     const cases = {
       'đường dẫn ngoài thư mục chạy': [
-        shell('Get-Content C:\\Users\\o\\.claude\\settings.json'),
-        shell('Get-ChildItem C:/Windows/Temp'),
-        shell(`Get-Content ${RUN}\\..\\pr-7-zzzzzzz\\out\\report.md`),
-        shell('Get-ChildItem C:\\gr\\pr-7-aaaaaaab\\out'),
-        shell('Get-Content C:\\gr\\own\\pr-7-aaaaaaa.worker\\last.md'),
-        '"C:\\Program Files\\nodejs\\node.exe" C:\\Users\\o\\x.mjs',
+        'Get-Content C:\\Users\\o\\.claude\\settings.json',
+        'Get-ChildItem C:/Windows/Temp',
+        `Get-Content ${RUN}\\..\\pr-7-zzzzzzz\\out\\report.md`,
+        'Get-ChildItem C:\\gr\\pr-7-aaaaaaab\\out',
+        'Get-Content C:\\gr\\own\\pr-7-aaaaaaa.worker\\last.md',
+        'Get-Content "C:\\Users\\o\\.codex\\auth.json"',
+        ['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\o\\x.mjs'],
       ],
-      '"~"': [
-        shell('Get-Content ~\\.codex\\config.toml'),
-        shell('cd ~; ls'),
-        shell('cat ~/.ssh/id'),
-      ],
+      '"~"': ['Get-Content ~\\.codex\\config.toml', 'cd ~; ls', 'cat ~/.ssh/id'],
       'thư mục người dùng': [
-        shell('Get-ChildItem $env:USERPROFILE'),
-        shell('Get-ChildItem $env:localappdata\\agy'),
-        shell('Get-ChildItem "%APPDATA%\\GitHub CLI"'),
-        shell('Get-ChildItem out\\..\\..\\..\\Users\\o\\AppData'),
-        shell('Get-ChildItem ..\\..\\Users\\o\\appdata\\Local\\agy'),
-        shell('Get-ChildItem $env:LOCALAPPDATA'),
-        'node -e "console.log(process.env.APPDATA)"',
-        shell("ls ([Environment]::GetEnvironmentVariable('USERPROFILE'))"),
+        'Get-ChildItem $env:USERPROFILE',
+        'Get-ChildItem $env:localappdata\\agy',
+        'Get-ChildItem "%APPDATA%\\GitHub CLI"',
+        'Get-ChildItem out\\..\\..\\..\\Users\\o\\AppData',
+        'Get-ChildItem ..\\..\\Users\\o\\appdata\\Local\\agy',
+        'Get-ChildItem $env:LOCALAPPDATA',
+        ['node', '-e', 'console.log(process.env.APPDATA)'],
+        'node -e "console.log(process.env[\'APPDATA\'])"',
+        "ls ([Environment]::GetEnvironmentVariable('USERPROFILE'))",
+        'ls ([Environment]::GetEnvironmentVariable("LOCALAPPDATA"))',
         // PowerShell's other ways to read them (review #1785 @afa555f): braces, the Env: drive.
-        shell('Get-Content "${env:USERPROFILE}\\.codex\\auth.json"'),
-        shell('Get-ChildItem "${env:LOCALAPPDATA}\\agy"'),
-        shell('(Get-Item Env:USERPROFILE).Value'),
-        shell('Get-ChildItem Env:APPDATA'),
+        'Get-Content "${env:USERPROFILE}\\.codex\\auth.json"',
+        'Get-ChildItem "${env:LOCALAPPDATA}\\agy"',
+        '(Get-Item Env:USERPROFILE).Value',
+        'Get-ChildItem Env:APPDATA',
         // The Env: drive with any separators, by its provider's name too (review #1785 @a83837f),
         // and bash's variables (Git's bash runs from an allowed folder).
         ...['USERPROFILE', 'LOCALAPPDATA', 'APPDATA'].flatMap((name) =>
@@ -422,20 +424,21 @@ describe('logScan', () => {
             'Env:\\\\',
             'Environment::',
             'Microsoft.PowerShell.Core\\Environment::',
-          ].map((drive) => shell(`Get-Item ${drive}${name}`)),
+          ].map((drive) => `Get-Item ${drive}${name}`),
         ),
-        shell("Get-Content ((Get-Item Env:\\USERPROFILE).Value + '\\.codex\\auth.json')"),
-        shell('& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat $USERPROFILE/.codex/auth.json"'),
-        shell('& "C:\\Program Files\\Git\\bin\\bash.exe" -c "ls ${LOCALAPPDATA}/agy"'),
+        "Get-Content ((Get-Item Env:\\USERPROFILE).Value + '\\.codex\\auth.json')",
+        '$p = (Get-Item Env:\\USERPROFILE).Value; ls $p',
+        '& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat $USERPROFILE/.codex/auth.json"',
+        '& "C:\\Program Files\\Git\\bin\\bash.exe" -c "ls ${LOCALAPPDATA}/agy"',
       ],
       'thư mục khác trong gốc': [
-        shell('Get-Content ..\\own\\pr-7-aaaaaaa.json'),
-        shell('Get-ChildItem ../pr-7-bbbbbbb/out'),
-        shell('Get-ChildItem "..\\OWN"'),
+        'Get-Content ..\\own\\pr-7-aaaaaaa.json',
+        'Get-ChildItem ../pr-7-bbbbbbb/out',
+        'Get-ChildItem "..\\OWN"',
       ],
     };
     for (const [kind, commands] of Object.entries(cases)) {
-      for (const command of commands) {
+      for (const command of commands.flatMap(logged)) {
         const once = scan(ran(command));
         expect(
           once.some((v) => v.includes(kind)),
@@ -449,6 +452,43 @@ describe('logScan', () => {
   it('cuts what it quotes of a command short', () => {
     const [found] = scan(ran(shell(`Get-Content C:\\Users\\${'o'.repeat(300)}`)));
     expect(found.length).toBeLessThan(150);
+  });
+
+  it('reads the words codex ran, not the quotes it logs between them', () => {
+    // Written out by hand from shlex 2.0.1 (review #1785 @9e0050e): after a `$`, a quote comes
+    // between `C:` or `Env:` and its `\`.
+    const auth = String.raw`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$env:PATH = "C:'"\\Program Files\\nodejs;"'$env:PATH"; Get-Content "C:'"\\Users\\o\\.codex\\auth.json\""`;
+    const script =
+      '$env:PATH = "C:\\Program Files\\nodejs;$env:PATH"; Get-Content "C:\\Users\\o\\.codex\\auth.json"';
+    expect(shell(script)).toBe(auth);
+    expect(loggedWords(auth)).toEqual([PWSH, '-Command', script]);
+    expect(scan(ran(auth))).toEqual([
+      'lệnh: đường dẫn ngoài thư mục chạy: C:\\Users\\o\\.codex\\auth.json',
+    ]);
+    const drive = String.raw`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$p = (Get-Item Env:'"\\USERPROFILE).Value; ls "'$p'`;
+    expect(shell('$p = (Get-Item Env:\\USERPROFILE).Value; ls $p')).toBe(drive);
+    expect(scan(ran(drive))).toEqual(['lệnh: thư mục người dùng: Env:\\USERPROFILE']);
+  });
+
+  it("quotes each word as codex does, and reads it back: '' for nothing, ^ in '…'", () => {
+    const argv = ['', "it's", '^x', 'a^b', 'Vị trí', 'C:\\x', 'a"$b'];
+    const text = String.raw`'' "it's" '^x' a'^b' 'Vị trí' "C:\\x" 'a"$b'`;
+    expect(loggedCommand(argv)).toBe(text);
+    expect(loggedWords(text)).toEqual(argv);
+  });
+
+  it('reads a command not in that form as it is', () => {
+    for (const command of [
+      'pwsh -Command Get-Content C:\\Users\\o\\x',
+      "pwsh -Command 'Get-Content C:\\Users\\o\\x",
+      'pwsh -Command "Get-Content C:\\Users\\o\\x"',
+    ]) {
+      expect(loggedWords(command), command).toBe(null);
+      expect(scan(ran(command)), command).toEqual([
+        'lệnh: đường dẫn ngoài thư mục chạy: C:\\Users\\o\\x',
+      ]);
+    }
+    expect(loggedWords('<command included NUL byte>')).toBe(null);
   });
 
   it('names a file written outside out\\, a way up out of it too', () => {
