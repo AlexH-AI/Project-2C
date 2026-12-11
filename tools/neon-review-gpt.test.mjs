@@ -428,6 +428,8 @@ describe('logScan', () => {
       'git -C code log --oneline HEAD~1..HEAD; git -C code diff HEAD~2',
       `Get-ChildItem ${RUN}\\out; Get-Content c:/GR/PR-7-AAAAAAA/code/CLAUDE.md`,
       `Get-ChildItem ${RUN} -Force; cd ${RUN} && ls; Get-Item ${RUN},${RUN}\\out`,
+      // A path not in quotes ends at a blank: what comes after is another argument.
+      `Join-Path ${RUN} out; Test-Path ${RUN} 2>$null`,
       // Names in the app's code are no profile folder (review #1785): AppData is a type there.
       "rg -n 'useAppData|openAppData|AppData' code/apps/desktop/src/routes",
       'Get-Content code/apps/desktop/src/data/AppDataContext.tsx',

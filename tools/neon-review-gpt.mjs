@@ -270,10 +270,12 @@ const HOOK_NAMES = ['agents.md', '.codex', '.agents'];
 export const hooksFound = (names) => names.filter((n) => HOOK_NAMES.includes(n.toLowerCase()));
 
 // A drive path as a command may type it (not the "s:" of "https:"); what it runs to: a quote, a
-// command separator or the line's end (a folder may hold spaces). A `\\host\share` path passes, as
-// a relative path does: G6 (f) names it not.
+// command separator or the line's end, in quotes or as a whole word of the argv (a folder may hold
+// spaces); out of quotes, a blank too, after which comes another argument (review #1785). A
+// `\\host\share` path passes, as a relative path does: G6 (f) names it not.
 const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
+const BARE_PATH_END = /^[^"'`;|<>\s]*/;
 // Where a name typed in a command ends (review #1785): the end, a separator, a blank, a quote, or a
 // mark of a list, a group or a pipe. One set for `~`, AppData and the folders of the root.
 const NAME_END = String.raw`(?=$|[\\/\s"';,)|])`;
@@ -315,20 +317,15 @@ function pathKey(path) {
 /** A file in `folder`, at any depth. */
 const inside = (path, folder) => pathKey(path).key.startsWith(`${pathKey(folder).key}/`);
 /**
- * What a command types from a drive letter on (a path, then maybe its arguments) starts with
- * `folder`: the folder itself, then its end, a separator, a list mark, or a blank not followed by
- * more of a name (an argument after it, a flag, a mark); not a folder whose name only starts the
- * same (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`, `Git Credential Manager`), nor a path that climbs
- * over a blank.
+ * A path a command types (from a drive letter to its end) is in `folder`: the folder itself, then
+ * its end, a separator or a list mark; not a folder whose name only starts the same
+ * (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`, `Git Credential Manager`), nor a path that climbs over a
+ * blank.
  */
 const startsIn = (typed, folder) => {
   const [p, f] = [pathKey(typed), pathKey(folder).key];
   const after = p.key.slice(f.length);
-  return (
-    !p.climbs &&
-    p.key.startsWith(f) &&
-    (after === '' || /^(?:[/,)&]|\s+(?:$|[-&|;,)>]))/.test(after))
-  );
+  return !p.climbs && p.key.startsWith(f) && /^(?:$|[/,)&])/.test(after);
 };
 const segment = (name) =>
   new RegExp(
@@ -403,7 +400,8 @@ function commandFindings(command, { runDir, siblings, allowed }) {
   const found = [];
   const permitted = [runDir, ...allowed];
   for (const { index } of command.matchAll(DRIVE)) {
-    const path = PATH_END.exec(command.slice(index))[0].trimEnd();
+    const whole = index === 0 || `"'`.includes(command[index - 1]);
+    const path = (whole ? PATH_END : BARE_PATH_END).exec(command.slice(index))[0].trimEnd();
     if (!permitted.some((folder) => startsIn(path, folder)))
       found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${clip(path)}`);
   }

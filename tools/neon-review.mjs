@@ -737,13 +737,12 @@ function afterRun(state, d, live) {
 }
 
 /**
- * One turn of GPT (M20, T-578) and what comes of it: `ok` with the thread, `failed`, or `quota`
- * with when it reopens and the thread to go on with (none when the quota ran out before codex
- * began one: the next turn is a new exec). Its outcome first, then the thread: done with no thread
- * of this turn or before is a failure.
+ * What comes of a turn of GPT (M20, T-578), `run` as runTurn gave it: `ok` with the thread,
+ * `failed`, or `quota` with when it reopens and the thread to go on with (none when the quota ran
+ * out before codex began one: the next turn is a new exec). Its outcome first, then the thread:
+ * done with no thread of this turn or before is a failure.
  */
-async function gptTurn(d, state, k, started) {
-  const run = await runTurn(d, state, codexTurn(d, state, k), started);
+function gptTurnOutcome(d, state, run) {
   const outcome = gptOutcome(d, state, run);
   const conversationId = state.conversationId ?? outcome.threadId ?? null;
   if (outcome.status === 'done') {
@@ -755,11 +754,11 @@ async function gptTurn(d, state, k, started) {
 }
 
 /**
- * One turn of Neon: agy, and on the quota the conversation to go on with, from its JSON or from
- * `agy conversations list` (none: the prompt runs again, Owner 03/12/2026).
+ * What comes of a turn of Neon, `run` as runTurn gave it: on the quota, the conversation to go on
+ * with, from its JSON or from `agy conversations list` (none: the prompt runs again, Owner
+ * 03/12/2026).
  */
-async function agyTurnOutcome(d, state, k, started) {
-  const run = await runTurn(d, state, agyTurn(d, state, k), started);
+async function agyTurnOutcome(d, state, run) {
   const outcome = agyOutcome({ ...run, at: d.now() });
   if (outcome.status !== 'quota') return outcome;
   // From own\, which Neon cannot write: the list is the machine's, whatever the folder (G6 (j), run
@@ -831,12 +830,14 @@ export async function runWorker(name, d0, reviewer = 'neon') {
         throw new Error(`có ${hooks.join(', ')} (${gpt ? 'codex có thể nạp' : 'hook của agy'})`);
       }
       const k = state.attempts + 1;
-      const outcome = await (gpt ? gptTurn : agyTurnOutcome)(d, state, k, (child) => {
+      const turn = (gpt ? codexTurn : agyTurn)(d, state, k);
+      const run = await runTurn(d, state, turn, (child) => {
         agy = child;
         save({ attempts: k, agyPid: child.pid ?? null, agyStartedAt: iso(d.now()) });
       });
       // The agent ended: its pid may soon be another process's.
       save({ agyPid: null });
+      const outcome = await (gpt ? gptTurnOutcome : agyTurnOutcome)(d, state, run);
       if (outcome.status === 'ok') {
         save({ conversationId: state.conversationId ?? outcome.conversationId });
         break;
