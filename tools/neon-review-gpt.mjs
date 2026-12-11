@@ -228,16 +228,18 @@ const TILDE = /(?:^|[\s"'=(,;])~(?=$|[\\/\s"';,)])/;
 // APPDATA, in any case:
 // - PowerShell: `$env:X`, `${env:X}`, the drive `Env:X` with any `\` or `/` after the colon
 //   (`Env:\X`, `Env:\\X`), and by its provider's name `Environment::X`;
-// - cmd `%X%`, bash `$X` and `${X}` (Git's bash runs from an allowed folder);
-// - Node `env.X`, `env['X']`, .NET `GetEnvironmentVariable('X')`;
-// - `AppData` as a part of a path: after `\` or `/`, before the end, `\`, `/`, a space or a quote.
+// - cmd `%X%`; Node `env.X`, `env['X']`; .NET `GetEnvironmentVariable('X')`;
+// - `AppData` as a part of a path: after `\` or `/`, before the end, `\`, `/`, a space or a quote;
+// - bash `$X` and `${X}`, in upper case only, as Git's bash has them (it runs from an allowed
+//   folder): `${appData}` is JavaScript.
 // Nothing else: a name in the code under review is no read (`AppData` is a type of the app,
 // `useAppData` a hook), and a form that does not name X after one of these is not seen.
 const PROFILE = new RegExp(
-  String.raw`(?:\benv:[\\/]*|\benvironment::|\$\{?|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
+  String.raw`(?:\benv:[\\/]*|\benvironment::|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
     String.raw`|[\\/]AppData(?=$|[\\/\s"'])`,
   'i',
 );
+const BASH_PROFILE = /\$\{?(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b/;
 const QUOTE_MAX = 80;
 
 /** A path as one form: `\` and `/` alike, one separator, `.` and `..` taken, lower case. */
@@ -278,7 +280,7 @@ function commandFindings(command, { runDir, siblings, allowed }) {
       found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${quoted(path)}`);
   }
   if (TILDE.test(command)) found.push('lệnh: "~" (thư mục người dùng)');
-  const profile = PROFILE.exec(command)?.[0];
+  const profile = (PROFILE.exec(command) ?? BASH_PROFILE.exec(command))?.[0];
   if (profile) found.push(`lệnh: thư mục người dùng: ${profile}`);
   for (const name of siblings) {
     if (segment(name).test(command)) found.push(`lệnh: thư mục khác trong gốc: ${name}`);

@@ -364,6 +364,8 @@ describe('logScan', () => {
       ran(shell('rg -n "LOCALAPPDATA is missing" code/apps/desktop/src/shell')),
       ran(shell(`rg -n 'std::env::var\\("LOCALAPPDATA"\\)' code/apps/desktop/src-tauri`)),
       ran(shell('Remove-Item Env:\\B_MUTANT; rg -n "env:\\s*\\w+" code/.github/workflows')),
+      // JavaScript of the repo, no bash variable (tools/neon-review-core.mjs).
+      ran(shell("@'\n`${localAppData}/agy`, `${appData}/${f}`\n'@ | Set-Content out/report.md")),
       // A regex with `\\` in a command is no network path (run R2).
       ran(
         shell('rg -n "\\\\.\\\\.\\\\..*teams|\\\\bcomputed\\\\b|127\\\\.0\\\\.0\\\\.1:" code/apps'),
