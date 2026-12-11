@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from 'react';
+import { Fragment, useMemo, useSyncExternalStore } from 'react';
 import { IconButton } from '@p2c/ui';
-import { t } from '../i18n';
-import { maskName, nameMask as mask } from './name-mask';
+import { joinParts, t } from '../i18n';
+import { maskName, nameMask as mask, namesApart } from './name-mask';
 import { useToast } from './Toasts';
 
 /**
@@ -31,6 +31,24 @@ export function useMasked(): Masked {
   };
 }
 
+/** A row's button or link: its text then what tells it apart (DR6-184), the text first (WCAG 2.5.3). */
+export const apartLabel = (text: string, words: readonly string[]): string | undefined =>
+  words.length === 0 ? undefined : joinParts([text, ...words]);
+
+/** `apartLabel` of `rows` named by a customer as the mask shows it; `name`, `tells` fixed. */
+export function useApartLabels<R>(
+  rows: readonly R[],
+  name: (row: R) => string,
+  tells: readonly ((row: R) => string)[],
+): (row: R) => string | undefined {
+  const { masked } = useNameMask();
+  return useMemo(() => {
+    const shown = (row: R) => (masked ? maskName(name(row)) : name(row));
+    const apart = namesApart(rows, shown, tells);
+    return (row: R) => apartLabel(shown(row), apart(row));
+  }, [rows, name, tells, masked]);
+}
+
 /** A customer's name, or its first letters ("N. V. H.") while the mask is on; never the code. */
 export function CustomerName({ name }: { name: string }) {
   return useMasked().name(name);
@@ -53,6 +71,22 @@ export function TypedText({ text }: { text: string }) {
       <span className="sr-only">{t('nameMask.hidden')}</span>
     </span>
   );
+}
+
+/**
+ * A sentence holding typed text as `Masked.text` writes it: masked, its dots read "đã ẩn", as
+ * `TypedText` (T-581); else the sentence as it is.
+ */
+export function ReadDots({ text }: { text: string }) {
+  const { masked } = useNameMask();
+  if (!masked) return text;
+  return text.split(t('nameMask.dots')).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <span aria-hidden="true">{t('nameMask.dots')}</span>}
+      {i > 0 && <span className="sr-only">{t('nameMask.hidden')}</span>}
+      {part}
+    </Fragment>
+  ));
 }
 
 /**
@@ -83,7 +117,8 @@ export function NameMaskButton() {
   return (
     <IconButton
       icon={masked ? 'eyeOff' : 'eye'}
-      label={t('nameMask.button')}
+      // On, a name holding its text (WCAG 2.5.3; T-581, Owner 10/12/2026, way (a)).
+      label={t(masked ? 'nameMask.onLabel' : 'nameMask.button')}
       title={t(masked ? 'nameMask.onTitle' : 'nameMask.button')}
       on={masked}
       onClick={onClick}

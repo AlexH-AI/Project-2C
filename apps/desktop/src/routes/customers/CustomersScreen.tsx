@@ -21,7 +21,7 @@ import { useTables } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
 import { isReturning } from '../../shell/useRoute';
-import { CustomerName, useMasked } from '../../shell/NameMask';
+import { CustomerName, useApartLabels, useMasked } from '../../shell/NameMask';
 import { useCommand } from '../../shell/palette-commands';
 import { RmPicker } from '../../shell/RmPicker';
 import { scopeName, teamRms } from '../../shell/scope';
@@ -103,7 +103,12 @@ const personal = ({ customer }: CustomerCard) =>
     customer.birthDate && String(customer.birthDate.year),
   ]);
 
-const COLUMNS: ReadonlyArray<DataTableColumn<CustomerCard>> = [
+// A link to a profile says the code of a customer of a name another has (DR6-184, CLR6-H2).
+const cardName = (card: CustomerCard) => card.customer.name;
+const CARD_TELLS = [(card: CustomerCard) => card.customer.code];
+type Named = (card: CustomerCard) => string | undefined;
+
+const columns = (named: Named): ReadonlyArray<DataTableColumn<CustomerCard>> => [
   { id: 'code', header: t('customers.colCode'), kind: 'text', value: (c) => c.customer.code },
   {
     id: 'name',
@@ -113,7 +118,7 @@ const COLUMNS: ReadonlyArray<DataTableColumn<CustomerCard>> = [
     cell: (c) => (
       <span className={CELL_NAME}>
         {/* "Mở": the row grows into the profile (VA7b). */}
-        <a href={profileHref(c)} data-open="row" className={LINK}>
+        <a href={profileHref(c)} data-open="row" aria-label={named(c)} className={LINK}>
           <CustomerName name={c.customer.name} />
         </a>
       </span>
@@ -210,6 +215,8 @@ export function CustomersScreen() {
       ? created.customer
       : null;
   const masked = useMasked();
+  const named = useApartLabels(rows, cardName, CARD_TELLS);
+  const tableColumns = useMemo(() => columns(named), [named]);
   // C1: every customer, whatever the view, read once a search starts; the board lights those of its
   // view as the typing lets it (one letter lights thousands of cards at 10× the data).
   const [query, setQuery] = useState('');
@@ -302,7 +309,7 @@ export function CustomersScreen() {
           <DataTable
             ref={table}
             label={t('screen.customers')}
-            columns={COLUMNS}
+            columns={tableColumns}
             rows={rows}
             getRowId={(c) => c.customer.id}
             initialSort={tableBack ? (tableBack.sort ?? undefined) : { id: 'since', desc: true }}
@@ -351,7 +358,13 @@ export function CustomersScreen() {
           </div>
           <div className="flex w-64 shrink-0 flex-col gap-3">
             {CLOSED_STAGES.map((stage) => (
-              <Closed key={stage} stage={stage} cards={board.closed[stage]} lit={lit} />
+              <Closed
+                key={stage}
+                stage={stage}
+                cards={board.closed[stage]}
+                lit={lit}
+                named={named}
+              />
             ))}
           </div>
         </div>
@@ -417,7 +430,9 @@ function Card({ card, lit }: { card: CustomerCard; lit: boolean | undefined }) {
   );
 }
 
-function Closed({ stage, cards, lit }: { stage: ClosedStage; cards: Cards; lit: FoundIds }) {
+type ClosedProps = { stage: ClosedStage; cards: Cards; lit: FoundIds; named: Named };
+
+function Closed({ stage, cards, lit, named }: ClosedProps) {
   const { shown, found } = kanbanColumn(cards, lit, CLOSED_LIMIT);
   const on = (card: CustomerCard) => lit?.has(card.customer.id);
   return (
@@ -432,6 +447,7 @@ function Closed({ stage, cards, lit }: { stage: ClosedStage; cards: Cards; lit: 
             <a
               href={profileHref(card)}
               data-open
+              aria-label={named(card)}
               className={`truncate rounded-control-sm hover:underline ${FOCUS}`}
             >
               <CustomerName name={card.customer.name} />

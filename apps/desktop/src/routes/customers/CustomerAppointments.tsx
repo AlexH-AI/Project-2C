@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from 'react';
 import type { AppointmentRecord } from '@p2c/db';
 import { appointmentGroup, type CalendarDate, type StageTransition } from '@p2c/domain';
 import { DataTable, StateNote, type DataTableColumn } from '@p2c/ui';
-import { t, tableMore } from '../../i18n';
+import { joinParts, t, tableMore } from '../../i18n';
+import { namesApart } from '../../shell/name-mask';
 import { TypedText } from '../../shell/NameMask';
 import { dayText, isPastOrToday, withTime, writtenDay } from '../appointments/appointment-form';
 import {
@@ -35,23 +36,34 @@ function result({ appointment: a, outcome }: Row, today: CalendarDate) {
   };
 }
 
+/** What tells apart "Hẹn tiếp" of two alike: status, trigger kind, never typed text (DR6-184). */
+export function nextApart(appointments: readonly AppointmentRecord[], today: CalendarDate) {
+  return namesApart(appointments, (a) => withTime(dayText(a.date, today), a.time), [
+    (a) => statusLabel(a, today).text,
+    (a) => t(`trigger.${a.triggerType}`),
+  ]);
+}
+
 /** "Hẹn tiếp": the next appointment after one up to today (6h); nothing for one ahead. */
 export function NextButton({
   appointment: a,
   today,
+  apart,
   onNext,
   children,
 }: {
   appointment: AppointmentRecord;
   today: CalendarDate;
+  apart: readonly string[];
   onNext: (from: AppointmentRecord) => void;
   children: ReactNode;
 }) {
   if (!isPastOrToday(a.date, today)) return null;
+  const date = joinParts([withTime(dayText(a.date, today), a.time), ...apart]);
   return (
     <button
       type="button"
-      aria-label={t('customer.nextLabel', { date: withTime(dayText(a.date, today), a.time) })}
+      aria-label={t('customer.nextLabel', { date })}
       onClick={() => onNext(a)}
       className={LINK}
     >
@@ -86,6 +98,7 @@ export function CustomerAppointments({
   // Built each render: `onNext` is a new function each time the profile renders (DR6-66).
   // Fixed widths, as the mockup's columns: sized by their content, a long note left the result too
   // little room at 1 440, where the card has 337 px (review of PR 838). The note takes the rest.
+  const apart = useMemo(() => nextApart(appointments, today), [appointments, today]);
   const columns: ReadonlyArray<DataTableColumn<Row>> = [
     {
       id: 'date',
@@ -155,8 +168,8 @@ export function CustomerAppointments({
       width: 'w-14',
       // Small, as the mockup's `.act`.
       cellClass: () => 'whitespace-nowrap text-xs font-semibold',
-      cell: ({ appointment }) => (
-        <NextButton appointment={appointment} today={today} onNext={onNext}>
+      cell: ({ appointment: a }) => (
+        <NextButton appointment={a} today={today} apart={apart(a)} onNext={onNext}>
           {t('customer.next')}
         </NextButton>
       ),

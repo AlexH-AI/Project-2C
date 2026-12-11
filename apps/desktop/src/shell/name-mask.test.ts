@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createNameMask, maskName, NAME_MASK_KEY, type MaskStorage } from './name-mask';
+import { apartLabel } from './NameMask';
+import { createNameMask, maskName, namesApart, NAME_MASK_KEY, type MaskStorage } from './name-mask';
 
 /** A machine's webview storage, kept in a map: two stores on one stand for two runs of the app. */
 function fakeStorage(): () => MaskStorage {
@@ -42,6 +43,73 @@ describe('maskName', () => {
 
   it('skips what holds no letter or digit, and starts a word at its first letter', () => {
     expect(maskName('Lê - (Văn) Tám')).toBe('L. V. T.');
+  });
+
+  // T-581: a name `requireName` takes but with no first letter is never masked to nothing, which
+  // would leave a link or a button with no name.
+  it('writes a name with no letter or digit as the dots, never as nothing', () => {
+    expect(maskName('😀')).toBe('•••');
+    expect(maskName('???')).toBe('•••');
+    expect(maskName('— —')).toBe('•••');
+  });
+});
+
+type Row = { name: string; code: string; day?: string };
+
+// DR6-184: the name of a row's button or link says what tells it apart from a namesake.
+describe('namesApart', () => {
+  const words = (rows: Row[], tells: ((row: Row) => string)[] = [(row) => row.code]) => {
+    const apart = namesApart(rows, (row) => row.name, tells);
+    return rows.map(apart);
+  };
+
+  it('adds nothing to a name no other row has', () => {
+    expect(
+      words([
+        { name: 'Trần Thu Hà', code: 'K-1' },
+        { name: 'Lê Văn Bảo', code: 'K-2' },
+      ]),
+    ).toEqual([[], []]);
+  });
+
+  it('reads names alike as search does: case, marks and where the tone mark sits aside', () => {
+    expect(
+      words([
+        { name: 'Trần Thu Hà', code: 'K-1' },
+        { name: 'trần thu hà', code: 'K-2' },
+        { name: 'Nguyễn Thị Thuý', code: 'K-3' },
+        { name: 'Nguyễn Thị Thúy', code: 'K-4' },
+        { name: 'Lê Văn Bảo', code: 'K-5' },
+      ]),
+    ).toEqual([['K-1'], ['K-2'], ['K-3'], ['K-4'], []]);
+  });
+
+  it('says the next word only for the rows the words before leave alike', () => {
+    const rows = [
+      { name: 'Hồ Minh Dũng', code: 'K-1', day: '17/09' },
+      { name: 'Hồ Minh Dũng', code: 'K-2', day: '17/09' },
+      { name: 'Hồ Minh Dũng', code: 'K-1', day: '14/09' },
+    ];
+    expect(words(rows, [(row) => row.day!, (row) => row.code])).toEqual([
+      ['17/09', 'K-1'],
+      ['17/09', 'K-2'],
+      ['14/09'],
+    ]);
+  });
+
+  it('says every word of rows alike in all of them', () => {
+    const rows = [
+      { name: 'An', code: 'K-1' },
+      { name: 'An', code: 'K-1' },
+    ];
+    expect(words(rows)).toEqual([['K-1'], ['K-1']]);
+  });
+});
+
+describe('apartLabel', () => {
+  it('names a row by its text alone, or the text then what tells it apart', () => {
+    expect(apartLabel('T. T. H.', [])).toBeUndefined();
+    expect(apartLabel('T. T. H.', ['K-1'])).toBe('T. T. H. · K-1');
   });
 });
 

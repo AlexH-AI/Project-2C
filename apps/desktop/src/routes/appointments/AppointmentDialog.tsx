@@ -20,7 +20,7 @@ import { MoneyField } from '../MoneyField';
 import { amountRead, formRefusal } from '../money-view';
 import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
-import { CustomerName, useMasked } from '../../shell/NameMask';
+import { CustomerName, ReadDots, useMasked } from '../../shell/NameMask';
 import { rmOptions } from '../../shell/scope';
 import { routeToHash } from '../../shell/routes';
 import { ALERT, FOCUS, LINK } from '../classes';
@@ -611,7 +611,10 @@ function History({
               )}
               {a.note && (
                 <span className="min-w-0 truncate text-fg-3">
-                  {t('sep.dot')} {t('appointmentForm.historyNote', { note: masked.text(a.note) })}
+                  {t('sep.dot')}{' '}
+                  <ReadDots
+                    text={t('appointmentForm.historyNote', { note: masked.text(a.note) })}
+                  />
                 </span>
               )}
             </li>

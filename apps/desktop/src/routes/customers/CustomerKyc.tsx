@@ -19,12 +19,12 @@ import {
 import { Button, Segmented, StateNote } from '@p2c/ui';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { joinParts, t } from '../../i18n';
-import { useMasked, type Masked } from '../../shell/NameMask';
+import { ReadDots, useMasked, type Masked } from '../../shell/NameMask';
 import { withTime } from '../appointments/appointment-form';
 import { statusLabel } from '../appointments/appointments-view';
 import { BADGE, CARD, HEADING } from '../classes';
 import { stageBadge } from '../stage-badge';
-import { NextButton } from './CustomerAppointments';
+import { NextButton, nextApart } from './CustomerAppointments';
 import {
   factAnchor,
   factInWords,
@@ -102,10 +102,12 @@ function CategoryRow({
               className={`flex justify-between gap-2 rounded-control-sm text-fg-2 ${code === marked ? 'outline-2 outline-offset-2 outline-warn' : ''}`}
             >
               <span className="min-w-0 wrap-anywhere">
-                {t('kyc.factLine', {
-                  field: t(`kycField.${fact.field}`),
-                  value: factWords(fact.field, fact.value, masked),
-                })}
+                <ReadDots
+                  text={t('kyc.factLine', {
+                    field: t(`kycField.${fact.field}`),
+                    value: factWords(fact.field, fact.value, masked),
+                  })}
+                />
                 {KYC_FIELDS[fact.field].fromProfile && (
                   <span className="text-xs text-fg-3">
                     {' '}
@@ -300,6 +302,7 @@ export function Timeline({
   const roles = (a: AppointmentRecord) =>
     a.coordinatorIds.flatMap((id) => people.find((person) => person.id === id)?.role ?? []);
   const events = kycTimeline(transitions, kyc, appointments);
+  const apart = nextApart(appointments, today);
   const shown = (event: TimelineEvent) => inTimelineFilter(event, filter);
   // "Bỏ lọc" goes with its click: the focus stays on the heading of the card it filled.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -364,8 +367,13 @@ export function Timeline({
                   ])}
                 </b>
                 <span className="flex flex-wrap items-baseline gap-x-2 wrap-anywhere text-fg-2">
-                  {meetingText(event.appointment, masked)}
-                  <NextButton appointment={event.appointment} today={today} onNext={onNext}>
+                  <ReadDots text={meetingText(event.appointment, masked)} />
+                  <NextButton
+                    appointment={event.appointment}
+                    today={today}
+                    apart={apart(event.appointment)}
+                    onNext={onNext}
+                  >
                     {t('timeline.next')}
                   </NextButton>
                 </span>

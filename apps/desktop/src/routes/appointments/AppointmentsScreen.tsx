@@ -30,7 +30,7 @@ import {
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
-import { CustomerName, TypedText, useMasked } from '../../shell/NameMask';
+import { CustomerName, TypedText, useApartLabels, useMasked } from '../../shell/NameMask';
 import { useCommand } from '../../shell/palette-commands';
 import { RmPicker } from '../../shell/RmPicker';
 import { teamRms } from '../../shell/scope';
@@ -185,6 +185,7 @@ export function AppointmentsScreen() {
       .map((person) => ({ value: person.id, label: personLabel(person) })),
   ];
 
+  const named = useApartLabels(listed, rowCustomer, ROW_TELLS);
   const columns = useMemo<ReadonlyArray<DataTableColumn<AppointmentRow>>>(() => {
     return [
       {
@@ -211,6 +212,7 @@ export function AppointmentsScreen() {
           <button
             type="button"
             onClick={() => setSelectedId(r.appointment.id)}
+            aria-label={named(r)}
             className={`max-w-60 cursor-pointer rounded-control-sm text-left font-semibold wrap-anywhere hover:underline ${FOCUS}`}
           >
             <CustomerName name={r.customer?.name ?? ''} />
@@ -256,7 +258,7 @@ export function AppointmentsScreen() {
         value: (r) => outcomeText(r.outcome),
       },
     ];
-  }, [today]);
+  }, [today, named]);
 
   const changePeriod = (next: Period) => {
     setPeriod(next);
@@ -683,6 +685,11 @@ function DayTable({
   onSelect: (id: string) => void;
 }) {
   const groups = useMemo(() => dayBoard(rows, day), [rows, day]);
+  const shown = useMemo(
+    () => groups.flatMap((group) => group.rms.flatMap((rm) => rm.rows)),
+    [groups],
+  );
+  const named = useApartLabels(shown, rowCustomer, ROW_TELLS);
   return (
     <section aria-labelledby="appointments-day" className={CARD}>
       <h2 id="appointments-day" className={`${HEADING} mb-2`}>
@@ -717,6 +724,7 @@ function DayTable({
                     <button
                       type="button"
                       onClick={() => onSelect(row.appointment.id)}
+                      aria-label={named(row)}
                       className={`cursor-pointer truncate rounded-control-sm hover:underline ${FOCUS}`}
                     >
                       <CustomerName name={row.customer?.name ?? ''} />
@@ -740,6 +748,16 @@ const Status = ({ label }: { label: ReturnType<typeof statusLabel> }) => (
 );
 
 const dateTime = (a: AppointmentRecord) => withTime(formatDate(a.date), a.time);
+
+/**
+ * What tells apart the buttons of two rows of one customer's name (DR6-184, CLR6-E3): its day and
+ * time, then the customer's code.
+ */
+const rowCustomer = (row: AppointmentRow) => row.customer?.name ?? '';
+const ROW_TELLS = [
+  (row: AppointmentRow) => dateTime(row.appointment),
+  (row: AppointmentRow) => row.customer?.code ?? '',
+];
 
 function Detail({
   row,

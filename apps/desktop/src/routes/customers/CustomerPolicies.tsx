@@ -9,10 +9,20 @@ import {
 import type { Ref } from 'react';
 import { Button, PolicyBadge, StateNote } from '@p2c/ui';
 import { joinParts, t } from '../../i18n';
+import { namesApart } from '../../shell/name-mask';
 import { dayText } from '../appointments/appointment-form';
 import { CARD, HEADING, LINK } from '../classes';
 import { policyStatus, policyStatusText } from './policy-form';
 import { formatAmount, formatAmountCompact } from '../money-view';
+
+/** A policy as its buttons name it, but for the issue (`nameParams`). */
+const policyName = (p: Policy) =>
+  joinParts([formatDate(p.submittedDate), String(p.submittedFyp), policyStatusText(p)]);
+
+/** The issue day, for two policies alike in the rest (DR6-184, CLR6-E3). */
+const POLICY_TELLS = [
+  (p: Policy) => (p.issuedDate ? t('policies.issuedOn', { date: formatDate(p.issuedDate) }) : ''),
+];
 
 /**
  * Mockup customer.html "Hợp đồng": the customer's policies, newest submission first, each
@@ -51,6 +61,7 @@ export function CustomerPolicies({
     cancelled > 0 && t('policies.cancelledCount', { count: cancelled }),
     caseSize !== null && t('policies.caseSize', { amount: formatAmountCompact(caseSize) }),
   ].filter(Boolean);
+  const issued = namesApart(policies, policyName, POLICY_TELLS);
 
   return (
     <section aria-labelledby="customer-policies" className={CARD}>
@@ -86,10 +97,10 @@ export function CustomerPolicies({
               const off = status === 'cancelled';
               // The buttons' names say the FYP too, to tell two policies of one day apart (DR6-119),
               // and "Sửa" the status, as one submitted and one issued may share both: only the
-              // first has "Phát hành".
+              // first has "Phát hành"; two issued apart then their issue day (DR6-184).
               const nameParams = {
                 date: formatDate(p.submittedDate),
-                fyp: formatAmount(p.submittedFyp),
+                fyp: joinParts([formatAmount(p.submittedFyp), ...issued(p)]),
               };
               return (
                 <li

@@ -27,6 +27,7 @@ import {
 } from '@p2c/domain';
 import { t } from '../../i18n';
 import { dataCurrency } from '../../i18n/language';
+import { apartDepth } from '../../shell/name-mask';
 import { caseSizeText, readCaseSize, type CaseSizeRead } from '../appointments/outcome-form';
 import { amountRead, formatAmountCompact } from '../money-view';
 
@@ -170,14 +171,14 @@ export function inUseHelp(usage: PersonUsage, shown = (name: string) => name): s
           ? t('person.inUseCoordinatorHelp')
           : null;
   // A name two customers of the trash share comes with each one's code (review of PR 669), as
-  // `shown`: two names alike once masked too (VA6b).
-  const names = usage.inTrash.map(({ name }) => shown(name));
-  const named = names
+  // `shown`: two names alike once masked too (VA6b), or but for case and marks (DR6-184).
+  const coded = apartDepth(usage.inTrash, ({ name }) => shown(name), [({ code }) => code]);
+  const named = usage.inTrash
     .slice(0, NAMED_IN_TRASH)
-    .map((name, i) =>
-      names.indexOf(name) === names.lastIndexOf(name)
-        ? name
-        : t('customer.withCode', { name, code: usage.inTrash[i]!.code }),
+    .map((customer) =>
+      coded(customer) === 0
+        ? shown(customer.name)
+        : t('customer.withCode', { name: shown(customer.name), code: customer.code }),
     )
     .join(t('sep.list'));
   const others = usage.inTrash.length - NAMED_IN_TRASH;
@@ -189,7 +190,7 @@ export function inUseHelp(usage: PersonUsage, shown = (name: string) => name): s
     usage.inTrash.length === 0
       ? null
       : customer.endsWith('.')
-        ? sentence.replace(`${customer}.`, customer)
+        ? sentence.replace(`${customer}.`, () => customer)
         : sentence;
   return [role, trash].filter((line) => line !== null);
 }

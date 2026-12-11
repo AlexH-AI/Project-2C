@@ -6,6 +6,7 @@ import {
   createKycCustomer,
   discoveryFacts,
   fullNamesShown,
+  gotoScreen,
   lowestContrast,
   markOs,
   panelOf,
@@ -75,6 +76,8 @@ test('on: first letters on Khách hàng, codes and RM as they were, a gold butto
   await eye(page).click();
   await expect(eye(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(eye(page)).toHaveText('Đang che tên');
+  // T-581 (WCAG 2.5.3): its name holds the text it shows, "Đang che tên".
+  await expect(eye(page)).toHaveAccessibleName('Đang che tên khách hàng');
   await expect(eye(page)).toHaveCSS('color', ACCENT);
   await expect(eye(page)).toHaveCSS('background-color', ACCENT_SOFT);
   const on = toastOf(page, 'Đang che tên khách hàng');
@@ -96,12 +99,41 @@ test('on: first letters on Khách hàng, codes and RM as they were, a gold butto
   await eye(page).click();
   await expect(eye(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(eye(page)).toHaveText('');
+  await expect(eye(page)).toHaveAccessibleName('Che tên khách hàng');
   await expect(toastOf(page, 'Đã hiện lại tên khách hàng')).toBeVisible();
   await expect(card.locator('b')).toHaveText(cardName!);
   await expect(closed).toHaveText(closedName!);
   await page.reload();
   await expect(eye(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(card.locator('b')).toHaveText(cardName!);
+});
+
+// DR6-184: two customers whose names differ only in case and where the tone mark sits read
+// alike, to a screen reader too; their links in the table say their codes after the name shown.
+test('the links of two customers whose names read alike say their codes, masked too', async ({
+  page,
+}) => {
+  const names = ['Thuý Kiều Thử', 'THÚY KIỀU THỬ'];
+  for (const name of names) await createKycCustomer(page, name);
+  await gotoScreen(page, '/#/customers');
+  await page.getByRole('radio', { name: 'Bảng' }).click();
+  const table = page.getByRole('table', { name: 'Khách hàng' });
+  const codes: string[] = [];
+  for (const name of names) {
+    const row = table.getByRole('row').filter({ hasText: name });
+    const code = (await row.getByRole('cell').first().textContent()) ?? '';
+    await expect(row.getByRole('link')).toHaveAccessibleName(`${name} · ${code}`);
+    codes.push(code);
+  }
+  expect(codes[0]).not.toBe(codes[1]);
+
+  await eye(page).click();
+  for (const code of codes) {
+    await expect(
+      table.getByRole('row').filter({ hasText: code }).getByRole('link'),
+    ).toHaveAccessibleName(`T. K. T. · ${code}`);
+  }
+  await eye(page).click();
 });
 
 test('the gold button reads at AA on both systems, the macOS glass too', async ({ page }) => {
@@ -180,8 +212,8 @@ test('what was typed or written by the AI shows as dots: a note, a trigger, KYC 
   // Proposed facts confirmed later leave the list, so they are looked at now.
   await eye(page).click();
   await expect(proposals).toHaveText([
-    /^AI đề xuất: Tình trạng hôn nhân: ••• \("•••"\)/,
-    /^AI đề xuất: Số con: 2 \("•••"\)/,
+    /^AI đề xuất: Tình trạng hôn nhân: •••đã ẩn \("•••đã ẩn"\)/,
+    /^AI đề xuất: Số con: 2 \("•••đã ẩn"\)/,
   ]);
   await eye(page).click();
   await expect(proposals.first()).toContainText('Đã kết hôn');
@@ -205,12 +237,13 @@ test('what was typed or written by the AI shows as dots: a note, a trigger, KYC 
 
   await eye(page).click();
   const kyc = page.getByRole('region', { name: 'Dữ kiện KYC' });
-  await expect(kyc).toContainText('Nghề nghiệp: •••');
-  await expect(kyc).toContainText('Tình trạng hôn nhân: •••');
+  // T-581: the dots in a sentence read "đã ẩn" too, as `TypedText` alone.
+  await expect(kyc).toContainText(`Nghề nghiệp: ${HIDDEN}`);
+  await expect(kyc).toContainText(`Tình trạng hôn nhân: ${HIDDEN}`);
   // Numbers, and what the profile wrote, stay.
   await expect(kyc).toContainText('Số con: 2');
   await expect(kyc).toContainText('Năm sinh: 1984');
-  await expect(timeline).toContainText('Trigger: •••');
+  await expect(timeline).toContainText(`Trigger: ${HIDDEN}`);
   await expect(timeline).not.toContainText('Phạm Gia Long');
   await expect(timeline.getByRole('blockquote')).toContainText([HIDDEN, HIDDEN]);
   await expect(timeline).toContainText('Hồ sơ KH: năm sinh 1984');

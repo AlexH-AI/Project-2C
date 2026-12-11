@@ -675,6 +675,59 @@ describe('restoreLabel (DR6-43)', () => {
     }
   });
 
+  // DR6-184 (CLR6-A1): names read alike as the search reads them, case and marks aside.
+  it('reads alike names that differ only in case or where the tone mark sits (DR6-184)', () => {
+    const lower = { ...minhAnh, id: 'c2', name: 'trịnh minh anh', code: 'K-3MD8' } as TrashRow;
+    expect([minhAnh, lower].map((row) => label(row, [...ROWS, lower]))).toEqual([
+      'Khôi phục KH Trịnh Minh Anh (K-7QX2) · N3',
+      'Khôi phục KH trịnh minh anh (K-3MD8) · N3',
+    ]);
+    const thuy = recordsOf(customerRef('Nguyễn Thị Thuý', 'K-1THY'), 11);
+    const thuyAgain = recordsOf({ ...customerRef('Nguyễn Thị Thúy', 'K-2THY'), id: 'id-Thúy' }, 12);
+    const rows = [...ROWS, ...thuy, ...thuyAgain];
+    expect([thuy[0]!, thuyAgain[0]!].map((row) => label(row, rows))).toEqual([
+      'Khôi phục lịch hẹn 20/10/2026 09:00 · Dự kiến của KH Nguyễn Thị Thuý (K-1THY)',
+      'Khôi phục lịch hẹn 20/10/2026 09:00 · Dự kiến của KH Nguyễn Thị Thúy (K-2THY)',
+    ]);
+    const upper = { ...maiTwin, name: 'VƯƠNG THỊ MAI' } as TrashRow;
+    expect(label(upper, [...ROWS, upper])).toBe(
+      'Khôi phục nhân sự VƯƠNG THỊ MAI · RM · Bình Minh · xóa lúc 04/10/2026 17:05',
+    );
+    const team = { ...remade, name: 'bình minh' } as TrashRow;
+    expect(label(team, [...ROWS, team])).toBe(
+      'Khôi phục team bình minh · xóa lúc 09/10/2026 14:20',
+    );
+  });
+
+  // DR6-184 (CXR6-E2): the deletion to the millisecond when two alike share the second too.
+  it('names the millisecond of two people alike deleted in the same second (DR6-184)', () => {
+    const second = (ms: number) => new Date(2026, 9, 5, 8, 31, 5, ms).toISOString();
+    const early = { ...mai, deletedAt: second(10) } as TrashRow;
+    const late = { ...mai, id: 'r9', deletedAt: second(990) } as TrashRow;
+    const rows = [...ROWS.filter((row) => row !== mai), early, late, maiTwin];
+    expect([early, late, maiTwin].map((row) => label(row, rows))).toEqual([
+      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05 (10 ms)',
+      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05 (990 ms)',
+      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 04/10/2026 17:05',
+    ]);
+  });
+
+  // DR6-184 (WBR6-E1): two records alike in all their button says differ by their deletion.
+  it('tells apart two appointments or two policies alike in all the rest by their deletion', () => {
+    const metTwin = { ...met, id: 'a8', deletedAt: at(9, 11, 5, 40) } as TrashRow;
+    const policyTwin = { ...policy, id: 'p8', deletedAt: at(7, 8, 0) } as TrashRow;
+    const rows = [...ROWS, metTwin, policyTwin];
+    expect([met, metTwin, policy, policyTwin].map((row) => label(row, rows))).toEqual([
+      'Khôi phục lịch hẹn 02/10/2026 09:30 · Đã gặp · xóa lúc 09/10/2026 11:05:00 của KH Phạm Gia Bảo',
+      'Khôi phục lịch hẹn 02/10/2026 09:30 · Đã gặp · xóa lúc 09/10/2026 11:05:40 của KH Phạm Gia Bảo',
+      'Khôi phục HĐ Nộp 15/09/2026 · 24,000,000 VNĐ · Đã nộp · xóa lúc 06/10/2026 17:20 của KH Hoàng Ngọc Lan',
+      'Khôi phục HĐ Nộp 15/09/2026 · 24,000,000 VNĐ · Đã nộp · xóa lúc 07/10/2026 08:00 của KH Hoàng Ngọc Lan',
+    ]);
+    // Another status, day or customer already tells them apart.
+    const noShow = { ...metTwin, status: 'NO_SHOW', stageAfter: null } as TrashRow;
+    expect(label(noShow, [...ROWS, noShow])).not.toContain('xóa lúc');
+  });
+
   it('tells apart two policies of a customer submitted the same day by their FYP (DR6-99)', () => {
     const other = { ...policy, id: 'p2', submittedFyp: 100_000_000 } as TrashRow;
     expect(label(other)).toBe(
@@ -863,6 +916,17 @@ describe('blockedReason (mockup 11d)', () => {
   it('E16: another team took the name', () => {
     expect(reason(binhMinh, { code: 'TEAM_NAME_TAKEN', params: { name: 'Bình Minh' } })).toBe(
       'Đã có team Bình Minh — đổi tên team kia trước.',
+    );
+  });
+
+  // T-581: the trash has no Họ tên field, so the sentence of dialog 9a would not do.
+  it('E16 for a person: another person of the team took the name', () => {
+    const taken: TrashBlock = {
+      code: 'PERSON_NAME_TAKEN',
+      params: { name: 'Vương Thị Mai', team: 'Bình Minh' },
+    };
+    expect(reason(mai, taken)).toBe(
+      'Team Bình Minh đã có Vương Thị Mai — đổi tên người kia trước.',
     );
   });
 
@@ -1232,6 +1296,39 @@ describe('restoreRow', () => {
     const now = listTrash(app.db()).find((r) => r.id === row.id)!;
     expect(failure).toBe(blockedReason(now, now.blocked!));
     expect(listCustomers(app.db())).toEqual([]);
+  });
+
+  // T-581: the refusal names the customer it waits for as the mask shows names (VA6b).
+  it('refuses with the customer it waits for masked, while names are masked', async () => {
+    const app = await openAppData({
+      today: () => TODAY,
+      seed: (db) => {
+        const team = createTeam(db, { name: 'Sao Mai' });
+        const rmId = createPerson(db, { name: 'Đỗ Khánh Linh', role: 'RM', teamId: team.id }).id;
+        const customer = createCustomer(db, {
+          name: 'Trịnh Minh Anh',
+          rmId,
+          stage: 'N3',
+          date: TODAY,
+        });
+        const meeting = scheduleAppointment(db, {
+          customerId: customer.id,
+          rmId,
+          date: TODAY,
+          triggerType: 'REFERRAL',
+        });
+        softDeleteAppointment(db, meeting.id);
+        softDeleteCustomer(db, customer.id);
+      },
+    });
+    const row = listTrash(app.db()).find((r) => r.kind === 'appointment')!;
+    expect(restoreRow(app, row, true)).toBe('Khôi phục KH T. M. A. trước.');
+    expect(restoreRow(app, row)).toBe('Khôi phục KH Trịnh Minh Anh trước.');
+    expect(
+      listTrash(app.db())
+        .map((r) => r.kind)
+        .sort(),
+    ).toEqual(['appointment', 'customer']);
   });
 
   it('E17: refuses with the sentence of S2-2 while the data is replaced, changing nothing', async () => {
