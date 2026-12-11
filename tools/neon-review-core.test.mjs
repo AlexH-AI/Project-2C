@@ -1,9 +1,11 @@
 /* global URL */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { reviewState } from './auto-wait-core.mjs';
 import {
   COMMENT_MAX,
+  SECOND_REVIEWER,
   agyArgs,
   agyEnv,
   agyOutcome,
@@ -16,6 +18,7 @@ import {
   inputFiles,
   neonComment,
   parseArgs,
+  promptValues,
   readReport,
   statusOf,
 } from './neon-review-core.mjs';
@@ -71,8 +74,14 @@ describe('inputFiles', () => {
   });
 });
 
+const RUN_AT = { pr: 7, issue: 5, head: H, runDir: 'C:\\r\\pr-7-aaaaaaa', root: 'C:\\r' };
+const TEMPLATE = readFileSync(new URL('./neon-review-prompt.txt', import.meta.url), 'utf8').replace(
+  /\r\n/g,
+  '\n',
+);
+
 describe('fillTemplate', () => {
-  const values = { PR: 7, ISSUE: 5, HEAD: H, RUN_DIR: 'C:\\r\\pr-7-aaaaaaa', ROOT: 'C:\\r' };
+  const values = promptValues(RUN_AT);
 
   it('fills every {…} of the prompt template of the repo', () => {
     const template = readFileSync(new URL('./neon-review-prompt.txt', import.meta.url), 'utf8');
@@ -86,6 +95,38 @@ describe('fillTemplate', () => {
   it('refuses a template with a {…} it has no value for', () => {
     expect(() => fillTemplate('PR #{PR} {OTHER}', values)).toThrow('{OTHER}');
     expect(() => fillTemplate('a { b', values)).toThrow('{');
+  });
+});
+
+describe('the prompt of each reviewer (ADR-0001 M20)', () => {
+  it('gives Neon the prompt of main word for word', () => {
+    // sha256 of the prompt `start` wrote on main @ff70e09e (before T-577) for RUN_AT.
+    const text = fillTemplate(TEMPLATE, promptValues(RUN_AT));
+    expect(createHash('sha256').update(text).digest('hex')).toBe(
+      'dea9f502fc3da23dfa40ccf14a32beba98ad8041ad032b97b954e36799eab8eb',
+    );
+    expect(
+      fillTemplate(TEMPLATE, promptValues({ ...RUN_AT, reviewer: SECOND_REVIEWER.neon })),
+    ).toBe(text);
+  });
+
+  it('gives GPT its name, label, ids and rule of the sandbox, no slot left, no word of Neon', () => {
+    const text = fillTemplate(TEMPLATE, promptValues({ ...RUN_AT, reviewer: SECOND_REVIEWER.gpt }));
+    expect(text).not.toMatch(/[{}]/);
+    expect(text).not.toMatch(/neon/i);
+    expect(text).toContain('# Review PR #7 — GPT\n');
+    expect(text).toContain('Bạn là **reviewer độc lập GPT** của PR #7 (Issue #5)');
+    expect(text).toContain('`REVIEW-GPT: PASS` (không mục chặn) hoặc `REVIEW-GPT: CHANGES`');
+    expect(text).toContain('   ID: GPT-7-<số>\n');
+    expect(text).toContain('`%TEMP%\\claude`, `~\\.claude*`, `~\\.codex*`, `~\\.gemini*`');
+    expect(text).toMatch(/\n6\. \*\*Sandbox\.\*\* .*tài khoản Windows khác/);
+    expect(text).toContain('không chạy `pnpm verify` toàn bộ');
+    expect(text).toContain('ghi là môi trường');
+    expect(text).toContain('XONG review PR #7 → C:\\r\\pr-7-aaaaaaa\\out\\report.md');
+  });
+
+  it('keeps no name of a reviewer, its tool or its model in the template itself', () => {
+    expect(TEMPLATE).not.toMatch(/neon|gemini|gpt|codex|\bagy\b/i);
   });
 });
 
@@ -756,7 +797,97 @@ describe('commentBody', () => {
       findings: 2,
       sha: 'aaaaaaa',
       url: neon.url,
+      label: 'REVIEW-NEON',
     });
+  });
+});
+
+describe('the report and comment of GPT (ADR-0001 M20)', () => {
+  const gpt = (first = 'REVIEW-GPT: CHANGES') => report(first).replace(/NEON-7-/g, 'GPT-7-');
+  const at = {
+    pr: 7,
+    head: H,
+    dir: 'C:\\gr\\pr-7-aaaaaaa',
+    full: 'C:\\gr\\own\\pr-7-aaaaaaa.worker\\report.md',
+    reviewer: SECOND_REVIEWER.gpt,
+  };
+  const summary = { verdict: 'CHANGES', findings: 3, blocking: 2 };
+
+  it('reads REVIEW-GPT and counts the ids GPT-<N>-<k>', () => {
+    expect(readReport(gpt(), 7, SECOND_REVIEWER.gpt)).toEqual({
+      verdict: 'CHANGES',
+      findings: 3,
+      blocking: 2,
+    });
+    expect(
+      readReport(
+        gpt('REVIEW-GPT: PASS').replace(/Chặn: có/g, 'Chặn: không'),
+        7,
+        SECOND_REVIEWER.gpt,
+      ),
+    ).toEqual({ verdict: 'PASS', findings: 3, blocking: 0 });
+  });
+
+  it('fails a report under the label or ids of the other reviewer', () => {
+    expect(readReport(gpt('REVIEW-NEON: CHANGES'), 7, SECOND_REVIEWER.gpt).error).toMatch(
+      /chưa xong/,
+    );
+    expect(readReport(gpt(), 7).error).toMatch(/chưa xong/);
+    expect(readReport(gpt(), 7, SECOND_REVIEWER.neon).error).toMatch(/chưa xong/);
+    expect(readReport(report('REVIEW-GPT: CHANGES'), 7, SECOND_REVIEWER.gpt).error).toMatch(
+      /lệch khuôn/,
+    );
+  });
+
+  it('opens with REVIEW-GPT, counts as GPT, and prints the model and effort of the session log', () => {
+    const text = 'REVIEW-GPT: CHANGES\nbody @me';
+    expect(commentBody({ ...at, text, summary, model: 'gpt-6.2-sol', effort: 'xhigh' })).toBe(
+      'REVIEW-GPT: CHANGES\n' +
+        'PR #7, head `aaaaaaa`. Phát hiện: 3 (GPT xếp chặn: 2). Thư mục: C:\\gr\\pr-7-aaaaaaa.\n' +
+        'Model: gpt-6.2-sol, mức xhigh (theo log phiên)\n\n' +
+        'REVIEW-GPT: CHANGES\nbody @\u200bme\n',
+    );
+  });
+
+  it('says the session log could not be read rather than print what is no plain name', () => {
+    for (const read of [
+      {},
+      { model: null, effort: 'xhigh' },
+      { model: 'x\n@all', effort: 'xhigh' },
+      { model: '--trust', effort: 'xhigh' },
+    ]) {
+      const body = commentBody({ ...at, text: 'REVIEW-GPT: PASS', summary, ...read });
+      expect(body.split('\n')[2], JSON.stringify(read)).toBe('Model: không đọc được log phiên');
+    }
+  });
+
+  it('is read by its label only, and changes neither the latest REVIEW nor the review wait', () => {
+    const body = commentBody({
+      ...at,
+      text: 'REVIEW-GPT: CHANGES',
+      summary,
+      model: 'm',
+      effort: 'e',
+    });
+    const posted = comment('3', 'OWNER', body);
+    expect(neonComment([posted], H, SECOND_REVIEWER.gpt)).toEqual({
+      verdict: 'CHANGES',
+      url: posted.url,
+    });
+    expect(neonComment([posted], H)).toBe(null);
+    expect(neonReport([posted], H, 'REVIEW-GPT')).toMatchObject({ findings: 3, sha: 'aaaaaaa' });
+    const review = comment('2', 'OWNER', PASS(H));
+    const before = prAt({ comments: [review] });
+    const after = prAt({ comments: [review, posted] });
+    expect(latestReview(after.comments)).toEqual(latestReview(before.comments));
+    expect(reviewState(after)).toEqual(reviewState(before));
+  });
+
+  it('gives Neon no model line: its comment stays as it was', () => {
+    const neon = { ...at, reviewer: SECOND_REVIEWER.neon };
+    expect(commentBody({ ...neon, text: 'x', summary, model: 'm', effort: 'e' })).toBe(
+      commentBody({ ...at, reviewer: undefined, text: 'x', summary }),
+    );
   });
 });
 

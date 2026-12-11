@@ -54,6 +54,7 @@ import {
   inputFiles,
   neonComment,
   parseArgs,
+  promptValues,
   readReport,
   runName,
   runStatus,
@@ -353,7 +354,13 @@ export function start({ pr: n, dryRun }, d) {
     'diff-stat.txt': git(['-C', d.repo, 'diff', '--stat', `${base}...${H}`]),
   };
   for (const [file, text] of Object.entries(files)) writeFileSync(join(dir, 'inputs', file), text);
-  const values = { PR: n, ISSUE: issue.number, HEAD: H, RUN_DIR: dir, ROOT: resolve(d.root) };
+  const values = promptValues({
+    pr: n,
+    issue: issue.number,
+    head: H,
+    runDir: dir,
+    root: resolve(d.root),
+  });
   writeFileSync(join(dir, 'PROMPT.md'), fillTemplate(readFileSync(TEMPLATE, 'utf8'), values));
   // The file rules of the run (G6 (f)): the paths as the disk names them, with the drive letter.
   const rules = fileRules({
