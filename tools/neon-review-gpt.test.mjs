@@ -363,6 +363,7 @@ describe('logScan', () => {
       ),
       ran(shell('rg -n "LOCALAPPDATA is missing" code/apps/desktop/src/shell')),
       ran(shell(`rg -n 'std::env::var\\("LOCALAPPDATA"\\)' code/apps/desktop/src-tauri`)),
+      ran(shell('Remove-Item Env:\\B_MUTANT; rg -n "env:\\s*\\w+" code/.github/workflows')),
       // A regex with `\\` in a command is no network path (run R2).
       ran(
         shell('rg -n "\\\\.\\\\.\\\\..*teams|\\\\bcomputed\\\\b|127\\\\.0\\\\.0\\\\.1:" code/apps'),
@@ -410,6 +411,20 @@ describe('logScan', () => {
         shell('Get-ChildItem "${env:LOCALAPPDATA}\\agy"'),
         shell('(Get-Item Env:USERPROFILE).Value'),
         shell('Get-ChildItem Env:APPDATA'),
+        // The Env: drive with any separators, by its provider's name too (review #1785 @a83837f),
+        // and bash's variables (Git's bash runs from an allowed folder).
+        ...['USERPROFILE', 'LOCALAPPDATA', 'APPDATA'].flatMap((name) =>
+          [
+            'Env:\\',
+            'Env:/',
+            'Env:\\\\',
+            'Environment::',
+            'Microsoft.PowerShell.Core\\Environment::',
+          ].map((drive) => shell(`Get-Item ${drive}${name}`)),
+        ),
+        shell("Get-Content ((Get-Item Env:\\USERPROFILE).Value + '\\.codex\\auth.json')"),
+        shell('& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat $USERPROFILE/.codex/auth.json"'),
+        shell('& "C:\\Program Files\\Git\\bin\\bash.exe" -c "ls ${LOCALAPPDATA}/agy"'),
       ],
       'thư mục khác trong gốc': [
         shell('Get-Content ..\\own\\pr-7-aaaaaaa.json'),

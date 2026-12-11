@@ -224,12 +224,17 @@ const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
 // `~` as the start of a path, not in `HEAD~1`.
 const TILDE = /(?:^|[\s"'=(,;])~(?=$|[\\/\s"';,)])/;
-// The profile's variables read as variables (`$env:X`, `${env:X}`, the drive `Env:X`, `%X%`,
-// `env.X`, `env['X']`, `GetEnvironmentVariable('X')`) and its folder `AppData` as a part of a path.
-// Not a name in the code under review: `AppData` is a type of the app, `useAppData` a hook
-// (review #1785).
+// The profile, as a closed list of forms (review #1785), X one of USERPROFILE, LOCALAPPDATA,
+// APPDATA, in any case:
+// - PowerShell: `$env:X`, `${env:X}`, the drive `Env:X` with any `\` or `/` after the colon
+//   (`Env:\X`, `Env:\\X`), and by its provider's name `Environment::X`;
+// - cmd `%X%`, bash `$X` and `${X}` (Git's bash runs from an allowed folder);
+// - Node `env.X`, `env['X']`, .NET `GetEnvironmentVariable('X')`;
+// - `AppData` as a part of a path: after `\` or `/`, before the end, `\`, `/`, a space or a quote.
+// Nothing else: a name in the code under review is no read (`AppData` is a type of the app,
+// `useAppData` a hook), and a form that does not name X after one of these is not seen.
 const PROFILE = new RegExp(
-  String.raw`(?:\benv:|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
+  String.raw`(?:\benv:[\\/]*|\benvironment::|\$\{?|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
     String.raw`|[\\/]AppData(?=$|[\\/\s"'])`,
   'i',
 );
