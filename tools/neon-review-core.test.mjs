@@ -17,6 +17,7 @@ import {
   fillTemplate,
   inputFiles,
   neonComment,
+  newestRun,
   parseArgs,
   promptValues,
   readReport,
@@ -127,6 +128,40 @@ describe('the prompt of each reviewer (ADR-0001 M20)', () => {
 
   it('keeps no name of a reviewer, its tool or its model in the template itself', () => {
     expect(TEMPLATE).not.toMatch(/neon|gemini|gpt|codex|\bagy\b/i);
+  });
+
+  it("tells GPT what its sandbox and the checks after it hold (T-578), the other reviewers' roots too", () => {
+    const others = ['C:\\workspace\\neon-review', 'C:\\workspace\\agy-issues'];
+    const gpt = { ...RUN_AT, reviewer: SECOND_REVIEWER.gpt, forbidden: others };
+    const text = fillTemplate(TEMPLATE, promptValues(gpt));
+    expect(text).toContain(
+      '`~\\.gemini*`, thư mục dữ liệu của `codex` và `agy`, `C:\\workspace\\neon-review`, `C:\\workspace\\agy-issues`.',
+    );
+    // The git folder of code\ is the Owner's: git refuses it to the sandbox's account (T-578).
+    expect(text).toContain('`git -c safe.directory=* -C code status --short`');
+    expect(text).toContain('`taskkill` / `tasklist` báo `Access denied`');
+    // What the check after the run takes as out of bounds (G6 (f); review #1785 notes).
+    expect(text).toMatch(/\n7\. \*\*Lệnh và file được soát sau phiên:\*\* /);
+    expect(text).toContain('Ghi `out\\report.md` bằng công cụ sửa file, không bằng lệnh terminal');
+    expect(text).toContain('PowerShell 7');
+    expect(text).not.toMatch(/neon(?!-review)/i);
+  });
+
+  it('refuses a value missing: the prompt never says "Issue #undefined" (review #1785)', () => {
+    for (const key of ['pr', 'issue', 'head', 'runDir', 'root']) {
+      expect(() => promptValues({ ...RUN_AT, [key]: undefined }), key).toThrow(key);
+    }
+  });
+});
+
+describe('newestRun', () => {
+  it('takes the run of a head started last, from either root (T-578, M20 "Báo cáo")', () => {
+    const neon = { status: 'stopped', startedAt: '2026-12-02T08:00:00.000Z' };
+    const gpt = { status: 'done', reviewer: 'gpt', startedAt: '2026-12-02T08:40:00.000Z' };
+    expect(newestRun([neon, gpt])).toBe(gpt);
+    expect(newestRun([gpt, neon])).toBe(gpt);
+    expect(newestRun([null, neon])).toBe(neon);
+    expect(newestRun([null, null])).toBe(null);
   });
 });
 
@@ -927,6 +962,12 @@ describe('statusOf', () => {
     expect(of({ status: 'done', dryRun: false }).code).toBe(1);
   });
 
+  it('names the label of the reviewer of the run when it is done with no comment (T-578)', () => {
+    expect(of({ status: 'done', dryRun: false, reviewer: 'gpt' }).text).toBe(
+      'failed: done mà PR không có comment REVIEW-GPT của head này',
+    );
+  });
+
   it('fails a run whose background process is gone, or silent for 10 min, and never restarts it', () => {
     const lost = { code: 1, text: 'failed: tiến trình nền mất' };
     expect(of({}, false)).toEqual(lost);
@@ -944,6 +985,13 @@ describe('parseArgs', () => {
     expect(parseArgs(['stop', '7'])).toMatchObject({ cmd: 'stop', pr: 7 });
   });
 
+  it('takes the second reviewer of a start, neon or gpt (ADR-0001 M20, T-578)', () => {
+    expect(parseArgs(['start', '7', '--reviewer', 'gpt', '--dry-run'])).toEqual({
+      ...{ cmd: 'start', pr: 7, dryRun: true, sha: null, reviewer: 'gpt' },
+    });
+    expect(parseArgs(['start', '7', '--reviewer', 'neon'])).toMatchObject({ reviewer: 'neon' });
+  });
+
   it('refuses anything else, flags of agy among them', () => {
     for (const argv of [
       [],
@@ -955,6 +1003,11 @@ describe('parseArgs', () => {
       ['status', '7', '--sha'],
       ['status', '7', '--sha', 'xyz'],
       ['start', '7', '--model', 'x'],
+      ['start', '7', '--reviewer'],
+      ['start', '7', '--reviewer', 'GPT'],
+      ['start', '7', '--reviewer', 'codex'],
+      ['status', '7', '--reviewer', 'gpt'],
+      ['stop', '7', '--reviewer', 'gpt'],
     ]) {
       expect(parseArgs(argv).error, argv.join(' ')).toBeTruthy();
     }

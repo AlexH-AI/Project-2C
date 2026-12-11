@@ -1,10 +1,37 @@
 // Pure part of the gpt runner of tools/neon-review.mjs (T-577, ADR-0001 appendix M20): the pinned
 // `codex exec` command, its environment, the model and effort of the Owner's config, what its logs
 // say (thread, model, quota) and the checks after a run (G6 (e), (f)). No I/O here: unit-tested in
-// neon-review-gpt.test.mjs. The runner itself is T-578.
+// neon-review-gpt.test.mjs. The runner itself (T-578) is in neon-review.mjs.
 
 import { win32 } from 'node:path';
-import { PLAIN, agyEnv } from './neon-review-core.mjs';
+import { MINUTE, PLAIN, QUOTA_WAIT_MS, agyEnv } from './neon-review-core.mjs';
+
+// The oldest Codex CLI that may run (G6 (a)): 0.162.1 is refused gpt-6.2-sol.
+const MIN_VERSION = [0, 175, 0];
+
+/** Whether `codex --version` (`codex-cli 0.175.0`) names MIN_VERSION or a later one. */
+export function codexVersionOk(text) {
+  const parts = /(?:^|\s)(\d+)\.(\d+)\.(\d+)\b/
+    .exec(String(text ?? ''))
+    ?.slice(1)
+    .map(Number);
+  if (!parts) return false;
+  const first = parts.findIndex((n, i) => n !== MIN_VERSION[i]);
+  return first < 0 || parts[first] > MIN_VERSION[first];
+}
+
+/**
+ * The folders a command of GPT may name outside its run (G6 (f), Owner 09/12/2026; PowerShell 7
+ * added 12/12/2026, Issue #1758): where Node, Git, the shell codex wraps every command in (run R2)
+ * and Edge are installed.
+ */
+export const GPT_ALLOWED = [
+  'C:\\Program Files\\nodejs',
+  'C:\\Program Files\\Git',
+  'C:\\Program Files\\PowerShell\\7',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application',
+  'C:\\Program Files\\Microsoft\\Edge\\Application',
+];
 
 // A model, an effort or a thread goes into the command as one argument: a plain name only
 // (PLAIN: never a flag), a thread as the chat id codex gives.
@@ -58,23 +85,43 @@ export const codexEnv = (env) =>
 // The Owner picks the model and the effort in ~\.codex\config.toml (M1); none set, these.
 const DEFAULT_MODEL = { model: 'gpt-6.2-sol', effort: 'xhigh' };
 const MODEL_KEYS = { model: 'model', model_reasoning_effort: 'effort' };
-// `key = "value"` or `key = 'value'`, a comment after: a TOML string on one line, nothing else.
-const KEY_LINE = /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/;
+// A key, bare or in quotes, then `=`; its value a TOML string on one line, a comment after.
+const KEY_LINE = /^(?:"([A-Za-z0-9_-]+)"|'([A-Za-z0-9_-]+)'|([A-Za-z0-9_-]+))\s*=\s*(.*)$/;
 const STRING = /^(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/;
+// The header of a table, `[x]` or `[[x]]`: where the keys at the top end.
+const TABLE = /^\[\[?[^[\]]+\]\]?\s*(?:#.*)?$/;
+const brackets = (text) => (text.match(/\[/g) ?? []).length - (text.match(/\]/g) ?? []).length;
 
 /**
  * The model and the effort of the Owner's Codex config (G6 (b)): only the keys `model` and
  * `model_reasoning_effort` at the top of the file, before its first table; any other key, and any
- * key in a table (a profile), is not read. A key missing takes DEFAULT_MODEL's value. A value that
- * is not a one-line string holding a plain name is an error of the config: it never reaches the
- * command.
+ * key in a table (a profile), is not read. The lines of an array or a string on many lines are
+ * skipped (review #1785); a `[` or `]` inside a string of such an array miscounts it. A key missing
+ * takes DEFAULT_MODEL's value. A value that is not a one-line string holding a plain name is an
+ * error of the config: it never reaches the command.
  */
 export function codexModel(toml) {
   const found = { ...DEFAULT_MODEL };
+  // Inside a string on many lines (its closing quotes), and how deep inside an array.
+  let open = null;
+  let depth = 0;
   for (const raw of toml.split(/\r?\n/)) {
     const line = raw.trim();
-    if (line.startsWith('[')) break;
-    const [, key, rest] = KEY_LINE.exec(line) ?? [];
+    if (open) {
+      if (line.includes(open)) open = null;
+      continue;
+    }
+    if (depth > 0) {
+      depth += brackets(line);
+      continue;
+    }
+    if (TABLE.test(line)) break;
+    const [, inDouble, inSingle, bare, rest] = KEY_LINE.exec(line) ?? [];
+    if (rest !== undefined) {
+      open = ['"""', "'''"].find((quotes) => rest.split(quotes).length === 2) ?? null;
+      if (rest.startsWith('[')) depth = brackets(rest);
+    }
+    const key = inDouble ?? inSingle ?? bare;
     if (!Object.hasOwn(MODEL_KEYS, key ?? '')) continue;
     const [, basic, literal] = STRING.exec(rest) ?? [];
     const value = basic ?? literal;
@@ -105,7 +152,14 @@ export function threadOf(stdout) {
   return typeof id === 'string' && THREAD.test(id) ? id : null;
 }
 
-const named = (value) => (typeof value === 'string' && PLAIN.test(value) ? value : null);
+const plainOrNull = (value) => (typeof value === 'string' && PLAIN.test(value) ? value : null);
+
+/** Whether `file` (a name in `~\.codex\sessions`) is the rollout log of the chat `thread`. */
+export const isRollout = (file, thread) =>
+  typeof thread === 'string' &&
+  THREAD.test(thread) &&
+  file.startsWith('rollout-') &&
+  file.endsWith(`-${thread}.jsonl`);
 
 /**
  * What the rollout log of a chat (`~\.codex\sessions\…\rollout-<time>-<thread>.jsonl`) says the run
@@ -120,17 +174,15 @@ export function sessionInfo(rollout) {
     (l) => l.type === 'event_msg' && l.payload?.type === 'token_count' && l.payload.rate_limits,
   );
   return {
-    model: named(turn?.model),
-    effort: named(turn?.effort),
+    model: plainOrNull(turn?.model),
+    effort: plainOrNull(turn?.effort),
     rateLimits: counted?.payload.rate_limits ?? null,
   };
 }
 
-const MINUTE = 60000;
-// Nothing says when the quota reopens: try again after this long, as for Neon.
-const QUOTA_WAIT_MS = 15 * MINUTE;
 // The CLI's sentences when the quota runs out (docs/setup/gpt-review.md §4 point 6): the signal of
-// a quota only, never the time it reopens. Both apostrophes.
+// a quota only, never the time it reopens. Both apostrophes. Nothing says when it reopens: try
+// again after QUOTA_WAIT_MS, as for Neon.
 const QUOTA = /You[’']ve hit your usage limit|Your workspace is out of credits/i;
 // The time after "try again at", in the two forms the CLI is expected to print it: "3:45 PM" (the
 // same day, local time) or "Dec 11th, 2026 9:05 AM". Not yet seen in a real run (§6): a form it
@@ -138,7 +190,6 @@ const QUOTA = /You[’']ve hit your usage limit|Your workspace is out of credits
 const TRY_AGAIN =
   /try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th)?, (\d{4}) )?(\d{1,2}):(\d{2})(?:\s*([AP]M))?/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const WINDOWS = ['primary', 'secondary'];
 
 /** The time "Try again at …" names, local as the CLI prints it, or null. */
 function tryAgainAt(text, at) {
@@ -155,14 +206,14 @@ function tryAgainAt(text, at) {
 
 /**
  * When the window at its ceiling reopens (`resets_at`, Unix seconds): the latest of them, or null.
- * At its ceiling: `used_percent` 100 or more, or named by `rate_limit_reached_type` (null in every
- * line of the trial; its value at the ceiling not yet seen, so any value naming the window).
+ * At its ceiling: `used_percent` 100 or more. `rate_limit_reached_type` is not read: codex.exe
+ * 0.175.0 gives a reason there (`rate_limit_reached`, `workspace_owner_credits_depleted` …), never
+ * the window (review #1785).
  */
 function windowReset(rateLimits) {
-  const reached = String(rateLimits?.rate_limit_reached_type ?? '').toLowerCase();
-  const resets = WINDOWS.map((key) => [key, rateLimits?.[key]])
-    .filter(([key, w]) => w && (w.used_percent >= 100 || reached.includes(key)))
-    .map(([, w]) => w.resets_at * 1000)
+  const resets = [rateLimits?.primary, rateLimits?.secondary]
+    .filter((w) => w && w.used_percent >= 100)
+    .map((w) => w.resets_at * 1000)
     .filter(Number.isFinite);
   return resets.length ? Math.max(...resets) : null;
 }
@@ -184,17 +235,19 @@ function ownStderr(stderr) {
 
 /**
  * How one `codex exec --json` run ended, from its exit code and streams, `at` the time it ended,
- * and `rateLimits` of its rollout log (sessionInfo): `done` (exit 0); `quota` when codex itself
- * says the usage limit or the credits ran out, on stderr (its tool calls' records left out) or in
- * an `error` / `turn.failed` event on stdout, never in what the reviewer or a command wrote:
- * `resetsAt` = the reset of the window at its ceiling, else the time of "try again at", + 1 min,
- * else 15 min (a time not after `at` is skipped); `failed` with codex's error otherwise.
- * `threadId`: the chat, for `exec resume`.
+ * and `rateLimits` of its rollout log (sessionInfo): `done` (exit 0, its last turn not failed:
+ * like agyOutcome, review #1785); `quota` when codex itself says the usage limit or the credits
+ * ran out, on stderr (its tool calls' records left out) or in an `error` / `turn.failed` event on
+ * stdout, never in what the reviewer or a command wrote: `resetsAt` = the reset of the window at
+ * its ceiling, else the time of "try again at", + 1 min, else 15 min (a time not after `at` is
+ * skipped); `failed` with codex's error otherwise. `threadId`: the chat, for `exec resume`.
  */
 export function codexOutcome({ code, stdout, stderr, at, rateLimits }) {
   const threadId = threadOf(stdout);
-  if (code === 0) return { status: 'done', threadId };
-  const errors = jsonLines(stdout).flatMap((e) => {
+  const events = jsonLines(stdout);
+  const turns = events.filter((e) => e.type === 'turn.completed' || e.type === 'turn.failed');
+  if (code === 0 && turns.at(-1)?.type !== 'turn.failed') return { status: 'done', threadId };
+  const errors = events.flatMap((e) => {
     const message = e.type === 'error' ? e.message : e.type === 'turn.failed' && e.error?.message;
     return typeof message === 'string' ? [message] : [];
   });
@@ -217,57 +270,69 @@ const HOOK_NAMES = ['agents.md', '.codex', '.agents'];
 export const hooksFound = (names) => names.filter((n) => HOOK_NAMES.includes(n.toLowerCase()));
 
 // A drive path as a command may type it (not the "s:" of "https:"); what it runs to: a quote, a
-// command separator or the line's end (a folder may hold spaces). A `\\host\share` path passes, as
-// a relative path does: G6 (f) names it not.
+// command separator or the line's end, in quotes or as a whole word of the argv (a folder may hold
+// spaces); out of quotes, a blank too, after which comes another argument (review #1785). A
+// `\\host\share` path passes, as a relative path does: G6 (f) names it not.
 const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
 const PATH_END = /^[^"'`;|<>\r\n]*/;
+const BARE_PATH_END = /^[^"'`;|<>\s]*/;
+// Where a name typed in a command ends (review #1785): the end, a separator, a blank, a quote, or a
+// mark of a list, a group or a pipe. One set for `~`, AppData and the folders of the root.
+const NAME_END = String.raw`(?=$|[\\/\s"';,)|])`;
 // `~` as the start of a path, not in `HEAD~1`.
-const TILDE = /(?:^|[\s"'=(,;])~(?=$|[\\/\s"';,)])/;
+const TILDE = new RegExp(String.raw`(?:^|[\s"'=(,;])~${NAME_END}`);
 // The profile, as a closed list of forms (review #1785), X one of USERPROFILE, LOCALAPPDATA,
 // APPDATA, in any case:
 // - PowerShell: `$env:X`, `${env:X}`, the drive `Env:X` with any `\` or `/` after the colon
 //   (`Env:\X`, `Env:\\X`), and by its provider's name `Environment::X`;
 // - cmd `%X%`; Node `env.X`, `env['X']`; .NET `GetEnvironmentVariable('X')`;
-// - `AppData` as a part of a path: after `\` or `/`, before the end, `\`, `/`, a space or a quote;
+// - `AppData` as a part of a path: after `\` or `/`, before NAME_END;
 // - bash `$X` and `${X}`, in upper case only, as Git's bash has them (it runs from an allowed
 //   folder): `${appData}` is JavaScript.
 // Nothing else: a name in the code under review is no read (`AppData` is a type of the app,
 // `useAppData` a hook), and a form that does not name X after one of these is not seen.
 const PROFILE = new RegExp(
   String.raw`(?:\benv:[\\/]*|\benvironment::|%|\benv\.|\benv\[\s*['"]|EnvironmentVariable\(\s*['"])(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b` +
-    String.raw`|[\\/]AppData(?=$|[\\/\s"'])`,
+    String.raw`|[\\/]AppData${NAME_END}`,
   'i',
 );
 const BASH_PROFILE = /\$\{?(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b/;
-const QUOTE_MAX = 80;
+const CLIP_MAX = 80;
 
-/** A path as one form: `\` and `/` alike, one separator, `.` and `..` taken, lower case. */
+/**
+ * A path as one form: `\` and `/` alike, one separator, `.` and `..` taken, lower case. `climbs`:
+ * a `..` took away a part holding a blank, which in a command may be where the path ended and the
+ * next argument began (review #1785).
+ */
 function pathKey(path) {
   const parts = [];
+  let climbs = false;
   for (const part of path.toLowerCase().split(/[\\/]+/)) {
     if (part === '..') {
-      if (parts.length > 1) parts.pop();
+      if (parts.length > 1) climbs ||= /\s/.test(parts.pop());
     } else if (part !== '.' && part !== '') parts.push(part);
   }
-  return parts.join('/');
+  return { key: parts.join('/'), climbs };
 }
 /** A file in `folder`, at any depth. */
-const inside = (path, folder) => pathKey(path).startsWith(`${pathKey(folder)}/`);
+const inside = (path, folder) => pathKey(path).key.startsWith(`${pathKey(folder).key}/`);
 /**
- * What a command types from a drive letter on (a path, then maybe its arguments) starts with
- * `folder`: the folder itself, then its end, a separator, a space or a list mark; not a folder
- * whose name only starts the same (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`).
+ * A path a command types (from a drive letter to its end) is in `folder`: the folder itself, then
+ * its end, a separator or a list mark; not a folder whose name only starts the same
+ * (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`, `Git Credential Manager`), nor a path that climbs over a
+ * blank.
  */
 const startsIn = (typed, folder) => {
-  const [p, f] = [pathKey(typed), pathKey(folder)];
-  return p.startsWith(f) && (p.length === f.length || /[/\s,)&]/.test(p[f.length]));
+  const [p, f] = [pathKey(typed), pathKey(folder).key];
+  const after = p.key.slice(f.length);
+  return !p.climbs && p.key.startsWith(f) && /^(?:$|[/,)&])/.test(after);
 };
 const segment = (name) =>
   new RegExp(
-    `(?:^|[\\\\/\\s"'=(,;])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[\\\\/\\s"';,)])`,
+    String.raw`(?:^|[\\/\s"'=(,;])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${NAME_END}`,
     'i',
   );
-const quoted = (text) => (text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}…` : text);
+const clip = (text) => (text.length > CLIP_MAX ? `${text.slice(0, CLIP_MAX)}…` : text);
 
 // How codex logs the argv of a command: joined by `try_join` of Rust's `shlex` (review #1785;
 // shlex 1.3.0 in codex 0.175.0, its quoting as src/bytes.rs of 2.0.1 has it, unchanged since).
@@ -335,9 +400,10 @@ function commandFindings(command, { runDir, siblings, allowed }) {
   const found = [];
   const permitted = [runDir, ...allowed];
   for (const { index } of command.matchAll(DRIVE)) {
-    const path = PATH_END.exec(command.slice(index))[0].trimEnd();
+    const whole = index === 0 || `"'`.includes(command[index - 1]);
+    const path = (whole ? PATH_END : BARE_PATH_END).exec(command.slice(index))[0].trimEnd();
     if (!permitted.some((folder) => startsIn(path, folder)))
-      found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${quoted(path)}`);
+      found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${clip(path)}`);
   }
   if (TILDE.test(command)) found.push('lệnh: "~" (thư mục người dùng)');
   const profile = (PROFILE.exec(command) ?? BASH_PROFILE.exec(command))?.[0];
@@ -357,26 +423,32 @@ function commandFindings(command, { runDir, siblings, allowed }) {
  * (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `AppData`), or the name of another folder of the root
  * (`siblings`, the state and git folders in `own` among them); a `file_change` outside `out\`.
  * Letter case and `\` or `/` alike. A command is read as the words it ran (`loggedWords`), not as
- * codex quoted them; one not in that form, as it is and as the words a shell reads in it. Empty:
- * nothing seen. A detector, not a wall: a path relative or built in a script passes
- * (docs/setup/gpt-review.md §4 point 5).
+ * codex quoted them; one not in that form, as it is and as the words a shell reads in it. An entry
+ * of those two types in a shape it cannot read is a finding too: a later CLI changing `--json`
+ * must not turn the check off (review #1785). Empty: nothing seen. A detector, not a wall: a path
+ * relative or built in a script passes (docs/setup/gpt-review.md §4 point 5).
  */
 export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
   const found = new Set();
   const out = `${runDir}\\out`;
   for (const { item } of jsonLines(jsonl)) {
-    if (item?.type === 'command_execution' && typeof item.command === 'string') {
+    if (item?.type === 'command_execution') {
       const { command } = item;
-      for (const text of loggedWords(command) ?? [command, ...(shellWords(command) ?? [])]) {
-        for (const line of commandFindings(text, { runDir, siblings, allowed })) found.add(line);
+      if (typeof command !== 'string')
+        found.add('log lạ: command_execution không có command dạng chuỗi');
+      else {
+        for (const text of loggedWords(command) ?? [command, ...(shellWords(command) ?? [])]) {
+          for (const line of commandFindings(text, { runDir, siblings, allowed })) found.add(line);
+        }
       }
     }
-    if (item?.type === 'file_change' && Array.isArray(item.changes)) {
-      for (const { path } of item.changes) {
+    if (item?.type === 'file_change') {
+      if (!Array.isArray(item.changes)) found.add('log lạ: file_change không có changes dạng mảng');
+      for (const { path } of Array.isArray(item.changes) ? item.changes : []) {
         const absolute = win32.isAbsolute(String(path))
           ? String(path)
           : win32.join(runDir, String(path));
-        if (!inside(absolute, out)) found.add(`file_change ngoài out\\: ${quoted(String(path))}`);
+        if (!inside(absolute, out)) found.add(`file_change ngoài out\\: ${clip(String(path))}`);
       }
     }
   }
@@ -384,13 +456,15 @@ export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
 }
 
 // The shapes of the secrets a report must never carry to a public PR (G6 (f)): what the reviewer
-// could have read anywhere on the machine (docs/setup/gpt-review.md §6). Not after a letter, digit,
-// `_` or `-`: the `sk` of "task-" is no key.
+// could have read anywhere on the machine (docs/setup/gpt-review.md §6). Anywhere, right after a
+// word too (`key%3Dsk-ant-…`, `\neyJ…`; review #1785), but OpenAI's: not after a letter, digit, `_`
+// or `-`, as the `sk` of "task-" is no key. The repo's own fake keys (`sk-e2e-…`, `sk-test-…`)
+// match it: a review quoting them fails, posting nothing (accepted, review #1785).
 const SECRETS = {
-  anthropic: /(?<![\w-])sk-ant-[\w-]{20,}/,
+  anthropic: /sk-ant-[\w-]{20,}/,
   openai: /(?<![\w-])sk-(?!ant-)(?:proj-|svcacct-|admin-)?[\w-]{20,}/,
-  github: /(?<![\w-])(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,})/,
-  jwt: /(?<![\w-])eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/,
+  github: /gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,}/,
+  jwt: /eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/,
   'pem-private-key': /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/,
 };
 

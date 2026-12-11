@@ -5,14 +5,30 @@
 import { createHash } from 'node:crypto';
 import { REVIEWERS, neonReport } from './session-core.mjs';
 
-// What the prompt tells GPT of its own (T-577): the sandbox of Codex and what fails in it
-// (docs/setup/gpt-review.md §3 S4, §6; the trial's `pnpm verify`).
+// What the prompt tells GPT of its own (T-577, T-578): the sandbox of Codex and what fails in it
+// (docs/setup/gpt-review.md §3 S4, §6: git refuses a folder of the Owner's account to the sandbox's
+// one, `taskkill` and `tasklist` are denied there), then what the checks after the run take as out
+// of bounds (G6 (f), logScan of neon-review-gpt.mjs): a report written by a terminal command is
+// read as a command (review #1785). No brace here: fillTemplate takes one for a slot left unfilled.
 const GPT_RULE =
   '\n6. **Sandbox.** Lệnh của bạn chạy trong sandbox của Codex, dưới một tài khoản Windows khác ' +
-  'tài khoản của chủ máy, không mạng ngoài (`127.0.0.1` mở). Chỉ chạy test của vùng diff (vitest ' +
-  'trên file / thư mục diff chạm, e2e của màn diff chạm), không chạy `pnpm verify` toàn bộ. Lệnh ' +
-  'đỏ vì môi trường (test dựng tiến trình Windows, `EPERM` ở thư mục tạm hay `node_modules/.vite-temp`, ' +
-  'git báo thư mục không thuộc tài khoản) thì ghi là môi trường, kèm lệnh và lỗi, không quy cho diff.';
+  'tài khoản của chủ máy, không mạng ngoài (`127.0.0.1` mở). Git báo thư mục không thuộc tài khoản ' +
+  '(`dubious ownership`): thêm `-c safe.directory=*` vào lệnh git đọc, vd. ' +
+  '`git -c safe.directory=* -C code status --short`. Chỉ chạy test của vùng diff (vitest trên file / ' +
+  'thư mục diff chạm, e2e của màn diff chạm), không chạy `pnpm verify` toàn bộ. Lệnh đỏ vì môi ' +
+  'trường (`taskkill` / `tasklist` báo `Access denied`, test dựng hay dừng tiến trình Windows, ' +
+  '`EPERM` ở thư mục tạm hay `node_modules/.vite-temp`) thì ghi là môi trường, kèm lệnh và lỗi, ' +
+  'không quy cho diff.' +
+  '\n7. **Lệnh và file được soát sau phiên:** lệch một điều dưới đây thì cả lần chạy bị loại, báo ' +
+  'cáo không được đăng. Mọi file bạn ghi, kể cả ghi tạm, nằm trong `out\\`: không patch trong ' +
+  '`code\\`, kể cả patch rồi gỡ ngay (luật 3). Ghi `out\\report.md` bằng công cụ sửa file, không ' +
+  'bằng lệnh terminal (here-string, `Set-Content`, `>`): chữ trong lệnh terminal được soát như ' +
+  'lệnh. Lệnh terminal, kể cả chữ tìm của `rg` hay chuỗi của `node -e`, không có: đường dẫn tuyệt ' +
+  'đối ngoài thư mục phiên, trừ thư mục cài Node, Git, PowerShell 7, Edge; `~` đầu một đường dẫn; ' +
+  '`AppData` làm một đoạn của đường dẫn; `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` viết như đọc ' +
+  'biến (`$env:X`, `Env:X`, `%X%`, `env.X`, `GetEnvironmentVariable`, `$X` của bash), kể cả trong ' +
+  'phép gán; tên một thư mục khác trong gốc (luật 2), như `own`, đứng riêng thành một từ. Cần tìm ' +
+  'các biến đó trong code thì tìm tên trơn, vd. `rg -n "LOCALAPPDATA" code/apps`.';
 
 /**
  * The second reviewer of a PR (ADR-0001 M17, M20): its name, the label its report and comment open
@@ -39,37 +55,44 @@ export const SECOND_REVIEWER = {
   },
 };
 
-/** The values of each `{…}` of tools/neon-review-prompt.txt for a run of `reviewer`. */
-export const promptValues = ({
-  reviewer = SECOND_REVIEWER.neon,
-  pr,
-  issue,
-  head,
-  runDir,
-  root,
-}) => ({
-  PR: pr,
-  ISSUE: issue,
-  HEAD: head,
-  RUN_DIR: runDir,
-  ROOT: root,
-  NAME: reviewer.name,
-  LABEL: reviewer.label,
-  CODE: reviewer.code,
-  PRIVATE: reviewer.private,
-  RULE: reviewer.rule,
-});
+/**
+ * The values of each `{…}` of tools/neon-review-prompt.txt for a run of `reviewer`; `forbidden`, more
+ * folders it may not read (the roots of the other reviewers' runs). A value missing throws: the
+ * prompt would say "#undefined" (review #1785).
+ */
+export function promptValues({ reviewer = SECOND_REVIEWER.neon, forbidden = [], ...run }) {
+  for (const key of ['pr', 'issue', 'head', 'runDir', 'root']) {
+    if (run[key] === undefined || run[key] === null) throw new Error(`prompt: no ${key}`);
+  }
+  return {
+    PR: run.pr,
+    ISSUE: run.issue,
+    HEAD: run.head,
+    RUN_DIR: run.runDir,
+    ROOT: run.root,
+    NAME: reviewer.name,
+    LABEL: reviewer.label,
+    CODE: reviewer.code,
+    PRIVATE: [reviewer.private, ...forbidden.map((folder) => `\`${folder}\``)].join(', '),
+    RULE: reviewer.rule,
+  };
+}
 
 /** Exit codes: done, failed / stale / stopped, running or waiting for the quota, look, none. */
 export const EXIT = { done: 0, failed: 1, running: 2, look: 3, none: 4, usage: 64 };
 
 export const USAGE =
-  'usage: node tools/neon-review.mjs start <N> [--dry-run] | status <N> [--sha <sha>] | stop <N>';
+  'usage: node tools/neon-review.mjs start <N> [--reviewer neon|gpt] [--dry-run] | ' +
+  'status <N> [--sha <sha>] | stop <N>';
 
-// The flags each command takes; none of agy's: the agy command is pinned in code (agyArgs).
-const FLAGS = { start: ['--dry-run'], status: ['--sha'], stop: [] };
+// The flags each command takes; none of agy's or codex's: their commands are pinned in code
+// (agyArgs, codexArgs of neon-review-gpt.mjs).
+const FLAGS = { start: ['--dry-run', '--reviewer'], status: ['--sha'], stop: [] };
 
-/** Options from the arguments after the script path, or `{ error }` for the usage line. */
+/**
+ * Options from the arguments after the script path, or `{ error }` for the usage line. `reviewer`
+ * (SECOND_REVIEWER's key) only when `start` names one: none is Neon, as before M20.
+ */
 export function parseArgs(argv) {
   const [cmd, number, ...rest] = argv;
   if (!Object.hasOwn(FLAGS, cmd ?? '')) return { error: `unknown command "${cmd ?? ''}"` };
@@ -78,7 +101,11 @@ export function parseArgs(argv) {
   for (let i = 0; i < rest.length; i++) {
     if (!FLAGS[cmd].includes(rest[i])) return { error: `${cmd} does not take ${rest[i]}` };
     if (rest[i] === '--dry-run') options.dryRun = true;
-    else {
+    else if (rest[i] === '--reviewer') {
+      options.reviewer = rest[++i] ?? '';
+      if (!Object.hasOwn(SECOND_REVIEWER, options.reviewer))
+        return { error: '--reviewer takes neon or gpt' };
+    } else {
       options.sha = rest[++i]?.toLowerCase() ?? '';
       if (!/^[0-9a-f]{7,40}$/.test(options.sha)) return { error: '--sha takes 7 to 40 hex digits' };
     }
@@ -89,9 +116,12 @@ export function parseArgs(argv) {
 export const short = (sha) => sha.slice(0, 7);
 /** The folder of a run, `pr-<N>-<sha7>`, under the root; its state file is `<that>.json`. */
 export const runName = (pr, sha) => `pr-${pr}-${short(sha)}`;
-/** What the first prompt opens with: the title `agy conversations list` shows, one per run. */
-export const runTag = (name, now) =>
-  `neon-review ${name} ${new Date(now).toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
+/**
+ * What the first prompt opens with: the title `agy conversations list` shows, one per run; `tool`
+ * the command's name for the reviewer (`gpt-review` for GPT, T-578).
+ */
+export const runTag = (name, now, tool = 'neon-review') =>
+  `${tool} ${name} ${new Date(now).toISOString().replace(/[-:]/g, '').slice(0, 15)}`;
 
 // The deny rules the Owner approved at G6 (02/12/2026; docs/setup/neon-review.md §6), on top of
 // those of the project neon-review: any gh typed as such, `gh.exe` too, git push and git
@@ -149,8 +179,12 @@ const flags = (files) => [
   JSON.stringify({ permissions: { deny: [...DENY_COMMANDS, ...files] } }),
   ...['--print-timeout', '120m', '--output-format', 'json'],
 ];
-const RESUME =
+/** The prompt that goes on after the quota reopened, for agy and codex alike. */
+export const RESUME =
   'Hạn mức đã mở lại: làm tiếp lần review đang dở cho xong, đúng theo PROMPT.md của thư mục này.';
+/** The first prompt of a run: read PROMPT.md (`prompt`, its path), after the run's `tag`. */
+export const firstPrompt = (tag, prompt) =>
+  `${tag}: đọc ${prompt} và làm đúng mọi chỉ dẫn trong đó.`;
 
 // What agy never gets of the environment (G6 (e), Owner 03/12/2026, review #1651): the Claude Code
 // session that ran `start` holds its messaging token and socket, the Owner's email and account,
@@ -167,8 +201,7 @@ export const agyEnv = (env) =>
  * `files`: the file rules of the run (fileRules).
  */
 export function agyArgs({ tag, prompt, conversationId, files = [] }) {
-  if (!conversationId)
-    return ['-p', `${tag}: đọc ${prompt} và làm đúng mọi chỉ dẫn trong đó.`, ...flags(files)];
+  if (!conversationId) return ['-p', firstPrompt(tag, prompt), ...flags(files)];
   return ['-p', RESUME, ...flags(files), '--conversation', conversationId];
 }
 
@@ -208,9 +241,9 @@ export function fillTemplate(template, values) {
   return text;
 }
 
-const MINUTE = 60000;
-// The quota gives "Resets in 13m4s"; without it, try again after this long.
-const QUOTA_WAIT_MS = 15 * MINUTE;
+export const MINUTE = 60000;
+// The quota gives "Resets in 13m4s"; without it, try again after this long (codex too).
+export const QUOTA_WAIT_MS = 15 * MINUTE;
 // Every unit of a Go duration ("13m4s", "500ms", "1m30.5s"): ms before m (review #1651).
 const UNIT_MS = { h: 60 * MINUTE, m: MINUTE, s: 1000, ms: 1, us: 1e-3, µs: 1e-3, ns: 1e-6 };
 const DURATION_PART = /(\d+(?:\.\d+)?)(ms|us|µs|ns|h|m|s)/g;
@@ -538,12 +571,22 @@ export function statusOf(state, { now, alive }) {
       : { code, text: `running (lần ${state.attempts})` };
   }
   if (status === 'done') {
+    const { label } = SECOND_REVIEWER[state.reviewer] ?? SECOND_REVIEWER.neon;
     return state.dryRun
       ? { code, text: `done (dry-run): ${state.commentUrl}` }
-      : { code: EXIT.failed, text: 'failed: done mà PR không có comment REVIEW-NEON của head này' };
+      : { code: EXIT.failed, text: `failed: done mà PR không có comment ${label} của head này` };
   }
   return { code, text: state.reason ? `${status}: ${state.reason}` : status };
 }
+
+/**
+ * The run of a head that decides (ADR-0001 M20 "Báo cáo", T-578): of its state files in the roots
+ * of both reviewers (null where none), the one started last; null when there is none.
+ */
+export const newestRun = (states) =>
+  states
+    .filter(Boolean)
+    .reduce((a, b) => (a && Date.parse(a.startedAt) >= Date.parse(b.startedAt) ? a : b), null);
 
 /** The id of the conversation whose title (`agy conversations list`) opens with `tag`. */
 export function conversationFromList(list, tag) {

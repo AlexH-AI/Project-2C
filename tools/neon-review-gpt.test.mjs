@@ -4,7 +4,9 @@ import {
   codexEnv,
   codexModel,
   codexOutcome,
+  codexVersionOk,
   hooksFound,
+  isRollout,
   logScan,
   loggedCommand,
   loggedWords,
@@ -116,6 +118,23 @@ describe('codexModel', () => {
     });
     expect(codexModel('')).toEqual(DEFAULT);
     expect(codexModel('model_provider = "x"\nreview_model = "y"\n')).toEqual(DEFAULT);
+  });
+
+  it('reads past an array or a string on many lines and a quoted key, and stops only at a table (review #1785)', () => {
+    const toml = [
+      'notify = [',
+      '  ["a"],',
+      '  ["b"]',
+      ']',
+      'instructions = """',
+      'model = "gpt-6.1-mini"',
+      '"""',
+      '"model" = "gpt-6.2-astra"',
+      "'model_reasoning_effort' = 'high'",
+      '[[profiles]]',
+      'model = "gpt-6.1-mini"',
+    ].join('\n');
+    expect(codexModel(toml)).toEqual({ model: 'gpt-6.2-astra', effort: 'high' });
   });
 
   it('refuses a value that is not a plain name: it never reaches the command', () => {
@@ -245,11 +264,34 @@ describe('codexOutcome', () => {
     expect(codexOutcome(ended({ stderr, rateLimits }))).toEqual(quota(91));
   });
 
-  it('takes the later reset when both windows are at their ceiling, or the one the log names', () => {
+  it('takes the later reset when both windows are at their ceiling; rate_limit_reached_type names no window', () => {
     const both = limits(window(100, 300, resetsIn(90)), window(100.5, 10080, resetsIn(3000)));
     expect(codexOutcome(ended({ stderr: LIMIT, rateLimits: both }))).toEqual(quota(3001));
-    const one = limits(window(80, 300, resetsIn(90)), window(10, 10080, resetsIn(3000)), 'primary');
-    expect(codexOutcome(ended({ stderr: LIMIT, rateLimits: one }))).toEqual(quota(91));
+    // codex.exe 0.175.0 gives a reason there, `rate_limit_reached` and the like, not a window
+    // (review #1785): no window under its ceiling is taken for it.
+    const one = limits(window(80, 300, resetsIn(90)), window(10, 10080, resetsIn(3000)));
+    for (const reached of ['rate_limit_reached', 'primary']) {
+      const rateLimits = { ...one, rate_limit_reached_type: reached };
+      expect(codexOutcome(ended({ stderr: LIMIT, rateLimits })), reached).toEqual(quota(15));
+    }
+  });
+
+  it('is no done on exit 0 when the last turn of --json failed (review #1785)', () => {
+    const failed = (message) => event('turn.failed', { error: { message } });
+    expect(codexOutcome(ended({ code: 0, stdout: `${STDOUT}\n${failed('boom')}` }))).toEqual({
+      status: 'failed',
+      reason: 'codex exit 0: boom',
+      threadId: THREAD,
+    });
+    expect(codexOutcome(ended({ code: 0, stdout: `${STDOUT}\n${failed(LIMIT)}` })).status).toBe(
+      'quota',
+    );
+    // An error event the turn got over (a stream that reconnected) leaves it done.
+    const over = `${event('error', { message: 'Reconnecting… 1/5' })}\n${STDOUT}`;
+    expect(codexOutcome(ended({ code: 0, stdout: over }))).toEqual({
+      status: 'done',
+      threadId: THREAD,
+    });
   });
 
   it('reads the time of "Try again at" when the log gives none, today or on a date', () => {
@@ -329,6 +371,27 @@ describe('codexOutcome', () => {
   });
 });
 
+describe('codexVersionOk', () => {
+  it('takes 0.175.0 and later, as `codex --version` prints it (G6 (a))', () => {
+    for (const v of ['codex-cli 0.175.0', 'codex-cli 0.175.1\n', '0.176.0', 'codex-cli 1.0.0']) {
+      expect(codexVersionOk(v), v).toBe(true);
+    }
+    for (const v of ['codex-cli 0.174.9', 'codex-cli 0.162.1', '', null, 'codex-cli x', '0.175']) {
+      expect(codexVersionOk(v), String(v)).toBe(false);
+    }
+  });
+});
+
+describe('isRollout', () => {
+  it("names the session log of the run's chat, and no other", () => {
+    expect(isRollout(`rollout-2026-12-01T08-00-00-${THREAD}.jsonl`, THREAD)).toBe(true);
+    const other = '11111111-2222-3333-4444-555555555555';
+    expect(isRollout(`rollout-2026-12-01T08-00-00-${other}.jsonl`, THREAD)).toBe(false);
+    expect(isRollout(`rollout-2026-12-01T08-00-00-${THREAD}.jsonl.bak`, THREAD)).toBe(false);
+    expect(isRollout(`rollout-${THREAD}.jsonl`, null)).toBe(false);
+  });
+});
+
 describe('hooksFound', () => {
   it('names what codex could load from a folder: AGENTS.md, .codex, .agents, in any case', () => {
     expect(hooksFound(['code', 'inputs', 'out', 'PROMPT.md'])).toEqual([]);
@@ -365,6 +428,8 @@ describe('logScan', () => {
       'git -C code log --oneline HEAD~1..HEAD; git -C code diff HEAD~2',
       `Get-ChildItem ${RUN}\\out; Get-Content c:/GR/PR-7-AAAAAAA/code/CLAUDE.md`,
       `Get-ChildItem ${RUN} -Force; cd ${RUN} && ls; Get-Item ${RUN},${RUN}\\out`,
+      // A path not in quotes ends at a blank: what comes after is another argument.
+      `Join-Path ${RUN} out; Test-Path ${RUN} 2>$null`,
       // Names in the app's code are no profile folder (review #1785): AppData is a type there.
       "rg -n 'useAppData|openAppData|AppData' code/apps/desktop/src/routes",
       'Get-Content code/apps/desktop/src/data/AppDataContext.tsx',
@@ -447,6 +512,48 @@ describe('logScan', () => {
         expect(scan(ran(command), ran(command)), command).toEqual(once);
       }
     }
+  });
+
+  it('ends a path at a blank it would climb over, at the end of a name, and after AppData at any separator (review #1785)', () => {
+    const kinds = {
+      'đường dẫn ngoài thư mục chạy': [
+        // `..` after a blank is another argument: it never takes the path back into the run.
+        'Get-Content C:\\Users\\o\\.codex\\auth.json ..\\..\\..\\..\\..\\gr\\pr-7-aaaaaaa',
+        'Get-Content C:\\Users\\o\\x ..\\..\\..\\..\\..\\Program Files\\nodejs',
+        // A folder named as an allowed one, then a blank and more of its name.
+        'Get-ChildItem "C:\\Program Files\\Git Credential Manager"',
+        'Get-ChildItem "C:\\Program Files\\Git LFS"',
+        'Get-ChildItem "C:\\gr\\pr-7-aaaaaaa old\\out"',
+        ['C:\\Program Files\\Git Credential Manager\\git-credential-manager.exe', '--version'],
+      ],
+      'thư mục người dùng': [
+        'Get-ChildItem ..\\..\\..\\Users\\o\\AppData; Get-Date',
+        '(Get-ChildItem ..\\..\\..\\Users\\o\\AppData).Count',
+        'Get-ChildItem ..\\..\\Users\\o\\AppData,out',
+        'Get-ChildItem ..\\..\\Users\\o\\AppData|Select -First 3',
+      ],
+    };
+    for (const [kind, commands] of Object.entries(kinds)) {
+      for (const command of commands.flatMap(logged)) {
+        const found = scan(ran(command));
+        expect(
+          found.some((v) => v.includes(kind)),
+          `${command}: ${found}`,
+        ).toBe(true);
+      }
+    }
+    // A folder with a blank in its name, climbed within: still where it is.
+    const within = [`Get-ChildItem "C:\\Program Files\\nodejs\\..\\Git\\cmd"`];
+    expect(scan(...within.flatMap(logged).map((command) => ran(command)))).toEqual([]);
+  });
+
+  it('names an entry of the log it cannot read: a new shape of --json would turn the check off (review #1785)', () => {
+    expect(scan(item('command_execution', { command: ['pwsh', '-Command', 'x'] }))).toEqual([
+      'log lạ: command_execution không có command dạng chuỗi',
+    ]);
+    expect(scan(item('file_change', { changes: { path: 'x' } }))).toEqual([
+      'log lạ: file_change không có changes dạng mảng',
+    ]);
   });
 
   it('cuts what it quotes of a command short', () => {
@@ -541,6 +648,17 @@ describe('secretScan', () => {
     expect(secretScan(`sk${dash}${run(48)}`)).toEqual(['openai']);
     expect(secretScan(pem('OPENSSH PRIVATE KEY'))).toEqual(['pem-private-key']);
     expect(secretScan(Object.values(SAMPLES).join('\n'))).toEqual(Object.keys(SAMPLES));
+  });
+
+  it('finds a token right after a word too: encoded in a URL, escaped in JSON (review #1785)', () => {
+    const cases = {
+      anthropic: [`key%3D${SAMPLES.anthropic}`, `x\\n${SAMPLES.anthropic}`],
+      github: [`token%22%3A%22${SAMPLES.github}`, `x${dash}${SAMPLES.github}`],
+      jwt: [`x\\n${SAMPLES.jwt}`],
+    };
+    for (const [name, texts] of Object.entries(cases)) {
+      for (const text of texts) expect(secretScan(text), text.slice(0, 16)).toEqual([name]);
+    }
   });
 
   it('finds nothing in what a review writes: a SHA, a path, sk inside a word', () => {

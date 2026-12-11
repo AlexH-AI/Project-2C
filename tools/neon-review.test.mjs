@@ -809,6 +809,286 @@ describe('runWorker', SLOW, () => {
   });
 });
 
+// The GPT runner (ADR-0001 M20, T-578). codex for the tests: reads the prompt on stdin, logs its
+// arguments, the prompt and which variables reached it (true / false only) in out\, writes the
+// rollout log of its chat under the sessions folder, and ends as its scenario says. Never the real
+// codex.
+const THREAD = 'aaaaaaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee';
+const ENV_SEEN = [
+  'CLAUDE_CODE_MESSAGING_TOKEN',
+  'GH_TOKEN',
+  'GIT_ASKPASS',
+  'OPENAI_API_KEY',
+  'CODEX_HOME',
+  'ANTIGRAVITY_EDITOR',
+  'PATH',
+];
+const GPT_REPORT = REPORT.replace('REVIEW-NEON', 'REVIEW-GPT').replace('NEON-7-1', 'GPT-7-1');
+const FAKE_CODEX = `
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const [scenario, sessions, ...args] = process.argv.slice(2);
+const log = (file, value) => appendFileSync(join('out', file), JSON.stringify(value) + '\\n');
+const has = (name) => Object.keys(process.env).some((k) => k.toUpperCase() === name);
+log('codex-env.log', Object.fromEntries(${JSON.stringify(ENV_SEEN)}.map((n) => [n, has(n)])));
+let input = '';
+for await (const chunk of process.stdin) input += chunk;
+log('codex-calls.log', { args, input });
+const turn = readFileSync(join('out', 'codex-calls.log'), 'utf8').trim().split('\\n').length;
+const say = (o) => console.log(JSON.stringify(o));
+const item = (type, fields) => say({ type: 'item.completed', item: { id: 'i', type, ...fields } });
+const thread = () => say({ type: 'thread.started', thread_id: '${THREAD}' });
+const quota = (started) => {
+  if (started) thread();
+  say({ type: 'turn.failed', error: { message: "You've hit your usage limit." } });
+  process.exit(1);
+};
+if (turn === 1 && scenario === 'quota') quota(true);
+if (turn === 1 && scenario === 'quota-early') quota(false);
+// A config codex loads as it starts, left for the next turn (G6 (e)).
+if (turn === 1 && scenario === 'quota-agents') {
+  mkdirSync('.agents');
+  quota(true);
+}
+if (scenario === 'slow') await new Promise((done) => setTimeout(done, 5000));
+if (scenario === 'hang') await new Promise((done) => setTimeout(done, 60000));
+if (scenario !== 'nothread') thread();
+const day = join(sessions, '2026', '12', '02');
+mkdirSync(day, { recursive: true });
+const rollout = (type, payload) => JSON.stringify({ timestamp: '2026-12-02T08:30:00.000Z', type, payload });
+writeFileSync(join(day, 'rollout-2026-12-02T08-30-00-${THREAD}.jsonl'), [
+  rollout('turn_context', { model: 'gpt-6.2-sol', effort: 'xhigh' }),
+  rollout('event_msg', { type: 'token_count', rate_limits: { primary: { used_percent: 14 } } }),
+].join('\\n'));
+const command =
+  scenario === 'outside' ? 'Get-Content C:\\\\Users\\\\o\\\\.codex\\\\auth.json' : 'git -C code status';
+item('command_execution', { command, aggregated_output: '', exit_code: 0, status: 'completed' });
+if (scenario === 'patch') item('file_change', { changes: [{ path: join(process.cwd(), 'code', 'a.txt'), kind: 'update' }] });
+// A token made up here, so that none sits in the repo.
+const secret = scenario === 'secret' ? '\\nlộ ra: sk' + '-ant-' + 'api03-' + 'x'.repeat(40) + '\\n' : '';
+writeFileSync('out/report.md', ${JSON.stringify(GPT_REPORT)} + secret);
+say({ type: 'turn.completed', usage: {} });
+`;
+
+describe('the GPT runner (T-578)', SLOW, () => {
+  const gptDir = () => join(deps.gptRoot, name());
+  const gptOwn = (ext) => join(deps.gptRoot, 'own', `${name()}${ext}`);
+  const gptState = () => JSON.parse(readFileSync(gptOwn('.json'), 'utf8'));
+  const codexCalls = () =>
+    readFileSync(join(gptDir(), 'out', 'codex-calls.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map(JSON.parse);
+  const gpt = (patch = {}) => ({ pr: 7, dryRun: true, reviewer: 'gpt', ...patch });
+  const runGpt = async (scenario, patch = {}) => {
+    deps.codex[2] = scenario;
+    expect(start(gpt(patch), deps)).toBe(0);
+    return runWorker(name(), deps, 'gpt');
+  };
+
+  beforeEach(() => {
+    writeFileSync(join(tmp, 'fake-codex.mjs'), FAKE_CODEX);
+    Object.assign(deps, {
+      gptRoot: join(tmp, 'gpt-review'),
+      codex: [process.execPath, join(tmp, 'fake-codex.mjs'), 'ok', join(tmp, 'sessions')],
+      codexVersion: () => 'codex-cli 0.175.0',
+      codexConfig: () => '',
+      codexSessions: join(tmp, 'sessions'),
+      agyIssuesRoot: join(tmp, 'agy-issues'),
+    });
+  });
+
+  it('builds its run under its own root, out of any worktree, its files in own\\, and prints GPT', () => {
+    expect(start(gpt(), deps)).toBe(0);
+    expect(out).toEqual([`GPT #7 @${head.slice(0, 7)}: started`]);
+    expect(relative(repo, gptDir())).toMatch(/^\.\./);
+    const code = join(gptDir(), 'code');
+    expect(git(code, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(code, 'remote')).toBe('');
+    expect(gptState()).toMatchObject({ reviewer: 'gpt', status: 'starting', model: 'gpt-6.2-sol' });
+    expect(gptState().worker).toBe(gptOwn('.worker'));
+    expect(existsSync(join(deps.root, 'own'))).toBe(false);
+    const prompt = readFileSync(join(gptDir(), 'PROMPT.md'), 'utf8');
+    expect(prompt).toContain('# Review PR #7 — GPT\n');
+    expect(prompt).toContain(`\`${deps.root}\`, \`${deps.agyIssuesRoot}\``);
+  });
+
+  it('runs codex with the pinned flags and the prompt on stdin; after the quota, resumes its thread', async () => {
+    vi.stubEnv('CLAUDE_CODE_MESSAGING_TOKEN', 'not-a-real-token');
+    vi.stubEnv('OPENAI_API_KEY', 'not-a-real-key');
+    vi.stubEnv('CODEX_HOME', join(tmp, 'elsewhere'));
+    try {
+      await runGpt('quota');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const [first, second] = codexCalls();
+    expect(first.args.slice(0, 2)).toEqual(['exec', '--ignore-user-config']);
+    expect(first.args.slice(-3)).toEqual(['-C', gptDir(), '-']);
+    expect(first.args).toContain(join(gptOwn('.worker'), 'last.md'));
+    expect(first.input).toMatch(/^gpt-review pr-7-\w{7} \d{8}T\d{6}: đọc .+PROMPT\.md /);
+    // codexArgs of neon-review-gpt.mjs: the same flags, the thread, no -C.
+    expect(second.args.slice(0, 2)).toEqual(['exec', 'resume']);
+    expect(second.args.slice(-2)).toEqual([THREAD, '-']);
+    expect(second.args).not.toContain('-C');
+    expect(second.args.slice(2, -2)).toEqual(first.args.slice(1, -3));
+    expect(second.input).toMatch(/^Hạn mức đã mở lại/);
+    const seen = readFileSync(join(gptDir(), 'out', 'codex-env.log'), 'utf8')
+      .trim()
+      .split('\n');
+    const none = Object.fromEntries(ENV_SEEN.map((n) => [n, n === 'PATH']));
+    expect(seen.map(JSON.parse)).toEqual([none, none]);
+    expect(out).toContain('slept 900000');
+    expect(gptState()).toMatchObject({ status: 'done', attempts: 2, conversationId: THREAD });
+    const comment = readFileSync(join(gptOwn('.worker'), 'comment.md'), 'utf8');
+    expect(comment).toMatch(
+      /^REVIEW-GPT: CHANGES\nPR #7, head `\w{7}`\. Phát hiện: 1 \(GPT xếp chặn: 1\)/,
+    );
+    expect(comment).toContain('\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)\n');
+    expect(existsSync(join(gptOwn('.worker'), 'codex-1.out.jsonl'))).toBe(true);
+  });
+
+  it('runs a new exec, not a resume, when the quota ran out before the thread began', async () => {
+    await runGpt('quota-early');
+    const [first, second] = codexCalls();
+    expect(second.args.slice(0, 2)).toEqual(['exec', '--ignore-user-config']);
+    expect(second.args).not.toContain('resume');
+    expect(second.input).toBe(first.input);
+    expect(gptState()).toMatchObject({ status: 'done', attempts: 2, conversationId: THREAD });
+  });
+
+  it('fails on a thread missing, a turn over its time, or .agents new before a turn (G6 (e))', async () => {
+    await runGpt('nothread');
+    expect(gptState()).toMatchObject({ status: 'failed', reason: expect.stringMatching(/thread/) });
+    rmSync(deps.gptRoot, { recursive: true });
+    deps.turnMs = 1500;
+    await runGpt('hang');
+    expect(gptState()).toMatchObject({ status: 'failed', reason: expect.stringMatching(/quá/) });
+    delete deps.turnMs;
+    rmSync(deps.gptRoot, { recursive: true });
+    await runGpt('quota-agents');
+    expect(codexCalls()).toHaveLength(1);
+    expect(gptState()).toMatchObject({
+      status: 'failed',
+      reason: expect.stringMatching(/\.agents/),
+    });
+  });
+
+  it('checks before it starts: codex there and recent, the model readable, no config codex loads', () => {
+    let spawned = 0;
+    deps.spawnWorker = () => spawned++;
+    const refused = (patch, why) => {
+      expect(start(gpt(), { ...deps, ...patch }), why).toBe(3);
+      expect(out.at(-1), why).toMatch(why);
+    };
+    refused({ codexVersion: () => null }, /không thấy codex/);
+    refused({ codexVersion: () => 'codex-cli 0.174.3' }, /0\.174\.3/);
+    refused({ codexConfig: () => 'model = "gpt 6"\n' }, /config\.toml/);
+    for (const hook of ['AGENTS.md', '.codex', '.agents']) {
+      mkdirSync(deps.gptRoot, { recursive: true });
+      writeFileSync(join(deps.gptRoot, hook), '');
+      refused({}, hook);
+      rmSync(join(deps.gptRoot, hook));
+      mkdirSync(join(gptDir(), hook), { recursive: true });
+      refused({}, hook);
+      rmSync(gptDir(), { recursive: true });
+    }
+    expect(spawned).toBe(0);
+  });
+
+  it('posts nothing on a command outside the run, a file written in code\\, or a secret in the report (G6 (f))', async () => {
+    await runGpt('outside', { dryRun: false });
+    expect(gptState()).toMatchObject({
+      status: 'failed',
+      reason: expect.stringMatching(/^soát log: lệnh: đường dẫn ngoài thư mục chạy/),
+    });
+    rmSync(deps.gptRoot, { recursive: true });
+    await runGpt('patch', { dryRun: false });
+    expect(gptState().reason).toMatch(/file_change ngoài out/);
+    rmSync(deps.gptRoot, { recursive: true });
+    await runGpt('secret', { dryRun: false });
+    expect(gptState()).toMatchObject({
+      status: 'failed',
+      reason: 'báo cáo có chuỗi giống bí mật: anthropic',
+    });
+    expect(existsSync(join(gptOwn('.worker'), 'comment.md'))).toBe(false);
+    expect(comments).toEqual([]);
+  });
+
+  it('shares one lock with Neon: either running, start of the other refuses and spawns nothing', () => {
+    let spawned = 0;
+    deps.spawnWorker = () => spawned++;
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    const neon = fakeWorker();
+    try {
+      expect(start(gpt({ pr: 8 }), deps)).toBe(3);
+      expect(out.at(-1)).toBe(`GPT #8: busy: #7 @${head.slice(0, 7)} still running`);
+    } finally {
+      deps.kill(neon);
+    }
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    // Started after the Neon run: the run of the head that decides (newestRun).
+    deps.now = () => NOW + 60000;
+    expect(start(gpt(), deps)).toBe(0);
+    const pid = sleeper();
+    const beatAt = new Date(NOW).toISOString();
+    const claimed = { status: 'running', pid, pidStartedAt: beatAt, beatAt };
+    writeFileSync(gptOwn('.json'), JSON.stringify({ ...gptState(), ...claimed }));
+    try {
+      expect(start({ pr: 8, dryRun: false }, deps)).toBe(3);
+      expect(out.at(-1)).toBe(`NEON #8: busy: GPT #7 @${head.slice(0, 7)} still running`);
+      expect(status({ pr: 7, sha: null }, deps)).toBe(2);
+      expect(out.at(-1)).toMatch(/^GPT #7 @\w{7}: running/);
+    } finally {
+      expect(stop({ pr: 7 }, deps)).toBe(0);
+    }
+    expect(gptState()).toMatchObject({ status: 'stopped' });
+    expect(spawned).toBe(2);
+  });
+
+  it('reads the run of the head started last: a Neon run stopped, then a GPT run done', async () => {
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    expect(stop({ pr: 7 }, deps)).toBe(0);
+    deps.now = () => NOW + 60000;
+    await runGpt('ok', { dryRun: false });
+    expect(status({ pr: 7, sha: null }, deps)).toBe(0);
+    expect(out.at(-1)).toBe(`GPT #7 @${head.slice(0, 7)}: done CHANGES ${comments[0].url}`);
+    // Its process gone with no word: failed, as for Neon.
+    rmSync(deps.gptRoot, { recursive: true });
+    expect(start(gpt(), deps)).toBe(0);
+    const pid = sleeper();
+    const beatAt = new Date(NOW + 60000).toISOString();
+    writeFileSync(
+      gptOwn('.json'),
+      JSON.stringify({ ...gptState(), status: 'running', pid, pidStartedAt: beatAt, beatAt }),
+    );
+    deps.kill(pid);
+    expect(await gone(pid)).toBe(true);
+    expect(status({ pr: 7, sha: null }, deps)).toBe(1);
+    expect(out.at(-1)).toBe(`GPT #7 @${head.slice(0, 7)}: failed: tiến trình nền mất`);
+  });
+
+  it('ends its codex at once when a stop lands as it runs', async () => {
+    const killed = [];
+    const kill = deps.kill;
+    deps.kill = (pid) => (killed.push(pid), kill(pid));
+    deps.codex[2] = 'slow';
+    expect(start(gpt(), deps)).toBe(0);
+    let stopped = false;
+    deps.now = () => {
+      if (!stopped && existsSync(join(gptOwn('.worker'), 'codex-1.out.jsonl'))) {
+        stopped = true;
+        writeFileSync(gptOwn('.json'), JSON.stringify({ ...gptState(), status: 'stopped' }));
+      }
+      return NOW;
+    };
+    await runWorker(name(), deps, 'gpt');
+    expect(gptState()).toMatchObject({ status: 'stopped' });
+    expect(killed).toHaveLength(1);
+    expect(existsSync(join(gptDir(), 'out', 'report.md'))).toBe(false);
+  });
+});
+
 describe('sleepFor', () => {
   it('sleeps a wait longer than a timer takes in parts: one part would end at once (review #1651)', async () => {
     const parts = [];
