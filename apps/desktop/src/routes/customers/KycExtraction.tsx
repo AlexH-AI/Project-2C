@@ -1,12 +1,12 @@
 import type { ExtractedFact } from '@p2c/ai';
 import type { KycNoteRecord } from '@p2c/db';
-import type { KycFact } from '@p2c/domain';
+import { formatDate, type KycFact } from '@p2c/domain';
 import { Button } from '@p2c/ui';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { extractFromNote } from '../../data/ai-analysis';
 import { useAppData } from '../../data/AppDataContext';
 import { fillSlots, t } from '../../i18n';
-import { TypedText, useMasked } from '../../shell/NameMask';
+import { apartLabel, ReadDots, TypedText, useMasked } from '../../shell/NameMask';
 import { factWords, UpdateHead, VersionLines } from './CustomerKyc';
 import { busyElsewhere, extractionButton, extractionView } from './extraction-view';
 import { AiErrorText, AiRunStatus } from './KycIntelligence';
@@ -27,7 +27,7 @@ function Proposed({ fact }: { fact: ExtractedFact }) {
     <>
       {before}
       <b>{t(`kycField.${fact.field}`)}</b>
-      {fillSlots(after, { value: factWords(fact.field, fact.value, masked) })}
+      <ReadDots text={fillSlots(after, { value: factWords(fact.field, fact.value, masked) })} />
     </>
   );
 }
@@ -117,6 +117,8 @@ export function NoteEvent({
             size="sm"
             disabled={busy || button.tooShort}
             title={button.tooShort ? t('extraction.tooShort') : undefined}
+            // One per note of the timeline: named by its day (DR6-184, CLR6-D5).
+            aria-label={apartLabel(t('extraction.button'), [formatDate(note.createdDate)])}
             onClick={extract}
           >
             {t('extraction.button')}
@@ -167,7 +169,7 @@ export function NoteEvent({
                 <span className="min-w-0 flex-1 wrap-anywhere">
                   <Proposed fact={fact} />{' '}
                   <span className="text-fg-3">
-                    {t('extraction.quote', { value: masked.text(fact.quote) })}
+                    <ReadDots text={t('extraction.quote', { value: masked.text(fact.quote) })} />
                   </span>
                 </span>
                 <Button

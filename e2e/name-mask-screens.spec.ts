@@ -319,7 +319,7 @@ test('what was typed or written by the AI shows as dots on Lịch hẹn: a trigg
   await dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(name);
   await dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
   await expect(dialog).toContainText(maskName(name));
-  await expect(dialog).toContainText('Ghi chú: •••');
+  await expect(dialog).toContainText(`Ghi chú: ${HIDDEN}`);
   await expect(dialog).not.toContainText(note);
   expect(await fullNamesShown(page, [name])).toEqual([]);
 });

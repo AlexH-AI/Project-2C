@@ -401,6 +401,23 @@ describe('inUseHelp (mockup 9b)', () => {
     );
   });
 
+  // T-581: a name is no replacement pattern of the sentence ("$&", "$'", "$$").
+  it('keeps a name with a dollar sign as it is', () => {
+    expect(inUseHelp(usage({ policies: 1, inTrash: trash('Lê $& Co.') })).at(-1)).toBe(
+      rmTrash('Lê $& Co.').replace('Co.. ', 'Co. '),
+    );
+    expect(inUseHelp(usage({ policies: 1, inTrash: trash("A $' B", 'C $$') })).at(-1)).toBe(
+      rmTrash("A $' B, C $$"),
+    );
+  });
+
+  // DR6-184 (CLR6-A1): two names that differ only in case or marks read alike too.
+  it('tells apart by their codes two customers whose names differ only in case or marks', () => {
+    expect(inUseHelp(usage({ policies: 2, inTrash: trash('Thuý', 'thúy') })).at(-1)).toBe(
+      rmTrash('Thuý (K-0000), thúy (K-0001)'),
+    );
+  });
+
   it('says nothing for a person nothing keeps', () => {
     expect(inUseHelp(usage({}))).toEqual([]);
   });

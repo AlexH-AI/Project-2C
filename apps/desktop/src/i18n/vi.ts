@@ -47,6 +47,8 @@ export const vi = {
   // first letters, text typed or written by the AI as dots; "hidden" is what a screen reader hears.
   'nameMask.button': 'Che tên khách hàng',
   'nameMask.on': 'Đang che tên',
+  // The name of the eye while on holds its text (WCAG 2.5.3; T-581, Owner 10/12/2026, way (a)).
+  'nameMask.onLabel': 'Đang che tên khách hàng',
   'nameMask.onTitle': 'Đang che tên khách hàng · bấm để hiện lại',
   'nameMask.onToast': 'Đang che tên khách hàng',
   'nameMask.onToastDetail': 'bấm lại nút con mắt để hiện',
@@ -454,6 +456,7 @@ export const vi = {
   'trash.blocked.teamDeletedAt': 'Khôi phục team {name} (xóa lúc {when}) trước.',
   'trash.blocked.TEAM_HAS_LEAD': '{team} đã có TL {name}.',
   'trash.blocked.TEAM_NAME_TAKEN': 'Đã có team {name} — đổi tên team kia trước.',
+  'trash.blocked.PERSON_NAME_TAKEN': 'Team {team} đã có {name} — đổi tên người kia trước.',
   // Why the purge keeps a record (TR-12; mockup 11j): what still points to it.
   'trash.kept.rescheduled': 'Giữ lại khi dọn: lịch {when} dời từ lịch này.',
   'trash.kept.appointment': 'Giữ lại khi dọn: lịch {when} còn ghi người này.',
@@ -495,6 +498,8 @@ export const vi = {
   'trash.restoreLabel.ofCustomer': '{label} của KH {name}',
   // After a person whom another one in the trash is alike in name, role and team (DR6-160).
   'trash.restoreLabel.deletedAt': 'xóa lúc {when}',
+  // The deletion to the millisecond, for two alike deleted in the same second (DR6-184).
+  'trash.deletedAtMs': '{when} ({number} ms)',
   'trash.restore.confirm': 'Khôi phục',
   'trash.restore.title': 'Khôi phục {name}?',
   'trash.restore.titleAppointment': 'Khôi phục lịch hẹn {when}?',

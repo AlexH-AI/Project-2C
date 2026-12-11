@@ -36,6 +36,7 @@ export const en: EnglishMessages = {
   'scope.viewingRm': 'Team {team} → {rm}',
   'nameMask.button': 'Hide names',
   'nameMask.on': 'Names hidden',
+  'nameMask.onLabel': 'Names hidden',
   'nameMask.onTitle': 'Names hidden · click to show them',
   'nameMask.onToast': 'Customer names hidden',
   'nameMask.onToastDetail': 'click the eye again to show them',
@@ -547,6 +548,10 @@ export const en: EnglishMessages = {
   'cancelForm.doneUndo': 'undo with the Edit button',
   'trash.blocked.cancelled': 'Cancellation date {date} is after today.',
   'trash.restore.cancelled': '{status} · issued {date} · {fyp}',
+  // DS-4a (T-581): the names of row buttons and links, the mask, the trash.
+  'trash.blocked.PERSON_NAME_TAKEN':
+    'Team {team} already has {name}: rename the other person first.',
+  'trash.deletedAtMs': '{when} ({number} ms)',
   // A backup of another currency (G-04), the mockup's dialog.
   'settings.backup.otherCurrency': 'The file uses {file}; the open data uses {expected}',
   'settings.backup.otherCurrencyHelp':

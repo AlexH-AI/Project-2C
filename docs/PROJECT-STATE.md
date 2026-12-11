@@ -959,6 +959,12 @@ Claude Code and Neon — since 2026-12-07 Claude Code and Gemini 4 Neon (the Ant
   - G6: "Duyệt (a)–(h) (Recommended)" (`docs/setup/gpt-review.md` section 5), accepting that GPT's commands can read the whole machine, `~\.claude` and `~\.codex` included, offset by a command-log audit, a secret scan before posting and the prompt. Option not chosen: wait for a root fix to reads.
   - G4 terms: "Xác nhận được phép" (calling `codex exec` unattended with the Business login). Option not chosen: hold until the OWNER has read the terms.
   - Next: two tool Issues (the `gpt` runner of `tools/neon-review.mjs`; wiring into `auto-issues`, `review-pr` and the `tools/` gates), created when the OWNER says so, done by hand while no pipeline runs (K49).
+- 2026-12-10: **the ledger grouping after run 6b splits DS-4 into 14 Issues**, DS-4a … DS-4n (T-581 … T-594, #1770 … #1783). The `docs-ses` session of `auto-issues` proposed it (`auto-issues` §3.6, ledger @`693e2c90`: 120 `[DS-4]` notes). The OWNER answered the orchestrating session, verbatim: "Duyệt", which approves the proposals that came with it too. There is no decision comment on GitHub; the ledger PR #1784 quotes the answer. T-581 #1770 records it in the spec `docs/design/phase-6-phan-hoi-dung-thu.md` §10.1 ("Gom sổ sau đợt 6b", the row of run 7) and §12.2 ("Sau gom sổ đợt 6b", with the table of the 14 Issues):
+  - 119 notes go to the 14 Issues; the ledger PR #1784 relabelled them, and OPEN has no leaf `[DS-4]` note left.
+  - L117 (`RetryAlert` of `KycIntelligence.tsx`, Nit / C) moves to ACCEPTED.
+  - L121 (the eye button of `NameMask`: while on, its accessible name lacks the text it shows, "Đang che tên", WCAG 2.5.3) is fixed in DS-4a by way (a): while on, the name is "Đang che tên khách hàng", with `aria-pressed` kept. The note's other ways, not chosen: (b) a fixed name, the text shown changed to fit in it (a mockup change, G3); move the note to ACCEPTED.
+  - The seven notes where the code differs from the mockup (L191, L199, L200, L238, L316, L347, L348) follow the mockup; none goes under "Lệch mockup đã biết".
+  - Run 7 queue: HD1 → DS-4a → DS-4b → … → DS-4n (in that order, by shared files) → G-06 … G-16, A8 before G-16.
 
 ## Next decision
 

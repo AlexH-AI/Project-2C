@@ -24,7 +24,7 @@ import {
 import type { DataTableMoreLabels } from '@p2c/ui';
 import { isUnsavedChangesError, type AppData, type PurgedTrash } from '../data/app-data';
 import { errorMessage, joinParts, t } from '../i18n';
-import { maskName } from '../shell/name-mask';
+import { apartDepth, maskName } from '../shell/name-mask';
 import { routeToHash } from '../shell/routes';
 import { statusLabel } from './appointments/appointments-view';
 import { policyStatus, policyStatusText, type PolicyStatus } from './customers/policy-form';
@@ -270,15 +270,26 @@ export interface Told {
   readonly when?: string;
 }
 
+/** When a row was deleted: to the minute, the second, then the millisecond (DR6-184). */
+const DELETION = [
+  (row: TrashRow) => deletedAtText(row),
+  (row: TrashRow) => deletedAtText(row, { seconds: true }),
+  (row: TrashRow) =>
+    t('trash.deletedAtMs', {
+      when: deletedAtText(row, { seconds: true }),
+      number: new Date(row.deletedAt).getMilliseconds(),
+    }),
+];
+
 /**
- * The rows of `rows` alike by `key`, by `rowKey`, each told apart by when it was deleted: to the
- * minute, or to the second among those deleted in the same minute (review of PR 1072).
+ * The rows of `rows` alike by `key` (as the search reads it), by `rowKey`, each told apart by when
+ * it was deleted: to the minute, or to the second among those deleted in the same minute (review of
+ * PR 1072), or to the millisecond among those of the same second (DR6-184).
  */
 function byDeletion<R extends TrashRow>(rows: readonly R[], key: (row: R) => string) {
-  const same = alike(rows, key);
-  const sameMinute = new Set(alike(same, (row) => JSON.stringify([key(row), deletedAtText(row)])));
-  return same.map(
-    (row) => [rowKey(row), { when: deletedAtText(row, { seconds: sameMinute.has(row) }) }] as const,
+  const depth = apartDepth(rows, key, DELETION);
+  return rows.flatMap((row) =>
+    depth(row) === 0 ? [] : [[rowKey(row), { when: DELETION[depth(row) - 1]!(row) }] as const],
   );
 }
 
@@ -305,23 +316,42 @@ export function trashNames(rows: readonly TrashRow[]): TrashNames {
   const records = rows.filter(
     (row): row is RecordRow => row.kind === 'appointment' || row.kind === 'policy',
   );
-  // Each customer of the trash once, by id: a deleted one, the customer of a record.
-  const named = new Map(customers.map((row) => [row.id, row.name]));
+  // Each customer of the trash once, by id: a deleted one, the customer of a record. Names read
+  // alike as the search reads them, case and marks aside (DR6-184).
+  const named = new Map(customers.map((row) => [row.id, searchText(row.name)]));
   for (const { owner } of records)
-    if (owner.customer) named.set(owner.customer.id, owner.customer.name);
+    if (owner.customer) named.set(owner.customer.id, searchText(owner.customer.name));
   const namesakes = new Set(alike([...named], ([, name]) => name).map(([id]) => id));
   const coded = [
-    ...alike(customers, (row) => `${row.stage}|${row.name}`),
+    ...alike(customers, (row) => `${row.stage}|${searchText(row.name)}`),
     ...records.filter((row) => row.owner.customer && namesakes.has(row.owner.customer.id)),
   ];
-  return new Map<string, Told>([
-    ...coded.map((row) => [rowKey(row), { code: true }] as const),
+  const names = new Map<string, Told>(coded.map((row) => [rowKey(row), { code: true }]));
+  for (const [key, told] of [
     ...byDeletion(people, (row) =>
       JSON.stringify([row.name, row.role, row.owner.team?.name ?? null]),
     ),
     ...byDeletion(teams, (row) => row.name),
-  ]);
+    // Two records of a customer alike in all their button says (DR6-184).
+    ...byDeletion(records, recordKey),
+  ])
+    names.set(key, { ...names.get(key), ...told });
+  return names;
 }
+
+/** What the button of a record says of it but its deletion (`restoreLabel`), and its customer. */
+const recordKey = (row: RecordRow) =>
+  JSON.stringify(
+    row.kind === 'appointment'
+      ? [row.kind, row.date, row.time, row.status, row.owner.customer?.id]
+      : [
+          row.kind,
+          row.submittedDate,
+          row.submittedFyp,
+          policyStatusText(row),
+          row.owner.customer?.id,
+        ],
+  );
 
 /** When a deleted team `names` tells apart by its deletion was deleted, as its button says it. */
 const teamDeletedAt = (team: TrashRef, names: TrashNames | undefined) =>
@@ -431,7 +461,8 @@ function reasonSentence(
     code === 'INVALID_REVIEWER' ||
     code === 'INVALID_COORDINATOR' ||
     code === 'TEAM_NOT_FOUND' ||
-    code === 'TEAM_NAME_TAKEN'
+    code === 'TEAM_NAME_TAKEN' ||
+    code === 'PERSON_NAME_TAKEN'
   ) {
     return 'name' in params ? t(`trash.blocked.${code}`, params) : null;
   }

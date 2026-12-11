@@ -4,7 +4,10 @@ import { formatDayMonth } from '@p2c/domain';
 import { Button, Dialog } from '@p2c/ui';
 import { joinParts, t } from '../../i18n';
 import { ALERT, BADGE, CELL_NAME, FOCUS } from '../classes';
+import { namesApart } from '../../shell/name-mask';
 import { historyRows, rejectedReport, type AiPanelSource } from './ai-panel-view';
+
+type HistoryRow = ReturnType<typeof historyRows>[number];
 import { issueText } from './KycWebSession';
 
 /** Who answered, as the chip and the history name it (mockups 2e, 4i). */
@@ -27,6 +30,11 @@ const CELL = 'border-b border-border px-1.5 py-1.5 text-start font-normal';
  * Mockup ai.html 2j: every analysis, latest first; a row opens what it holds — an older ACCEPTED
  * one in the panel, a REJECTED one as its validator report. The row shown is marked.
  */
+const HISTORY_TELLS = [
+  (row: HistoryRow) => t('aiPanel.history.version', { version: row.version }),
+  (row: HistoryRow) => row.state,
+];
+
 export function AnalysisHistory({
   analyses,
   versions,
@@ -40,6 +48,8 @@ export function AnalysisHistory({
 }) {
   const rows = historyRows(analyses, versions);
   if (rows.length === 0) return null;
+  // Two runs of one minute: their KYC version, then their state (DR6-184, CLR6-C13).
+  const apart = namesApart(rows, (row) => row.at, HISTORY_TELLS);
   return (
     <section aria-labelledby="ai-history" className="mt-1 text-sm">
       <h3 id="ai-history" className="mt-0 mb-1.5 text-sm font-medium text-heading">
@@ -72,7 +82,9 @@ export function AnalysisHistory({
               <td className={CELL}>
                 <button
                   type="button"
-                  aria-label={t('aiPanel.history.open', { when: row.at })}
+                  aria-label={t('aiPanel.history.open', {
+                    when: joinParts([row.at, ...apart(row)]),
+                  })}
                   className={`rounded-control-sm text-fg ${FOCUS}`}
                   onClick={(event) => {
                     event.stopPropagation();

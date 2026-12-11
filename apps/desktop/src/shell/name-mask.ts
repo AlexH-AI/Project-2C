@@ -1,4 +1,7 @@
+import { searchText } from '@p2c/domain';
 import { notify } from '../data/listeners';
+// Not `t`: e2e loads this module, which must not reach `@p2c/db`; the dots are alike in each language.
+import { vi } from '../i18n/vi';
 
 /**
  * Where this machine keeps whether customer names are masked (mockup app-shell.html `#privacy`,
@@ -18,15 +21,53 @@ const FIRST = /[\p{L}\p{N}]/u;
 /**
  * A customer's name as the mask shows it: the first letter of each word, upper case, with its
  * marks ("Nguyễn Văn Hùng" → "N. V. H.", "ánh" → "Á."); nothing for nothing. Letters written as a
- * base and its marks count as the one letter.
+ * base and its marks count as the one letter. A name with no letter or digit ("😀", "???") is the
+ * dots, so that a link or a button holding it keeps a name (T-581).
  */
 export function maskName(name: string): string {
-  return name
+  const letters = name
     .normalize('NFC')
     .split(/\s+/u)
     .flatMap((word) => word.match(FIRST) ?? [])
     .map((letter) => `${letter.toLocaleUpperCase('vi')}.`)
     .join(' ');
+  return letters === '' && name.trim() !== '' ? vi['nameMask.dots'] : letters;
+}
+
+/**
+ * What a row's button or link says after its name, apart from rows whose name reads alike as search
+ * reads it (DR6-184): nothing, or the words of `tells` in order, each for the rows still alike.
+ */
+export function namesApart<R>(
+  rows: readonly R[],
+  name: (row: R) => string,
+  tells: readonly ((row: R) => string)[],
+): (row: R) => string[] {
+  const depth = apartDepth(rows, name, tells);
+  return (row) => tells.slice(0, depth(row)).map((tell) => tell(row));
+}
+
+/** How many of `tells` each row needs (`namesApart`): 0 to `tells.length`. */
+export function apartDepth<R>(
+  rows: readonly R[],
+  name: (row: R) => string,
+  tells: readonly ((row: R) => string)[],
+): (row: R) => number {
+  const depth = new Map<R, number>();
+  let key = (row: R) => searchText(name(row));
+  let left = rows;
+  for (let level = 0; left.length > 0; level += 1) {
+    const count = new Map<string, number>();
+    for (const row of left) count.set(key(row), (count.get(key(row)) ?? 0) + 1);
+    const alike = left.filter((row) => count.get(key(row))! > 1);
+    for (const row of left) depth.set(row, level);
+    const tell = tells[level];
+    if (!tell) break;
+    const before = key;
+    key = (row) => JSON.stringify([before(row), tell(row)]);
+    left = alike;
+  }
+  return (row) => depth.get(row) ?? 0;
 }
 
 /** Whether names are masked, for the run of the app; every screen listens to it. */
