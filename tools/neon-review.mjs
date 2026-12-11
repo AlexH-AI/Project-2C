@@ -1,24 +1,28 @@
 /* global process, setInterval, clearInterval, setTimeout, clearTimeout, URL, Buffer */
-// One Neon review of a PR head (T-550, ADR-0001 appendix M17), run by the orchestrating session of
-// auto-issues (.claude/skills/auto-issues); machine setup and G6: docs/setup/neon-review.md.
+// One review of a PR head by the second reviewer, Neon (T-550, ADR-0001 appendix M17) or GPT
+// through codex (T-578, M20), run by the orchestrating session of auto-issues
+// (.claude/skills/auto-issues); machine setup and G6: docs/setup/neon-review.md, gpt-review.md.
 //
-//   node tools/neon-review.mjs start <N> [--dry-run]     build the run folder, start the review
-//                                                        in a background process and exit: 0
-//                                                        started, 3 a run still going on this
-//                                                        machine (stop it first) or refused
-//   node tools/neon-review.mjs status <N> [--sha <sha>]  one read for that head (default the PR's):
-//                                                        0 done, 1 failed / stale / stopped, 2
-//                                                        running or waiting for the quota, 4 no
-//                                                        run on this machine (a REVIEW-NEON on
-//                                                        the PR or not)
-//   node tools/neon-review.mjs stop <N>                  stop the run of that PR, agy too
+//   node tools/neon-review.mjs start <N> [--reviewer neon|gpt] [--dry-run]
+//                                     build the run folder, start the review in a background
+//                                     process and exit: 0 started, 3 a run of either reviewer
+//                                     still going on this machine (stop it first) or refused
+//   node tools/neon-review.mjs status <N> [--sha <sha>]
+//                                     one read for that head (default the PR's), its run started
+//                                     last in either root deciding: 0 done, 1 failed / stale /
+//                                     stopped, 2 running or waiting for the quota, 4 no run on
+//                                     this machine (a report on the PR or not)
+//   node tools/neon-review.mjs stop <N>
+//                                     stop the run of that PR, in either root, its agent too
 //
-// 3 also means a read failed, 64 usage. The last stdout line is "NEON #<N> @<sha7>: <state>". A
-// run is <root>\pr-<N>-<sha7>\ (code\ at the head with no remote, inputs\, out\, PROMPT.md), where
-// Neon works; its state file, the git folder of code\ and the files of the background process sit
-// in <root>\own\, which agy is denied writing (G6 (f)). Root: C:\workspace\neon-review, or
-// NEON_REVIEW_ROOT. With --dry-run the comment goes to own\pr-<N>-<sha7>.worker\comment.md and a
-// merged PR is taken too. Pure part: neon-review-core.mjs.
+// 3 also means a read failed, 64 usage. The last stdout line is "NEON #<N> @<sha7>: <state>", or
+// "GPT #…" for a run of GPT. A run is <root>\pr-<N>-<sha7>\ (code\ at the head with no remote,
+// inputs\, out\, PROMPT.md), where the reviewer works; its state file, the git folder of code\ and
+// the files of the background process sit in <root>\own\, which agy is denied writing (G6 (f)) and
+// the sandbox of codex does not let it write (M20 G6 (d)). Roots: C:\workspace\neon-review (or
+// NEON_REVIEW_ROOT) for Neon, C:\workspace\gpt-review (or GPT_REVIEW_ROOT) for GPT. With --dry-run
+// the comment goes to own\pr-<N>-<sha7>.worker\comment.md and a merged PR is taken too. Pure part:
+// neon-review-core.mjs, neon-review-gpt.mjs.
 
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -35,12 +39,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gitEnv } from './git-files.mjs';
 import {
   EXIT,
   HOOK_FOLDERS,
+  MINUTE,
+  RESUME,
+  SECOND_REVIEWER,
   USAGE,
   agyArgs,
   agyEnv,
@@ -51,8 +58,10 @@ import {
   drift,
   fileRules,
   fillTemplate,
+  firstPrompt,
   inputFiles,
   neonComment,
+  newestRun,
   parseArgs,
   promptValues,
   readReport,
@@ -62,6 +71,20 @@ import {
   short,
   statusOf,
 } from './neon-review-core.mjs';
+import {
+  GPT_ALLOWED,
+  codexArgs,
+  codexEnv,
+  codexModel,
+  codexOutcome,
+  codexVersionOk,
+  hooksFound,
+  isRollout,
+  logScan,
+  secretScan,
+  sessionInfo,
+  threadOf,
+} from './neon-review-gpt.mjs';
 
 // Windows runs a program named bare from the working folder before PATH unless this is set in the
 // caller: agy runs from the run folder, which Neon writes, so an agy.exe it left there would run
@@ -75,8 +98,14 @@ const TEMPLATE = new URL('./neon-review-prompt.txt', import.meta.url);
 // How often the background process writes its state: statusOf calls it gone after 10 min silent.
 const BEAT_MS = 30000;
 
+// The longest a turn of codex may take, pinned as agy's --print-timeout is (T-578): past it, codex
+// and what it runs are ended and the run fails.
+const TURN_MS = 120 * MINUTE;
+
 const iso = (ms) => new Date(ms).toISOString();
-const line = (n, sha, text) => `NEON #${n}${sha ? ` @${short(sha)}` : ''}: ${text}`;
+/** A line of output, opening with the name of the reviewer of the run (`NEON`, `GPT`). */
+const line = (n, sha, text, reviewer = 'neon') =>
+  `${SECOND_REVIEWER[reviewer].name.toUpperCase()} #${n}${sha ? ` @${short(sha)}` : ''}: ${text}`;
 const readJson = (path) => {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
@@ -177,6 +206,19 @@ export function pidAlive(pid) {
   }
 }
 
+// The second reviewers, each with its own root (M20 G6 (d)): Neon's `d.root`, GPT's `d.gptRoot`.
+const REVIEWER_KEYS = Object.keys(SECOND_REVIEWER);
+const rootOf = (d, reviewer) => (reviewer === 'gpt' ? d.gptRoot : d.root);
+/** `d` as `reviewer` sees it: the paths of its runs under its root. */
+const atRoot = (d, reviewer) => (reviewer === 'neon' ? d : { ...d, root: rootOf(d, reviewer) });
+/** Who reviews in a run: Neon's state files have no such field, as before M20. */
+const reviewerOf = (state) => state.reviewer ?? 'neon';
+/** What codex may load from where it starts, in the root and in the run folder (G6 (e)). */
+const codexHooks = (root, dir) =>
+  [root, dir]
+    .filter((folder) => existsSync(folder))
+    .flatMap((folder) => hooksFound(readdirSync(folder)).map((n) => join(folder, n)));
+
 const ownRoot = (d) => join(d.root, 'own');
 /**
  * Where the run named `name` lives (T-556: one place for them): `dir`, its folder under the root,
@@ -233,22 +275,31 @@ const sameProcess = (d, pid, at, image) =>
   Boolean(pid) &&
   d.alive(pid, image) &&
   Math.abs((d.startedAt(pid) ?? -Infinity) - Date.parse(at)) <= SPAWN_SLACK_MS;
-/** The agy of a run not ended yet, still alive. */
-const agyAlive = (d, state) =>
-  runStatus(state.status).unfinished && sameProcess(d, state.agyPid, state.agyStartedAt, 'agy');
-/** The state of every run on this machine. */
+// The program each reviewer's agent runs as: agy, or the node of codex.js, whose child is codex.exe
+// (T-578). Both write down its pid as `agyPid`, the name the state file had before M20.
+const AGENT_IMAGE = { neon: 'agy', gpt: 'node' };
+/** The agent of a run not ended yet, agy or codex, still alive. */
+const agentAlive = (d, state) =>
+  runStatus(state.status).unfinished &&
+  sameProcess(d, state.agyPid, state.agyStartedAt, AGENT_IMAGE[reviewerOf(state)]);
+/** The state of every run on this machine, in the roots of both reviewers, each with its reviewer. */
 function runs(d) {
-  if (!existsSync(ownRoot(d))) return [];
-  return readdirSync(ownRoot(d))
-    .filter((file) => /^pr-\d+-[0-9a-f]{7}\.json$/.test(file))
-    .map((file) => readJson(join(ownRoot(d), file)))
-    .filter(Boolean);
+  return REVIEWER_KEYS.flatMap((reviewer) => {
+    const own = rootOf(d, reviewer) && ownRoot(atRoot(d, reviewer));
+    if (!own || !existsSync(own)) return [];
+    return readdirSync(own)
+      .filter((file) => /^pr-\d+-[0-9a-f]{7}\.json$/.test(file))
+      .map((file) => readJson(join(own, file)))
+      .filter(Boolean)
+      .map((state) => ({ ...state, reviewer }));
+  });
 }
 /**
- * The runs still going on this machine, one at a time for the quota (M17): its background process
- * alive, or its agy alive after that process died (review #1651).
+ * The runs still going on this machine, of either reviewer, one at a time for the quota (M17, M20):
+ * its background process alive, or its agent alive after that process died (review #1651).
  */
-const going = (d) => runs(d).filter((s) => statusFor(d, s).code === EXIT.running || agyAlive(d, s));
+const going = (d) =>
+  runs(d).filter((s) => statusFor(d, s).code === EXIT.running || agentAlive(d, s));
 
 /**
  * A path as the disk names it (long names, not 8.3), from its nearest folder that exists; as given
@@ -305,24 +356,47 @@ function setAside(d, name) {
   writeJson(file, { ...s, ...to, commentUrl: comment ?? s.commentUrl });
 }
 
-export function start({ pr: n, dryRun }, d) {
+/**
+ * The checks of a GPT run before anything is built (M20 G6 (a), (b), (e); T-578): codex there and
+ * recent enough, the model and effort of the Owner's config readable, nothing codex loads in the
+ * root or the run folder of that head. The model and effort, or `{ refused }`.
+ */
+function gptReady(d, root, dir) {
+  const version = d.codex ? d.codexVersion() : null;
+  if (!version) return { refused: 'không thấy codex' };
+  if (!codexVersionOk(version)) return { refused: `bản codex cũ hơn 0.175.0: ${version}` };
+  let model;
+  try {
+    model = codexModel(d.codexConfig());
+  } catch (error) {
+    return { refused: error.message };
+  }
+  const hooks = codexHooks(root, dir);
+  if (hooks.length) return { refused: `có ${hooks.join(', ')} (codex có thể nạp)` };
+  return model;
+}
+
+export function start({ pr: n, dryRun, reviewer = 'neon' }, d) {
   const busy = going(d);
   if (busy.length) {
-    const runs = busy.map((s) => `#${s.pr} @${short(s.head)}`).join(', ');
-    d.print(line(n, null, `busy: ${runs} still running`));
+    // A run of Neon named as before M20, one of GPT with its name.
+    const named = (s) => `${reviewerOf(s) === 'gpt' ? 'GPT ' : ''}#${s.pr} @${short(s.head)}`;
+    d.print(line(n, null, `busy: ${busy.map(named).join(', ')} still running`, reviewer));
     return EXIT.look;
   }
+  const gpt = reviewer === 'gpt';
+  const at = atRoot(d, reviewer);
   const pr = JSON.parse(d.gh(['pr', 'view', String(n), '--json', PR_FIELDS]));
   const H = pr.headRefOid;
   const refuse = (why) => {
-    d.print(line(n, H, why));
+    d.print(line(n, H, why, reviewer));
     return EXIT.look;
   };
   if (pr.state !== 'OPEN' && !(dryRun && pr.state === 'MERGED')) return refuse(`PR is ${pr.state}`);
   const closes = pr.closingIssuesReferences ?? [];
   if (closes.length !== 1) return refuse(`PR closes ${closes.length} Issues, not one`);
   const name = runName(n, H);
-  const { file, ...paths } = runPaths(d, name);
+  const { file, ...paths } = runPaths(at, name);
   const { dir } = paths;
   const worktrees = git(['-C', d.repo, 'worktree', 'list', '--porcelain'])
     .match(/^worktree .+$/gm)
@@ -332,12 +406,15 @@ export function start({ pr: n, dryRun }, d) {
     return rel === '' || !(rel.startsWith('..') || isAbsolute(rel));
   };
   if (worktrees.some(within)) return refuse(`${dir} is inside the worktree of the repo`);
-  // agy is denied writing the profile (G6 (g)): there Neon could not write its report.
+  // agy is denied writing the profile (G6 (g)): there Neon could not write its report. GPT's root
+  // is out of it too (M20 G6 (d)).
   if (within(real(d.home))) return refuse(`${dir} is inside the home folder`);
+  const model = gpt ? gptReady(d, at.root, dir) : null;
+  if (model?.refused) return refuse(model.refused);
   const issue = JSON.parse(
     d.gh(['issue', 'view', String(closes[0].number), '--json', ISSUE_FIELDS]),
   );
-  setAside(d, name);
+  setAside(at, name);
   for (const sub of ['code', 'inputs', 'out']) mkdirSync(join(dir, sub), { recursive: true });
   mkdirSync(paths.worker, { recursive: true });
   d.fetch(pr);
@@ -359,28 +436,38 @@ export function start({ pr: n, dryRun }, d) {
     issue: issue.number,
     head: H,
     runDir: dir,
-    root: resolve(d.root),
+    root: resolve(at.root),
+    // GPT reads the whole machine (M20): its prompt names the roots of the other runs too.
+    ...(gpt && {
+      reviewer: SECOND_REVIEWER.gpt,
+      forbidden: [resolve(d.root), d.agyIssuesRoot].filter(Boolean),
+    }),
   });
   writeFileSync(join(dir, 'PROMPT.md'), fillTemplate(readFileSync(TEMPLATE, 'utf8'), values));
   // The file rules of the run (G6 (f)): the paths as the disk names them, with the drive letter.
-  const rules = fileRules({
-    own: real(ownRoot(d)),
-    worktrees,
-    home: real(d.home),
-    localAppData: d.localAppData && real(d.localAppData),
-    appData: d.appData && real(d.appData),
-    workspaces: agyFolders(d, dir),
-  });
-  // Everything the run is judged by stays in own\, denied to agy's file tools.
+  // agy's only: codex has its sandbox, with no file rule (M20 G6 (d)).
+  const rules = gpt
+    ? []
+    : fileRules({
+        own: real(ownRoot(d)),
+        worktrees,
+        home: real(d.home),
+        localAppData: d.localAppData && real(d.localAppData),
+        appData: d.appData && real(d.appData),
+        workspaces: agyFolders(d, dir),
+      });
+  // Everything the run is judged by stays in own\, denied to agy's file tools. A GPT run names its
+  // reviewer, model and effort; a Neon one is written as before M20.
   writeJson(file, {
     ...{ pr: n, issue: issue.number, head: H, base, dryRun, ...paths, files: rules },
-    tag: runTag(name, d.now()),
+    ...(gpt && { reviewer, ...model }),
+    tag: runTag(name, d.now(), gpt ? 'gpt-review' : undefined),
     ...{ status: 'starting', startedAt: iso(d.now()), beatAt: null, pid: null, agyPid: null },
     ...{ attempts: 0, conversationId: null, resetsAt: null, reason: null, commentUrl: null },
     baseline: baseline(pr, issue),
   });
-  d.spawnWorker(name);
-  d.print(line(n, H, 'started'));
+  d.spawnWorker(name, reviewer);
+  d.print(line(n, H, 'started', reviewer));
   return EXIT.done;
 }
 
@@ -392,17 +479,27 @@ export function start({ pr: n, dryRun }, d) {
 export function status({ pr: n, sha }, d) {
   const pr = JSON.parse(d.gh(['pr', 'view', String(n), '--json', 'headRefOid,comments']));
   const target = sha ?? pr.headRefOid;
-  const state = readJson(stateFile(d, runName(n, target)));
+  // The run of the head in either root started last decides (M20 "Báo cáo", T-578): a Neon run
+  // stopped for the quota, then a GPT run of the same head, reads as the GPT run.
+  const state = newestRun(
+    REVIEWER_KEYS.map((reviewer) => {
+      const s = rootOf(d, reviewer) && readJson(stateFile(atRoot(d, reviewer), runName(n, target)));
+      return s && { ...s, reviewer };
+    }),
+  );
+  const reviewer = state?.reviewer ?? 'neon';
   // The id of a comment, as `gh pr comment` prints its link and `gh pr view` lists it.
   const idOf = (url) => /#issuecomment-(\d+)$/.exec(url ?? '')?.[1];
   const ours = (c) => idOf(c.url) !== undefined && idOf(c.url) === idOf(state.commentUrl);
-  const posted = state?.status === 'done' && neonComment(pr.comments.filter(ours), target);
+  const posted =
+    state?.status === 'done' &&
+    neonComment(pr.comments.filter(ours), target, SECOND_REVIEWER[reviewer]);
   if (posted) {
-    d.print(line(n, target, `done ${posted.verdict} ${posted.url}`));
+    d.print(line(n, target, `done ${posted.verdict} ${posted.url}`, reviewer));
     return EXIT.done;
   }
   const { code, text } = statusFor(d, state);
-  d.print(line(n, target, text));
+  d.print(line(n, target, text, reviewer));
   return code;
 }
 
@@ -426,50 +523,93 @@ function cleanUp(state) {
   }
 }
 
-/** Stops the runs of the PR not ended yet: their agy and its children, then the worker. */
+/**
+ * Stops the runs of the PR not ended yet, in either root: their agent (agy, or codex and what it
+ * runs in its sandbox, T-578) and its children, then the worker.
+ */
 export function stop({ pr: n }, d) {
   const mine = runs(d).filter((s) => s.pr === n && runStatus(s.status).unfinished);
   if (!mine.length) d.print(line(n, null, 'no run to stop'));
   for (const s of mine) {
-    // agy while agy.exe holds its pid, the worker only while it beats and began when it claimed
-    // the run: the pid of a worker that died may belong to another node by now (review #1651).
-    if (agyAlive(d, s)) d.kill(s.agyPid);
+    // The agent while its program holds its pid, the worker only while it beats and began when it
+    // claimed the run: the pid of a worker that died may belong to another node by now (review
+    // #1651).
+    if (agentAlive(d, s)) d.kill(s.agyPid);
     const beats = statusFor(d, s).code === EXIT.running;
     if (beats && sameProcess(d, s.pid, s.pidStartedAt, 'node')) d.kill(s.pid);
-    const file = stateFile(d, runName(n, s.head));
+    const file = stateFile(atRoot(d, s.reviewer), runName(n, s.head));
     writeJson(file, { ...readJson(file), status: 'stopped', reason: null });
     // A worker killed runs no cleanup of its own; one left alive cleans up too (review #1651).
     cleanUp({ ...s, status: 'stopped' });
-    d.print(line(n, s.head, 'stopped'));
+    d.print(line(n, s.head, 'stopped', s.reviewer));
   }
   return EXIT.done;
 }
 
+/** One turn of agy: its command, environment, and the names of its stream files. */
+const agyTurn = (d, state, k) => ({
+  argv: [...d.agy, ...agyArgs({ ...state, prompt: join(state.dir, 'PROMPT.md') })],
+  env: agyEnv(process.env),
+  files: [`agy-${k}.out.txt`, `agy-${k}.err.txt`],
+});
+
 /**
- * One agy run, its streams in `<dir>.worker\agy-<k>.out.txt` / `.err.txt`; `started` gets its
- * child process (and may end it: a run stopped meanwhile).
+ * One turn of codex (M20, T-578): the pinned command (codexArgs; on a thread, `exec resume`), the
+ * environment of codexEnv, the prompt on stdin, its `--json` log and stderr, and a time limit.
  */
-function runAgy(d, state, k, started) {
-  const path = (ext) => join(state.worker, `agy-${k}.${ext}.txt`);
-  const fds = [openSync(path('out'), 'w'), openSync(path('err'), 'w')];
-  const args = agyArgs({ ...state, prompt: join(state.dir, 'PROMPT.md') });
+const codexTurn = (d, state, k) => ({
+  argv: [
+    ...d.codex,
+    ...codexArgs({
+      model: state.model,
+      effort: state.effort,
+      own: dirname(state.worker),
+      runDir: state.dir,
+      resume: state.conversationId,
+    }),
+  ],
+  env: codexEnv(process.env),
+  input: state.conversationId ? RESUME : firstPrompt(state.tag, join(state.dir, 'PROMPT.md')),
+  files: [`codex-${k}.out.jsonl`, `codex-${k}.err.txt`],
+  timeoutMs: d.turnMs ?? TURN_MS,
+});
+
+/**
+ * One turn of the agent (`turn`: agyTurn, codexTurn) in the run folder, its streams in the worker's
+ * folder; `started` gets its child process (and may end it: a run stopped meanwhile). Past
+ * `turn.timeoutMs` the agent and its children are ended: `timedOut`.
+ */
+function runTurn(d, state, turn, started) {
+  const paths = turn.files.map((file) => join(state.worker, file));
+  const fds = paths.map((path) => openSync(path, 'w'));
   return new Promise((done) => {
-    const child = spawn(d.agy[0], [...d.agy.slice(1), ...args], {
+    const child = spawn(turn.argv[0], turn.argv.slice(1), {
       cwd: state.dir,
-      env: agyEnv(process.env),
-      stdio: ['ignore', ...fds],
+      env: turn.env,
+      stdio: [turn.input === undefined ? 'ignore' : 'pipe', ...fds],
       windowsHide: true,
     });
+    if (turn.input !== undefined) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(turn.input);
+    }
     try {
       started(child);
     } catch {
-      // Stopped meanwhile: `started` ended agy, whose end comes next.
+      // Stopped meanwhile: `started` ended the agent, whose end comes next.
     }
     let ended = false;
+    let timedOut = false;
+    const timer =
+      turn.timeoutMs &&
+      setTimeout(() => {
+        timedOut = true;
+        if (child.pid) d.kill(child.pid);
+      }, turn.timeoutMs);
     // Never throws: a stream file it cannot read is an empty one (review #1651).
-    const read = (ext) => {
+    const read = (path) => {
       try {
-        return readFileSync(path(ext), 'utf8');
+        return readFileSync(path, 'utf8');
       } catch {
         return '';
       }
@@ -477,6 +617,7 @@ function runAgy(d, state, k, started) {
     const end = (code, error) => {
       if (ended) return;
       ended = true;
+      clearTimeout(timer);
       for (const fd of fds) {
         try {
           closeSync(fd);
@@ -486,8 +627,9 @@ function runAgy(d, state, k, started) {
       }
       done({
         code,
-        stdout: read('out'),
-        stderr: error ? `error: ${error.message}\n` : read('err'),
+        timedOut,
+        stdout: read(paths[0]),
+        stderr: error ? `error: ${error.message}\n` : read(paths[1]),
       });
     };
     child.on('error', (error) => end(-1, error));
@@ -495,11 +637,60 @@ function runAgy(d, state, k, started) {
   });
 }
 
+/** The rollout log of the chat `thread` under `~\.codex\sessions` (sessionInfo reads it), or null. */
+function rolloutOf(d, thread) {
+  if (!thread || !d.codexSessions || !existsSync(d.codexSessions)) return null;
+  const file = readdirSync(d.codexSessions, { recursive: true }).find((f) =>
+    isRollout(basename(String(f)), thread),
+  );
+  try {
+    return file ? readFileSync(join(d.codexSessions, String(file)), 'utf8') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How a turn of codex ended (codexOutcome), the quota read in its chat's rollout log. */
+function gptOutcome(d, state, run) {
+  if (run.timedOut) {
+    return { status: 'failed', reason: `codex quá ${(d.turnMs ?? TURN_MS) / MINUTE} phút` };
+  }
+  const log = rolloutOf(d, threadOf(run.stdout) ?? state.conversationId);
+  return codexOutcome({ ...run, at: d.now(), rateLimits: log && sessionInfo(log).rateLimits });
+}
+
 /**
- * The checks after agy ended well, then the comment (ADR-0001 M17; Issue #1648). `live()` throws
- * when the run was stopped meanwhile, so nothing is posted then.
+ * The two checks GPT's run adds (M20 G6 (f), T-578): what its commands and file writes reached in
+ * the `--json` log of every turn (logScan), and the shapes of a secret in its report (secretScan;
+ * the reason names the kinds only, never the text).
+ */
+function gptChecks(state, text) {
+  const log = readdirSync(state.worker)
+    .filter((f) => /^codex-\d+\.out\.jsonl$/.test(f))
+    .map((f) => readFileSync(join(state.worker, f), 'utf8'))
+    .join('\n');
+  const root = dirname(state.dir);
+  const siblings = readdirSync(root).filter((f) => f !== basename(state.dir));
+  return [
+    () => {
+      const found = logScan(log, { runDir: state.dir, siblings, allowed: GPT_ALLOWED });
+      return found.length > 0 && `soát log: ${found.join('; ')}`;
+    },
+    () => {
+      const kinds = secretScan(text);
+      return kinds.length > 0 && `báo cáo có chuỗi giống bí mật: ${kinds.join(', ')}`;
+    },
+  ];
+}
+
+/**
+ * The checks after the agent ended well, then the comment (ADR-0001 M17; Issue #1648; for GPT,
+ * gptChecks too, M20). `live()` throws when the run was stopped meanwhile, so nothing is posted
+ * then.
  */
 function afterRun(state, d, live) {
+  const reviewer = SECOND_REVIEWER[reviewerOf(state)];
+  const gpt = reviewerOf(state) === 'gpt';
   const pr = JSON.parse(d.gh(['pr', 'view', String(state.pr), '--json', PR_FIELDS]));
   const issue = JSON.parse(d.gh(['issue', 'view', String(state.issue), '--json', ISSUE_FIELDS]));
   const { stale, items } = drift(state.baseline, pr, issue);
@@ -511,7 +702,7 @@ function afterRun(state, d, live) {
     return { status: 'failed', reason: 'out\\report.md là một liên kết' };
   }
   const text = info ? readFileSync(full, 'utf8') : '';
-  const summary = readReport(text, state.pr);
+  const summary = readReport(text, state.pr, reviewer);
   const code = codeGit(state);
   const checks = [
     () => summary.error,
@@ -521,6 +712,7 @@ function afterRun(state, d, live) {
     () => code('rev-parse', 'HEAD') !== state.head && 'HEAD của code\\ không phải head của PR',
     () => code('remote') !== '' && 'code\\ có remote',
     () => items.length > 0 && `GitHub lệch: ${items.join('; ')}`,
+    ...(gpt ? gptChecks(state, text) : []),
   ];
   for (const check of checks) {
     const why = check();
@@ -531,9 +723,12 @@ function afterRun(state, d, live) {
   const kept = join(state.worker, 'report.md');
   writeFileSync(kept, text);
   const file = join(state.worker, 'comment.md');
+  // GPT's comment names the model and effort of its session log (M20), not of its report.
+  const log = gpt ? sessionInfo(rolloutOf(d, state.conversationId) ?? '') : {};
+  const body = { pr: state.pr, head: state.head, dir: state.dir, full: kept, text, summary };
   writeFileSync(
     file,
-    commentBody({ pr: state.pr, head: state.head, dir: state.dir, full: kept, text, summary }),
+    commentBody({ ...body, ...(gpt && { reviewer, model: log.model, effort: log.effort }) }),
   );
   if (state.dryRun) return { status: 'done', commentUrl: file };
   live();
@@ -542,11 +737,54 @@ function afterRun(state, d, live) {
 }
 
 /**
- * The background process of a run: claims it (only a run `start` has just registered), installs
- * the dependencies, runs agy until it ends well (the quota: sleep until it reopens, go on in the
- * same conversation, no limit), checks, posts. Writes its state every BEAT_MS.
+ * One turn of GPT (M20, T-578) and what comes of it: `ok` with the thread, `failed`, or `quota`
+ * with when it reopens and the thread to go on with (none when the quota ran out before codex
+ * began one: the next turn is a new exec). Its outcome first, then the thread: done with no thread
+ * of this turn or before is a failure.
  */
-export async function runWorker(name, d) {
+async function gptTurn(d, state, k, started) {
+  const run = await runTurn(d, state, codexTurn(d, state, k), started);
+  const outcome = gptOutcome(d, state, run);
+  const conversationId = state.conversationId ?? outcome.threadId ?? null;
+  if (outcome.status === 'done') {
+    return conversationId
+      ? { status: 'ok', conversationId }
+      : { status: 'failed', reason: 'codex xong mà không có thread_id' };
+  }
+  return { ...outcome, conversationId };
+}
+
+/**
+ * One turn of Neon: agy, and on the quota the conversation to go on with, from its JSON or from
+ * `agy conversations list` (none: the prompt runs again, Owner 03/12/2026).
+ */
+async function agyTurnOutcome(d, state, k, started) {
+  const run = await runTurn(d, state, agyTurn(d, state, k), started);
+  const outcome = agyOutcome({ ...run, at: d.now() });
+  if (outcome.status !== 'quota') return outcome;
+  // From own\, which Neon cannot write: the list is the machine's, whatever the folder (G6 (j), run
+  // Q1), and agy never reads a folder Neon wrote outside the sandbox.
+  const list = () =>
+    execAsync(d.agy[0], [...d.agy.slice(1), 'conversations', 'list', '--limit', '0'], {
+      cwd: state.worker,
+      env: agyEnv(process.env),
+      timeoutMs: LIST_MS,
+    });
+  const id =
+    state.conversationId ?? outcome.conversationId ?? conversationFromList(await list(), state.tag);
+  return { ...outcome, conversationId: id };
+}
+
+/**
+ * The background process of a run: claims it (only a run `start` has just registered), installs
+ * the dependencies, runs the agent of `reviewer` (agy for Neon, codex for GPT) until it ends well
+ * (the quota: sleep until it reopens, go on in the same conversation, no limit), checks, posts.
+ * Writes its state every BEAT_MS.
+ */
+export async function runWorker(name, d0, reviewer = 'neon') {
+  if (!Object.hasOwn(SECOND_REVIEWER, reviewer) || !rootOf(d0, reviewer)) return EXIT.look;
+  const gpt = reviewer === 'gpt';
+  const d = atRoot(d0, reviewer);
   const file = stateFile(d, name);
   let state = /^pr-\d+-[0-9a-f]{7}$/.test(name ?? '') ? readJson(file) : null;
   if (state?.status !== 'starting' || state.pid) return EXIT.look;
@@ -555,8 +793,8 @@ export async function runWorker(name, d) {
   // (once a stop could not tell this process, review #1651), so the file and folder are not ours.
   let stopped = false;
   let taken = false;
-  // The agy this process runs, ended through its own child while that has not exited: no pid or
-  // start time to check, which Get-Process may not give (review #1651).
+  // The agent this process runs (agy, or the node of codex), ended through its own child while that
+  // has not exited: no pid or start time to check, which Get-Process may not give (review #1651).
   let agy = null;
   const save = (patch) => {
     const now = readJson(file);
@@ -581,40 +819,32 @@ export async function runWorker(name, d) {
     await d.install(join(state.dir, 'code'));
     for (;;) {
       save({});
-      // agy runs the hooks it loads outside its sandbox (G6 (k), runs Q5, Q7a): no turn runs after
-      // one left them there, nor after another run did.
-      const hooks = agyFolders(d, state.dir)
-        .flatMap((w) => HOOK_FOLDERS.map((f) => join(w, f)))
-        .filter(present);
-      if (hooks.length) throw new Error(`có ${hooks.join(', ')} (hook của agy)`);
+      // agy runs the hooks it loads outside its sandbox (G6 (k), runs Q5, Q7a); codex could load a
+      // config or rules left where it starts (M20 G6 (e)): no turn runs after one left them there,
+      // nor after another run did.
+      const hooks = gpt
+        ? codexHooks(d.root, state.dir)
+        : agyFolders(d, state.dir)
+            .flatMap((w) => HOOK_FOLDERS.map((f) => join(w, f)))
+            .filter(present);
+      if (hooks.length) {
+        throw new Error(`có ${hooks.join(', ')} (${gpt ? 'codex có thể nạp' : 'hook của agy'})`);
+      }
       const k = state.attempts + 1;
-      const run = await runAgy(d, state, k, (child) => {
+      const outcome = await (gpt ? gptTurn : agyTurnOutcome)(d, state, k, (child) => {
         agy = child;
         save({ attempts: k, agyPid: child.pid ?? null, agyStartedAt: iso(d.now()) });
       });
-      // agy ended: its pid may soon be another process's.
+      // The agent ended: its pid may soon be another process's.
       save({ agyPid: null });
-      const outcome = agyOutcome({ ...run, at: d.now() });
       if (outcome.status === 'ok') {
         save({ conversationId: state.conversationId ?? outcome.conversationId });
         break;
       }
       if (outcome.status === 'failed') throw new Error(outcome.reason);
-      // From own\, which Neon cannot write: the list is the machine's, whatever the folder (G6
-      // (j), run Q1), and agy never reads a folder Neon wrote outside the sandbox.
-      const list = () =>
-        execAsync(d.agy[0], [...d.agy.slice(1), 'conversations', 'list', '--limit', '0'], {
-          cwd: state.worker,
-          env: agyEnv(process.env),
-          timeoutMs: LIST_MS,
-        });
-      // No id: the quota ran out before agy made a conversation, so the prompt runs again after
-      // the wait (Owner 03/12/2026, M17 "chờ không trần").
-      const id =
-        state.conversationId ??
-        outcome.conversationId ??
-        conversationFromList(await list(), state.tag);
-      save({ status: 'quota', resetsAt: outcome.resetsAt, conversationId: id });
+      // No id: the quota ran out before the agent made a conversation, so the prompt runs again
+      // after the wait (Owner 03/12/2026, M17 "chờ không trần").
+      save({ status: 'quota', resetsAt: outcome.resetsAt, conversationId: outcome.conversationId });
       await d.sleep(Date.parse(outcome.resetsAt) - d.now());
       save({ status: 'running', resetsAt: null });
     }
@@ -632,15 +862,56 @@ export async function runWorker(name, d) {
   return EXIT.done;
 }
 
+/**
+ * The entry of the Codex CLI of npm on PATH (`node_modules\@openai\codex\bin\codex.js` beside the
+ * `codex` shim), run with node: the shims are a .cmd and a .ps1, which spawn takes only through a
+ * shell, and a shell would take the quotes of the pinned `-c` values apart. Null when none.
+ */
+const codexEntry = () =>
+  (process.env.PATH ?? '')
+    .split(delimiter)
+    .filter((folder) => isAbsolute(folder))
+    .map((folder) => join(folder, 'node_modules', '@openai', 'codex', 'bin', 'codex.js'))
+    .find((path) => existsSync(path)) ?? null;
+
 function realDeps() {
   const repo = fileURLToPath(new URL('..', import.meta.url));
   const win = process.platform === 'win32';
+  const codexJs = codexEntry();
+  // Where codex keeps its config and the logs of its chats; never its login (M20 G4).
+  const codexHome = join(homedir(), '.codex');
   return {
     root:
       process.env.NEON_REVIEW_ROOT ||
       (win ? 'C:\\workspace\\neon-review' : join(homedir(), 'neon-review')),
+    // GPT's root, out of the repo and the profile (M20 G6 (d)).
+    gptRoot:
+      process.env.GPT_REVIEW_ROOT ||
+      (win ? 'C:\\workspace\\gpt-review' : join(homedir(), 'gpt-review')),
+    // The folder of the agy-issues pipeline (M19): GPT's prompt names it among what it may not read.
+    agyIssuesRoot: win ? 'C:\\workspace\\agy-issues' : null,
     repo,
     agy: ['agy'],
+    codex: codexJs && [process.execPath, codexJs],
+    // `codex --version`, its environment as codex's runs have it; null when it does not run.
+    codexVersion: () => {
+      const r = spawnSync(process.execPath, [codexJs, '--version'], {
+        encoding: 'utf8',
+        env: codexEnv(process.env),
+        timeout: 60000,
+        windowsHide: true,
+      });
+      return r.status === 0 ? r.stdout.trim() : null;
+    },
+    // The Owner's config of codex, of which codexModel reads two keys (M20 G6 (b)); '' when none.
+    codexConfig: () => {
+      try {
+        return readFileSync(join(codexHome, 'config.toml'), 'utf8');
+      } catch {
+        return '';
+      }
+    },
+    codexSessions: join(codexHome, 'sessions'),
     // Where the file rules of G6 (f) point: the logins in the profile, the program of agy.
     home: homedir(),
     localAppData: process.env.LOCALAPPDATA ?? null,
@@ -660,12 +931,18 @@ function realDeps() {
         shell: true,
         timeoutMs: INSTALL_MS,
       }),
-    spawnWorker: (name) =>
-      spawn(process.execPath, [fileURLToPath(import.meta.url), 'worker', name], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      }).unref(),
+    // `worker <name>` for Neon, as before M20; `worker <name> gpt` for GPT.
+    spawnWorker: (name, reviewer = 'neon') =>
+      spawn(
+        process.execPath,
+        [
+          fileURLToPath(import.meta.url),
+          'worker',
+          name,
+          ...(reviewer === 'neon' ? [] : [reviewer]),
+        ],
+        { detached: true, stdio: 'ignore', windowsHide: true },
+      ).unref(),
     // Alive and still that program (`node` for the worker, `agy`): Windows reuses pids.
     alive: (pid, image) => {
       if (!win) return pidAlive(pid);
@@ -704,7 +981,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const d = realDeps();
   const argv = process.argv.slice(2);
   const options = parseArgs(argv);
-  if (argv[0] === 'worker') process.exitCode = await runWorker(argv[1], d);
+  if (argv[0] === 'worker') process.exitCode = await runWorker(argv[1], d, argv[2] ?? 'neon');
   else if (options.error) {
     process.stderr.write(`${options.error}\n${USAGE}\n`);
     process.exitCode = EXIT.usage;
@@ -712,7 +989,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     try {
       process.exitCode = { start, status, stop }[options.cmd](options, d);
     } catch (error) {
-      d.print(line(options.pr, null, `error: ${error.message.replace(/\s+/g, ' ')}`));
+      const text = `error: ${error.message.replace(/\s+/g, ' ')}`;
+      d.print(line(options.pr, null, text, options.reviewer));
       process.exitCode = EXIT.look;
     }
   }
