@@ -6,6 +6,7 @@ import {
   createKycCustomer,
   discoveryFacts,
   fullNamesShown,
+  gotoScreen,
   lowestContrast,
   markOs,
   panelOf,
@@ -114,7 +115,7 @@ test('the links of two customers whose names read alike say their codes, masked 
 }) => {
   const names = ['Thuý Kiều Thử', 'THÚY KIỀU THỬ'];
   for (const name of names) await createKycCustomer(page, name);
-  await page.goto('/#/customers');
+  await gotoScreen(page, '/#/customers');
   await page.getByRole('radio', { name: 'Bảng' }).click();
   const table = page.getByRole('table', { name: 'Khách hàng' });
   const codes: string[] = [];

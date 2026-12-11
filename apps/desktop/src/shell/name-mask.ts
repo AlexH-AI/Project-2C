@@ -57,14 +57,14 @@ export function apartDepth<R>(
   let key = (row: R) => searchText(name(row));
   let left = rows;
   for (let level = 0; left.length > 0; level += 1) {
+    const keys = new Map(left.map((row) => [row, key(row)]));
     const count = new Map<string, number>();
-    for (const row of left) count.set(key(row), (count.get(key(row)) ?? 0) + 1);
-    const alike = left.filter((row) => count.get(key(row))! > 1);
+    for (const k of keys.values()) count.set(k, (count.get(k) ?? 0) + 1);
+    const alike = left.filter((row) => count.get(keys.get(row)!)! > 1);
     for (const row of left) depth.set(row, level);
     const tell = tells[level];
     if (!tell) break;
-    const before = key;
-    key = (row) => JSON.stringify([before(row), tell(row)]);
+    key = (row) => JSON.stringify([keys.get(row), tell(row)]);
     left = alike;
   }
   return (row) => depth.get(row) ?? 0;
