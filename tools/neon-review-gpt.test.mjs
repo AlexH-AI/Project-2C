@@ -135,8 +135,8 @@ describe('codexModel', () => {
 });
 
 // Logs built on the keys of the real ones (trial of 09/12/2026, run R2: the --json stdout and the
-// rollout file of the chat). Ids, times and counts are made up; what a key can only be (`limit_id`,
-// `plan_type`, the length of a window) is as codex writes it.
+// rollout file of the chat). The values are made up, but for `limit_id` and the lengths of the
+// windows, as the real log has them.
 const line = (o) => JSON.stringify(o);
 const event = (type, extra = {}) => line({ type, ...extra });
 let k = 0;
@@ -160,8 +160,8 @@ const limits = (primary, secondary, reached = null) => ({
   limit_id: 'codex',
   primary,
   secondary,
-  credits: { has_credits: false, unlimited: false, balance: null },
-  plan_type: 'team',
+  credits: { has_credits: true, unlimited: false, balance: '5' },
+  plan_type: 'free',
   rate_limit_reached_type: reached,
 });
 const rollout = (type, payload) =>
@@ -489,6 +489,16 @@ describe('logScan', () => {
       ]);
     }
     expect(loggedWords('<command included NUL byte>')).toBe(null);
+  });
+
+  it('reads both the text and its words when a shell reads it but codex did not quote it so', () => {
+    // Two blanks: not codex's join, yet the quote after the `$` still splits `C:` from its `\`.
+    const command = shell('$a = 1; Get-Content "C:\\Users\\o\\x"').replace(
+      ' -Command',
+      '  -Command',
+    );
+    expect(loggedWords(command)).toBe(null);
+    expect(scan(ran(command))).toEqual(['lệnh: đường dẫn ngoài thư mục chạy: C:\\Users\\o\\x']);
   });
 
   it('names a file written outside out\\, a way up out of it too', () => {

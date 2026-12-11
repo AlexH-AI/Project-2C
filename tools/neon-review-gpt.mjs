@@ -270,9 +270,10 @@ const segment = (name) =>
 const quoted = (text) => (text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}…` : text);
 
 // How codex logs the argv of a command: joined by `try_join` of Rust's `shlex` (review #1785;
-// shlex 2.0.1, src/bytes.rs). Each word is cut into chunks, each bare, in `'…'`, or in `"…"` with a
-// `\` before `$`, `` ` ``, `"` and `\`: `'` and `\` only in `"…"`; `$`, `` ` ``, `!` only in `'…'`;
-// `^` only first in `'…'`. So `C:\x` after a `$` of the same word is logged `C:'"\\x"`.
+// shlex 1.3.0 in codex 0.175.0, its quoting as src/bytes.rs of 2.0.1 has it, unchanged since).
+// Each word is cut into chunks, each bare, in `'…'`, or in `"…"` with a `\` before `$`, `` ` ``,
+// `"` and `\`: `'` and `\` only in `"…"`; `$`, `` ` ``, `!` only in `'…'`; `^` only first in
+// `'…'`. So `C:\x` after a `$` of the same word is logged `C:'"\\x"`.
 const BARE = /^[\w+\-./:@\]]$/;
 const [BARE_OK, SINGLE_OK, DOUBLE_OK] = [1, 2, 4];
 function quoteWord(word) {
@@ -305,11 +306,8 @@ export const loggedCommand = (words) => words.map(quoteWord).join(' ');
 // blanks, or anything else (a quote left open, a `\` out of quotes).
 const PIECE = /'([^']*)'|"((?:[^"\\]|\\[$`"\\])*)"|([^ \t\n'"\\]+)|([ \t\n]+)|([\s\S])/gy;
 
-/**
- * The argv of a command as codex logged it (`loggedCommand`), each word as typed. Null when `text`
- * is not in that form, that is when quoting the words again does not give it back.
- */
-export function loggedWords(text) {
+/** The words of `text` as a shell reads them out of PIECE; null for a piece of anything else. */
+function shellWords(text) {
   const words = [];
   let word;
   for (const [, single, double, bare, blank] of text.matchAll(PIECE)) {
@@ -320,7 +318,16 @@ export function loggedWords(text) {
     else word = (word ?? '') + (single ?? double?.replace(/\\([\s\S])/g, '$1') ?? bare);
   }
   if (word !== undefined) words.push(word);
-  return loggedCommand(words) === text ? words : null;
+  return words;
+}
+
+/**
+ * The argv of a command as codex logged it (`loggedCommand`), each word as typed. Null when `text`
+ * is not in that form, that is when quoting its words again does not give it back.
+ */
+export function loggedWords(text) {
+  const words = shellWords(text);
+  return words && loggedCommand(words) === text ? words : null;
 }
 
 /** What one command of a run names outside its folder (G6 (f)), each as a line. */
@@ -350,16 +357,18 @@ function commandFindings(command, { runDir, siblings, allowed }) {
  * (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `AppData`), or the name of another folder of the root
  * (`siblings`, the state and git folders in `own` among them); a `file_change` outside `out\`.
  * Letter case and `\` or `/` alike. A command is read as the words it ran (`loggedWords`), not as
- * codex quoted them; one not in that form, as it is. Empty: nothing seen. A detector, not a wall:
- * a path relative or built in a script passes (docs/setup/gpt-review.md §4 point 5).
+ * codex quoted them; one not in that form, as it is and as the words a shell reads in it. Empty:
+ * nothing seen. A detector, not a wall: a path relative or built in a script passes
+ * (docs/setup/gpt-review.md §4 point 5).
  */
 export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
   const found = new Set();
   const out = `${runDir}\\out`;
   for (const { item } of jsonLines(jsonl)) {
     if (item?.type === 'command_execution' && typeof item.command === 'string') {
-      for (const word of loggedWords(item.command) ?? [item.command]) {
-        for (const line of commandFindings(word, { runDir, siblings, allowed })) found.add(line);
+      const { command } = item;
+      for (const text of loggedWords(command) ?? [command, ...(shellWords(command) ?? [])]) {
+        for (const line of commandFindings(text, { runDir, siblings, allowed })) found.add(line);
       }
     }
     if (item?.type === 'file_change' && Array.isArray(item.changes)) {
