@@ -5,6 +5,7 @@
 
 import { win32 } from 'node:path';
 import { MINUTE, PLAIN, QUOTA_WAIT_MS, agyEnv } from './neon-review-core.mjs';
+import { escape } from './session-core.mjs';
 
 // The oldest Codex CLI that may run (G6 (a)): 0.162.1 is refused gpt-6.2-sol.
 const MIN_VERSION = [0, 175, 0];
@@ -387,10 +388,7 @@ const startsIn = (typed, folder) => {
   return at(key) && (cut === null || at(cut));
 };
 const segment = (name) =>
-  new RegExp(
-    String.raw`(?:^|[\\/\s"'=(,;])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${NAME_END}`,
-    'i',
-  );
+  new RegExp(String.raw`(?:^|[\\/\s"'=(,;])${escape(name)}${NAME_END}`, 'i');
 const clip = (text) => (text.length > CLIP_MAX ? `${text.slice(0, CLIP_MAX)}…` : text);
 
 // How codex logs the argv of a command: joined by `try_join` of Rust's `shlex` (review #1785;

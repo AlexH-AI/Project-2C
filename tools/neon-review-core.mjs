@@ -3,7 +3,7 @@
 // unit-tested in neon-review-core.test.mjs.
 
 import { createHash } from 'node:crypto';
-import { REVIEWERS, neonReport } from './session-core.mjs';
+import { REVIEWERS, secondReport } from './session-core.mjs';
 
 // What the prompt tells GPT of its own (T-577, T-578): the sandbox of Codex and what fails in it
 // (docs/setup/gpt-review.md §3 S4, §6: git refuses a folder of the Owner's account to the sandbox's
@@ -527,10 +527,10 @@ export function commentBody({ pr, head, dir, full, text, summary, ...options }) 
 
 /**
  * The newest comment of `reviewer` (its label) for `sha`, by someone with write access: verdict
- * and link, read by neonReport of session-core, the one reader of what commentBody writes (T-556).
+ * and link, read by secondReport of session-core, the one reader of what commentBody writes (T-556).
  */
-export function neonComment(comments, sha, reviewer = SECOND_REVIEWER.neon) {
-  const report = neonReport(comments, sha, reviewer.label);
+export function secondComment(comments, sha, reviewer = SECOND_REVIEWER.neon) {
+  const report = secondReport(comments, sha, reviewer.label);
   return report && { verdict: report.verdict, url: report.url };
 }
 

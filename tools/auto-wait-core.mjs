@@ -2,20 +2,25 @@
 // over, so the auto-issues pipeline (.claude/skills/auto-issues, ADR-0001 appendix M11) waits the
 // same way every time. No I/O here: unit-tested in auto-wait-core.test.mjs.
 
-import { EXIT as NEON } from './neon-review-core.mjs';
+import { join } from 'node:path';
+import { EXIT as NEON, SECOND_REVIEWER, newestRun } from './neon-review-core.mjs';
 import { prFiles, prList } from './pr-core.mjs';
 import {
   askedAgain,
   checkCounts,
   checksSummary,
+  escape,
   finalReview,
   latestReview,
-  neonReport,
   sameSha,
+  secondReport,
 } from './session-core.mjs';
 
-/** Exit codes: done and good, done and bad, timed out, look at it, usage. */
-export const EXIT = { done: 0, bad: 1, timeout: 2, look: 3, usage: 64 };
+/**
+ * Exit codes: done and good, done and bad, timed out, look at it, switch the second reviewer to GPT
+ * (neon: Neon's quota reopens too far on, ADR-0001 M20), usage.
+ */
+export const EXIT = { done: 0, bad: 1, timeout: 2, look: 3, switch: 4, usage: 64 };
 
 export const USAGE =
   'usage: node tools/auto-wait.mjs pr <issue> | ci <N> [--not <sha>] [--since <time>] |' +
@@ -313,8 +318,8 @@ export function fixState(pr, { not, branch = () => null }) {
 /**
  * The latest REVIEW comment, once it names `sha` (default: the head) and no XIN XEM LẠI for that
  * head came after it (askedAgain). With `final`, only once it is the final REVIEW of that head
- * (finalReview, ADR-0001 M17): `files()` gives the PR's files, read only when the REVIEW is not
- * final otherwise, since a docs-only PR gets no Neon review.
+ * (finalReview, ADR-0001 M17, M20): `files()` gives the PR's files, read only when the REVIEW is
+ * not final otherwise, since a docs-only PR gets no second review.
  */
 export function reviewState(pr, { sha = null, final = false, files = () => [] } = {}) {
   const stop = notOpen(pr);
@@ -336,10 +341,10 @@ export function reviewState(pr, { sha = null, final = false, files = () => [] } 
     };
   }
   if (final && !finalReview(comments, target) && !prFiles({ ...pr, files: files() }).docsOnly) {
-    const report = neonReport(comments, target);
+    const report = secondReport(comments, target);
     const why = report
-      ? `REVIEW-NEON has ${report.findings ?? 'an unread count of'} finding(s), not checked yet`
-      : 'no REVIEW-NEON of the head yet';
+      ? `${report.label} has ${report.findings ?? 'an unread count of'} finding(s), not checked yet`
+      : 'no REVIEW-NEON or REVIEW-GPT of the head yet';
     return {
       done: false,
       text: `REVIEW ${review.verdict} @${review.sha} is not final: ${why}`,
@@ -352,32 +357,114 @@ export function reviewState(pr, { sha = null, final = false, files = () => [] } 
   return { done: true, code: EXIT.look, text };
 }
 
+// Neon's quota of a head reopens further on than this: GPT reviews that head and the rest of the
+// batch (ADR-0001 M20; Owner 12/12/2026, comment on #1759: 2 minutes, not 30). Exactly this long
+// still waits for Neon.
+export const SWITCH_AFTER_MS = 2 * 60000;
+
+// The reviewers by the name, in capitals, that opens a line of `neon-review status` (NEON, GPT).
+const BY_NAME = Object.fromEntries(
+  Object.entries(SECOND_REVIEWER).map(([key, profile]) => [profile.name.toUpperCase(), key]),
+);
+// That line: "<NAME> #<N> @<sha7>: <state>" (`line` of tools/neon-review.mjs).
+const STATUS_LINE = new RegExp(`^(${Object.keys(BY_NAME).join('|')}) #\\d+(?: @[0-9a-f]+)?: (.*)$`);
+
 /**
- * The Neon review of the head, or of `sha` (ADR-0001 M17), as `node tools/neon-review.mjs status`
- * reads it: `status(sha)` gives its exit code and state. Its state file decides, not the comments
- * alone: only the REVIEW-NEON its own run posted counts while this machine has a run of that head
- * (review #1651). Done and good once that report is on the PR; bad when the run failed, went stale
- * or was stopped; something to look at when the head has no run; a wait while the run goes on or
- * waits for the quota. Any other exit (a read that failed) is thrown, for waitFor to count.
+ * The reviewer (SECOND_REVIEWER's key) and the state of the last line of `neon-review status`'s
+ * output; a line of no known reviewer gives no reviewer, and the line as it is.
  */
-export function neonState(pr, { sha = null, status }) {
+export function statusLine(stdout) {
+  const last = stdout.trim().split(/\r?\n/).at(-1) ?? '';
+  const [, name, state] = STATUS_LINE.exec(last) ?? [];
+  return name === undefined ? { reviewer: null, state: last } : { reviewer: BY_NAME[name], state };
+}
+
+const QUOTA_LINE = /^quota: mở lại lúc (.*)$/u;
+/**
+ * When the quota of a run reopens, as statusOf of neon-review-core.mjs writes it ("quota: mở lại
+ * lúc <ISO time>"): its time in ms, NaN when the time cannot be read, null for any other state.
+ */
+export function reopensAt(state) {
+  const time = QUOTA_LINE.exec(state)?.[1];
+  if (time === undefined) return null;
+  return /^\d{4}-\d{2}-\d{2}T/.test(time) ? Date.parse(time) : NaN;
+}
+
+/**
+ * The second review of the head, or of `sha` (ADR-0001 M17, M20), as `node tools/neon-review.mjs
+ * status` reads it: `status(sha)` gives its exit code, state and the reviewer of the run that
+ * decides (statusLine; null when it cannot tell). Its state file decides, not the comments alone:
+ * only the report its own run posted counts while this machine has a run of that head (review
+ * #1651). Done and good once that report is on the PR; bad when the run failed, went stale or was
+ * stopped; something to look at when the head has no run (with `newest`, naming the newest run on
+ * this machine, whose reviewer the orchestrator starts, auto-issues §2) or when Neon's quota gives
+ * no time; switch when Neon waits for a quota that reopens more than SWITCH_AFTER_MS after `now`
+ * (M20); a wait while the run goes on or waits for the quota, GPT's however long. Any other exit
+ * (a read that failed) is thrown, for waitFor to count.
+ */
+export function neonState(pr, { sha = null, status, now = Date.now, newest }) {
   const stop = notOpen(pr);
   if (stop) return stop;
   const target = sha ?? pr.headRefOid;
   const at = `@${short(target)}`;
-  const { code, text } = status(target);
+  const { code, text, reviewer = null } = status(target);
+  const profile = reviewer ? SECOND_REVIEWER[reviewer] : null;
+  const said = profile ? `${at} ${profile.name} ${text}` : `${at} ${text}`;
   if (code === NEON.done) {
-    const report = neonReport(pr.comments ?? [], target);
+    const report = secondReport(pr.comments ?? [], target, profile?.label);
     const found =
       report &&
-      `REVIEW-NEON ${report.verdict} ${at}, ${report.findings ?? '?'} finding(s): ${report.url}`;
-    return { done: true, code: EXIT.done, text: found || `${at} ${text}` };
+      `${report.label} ${report.verdict} ${at}, ${report.findings ?? '?'} finding(s): ${report.url}`;
+    return { done: true, code: EXIT.done, text: found || said };
   }
-  if (code === NEON.failed) return { done: true, code: EXIT.bad, text: `${at} ${text}` };
-  if (code === NEON.running) return { done: false, text: `${at} ${text}` };
-  if (code === NEON.none) return { done: true, code: EXIT.look, text: `no Neon run for ${at}` };
+  if (code === NEON.failed) return { done: true, code: EXIT.bad, text: said };
+  if (code === NEON.running) {
+    const reopens = reviewer === 'neon' ? reopensAt(text) : null;
+    if (Number.isNaN(reopens))
+      return { done: true, code: EXIT.look, text: `${said}: no time it reopens` };
+    if (reopens !== null && reopens - now() > SWITCH_AFTER_MS)
+      return {
+        done: true,
+        code: EXIT.switch,
+        text: `${said}, more than ${SWITCH_AFTER_MS / 60000} min from now: switch to GPT`,
+      };
+    return { done: false, text: said };
+  }
+  if (code === NEON.none) {
+    let last = '';
+    if (newest) {
+      const run = newest();
+      const named =
+        run &&
+        `${SECOND_REVIEWER[run.reviewer]?.name ?? run.reviewer} #${run.pr} @${short(run.head)}, started ${run.startedAt}`;
+      last = `; newest run on this machine: ${named || 'none'}`;
+    }
+    return { done: true, code: EXIT.look, text: `no Neon run for ${at}${last}` };
+  }
   throw new Error(`neon-review status: exit ${code}: ${text}`);
 }
+
+/**
+ * The newest run on this machine for the orchestrator to go on with (ADR-0001 M20, auto-issues §2):
+ * of the state files of both roots, each with its `reviewer`, the one started last as newestRun of
+ * neon-review-core takes it, leaving out a dry run (a try by hand, never a review of a batch) and a
+ * start time it cannot read. Its reviewer, PR, head and start; null when there is none.
+ */
+export function newestRealRun(states) {
+  const run = newestRun(
+    states.filter((s) => s && !s.dryRun && !Number.isNaN(Date.parse(s.startedAt))),
+  );
+  return run && { reviewer: run.reviewer, pr: run.pr, head: run.head, startedAt: run.startedAt };
+}
+
+/**
+ * The root of the runs of each reviewer, as realDeps of tools/neon-review.mjs has them (a test
+ * checks): NEON_REVIEW_ROOT and GPT_REVIEW_ROOT, else their defaults.
+ */
+export const runRoots = ({ env, win, home }) => ({
+  neon: env.NEON_REVIEW_ROOT || (win ? 'C:\\workspace\\neon-review' : join(home, 'neon-review')),
+  gpt: env.GPT_REVIEW_ROOT || (win ? 'C:\\workspace\\gpt-review' : join(home, 'gpt-review')),
+});
 
 /** The open PR that closes `issue`, from `gh pr list --json closingIssuesReferences`. */
 export function prForIssue(prs, issue) {
@@ -402,7 +489,6 @@ export function prForIssue(prs, issue) {
 }
 
 const WORD = /[\p{L}\p{N}]/u;
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** `text` anywhere in a title, any case, but not glued to a longer word: "PR 939" is not "PR 9390". */
 function titleRegExp(text) {

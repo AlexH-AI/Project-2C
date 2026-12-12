@@ -16,14 +16,14 @@ import {
   fileRules,
   fillTemplate,
   inputFiles,
-  neonComment,
+  secondComment,
   newestRun,
   parseArgs,
   promptValues,
   readReport,
   statusOf,
 } from './neon-review-core.mjs';
-import { latestReview, neonReport } from './session-core.mjs';
+import { latestReview, secondReport } from './session-core.mjs';
 
 const H = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -837,19 +837,19 @@ describe('commentBody', () => {
   it('is found again by status for its head, only from someone with write access', () => {
     const body = commentBody({ ...at, text: 'REVIEW-NEON: CHANGES', summary });
     const neon = comment('3', 'OWNER', body);
-    expect(neonComment([neon], H)).toEqual({ verdict: 'CHANGES', url: neon.url });
-    expect(neonComment([neon], 'aaaaaaa')).toEqual({ verdict: 'CHANGES', url: neon.url });
-    expect(neonComment([neon], B)).toBe(null);
-    expect(neonComment([comment('4', 'NONE', body)], H)).toBe(null);
+    expect(secondComment([neon], H)).toEqual({ verdict: 'CHANGES', url: neon.url });
+    expect(secondComment([neon], 'aaaaaaa')).toEqual({ verdict: 'CHANGES', url: neon.url });
+    expect(secondComment([neon], B)).toBe(null);
+    expect(secondComment([comment('4', 'NONE', body)], H)).toBe(null);
   });
 
-  it('reads a comment as neonReport of session-core does: CRLF, accents not in NFC, words after the verdict (T-556)', () => {
+  it('reads a comment as secondReport of session-core does: CRLF, accents not in NFC, words after the verdict (T-556)', () => {
     const body =
       'REVIEW-NEON: CHANGES (viết tay)\r\nPR #7, head `aaaaaaa`. ' +
       'Phát hiện: 2 (Neon xếp chặn: 1).\r\n\r\n# Báo cáo';
     const neon = comment('5', 'OWNER', body);
-    expect(neonComment([neon], H)).toEqual({ verdict: 'CHANGES', url: neon.url });
-    expect(neonReport([neon], H)).toEqual({
+    expect(secondComment([neon], H)).toEqual({ verdict: 'CHANGES', url: neon.url });
+    expect(secondReport([neon], H)).toEqual({
       verdict: 'CHANGES',
       findings: 2,
       sha: 'aaaaaaa',
@@ -927,12 +927,12 @@ describe('the report and comment of GPT (ADR-0001 M20)', () => {
       effort: 'e',
     });
     const posted = comment('3', 'OWNER', body);
-    expect(neonComment([posted], H, SECOND_REVIEWER.gpt)).toEqual({
+    expect(secondComment([posted], H, SECOND_REVIEWER.gpt)).toEqual({
       verdict: 'CHANGES',
       url: posted.url,
     });
-    expect(neonComment([posted], H)).toBe(null);
-    expect(neonReport([posted], H, 'REVIEW-GPT')).toMatchObject({ findings: 3, sha: 'aaaaaaa' });
+    expect(secondComment([posted], H)).toBe(null);
+    expect(secondReport([posted], H, 'REVIEW-GPT')).toMatchObject({ findings: 3, sha: 'aaaaaaa' });
     const review = comment('2', 'OWNER', PASS(H));
     const before = prAt({ comments: [review] });
     const after = prAt({ comments: [review, posted] });
