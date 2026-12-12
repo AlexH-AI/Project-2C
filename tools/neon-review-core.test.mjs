@@ -147,6 +147,28 @@ describe('the prompt of each reviewer (ADR-0001 M20)', () => {
     expect(text).not.toMatch(/neon(?!-review)/i);
   });
 
+  it('tells GPT in rule 7 what the checks read as a path though it is none (T-596, review #1793)', () => {
+    const text = fillTemplate(TEMPLATE, promptValues({ ...RUN_AT, reviewer: SECOND_REVIEWER.gpt }));
+    const rule = text.slice(text.indexOf('\n7. **Lệnh và file được soát sau phiên:**'));
+    expect(rule.length).toBeLessThan(text.length);
+    for (const form of [
+      // Text after the run's folder or an allowed one, in the same quotes (review #1788).
+      '`"C:\\Program Files\\nodejs and more"`',
+      // A key of one letter, a regex, the flags of cmd run together, two `\` after a quote.
+      "`a:'/x/y'`",
+      "`awk '/foo/ …'`",
+      '`/ab\\/cd/`',
+      '`dir /ad/b`',
+      '`findstr /s/i/n`',
+      "`'\\\\bfoo\\\\b'`",
+      // The `\.` of a regex before a relative path (review #1793 @261c5c5).
+      '`"\\./components/Button"`',
+      '`/dev/stderr`, `/dev/stdout` sau dấu cách',
+    ]) {
+      expect(rule, form).toContain(form);
+    }
+  });
+
   it('refuses a value missing: the prompt never says "Issue #undefined" (review #1785)', () => {
     for (const key of ['pr', 'issue', 'head', 'runDir', 'root']) {
       expect(() => promptValues({ ...RUN_AT, [key]: undefined }), key).toThrow(key);

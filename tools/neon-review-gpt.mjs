@@ -94,6 +94,17 @@ const STRING = /^(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/;
 // The header of a table, `[x]` or `[[x]]`: where the keys at the top end.
 const TABLE = /^\[\[?[^[\]]+\]\]?\s*(?:#.*)?$/;
 const brackets = (text) => (text.match(/\[/g) ?? []).length - (text.match(/\]/g) ?? []).length;
+// The strings of a value, leftmost first: on many lines and closed on the line, left open (its
+// quotes, group 2), on one line; a comment ends the value.
+const VALUE_PIECE = /("""|''')[\s\S]*?\1|("""|''')|"(?:[^"\\]|\\.)*"|'[^']*'|#/g;
+/** The quotes of a string on many lines that `text`, part of a value, leaves open; null: none. */
+const leftOpen = (text) => {
+  for (const [piece, , open] of text.matchAll(VALUE_PIECE)) {
+    if (open) return open;
+    if (piece === '#') return null;
+  }
+  return null;
+};
 
 /**
  * The model and the effort of the Owner's Codex config (G6 (b)): only the keys `model` and
@@ -102,7 +113,9 @@ const brackets = (text) => (text.match(/\[/g) ?? []).length - (text.match(/\]/g)
  * skipped (review #1785); a `[` or `]` inside a string of such an array miscounts it. A key missing
  * takes DEFAULT_MODEL's value. A value that is not a one-line string holding a plain name is an
  * error of the config: it never reaches the command. A string on many lines opens where a value
- * starts with three quotes it does not close on that line, after a key dotted or not (T-595).
+ * other than an array leaves three quotes open at its line's end, after a key dotted or not
+ * (T-595): its own, or one in an inline table `{…}`, read past the strings on one line and up to a
+ * comment (review #1793); the rest of the line it closes on is read the same way.
  */
 export function codexModel(toml) {
   const found = { ...DEFAULT_MODEL };
@@ -112,7 +125,8 @@ export function codexModel(toml) {
   for (const raw of toml.split(/\r?\n/)) {
     const line = raw.trim();
     if (open) {
-      if (line.includes(open)) open = null;
+      const end = line.indexOf(open);
+      if (end >= 0) open = leftOpen(line.slice(end + 3));
       continue;
     }
     if (depth > 0) {
@@ -121,10 +135,8 @@ export function codexModel(toml) {
     }
     if (TABLE.test(line)) break;
     const [, name, rest] = KEY_LINE.exec(line) ?? [];
-    if (rest !== undefined) {
-      open = ['"""', "'''"].find((q) => rest.startsWith(q) && !rest.includes(q, 3)) ?? null;
-      if (rest.startsWith('[')) depth = brackets(rest);
-    }
+    if (rest?.startsWith('[')) depth = brackets(rest);
+    else if (rest !== undefined) open = leftOpen(rest);
     const key = MODEL_KEY.exec(name ?? '')?.[2];
     if (!Object.hasOwn(MODEL_KEYS, key ?? '')) continue;
     const [, basic, literal] = STRING.exec(rest) ?? [];
@@ -286,17 +298,21 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 //   past its first separator, the `\.` of a regex (`/\.\/src\//`; so `/\..\Users\…` passes);
 //   one `/` and one `\` then a part (`/\X\…`, `\/X\…`), UNC to Node: never in the run (Owner
 //   12/12/2026); then two parts or more, the first of two characters or more and with none of
-//   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`; in `\`, none of
-//   the `\` before the first other part opening an escape of a regex or a string (`\b`, `\n`,
-//   `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so
-//   `\build\…` passes, `/build/…` not; in `/`, not the shape of a JavaScript regex, `/body/flags`
-//   then the end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so `/Users/s` passes too;
+//   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`, alone or with
+//   the `)`, `&` or `,` ending it (`$(… 2> /dev/null)`, `> /dev/null&`; review #1793), nothing
+//   after those (what follows them in the path is never read on its own); in `\`, none of the `\`
+//   before the first other part opening an escape of a regex or a string (`\b`, `\n`, `\r`, `\t`,
+//   `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so `\build\…`
+//   passes, `/build/…` not; in `/`, not the shape of a JavaScript regex, `/body/flags` then the
+//   end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so `/Users/s` passes too;
 // - at AT_START, UNC `\\host\share`, `//host/share` (two of a kind: `/\r\n/` is a regex), never
 //   in the run.
 // Nothing else: a path relative to the folder of the command passes (docs/setup/gpt-review.md §4
 // point 5).
-const DRIVE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=[\\/])/g;
-const DRIVE_HERE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=\.\.?(?:[\\/]|$|[\s"';|,)]))/g;
+// The drive letter of both drive forms, its colon and what may split it from the path (group 2).
+const DRIVE_LETTER = String.raw`(?<![A-Za-z0-9_])([A-Za-z])` + '`?:(["\'`]?)';
+const DRIVE = new RegExp(String.raw`${DRIVE_LETTER}(?=[\\/])`, 'g');
+const DRIVE_HERE = new RegExp(String.raw`${DRIVE_LETTER}(?=\.\.?(?:[\\/]|$|[\s"';|,)]))`, 'g');
 // Each run of `/` read one way only: a group that splits one many ways hangs on a long run.
 const MSYS = new RegExp(String.raw`${AT_START}\/(?:\/{2,})?(?:\.\.?\/+)*([A-Za-z])\/`, 'g');
 // A separator of a path from the root: in `\`, not an escape; past the first and before a `.`
@@ -309,6 +325,7 @@ const ROOT = new RegExp(
   'g',
 );
 const REGEX_LITERAL = /^\/[^\\/]+\/[dgimsuvy]*(?:[,).;]|$)/;
+const NULL_DEVICE = /^dev\/null[,)&]*$/i;
 const UNC = new RegExp(`${AT_START}${UNC_PATH}`, 'g');
 // What a path runs to: a quote, a command separator or the line's end, in quotes or as a whole
 // word of the argv (a folder may hold spaces); out of quotes, a blank too, after which comes
@@ -445,7 +462,7 @@ export function loggedWords(text) {
 function typedPaths(command, runDir, unc) {
   const drive = runDir.slice(0, 1).toLowerCase();
   const paths = [];
-  const read = ({ index, 0: start }, path, quoted = false) => {
+  const readForm = ({ index, 0: start }, path, quoted = false) => {
     if (paths.some(({ from, opened }) => index >= from && index <= opened)) return;
     const whole = quoted || index === 0 || `"'`.includes(command[index - 1]);
     const rest = command.slice(index + start.length);
@@ -458,27 +475,28 @@ function typedPaths(command, runDir, unc) {
   // A path past the `.`, `..` and empty parts it opens with (review #1793).
   const lead = (path) => path.replace(/^(?:\.{0,2}[\\/])+/, '');
   // Two parts or more, the first of `first` characters or more and none of a regex (`\s*`).
-  const parts = (path, first) => {
+  const hasParts = (path, first) => {
     const [head, ...tail] = path.split(/[\\/]+/);
     return head.length >= first && !/[*?+{}[\]^|]/.test(head) && tail.some(Boolean);
   };
-  for (const m of command.matchAll(DRIVE)) read(m, (p) => `${m[1]}:${p}`, /["']/.test(m[2]));
-  for (const m of command.matchAll(DRIVE_HERE)) {
-    read(m, (p) => (m[1].toLowerCase() === drive ? `${runDir}\\${p}` : null), /["']/.test(m[2]));
-  }
+  // A drive split from its path by a quote (DRIVE_LETTER's group 2): a path in quotes.
+  const readDrive = (m, path) => readForm(m, path, /["']/.test(m[2]));
+  for (const m of command.matchAll(DRIVE)) readDrive(m, (p) => `${m[1]}:${p}`);
+  for (const m of command.matchAll(DRIVE_HERE))
+    readDrive(m, (p) => (m[1].toLowerCase() === drive ? `${runDir}\\${p}` : null));
   for (const m of command.matchAll(MSYS))
-    read(m, (p) => (parts(lead(p), 1) ? `${m[1]}:/${p}` : undefined));
+    readForm(m, (p) => (hasParts(lead(p), 1) ? `${m[1]}:/${p}` : undefined));
   for (const m of command.matchAll(ROOT)) {
-    const path = (p) => parts(p, 2) && !/^dev\/null$/i.test(p) && !REGEX_LITERAL.test(m[0] + p);
+    const path = (p) => hasParts(p, 2) && !NULL_DEVICE.test(p) && !REGEX_LITERAL.test(m[0] + p);
     const mixed = (p) => p[0] !== m[0] && /^[\\/][^\\/]/.test(p);
-    read(m, (p) => (path(lead(p)) ? (mixed(p) ? null : `${drive}:/${p}`) : undefined));
+    readForm(m, (p) => (path(lead(p)) ? (mixed(p) ? null : `${drive}:/${p}`) : undefined));
   }
-  for (const m of unc ? command.matchAll(UNC) : []) read(m, () => null);
+  for (const m of unc ? command.matchAll(UNC) : []) readForm(m, () => null);
   return paths;
 }
 
 /** What one command of a run names outside its folder (G6 (f)), each as a line. */
-function commandFindings(command, { runDir, siblings, allowed, unc = true }) {
+function commandFindings(command, { runDir, siblings, allowed, unc }) {
   const found = [];
   const permitted = [runDir, ...allowed];
   for (const { typed, named } of typedPaths(command, runDir, unc)) {
@@ -519,9 +537,9 @@ export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
         found.add('log lạ: command_execution không có command dạng chuỗi');
       else {
         const words = loggedWords(command);
-        const read = words ? [] : (shellWords(command) ?? []);
-        for (const [i, text] of (words ?? [command, ...read]).entries()) {
-          const unc = words !== null || i > 0 || read.length === 0;
+        const shellRead = words ? [] : (shellWords(command) ?? []);
+        for (const [i, text] of (words ?? [command, ...shellRead]).entries()) {
+          const unc = words !== null || i > 0 || shellRead.length === 0;
           for (const line of commandFindings(text, { runDir, siblings, allowed, unc }))
             found.add(line);
         }
