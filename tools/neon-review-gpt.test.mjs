@@ -159,6 +159,34 @@ describe('codexModel', () => {
     expect(codexModel(toml)).toEqual({ model: 'gpt-6.2-astra', effort: 'high' });
   });
 
+  it('skips a string on many lines opened in an inline table, and reads on where it closes (review #1793)', () => {
+    // Probes of review #1793: the lines in the string were read as keys at the top.
+    for (const q of ['"""', "'''"]) {
+      const toml = [
+        'model = "gpt-6.2-astra"',
+        'model_reasoning_effort = "high"',
+        `notes = { text = ${q}`,
+        'model = "gpt-6.1-mini"',
+        'model_reasoning_effort = "low"',
+        `${q} }`,
+      ].join('\n');
+      expect(codexModel(toml), q).toEqual({ model: 'gpt-6.2-astra', effort: 'high' });
+    }
+    // The cases of T-595 in an inline table; a string closed then one opened on a line.
+    const toml = [
+      `a = { b = "it is ''' here" }`,
+      'c = { d = 1 } # """x',
+      'e = { f = """closed""", g = [1] }',
+      `h = { i = """x""", j = '''`,
+      'model = "gpt-6.1-mini"',
+      `''', k = """`,
+      'model_reasoning_effort = "low"',
+      '""" }',
+      'model = "gpt-6.2-astra"',
+    ].join('\n');
+    expect(codexModel(toml)).toEqual({ model: 'gpt-6.2-astra', effort: 'xhigh' });
+  });
+
   it('refuses a value that is not a plain name: it never reaches the command', () => {
     for (const line of [
       'model = "gpt 6"',
@@ -692,6 +720,34 @@ describe('logScan', () => {
       expect(scan(ran(shell(`Get-Content ${path}`))), path).toEqual([
         `lệnh: đường dẫn ngoài thư mục chạy: ${path}`,
       ]);
+    }
+  });
+
+  it('takes /dev/null before the `)` or `&` ending it and a list mark, but not what follows them (review #1793)', () => {
+    const bash = (script) => `& "C:\\Program Files\\Git\\bin\\bash.exe" -c "${script}"`;
+    const passes = [
+      bash('h=$(git -C code rev-parse HEAD 2> /dev/null); echo $h'),
+      'sleep 1 > /dev/null& wait',
+      bash('sleep 1 > /dev/null& wait; git -C code diff > /dev/null&& echo ok'),
+      bash('x=$((git -C code status > /dev/null)); y=$(echo 2> /dev/null)&'),
+      'Get-Item /dev/null, out; Get-Item /dev/null,out',
+    ];
+    expect(scan(...passes.flatMap(logged).map((command) => ran(command)))).toEqual([]);
+    // What follows a `)` or a `&` is never read on its own: no path passes after them.
+    for (const [command, path] of [
+      ['ls /dev/nullx/y', '/dev/nullx/y'],
+      ['ls /dev/null/x', '/dev/null/x'],
+      [
+        bash('cat $(echo 2> /dev/null)/Users/o/.codex/auth.json'),
+        '/dev/null)/Users/o/.codex/auth.json',
+      ],
+      ['ls > /dev/null&/Users/o/x', '/dev/null&/Users/o/x'],
+      // After a `,`, the next path is read on its own.
+      ['ls /dev/null,/Users/o/x', '/Users/o/x'],
+    ]) {
+      for (const text of logged(command)) {
+        expect(scan(ran(text)), text).toEqual([`lệnh: đường dẫn ngoài thư mục chạy: ${path}`]);
+      }
     }
   });
 

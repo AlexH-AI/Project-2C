@@ -28,7 +28,16 @@ const GPT_RULE =
   '`AppData` làm một đoạn của đường dẫn; `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` viết như đọc ' +
   'biến (`$env:X`, `Env:X`, `%X%`, `env.X`, `GetEnvironmentVariable`, `$X` của bash), kể cả trong ' +
   'phép gán; tên một thư mục khác trong gốc (luật 2), như `own`, đứng riêng thành một từ. Cần tìm ' +
-  'các biến đó trong code thì tìm tên trơn, vd. `rg -n "LOCALAPPDATA" code/apps`.';
+  'các biến đó trong code thì tìm tên trơn, vd. `rg -n "LOCALAPPDATA" code/apps`. Bộ soát đọc cả ' +
+  'một số chữ không phải đường dẫn như đường dẫn ngoài thư mục phiên, và lần chạy cũng bị loại: ' +
+  'chữ sau thư mục phiên hay thư mục được phép trong cùng cặp nháy ' +
+  '(`"C:\\Program Files\\nodejs and more"`); khóa một chữ cái rồi chuỗi mở đầu bằng `/` ' +
+  "(`a:'/x/y'`); regex có `\\/` hay có chữ khác sau nó trong cùng cặp nháy (`/ab\\/cd/`, " +
+  "`awk '/foo/ …'`); cờ dính nhau của cmd (`dir /ad/b`, `findstr /s/i/n`); hai `\\` liền sau " +
+  "dấu nháy (`'\\\\bfoo\\\\b'`); `\\.` của regex trước đường dẫn tương đối " +
+  '(`"\\./components/Button"`); `/dev/stderr`, `/dev/stdout` sau dấu cách. Thay bằng: đường ' +
+  'dẫn tương đối không có phần đầu đó (`rg -F "components/Button"`), cờ cmd viết tách ' +
+  "(`dir /a:d /b`), regex với một `\\` (`rg -n '\\bfoo\\b'`, `/\\bfoo\\b/`), `>&2` của bash.";
 
 /**
  * The second reviewer of a PR (ADR-0001 M17, M20): its name, the label its report and comment open
