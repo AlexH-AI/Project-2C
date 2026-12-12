@@ -183,6 +183,7 @@ GPT: <chưa có báo cáo cho `<sha7>` | đã kiểm REVIEW-GPT `<sha7>` (<link>
 
 ## GPT
 - GPT-<N>-<k>: sai — <lý do, bằng chứng>
+- GPT-<N>-<k>: không kiểm được — <lý do>
 
 ## Tóm tắt
 Spec: n mục (nặng nhất: …) · Standards: n · Correctness: n
