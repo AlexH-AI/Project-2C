@@ -106,7 +106,7 @@ Lần S chạy `codex sandbox -P :workspace -C <thư mục> -- <lệnh>`: lệnh
 - Thư mục `C:\workspace\gpt-review-probe\` (≈ 150 MB, đã xóa `node_modules`): báo cáo, log JSONL, script thử, ghi chú. Codex đặt ACE ghi cho `CodexSandboxUsers` trên các thư mục làm việc trong đó; xóa thư mục là hết.
 - Tám cuộc chat thử trong lịch sử Codex (`~\.codex\sessions\2026\12\09\`, 21:21–21:49).
 - T-578, ngày 12/12/2026: thư mục thử `C:\workspace\gpt-review-t578-probe\` của S6–S10 (đã xóa sau khi thử, kéo theo ACE của Codex trên nó); gốc `C:\workspace\gpt-review\` của lệnh (lần chạy thật, mục 10); các cuộc chat của lần chạy thật trong `~\.codex\sessions\2026\12\12\`.
-- Nâng CLI, ngày 12/12/2026 (mục 11): Codex CLI 0.175.0 → 0.177.3 (`npm i -g @openai/codex@0.177.3`, Owner duyệt, mã thoát 0). Thư mục thử `C:\workspace\gpt-review-cli-probe\` (script, log JSONL, câu trả lời của S1, E0–E5; Codex đặt ACE ghi cho `CodexSandboxUsers` trên các thư mục làm việc trong đó, xóa thư mục là hết); bảy cuộc chat thử trong `~\.codex\sessions\2026\12\12\` (13:42–13:47 giờ máy). S1 ghi rồi đã xóa `%TEMP%\gpt-probe-w.txt`. Office Laptop chưa đổi.
+- Nâng CLI, ngày 12/12/2026 (mục 11): Codex CLI 0.175.0 → 0.177.3 (`npm i -g @openai/codex@0.177.3`, Owner duyệt, mã thoát 0). Thư mục thử `C:\workspace\gpt-review-cli-probe\` (script, log JSONL, câu trả lời của S1, E0–E5; Codex đặt ACE ghi cho `CodexSandboxUsers` trên các thư mục làm việc trong đó, xóa thư mục là hết); bảy cuộc chat thử trong `~\.codex\sessions\2026\12\12\` (13:42–13:47 giờ máy). S1 ghi rồi đã xóa `%TEMP%\gpt-probe-w.txt`. Gốc `C:\workspace\gpt-review\`: lần `--dry-run` của mục 11 là `pr-1766-1cfb167` (done); lần `stopped` của mục 10 dời sang `pr-1766-1cfb167-2`; cuộc chat của nó trong `~\.codex\sessions\2026\12\12\` (15:10). Office Laptop chưa đổi.
 
 ## 8. Gốc, khóa chung và file trạng thái (chốt ở T-578 #1758)
 
@@ -165,3 +165,11 @@ Cách đo như mục 3: cùng thư mục mồi (`AGENTS.md`, skill trong `.agent
 
 - **Khuôn `--json`:** `agent_message` có thêm khóa `phase` (0.176.0); `command_execution` giữ đúng các khóa `id`, `type`, `command`, `aggregated_output`, `exit_code`, `status`. Các lần E không ghi file: `file_change` xem ở lần `--dry-run`.
 - **Owner nhận (G6)**, 12/12/2026: "Nhận, giữ cờ (Recommended)": 0.177.3 với cờ ghim giữ nguyên, không đổi code. `MIN_VERSION` giữ 0.175.0 (`codexVersionOk('codex-cli 0.177.3')` đúng).
+
+**Lần `--dry-run`**, 12/12/2026, 15:10–15:20 giờ máy: `start 1766 --reviewer gpt --dry-run`, `tools/` như `main` @`ce0ef21d`.
+
+- **Lách khóa chung, Owner duyệt cho đúng một lệnh** ("Lách khóa, chạy ngay (Recommended)"). Lúc đó khóa do lần chạy Neon của PR #1792 giữ: `quota`, mở lại 13/12/2026 04:49 UTC, không có `agy` nào chạy. `NEON_REVIEW_ROOT` trỏ tới `C:\workspace\neon-review-none` (không có thư mục) chỉ cho lệnh `start` đó, nên `start` không thấy lần chạy Neon; lần chạy đó không bị đụng. Khác bản thật một điểm: luật 2 của PROMPT.md cấm đọc `C:\workspace\neon-review-none` thay cho `C:\workspace\neon-review`; `logScan` vẫn bắt mọi đường dẫn tuyệt đối ngoài thư mục chạy.
+- `GPT #1766 @1cfb167: started`, rồi `done (dry-run)`. Một lượt, khoảng 10 phút 12 giây (`startedAt` tới nhịp cuối của file trạng thái), không hết hạn mức, stderr rỗng.
+- File trạng thái và log phiên: `gpt-6.3-astra`, mức `high`, CLI 0.177.3. Comment có dòng `Model: gpt-6.3-astra, mức high (theo log phiên)`. Hạn mức theo `rate_limits` của log phiên: cửa sổ 5 giờ 3 → 23 %, cửa sổ tuần 1 → 4 %; `rate_limit_reached_type` null ở cả 46 dòng.
+- Log `--json`: 41 lệnh (`command_execution`, 4 lệnh thoát khác 0), 10 lần ghi file (`file_change`, 15 đường dẫn, mọi đường dẫn trong `out\`), 8 lời của model. Không có loại mục nào khác; khóa của `command_execution`, `file_change` như ở mục 10, `agent_message` có thêm `phase`. Log phiên: bộ tool như E4, 45 lần gọi `exec` của code mode.
+- Kiểm sau chạy đạt (trạng thái `done`): báo cáo đúng khuôn (`REVIEW-GPT: CHANGES`, 4 phát hiện, GPT xếp chặn 3), `logScan` rỗng (chạy lại `logScan` trên log cũng rỗng), `secretScan` rỗng ở `comment.md` và `report.md`, `code\` và thư mục git của nó đã xóa. Dry-run: không đăng gì.
