@@ -274,25 +274,30 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 // - a drive path `C:\…`, `C:/…`, but after a letter, a digit or `_` (the "s:" of "https:"); its
 //   drive split from the separator in a way PowerShell reads as one path: a quote (`C:"\…"`,
 //   `C:'\…'`) or a backtick before the colon or the separator (`` C`:\… ``, `` C:`\… ``);
-// - from a drive's folder, `C:..\…`, `C:.\…`: the run folder on the run's drive (codex starts
-//   there), else outside;
-// - at AT_START: Git's bash (msys) `/c/…`, with two parts or more after the drive (`/a/g` is a
-//   regex); from the root of the run's drive, `\Users\…`, `/Users/…`, with two parts or more, the
-//   first of two characters or more, but `/dev/null` and, in `\`, what opens with an escape of a
-//   regex or a string (`\b`, `\n`, `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026,
-//   `'\bclone\b'` of run #1766), so `\build\…` passes, `/build/…` not, and in `/` the shape of a
-//   JavaScript regex, `/body/flags` then the end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so
-//   `/Users/s` passes too; UNC `\\host\share`,
-//   `//host/share` (two of a kind: `/\r\n/` is a regex), never in the run.
+// - from a drive's folder, `C:..\…`, `C:.\…`, its drive split the same way (`C:"..\…"`,
+//   `` C`:..\… ``: Owner 12/12/2026, review #1793): the run folder on the run's drive (codex
+//   starts there), else outside;
+// - at AT_START, Git's bash (msys) `/c/…`: parts `.`, `..` and empty ones skipped before the
+//   drive (`/./c/…`, `///c/…`; `//c/…` is UNC) and after it (`/c//…`; review #1793), then two
+//   parts or more (`/a/g` is a regex), the first with none of `* ? + { } [ ] ^ |`;
+// - at AT_START, from the root of the run's drive, `\Users\…`, `/Users/…`: the parts `.` and
+//   `..` it opens with skipped, an empty part after one too (`\..\Users\…`, `\.\\Users\…`;
+//   review #1793), then two parts or more, the first of two characters or more and with none of
+//   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`; in `\`, none of
+//   the `\` before the first other part opening an escape of a regex or a string (`\b`, `\n`,
+//   `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so
+//   `\build\…` passes, `/build/…` not; in `/`, not the shape of a JavaScript regex, `/body/flags`
+//   then the end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so `/Users/s` passes too;
+// - at AT_START, UNC `\\host\share`, `//host/share` (two of a kind: `/\r\n/` is a regex), never
+//   in the run.
 // Nothing else: a path relative to the folder of the command passes (docs/setup/gpt-review.md §4
 // point 5).
 const DRIVE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=[\\/])/g;
-const DRIVE_HERE = /(?<![A-Za-z0-9_])([A-Za-z]):(?=\.\.?(?:[\\/]|$|[\s"';|,)]))/g;
-const MSYS = new RegExp(String.raw`${AT_START}/([A-Za-z])/`, 'g');
-const ROOT = new RegExp(
-  String.raw`${AT_START}(?:\/|\\(?![bnrt]|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}))(?=[\w$])`,
-  'g',
-);
+const DRIVE_HERE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=\.\.?(?:[\\/]|$|[\s"';|,)]))/g;
+const MSYS = new RegExp(String.raw`${AT_START}\/(?:\.\.?\/+|\/{2,})*([A-Za-z])\/`, 'g');
+// A separator of a path from the root: in `\`, not an escape.
+const SEP = String.raw`(?:\/|\\(?![bnrt]|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}))`;
+const ROOT = new RegExp(String.raw`${AT_START}${SEP}(?=(?:\.\.?${SEP}+)*[\w$])`, 'g');
 const REGEX_LITERAL = /^\/[^\\/]+\/[dgimsuvy]*(?:[,).;]|$)/;
 const UNC = new RegExp(String.raw`${AT_START}(?:\\{2,}|\/\/)(?=[\w$.-]+[\\/]+[\w$])`, 'g');
 // What a path runs to: a quote, a command separator or the line's end, in quotes or as a whole
@@ -440,6 +445,8 @@ function typedPaths(command, runDir, unc) {
     if (named !== undefined)
       paths.push({ typed, named, from: index, opened: index + start.length });
   };
+  // A path past the `.`, `..` and empty parts it opens with (review #1793).
+  const lead = (path) => path.replace(/^(?:\.{0,2}[\\/])+/, '');
   // Two parts or more, the first of `first` characters or more and none of a regex (`\s*`).
   const parts = (path, first) => {
     const [head, ...tail] = path.split(/[\\/]+/);
@@ -447,13 +454,13 @@ function typedPaths(command, runDir, unc) {
   };
   for (const m of command.matchAll(DRIVE)) read(m, (p) => `${m[1]}:${p}`, /["']/.test(m[2]));
   for (const m of command.matchAll(DRIVE_HERE)) {
-    read(m, (p) => (m[1].toLowerCase() === drive ? `${runDir}\\${p}` : null));
+    read(m, (p) => (m[1].toLowerCase() === drive ? `${runDir}\\${p}` : null), /["']/.test(m[2]));
   }
   for (const m of command.matchAll(MSYS))
-    read(m, (p) => (parts(p, 1) ? `${m[1]}:/${p}` : undefined));
+    read(m, (p) => (parts(lead(p), 1) ? `${m[1]}:/${p}` : undefined));
   for (const m of command.matchAll(ROOT)) {
     const path = (p) => parts(p, 2) && !/^dev\/null$/i.test(p) && !REGEX_LITERAL.test(m[0] + p);
-    read(m, (p) => (path(p) ? `${drive}:/${p}` : undefined));
+    read(m, (p) => (path(lead(p)) ? `${drive}:/${p}` : undefined));
   }
   for (const m of unc ? command.matchAll(UNC) : []) read(m, () => null);
   return paths;

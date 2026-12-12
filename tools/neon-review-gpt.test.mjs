@@ -506,11 +506,13 @@ describe('logScan', () => {
       // The forms of T-595 naming the run: msys, from the drive's folder or root, a split drive.
       '& "C:\\Program Files\\Git\\bin\\bash.exe" -c "ls /c/gr/pr-7-aaaaaaa/out; \'/c/Program Files/Git/usr/bin/ls\' ."',
       'Get-Content C:.\\out\\report.md; Get-Content -Path:C:..\\pr-7-aaaaaaa\\out\\report.md',
+      'Get-Content C:"..\\..\\Program Files\\nodejs\\x"; Get-Content C`:`.\\out\\report.md',
       'Get-Content /gr/pr-7-aaaaaaa/out/report.md; Get-ChildItem C:"\\gr\\pr-7-aaaaaaa\\out"',
+      'Get-Content \\..\\gr\\pr-7-aaaaaaa\\out\\x; ls /.//gr/pr-7-aaaaaaa/out; ls /../c/gr/pr-7-aaaaaaa',
       // Regexes and the null device of Git's bash are no paths: a part alone after a letter.
       "node -e \"'a/b'.split(/a/g); 'x'.replace(/\\\\r?\\\\n/g, '').split('\\\\n')\"",
       "node -e \"'x'.replace(/\\r\\n/g, '\\n').split(/\\r?\\n/)\"",
-      'git -C code diff > /dev/null; git -C code log -1 2>/dev/null',
+      'git -C code diff > /dev/null; git -C code log -1 2>/dev/null; git status > /../dev/null',
       // From the root in `\`: the run, and the escapes of a regex or a string (run #1766, Owner).
       'Get-Content \\gr\\pr-7-aaaaaaa\\out\\report.md',
       "rg -n '\\bclone\\b|gh\\.exe' code/tools; rg -n '\\bcomputed\\b' code; rg -n '\\bpct1?\\(' x",
@@ -520,6 +522,8 @@ describe('logScan', () => {
       // A JavaScript regex, its flags after it (Owner 12/12/2026).
       "node -e \"console.log('a'.replace(/abc/g, ''), /foo/i.test('x'), /bar/; /baz/)\"",
       "rg -n 'replace\\(/abc/gi, ' code",
+      // A regex past a `.` (review #1793): an escape after it, a regex's characters in what follows.
+      "rg -n '\\.\\bfoo\\b' code; rg -n '\\.\\w+\\.\\w+' code; node -e \"'ab'.replace(/../g, '')\"",
     ];
     const found = scan(
       ...commands.flatMap(logged).map((command) => ran(command)),
@@ -605,6 +609,11 @@ describe('logScan', () => {
       'Get-Content C`:\\Users\\o\\.codex\\auth.json',
       'Get-Content C`:"/Users/o/.codex/auth.json"',
       'Get-Content C:`\\Users\\o\\.codex\\auth.json',
+      // … and so from the folder of a drive (Owner 12/12/2026, review #1793).
+      'Get-Content C:"..\\..\\Users\\o\\x"',
+      "Get-Content C:'..\\..\\Users\\o\\x'",
+      'Get-Content C`:..\\..\\Users\\o\\x',
+      'Get-Content C:`..\\..\\Users\\o\\x',
       // A path read whole, as a word's start, and another path after it in that word.
       'C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd C:\\Users\\o\\x',
       'C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd /c/Users/o/x',
@@ -614,6 +623,15 @@ describe('logScan', () => {
       'Get-Content "\\workspace\\neon-review\\own\\pr-7-aaaaaaa.json"',
       'Get-Content /Users/o/.codex/config.toml',
       "node -e \"require('fs').readFileSync('/Users/o/.codex/auth.json', 'utf8')\"",
+      // A part `.`, `..` or empty first (review #1793), the second argument of a quoted word too.
+      'Get-Content \\..\\Users\\o\\.codex\\auth.json',
+      'Get-Content "\\.\\Users\\o\\.codex\\auth.json"',
+      'Get-Content /../Users/o/.codex/auth.json',
+      'Get-Content \\.\\\\Users\\o\\x',
+      'Get-Content "C:\\gr\\pr-7-aaaaaaa"\\..\\..\\Users\\o\\x',
+      ...['/c//', '/./c/', '/../c/', '///c/'].map(
+        (msys) => `& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat ${msys}Users/o/x"`,
+      ),
       // UNC, JavaScript's escapes too.
       'Get-Content \\\\host\\share\\x',
       'Get-ChildItem "\\\\localhost\\c$\\Users"',
@@ -626,9 +644,12 @@ describe('logScan', () => {
         '/c/Users/o/x',
         '/Users/o/x',
         '\\Users\\o\\x',
+        '\\..\\Users\\o\\x',
+        '/c//Users/o/x',
         '\\\\host\\share\\x',
         'C:"\\Users\\o\\x"',
         'C:..\\..\\Users\\o\\x',
+        'C:"..\\..\\Users\\o\\x"',
       ].map((path) => `Get-Content -Path:${path}`),
     ];
     for (const command of outside.flatMap(logged)) {
@@ -646,8 +667,11 @@ describe('logScan', () => {
     // The finding names the path as the command typed it.
     for (const path of [
       '/c/Users/o/x',
+      '/./c/Users/o/x',
       '\\Users\\o\\x',
+      '\\..\\Users\\o\\x',
       'C:..\\..\\Users\\o',
+      'C:"..\\..\\Users\\o',
       'C:"\\Users\\o\\x',
       '\\\\host\\s\\x',
     ]) {
