@@ -257,6 +257,20 @@ describe('start', SLOW, () => {
     expect(same(git(code, 'rev-parse', '--absolute-git-dir'))).toBe(same(own('.git')));
   });
 
+  it("denies Neon writing GPT's root, as it names own\\ (Owner 12/12/2026, T-597)", () => {
+    deps.gptRoot = join(tmp, 'gpt-review');
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(0);
+    // As the disk names it, with the drive letter and `/`, though the root is not there yet.
+    const slash = (path) => path.replace(/\\/g, '/');
+    const at = slash(realpathSync.native(tmp));
+    expect(state().files).toEqual(
+      expect.arrayContaining([
+        `write_file(${slash(realpathSync.native(join(deps.root, 'own')))})`,
+        `write_file(${at}/gpt-review)`,
+      ]),
+    );
+  });
+
   it('refuses a root inside a worktree of the repo, a PR not open, a PR closing no Issue', () => {
     expect(start({ pr: 7, dryRun: false }, { ...deps, root: join(repo, 'neon') })).toBe(3);
     expect(out.at(-1)).toMatch(/inside the worktree/);
@@ -914,9 +928,8 @@ describe('the GPT runner (T-578)', SLOW, () => {
   });
 
   it('runs codex with the pinned flags and the prompt on stdin; after the quota, resumes its thread', async () => {
-    vi.stubEnv('CLAUDE_CODE_MESSAGING_TOKEN', 'not-a-real-token');
-    vi.stubEnv('OPENAI_API_KEY', 'not-a-real-key');
-    vi.stubEnv('CODEX_HOME', join(tmp, 'elsewhere'));
+    // Each variable codex must not see, set: one the filter let through would show (review #1788).
+    for (const name of ENV_SEEN.filter((n) => n !== 'PATH')) vi.stubEnv(name, `not-a-real-${name}`);
     try {
       await runGpt('quota');
     } finally {

@@ -95,12 +95,27 @@ const STRING = /^(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/;
 // The header of a table, `[x]` or `[[x]]`: where the keys at the top end.
 const TABLE = /^\[\[?[^[\]]+\]\]?\s*(?:#.*)?$/;
 const brackets = (text) => (text.match(/\[/g) ?? []).length - (text.match(/\]/g) ?? []).length;
+// The rest of a string on many lines, after its opening quotes, through its closing ones, as TOML
+// ends it (review #1801): in `"""`, `\` escapes the character after it (`\"`); one or two quotes may
+// stand right before the closing three, taken here with them. Each character read one way only.
+const MULTI_REST = {
+  '"""': String.raw`(?:[^"\\]|\\[\s\S]|"(?!""))*"""(?:"{1,2})?`,
+  "'''": String.raw`(?:[^']|'(?!''))*'''(?:'{1,2})?`,
+};
+/** Where a line closes a string on many lines opened on an earlier one: the start of the line. */
+const CLOSING = Object.fromEntries(
+  Object.entries(MULTI_REST).map(([quotes, rest]) => [quotes, new RegExp(`^${rest}`)]),
+);
 // The strings of a value, leftmost first: on many lines and closed on the line, left open (its
-// quotes, group 2), on one line; a comment ends the value.
-const VALUE_PIECE = /("""|''')[\s\S]*?\1|("""|''')|"(?:[^"\\]|\\.)*"|'[^']*'|#/g;
+// quotes, group 1), on one line; a comment ends the value.
+const VALUE_PIECE = new RegExp(
+  `"""${MULTI_REST['"""']}|'''${MULTI_REST["'''"]}|` +
+    String.raw`("""|''')|"(?:[^"\\]|\\.)*"|'[^']*'|#`,
+  'g',
+);
 /** The quotes of a string on many lines that `text`, part of a value, leaves open; null: none. */
 const leftOpen = (text) => {
-  for (const [piece, , open] of text.matchAll(VALUE_PIECE)) {
+  for (const [piece, open] of text.matchAll(VALUE_PIECE)) {
     if (open) return open;
     if (piece === '#') return null;
   }
@@ -116,7 +131,8 @@ const leftOpen = (text) => {
  * error of the config: it never reaches the command. A string on many lines opens where a value
  * other than an array leaves three quotes open at its line's end, after a key dotted or not
  * (T-595): its own, or one in an inline table `{…}`, read past the strings on one line and up to a
- * comment (review #1793); the rest of the line it closes on is read the same way.
+ * comment (review #1793); the rest of the line it closes on is read the same way. It closes where
+ * TOML closes it (MULTI_REST): past an escaped quote of `"""`, at the last three of 3–5 quotes.
  */
 export function codexModel(toml) {
   const found = { ...DEFAULT_MODEL };
@@ -126,8 +142,8 @@ export function codexModel(toml) {
   for (const raw of toml.split(/\r?\n/)) {
     const line = raw.trim();
     if (open) {
-      const end = line.indexOf(open);
-      if (end >= 0) open = leftOpen(line.slice(end + 3));
+      const closed = CLOSING[open].exec(line)?.[0];
+      if (closed !== undefined) open = leftOpen(line.slice(closed.length));
       continue;
     }
     if (depth > 0) {

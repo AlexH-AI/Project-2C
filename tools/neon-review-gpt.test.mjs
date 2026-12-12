@@ -187,6 +187,38 @@ describe('codexModel', () => {
     expect(codexModel(toml)).toEqual({ model: 'gpt-6.2-astra', effort: 'xhigh' });
   });
 
+  it('ends a string on many lines where TOML does: past `\\"` in `"""`, at the last three of 3–5 quotes (review #1801)', () => {
+    // Probes of review #1801: the rest of the line opened a string again, so a key after it was
+    // skipped, or a `model = …` inside a later string was read as the Owner's.
+    const escaped = [
+      'notes = """a\\"""b"""',
+      'model = "gpt-6.3-astra"',
+      'other = """',
+      'model = "gpt-6.1-mini"',
+      '"""',
+    ];
+    expect(codexModel(escaped.join('\n')).model).toBe('gpt-6.3-astra');
+    // The same on the line it closes on; `\\` is a backslash, after which the quotes close.
+    const closing = ['notes = """', 'a\\"""b"""', ...escaped.slice(1)];
+    expect(codexModel(closing.join('\n')).model).toBe('gpt-6.3-astra');
+    expect(codexModel('notes = """a\\\\"""\nmodel = "gpt-6.1-mini"\n').model).toBe('gpt-6.1-mini');
+    // One or two quotes right before the closing three, then a comment holding quotes.
+    for (const [open, end] of [
+      ['notes = """abc"""" # say "hi" \'\'\'', 'abc"""" # say "hi" \'\'\''],
+      ['notes = """abc""""" # say "hi" \'\'\'', 'abc""""" # say "hi" \'\'\''],
+      ["notes = '''abc'''' # it's '''", "abc'''' # it's '''"],
+      ["notes = '''abc''''' # it's \"\"\"", "abc''''' # it's \"\"\""],
+    ]) {
+      const tail = ['model = "gpt-6.1-mini"', 'model_reasoning_effort = "low"'];
+      const want = { model: 'gpt-6.1-mini', effort: 'low' };
+      expect(codexModel([open, ...tail].join('\n')), open).toEqual(want);
+      const q = open.includes('"""') ? '"""' : "'''";
+      expect(codexModel([`notes = ${q}`, end, ...tail].join('\n')), end).toEqual(want);
+    }
+    // `'''` takes no escape: `\` before its closing quotes is a backslash.
+    expect(codexModel("notes = '''a\\'''\nmodel = \"gpt-6.1-mini\"\n").model).toBe('gpt-6.1-mini');
+  });
+
   it('refuses a value that is not a plain name: it never reaches the command', () => {
     for (const line of [
       'model = "gpt 6"',
