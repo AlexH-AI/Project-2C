@@ -589,3 +589,40 @@ test('8d of a cancelled policy: Bỏ hủy until Hoàn lại, then Lưu; the iss
   await expect(row.getByRole('button')).toHaveText(['Hủy HĐ', 'Sửa']);
   await expect(card.getByText('1 HĐ', { exact: true })).toBeVisible();
 });
+
+// T-582: deleting a cancelled policy takes it out of the cancellation figures too, which the box
+// says; one issued keeps the sentence of 8d (golden mục 4.4 point 7).
+test('Xóa HĐ of a cancelled policy says the period of its cancellation no longer subtracts it', async ({
+  page,
+}) => {
+  const name = 'Hà Xóa Hủy';
+  await createKycCustomer(page, name);
+  const card = page.getByRole('region', { name: 'Hợp đồng', exact: true });
+  await addPolicy(page, '20/08', '60tr', '25/08');
+  const row = card.getByRole('listitem').filter({ hasText: 'Nộp 20/08 · 60 tr' });
+  const edit = page.getByRole('dialog', { name: `Sửa HĐ · ${name}` });
+  const remove = async () => {
+    await row.getByRole('button', { name: /^Sửa HĐ nộp 20\/08\/2026/ }).click();
+    await edit.getByRole('button', { name: 'Xóa HĐ…' }).click();
+    return page.getByRole('dialog', { name: 'Xóa HĐ nộp 20/08/2026' });
+  };
+  let confirm = await remove();
+  await expect(confirm).toContainText(
+    'HĐ không còn tính vào FYP nộp / phát hành của RM; nhóm của KH không đổi.',
+  );
+  // Hủy is back on 8d, which Escape closes.
+  await confirm.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(edit).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeHidden();
+
+  await row.getByRole('button', { name: /^Hủy HĐ nộp/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Hủy HĐ' });
+  await dialog.getByRole('textbox', { name: /^Ngày hủy/ }).fill('10/9');
+  await dialog.getByRole('button', { name: 'Hủy HĐ', exact: true }).click();
+  await expect(row).toContainText('Đã hủy 10/09/2026');
+  confirm = await remove();
+  await expect(confirm).toContainText(
+    'HĐ không còn tính vào FYP nộp / phát hành / hủy của RM: kỳ có ngày hủy không còn trừ FYP hủy của HĐ; nhóm của KH không đổi.',
+  );
+});

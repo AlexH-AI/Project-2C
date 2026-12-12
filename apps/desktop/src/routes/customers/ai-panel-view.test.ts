@@ -17,7 +17,9 @@ import {
 } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
+import { namesApart } from '../../shell/name-mask';
 import { errorText } from '../ai-error-view';
+import { HISTORY_TELLS } from './KycHistory';
 import {
   aiPanelHelp,
   aiPanelView,
@@ -29,7 +31,10 @@ import {
   rejectedReport,
   panelRun,
   runAfter,
+  WEB_IDLE,
+  WEB_STARTING,
   webAfter,
+  webAnalysed,
   webChanged,
   webFailure,
   webChip,
@@ -559,6 +564,26 @@ describe('the ChatGPT web session of the panel (spec Phase 5 §3.1, mockups 4e�
         expect(webChanged(state, () => null)).toBe(state);
       }
     });
+
+    // Hủy and Kiểm tra và lưu give the session itself, not a function of it (T-582).
+    it('takes the session as it is given too', () => {
+      const next = { ...opened, manual: 'Tin nhắn' };
+      expect(webChanged(open, next)).toEqual({ phase: 'open', web: next });
+      expect(webChanged(open, null)).toEqual(idle);
+      expect(webChanged(open, opened)).toBe(open);
+      expect(webChanged(idle, null)).toBe(idle);
+    });
+
+    it('starts from idle, and is on its way once clicked', () => {
+      expect(WEB_IDLE).toEqual(idle);
+      expect(WEB_STARTING).toEqual(starting);
+    });
+
+    // Phân tích clears the session's error, never the session (state-machines.md U1, §6 item 4).
+    it('drops a failure on Phân tích, and keeps any other state', () => {
+      expect(webAnalysed(failed)).toEqual(idle);
+      for (const state of [idle, starting, open]) expect(webAnalysed(state)).toBe(state);
+    });
   });
 });
 
@@ -992,6 +1017,28 @@ describe('the analysis history (spec Phase 5 §7.2, §9.1, mockup ai.html 2j)', 
 
   it('has no rows before the first analysis (P2: a blocked gate records none)', () => {
     expect(historyRows(NONE, versions)).toEqual([]);
+  });
+
+  // Two runs of one minute, one KYC version and one state: their source tells them apart (NEON-1790-7).
+  it('tells rows of one minute apart by version, state, then source', () => {
+    const at = new Date(2026, 8, 26, 10, 15);
+    const rows = historyRows(
+      [
+        analysis({ seq: 1, state: 'STALE', kycVersionId: 'v3', createdAt: at }),
+        analysis({
+          seq: 2,
+          state: 'STALE',
+          kycVersionId: 'v3',
+          provider: 'CHATGPT_WEB',
+          createdAt: at,
+        }),
+      ],
+      versions,
+    );
+    expect(rows.map(namesApart(rows, (row) => row.at, HISTORY_TELLS))).toEqual([
+      ['v3', 'STALE', t('aiPanel.chatgptWeb')],
+      ['v3', 'STALE', t('aiPanel.mock')],
+    ]);
   });
 });
 

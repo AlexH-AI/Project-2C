@@ -321,34 +321,62 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
   );
 }
 
+/** The check of the card in `AiJobs`, kept by the app rather than by the card (CLR6-C3). */
+const CHECK_JOB = 'check:connection';
+
+/** A check as the card shows it, with the settings it ran with. */
+interface Checked {
+  readonly shown: CheckShown;
+  readonly ran: AiSettings;
+}
+
 /**
  * Kiểm tra kết nối (1b, 1f, 4a): through the app's one runner (P5), so it is off while any AI
  * request runs; no Hủy, the request is 1 024 tokens at most (G5 §10.5) and stops at "OK". The Mock
- * needs no connection. Its outcome is of the settings it ran with (`checkNow`).
+ * needs no connection. Its outcome is of the settings it ran with (`checkNow`). The app keeps the
+ * check (`AiJobs`): left while it runs, the card shown again says it runs, never that another
+ * request does, and how it ended, once (CLR6-C3).
  */
 function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSettings }) {
-  const { ai } = useAppData();
-  const { runner } = ai;
+  const app = useAppData();
+  const { ai } = app;
+  const { runner, jobs } = ai;
   const busy = useSyncExternalStore(runner.subscribe, () => runner.busy);
-  const [last, setLast] = useState<{ readonly shown: CheckShown; readonly ran: AiSettings }>({
-    shown: { phase: 'idle' },
-    ran: settings,
-  });
+  const running = useSyncExternalStore(jobs.subscribe, () => jobs.get(CHECK_JOB)) !== undefined;
+  // Only `check` below puts a job under this key, so what it kept is a `Checked`.
+  const kept = useSyncExternalStore(jobs.subscribe, () => jobs.kept(CHECK_JOB)) as
+    Checked | undefined;
+  const [last, setLast] = useState<Checked>({ shown: { phase: 'idle' }, ran: settings });
+  // What the app kept is taken once, as if it had ended while shown, then dropped: said once.
+  const [taken, setTaken] = useState<Checked>();
   const shown = checkNow(last.shown, last.ran, settings);
-  // Gone for good, also when the settings it ran with are chosen back.
-  if (shown !== last.shown) setLast({ shown, ran: settings });
+  if (kept && kept !== taken) {
+    setTaken(kept);
+    setLast(kept);
+  } else if (shown !== last.shown) {
+    // Gone for good, also when the settings it ran with are chosen back.
+    setLast({ shown, ran: settings });
+  }
+  useEffect(() => {
+    if (kept) jobs.drop(CHECK_JOB);
+  }, [jobs, kept]);
 
-  const check = async () => {
+  const check = () => {
     const call = ai.call();
-    setLast({ shown: { phase: 'running' }, ran: call.settings });
-    let result: ConnectionResult | null;
-    try {
-      result = await checkConnection(call);
-    } catch (error) {
-      ai.reportError(error);
-      result = null;
-    }
-    setLast({ shown: checkShown(result, call.settings), ran: call.settings });
+    const run = async (): Promise<Checked> => {
+      let result: ConnectionResult | null;
+      try {
+        result = await checkConnection(call);
+      } catch (error) {
+        ai.reportError(error);
+        result = null;
+      }
+      return { shown: checkShown(result, call.settings), ran: call.settings };
+    };
+    void jobs.start(CHECK_JOB, run, call.settings, {
+      keeps: () => true,
+      generation: app.generation,
+    });
   };
 
   return (
@@ -362,17 +390,15 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
         <p className="m-0 text-fg-3">{t('settingsAi.checkMock')}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={busy} onClick={() => void check()}>
+          <Button disabled={busy} onClick={check}>
             {t('settingsAi.check')}
           </Button>
-          {shown.phase === 'running' && (
+          {running && (
             <span role="status" className="text-fg-3">
               {t('settingsAi.checkRunning')}
             </span>
           )}
-          {shown.phase !== 'running' && busy && (
-            <span className="text-xs text-fg-3">{t('aiError.AI_BUSY')}</span>
-          )}
+          {!running && busy && <span className="text-xs text-fg-3">{t('aiError.AI_BUSY')}</span>}
           {/* A word longer than the line, as the name of a model may be, breaks in it (review of PR 1402). */}
           {shown.phase === 'ok' && !busy && (
             <span role="status" className="min-w-0 wrap-anywhere">

@@ -12,17 +12,13 @@ import { joinParts, t } from '../../i18n';
 import { namesApart } from '../../shell/name-mask';
 import { dayText } from '../appointments/appointment-form';
 import { CARD, HEADING, LINK } from '../classes';
+import { isLivePolicy, POLICY_TELLS } from './customers-view';
 import { policyStatus, policyStatusText } from './policy-form';
 import { formatAmount, formatAmountCompact } from '../money-view';
 
 /** A policy as its buttons name it, but for the issue (`nameParams`). */
 const policyName = (p: Policy) =>
   joinParts([formatDate(p.submittedDate), String(p.submittedFyp), policyStatusText(p)]);
-
-/** The issue day, for two policies alike in the rest (DR6-184, CLR6-E3). */
-const POLICY_TELLS = [
-  (p: Policy) => (p.issuedDate ? t('policies.issuedOn', { date: formatDate(p.issuedDate) }) : ''),
-];
 
 /**
  * Mockup customer.html "Hợp đồng": the customer's policies, newest submission first, each
@@ -55,9 +51,10 @@ export function CustomerPolicies({
   const dayFyp = (key: 'policies.submitted' | 'policies.issued', date: CalendarDate, fyp: Money) =>
     t(key, { date: dayText(date, today), fyp: formatAmountCompact(fyp) });
   // "1 HĐ · 1 đã hủy": the count leaves the cancelled ones out (golden mục 4.4 point 10).
-  const cancelled = policies.filter((p) => p.cancelledDate !== null).length;
+  const live = policies.filter(isLivePolicy).length;
+  const cancelled = policies.length - live;
   const meta = [
-    t('policies.count', { count: policies.length - cancelled }),
+    t('policies.count', { count: live }),
     cancelled > 0 && t('policies.cancelledCount', { count: cancelled }),
     caseSize !== null && t('policies.caseSize', { amount: formatAmountCompact(caseSize) }),
   ].filter(Boolean);
