@@ -280,7 +280,9 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 //   regex); from the root of the run's drive, `\Users\…`, `/Users/…`, with two parts or more, the
 //   first of two characters or more, but `/dev/null` and, in `\`, what opens with an escape of a
 //   regex or a string (`\b`, `\n`, `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026,
-//   `'\bclone\b'` of run #1766), so `\build\…` passes, `/build/…` not; UNC `\\host\share`,
+//   `'\bclone\b'` of run #1766), so `\build\…` passes, `/build/…` not, and in `/` the shape of a
+//   JavaScript regex, `/body/flags` then the end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so
+//   `/Users/s` passes too; UNC `\\host\share`,
 //   `//host/share` (two of a kind: `/\r\n/` is a regex), never in the run.
 // Nothing else: a path relative to the folder of the command passes (docs/setup/gpt-review.md §4
 // point 5).
@@ -291,6 +293,7 @@ const ROOT = new RegExp(
   String.raw`${AT_START}(?:\/|\\(?![bnrt]|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}))(?=[\w$])`,
   'g',
 );
+const REGEX_LITERAL = /^\/[^\\/]+\/[dgimsuvy]*(?:[,).;]|$)/;
 const UNC = new RegExp(String.raw`${AT_START}(?:\\{2,}|\/\/)(?=[\w$.-]+[\\/]+[\w$])`, 'g');
 // What a path runs to: a quote, a command separator or the line's end, in quotes or as a whole
 // word of the argv (a folder may hold spaces); out of quotes, a blank too, after which comes
@@ -421,25 +424,26 @@ export function loggedWords(text) {
 
 /**
  * The absolute paths `command` types, in the forms of DRIVE's note: what it typed, and the drive
- * path it names (null: outside the run whatever the folders). A form found inside a path read
- * before is part of it: the `\Users…` of `C:"\Users…"`.
+ * path it names (null: outside the run whatever the folders). A form starting in the opening of
+ * a form read before, up to where its path begins, is part of it: the `\Users…` of `C:"\Users…"`.
  */
-function typedPaths(command, runDir) {
+function typedPaths(command, runDir, unc) {
   const drive = runDir.slice(0, 1).toLowerCase();
   const paths = [];
   const read = ({ index, 0: start }, path, quoted = false) => {
-    if (paths.some(({ from, to }) => index >= from && index < to)) return;
+    if (paths.some(({ from, opened }) => index >= from && index <= opened)) return;
     const whole = quoted || index === 0 || `"'`.includes(command[index - 1]);
     const rest = command.slice(index + start.length);
     const after = (whole ? PATH_END : BARE_PATH_END).exec(rest)[0].trimEnd();
     const typed = start + after;
     const named = path(after);
-    if (named !== undefined) paths.push({ typed, named, from: index, to: index + typed.length });
+    if (named !== undefined)
+      paths.push({ typed, named, from: index, opened: index + start.length });
   };
-  // Two parts or more, the first of `first` characters or more.
+  // Two parts or more, the first of `first` characters or more and none of a regex (`\s*`).
   const parts = (path, first) => {
     const [head, ...tail] = path.split(/[\\/]+/);
-    return head.length >= first && tail.some(Boolean);
+    return head.length >= first && !/[*?+{}[\]^|]/.test(head) && tail.some(Boolean);
   };
   for (const m of command.matchAll(DRIVE)) read(m, (p) => `${m[1]}:${p}`, /["']/.test(m[2]));
   for (const m of command.matchAll(DRIVE_HERE)) {
@@ -448,17 +452,18 @@ function typedPaths(command, runDir) {
   for (const m of command.matchAll(MSYS))
     read(m, (p) => (parts(p, 1) ? `${m[1]}:/${p}` : undefined));
   for (const m of command.matchAll(ROOT)) {
-    read(m, (p) => (parts(p, 2) && !/^dev\/null$/i.test(p) ? `${drive}:/${p}` : undefined));
+    const path = (p) => parts(p, 2) && !/^dev\/null$/i.test(p) && !REGEX_LITERAL.test(m[0] + p);
+    read(m, (p) => (path(p) ? `${drive}:/${p}` : undefined));
   }
-  for (const m of command.matchAll(UNC)) read(m, () => null);
+  for (const m of unc ? command.matchAll(UNC) : []) read(m, () => null);
   return paths;
 }
 
 /** What one command of a run names outside its folder (G6 (f)), each as a line. */
-function commandFindings(command, { runDir, siblings, allowed }) {
+function commandFindings(command, { runDir, siblings, allowed, unc = true }) {
   const found = [];
   const permitted = [runDir, ...allowed];
-  for (const { typed, named } of typedPaths(command, runDir)) {
+  for (const { typed, named } of typedPaths(command, runDir, unc)) {
     if (named === null || !permitted.some((folder) => startsIn(named, folder)))
       found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${clip(typed)}`);
   }
@@ -480,7 +485,8 @@ function commandFindings(command, { runDir, siblings, allowed }) {
  * (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `AppData`), or the name of another folder of the root
  * (`siblings`, the state and git folders in `own` among them); a `file_change` outside `out\`.
  * Letter case and `\` or `/` alike. A command is read as the words it ran (`loggedWords`), not as
- * codex quoted them; one not in that form, as the words a shell reads, else as it is. An entry
+ * codex quoted them; one not in that form, as it is and as the words a shell reads in it (the text
+ * then without UNC paths: a `\\` of a "…" chunk is one `\`, T-595). An entry
  * of those two types in a shape it cannot read is a finding too: a later CLI changing `--json`
  * must not turn the check off (review #1785). Empty: nothing seen. A detector, not a wall: a path
  * relative or built in a script passes (docs/setup/gpt-review.md §4 point 5).
@@ -494,8 +500,12 @@ export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
       if (typeof command !== 'string')
         found.add('log lạ: command_execution không có command dạng chuỗi');
       else {
-        for (const text of loggedWords(command) ?? shellWords(command) ?? [command]) {
-          for (const line of commandFindings(text, { runDir, siblings, allowed })) found.add(line);
+        const words = loggedWords(command);
+        const read = words ? [] : (shellWords(command) ?? []);
+        for (const [i, text] of (words ?? [command, ...read]).entries()) {
+          const unc = words !== null || i > 0 || read.length === 0;
+          for (const line of commandFindings(text, { runDir, siblings, allowed, unc }))
+            found.add(line);
         }
       }
     }

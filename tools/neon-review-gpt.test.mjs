@@ -516,6 +516,10 @@ describe('logScan', () => {
       "rg -n '\\bclone\\b|gh\\.exe' code/tools; rg -n '\\bcomputed\\b' code; rg -n '\\bpct1?\\(' x",
       "node -e \"console.log(['a', 'b'].join('\\n\\n'), 'x\\r\\ny'.split('\\r\\n'), '\\tA\\tB')\"",
       "node -e \"console.log('\\u00e9\\u00e8', '\\x41\\x42', '\\n---\\n')\"",
+      "node -e \"console.log('a, b'.split(/,\\s*/), 'c'.match(/\\d+\\/\\w+/))\"",
+      // A JavaScript regex, its flags after it (Owner 12/12/2026).
+      "node -e \"console.log('a'.replace(/abc/g, ''), /foo/i.test('x'), /bar/; /baz/)\"",
+      "rg -n 'replace\\(/abc/gi, ' code",
     ];
     const found = scan(
       ...commands.flatMap(logged).map((command) => ran(command)),
@@ -601,6 +605,10 @@ describe('logScan', () => {
       'Get-Content C`:\\Users\\o\\.codex\\auth.json',
       'Get-Content C`:"/Users/o/.codex/auth.json"',
       'Get-Content C:`\\Users\\o\\.codex\\auth.json',
+      // A path read whole, as a word's start, and another path after it in that word.
+      'C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd C:\\Users\\o\\x',
+      'C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd /c/Users/o/x',
+      'cmd /c "C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd C:\\Users\\o\\x"',
       // From the root of the run's drive, in `\` or `/`.
       'Get-Content \\Users\\o\\.claude\\x',
       'Get-Content "\\workspace\\neon-review\\own\\pr-7-aaaaaaa.json"',
@@ -743,13 +751,16 @@ describe('logScan', () => {
     expect(loggedWords('<command included NUL byte>')).toBe(null);
   });
 
-  it('reads the words a shell reads when codex did not quote it so, not its escapes', () => {
+  it('reads both the text and its words when a shell reads it but codex did not quote it so', () => {
     // Two blanks: not codex's join, yet the quote after the `$` still splits `C:` from its `\`.
     const twice = (script) => shell(script).replace(' -Command', '  -Command');
     const command = twice('$a = 1; Get-Content "C:\\Users\\o\\x"');
     expect(loggedWords(command)).toBe(null);
     expect(scan(ran(command))).toEqual(['lệnh: đường dẫn ngoài thư mục chạy: C:\\Users\\o\\x']);
-    // Logged, a `\` of a regex is `\\` in a "…" chunk: no UNC path (T-595).
+    // Logged, a `\` of a regex is `\\` in a "…" chunk: no UNC path in the text, its words have
+    // them (T-595); a text no shell reads is all there is.
+    const unc = 'pwsh -Command Get-Content \\\\host\\share\\x';
+    expect(scan(ran(unc))).toEqual(['lệnh: đường dẫn ngoài thư mục chạy: \\\\host\\share\\x']);
     expect(scan(ran(twice("$a = 1; rg -n '\\bclone\\b|gh' code")))).toEqual([]);
   });
 
