@@ -355,6 +355,17 @@ test("exe: Kiểm tra kết nối left while it runs is still the card's own onc
   await page.evaluate(() => window.exe.releaseAi());
   await openAi(page);
   await expect(status).toHaveText('Kết nối được · Credit · DeepSeek V4.1 Flash');
+
+  // The model changed while it runs: how it ended is not of the settings now, so it goes unsaid.
+  const button = checkCard(page).getByRole('button', { name: 'Kiểm tra kết nối' });
+  await page.evaluate(() => window.exe.holdAi());
+  await button.click();
+  await expect(status).toHaveText('Đang kiểm tra…');
+  await model(page).selectOption({ label: 'Kimi K3' });
+  await page.evaluate(() => window.exe.releaseAi());
+  await expect(button).toBeEnabled();
+  await expect(status).toHaveCount(0);
+  await expect(checkCard(page).getByRole('alert')).toHaveCount(0);
 });
 
 test('exe: a key status read late never overwrites the key just saved (DR5-37)', async ({

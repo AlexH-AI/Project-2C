@@ -347,12 +347,16 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
   const kept = useSyncExternalStore(jobs.subscribe, () => jobs.kept(CHECK_JOB)) as
     Checked | undefined;
   const [last, setLast] = useState<Checked>({ shown: { phase: 'idle' }, ran: settings });
-  const ended = kept ?? last;
-  const shown = checkNow(ended.shown, ended.ran, settings);
-  // Gone for good, also when the settings it ran with are chosen back.
-  if (shown !== ended.shown) setLast({ shown, ran: settings });
-  else if (ended !== last) setLast(ended);
-  // Held here as if it had ended while shown, and dropped from `AiJobs` once shown: said once.
+  // What the app kept is taken once, as if it had ended while shown, then dropped: said once.
+  const [taken, setTaken] = useState<Checked>();
+  const shown = checkNow(last.shown, last.ran, settings);
+  if (kept && kept !== taken) {
+    setTaken(kept);
+    setLast(kept);
+  } else if (shown !== last.shown) {
+    // Gone for good, also when the settings it ran with are chosen back.
+    setLast({ shown, ran: settings });
+  }
   useEffect(() => {
     if (kept) jobs.drop(CHECK_JOB);
   }, [jobs, kept]);
