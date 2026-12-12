@@ -524,6 +524,9 @@ describe('logScan', () => {
       "rg -n 'replace\\(/abc/gi, ' code",
       // A regex past a `.` (review #1793): an escape after it, a regex's characters in what follows.
       "rg -n '\\.\\bfoo\\b' code; rg -n '\\.\\w+\\.\\w+' code; node -e \"'ab'.replace(/../g, '')\"",
+      // Empty parts first, the run (review #1793); a regex's `\.` after a `/` is no `.` part.
+      'Get-Content ///gr/pr-7-aaaaaaa/out/x; ls /\\gr\\pr-7-aaaaaaa\\out; git status > ////dev/null',
+      "node -e \"'./src/x'.replace(/\\.\\/src\\//, '')\"",
     ];
     const found = scan(
       ...commands.flatMap(logged).map((command) => ran(command)),
@@ -632,8 +635,14 @@ describe('logScan', () => {
       ...['/c//', '/./c/', '/../c/', '///c/'].map(
         (msys) => `& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat ${msys}Users/o/x"`,
       ),
-      // UNC, JavaScript's escapes too.
+      // Empty parts first (review #1793): Node reads `///X`, `\\/X`, `//\X`; PowerShell `/\X`, `\/X`.
+      ...['///', '////', '\\\\/', '//\\', '/\\', '\\/', '/\\/', '\\/\\'].map(
+        (root) => `Get-Content ${root}Users\\o\\.codex\\auth.json`,
+      ),
+      // UNC, JavaScript's escapes too; never the run, whatever its parts.
       'Get-Content \\\\host\\share\\x',
+      'Get-Content //gr/pr-7-aaaaaaa/out/x',
+      'Get-Content \\\\gr\\pr-7-aaaaaaa\\out\\x',
       'Get-ChildItem "\\\\localhost\\c$\\Users"',
       'Get-Content //host/share/x',
       "node -e \"require('fs').readFileSync('\\\\\\\\host\\\\share\\\\x')\"",
@@ -646,6 +655,8 @@ describe('logScan', () => {
         '\\Users\\o\\x',
         '\\..\\Users\\o\\x',
         '/c//Users/o/x',
+        '///Users/o/x',
+        '/\\Users\\o\\x',
         '\\\\host\\share\\x',
         'C:"\\Users\\o\\x"',
         'C:..\\..\\Users\\o\\x',
@@ -670,6 +681,7 @@ describe('logScan', () => {
       '/./c/Users/o/x',
       '\\Users\\o\\x',
       '\\..\\Users\\o\\x',
+      '/\\Users\\o\\x',
       'C:..\\..\\Users\\o',
       'C:"..\\..\\Users\\o',
       'C:"\\Users\\o\\x',
@@ -679,6 +691,17 @@ describe('logScan', () => {
         `lệnh: đường dẫn ngoài thư mục chạy: ${path}`,
       ]);
     }
+  });
+
+  it('reads a long run of separators at once, and a path past it (review #1793)', () => {
+    const run = '/'.repeat(200);
+    const started = Date.now();
+    const none = `ls ${run}x /./${run}x /c${run}x ${'/\\'.repeat(200)}x ${'\\'.repeat(200)}x`;
+    expect(scan(...logged(none).map((command) => ran(command)))).toEqual([]);
+    expect(scan(...logged(`ls /c${run}Users/o/x`).map((command) => ran(command)))).toEqual([
+      `lệnh: đường dẫn ngoài thư mục chạy: /c${'/'.repeat(78)}…`,
+    ]);
+    expect(Date.now() - started).toBeLessThan(500);
   });
 
   it('ends a path at a blank it would climb over, at the end of a name, and after AppData at any separator (review #1785)', () => {

@@ -280,9 +280,11 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 // - at AT_START, Git's bash (msys) `/c/…`: parts `.`, `..` and empty ones skipped before the
 //   drive (`/./c/…`, `///c/…`; `//c/…` is UNC) and after it (`/c//…`; review #1793), then two
 //   parts or more (`/a/g` is a regex), the first with none of `* ? + { } [ ] ^ |`;
-// - at AT_START, from the root of the run's drive, `\Users\…`, `/Users/…`: the parts `.` and
-//   `..` it opens with skipped, an empty part after one too (`\..\Users\…`, `\.\\Users\…`;
-//   review #1793), then two parts or more, the first of two characters or more and with none of
+// - at AT_START, from the root of the run's drive, `\Users\…`, `/Users/…`, where no UNC path
+//   starts: the empty, `.` and `..` parts it opens with skipped (`///Users/…`, `/\Users\…`,
+//   `\..\Users\…`, `\.\\Users\…`; review #1793), but its first `.` part not right after a `\`
+//   past its first separator, the `\.` of a regex (`/\.\/src\//`; so `/\..\Users\…` passes);
+//   then two parts or more, the first of two characters or more and with none of
 //   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`; in `\`, none of
 //   the `\` before the first other part opening an escape of a regex or a string (`\b`, `\n`,
 //   `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so
@@ -294,12 +296,19 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 // point 5).
 const DRIVE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=[\\/])/g;
 const DRIVE_HERE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=\.\.?(?:[\\/]|$|[\s"';|,)]))/g;
-const MSYS = new RegExp(String.raw`${AT_START}\/(?:\.\.?\/+|\/{2,})*([A-Za-z])\/`, 'g');
-// A separator of a path from the root: in `\`, not an escape.
+// Each run of `/` read one way only: a group that splits one many ways hangs on a long run.
+const MSYS = new RegExp(String.raw`${AT_START}\/(?:\/{2,})?(?:\.\.?\/+)*([A-Za-z])\/`, 'g');
+// A separator of a path from the root: in `\`, not an escape; past the first and before a `.`
+// part, not the `\.` of a regex either.
 const SEP = String.raw`(?:\/|\\(?![bnrt]|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}))`;
-const ROOT = new RegExp(String.raw`${AT_START}${SEP}(?=(?:\.\.?${SEP}+)*[\w$])`, 'g');
+const SEP_LEAD = SEP.replace('[bnrt]', '[bnrt.]');
+const UNC_PATH = String.raw`(?:\\{2,}|\/\/)(?=[\w$.-]+[\\/]+[\w$])`;
+const ROOT = new RegExp(
+  String.raw`${AT_START}(?!${UNC_PATH})${SEP}(?=${SEP_LEAD}*(?:\.\.?${SEP}+)*[\w$])`,
+  'g',
+);
 const REGEX_LITERAL = /^\/[^\\/]+\/[dgimsuvy]*(?:[,).;]|$)/;
-const UNC = new RegExp(String.raw`${AT_START}(?:\\{2,}|\/\/)(?=[\w$.-]+[\\/]+[\w$])`, 'g');
+const UNC = new RegExp(`${AT_START}${UNC_PATH}`, 'g');
 // What a path runs to: a quote, a command separator or the line's end, in quotes or as a whole
 // word of the argv (a folder may hold spaces); out of quotes, a blank too, after which comes
 // another argument (review #1785).
