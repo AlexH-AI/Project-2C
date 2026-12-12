@@ -530,6 +530,9 @@ export const vi = {
   'trash.restore.issued': '{status} {date} · {fyp}',
   'trash.restore.cancelled': '{status} · phát hành {date} · {fyp}',
   'trash.restore.policyBody': 'HĐ vào lại hồ sơ KH và chỉ số theo ngày nộp / phát hành.',
+  // A cancelled policy comes back into the cancellation figures too (golden mục 4.4 point 7, T-582).
+  'trash.restore.policyBodyCancelled':
+    'HĐ vào lại hồ sơ KH và chỉ số theo ngày nộp / phát hành / hủy: kỳ có ngày hủy lại trừ FYP hủy của HĐ.',
   'trash.restore.role': 'Vai trò',
   'trash.restore.team': 'Team',
   'trash.restore.personBody':
@@ -688,6 +691,8 @@ export const vi = {
   'kycNote.after': 'Sau khi lưu: KYC v{number}',
   'kycNote.noVersion': 'Chỉ thêm ghi chú, không tạo phiên bản KYC.',
   'kycNote.autoMaterial': 'thay đổi quan trọng — tự động vì đổi trường cốt lõi, không bỏ được',
+  'kycNote.firstMaterial':
+    'thay đổi quan trọng — tự động vì là phiên bản KYC đầu tiên, không bỏ được',
   'kycNote.manualMaterial': 'Đánh dấu là thay đổi quan trọng — nên phân tích AI lại',
   'kycNote.save': 'Lưu ghi chú',
   'kycNote.error.field': 'Chọn trường.',
@@ -826,7 +831,8 @@ export const vi = {
   // to an open stage other than N3.
   'error.INVALID_TRANSITION':
     'Không chuyển được sang nhóm này. Nhóm mới phải khác nhóm hiện tại; KH đã đóng chỉ mở lại về N3.',
-  'error.TRANSITION_BEFORE_LATEST': 'Ngày chuyển trước lần đổi nhóm gần nhất ({date}).',
+  // The latest change may be the customer's creation, which is no change of stage (CLR6-D12).
+  'error.TRANSITION_BEFORE_LATEST': 'Ngày chuyển trước ngày KH vào nhóm hiện tại ({date}).',
   'error.TRANSITION_BEFORE_MEETING':
     'Đã ghi cuộc gặp Đã gặp ngày {date}, cuộc gặp đó ghi nhóm của KH ngày ấy: không đổi nhóm vào ngày trước {date}.',
   'error.TRANSITION_BEFORE_MEETING.afterToday':
@@ -1039,11 +1045,12 @@ export const vi = {
   'error.APPOINTMENT_NOT_FOUND': 'Lịch hẹn không còn trong dữ liệu (có thể đã bị xóa).',
   'error.INVALID_TIME': 'Giờ từ 00:00 đến 23:59.',
   'error.INVALID_COORDINATOR': 'Người phối hợp phải là IS, TL, BDM hoặc BD.',
+  // What can be done, and what cannot, as 9b says it (DR6-80, CLR6-D7).
   'error.COORDINATOR_IN_USE':
-    'Nhân sự đang phối hợp lịch hẹn chưa xóa, mà RM không được phối hợp. Bỏ nhân sự này khỏi người phối hợp của các lịch đó trước khi đổi sang RM.',
+    'Nhân sự đang phối hợp lịch hẹn chưa xóa, mà RM không được phối hợp. Người phối hợp chỉ bỏ được ở Sửa kết quả của lịch đã có kết quả (lịch của KH đã xóa: khôi phục KH, hoặc Dọn sạch Thùng rác); lịch Dự kiến / Dời lịch không đổi được người phối hợp — khi đó giữ vai trò hiện tại.',
   'error.INVALID_REVIEWER': 'Người đánh giá kết quả phải là IS, TL, BDM hoặc BD.',
   'error.REVIEWER_IN_USE':
-    'Nhân sự đang là người đánh giá kết quả của lịch hẹn chưa xóa, mà RM không được đánh giá. Bỏ người đánh giá ở các lịch đó (Sửa kết quả) trước khi đổi sang RM.',
+    'Nhân sự đang là người đánh giá kết quả của lịch hẹn chưa xóa, mà RM không được đánh giá. Bỏ người đánh giá ở các lịch đó (Sửa kết quả) trước khi đổi sang RM; lịch của KH đã xóa: khôi phục KH trước, hoặc Dọn sạch Thùng rác (Cài đặt → Thùng rác).',
   'appointments.record': 'Ghi kết quả',
   'outcome.title': 'Kết quả cuộc gặp',
   'outcome.sub': '{customer} · {weekday} {when} · hiện {stage}',
@@ -2119,6 +2126,9 @@ export const vi = {
   'policyDelete.title': 'Xóa HĐ nộp {date}',
   'policyDelete.sub': '{customer} · FYP nộp {fyp}',
   'policyDelete.body': 'HĐ không còn tính vào FYP nộp / phát hành của RM; nhóm của KH không đổi.',
+  // A cancelled policy leaves the cancellation figures too (golden mục 4.4 point 7, T-582).
+  'policyDelete.bodyCancelled':
+    'HĐ không còn tính vào FYP nộp / phát hành / hủy của RM: kỳ có ngày hủy không còn trừ FYP hủy của HĐ; nhóm của KH không đổi.',
   'policyDelete.soft': 'Xóa mềm: HĐ vẫn nằm trong dữ liệu (D4), khôi phục ở Cài đặt → Thùng rác.',
   'policyDelete.confirm': 'Xóa HĐ',
   'error.POLICY_NOT_FOUND': 'HĐ không còn trong dữ liệu (có thể đã bị xóa).',

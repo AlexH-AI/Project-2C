@@ -27,6 +27,9 @@ import {
   modelLabel,
   panelDone,
   panelRun,
+  WEB_IDLE,
+  WEB_STARTING,
+  webAnalysed,
   webChanged,
   webShown,
   webStarted,
@@ -428,12 +431,12 @@ export function KycIntelligence({
   const analysis = useAiJob('analysis', customerId);
   // This customer's ChatGPT web session: it lives in the panel only, so leaving ends it (§3.1); the
   // data replaced meanwhile ends it too, its input taken from other data (DR6-15).
-  const [webState, setWebState] = useState<AiPanelWebState>({ phase: 'idle' });
+  const [webState, setWebState] = useState<AiPanelWebState>(WEB_IDLE);
   const generation = useSyncExternalStore(app.subscribe, app.generation);
   const webNow = webShown(webState, generation);
   const web = webNow.phase === 'open' ? webNow.web : null;
   const changeWeb = (change: SetStateAction<AiPanelWeb | null>) =>
-    setWebState((state) => webChanged(state, typeof change === 'function' ? change : () => change));
+    setWebState((state) => webChanged(state, change));
   // How the last web session's Kiểm tra và lưu ended, said to a screen reader once saved (DR5-33).
   const [webEnded, setWebEnded] = useState<WebAnswerOutcome | null>(null);
   // While the copy and the browser are on their way, both buttons are off already (§3.1 item 4).
@@ -516,7 +519,7 @@ export function KycIntelligence({
   };
 
   const analyse = () => {
-    setWebState((state) => (state.phase === 'failed' ? { phase: 'idle' } : state));
+    setWebState(webAnalysed);
     setWebEnded(null);
     const ended = analysis.start((signal, call) => analyseCustomer(app, customerId, signal, call));
     // A job on "Lưu ý" too (VA9b-a): an analysis the validator refused is no analysis to use, so
@@ -536,7 +539,7 @@ export function KycIntelligence({
     );
   };
   const startWeb = async () => {
-    setWebState({ phase: 'starting' });
+    setWebState(WEB_STARTING);
     setWebEnded(null);
     // An error of Phân tích would sit beside the session's (review of PR 459).
     analysis.clear();

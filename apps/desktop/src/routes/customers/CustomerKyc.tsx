@@ -32,6 +32,7 @@ import {
   inTimelineFilter,
   kycOverview,
   kycTimeline,
+  shownLines,
   stageCause,
   TIMELINE_FILTERS,
   type KycCategoryRow,
@@ -237,12 +238,14 @@ function StageCause({ transition }: { transition: StageTransition }) {
 function meetingText(a: AppointmentRecord, masked: Masked): string {
   if (a.status === 'SCHEDULED') {
     return t('timeline.trigger', {
-      trigger: a.triggerNote ? masked.text(a.triggerNote) : t(`trigger.${a.triggerType}`),
+      trigger: a.triggerNote
+        ? masked.text(shownLines(a.triggerNote))
+        : t(`trigger.${a.triggerType}`),
     });
   }
   return joinParts([
-    a.note && masked.text(a.note),
-    a.nextStep && t('timeline.nextStep', { step: masked.text(a.nextStep) }),
+    a.note && masked.text(shownLines(a.note)),
+    a.nextStep && t('timeline.nextStep', { step: masked.text(shownLines(a.nextStep)) }),
   ]);
 }
 
@@ -367,7 +370,11 @@ export function Timeline({
                   ])}
                 </b>
                 <span className="flex flex-wrap items-baseline gap-x-2 wrap-anywhere text-fg-2">
-                  <ReadDots text={meetingText(event.appointment, masked)} />
+                  {/* One item of the row: its lines kept (DR6-190), the dots of the mask in the
+                      sentence rather than items of their own (NEON-1790-1). */}
+                  <span className="whitespace-pre-line">
+                    <ReadDots text={meetingText(event.appointment, masked)} />
+                  </span>
                   <NextButton
                     appointment={event.appointment}
                     today={today}

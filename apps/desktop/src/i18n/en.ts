@@ -919,6 +919,12 @@ export const en: EnglishMessages = {
   'team.searchRm.noneNext': 'Type the name of an RM, accents optional.',
   'error.PERSON_NAME_TAKEN':
     'Team {team} already has {name}. Add a word to the full name to tell the two apart.',
+  'kycNote.firstMaterial':
+    'material change — set automatically as the first KYC version, cannot be turned off',
+  'policyDelete.bodyCancelled':
+    "The policy no longer counts in the RM's submitted / issued / cancelled FYP: the period of its cancellation date no longer subtracts its cancelled FYP. The customer's stage does not change.",
+  'trash.restore.policyBodyCancelled':
+    'The policy returns to the customer profile and to the figures by its submission / issue / cancellation date: the period of its cancellation date subtracts its cancelled FYP again.',
   'outcome.invalidText':
     'The field "{field}" has a character that cannot be saved (a NUL, or one broken in pasting): delete it, then save again.',
 };

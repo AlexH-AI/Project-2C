@@ -333,6 +333,30 @@ test('exe: the outcome of Kiểm tra kết nối goes once the provider, gói or
   await expect(outcome).toHaveCount(0);
 });
 
+// DR6-195 (CLR6-C3): shown again, the card knows the request running is its own check, never
+// "another" one, and says how a check that ended meanwhile went.
+test("exe: Kiểm tra kết nối left while it runs is still the card's own once shown again", async ({
+  page,
+}) => {
+  await asExe(page);
+  await openAi(page);
+  await chooseOpenCode(page, 'Credit');
+  const status = checkCard(page).getByRole('status');
+  await page.evaluate(() => window.exe.holdAi());
+  await checkCard(page).getByRole('button', { name: 'Kiểm tra kết nối' }).click();
+  await expect(status).toHaveText('Đang kiểm tra…');
+
+  await page.goto('/#/overview');
+  await openAi(page);
+  await expect(status).toHaveText('Đang kiểm tra…');
+  await expect(checkCard(page)).not.toContainText('yêu cầu AI khác');
+
+  await page.goto('/#/overview');
+  await page.evaluate(() => window.exe.releaseAi());
+  await openAi(page);
+  await expect(status).toHaveText('Kết nối được · Credit · DeepSeek V4.1 Flash');
+});
+
 test('exe: a key status read late never overwrites the key just saved (DR5-37)', async ({
   page,
 }) => {

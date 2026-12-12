@@ -27,7 +27,7 @@ import {
 } from '@p2c/domain';
 import { Button, Choices, Dialog, SelectField, TextField } from '@p2c/ui';
 import { useAppData } from '../../data/AppDataContext';
-import { errorMessage, joinParts, t } from '../../i18n';
+import { errorMessage, joinParts, t, type MessageKey } from '../../i18n';
 import { useMasked } from '../../shell/NameMask';
 import { ALERT, BADGE } from '../classes';
 import { Actions, FailureAlert, useDateField } from './CustomerDialogs';
@@ -40,6 +40,7 @@ import {
   refusalText,
   resolveKycOptions,
   type KycNotePreview,
+  type MaterialCause,
 } from './kyc-view';
 
 /** Birth year and gender are set in the customer profile only (D2). */
@@ -48,12 +49,18 @@ const NOTE_FIELDS = (Object.keys(KYC_FIELDS) as KycField[]).filter(
 );
 const FIELD_OPTIONS = NOTE_FIELDS.map((field) => ({ value: field, label: t(`kycField.${field}`) }));
 
+/** Why the box is ticked and locked: a cốt lõi trường changed, or the first version (CLR6-D11). */
+const MATERIAL_TEXT = {
+  core: 'kycNote.autoMaterial',
+  first: 'kycNote.firstMaterial',
+} as const satisfies Record<MaterialCause, MessageKey>;
+
 function Material({
   auto,
   value,
   onChange,
 }: {
-  auto: boolean;
+  auto: MaterialCause | null;
   value: boolean;
   onChange: (on: boolean) => void;
 }) {
@@ -61,11 +68,11 @@ function Material({
     <label className="flex items-center gap-2">
       <input
         type="checkbox"
-        checked={auto || value}
-        disabled={auto}
+        checked={auto !== null || value}
+        disabled={auto !== null}
         onChange={(event) => onChange(event.target.checked)}
       />
-      {t(auto ? 'kycNote.autoMaterial' : 'kycNote.manualMaterial')}
+      {t(auto ? MATERIAL_TEXT[auto] : 'kycNote.manualMaterial')}
     </label>
   );
 }
@@ -469,7 +476,7 @@ export function ResolveKycDialog({
         required
       />
       <p className={`${ALERT} border-info`}>{t('kycResolve.hint')}</p>
-      <Material auto={core} value={material} onChange={setMaterial} />
+      <Material auto={core ? 'core' : null} value={material} onChange={setMaterial} />
       {gate && (
         <p className="m-0">
           {t('kycResolve.after', { number: nextVersionNumber(versions), gate })}

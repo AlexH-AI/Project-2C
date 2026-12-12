@@ -2,17 +2,23 @@ import type { CustomerRecord } from '@p2c/db';
 import {
   byName,
   type CalendarDate,
+  type Money,
   type Person,
   type Policy,
   type StageTransition,
 } from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
+import { t } from '../../i18n';
+import { namesApart } from '../../shell/name-mask';
+import { formatAmount } from '../money-view';
 import {
+  POLICY_TELLS,
   ageOn,
   allowedStages,
   birthLabel,
   birthSortKey,
   customerBoard,
+  isLivePolicy,
   kanbanColumn,
   parseBirthDate,
   parseRecordDate,
@@ -170,6 +176,31 @@ describe('customerBoard', () => {
 
     expect(cards).toHaveLength(data.customers.length);
     for (const card of cards) expect(card.since).toEqual(since.get(card.customer.id));
+  });
+});
+
+describe("a customer's policies", () => {
+  // One rule for every count of a customer's policies (T-582, mockup huy-hd.html #count).
+  it('counts a policy submitted or issued, never one cancelled', () => {
+    const issued = { ...policy('an'), issuedDate: day(9, 2), issuedFyp: 1 as Policy['issuedFyp'] };
+    expect(isLivePolicy(policy('an'))).toBe(true);
+    expect(isLivePolicy(issued)).toBe(true);
+    expect(isLivePolicy({ ...issued, cancelledDate: day(9, 3) })).toBe(false);
+  });
+
+  // Two policies alike to their issue day: the issue FYP tells their buttons apart (NEON-1790-4).
+  it('tells policies apart by their issue, then by its FYP', () => {
+    const issued = (fyp: number) => ({
+      ...policy('an'),
+      issuedDate: day(9, 2),
+      issuedFyp: fyp as Policy['issuedFyp'],
+    });
+    const rows = [issued(12_000_000), issued(9_000_000), policy('an')];
+    expect(rows.map(namesApart(rows, () => 'HĐ', POLICY_TELLS))).toEqual([
+      [t('policies.issuedOn', { date: '02/09/2026' }), formatAmount(12_000_000 as Money)],
+      [t('policies.issuedOn', { date: '02/09/2026' }), formatAmount(9_000_000 as Money)],
+      [''],
+    ]);
   });
 });
 
