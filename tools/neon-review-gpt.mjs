@@ -298,13 +298,13 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 //   past its first separator, the `\.` of a regex (`/\.\/src\//`; so `/\..\Users\…` passes);
 //   one `/` and one `\` then a part (`/\X\…`, `\/X\…`), UNC to Node: never in the run (Owner
 //   12/12/2026); then two parts or more, the first of two characters or more and with none of
-//   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null` alone, before the
-//   `)` or `&` ending it (`$(… 2> /dev/null)`, `> /dev/null&`: what follows those is never read on
-//   its own) or before a `,` (what follows is; review #1793); in `\`, none of the `\` before the
-//   first other part opening an escape of a regex or a string (`\b`, `\n`, `\r`, `\t`, `\u` and
-//   `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so `\build\…` passes,
-//   `/build/…` not; in `/`, not the shape of a JavaScript regex, `/body/flags` then the end, `,`,
-//   `)`, `.` or `;` (Owner 12/12/2026), so `/Users/s` passes too;
+//   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`, alone or with
+//   the `)`, `&` or `,` ending it (`$(… 2> /dev/null)`, `> /dev/null&`; review #1793), nothing
+//   after those (what follows them in the path is never read on its own); in `\`, none of the `\`
+//   before the first other part opening an escape of a regex or a string (`\b`, `\n`, `\r`, `\t`,
+//   `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so `\build\…`
+//   passes, `/build/…` not; in `/`, not the shape of a JavaScript regex, `/body/flags` then the
+//   end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so `/Users/s` passes too;
 // - at AT_START, UNC `\\host\share`, `//host/share` (two of a kind: `/\r\n/` is a regex), never
 //   in the run.
 // Nothing else: a path relative to the folder of the command passes (docs/setup/gpt-review.md §4
@@ -325,7 +325,7 @@ const ROOT = new RegExp(
   'g',
 );
 const REGEX_LITERAL = /^\/[^\\/]+\/[dgimsuvy]*(?:[,).;]|$)/;
-const NULL_DEVICE = /^dev\/null[)&]*(?:,|$)/i;
+const NULL_DEVICE = /^dev\/null[,)&]*$/i;
 const UNC = new RegExp(`${AT_START}${UNC_PATH}`, 'g');
 // What a path runs to: a quote, a command separator or the line's end, in quotes or as a whole
 // word of the argv (a folder may hold spaces); out of quotes, a blank too, after which comes

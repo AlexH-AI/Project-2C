@@ -723,18 +723,20 @@ describe('logScan', () => {
     }
   });
 
-  it('takes /dev/null before the `)` or `&` ending it and a list mark, but not what follows them (review #1793)', () => {
+  it('takes /dev/null before the `)`, `&` or `,` that end it, and nothing after them (review #1793)', () => {
     const bash = (script) => `& "C:\\Program Files\\Git\\bin\\bash.exe" -c "${script}"`;
     const passes = [
       bash('h=$(git -C code rev-parse HEAD 2> /dev/null); echo $h'),
       'sleep 1 > /dev/null& wait',
       bash('sleep 1 > /dev/null& wait; git -C code diff > /dev/null&& echo ok'),
       bash('x=$((git -C code status > /dev/null)); y=$(echo 2> /dev/null)&'),
-      'Get-Item /dev/null, out; Get-Item /dev/null,out',
+      'Get-Item /dev/null, out; Get-Item /dev/null,',
     ];
     expect(scan(...passes.flatMap(logged).map((command) => ran(command)))).toEqual([]);
-    // What follows a `)` or a `&` is never read on its own: no path passes after them.
-    for (const [command, path] of [
+    // What follows those marks in the same path is never read on its own: none passes after them,
+    // a part that climbs back to the root of the drive neither (Node and PowerShell read
+    // `/dev/null,x/../../X` as `C:\X`).
+    for (const [command, ...paths] of [
       ['ls /dev/nullx/y', '/dev/nullx/y'],
       ['ls /dev/null/x', '/dev/null/x'],
       [
@@ -742,11 +744,16 @@ describe('logScan', () => {
         '/dev/null)/Users/o/.codex/auth.json',
       ],
       ['ls > /dev/null&/Users/o/x', '/dev/null&/Users/o/x'],
-      // After a `,`, the next path is read on its own.
-      ['ls /dev/null,/Users/o/x', '/Users/o/x'],
+      ['Get-Content "/dev/null,x/../../Users/o/x"', '/dev/null,x/../../Users/o/x'],
+      [
+        `node -e "require('fs').readFileSync('/dev/null,x/../../Users/o/x')"`,
+        '/dev/null,x/../../Users/o/x',
+      ],
+      ['ls /dev/null,/Users/o/x', '/dev/null,/Users/o/x', '/Users/o/x'],
     ]) {
       for (const text of logged(command)) {
-        expect(scan(ran(text)), text).toEqual([`lệnh: đường dẫn ngoài thư mục chạy: ${path}`]);
+        const found = paths.map((path) => `lệnh: đường dẫn ngoài thư mục chạy: ${path}`);
+        expect(scan(ran(text)), text).toEqual(found);
       }
     }
   });
