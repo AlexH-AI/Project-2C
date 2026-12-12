@@ -85,8 +85,11 @@ export const codexEnv = (env) =>
 // The Owner picks the model and the effort in ~\.codex\config.toml (M1); none set, these.
 const DEFAULT_MODEL = { model: 'gpt-6.2-sol', effort: 'xhigh' };
 const MODEL_KEYS = { model: 'model', model_reasoning_effort: 'effort' };
-// A key, bare or in quotes, then `=`; its value a TOML string on one line, a comment after.
-const KEY_LINE = /^(?:"([A-Za-z0-9_-]+)"|'([A-Za-z0-9_-]+)'|([A-Za-z0-9_-]+))\s*=\s*(.*)$/;
+// A key, bare or in quotes, dotted or not (`a."b".c`, T-595), then `=` and its value; the value of
+// a model key a TOML string on one line, a comment after.
+const KEY_PART = String.raw`(?:[A-Za-z0-9_-]+|"[^"\\]*"|'[^']*')`;
+const KEY_LINE = new RegExp(String.raw`^(${KEY_PART}(?:\s*\.\s*${KEY_PART})*)\s*=\s*(.*)$`);
+const MODEL_KEY = /^(["']?)([A-Za-z0-9_-]+)\1$/;
 const STRING = /^(?:"([^"\\]*)"|'([^']*)')\s*(?:#.*)?$/;
 // The header of a table, `[x]` or `[[x]]`: where the keys at the top end.
 const TABLE = /^\[\[?[^[\]]+\]\]?\s*(?:#.*)?$/;
@@ -98,7 +101,8 @@ const brackets = (text) => (text.match(/\[/g) ?? []).length - (text.match(/\]/g)
  * key in a table (a profile), is not read. The lines of an array or a string on many lines are
  * skipped (review #1785); a `[` or `]` inside a string of such an array miscounts it. A key missing
  * takes DEFAULT_MODEL's value. A value that is not a one-line string holding a plain name is an
- * error of the config: it never reaches the command.
+ * error of the config: it never reaches the command. A string on many lines opens where a value
+ * starts with three quotes it does not close on that line, after a key dotted or not (T-595).
  */
 export function codexModel(toml) {
   const found = { ...DEFAULT_MODEL };
@@ -116,12 +120,12 @@ export function codexModel(toml) {
       continue;
     }
     if (TABLE.test(line)) break;
-    const [, inDouble, inSingle, bare, rest] = KEY_LINE.exec(line) ?? [];
+    const [, name, rest] = KEY_LINE.exec(line) ?? [];
     if (rest !== undefined) {
-      open = ['"""', "'''"].find((quotes) => rest.split(quotes).length === 2) ?? null;
+      open = ['"""', "'''"].find((q) => rest.startsWith(q) && !rest.includes(q, 3)) ?? null;
       if (rest.startsWith('[')) depth = brackets(rest);
     }
-    const key = inDouble ?? inSingle ?? bare;
+    const key = MODEL_KEY.exec(name ?? '')?.[2];
     if (!Object.hasOwn(MODEL_KEYS, key ?? '')) continue;
     const [, basic, literal] = STRING.exec(rest) ?? [];
     const value = basic ?? literal;
@@ -218,29 +222,22 @@ function windowReset(rateLimits) {
   return resets.length ? Math.max(...resets) : null;
 }
 
-// A line of codex's own log on stderr opens a record: time, level, target. A failed tool call is
-// logged under a target of `tools` with its output on the lines after (run R2).
-const LOG_LINE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+[A-Z]+\s+([\w:]+):/;
-
-/** stderr without the records of codex's tool calls: what a command printed is not codex's. */
-function ownStderr(stderr) {
-  let tool = false;
-  const lines = stderr.split(/\r?\n/).filter((line) => {
-    const target = LOG_LINE.exec(line)?.[1];
-    if (target !== undefined) tool = target.split('::').includes('tools');
-    return !tool;
-  });
-  return lines.join('\n').trim();
-}
+// A record of a failed tool call on codex's stderr: time, level, a target of `tools`; the
+// command's output on the lines after it (run R2). Codex's own lines need no time (`warning: …`
+// of the trial), and a command may print a line shaped like codex's log: after such a record, no
+// line is surely codex's (T-595).
+const TOOL_RECORD = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+[A-Z]+\s+(?:[\w:]+::)?tools(?:::[\w:]+)?:/m;
 
 /**
  * How one `codex exec --json` run ended, from its exit code and streams, `at` the time it ended,
  * and `rateLimits` of its rollout log (sessionInfo): `done` (exit 0, its last turn not failed:
  * like agyOutcome, review #1785); `quota` when codex itself says the usage limit or the credits
- * ran out, on stderr (its tool calls' records left out) or in an `error` / `turn.failed` event on
- * stdout, never in what the reviewer or a command wrote: `resetsAt` = the reset of the window at
- * its ceiling, else the time of "try again at", + 1 min, else 15 min (a time not after `at` is
- * skipped); `failed` with codex's error otherwise. `threadId`: the chat, for `exec resume`.
+ * ran out, in an `error` / `turn.failed` event on stdout, or on a stderr without a tool call's
+ * record (TOOL_RECORD: such a stderr is read for nothing), never in what the reviewer or a command
+ * wrote: `resetsAt` = the reset of the window at its ceiling, else the time of "try again at",
+ * + 1 min, else 15 min (a time not after `at` is skipped); `failed` with codex's error otherwise,
+ * the last of those events, else the last line of such a stderr. `threadId`: the chat, for
+ * `exec resume`.
  */
 export function codexOutcome({ code, stdout, stderr, at, rateLimits }) {
   const threadId = threadOf(stdout);
@@ -251,7 +248,7 @@ export function codexOutcome({ code, stdout, stderr, at, rateLimits }) {
     const message = e.type === 'error' ? e.message : e.type === 'turn.failed' && e.error?.message;
     return typeof message === 'string' ? [message] : [];
   });
-  const own = ownStderr(stderr);
+  const own = TOOL_RECORD.test(stderr) ? '' : stderr.trim();
   const said = [own, ...errors].filter((text) => QUOTA.test(text)).join('\n');
   if (said) {
     const next = [windowReset(rateLimits), tryAgainAt(said, at)].find((t) => t !== null && t > at);
@@ -269,18 +266,61 @@ const HOOK_NAMES = ['agents.md', '.codex', '.agents'];
 /** The names among `names` (a folder's entries) that codex could load: HOOK_NAMES, in any case. */
 export const hooksFound = (names) => names.filter((n) => HOOK_NAMES.includes(n.toLowerCase()));
 
-// A drive path as a command may type it (not the "s:" of "https:"); what it runs to: a quote, a
-// command separator or the line's end, in quotes or as a whole word of the argv (a folder may hold
-// spaces); out of quotes, a blank too, after which comes another argument (review #1785). A
-// `\\host\share` path passes, as a relative path does: G6 (f) names it not.
-const DRIVE = /(?<![A-Za-z0-9_])[A-Za-z]:[\\/]/g;
+// Where a path may start in a command (review #1785, T-595): the text's start, a blank, a quote,
+// `=`, `(`, `,`, `;`, or the colon of a PowerShell parameter (`-Path:`).
+const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
+// The absolute paths a command may type (G6 (f); the forms after the first, Owner 12/12/2026,
+// T-595), as a closed list, each with the path it names:
+// - a drive path `C:\…`, `C:/…`, but after a letter, a digit or `_` (the "s:" of "https:"); its
+//   drive split from the separator in a way PowerShell reads as one path: a quote (`C:"\…"`,
+//   `C:'\…'`) or a backtick before the colon or the separator (`` C`:\… ``, `` C:`\… ``);
+// - from a drive's folder, `C:..\…`, `C:.\…`, its drive split the same way (`C:"..\…"`,
+//   `` C`:..\… ``: Owner 12/12/2026, review #1793): the run folder on the run's drive (codex
+//   starts there), else outside;
+// - at AT_START, Git's bash (msys) `/c/…`: parts `.`, `..` and empty ones skipped before the
+//   drive (`/./c/…`, `///c/…`; `//c/…` is UNC) and after it (`/c//…`; review #1793), then two
+//   parts or more (`/a/g` is a regex), the first with none of `* ? + { } [ ] ^ |`;
+// - at AT_START, from the root of the run's drive, `\Users\…`, `/Users/…`, where no UNC path
+//   starts: the empty, `.` and `..` parts it opens with skipped (`///Users/…`, `/\Users\…`,
+//   `\..\Users\…`, `\.\\Users\…`; review #1793), but its first `.` part not right after a `\`
+//   past its first separator, the `\.` of a regex (`/\.\/src\//`; so `/\..\Users\…` passes);
+//   one `/` and one `\` then a part (`/\X\…`, `\/X\…`), UNC to Node: never in the run (Owner
+//   12/12/2026); then two parts or more, the first of two characters or more and with none of
+//   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`; in `\`, none of
+//   the `\` before the first other part opening an escape of a regex or a string (`\b`, `\n`,
+//   `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so
+//   `\build\…` passes, `/build/…` not; in `/`, not the shape of a JavaScript regex, `/body/flags`
+//   then the end, `,`, `)`, `.` or `;` (Owner 12/12/2026), so `/Users/s` passes too;
+// - at AT_START, UNC `\\host\share`, `//host/share` (two of a kind: `/\r\n/` is a regex), never
+//   in the run.
+// Nothing else: a path relative to the folder of the command passes (docs/setup/gpt-review.md §4
+// point 5).
+const DRIVE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=[\\/])/g;
+const DRIVE_HERE = /(?<![A-Za-z0-9_])([A-Za-z])`?:(["'`]?)(?=\.\.?(?:[\\/]|$|[\s"';|,)]))/g;
+// Each run of `/` read one way only: a group that splits one many ways hangs on a long run.
+const MSYS = new RegExp(String.raw`${AT_START}\/(?:\/{2,})?(?:\.\.?\/+)*([A-Za-z])\/`, 'g');
+// A separator of a path from the root: in `\`, not an escape; past the first and before a `.`
+// part, not the `\.` of a regex either.
+const SEP = String.raw`(?:\/|\\(?![bnrt]|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}))`;
+const SEP_LEAD = SEP.replace('[bnrt]', '[bnrt.]');
+const UNC_PATH = String.raw`(?:\\{2,}|\/\/)(?=[\w$.-]+[\\/]+[\w$])`;
+const ROOT = new RegExp(
+  String.raw`${AT_START}(?!${UNC_PATH})${SEP}(?=${SEP_LEAD}*(?:\.\.?${SEP}+)*[\w$])`,
+  'g',
+);
+const REGEX_LITERAL = /^\/[^\\/]+\/[dgimsuvy]*(?:[,).;]|$)/;
+const UNC = new RegExp(`${AT_START}${UNC_PATH}`, 'g');
+// What a path runs to: a quote, a command separator or the line's end, in quotes or as a whole
+// word of the argv (a folder may hold spaces); out of quotes, a blank too, after which comes
+// another argument (review #1785).
 const PATH_END = /^[^"'`;|<>\r\n]*/;
 const BARE_PATH_END = /^[^"'`;|<>\s]*/;
 // Where a name typed in a command ends (review #1785): the end, a separator, a blank, a quote, or a
 // mark of a list, a group or a pipe. One set for `~`, AppData and the folders of the root.
 const NAME_END = String.raw`(?=$|[\\/\s"';,)|])`;
-// `~` as the start of a path, not in `HEAD~1`.
-const TILDE = new RegExp(String.raw`(?:^|[\s"'=(,;])~${NAME_END}`);
+// `~` as the start of a path at AT_START, as `~`, `~\…`, `~/…`, a backtick before the separator
+// too (`` ~`\… ``): not in `HEAD~1`, nor `~user`.
+const TILDE = new RegExp(String.raw`${AT_START}~` + '`?' + NAME_END);
 // The profile, as a closed list of forms (review #1785), X one of USERPROFILE, LOCALAPPDATA,
 // APPDATA, in any case:
 // - PowerShell: `$env:X`, `${env:X}`, the drive `Env:X` with any `\` or `/` after the colon
@@ -300,32 +340,34 @@ const BASH_PROFILE = /\$\{?(?:USERPROFILE|LOCALAPPDATA|APPDATA)\b/;
 const CLIP_MAX = 80;
 
 /**
- * A path as one form: `\` and `/` alike, one separator, `.` and `..` taken, lower case. `climbs`:
+ * A path as one form: `\` and `/` alike, one separator, `.` and `..` taken, lower case. `cut`: when
  * a `..` took away a part holding a blank, which in a command may be where the path ended and the
- * next argument began (review #1785).
+ * next argument began (review #1785), the path ended at that blank; else null.
  */
 function pathKey(path) {
   const parts = [];
-  let climbs = false;
+  let cut = null;
   for (const part of path.toLowerCase().split(/[\\/]+/)) {
     if (part === '..') {
-      if (parts.length > 1) climbs ||= /\s/.test(parts.pop());
+      if (parts.length < 2) continue;
+      const gone = parts.pop();
+      if (cut === null && /\s/.test(gone)) cut = [...parts, gone.split(/\s/)[0]].join('/');
     } else if (part !== '.' && part !== '') parts.push(part);
   }
-  return { key: parts.join('/'), climbs };
+  return { key: parts.join('/'), cut };
 }
 /** A file in `folder`, at any depth. */
 const inside = (path, folder) => pathKey(path).key.startsWith(`${pathKey(folder).key}/`);
 /**
  * A path a command types (from a drive letter to its end) is in `folder`: the folder itself, then
  * its end, a separator or a list mark; not a folder whose name only starts the same
- * (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`, `Git Credential Manager`), nor a path that climbs over a
- * blank.
+ * (`pr-7-aaaaaaab`, `pr-7-aaaaaaa.worker`, `Git Credential Manager`); a path that climbs over a
+ * blank, only when it is in the folder ended at that blank too (T-595).
  */
 const startsIn = (typed, folder) => {
-  const [p, f] = [pathKey(typed), pathKey(folder).key];
-  const after = p.key.slice(f.length);
-  return !p.climbs && p.key.startsWith(f) && /^(?:$|[/,)&])/.test(after);
+  const [{ key, cut }, f] = [pathKey(typed), pathKey(folder).key];
+  const at = (path) => path.startsWith(f) && /^(?:$|[/,)&])/.test(path.slice(f.length));
+  return at(key) && (cut === null || at(cut));
 };
 const segment = (name) =>
   new RegExp(
@@ -395,15 +437,53 @@ export function loggedWords(text) {
   return words && loggedCommand(words) === text ? words : null;
 }
 
+/**
+ * The absolute paths `command` types, in the forms of DRIVE's note: what it typed, and the drive
+ * path it names (null: outside the run whatever the folders). A form starting in the opening of
+ * a form read before, up to where its path begins, is part of it: the `\Users…` of `C:"\Users…"`.
+ */
+function typedPaths(command, runDir, unc) {
+  const drive = runDir.slice(0, 1).toLowerCase();
+  const paths = [];
+  const read = ({ index, 0: start }, path, quoted = false) => {
+    if (paths.some(({ from, opened }) => index >= from && index <= opened)) return;
+    const whole = quoted || index === 0 || `"'`.includes(command[index - 1]);
+    const rest = command.slice(index + start.length);
+    const after = (whole ? PATH_END : BARE_PATH_END).exec(rest)[0].trimEnd();
+    const typed = start + after;
+    const named = path(after);
+    if (named !== undefined)
+      paths.push({ typed, named, from: index, opened: index + start.length });
+  };
+  // A path past the `.`, `..` and empty parts it opens with (review #1793).
+  const lead = (path) => path.replace(/^(?:\.{0,2}[\\/])+/, '');
+  // Two parts or more, the first of `first` characters or more and none of a regex (`\s*`).
+  const parts = (path, first) => {
+    const [head, ...tail] = path.split(/[\\/]+/);
+    return head.length >= first && !/[*?+{}[\]^|]/.test(head) && tail.some(Boolean);
+  };
+  for (const m of command.matchAll(DRIVE)) read(m, (p) => `${m[1]}:${p}`, /["']/.test(m[2]));
+  for (const m of command.matchAll(DRIVE_HERE)) {
+    read(m, (p) => (m[1].toLowerCase() === drive ? `${runDir}\\${p}` : null), /["']/.test(m[2]));
+  }
+  for (const m of command.matchAll(MSYS))
+    read(m, (p) => (parts(lead(p), 1) ? `${m[1]}:/${p}` : undefined));
+  for (const m of command.matchAll(ROOT)) {
+    const path = (p) => parts(p, 2) && !/^dev\/null$/i.test(p) && !REGEX_LITERAL.test(m[0] + p);
+    const mixed = (p) => p[0] !== m[0] && /^[\\/][^\\/]/.test(p);
+    read(m, (p) => (path(lead(p)) ? (mixed(p) ? null : `${drive}:/${p}`) : undefined));
+  }
+  for (const m of unc ? command.matchAll(UNC) : []) read(m, () => null);
+  return paths;
+}
+
 /** What one command of a run names outside its folder (G6 (f)), each as a line. */
-function commandFindings(command, { runDir, siblings, allowed }) {
+function commandFindings(command, { runDir, siblings, allowed, unc = true }) {
   const found = [];
   const permitted = [runDir, ...allowed];
-  for (const { index } of command.matchAll(DRIVE)) {
-    const whole = index === 0 || `"'`.includes(command[index - 1]);
-    const path = (whole ? PATH_END : BARE_PATH_END).exec(command.slice(index))[0].trimEnd();
-    if (!permitted.some((folder) => startsIn(path, folder)))
-      found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${clip(path)}`);
+  for (const { typed, named } of typedPaths(command, runDir, unc)) {
+    if (named === null || !permitted.some((folder) => startsIn(named, folder)))
+      found.push(`lệnh: đường dẫn ngoài thư mục chạy: ${clip(typed)}`);
   }
   if (TILDE.test(command)) found.push('lệnh: "~" (thư mục người dùng)');
   const profile = (PROFILE.exec(command) ?? BASH_PROFILE.exec(command))?.[0];
@@ -423,7 +503,8 @@ function commandFindings(command, { runDir, siblings, allowed }) {
  * (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `AppData`), or the name of another folder of the root
  * (`siblings`, the state and git folders in `own` among them); a `file_change` outside `out\`.
  * Letter case and `\` or `/` alike. A command is read as the words it ran (`loggedWords`), not as
- * codex quoted them; one not in that form, as it is and as the words a shell reads in it. An entry
+ * codex quoted them; one not in that form, as it is and as the words a shell reads in it (the text
+ * then without UNC paths: a `\\` of a "…" chunk is one `\`, T-595). An entry
  * of those two types in a shape it cannot read is a finding too: a later CLI changing `--json`
  * must not turn the check off (review #1785). Empty: nothing seen. A detector, not a wall: a path
  * relative or built in a script passes (docs/setup/gpt-review.md §4 point 5).
@@ -437,8 +518,12 @@ export function logScan(jsonl, { runDir, siblings = [], allowed = [] }) {
       if (typeof command !== 'string')
         found.add('log lạ: command_execution không có command dạng chuỗi');
       else {
-        for (const text of loggedWords(command) ?? [command, ...(shellWords(command) ?? [])]) {
-          for (const line of commandFindings(text, { runDir, siblings, allowed })) found.add(line);
+        const words = loggedWords(command);
+        const read = words ? [] : (shellWords(command) ?? []);
+        for (const [i, text] of (words ?? [command, ...read]).entries()) {
+          const unc = words !== null || i > 0 || read.length === 0;
+          for (const line of commandFindings(text, { runDir, siblings, allowed, unc }))
+            found.add(line);
         }
       }
     }

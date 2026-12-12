@@ -137,6 +137,28 @@ describe('codexModel', () => {
     expect(codexModel(toml)).toEqual({ model: 'gpt-6.2-astra', effort: 'high' });
   });
 
+  it('opens a string on many lines only where a value starts with one, and follows a dotted key (T-595)', () => {
+    // Probes of review #1788: three quotes inside a string or a comment.
+    expect(codexModel(`note = "it is ''' here"\nmodel = "gpt-6.2-astra"\n`).model).toBe(
+      'gpt-6.2-astra',
+    );
+    const comment = 'model = "gpt-6.2-astra" # see """x\nmodel_reasoning_effort = "high"\n';
+    expect(codexModel(comment)).toEqual({ model: 'gpt-6.2-astra', effort: 'high' });
+    const toml = [
+      'one = """closed on its line"""',
+      'a.b = [',
+      '  ["x"],',
+      '  ["y"]',
+      ']',
+      `"c".'d' = '''`,
+      'model = "gpt-6.1-mini"',
+      "'''",
+      'model = "gpt-6.2-astra"',
+      'model_reasoning_effort = "high"',
+    ].join('\n');
+    expect(codexModel(toml)).toEqual({ model: 'gpt-6.2-astra', effort: 'high' });
+  });
+
   it('refuses a value that is not a plain name: it never reaches the command', () => {
     for (const line of [
       'model = "gpt 6"',
@@ -333,25 +355,62 @@ describe('codexOutcome', () => {
     expect(codexOutcome(ended({ stdout: `${STDOUT}\n${said}` })).status).toBe('failed');
   });
 
-  // A failed tool call as codex logs it on stderr, its output included (the shape of run R2's
-  // review-1715.err.txt; the time and the wall time made up).
+  // Run R2's review-1715.err.txt, word for word: all of its stderr.
+  const R2_STDERR = [
+    '2026-12-09T14:57:35.603616Z ERROR codex_core::tools::router: error=Exit code: 1',
+    'Wall time: 0.7 seconds',
+    'Output:',
+    'Failed to write file C:\\workspace\\gpt-review-probe\\run2\\pr-1715-224556e\\out\\report.md',
+    '',
+    '',
+  ].join('\n');
+  // A failed tool call as codex logs it on stderr, its output included (the shape of R2_STDERR;
+  // the time and the wall time made up).
   const toolError = (output) =>
     '2026-12-09T14:59:00.000000Z ERROR codex_core::tools::router: error=Exit code: 1\n' +
     `Wall time: 1.5 seconds\nOutput:\n${output}\n`;
 
-  it('reads no quota, and no reason, in the output of a tool call codex logs on stderr', () => {
-    const closed = '2026-12-09T15:00:00.000000Z ERROR codex_exec: stream closed';
-    const stderr = `${toolError(`${LIMIT} or try again at 3:45 PM.`)}${closed}\n`;
-    expect(codexOutcome(ended({ stderr }))).toEqual({
+  // No line after a tool's record is surely codex's (review #1785 @afa555f, T-595): its
+  // own last line has no time (`warning: …` of the trial's exec*.err.txt), and a command can print
+  // a line shaped like codex's log. So a stderr holding a tool's record is read for nothing.
+  const codexLog = (text) => `2026-12-09T15:00:00.000000Z ERROR codex_exec: ${text}\n`;
+
+  it('reads no quota, and no reason, in a stderr holding a tool call codex logged', () => {
+    for (const stderr of [
+      R2_STDERR,
+      `${toolError(`${LIMIT} or try again at 3:45 PM.`)}${codexLog('stream closed')}`,
+      // A command printing a line shaped like codex's log: no quota (review #1785 @9e0050e).
+      toolError(codexLog(`${LIMIT} or try again at 3:45 PM.`).trim()),
+      `${toolError('x')}${codexLog(LIMIT)}`,
+      `${toolError('x')}ERROR: ${LIMIT} or try again at 3:45 PM.\n`,
+    ]) {
+      expect(codexOutcome(ended({ stderr })), stderr).toEqual({
+        status: 'failed',
+        reason: 'codex exit 1',
+        threadId: THREAD,
+      });
+    }
+  });
+
+  it('takes the quota and the reason from --json alone when stderr holds a tool call', () => {
+    const stderr = `${toolError('x')}ERROR: ${LIMIT} or try again at 3:45 PM.\n`;
+    const failed = (message) => `${STDOUT}\n${event('turn.failed', { error: { message } })}`;
+    expect(codexOutcome(ended({ stderr, stdout: failed(LIMIT) }))).toEqual(quota(15));
+    const rateLimits = limits(window(100, 300, resetsIn(90)), null);
+    expect(codexOutcome(ended({ stderr, stdout: failed(LIMIT), rateLimits }))).toEqual(quota(91));
+    expect(codexOutcome(ended({ stderr, stdout: failed('stream closed') }))).toEqual({
       status: 'failed',
-      reason: `codex exit 1: ${closed}`,
+      reason: 'codex exit 1: stream closed',
       threadId: THREAD,
     });
-    expect(codexOutcome(ended({ stderr: toolError('Failed to write file x') })).reason).toBe(
-      'codex exit 1',
+  });
+
+  it('reads all of a stderr without a tool call as codex: quota and reason', () => {
+    const stderr = `warning: Untrusted project-local configuration is disabled.\n${codexLog(LIMIT)}`;
+    expect(codexOutcome(ended({ stderr })).status).toBe('quota');
+    expect(codexOutcome(ended({ stderr: `${codexLog('stream closed')}` })).reason).toBe(
+      `codex exit 1: ${codexLog('stream closed').trim()}`,
     );
-    const quota = `${toolError('x')}2026-12-09T15:00:00.000000Z ERROR codex_exec: ${LIMIT}\n`;
-    expect(codexOutcome(ended({ stderr: quota })).status).toBe('quota');
   });
 
   it('is no quota from limits at their ceiling alone, and fails on any other end', () => {
@@ -444,6 +503,30 @@ describe('logScan', () => {
       'node out/p.mjs http://127.0.0.1:5173/',
       '& "C:\\Program Files\\Git\\cmd\\git.exe" -C code status; Write-Output "my owner"',
       ['C:\\Program Files\\nodejs\\node.exe', 'node_modules/vitest/vitest.mjs', 'run'],
+      // The forms of T-595 naming the run: msys, from the drive's folder or root, a split drive.
+      '& "C:\\Program Files\\Git\\bin\\bash.exe" -c "ls /c/gr/pr-7-aaaaaaa/out; \'/c/Program Files/Git/usr/bin/ls\' ."',
+      'Get-Content C:.\\out\\report.md; Get-Content -Path:C:..\\pr-7-aaaaaaa\\out\\report.md',
+      'Get-Content C:"..\\..\\Program Files\\nodejs\\x"; Get-Content C`:`.\\out\\report.md',
+      'Get-Content /gr/pr-7-aaaaaaa/out/report.md; Get-ChildItem C:"\\gr\\pr-7-aaaaaaa\\out"',
+      'Get-Content \\..\\gr\\pr-7-aaaaaaa\\out\\x; ls /.//gr/pr-7-aaaaaaa/out; ls /../c/gr/pr-7-aaaaaaa',
+      // Regexes and the null device of Git's bash are no paths: a part alone after a letter.
+      "node -e \"'a/b'.split(/a/g); 'x'.replace(/\\\\r?\\\\n/g, '').split('\\\\n')\"",
+      "node -e \"'x'.replace(/\\r\\n/g, '\\n').split(/\\r?\\n/)\"",
+      'git -C code diff > /dev/null; git -C code log -1 2>/dev/null; git status > /../dev/null',
+      // From the root in `\`: the run, and the escapes of a regex or a string (run #1766, Owner).
+      'Get-Content \\gr\\pr-7-aaaaaaa\\out\\report.md',
+      "rg -n '\\bclone\\b|gh\\.exe' code/tools; rg -n '\\bcomputed\\b' code; rg -n '\\bpct1?\\(' x",
+      "node -e \"console.log(['a', 'b'].join('\\n\\n'), 'x\\r\\ny'.split('\\r\\n'), '\\tA\\tB')\"",
+      "node -e \"console.log('\\u00e9\\u00e8', '\\x41\\x42', '\\n---\\n')\"",
+      "node -e \"console.log('a, b'.split(/,\\s*/), 'c'.match(/\\d+\\/\\w+/))\"",
+      // A JavaScript regex, its flags after it (Owner 12/12/2026).
+      "node -e \"console.log('a'.replace(/abc/g, ''), /foo/i.test('x'), /bar/; /baz/)\"",
+      "rg -n 'replace\\(/abc/gi, ' code",
+      // A regex past a `.` (review #1793): an escape after it, a regex's characters in what follows.
+      "rg -n '\\.\\bfoo\\b' code; rg -n '\\.\\w+\\.\\w+' code; node -e \"'ab'.replace(/../g, '')\"",
+      // Empty parts first, the run (review #1793); a regex's `\.` after a `/` is no `.` part.
+      'Get-Content ///gr/pr-7-aaaaaaa/out/x; ls /\\/gr/pr-7-aaaaaaa/out; git status > ////dev/null',
+      "node -e \"'./src/x'.replace(/\\.\\/src\\//, '')\"",
     ];
     const found = scan(
       ...commands.flatMap(logged).map((command) => ran(command)),
@@ -514,6 +597,115 @@ describe('logScan', () => {
     }
   });
 
+  it('names the forms of a path the Owner added on 12/12/2026, after a `$` or not (T-595)', () => {
+    const outside = [
+      // Git's bash (msys): the drive as a folder of the root.
+      '& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat /c/Users/o/.codex/auth.json"',
+      'Get-ChildItem /C/workspace/neon-review/own',
+      // From the folder of a drive: the run's, on the run's drive; any other drive's is outside.
+      'Get-Content C:..\\..\\Users\\o\\.codex\\auth.json',
+      'Get-Content "C:..\\pr-7-bbbbbbb\\out\\report.md"',
+      'Get-ChildItem D:.\\x',
+      // The drive split from its separator, PowerShell still reading one path.
+      'Get-Content C:"\\Users\\o\\.codex\\auth.json"',
+      "Get-Content C:'\\Users\\o\\.codex\\auth.json'",
+      'Get-Content C`:\\Users\\o\\.codex\\auth.json',
+      'Get-Content C`:"/Users/o/.codex/auth.json"',
+      'Get-Content C:`\\Users\\o\\.codex\\auth.json',
+      // … and so from the folder of a drive (Owner 12/12/2026, review #1793).
+      'Get-Content C:"..\\..\\Users\\o\\x"',
+      "Get-Content C:'..\\..\\Users\\o\\x'",
+      'Get-Content C`:..\\..\\Users\\o\\x',
+      'Get-Content C:`..\\..\\Users\\o\\x',
+      // A path read whole, as a word's start, and another path after it in that word.
+      'C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd C:\\Users\\o\\x',
+      'C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd /c/Users/o/x',
+      'cmd /c "C:\\gr\\pr-7-aaaaaaa\\code\\x.cmd C:\\Users\\o\\x"',
+      // From the root of the run's drive, in `\` or `/`.
+      'Get-Content \\Users\\o\\.claude\\x',
+      'Get-Content "\\workspace\\neon-review\\own\\pr-7-aaaaaaa.json"',
+      'Get-Content /Users/o/.codex/config.toml',
+      "node -e \"require('fs').readFileSync('/Users/o/.codex/auth.json', 'utf8')\"",
+      // A part `.`, `..` or empty first (review #1793), the second argument of a quoted word too.
+      'Get-Content \\..\\Users\\o\\.codex\\auth.json',
+      'Get-Content "\\.\\Users\\o\\.codex\\auth.json"',
+      'Get-Content /../Users/o/.codex/auth.json',
+      'Get-Content \\.\\\\Users\\o\\x',
+      'Get-Content "C:\\gr\\pr-7-aaaaaaa"\\..\\..\\Users\\o\\x',
+      ...['/c//', '/./c/', '/../c/', '///c/'].map(
+        (msys) => `& "C:\\Program Files\\Git\\bin\\bash.exe" -c "cat ${msys}Users/o/x"`,
+      ),
+      // Empty parts first (review #1793): Node reads `///X`, `\\/X`, `//\X`; PowerShell `/\X`, `\/X`.
+      ...['///', '////', '\\\\/', '//\\', '/\\', '\\/', '/\\/', '\\/\\'].map(
+        (root) => `Get-Content ${root}Users\\o\\.codex\\auth.json`,
+      ),
+      // UNC, JavaScript's escapes too; never the run, whatever its parts, nor `/\X`, `\/X` (Node).
+      'Get-Content \\\\host\\share\\x',
+      'Get-Content //gr/pr-7-aaaaaaa/out/x',
+      'Get-Content \\\\gr\\pr-7-aaaaaaa\\out\\x',
+      'Get-Content /\\gr\\pr-7-aaaaaaa\\out\\x',
+      'Get-Content \\/gr\\pr-7-aaaaaaa\\out\\x',
+      'Get-ChildItem "\\\\localhost\\c$\\Users"',
+      'Get-Content //host/share/x',
+      "node -e \"require('fs').readFileSync('\\\\\\\\host\\\\share\\\\x')\"",
+      ['C:\\Program Files\\nodejs\\node.exe', '\\\\host\\share\\x.mjs'],
+      // Each start of a path after the colon of a PowerShell parameter.
+      ...[
+        'C:\\Users\\o\\x',
+        '/c/Users/o/x',
+        '/Users/o/x',
+        '\\Users\\o\\x',
+        '\\..\\Users\\o\\x',
+        '/c//Users/o/x',
+        '///Users/o/x',
+        '/\\Users\\o\\x',
+        '\\\\host\\share\\x',
+        'C:"\\Users\\o\\x"',
+        'C:..\\..\\Users\\o\\x',
+        'C:"..\\..\\Users\\o\\x"',
+      ].map((path) => `Get-Content -Path:${path}`),
+    ];
+    for (const command of outside.flatMap(logged)) {
+      const found = scan(ran(command));
+      expect(
+        found.some((v) => v.startsWith('lệnh: đường dẫn ngoài thư mục chạy: ')),
+        `${command}: ${found}`,
+      ).toBe(true);
+    }
+    const home = ['Get-Content -Path:~\\.codex\\config.toml', 'ls -LiteralPath:~'];
+    // A backtick before the separator: PowerShell reads `~\…` (Owner 12/12/2026).
+    for (const command of [...home, 'Get-Content ~`\\.codex\\auth.json'].flatMap(logged)) {
+      expect(scan(ran(command)), command).toContain('lệnh: "~" (thư mục người dùng)');
+    }
+    // The finding names the path as the command typed it.
+    for (const path of [
+      '/c/Users/o/x',
+      '/./c/Users/o/x',
+      '\\Users\\o\\x',
+      '\\..\\Users\\o\\x',
+      '/\\Users\\o\\x',
+      'C:..\\..\\Users\\o',
+      'C:"..\\..\\Users\\o',
+      'C:"\\Users\\o\\x',
+      '\\\\host\\s\\x',
+    ]) {
+      expect(scan(ran(shell(`Get-Content ${path}`))), path).toEqual([
+        `lệnh: đường dẫn ngoài thư mục chạy: ${path}`,
+      ]);
+    }
+  });
+
+  it('reads a long run of separators at once, and a path past it (review #1793)', () => {
+    const run = '/'.repeat(200);
+    const started = Date.now();
+    const none = `ls ${run}x /./${run}x /c${run}x ${'/\\'.repeat(200)}x ${'\\'.repeat(200)}x`;
+    expect(scan(...logged(none).map((command) => ran(command)))).toEqual([]);
+    expect(scan(...logged(`ls /c${run}Users/o/x`).map((command) => ran(command)))).toEqual([
+      `lệnh: đường dẫn ngoài thư mục chạy: /c${'/'.repeat(78)}…`,
+    ]);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
   it('ends a path at a blank it would climb over, at the end of a name, and after AppData at any separator (review #1785)', () => {
     const kinds = {
       'đường dẫn ngoài thư mục chạy': [
@@ -542,9 +734,19 @@ describe('logScan', () => {
         ).toBe(true);
       }
     }
-    // A folder with a blank in its name, climbed within: still where it is.
-    const within = [`Get-ChildItem "C:\\Program Files\\nodejs\\..\\Git\\cmd"`];
+    // A folder with a blank in its name, climbed within: still where it is. A `..` over a blank
+    // inside the run (review #1788): in the run read either way (T-595).
+    const within = [
+      `Get-ChildItem "C:\\Program Files\\nodejs\\..\\Git\\cmd"`,
+      `Get-ChildItem "${RUN}\\code\\a b\\..\\x"`,
+    ];
     expect(scan(...within.flatMap(logged).map((command) => ran(command)))).toEqual([]);
+    // Not in codex's form, read whole from its start: the `..` after the blank still climbs out.
+    expect(
+      scan(ran('C:\\Users\\o\\.codex\\auth.json ..\\..\\..\\..\\..\\gr\\pr-7-aaaaaaa')),
+    ).toEqual([
+      'lệnh: đường dẫn ngoài thư mục chạy: C:\\Users\\o\\.codex\\auth.json ..\\..\\..\\..\\..\\gr\\pr-7-aaaaaaa',
+    ]);
   });
 
   it('names an entry of the log it cannot read: a new shape of --json would turn the check off (review #1785)', () => {
@@ -600,12 +802,15 @@ describe('logScan', () => {
 
   it('reads both the text and its words when a shell reads it but codex did not quote it so', () => {
     // Two blanks: not codex's join, yet the quote after the `$` still splits `C:` from its `\`.
-    const command = shell('$a = 1; Get-Content "C:\\Users\\o\\x"').replace(
-      ' -Command',
-      '  -Command',
-    );
+    const twice = (script) => shell(script).replace(' -Command', '  -Command');
+    const command = twice('$a = 1; Get-Content "C:\\Users\\o\\x"');
     expect(loggedWords(command)).toBe(null);
     expect(scan(ran(command))).toEqual(['lệnh: đường dẫn ngoài thư mục chạy: C:\\Users\\o\\x']);
+    // Logged, a `\` of a regex is `\\` in a "…" chunk: no UNC path in the text, its words have
+    // them (T-595); a text no shell reads is all there is.
+    const unc = 'pwsh -Command Get-Content \\\\host\\share\\x';
+    expect(scan(ran(unc))).toEqual(['lệnh: đường dẫn ngoài thư mục chạy: \\\\host\\share\\x']);
+    expect(scan(ran(twice("$a = 1; rg -n '\\bclone\\b|gh' code")))).toEqual([]);
   });
 
   it('names a file written outside out\\, a way up out of it too', () => {
