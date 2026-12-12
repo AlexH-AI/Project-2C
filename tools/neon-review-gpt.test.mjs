@@ -525,7 +525,7 @@ describe('logScan', () => {
       // A regex past a `.` (review #1793): an escape after it, a regex's characters in what follows.
       "rg -n '\\.\\bfoo\\b' code; rg -n '\\.\\w+\\.\\w+' code; node -e \"'ab'.replace(/../g, '')\"",
       // Empty parts first, the run (review #1793); a regex's `\.` after a `/` is no `.` part.
-      'Get-Content ///gr/pr-7-aaaaaaa/out/x; ls /\\gr\\pr-7-aaaaaaa\\out; git status > ////dev/null',
+      'Get-Content ///gr/pr-7-aaaaaaa/out/x; ls /\\/gr/pr-7-aaaaaaa/out; git status > ////dev/null',
       "node -e \"'./src/x'.replace(/\\.\\/src\\//, '')\"",
     ];
     const found = scan(
@@ -639,10 +639,12 @@ describe('logScan', () => {
       ...['///', '////', '\\\\/', '//\\', '/\\', '\\/', '/\\/', '\\/\\'].map(
         (root) => `Get-Content ${root}Users\\o\\.codex\\auth.json`,
       ),
-      // UNC, JavaScript's escapes too; never the run, whatever its parts.
+      // UNC, JavaScript's escapes too; never the run, whatever its parts, nor `/\X`, `\/X` (Node).
       'Get-Content \\\\host\\share\\x',
       'Get-Content //gr/pr-7-aaaaaaa/out/x',
       'Get-Content \\\\gr\\pr-7-aaaaaaa\\out\\x',
+      'Get-Content /\\gr\\pr-7-aaaaaaa\\out\\x',
+      'Get-Content \\/gr\\pr-7-aaaaaaa\\out\\x',
       'Get-ChildItem "\\\\localhost\\c$\\Users"',
       'Get-Content //host/share/x',
       "node -e \"require('fs').readFileSync('\\\\\\\\host\\\\share\\\\x')\"",

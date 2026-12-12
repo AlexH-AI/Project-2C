@@ -284,7 +284,8 @@ const AT_START = String.raw`(?<=^|[\s"'=(,;]|(?:^|\s)-\w+:)`;
 //   starts: the empty, `.` and `..` parts it opens with skipped (`///Users/…`, `/\Users\…`,
 //   `\..\Users\…`, `\.\\Users\…`; review #1793), but its first `.` part not right after a `\`
 //   past its first separator, the `\.` of a regex (`/\.\/src\//`; so `/\..\Users\…` passes);
-//   then two parts or more, the first of two characters or more and with none of
+//   one `/` and one `\` then a part (`/\X\…`, `\/X\…`), UNC to Node: never in the run (Owner
+//   12/12/2026); then two parts or more, the first of two characters or more and with none of
 //   `* ? + { } [ ] ^ |` (`split(/,\s*/)`; a glob there passes), but `/dev/null`; in `\`, none of
 //   the `\` before the first other part opening an escape of a regex or a string (`\b`, `\n`,
 //   `\r`, `\t`, `\u` and `\x` with hex digits: Owner 12/12/2026, `'\bclone\b'` of run #1766), so
@@ -469,7 +470,8 @@ function typedPaths(command, runDir, unc) {
     read(m, (p) => (parts(lead(p), 1) ? `${m[1]}:/${p}` : undefined));
   for (const m of command.matchAll(ROOT)) {
     const path = (p) => parts(p, 2) && !/^dev\/null$/i.test(p) && !REGEX_LITERAL.test(m[0] + p);
-    read(m, (p) => (path(lead(p)) ? `${drive}:/${p}` : undefined));
+    const mixed = (p) => p[0] !== m[0] && /^[\\/][^\\/]/.test(p);
+    read(m, (p) => (path(lead(p)) ? (mixed(p) ? null : `${drive}:/${p}`) : undefined));
   }
   for (const m of unc ? command.matchAll(UNC) : []) read(m, () => null);
   return paths;
