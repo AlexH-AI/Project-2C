@@ -1,18 +1,26 @@
+/* global URL */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   EXIT,
   STALE_HEAD_MS,
+  SWITCH_AFTER_MS,
   ciState,
   fixState,
   heldFor,
   neonState,
+  newestRealRun,
   parseArgs,
   prForIssue,
+  reopensAt,
   report,
   reviewState,
+  runRoots,
+  statusLine,
   titleState,
   waitFor,
 } from './auto-wait-core.mjs';
+import { statusOf } from './neon-review-core.mjs';
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const OLD = '0110000aaaa1111bbbb2222cccc3333dddd44444';
@@ -794,7 +802,7 @@ describe('reviewState --final (ADR-0001 M17)', () => {
   it('waits while the REVIEW of the head is not the final one', () => {
     expect(final([reviewWith('CHANGES', PENDING)])).toEqual({
       done: false,
-      text: 'REVIEW CHANGES @abc1234 is not final: no REVIEW-NEON of the head yet',
+      text: 'REVIEW CHANGES @abc1234 is not final: no REVIEW-NEON or REVIEW-GPT of the head yet',
     });
     expect(final([reviewWith('PASS', PENDING), neonOf(3)])).toEqual({
       done: false,
@@ -829,6 +837,31 @@ describe('reviewState --final (ADR-0001 M17)', () => {
       done: true,
     });
     expect(reads).toBe(1);
+  });
+
+  it('reads the REVIEW-GPT of the head and its check the same way (ADR-0001 M20)', () => {
+    const gpt = (findings) => ({
+      authorAssociation: 'OWNER',
+      url: 'https://github.com/o/r/pull/941#issuecomment-10',
+      body: `REVIEW-GPT: CHANGES\nPR #941, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.`,
+    });
+    const gChecked = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
+    expect(final([reviewWith('PASS', PENDING), gpt(2)])).toEqual({
+      done: false,
+      text: 'REVIEW PASS @abc1234 is not final: REVIEW-GPT has 2 finding(s), not checked yet',
+    });
+    expect(final([reviewWith('PASS', PENDING), gpt(2), reviewWith('PASS', CHECKED)]).done).toBe(
+      false,
+    );
+    expect(final([reviewWith('PASS', PENDING), gpt(2), reviewWith('PASS', gChecked)])).toEqual({
+      done: true,
+      code: EXIT.done,
+      text: 'REVIEW PASS @abc1234, level low, final',
+    });
+    expect(final([reviewWith('CHANGES', PENDING), gpt(0)])).toMatchObject({
+      done: true,
+      code: EXIT.bad,
+    });
   });
 
   it('keeps the other waits of review', () => {
@@ -895,6 +928,107 @@ describe('neonState (ADR-0001 M17)', () => {
     );
   });
 
+  describe('with GPT as the second reviewer (ADR-0001 M20, T-579)', () => {
+    const NOW = Date.parse('2026-12-13T10:00:00.000Z');
+    const now = () => NOW;
+    const of = (reviewer, code, text) => () => ({ code, text, reviewer });
+    const quota = (reviewer, ms) =>
+      of(reviewer, 2, `quota: mở lại lúc ${new Date(NOW + ms).toISOString()}`);
+    const gptOf = (findings) => ({
+      authorAssociation: 'OWNER',
+      url: 'https://github.com/o/r/pull/941#issuecomment-10',
+      body: `REVIEW-GPT: CHANGES\nPR #941, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)\n\n# Báo cáo`,
+    });
+
+    it('switches when Neon waits for a quota that reopens more than 2 minutes on (Owner 12/12/2026)', () => {
+      expect(SWITCH_AFTER_MS).toBe(2 * 60000);
+      for (const ms of [SWITCH_AFTER_MS, SWITCH_AFTER_MS - 1000, 0, -60000]) {
+        expect(neonState(pr(), { status: quota('neon', ms), now }), String(ms)).toMatchObject({
+          done: false,
+        });
+      }
+      for (const ms of [SWITCH_AFTER_MS + 1000, 13 * 60000, 3 * 3600000]) {
+        expect(neonState(pr(), { status: quota('neon', ms), now }), String(ms)).toEqual({
+          done: true,
+          code: EXIT.switch,
+          text: `@abc1234 Neon quota: mở lại lúc ${new Date(NOW + ms).toISOString()}, more than 2 min from now: switch to GPT`,
+        });
+      }
+    });
+
+    it('waits for the quota of GPT however long, and for a run of either that goes on', () => {
+      expect(neonState(pr(), { status: quota('gpt', 3 * 3600000), now })).toEqual({
+        done: false,
+        text: `@abc1234 GPT quota: mở lại lúc ${new Date(NOW + 3 * 3600000).toISOString()}`,
+      });
+      for (const reviewer of ['neon', 'gpt']) {
+        expect(neonState(pr(), { status: of(reviewer, 2, 'running (lần 2)'), now })).toMatchObject({
+          done: false,
+        });
+      }
+    });
+
+    it('asks to look at a Neon quota whose time it cannot read', () => {
+      for (const text of [
+        'quota: mở lại lúc undefined',
+        'quota: mở lại lúc 2026-13-45T99:00:00Z',
+      ]) {
+        expect(neonState(pr(), { status: of('neon', 2, text), now })).toEqual({
+          done: true,
+          code: EXIT.look,
+          text: `@abc1234 Neon ${text}: no time it reopens`,
+        });
+      }
+    });
+
+    it('is done on the REVIEW-GPT of the head, bad when the GPT run failed, look when none', () => {
+      const url = 'https://github.com/o/r/pull/941#issuecomment-10';
+      expect(
+        neonState(pr({ comments: [neonOf(1), gptOf(3)] }), {
+          status: of('gpt', 0, `done CHANGES ${url}`),
+          now,
+        }),
+      ).toEqual({
+        done: true,
+        code: EXIT.done,
+        text: `REVIEW-GPT CHANGES @abc1234, 3 finding(s): ${url}`,
+      });
+      // A run of Neon reads its own report, not a newer REVIEW-GPT.
+      expect(
+        neonState(pr({ comments: [neonOf(1), gptOf(3)] }), {
+          status: of('neon', 0, 'done CHANGES x'),
+          now,
+        }).text,
+      ).toMatch(/^REVIEW-NEON CHANGES @abc1234, 1 finding/);
+      expect(neonState(pr(), { status: of('gpt', 1, 'failed: soát log: …'), now })).toEqual({
+        done: true,
+        code: EXIT.bad,
+        text: '@abc1234 GPT failed: soát log: …',
+      });
+      expect(neonState(pr(), { status: of('neon', 4, 'none'), now })).toMatchObject({
+        done: true,
+        code: EXIT.look,
+      });
+    });
+
+    it('names the newest run on this machine when the head has none, for the reviewer to start', () => {
+      const newest = () => ({
+        reviewer: 'gpt',
+        pr: 1790,
+        head: 'def5678',
+        startedAt: '2026-12-12T08:10:10.626Z',
+      });
+      expect(neonState(pr(), { status: of('neon', 4, 'none'), now, newest })).toEqual({
+        done: true,
+        code: EXIT.look,
+        text: 'no Neon run for @abc1234; newest run on this machine: GPT #1790 @def5678, started 2026-12-12T08:10:10.626Z',
+      });
+      expect(neonState(pr(), { status: of('neon', 4, 'none'), now, newest: () => null }).text).toBe(
+        'no Neon run for @abc1234; newest run on this machine: none',
+      );
+    });
+  });
+
   it('asks of the SHA given, and stops for a PR no longer open', () => {
     neonState(pr(), { sha: OLD.slice(0, 7), status: status(2, 'running (lần 1)') });
     expect(status.asked).toBe(OLD.slice(0, 7));
@@ -906,6 +1040,116 @@ describe('neonState (ADR-0001 M17)', () => {
       code: EXIT.look,
       text: 'PR #941 is MERGED',
     });
+  });
+});
+
+describe('statusLine (ADR-0001 M20, T-579)', () => {
+  it('reads the reviewer and the state of the last line of neon-review status, GPT as NEON', () => {
+    const url = 'https://github.com/o/r/pull/941#issuecomment-10';
+    for (const [name, reviewer] of [
+      ['NEON', 'neon'],
+      ['GPT', 'gpt'],
+    ]) {
+      for (const state of [
+        `done CHANGES ${url}`,
+        'quota: mở lại lúc 2026-12-13T10:05:00.000Z',
+        'failed: soát log: lệnh có đường dẫn ngoài thư mục chạy',
+        'running (lần 1)',
+        'none',
+      ]) {
+        expect(statusLine(`noise\n${name} #941 @abc1234: ${state}\n`)).toEqual({ reviewer, state });
+      }
+      expect(statusLine(`${name} #941: no run to stop`)).toEqual({
+        reviewer,
+        state: 'no run to stop',
+      });
+    }
+  });
+
+  it('gives no reviewer for a line of no known reviewer, and keeps the line', () => {
+    for (const line of ['CODEX #941 @abc1234: done', 'Error: boom', 'neon #941 @abc1234: none']) {
+      expect(statusLine(`${line}\r\n`)).toEqual({ reviewer: null, state: line });
+    }
+    expect(statusLine('')).toEqual({ reviewer: null, state: '' });
+  });
+
+  it('reads what statusOf of neon-review-core writes for a quota', () => {
+    const at = '2026-12-13T10:05:00.000Z';
+    const { text } = statusOf(
+      { status: 'quota', resetsAt: at, beatAt: '2026-12-13T10:00:00.000Z', pid: 1 },
+      { now: Date.parse('2026-12-13T10:00:30.000Z'), alive: true },
+    );
+    expect(reopensAt(text)).toBe(Date.parse(at));
+    expect(reopensAt('running (lần 1)')).toBeNull();
+    expect(reopensAt('quota: mở lại lúc soon')).toBeNaN();
+  });
+});
+
+describe('newestRealRun (ADR-0001 M20, T-579)', () => {
+  const run = (reviewer, pr, head, startedAt, more = {}) => ({
+    reviewer,
+    pr,
+    head,
+    startedAt,
+    ...more,
+  });
+
+  it('takes the run started last in either root, a dry run never', () => {
+    const states = [
+      run('neon', 1792, 'd90cdd1', '2026-12-12T03:22:34.804Z', { status: 'stopped' }),
+      run('gpt', 1766, '1cfb167', '2026-12-12T08:10:10.626Z', { dryRun: true }),
+      run('neon', 1790, '0871dbf', '2026-12-11T21:30:24.949Z'),
+    ];
+    expect(newestRealRun(states)).toEqual({
+      reviewer: 'neon',
+      pr: 1792,
+      head: 'd90cdd1',
+      startedAt: '2026-12-12T03:22:34.804Z',
+    });
+    expect(
+      newestRealRun([...states, run('gpt', 1793, 'aaaaaaa', '2026-12-13T01:00:00.000Z')]),
+    ).toMatchObject({
+      reviewer: 'gpt',
+      pr: 1793,
+    });
+  });
+
+  it('gives null when there is no run but dry runs, or none at all; skips a time it cannot read', () => {
+    expect(newestRealRun([])).toBeNull();
+    expect(
+      newestRealRun([run('gpt', 1766, '1cfb167', '2026-12-12T08:10:10.626Z', { dryRun: true })]),
+    ).toBeNull();
+    expect(
+      newestRealRun([
+        run('gpt', 1, 'aaaaaaa', 'soon'),
+        run('neon', 2, 'bbbbbbb', '2026-12-01T00:00:00Z'),
+      ]),
+    ).toMatchObject({
+      pr: 2,
+    });
+  });
+});
+
+describe('runRoots (ADR-0001 M20, T-579)', () => {
+  it('has the roots of tools/neon-review.mjs: its variables, else its defaults', () => {
+    expect(runRoots({ env: {}, win: true, home: 'C:\\Users\\o' })).toEqual({
+      neon: 'C:\\workspace\\neon-review',
+      gpt: 'C:\\workspace\\gpt-review',
+    });
+    expect(
+      runRoots({
+        env: { NEON_REVIEW_ROOT: 'D:\\n', GPT_REVIEW_ROOT: 'D:\\g' },
+        win: true,
+        home: 'x',
+      }),
+    ).toEqual({ neon: 'D:\\n', gpt: 'D:\\g' });
+    const source = readFileSync(new URL('./neon-review.mjs', import.meta.url), 'utf8');
+    for (const text of [
+      "process.env.NEON_REVIEW_ROOT ||\n      (win ? 'C:\\\\workspace\\\\neon-review' : join(homedir(), 'neon-review'))",
+      "process.env.GPT_REVIEW_ROOT ||\n      (win ? 'C:\\\\workspace\\\\gpt-review' : join(homedir(), 'gpt-review'))",
+    ]) {
+      expect(source).toContain(text);
+    }
   });
 });
 

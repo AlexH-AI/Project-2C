@@ -82,30 +82,57 @@ export const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 /** A REVIEW comment names 7 or more digits of a SHA, gh gives all 40: one is a prefix of the other. */
 export const sameSha = (a, b) => a.startsWith(b) || b.startsWith(a);
 
+/** `text` in a regular expression, word for word. */
+export const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // The lines of a comment, its accents in one form however they were typed.
 const linesOf = (body) => body.normalize('NFC').split(/\r?\n/);
 
+// The second reviewers of a PR (ADR-0001 M17, M20), by the name their line of a REVIEW opens with.
+// The report of each opens with its label, REVIEW-<NAME>: SECOND_REVIEWER of neon-review-core.mjs
+// (which imports this module) says the same, a test checks.
+export const SECOND_NAMES = ['Neon', 'GPT'];
+/** The label the report of the second reviewer `name` opens with: REVIEW-NEON, REVIEW-GPT. */
+export const labelOf = (name) => `REVIEW-${name.toUpperCase()}`;
+const LABELS = SECOND_NAMES.map(labelOf);
+/** The name of the second reviewer whose report opens with `label`; undefined for any other. */
+export const nameOf = (label) => SECOND_NAMES.find((name) => labelOf(name) === label);
+
+const LINE_NAME = new RegExp(`^(${SECOND_NAMES.join('|')}):`);
+// A label as a word of its own: not REVIEW-NEONX, not X-REVIEW-GPT.
+const LABEL_WORD = new RegExp(`(?<![\\w-])(${LABELS.join('|')})(?![\\w-])`);
+
 /**
- * What the Neon line of a REVIEW's opening paragraph says (ADR-0001 M17, skill review-pr §4): the
- * first line above the first section that opens with "Neon:". `checked` once the review session
- * checked the head's REVIEW-NEON report, `pending` while it had none; null for no line, or another
- * one ("Neon: không áp dụng (PR chỉ docs)").
+ * What the line of the second reviewer in a REVIEW's opening paragraph says (ADR-0001 M17, M20,
+ * skill review-pr §4): the first line above the first section that opens with "Neon:" or "GPT:".
+ * `checked` once the review session checked the head's report, with the label and the head the
+ * line names (the first label, and the first code span, after "đã kiểm"; null when it names none);
+ * `pending` while it had none, whatever name it gives. Null for no such line, or another one
+ * ("Neon: không áp dụng (PR chỉ docs)").
  */
-function neonLine(body) {
+function secondLine(body) {
   const lines = linesOf(body);
   const end = lines.findIndex((l) => l.startsWith('## '));
-  const line = lines.slice(0, end < 0 ? lines.length : end).find((l) => l.startsWith('Neon:'));
-  if (line?.startsWith('Neon: đã kiểm')) return 'checked';
-  if (line?.startsWith('Neon: chưa có báo cáo')) return 'pending';
-  return null;
+  const line = lines.slice(0, end < 0 ? lines.length : end).find((l) => LINE_NAME.test(l));
+  if (!line) return null;
+  const name = LINE_NAME.exec(line)[1];
+  const rest = line.slice(name.length + 1);
+  if (rest.startsWith(' chưa có báo cáo'))
+    return { name, state: 'pending', label: null, sha: null };
+  if (!rest.startsWith(' đã kiểm')) return null;
+  const [, before, sha = null] = /^([^`]*)(?:`([0-9a-f]{7,40})`)?/u.exec(
+    rest.slice(' đã kiểm'.length),
+  );
+  return { name, state: 'checked', label: LABEL_WORD.exec(before)?.[1] ?? null, sha };
 }
 
 const isReview = (c) => c.body.startsWith('REVIEW:') && REVIEWERS.has(c.authorAssociation);
 
 /**
  * The last "REVIEW: …" comment of a PR written by a REVIEWER: verdict line, the head SHA
- * it names, the review level ("mức `risk:med`", skill review-pr §4) and its Neon line
- * (neonLine), null when not written. A "REVIEW-NEON:" report never opens with "REVIEW:".
+ * it names, the review level ("mức `risk:med`", skill review-pr §4) and the line of its second
+ * reviewer (secondLine), null when not written. A "REVIEW-NEON:" or "REVIEW-GPT:" report never
+ * opens with "REVIEW:".
  */
 export function latestReview(comments) {
   const reviews = comments.filter(isReview);
@@ -114,7 +141,7 @@ export function latestReview(comments) {
   const verdict = body.split('\n')[0].slice('REVIEW:'.length).trim();
   const sha = body.match(/head `([0-9a-f]{7,40})`/)?.[1] ?? null;
   const level = body.match(/mức `(?:risk:)?(low|med|high)`/)?.[1] ?? null;
-  return { verdict, sha, level, neon: neonLine(body) };
+  return { verdict, sha, level, second: secondLine(body) };
 }
 
 // The first line of the comment that asks a clean session to review the same head again, once
@@ -143,19 +170,22 @@ export function askedAgain(comments, sha) {
 }
 
 /**
- * The newest report of head `sha` of the second reviewer `label` names (ADR-0001 M17, M20):
- * `REVIEW-NEON` (Neon, the default) or `REVIEW-GPT` (GPT). A comment by a REVIEWER whose first line
- * is `<label>: PASS | CHANGES` and whose second names the head, as tools/neon-review.mjs posts it
- * (commentBody of neon-review-core.mjs): verdict, the count of its "Phát hiện: <n>" (null when it
- * has none), the SHA, the comment's link and the label; null when there is none.
+ * The newest report of head `sha` by a second reviewer (ADR-0001 M17, M20): of the one whose
+ * `label` is given (`REVIEW-NEON`, `REVIEW-GPT`), else of either. The report of the head is the
+ * newest of either: a Neon run stopped for the quota, then GPT's of the same head, gives GPT's. A
+ * comment by a REVIEWER whose first line is `<label>: PASS | CHANGES` and whose second names the
+ * head, as tools/neon-review.mjs posts it (commentBody of neon-review-core.mjs): verdict, the count
+ * of its "Phát hiện: <n>" (null when it has none), the SHA, the comment's link and its label; null
+ * when there is none.
  */
-export function neonReport(comments, sha, label = 'REVIEW-NEON') {
-  const top = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: (PASS|CHANGES)\\b`);
+export function secondReport(comments, sha, label) {
+  const labels = label === undefined ? LABELS : [label];
+  const top = new RegExp(`^(${labels.map(escape).join('|')}): (PASS|CHANGES)\\b`);
   let found = null;
   for (const c of comments) {
     if (!REVIEWERS.has(c.authorAssociation)) continue;
     const [first, second = ''] = linesOf(c.body);
-    const verdict = top.exec(first)?.[1];
+    const [, opens, verdict] = top.exec(first) ?? [];
     const named = /head `([0-9a-f]{7,40})`/.exec(second)?.[1];
     if (!verdict || !named || !sameSha(named, sha)) continue;
     const findings = /Phát hiện: (\d+)/.exec(second)?.[1];
@@ -164,39 +194,40 @@ export function neonReport(comments, sha, label = 'REVIEW-NEON') {
       findings: findings === undefined ? null : Number(findings),
       sha: named,
       url: c.url ?? null,
-      label,
+      label: opens,
     };
   }
   return found;
 }
 
-// The head a "Neon: đã kiểm REVIEW-NEON `<sha7>` …" line names, its first code span. Read once
-// neonLine says checked: that line is then the first one opening with "Neon: đã kiểm".
-const checkedSha = (body) =>
-  /^Neon: đã kiểm[^`]*`([0-9a-f]{7,40})`/u.exec(
-    linesOf(body).find((l) => l.startsWith('Neon: đã kiểm')) ?? '',
-  )?.[1] ?? null;
-
 /**
- * The final REVIEW of `head` (ADR-0001 M17), the one the auto-issues pipeline acts on, or null.
- * The latest REVIEW must name the head, with no XIN XEM LẠI of it after (askedAgain). A docs-only
- * PR gets no Neon review (M17 scope), so that REVIEW is final. Otherwise the head needs its Neon
- * report too, and the REVIEW is final when the report has no finding, or once its Neon line says it
- * checked that report: the newest report of the head came before it, and the line names the head
- * (Owner, G1 of T-557). Fails closed: "checked" with no report of the head, posted before it, or
- * naming another head or none; a count it cannot read.
+ * The final REVIEW of `head` (ADR-0001 M17, M20), the one the auto-issues pipeline acts on, or
+ * null. The latest REVIEW must name the head, with no XIN XEM LẠI of it after (askedAgain). A
+ * docs-only PR gets no second review (M17 scope), so that REVIEW is final. Otherwise the head needs
+ * the report of its second reviewer too (secondReport, Neon's or GPT's), and the REVIEW is final
+ * when the report has no finding, or once its line says it checked that report: the newest report
+ * of the head came before it, and the line `<name>: đã kiểm <label> \`<sha>\`` names the head and
+ * that report's label, with the name of that label (Owner, G1 of T-557; M20). The name in a line
+ * "chưa có báo cáo" does not count. Fails closed: "checked" with no report of the head, posted
+ * before it, naming another head or none, another label or none; a count it cannot read.
  */
 export function finalReview(comments, head, { docsOnly = false } = {}) {
   const review = latestReview(comments);
   if (!review?.sha || !sameSha(review.sha, head) || askedAgain(comments, head)) return null;
   if (docsOnly) return review;
-  const report = neonReport(comments, head);
+  const report = secondReport(comments, head);
   if (!report) return null;
   if (report.findings === 0) return review;
   const reviewAt = comments.findLastIndex(isReview);
-  const reportAt = comments.findLastIndex((c) => neonReport([c], head));
-  const checked = review.neon === 'checked' && checkedSha(comments[reviewAt].body);
-  return checked && sameSha(checked, head) && reportAt < reviewAt ? review : null;
+  const reportAt = comments.findLastIndex((c) => secondReport([c], head));
+  const line = review.second;
+  const checked =
+    line?.state === 'checked' &&
+    line.label === report.label &&
+    labelOf(line.name) === line.label &&
+    line.sha !== null &&
+    sameSha(line.sha, head);
+  return checked && reportAt < reviewAt ? review : null;
 }
 
 /**

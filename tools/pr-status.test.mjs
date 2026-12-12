@@ -192,7 +192,7 @@ describe('loadPr: the files of the PR', () => {
   });
 });
 
-describe('the Neon review of the head (ADR-0001 M17)', () => {
+describe('the second review of the head (ADR-0001 M17, M20)', () => {
   const SESSION = 'Phiên code: coding-ses1 (auto-issues)';
   const pending = {
     authorAssociation: 'OWNER',
@@ -212,10 +212,10 @@ describe('the Neon review of the head (ADR-0001 M17)', () => {
       .mock.calls.find(([, args]) => args[0] === 'pr' && args[1] === 'view');
     expect(view[1][view[1].indexOf('--json') + 1].split(',')).toContain('body');
     expect(text).toContain(
-      '  neon     no REVIEW-NEON for abc1234 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
+      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
     );
     expect(text).toContain(
-      '    - REVIEW chưa qua bước kiểm Neon (ADR-0001 M17): chưa có REVIEW-NEON của head abc1234.',
+      '    - REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20): chưa có báo cáo REVIEW-NEON hay REVIEW-GPT của head abc1234.',
     );
   });
 
@@ -224,7 +224,7 @@ describe('the Neon review of the head (ADR-0001 M17)', () => {
       fakeGh({ pr: { body: SESSION, comments: [pending, report(3)] } }),
     );
     expect(formatStatus(loadPr('9'))).toContain(
-      '  neon     REVIEW-NEON CHANGES @abc1234, 3 finding(s): https://github.com/o/r/pull/9#issuecomment-5 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
+      '  second   REVIEW-NEON CHANGES @abc1234, 3 finding(s): https://github.com/o/r/pull/9#issuecomment-5 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
     );
     vi.mocked(run).mockImplementation(
       fakeGh({ pr: { body: SESSION, comments: [pending, report(0)] } }),
@@ -234,15 +234,41 @@ describe('the Neon review of the head (ADR-0001 M17)', () => {
     expect(text).toContain('  merge    ready: node tools/merge-pr.mjs 9');
   });
 
+  it('names a REVIEW-GPT of the head, and the REVIEW that checked it as final (M20)', () => {
+    const gpt = (findings) => ({
+      authorAssociation: 'OWNER',
+      url: 'https://github.com/o/r/pull/9#issuecomment-6',
+      body: `REVIEW-GPT: CHANGES\nPR #9, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)`,
+    });
+    vi.mocked(run).mockImplementation(
+      fakeGh({ pr: { body: SESSION, comments: [pending, gpt(2)] } }),
+    );
+    expect(formatStatus(loadPr('9'))).toContain(
+      '  second   REVIEW-GPT CHANGES @abc1234, 2 finding(s): https://github.com/o/r/pull/9#issuecomment-6 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
+    );
+    const checked = {
+      authorAssociation: 'OWNER',
+      body: `REVIEW: PASS\n\nPR #9, head \`${HEAD.slice(0, 7)}\`, mức \`risk:low\`.\nGPT: đã kiểm REVIEW-GPT \`abc1234\` (link), thêm 1 mục, 1 mục sai.`,
+    };
+    vi.mocked(run).mockImplementation(
+      fakeGh({ pr: { body: SESSION, comments: [pending, gpt(2), checked] } }),
+    );
+    const text = formatStatus(loadPr('9'));
+    expect(text).toContain(
+      '  second   REVIEW-GPT CHANGES @abc1234, 2 finding(s): https://github.com/o/r/pull/9#issuecomment-6 · final REVIEW: PASS (auto-issues PR: merge-pr needs it)\n',
+    );
+    expect(text).toContain('  merge    ready: node tools/merge-pr.mjs 9');
+  });
+
   it('says so for a PR outside the pipeline, and for a docs-only PR', () => {
     vi.mocked(run).mockImplementation(fakeGh({ pr: { comments: [pending] } }));
     expect(formatStatus(loadPr('9'))).toContain(
-      '  neon     no REVIEW-NEON for abc1234 · final REVIEW: none yet (not an auto-issues PR: merge-pr does not ask for it)\n',
+      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (not an auto-issues PR: merge-pr does not ask for it)\n',
     );
     vi.mocked(run).mockImplementation(
       fakeGh({ pr: { body: SESSION, comments: [pending] }, files: ['docs/x.md'] }),
     );
-    expect(formatStatus(loadPr('9'))).toContain('  neon     not needed (docs-only)\n');
+    expect(formatStatus(loadPr('9'))).toContain('  second   not needed (docs-only)\n');
   });
 });
 

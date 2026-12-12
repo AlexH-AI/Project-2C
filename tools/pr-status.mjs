@@ -3,9 +3,10 @@
 //
 //   node tools/pr-status.mjs <N>
 //
-// head SHA, base (stacked or not), labels, latest REVIEW and the SHA it names, the Neon report of
-// the head and whether that REVIEW is the final one (ADR-0001 M17), CI and the base it tested, PRs
-// stacked on this branch, docs-only or not, and what tools/merge-pr.mjs would say.
+// head SHA, base (stacked or not), labels, latest REVIEW and the SHA it names, the report of the
+// head's second reviewer (REVIEW-NEON or REVIEW-GPT) and whether that REVIEW is the final one
+// (ADR-0001 M17, M20), CI and the base it tested, PRs stacked on this branch, docs-only or not,
+// and what tools/merge-pr.mjs would say.
 
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +19,7 @@ import {
   testedBaseOf,
   verifyRunId,
 } from './pr-core.mjs';
-import { checksSummary, finalReview, latestReview, neonReport } from './session-core.mjs';
+import { checksSummary, finalReview, latestReview, secondReport } from './session-core.mjs';
 import { run as runIn } from './session-io.mjs';
 
 const ghText = (args) => runIn('gh', args, { timeout: 30000 });
@@ -122,17 +123,18 @@ export const loadedBlockers = (loaded, { owner, mode }) =>
   mergeBlockers(loaded.pr, { ...loaded, owner, mode });
 
 /**
- * The Neon line of the status (ADR-0001 M17): the head's REVIEW-NEON, the final REVIEW of the head
- * (finalReview), and whether merge-pr asks for it (a PR of the pipeline).
+ * The line of the second review (ADR-0001 M17, M20): the report of the head, REVIEW-NEON or
+ * REVIEW-GPT (secondReport), the final REVIEW of the head (finalReview), and whether merge-pr asks
+ * for it (a PR of the pipeline).
  */
-function neonText(pr, { docsOnly, notesOnly }) {
+function secondText(pr, { docsOnly, notesOnly }) {
   if (notesOnly) return 'not needed (review notes only)';
   if (docsOnly) return 'not needed (docs-only)';
   const head = pr.headRefOid.slice(0, 7);
-  const report = neonReport(pr.comments, pr.headRefOid);
+  const report = secondReport(pr.comments, pr.headRefOid);
   const posted = report
-    ? `REVIEW-NEON ${report.verdict} @${report.sha}, ${report.findings ?? '?'} finding(s): ${report.url}`
-    : `no REVIEW-NEON for ${head}`;
+    ? `${report.label} ${report.verdict} @${report.sha}, ${report.findings ?? '?'} finding(s): ${report.url}`
+    : `no REVIEW-NEON or REVIEW-GPT for ${head}`;
   const final = finalReview(pr.comments, pr.headRefOid)?.verdict ?? 'none yet';
   const asks = isPipelinePr(pr.body)
     ? 'auto-issues PR: merge-pr needs it'
@@ -182,7 +184,7 @@ export function formatStatus(loaded, { withVerdict = true } = {}) {
     `  head     ${head}`,
     `  labels   ${labels} · risk ${riskLevel(pr.labels, review) ?? 'unknown'}`,
     `  review   ${reviewText}`,
-    `  neon     ${neonText(pr, { docsOnly, notesOnly })}`,
+    `  second   ${secondText(pr, { docsOnly, notesOnly })}`,
     `  ci       ${checksSummary(pr.statusCheckRollup ?? [])}${docsOnly ? ' (docs-only: CI not needed)' : ''}`,
     `  tested   ${tested}`,
     `  files    ${pr.changedFiles} changed, ${pr.files.length} read · docs-only ${docsOnly ? 'yes' : 'no'}`,

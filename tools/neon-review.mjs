@@ -60,7 +60,6 @@ import {
   fillTemplate,
   firstPrompt,
   inputFiles,
-  neonComment,
   newestRun,
   parseArgs,
   promptValues,
@@ -68,6 +67,7 @@ import {
   runName,
   runStatus,
   runTag,
+  secondComment,
   short,
   statusOf,
 } from './neon-review-core.mjs';
@@ -493,7 +493,7 @@ export function status({ pr: n, sha }, d) {
   const ours = (c) => idOf(c.url) !== undefined && idOf(c.url) === idOf(state.commentUrl);
   const posted =
     state?.status === 'done' &&
-    neonComment(pr.comments.filter(ours), target, SECOND_REVIEWER[reviewer]);
+    secondComment(pr.comments.filter(ours), target, SECOND_REVIEWER[reviewer]);
   if (posted) {
     d.print(line(n, target, `done ${posted.verdict} ${posted.url}`, reviewer));
     return EXIT.done;

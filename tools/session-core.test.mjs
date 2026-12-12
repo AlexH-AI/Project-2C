@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commentBody } from './neon-review-core.mjs';
+import { SECOND_REVIEWER, commentBody } from './neon-review-core.mjs';
 import {
   HOOK_LIMIT,
   baseAfterWrite,
@@ -8,9 +8,13 @@ import {
   checksSummary,
   finalReview,
   fitOutput,
+  escape,
+  labelOf,
   latestReview,
-  neonReport,
+  nameOf,
   pickHandoffIssue,
+  SECOND_NAMES,
+  secondReport,
 } from './session-core.mjs';
 
 const issue = (number, updatedAt = '2026-10-03T01:00:00Z') => ({
@@ -142,7 +146,7 @@ describe('latestReview', () => {
       verdict: 'PASS (kèm ghi chú)',
       sha: 'b37132d',
       level: 'low',
-      neon: null,
+      second: null,
     });
   });
 
@@ -155,14 +159,14 @@ describe('latestReview', () => {
       verdict: 'PASS',
       sha: null,
       level: null,
-      neon: null,
+      second: null,
     });
   });
 
   it('reads the Neon line of the opening paragraph (ADR-0001 M17)', () => {
     const neon = (line) =>
       latestReview([comment(`REVIEW: PASS\n\nPR #5, head \`b37132d\`, mức \`low\`.\n${line}`)])
-        .neon;
+        .second?.state ?? null;
     expect(neon('Neon: đã kiểm REVIEW-NEON `b37132d` (link), thêm 2 mục, 1 mục sai.')).toBe(
       'checked',
     );
@@ -189,6 +193,63 @@ describe('latestReview', () => {
     expect(latestReview([neon])).toBeNull();
   });
 
+  it('reads the line of the second reviewer, Neon or GPT: name, state, label and head (ADR-0001 M20)', () => {
+    const second = (line) =>
+      latestReview([comment(`REVIEW: PASS\n\nPR #5, head \`b37132d\`, mức \`low\`.\n${line}`)])
+        .second;
+    expect(second('GPT: đã kiểm REVIEW-GPT `b37132d` (link), thêm 2 mục, 1 mục sai.')).toEqual({
+      name: 'GPT',
+      state: 'checked',
+      label: 'REVIEW-GPT',
+      sha: 'b37132d',
+    });
+    expect(second('GPT: chưa có báo cáo cho `b37132d`.')).toEqual({
+      name: 'GPT',
+      state: 'pending',
+      label: null,
+      sha: null,
+    });
+    expect(second('Neon: đã kiểm REVIEW-NEON `b37132d` (link), thêm 2 mục.')).toEqual({
+      name: 'Neon',
+      state: 'checked',
+      label: 'REVIEW-NEON',
+      sha: 'b37132d',
+    });
+    // As written: a label it does not know, none, or no head.
+    expect(second('GPT: đã kiểm REVIEW-NEON `b37132d`.')).toMatchObject({ label: 'REVIEW-NEON' });
+    expect(second('GPT: đã kiểm REVIEW-GPTX `b37132d`.')).toMatchObject({ label: null });
+    expect(second('GPT: đã kiểm báo cáo `b37132d`.')).toMatchObject({
+      label: null,
+      sha: 'b37132d',
+    });
+    expect(second('GPT: đã kiểm REVIEW-GPT (link).')).toMatchObject({
+      label: 'REVIEW-GPT',
+      sha: null,
+    });
+    // The first line of either name counts; a name it does not know is no line.
+    expect(second('GPT: chưa có báo cáo.\nNeon: đã kiểm REVIEW-NEON `b37132d`.')).toMatchObject({
+      name: 'GPT',
+      state: 'pending',
+    });
+    expect(second('Codex: đã kiểm REVIEW-CODEX `b37132d`.')).toBeNull();
+    expect(second('GPT: không áp dụng (PR chỉ docs).')).toBeNull();
+  });
+
+  it('never takes a REVIEW-GPT report for a REVIEW, a newer one changes nothing (ADR-0001 M20)', () => {
+    const reviewed = [
+      comment(
+        'REVIEW: CHANGES\nPR #5, head `b37132d`, mức `low`.\nGPT: chưa có báo cáo cho `b37132d`.',
+      ),
+    ];
+    const gpt = comment('REVIEW-GPT: PASS\nPR #5, head `b37132d`. Phát hiện: 0 (GPT xếp chặn: 0).');
+    expect(latestReview([...reviewed, gpt])).toEqual(latestReview(reviewed));
+    expect(latestReview([...reviewed, gpt]).second).toMatchObject({
+      name: 'GPT',
+      state: 'pending',
+    });
+    expect(latestReview([gpt])).toBeNull();
+  });
+
   it('takes no SHA of fewer than 7 hex characters: it would match many heads (DR6-64 S3)', () => {
     for (const sha of ['a', 'b37132', 'b37132G']) {
       expect(latestReview([comment(`REVIEW: PASS\nPR #5, head \`${sha}\`.`)]).sha, sha).toBeNull();
@@ -206,7 +267,7 @@ describe('latestReview', () => {
       comment('REVIEW: PASS\nPR #5, head `aaaaaaa`, mức `low`.', 'MEMBER'),
       comment('Anh xem: REVIEW: CHANGES ở trên là của head cũ `bbbbbbb`.'),
     ]);
-    expect(review).toEqual({ verdict: 'PASS', sha: 'aaaaaaa', level: 'low', neon: null });
+    expect(review).toEqual({ verdict: 'PASS', sha: 'aaaaaaa', level: 'low', second: null });
   });
 
   it('reads a level written as risk:<level>', () => {
@@ -223,7 +284,7 @@ describe('latestReview', () => {
       comment('REVIEW: PASS\nPR #5, head `ccccccc`, mức `low`.', 'NONE'),
       { body: 'REVIEW: PASS\nPR #5, head `ddddddd`, mức `low`.' },
     ]);
-    expect(review).toEqual({ verdict: 'CHANGES', sha: 'aaaaaaa', level: 'low', neon: null });
+    expect(review).toEqual({ verdict: 'CHANGES', sha: 'aaaaaaa', level: 'low', second: null });
   });
 });
 
@@ -249,24 +310,31 @@ const neonOf = (verdict, sha, findings, who = 'OWNER', url = 'https://github.com
     who,
     url,
   );
+const gptOf = (verdict, sha, findings, url = 'https://github.com/o/r/pull/9#g', who = 'OWNER') =>
+  say(
+    `REVIEW-GPT: ${verdict}\nPR #9, head \`${sha.slice(0, 7)}\`. Phát hiện: ${findings} ` +
+      `(GPT xếp chặn: 1).\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)\n\n# Báo cáo`,
+    who,
+    url,
+  );
 const againOf = (sha) =>
   say(`XIN XEM LẠI: head \`${sha.slice(0, 7)}\` (auto-issues). Thân PR đã sửa.`);
 
-describe('neonReport', () => {
+describe('secondReport', () => {
   it('takes the newest REVIEW-NEON of the head: verdict, findings of line two, SHA, link', () => {
     const comments = [
       neonOf('CHANGES', H, 3, 'OWNER', 'u1'),
       neonOf('PASS', H, 2, 'MEMBER', 'u2'),
       reviewOf('PASS', H),
     ];
-    expect(neonReport(comments, H)).toEqual({
+    expect(secondReport(comments, H)).toEqual({
       verdict: 'PASS',
       findings: 2,
       sha: 'abc1234',
       url: 'u2',
       label: 'REVIEW-NEON',
     });
-    expect(neonReport(comments, 'abc1234')).toMatchObject({ url: 'u2' });
+    expect(secondReport(comments, 'abc1234')).toMatchObject({ url: 'u2' });
   });
 
   it('counts only a report of someone with write access, of that head, opening the comment', () => {
@@ -280,40 +348,55 @@ describe('neonReport', () => {
       // The head only further down: line two names it.
       [say('REVIEW-NEON: PASS\nPR #9.\nhead `abc1234`. Phát hiện: 0.')],
     ]) {
-      expect(neonReport(comments, H), JSON.stringify(comments)).toBeNull();
+      expect(secondReport(comments, H), JSON.stringify(comments)).toBeNull();
     }
   });
 
   it('gives no count when line two has none', () => {
     const comments = [say('REVIEW-NEON: CHANGES\nPR #9, head `abc1234`.')];
-    expect(neonReport(comments, H)).toMatchObject({ verdict: 'CHANGES', findings: null });
+    expect(secondReport(comments, H)).toMatchObject({ verdict: 'CHANGES', findings: null });
   });
 
   it('reads the report of the label asked for, REVIEW-GPT too, never the other one (ADR-0001 M20)', () => {
-    const gptOf = (verdict, sha, findings, url) =>
-      say(
-        `REVIEW-GPT: ${verdict}\nPR #9, head \`${sha.slice(0, 7)}\`. Phát hiện: ${findings} ` +
-          `(GPT xếp chặn: 1).\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)\n\n# Báo cáo`,
-        'OWNER',
-        url,
-      );
     const comments = [
       gptOf('CHANGES', H, 4, 'g1'),
       neonOf('PASS', H, 0, 'OWNER', 'n1'),
       gptOf('PASS', OLD, 1, 'g-old'),
     ];
-    expect(neonReport(comments, H, 'REVIEW-GPT')).toEqual({
+    expect(secondReport(comments, H, 'REVIEW-GPT')).toEqual({
       verdict: 'CHANGES',
       findings: 4,
       sha: 'abc1234',
       url: 'g1',
       label: 'REVIEW-GPT',
     });
-    expect(neonReport(comments, H)).toMatchObject({ verdict: 'PASS', url: 'n1' });
-    expect(neonReport(comments, H, 'REVIEW-NEON')).toMatchObject({ url: 'n1' });
-    expect(neonReport([gptOf('PASS', H, 0, 'g')], H)).toBeNull();
-    expect(neonReport([neonOf('PASS', H, 0)], H, 'REVIEW-GPT')).toBeNull();
-    expect(neonReport([gptOf('PASS', H, 0, 'g')], H, 'REVIEW')).toBeNull();
+    expect(secondReport(comments, H)).toMatchObject({ verdict: 'PASS', url: 'n1' });
+    expect(secondReport(comments, H, 'REVIEW-NEON')).toMatchObject({ url: 'n1' });
+    // With no label it reads either (T-579): see the case below.
+    expect(secondReport([gptOf('PASS', H, 0, 'g')], H)).toMatchObject({ label: 'REVIEW-GPT' });
+    expect(secondReport([neonOf('PASS', H, 0)], H, 'REVIEW-GPT')).toBeNull();
+    expect(secondReport([gptOf('PASS', H, 0, 'g')], H, 'REVIEW')).toBeNull();
+  });
+
+  it('with no label, takes the newest report of the head by either reviewer (ADR-0001 M20)', () => {
+    // Neon's run stopped for the quota posted nothing, GPT's did.
+    expect(secondReport([gptOf('CHANGES', H, 2, 'g1')], H)).toEqual({
+      verdict: 'CHANGES',
+      findings: 2,
+      sha: 'abc1234',
+      url: 'g1',
+      label: 'REVIEW-GPT',
+    });
+    // The newer one wins, whoever wrote it; a report of an older head never counts.
+    const both = [neonOf('PASS', H, 0, 'OWNER', 'n1'), gptOf('CHANGES', H, 2, 'g1')];
+    expect(secondReport(both, H)).toMatchObject({ label: 'REVIEW-GPT', url: 'g1' });
+    expect(secondReport([...both].reverse(), H)).toMatchObject({ label: 'REVIEW-NEON', url: 'n1' });
+    expect(secondReport([gptOf('PASS', OLD, 0, 'g0')], H)).toBeNull();
+    // Only the two labels: not a label made up with the same shape.
+    expect(
+      secondReport([say('REVIEW-CODEX: PASS\nPR #9, head `abc1234`. Phát hiện: 0.')], H),
+    ).toBeNull();
+    expect(secondReport([gptOf('PASS', H, 0, 'g', 'NONE')], H)).toBeNull();
   });
 
   it('reads the comment tools/neon-review.mjs posts', () => {
@@ -325,13 +408,33 @@ describe('neonReport', () => {
       text: 'REVIEW-NEON: CHANGES\n\n### NEON-9-1\nChặn: có\n',
       summary: { verdict: 'CHANGES', findings: 1, blocking: 1 },
     });
-    expect(neonReport([say(body, 'OWNER', 'u')], H)).toEqual({
+    expect(secondReport([say(body, 'OWNER', 'u')], H)).toEqual({
       verdict: 'CHANGES',
       findings: 1,
       sha: 'abc1234',
       url: 'u',
       label: 'REVIEW-NEON',
     });
+  });
+});
+
+describe('the second reviewers (ADR-0001 M17, M20)', () => {
+  it('names the same reviewers, with the same labels, as SECOND_REVIEWER of neon-review-core', () => {
+    const profiles = Object.values(SECOND_REVIEWER);
+    expect(SECOND_NAMES).toEqual(profiles.map((p) => p.name));
+    for (const { name, label } of profiles) {
+      expect(labelOf(name)).toBe(label);
+      expect(nameOf(label)).toBe(name);
+    }
+    expect(nameOf('REVIEW')).toBeUndefined();
+    expect(nameOf('REVIEW-CODEX')).toBeUndefined();
+  });
+
+  it('escape: a text read word for word in a regular expression', () => {
+    for (const text of ['a.b*c', '(x)|[y]', '^$', 'C:\\x\\y', '{1,2}?+']) {
+      expect(new RegExp(`^${escape(text)}$`).test(text), text).toBe(true);
+    }
+    expect(new RegExp(escape('a.c')).test('abc')).toBe(false);
   });
 });
 
@@ -396,6 +499,85 @@ describe('finalReview', () => {
     expect(finalReview(again, H)).toBeNull();
     const reviewed = [...again, reviewOf('PASS', H, CHECKED)];
     expect(finalReview(reviewed, H)).toEqual(latestReview(reviewed));
+  });
+
+  describe('with GPT as the second reviewer (ADR-0001 M20, T-579)', () => {
+    const G_PENDING = 'GPT: chưa có báo cáo cho `abc1234`.';
+    const G_CHECKED = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
+
+    it('(1) a report with no finding makes the REVIEW of the head final', () => {
+      const comments = [gptOf('PASS', H, 0), reviewOf('PASS', H, G_PENDING)];
+      expect(finalReview(comments, H)).toEqual(latestReview(comments));
+    });
+
+    it('(2) a report with findings, the REVIEW still pending: none', () => {
+      expect(finalReview([reviewOf('PASS', H, G_PENDING), gptOf('CHANGES', H, 3)], H)).toBeNull();
+    });
+
+    it('(3) then a REVIEW that checked it, after it: final', () => {
+      const comments = [
+        reviewOf('PASS', H, G_PENDING),
+        gptOf('CHANGES', H, 3),
+        reviewOf('CHANGES', H, G_CHECKED),
+      ];
+      expect(finalReview(comments, H)).toEqual(latestReview(comments));
+      // Before the report it is not.
+      expect(finalReview([reviewOf('PASS', H, G_CHECKED), gptOf('CHANGES', H, 3)], H)).toBeNull();
+    });
+
+    it('(4) "Neon: đã kiểm REVIEW-NEON" does not check a REVIEW-GPT, nor the other way', () => {
+      expect(finalReview([gptOf('CHANGES', H, 3), reviewOf('PASS', H, CHECKED)], H)).toBeNull();
+      expect(finalReview([neonOf('CHANGES', H, 3), reviewOf('PASS', H, G_CHECKED)], H)).toBeNull();
+      // A name and a label that do not go together, a label missing: fail closed.
+      for (const line of [
+        'GPT: đã kiểm REVIEW-NEON `abc1234` (link), thêm 1 mục.',
+        'Neon: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục.',
+        'GPT: đã kiểm `abc1234` (link), thêm 1 mục.',
+        'GPT: đã kiểm báo cáo `abc1234` (link), thêm 1 mục.',
+      ]) {
+        for (const report of [gptOf('CHANGES', H, 3), neonOf('CHANGES', H, 3)]) {
+          expect(finalReview([report, reviewOf('PASS', H, line)], H), line).toBeNull();
+        }
+      }
+    });
+
+    it('(5) a Neon run stopped with nothing posted, then REVIEW-GPT of the head: that is the report', () => {
+      const comments = [gptOf('CHANGES', H, 2), reviewOf('PASS', H, G_CHECKED)];
+      expect(finalReview(comments, H)).toEqual(latestReview(comments));
+    });
+
+    it('(6) switched midway: a REVIEW "Neon: chưa có báo cáo", then REVIEW-GPT with no finding', () => {
+      const comments = [reviewOf('PASS', H, PENDING), gptOf('PASS', H, 0)];
+      expect(finalReview(comments, H)).toEqual(latestReview(comments));
+    });
+
+    it('(7) as (6) with findings: none until a REVIEW "GPT: đã kiểm REVIEW-GPT" after the report', () => {
+      const waiting = [reviewOf('CHANGES', H, PENDING), gptOf('CHANGES', H, 2)];
+      expect(finalReview(waiting, H)).toBeNull();
+      expect(finalReview([...waiting, reviewOf('CHANGES', H, CHECKED)], H)).toBeNull();
+      const checked = [...waiting, reviewOf('CHANGES', H, G_CHECKED)];
+      expect(finalReview(checked, H)).toEqual(latestReview(checked));
+      // The newest report of the head is GPT's even when Neon's of the head came first.
+      const both = [
+        neonOf('CHANGES', H, 1),
+        reviewOf('CHANGES', H, PENDING),
+        gptOf('CHANGES', H, 2),
+      ];
+      expect(finalReview([...both, reviewOf('CHANGES', H, CHECKED)], H)).toBeNull();
+      const done = [...both, reviewOf('CHANGES', H, G_CHECKED)];
+      expect(finalReview(done, H)).toEqual(latestReview(done));
+    });
+
+    it('keeps the M17 rules: another head, XIN XEM LẠI, a report without write access', () => {
+      expect(finalReview([gptOf('PASS', OLD, 1), reviewOf('PASS', OLD, G_CHECKED)], H)).toBeNull();
+      const again = [gptOf('PASS', H, 1), reviewOf('PASS', H, G_CHECKED), againOf(H)];
+      expect(finalReview(again, H)).toBeNull();
+      expect(
+        finalReview([reviewOf('PASS', H, G_PENDING), gptOf('PASS', H, 0, 'u', 'NONE')], H),
+      ).toBeNull();
+      const named = 'GPT: đã kiểm REVIEW-GPT `0110000` (link), thêm 1 mục.';
+      expect(finalReview([gptOf('CHANGES', H, 3), reviewOf('PASS', H, named)], H)).toBeNull();
+    });
   });
 
   it('fails closed: "checked" with no report of the head, a count it cannot read', () => {

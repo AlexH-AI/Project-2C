@@ -3,7 +3,14 @@
 // unit-tested in pr-core.test.mjs. The rules are CLAUDE.md § "Quy trình một task", step 5.
 
 import { fences } from './neon-review-core.mjs';
-import { askedAgain, checkCounts, finalReview, latestReview, neonReport } from './session-core.mjs';
+import {
+  askedAgain,
+  checkCounts,
+  finalReview,
+  latestReview,
+  nameOf,
+  secondReport,
+} from './session-core.mjs';
 
 const LEVELS = ['low', 'med', 'high'];
 
@@ -134,22 +141,28 @@ export function isPipelinePr(body) {
 }
 
 /**
- * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, finalReview): a XIN XEM LẠI
- * after it, the head's REVIEW-NEON missing or not checked, or checked too soon: "Neon: đã kiểm"
- * posted before the report, or naming another head (Owner, G1 of T-557).
+ * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, M20, finalReview): a XIN
+ * XEM LẠI after it, the report of the head's second reviewer (REVIEW-NEON or REVIEW-GPT) missing or
+ * not checked, or checked too soon or wrong: "<name>: đã kiểm" posted before the report, or not
+ * naming its label and the head (Owner, G1 of T-557).
  */
 function notFinal(comments, sha) {
   const head = sha.slice(0, 7);
-  const report = neonReport(comments, sha);
-  const found = `REVIEW-NEON của head ${head} có ${report?.findings ?? '?'} phát hiện`;
+  const report = secondReport(comments, sha);
+  const line = latestReview(comments).second;
   let why;
   if (askedAgain(comments, sha))
     why = `XIN XEM LẠI cho head ${head} sau REVIEW mới nhất, review lại ở phiên sạch`;
-  else if (!report) why = `chưa có REVIEW-NEON của head ${head}`;
-  else if (latestReview(comments).neon === 'checked')
-    why = `${found}; REVIEW mới nhất ghi "Neon: đã kiểm" nhưng đăng trước báo cáo đó hay nêu head khác`;
-  else why = `${found}, chưa có REVIEW nào ghi "Neon: đã kiểm"`;
-  return `REVIEW chưa qua bước kiểm Neon (ADR-0001 M17): ${why}.`;
+  else if (!report) why = `chưa có báo cáo REVIEW-NEON hay REVIEW-GPT của head ${head}`;
+  else {
+    const found = `${report.label} của head ${head} có ${report.findings ?? '?'} phát hiện`;
+    const wanted = `"${nameOf(report.label)}: đã kiểm ${report.label} \`${head}\`"`;
+    why =
+      line?.state === 'checked'
+        ? `${found}; REVIEW mới nhất ghi "${line.name}: đã kiểm" nhưng đăng trước báo cáo đó, hay không nêu đúng ${wanted}`
+        : `${found}, chưa có REVIEW nào ghi ${wanted}`;
+  }
+  return `REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20): ${why}.`;
 }
 
 /** The higher of the PR's risk:* label and the level the REVIEW ran at (a review only raises it). */
@@ -216,8 +229,9 @@ export function mergeBlockers(
     blockers.push(
       `REVIEW: PASS is for ${review.sha} but head is ${head}: review again in a clean session (P-1).`,
     );
-  // A code PR of the pipeline merges on the final REVIEW of its head only (ADR-0001 M17): one
-  // that went through the Neon check. Any other PR, and a docs-only one (no Neon review), as before.
+  // A code PR of the pipeline merges on the final REVIEW of its head only (ADR-0001 M17, M20): one
+  // that went through the check of its second reviewer's report, Neon's or GPT's. Any other PR,
+  // and a docs-only one (no second review), as before.
   else if (isPipelinePr(pr.body) && !docsOnly && !finalReview(pr.comments, pr.headRefOid))
     blockers.push(notFinal(pr.comments, pr.headRefOid));
 
