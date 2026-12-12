@@ -73,10 +73,10 @@ test('the profile has three columns at 1 440 × 900, two at 1 100', async ({ pag
 });
 
 /**
- * A meeting today, met, whose note and next step are `text` (6a, 6c), recorded where the meetings
- * are; then back on the profile of the customer.
+ * A meeting today, met, whose next step is `text` and note `note`, `text` unless given (6a, 6c),
+ * recorded where the meetings are; then back on the profile of the customer.
  */
-async function meetWith(page: Page, text: string) {
+async function meetWith(page: Page, text: string, note = text) {
   await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
   const booking = page.getByRole('dialog');
   await booking.getByRole('textbox', { name: /^Ngày/ }).fill('15/9');
@@ -102,7 +102,7 @@ async function meetWith(page: Page, text: string) {
     .getByRole('radio', { name: 'N4 giữ nguyên' })
     .check();
   await outcome.getByRole('textbox', { name: /^Việc tiếp theo/ }).fill(text);
-  await outcome.getByRole('textbox', { name: 'Ghi chú cuộc gặp' }).fill(text);
+  await outcome.getByRole('textbox', { name: 'Ghi chú cuộc gặp' }).fill(note);
   await outcome.getByRole('button', { name: 'Lưu kết quả' }).click();
   await expect(outcome).toHaveCount(0);
   await detail.getByRole('link', { name: 'Hồ sơ KH →' }).click();
@@ -304,6 +304,36 @@ test('the timeline filter keeps to the KYC or the appointments, "Tất cả" sho
 
   await filter.getByRole('radio', { name: 'Tất cả' }).click();
   await expect(items).toHaveCount(3);
+});
+
+// DR6-190 (CLR6-H4, H7): a meeting note keeps its lines on the timeline, at a line break of any
+// kind a KYC note keeps, as the detail of the appointment shows them.
+test('the timeline keeps the lines of a meeting note, at LF and at U+2028', async ({ page }) => {
+  await createCustomer(page);
+  await meetWith(page, 'Gọi lại', 'Dòng một\nDòng hai\u2028Dòng ba');
+  const meeting = card(page, 'Dòng thời gian')
+    .getByRole('listitem')
+    .filter({ hasText: 'Dòng một' });
+  await expect(meeting).toHaveCount(1);
+  expect(await meeting.innerText()).toContain(
+    'Dòng một\nDòng hai\nDòng ba · việc tiếp theo: Gọi lại',
+  );
+});
+
+// DR6-195 (CLR6-D12): a customer never changed stage has entered its stage on the day it was
+// created, which is no change of stage.
+test('5d before the day the customer was created names that day, not a change of stage', async ({
+  page,
+}) => {
+  await createCustomer(page);
+  await page.getByRole('button', { name: 'Chuyển nhóm' }).click();
+  const change = page.getByRole('dialog', { name: /^Chuyển nhóm · / });
+  await change.getByRole('radio', { name: /^N3/ }).check();
+  await change.getByRole('textbox', { name: /^Ngày chuyển/ }).fill('10/9');
+  await change.getByRole('button', { name: 'Chuyển nhóm' }).click();
+  await expect(change.getByRole('alert')).toContainText(
+    'Ngày chuyển trước ngày KH vào nhóm hiện tại (15/09/2026).',
+  );
 });
 
 test('the day of a KYC note is checked on Lưu, not while it is typed (7a, DR6-33)', async ({

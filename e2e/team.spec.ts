@@ -465,6 +465,23 @@ const detail = (page: Page) => page.getByRole('complementary', { name: 'Chi ti�
 const goTo = (page: Page, screen: string) =>
   page.getByRole('link', { name: screen, exact: true }).click();
 
+// DR6-195 (CLR6-D7): the refusal says what can be done, and what cannot: a coordinator of a
+// planned or rescheduled appointment stays (DR6-80, as 9b says).
+test('turning the IS who joins appointments into an RM is refused with the way out (9a)', async ({
+  page,
+}) => {
+  const is = shared(page).getByRole('listitem').filter({ hasText: 'IS' });
+  await is.getByRole('button', { name: /^Sửa / }).click();
+  const edit = page.getByRole('dialog', { name: 'Sửa nhân sự' });
+  await edit.getByRole('radio', { name: 'RM', exact: true }).check();
+  await edit.getByRole('combobox', { name: 'Team' }).selectOption({ label: 'Sao Mai' });
+  await edit.getByRole('button', { name: 'Lưu' }).click();
+  const alert = edit.getByRole('alert');
+  await expect(alert).toContainText('RM không được phối hợp');
+  await expect(alert).toContainText('lịch Dự kiến / Dời lịch không đổi được người phối hợp');
+  await expect(alert).not.toContainText('Bỏ nhân sự này khỏi người phối hợp');
+});
+
 /** Adds an IS or a BD: shared by every team, with no team of their own. */
 async function addSupport(page: Page, name: string, role: 'IS' | 'BD') {
   const dialog = await openPersonDialog(page);

@@ -546,7 +546,9 @@ function DeletePolicyDialog({
       }
     >
       {failure && <FailureAlert>{failure}</FailureAlert>}
-      <p className="m-0 text-fg-2">{t('policyDelete.body')}</p>
+      <p className="m-0 text-fg-2">
+        {t(policy.cancelledDate ? 'policyDelete.bodyCancelled' : 'policyDelete.body')}
+      </p>
       <p className={`${ALERT} border-info`}>{t('policyDelete.soft')}</p>
     </Dialog>
   );

@@ -21,6 +21,8 @@ import {
   type Scope,
   type StageTransition,
 } from '@p2c/domain';
+import { t } from '../../i18n';
+import { formatAmount } from '../money-view';
 
 export interface CustomerCard {
   readonly customer: CustomerRecord;
@@ -81,12 +83,29 @@ export function stageDirection(from: CustomerStage, to: CustomerStage): 'up' | '
   return PIPELINE_STAGES.indexOf(to) > PIPELINE_STAGES.indexOf(from) ? 'up' : 'down';
 }
 
+/**
+ * Whether a policy counts among the customer's policies: submitted or issued, not cancelled (golden
+ * chi-so.md mục 4.4 point 10). The one rule of every count of them (mockup huy-hd.html #count).
+ */
+export function isLivePolicy(policy: Policy): boolean {
+  return policy.cancelledDate === null;
+}
+
+/**
+ * The issue day, then its FYP, for two policies alike in the rest: their buttons Hủy HĐ and Sửa
+ * (DR6-184, CLR6-E3; NEON-1790-4).
+ */
+export const POLICY_TELLS = [
+  (p: Policy) => (p.issuedDate ? t('policies.issuedOn', { date: formatDate(p.issuedDate) }) : ''),
+  (p: Policy) => (p.issuedFyp === null ? '' : formatAmount(p.issuedFyp)),
+];
+
 /** The customers in scope, by stage (mockup customers.html). */
 export function customerBoard(data: CustomerData, scope: Scope): CustomerBoard {
   const since = stageSince(data.transitions);
   const policies = new Map<string, number>();
   for (const policy of data.policies) {
-    if (policy.cancelledDate !== null) continue;
+    if (!isLivePolicy(policy)) continue;
     policies.set(policy.customerId, (policies.get(policy.customerId) ?? 0) + 1);
   }
 

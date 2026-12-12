@@ -20,6 +20,7 @@ import {
   type WebSession,
 } from '@p2c/ai';
 import type { AiAnalysisReminder, AiAnalysisView, KycFactRecord, KycVersionRecord } from '@p2c/db';
+import type { SetStateAction } from 'react';
 import {
   evidenceLevel,
   formatLocalDayMonthTime,
@@ -379,7 +380,16 @@ export type AiPanelWebState =
   /** Its own message, whose Thử lại starts ChatGPT web again, never the AI (review of PR 459). */
   | { readonly phase: 'failed' };
 
-const WEB_IDLE: AiPanelWebState = { phase: 'idle' };
+/** No session: the panel shown, or the session over. */
+export const WEB_IDLE: AiPanelWebState = { phase: 'idle' };
+
+/** The click on ChatGPT web, whatever the state: the copy and the browser on their way. */
+export const WEB_STARTING: AiPanelWebState = { phase: 'starting' };
+
+/** Phân tích clears the session's error and never ends a session (state-machines.md U1, §6 item 4). */
+export function webAnalysed(state: AiPanelWebState): AiPanelWebState {
+  return state.phase === 'failed' ? WEB_IDLE : state;
+}
 
 /** Where the session goes once `startChatGptWeb` ends; blocked or discarded, nothing is said. */
 export function webStarted(outcome: WebStartOutcome): AiPanelWebState {
@@ -402,16 +412,17 @@ export function webShown(state: AiPanelWebState, generation: number): AiPanelWeb
 }
 
 /**
- * The state once the open session changes (`KycWebSession`): null ends it. A change that leaves the
- * session as it was, as one answering for no session open, leaves the state as it is: a clipboard
- * or browser slower than Hủy never ends the next click (review of PR 459).
+ * The state once the open session changes (`KycWebSession`), given as React's setter takes it: the
+ * session, or a function of it; null ends it. A change that leaves the session as it was, as one
+ * answering for no session open, leaves the state as it is: a clipboard or browser slower than Hủy
+ * never ends the next click (review of PR 459).
  */
 export function webChanged(
   state: AiPanelWebState,
-  change: (web: AiPanelWeb | null) => AiPanelWeb | null,
+  change: SetStateAction<AiPanelWeb | null>,
 ): AiPanelWebState {
   const web = state.phase === 'open' ? state.web : null;
-  const next = change(web);
+  const next = typeof change === 'function' ? change(web) : change;
   if (next === web) return state;
   return next ? { phase: 'open', web: next } : WEB_IDLE;
 }
