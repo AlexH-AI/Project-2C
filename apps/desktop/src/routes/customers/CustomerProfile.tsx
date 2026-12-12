@@ -37,7 +37,7 @@ import { KycIntelligence } from './KycIntelligence';
 import { ConfirmFactDialog, KycNoteDialog, ResolveKycDialog } from './KycDialogs';
 import { NoteEvent } from './KycExtraction';
 import { CancelPolicyDialog, PolicyDialog, type PolicyMode } from './PolicyDialogs';
-import { ageOn, birthLabel, profileSince } from './customers-view';
+import { ageOn, birthLabel, isLivePolicy, profileSince } from './customers-view';
 import { factAnchor } from './kyc-view';
 import { expectedCaseSize } from './policy-form';
 
@@ -162,7 +162,7 @@ export function CustomerProfile({ id }: { id: string }) {
   const birth = customer.birthDate;
   const caseSize = expectedCaseSize(appointmentData.appointments);
   // "Đã có HĐ" counts the policies not cancelled (golden mục 4.4 point 10).
-  const live = policies.filter((policy) => policy.cancelledDate === null).length;
+  const live = policies.filter(isLivePolicy).length;
   const facts = [
     customer.code,
     customer.gender && t(`gender.${customer.gender}`),

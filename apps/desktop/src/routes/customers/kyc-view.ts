@@ -21,6 +21,7 @@ import {
   KYC_CATEGORIES,
   KYC_FIELDS,
   kycFieldType,
+  LINE_BREAK,
   markConflict,
   nextKycVersion,
   type CalendarDate,
@@ -208,6 +209,15 @@ export function stageCause(transition: StageTransition): 'created' | 'manual' | 
 }
 
 /**
+ * Text of an appointment as the screen shows it, under `whitespace-pre-line`, which breaks at LF
+ * alone: each line break a KYC note keeps (`LINE_BREAK`) as LF (DR6-190, CLR6-H7). What is stored
+ * stays as typed (T-291).
+ */
+export function shownLines(text: string): string {
+  return text.split(LINE_BREAK).join('\n');
+}
+
+/**
  * Records carry a day, not a time: on one day KYC comes after a stage change (a new customer's
  * SYSTEM note follows it), in the order `kycEvents` gives; a meeting comes before the stage change
  * it led to.
@@ -307,14 +317,20 @@ export function kycTimeline(
     .map(({ event }) => event);
 }
 
+/** Why a version is material whatever the RM ticks (`KycNotePreview`, 7d's cốt lõi conflict). */
+export type MaterialCause = 'core' | 'first';
+
 export type KycNotePreview =
   | { readonly kind: 'none' }
-  /** `auto`: material because a cốt lõi trường changed, so the RM cannot switch it off. */
+  /**
+   * `auto`: why it is material on its own, so the RM cannot switch it off: a cốt lõi trường
+   * changed, or it is the first version (ADR-0008 7, CLR6-D11); null when it is the RM's choice.
+   */
   | {
       readonly kind: 'version';
       readonly number: number;
       readonly material: boolean;
-      readonly auto: boolean;
+      readonly auto: MaterialCause | null;
     }
   /** The trường cannot take the fact: nothing to disagree with, or a value it cannot hold. */
   | { readonly kind: 'refused'; readonly field: KycField };
@@ -371,7 +387,7 @@ export function previewKycNote(
     kind: 'version',
     number: nextVersionNumber(versions),
     material: version.material || manualMaterial,
-    auto: version.material,
+    auto: !version.material ? null : latest ? 'core' : 'first',
   };
 }
 

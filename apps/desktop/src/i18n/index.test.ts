@@ -264,9 +264,9 @@ describe('errorMessage', () => {
   // DR-64: the command knows the day it was blocked by; the dialog does not work it out again.
   it("fills in the error's own parameters, which win over the caller's", () => {
     const error = new DbError('TRANSITION_BEFORE_LATEST', { date: '23/01/2026' });
-    expect(errorMessage(error)).toBe('Ngày chuyển trước lần đổi nhóm gần nhất (23/01/2026).');
+    expect(errorMessage(error)).toBe('Ngày chuyển trước ngày KH vào nhóm hiện tại (23/01/2026).');
     expect(errorMessage(error, { date: '25/08/2026' })).toBe(
-      'Ngày chuyển trước lần đổi nhóm gần nhất (23/01/2026).',
+      'Ngày chuyển trước ngày KH vào nhóm hiện tại (23/01/2026).',
     );
   });
 

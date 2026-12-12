@@ -930,6 +930,14 @@ describe('blockedReason (mockup 11d)', () => {
     );
   });
 
+  // Never "{team}" bare: the team the name is taken in is the person's own, as for a TL (NEON-1790-6).
+  it('E16 for a person names the team of the row when the refusal does not', () => {
+    const taken: TrashBlock = { code: 'PERSON_NAME_TAKEN', params: { name: 'Vương Thị Mai' } };
+    expect(reason(mai, taken)).toBe(
+      'Team Bình Minh đã có Vương Thị Mai — đổi tên người kia trước.',
+    );
+  });
+
   it("falls back to the command's own message for a reason without a sentence of its own", () => {
     expect(reason(mai, { code: 'TEAM_REQUIRED', params: { role: 'RM' } })).toBe(
       'RM phải thuộc một team.',
@@ -1100,6 +1108,11 @@ describe('restoreView (mockup 11b, 11c; TR-8)', () => {
       { term: 'FYP nộp', text: '24,000,000 VNĐ' },
       { term: 'Trạng thái', text: 'Đã hủy 02/10/2026 · phát hành 30/09/2026 · 20,000,000 VNĐ' },
     ]);
+    // A cancelled one comes back into the cancellation figures too (golden mục 4.4 point 7, T-582).
+    expect(restoreView(issued, TODAY).effect).toEqual(restoreView(policy, TODAY).effect);
+    expect(restoreView(cancelled, TODAY).effect).toEqual({
+      body: 'HĐ vào lại hồ sơ KH và chỉ số theo ngày nộp / phát hành / hủy: kỳ có ngày hủy lại trừ FYP hủy của HĐ.',
+    });
     const lan = { ...mai, owner: { team: ref('Bình Minh') }, blocked: undefined } as TrashRow;
     expect(restoreView(lan, TODAY)).toEqual({
       title: 'Khôi phục Vương Thị Mai?',

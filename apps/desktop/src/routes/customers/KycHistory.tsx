@@ -5,10 +5,23 @@ import { Button, Dialog } from '@p2c/ui';
 import { joinParts, t } from '../../i18n';
 import { ALERT, BADGE, CELL_NAME, FOCUS } from '../classes';
 import { namesApart } from '../../shell/name-mask';
-import { historyRows, rejectedReport, type AiPanelSource } from './ai-panel-view';
-
-type HistoryRow = ReturnType<typeof historyRows>[number];
+import {
+  historyRows,
+  rejectedReport,
+  type AiHistoryRow,
+  type AiPanelSource,
+} from './ai-panel-view';
 import { issueText } from './KycWebSession';
+
+/**
+ * What tells apart two runs of one minute (DR6-184, CLR6-C13): their KYC version, their state, then
+ * who answered (NEON-1790-7).
+ */
+export const HISTORY_TELLS = [
+  (row: AiHistoryRow) => t('aiPanel.history.version', { version: row.version }),
+  (row: AiHistoryRow) => row.state,
+  (row: AiHistoryRow) => sourceName(row.source),
+];
 
 /** Who answered, as the chip and the history name it (mockups 2e, 4i). */
 export function sourceName(source: AiPanelSource): string {
@@ -30,11 +43,6 @@ const CELL = 'border-b border-border px-1.5 py-1.5 text-start font-normal';
  * Mockup ai.html 2j: every analysis, latest first; a row opens what it holds — an older ACCEPTED
  * one in the panel, a REJECTED one as its validator report. The row shown is marked.
  */
-const HISTORY_TELLS = [
-  (row: HistoryRow) => t('aiPanel.history.version', { version: row.version }),
-  (row: HistoryRow) => row.state,
-];
-
 export function AnalysisHistory({
   analyses,
   versions,
@@ -48,7 +56,7 @@ export function AnalysisHistory({
 }) {
   const rows = historyRows(analyses, versions);
   if (rows.length === 0) return null;
-  // Two runs of one minute: their KYC version, then their state (DR6-184, CLR6-C13).
+  // Two runs of one minute: `HISTORY_TELLS`.
   const apart = namesApart(rows, (row) => row.at, HISTORY_TELLS);
   return (
     <section aria-labelledby="ai-history" className="mt-1 text-sm">

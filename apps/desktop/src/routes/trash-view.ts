@@ -441,6 +441,13 @@ function reasonSentence(
         })
       : null;
   }
+  if (code === 'PERSON_NAME_TAKEN') {
+    // The name is taken in the person's own team (`restorePerson`): never "{team}" bare (NEON-1790-6).
+    const team = params.team ?? row.owner.team?.name;
+    return team !== undefined && 'name' in params
+      ? t('trash.blocked.PERSON_NAME_TAKEN', { ...params, team })
+      : null;
+  }
   if (code === 'TEAM_HAS_LEAD') {
     const team = row.owner.team;
     return team && 'name' in params
@@ -461,8 +468,7 @@ function reasonSentence(
     code === 'INVALID_REVIEWER' ||
     code === 'INVALID_COORDINATOR' ||
     code === 'TEAM_NOT_FOUND' ||
-    code === 'TEAM_NAME_TAKEN' ||
-    code === 'PERSON_NAME_TAKEN'
+    code === 'TEAM_NAME_TAKEN'
   ) {
     return 'name' in params ? t(`trash.blocked.${code}`, params) : null;
   }
@@ -534,7 +540,11 @@ export function restoreView(row: TrashRow, today: CalendarDate): RestoreView {
                   }),
           },
         ],
-        effect: { body: t('trash.restore.policyBody') },
+        effect: {
+          body: t(
+            row.cancelledDate ? 'trash.restore.policyBodyCancelled' : 'trash.restore.policyBody',
+          ),
+        },
       };
     case 'person':
       return {

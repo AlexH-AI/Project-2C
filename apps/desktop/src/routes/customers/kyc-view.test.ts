@@ -29,6 +29,7 @@ import {
   previewKycNote,
   refusalText,
   resolveKycOptions,
+  shownLines,
   stageCause,
   TIMELINE_FILTERS,
   type TimelineEvent,
@@ -504,6 +505,18 @@ describe('kycTimeline', () => {
   });
 });
 
+// What an appointment keeps as typed reads its line breaks as the KYC note does (DR6-190, CLR6-H7).
+describe('shownLines', () => {
+  it('breaks a line at every line break a KYC note keeps, as LF', () => {
+    const typed = 'Một\nHai\u2028Ba\u2029Bốn\u0085Năm\vSáu\fBảy\r\nTám\rChín';
+    expect(shownLines(typed)).toBe('Một\nHai\nBa\nBốn\nNăm\nSáu\nBảy\nTám\nChín');
+  });
+
+  it('leaves a line alone', () => {
+    expect(shownLines('Một dòng')).toBe('Một dòng');
+  });
+});
+
 describe('previewKycNote', () => {
   const profile: KycProfile = {
     notes: [{ id: 'n1', text: 'năm sinh', createdDate: day(9, 1) }],
@@ -525,18 +538,26 @@ describe('previewKycNote', () => {
       kind: 'version',
       number: 2,
       material: true,
-      auto: true,
+      auto: 'core',
     });
     expect(preview([{ field: 'residence', value: 'Hà Nội' }])).toEqual({
       kind: 'version',
       number: 2,
       material: false,
-      auto: false,
+      auto: null,
     });
     expect(preview([{ field: 'residence', value: 'Hà Nội' }], true)).toMatchObject({
       material: true,
-      auto: false,
+      auto: null,
     });
+  });
+
+  // ADR-0008 7: the first version is material for being the first, a trường phụ alone too (CLR6-D11).
+  it('says the first version is material for being the first, not for a cốt lõi trường', () => {
+    const none: KycProfile = { notes: [], facts: [] };
+    expect(
+      previewKycNote(none, [], [{ field: 'residence', value: 'Huế' }], day(9, 15), false),
+    ).toEqual({ kind: 'version', number: 1, material: true, auto: 'first' });
   });
 
   it('numbers the next version one after the last stored seq, gaps included (DR5-48)', () => {
