@@ -53,8 +53,12 @@ interface Ready {
 }
 
 interface Timing {
-  /** Click the element marked `data-p2c-perf`, go to a hash, or time from the page's start. */
-  action: 'click' | 'hash' | 'load';
+  /**
+   * Click the element marked `data-p2c-perf`, type `text` at the end of that field, go to a hash,
+   * or time from the page's start.
+   */
+  action: 'click' | 'type' | 'hash' | 'load';
+  text?: string;
   hash?: string;
   ready?: Ready;
   /** Also wait for the file save the operation starts, and report its time. */
@@ -76,7 +80,14 @@ declare global {
 }
 
 /** Runs in the page: no reference to anything outside it. */
-async function timeInPage({ action, hash, ready, saves, delay }: Timing): Promise<Timed | null> {
+async function timeInPage({
+  action,
+  text,
+  hash,
+  ready,
+  saves,
+  delay,
+}: Timing): Promise<Timed | null> {
   const met = () => {
     if (!ready) return true;
     const hit = [...document.querySelectorAll(ready.selector)].some(
@@ -95,9 +106,16 @@ async function timeInPage({ action, hash, ready, saves, delay }: Timing): Promis
     const target = document.querySelector<HTMLElement>('[data-p2c-perf]');
     target?.removeAttribute('data-p2c-perf');
     if (action === 'click' && !target) return { error: 'no element to click' };
+    if (action === 'type' && !(target instanceof HTMLInputElement)) return { error: 'no field' };
     const saves0 = saved().length;
     const start = action === 'load' ? 0 : performance.now();
     if (action === 'click') target?.click();
+    if (action === 'type' && target instanceof HTMLInputElement) {
+      // As a key does: the value through the setter React reads, then the input event.
+      const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      value?.set?.call(target, target.value + (text ?? ''));
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     if (action === 'hash') location.hash = hash ?? '';
     // Checked before each paint; the time is taken once that frame is painted.
     do {
@@ -475,6 +493,12 @@ async function appointments(i: number, inYear: MetYear) {
 }
 
 /** Khách hàng: the table sorted by name; a profile with its AI panel and analysis history. */
+/** Text typed at the end of the field `target`: the input, to the frame after it. */
+async function typed(name: string, target: Locator, text: string, ready?: Ready, limit?: number) {
+  await mark(target);
+  add(name, 'ms', (await time(name, { action: 'type', text, ready })).ms as number, limit);
+}
+
 async function customers(aiId: string) {
   await go('#/customers');
   const views = page.getByRole('radiogroup', { name: 'Cách xem' });
@@ -489,6 +513,17 @@ async function customers(aiId: string) {
   );
   await byName.click();
   await byName.click();
+
+  // The search on the board (C1): "k" lights nearly every card, each code starting "K-". The
+  // board lights after the field (`useDeferredValue`, decision 2 of PR 1483), so the next key is
+  // timed to the next frame, under the limit; "k", to the board lit.
+  await views.getByRole('radio', { name: 'Kanban' }).click();
+  const search = page.getByRole('combobox', { name: 'Tìm khách hàng' });
+  await search.focus();
+  await typed('customers.search-lit', search, 'k', { selector: 'main section', text: 'khớp' });
+  await typed('customers.search-key', search, '-', undefined, SCREEN_LIMIT);
+  await search.press('Escape');
+  await expect(page.locator('main section').first()).not.toContainText('khớp');
 
   const panel = page.getByRole('region', { name: 'KYC Intelligence' });
   const profile = `#/customers/${encodeURIComponent(aiId)}`;

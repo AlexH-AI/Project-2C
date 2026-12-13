@@ -4,6 +4,8 @@ import { ANCHOR_YEAR } from './anchor';
 import {
   asExe,
   contrast,
+  createKycCustomer,
+  gotoScreen,
   lowestContrast,
   markOs,
   pastTheWindow,
@@ -517,6 +519,25 @@ async function meetReviewedBy(page: Page, customer: RegExp | string, reviewer: s
   await expect(outcome).toHaveCount(0);
 }
 
+// Review #1792 (T-583): the second refusal of 9a, for an IS who reviews a meeting (REVIEWER_IN_USE, as 9b says).
+test('turning an IS who reviews a meeting into an RM is refused with the way out (9a)', async ({
+  page,
+}) => {
+  await addSupport(page, 'Lê Thu Hà', 'IS');
+  await meetReviewedBy(page, /N3$/, 'Lê Thu Hà');
+  await goTo(page, 'Team & nhân sự');
+  await shared(page).getByRole('button', { name: 'Sửa Lê Thu Hà' }).click();
+  const edit = page.getByRole('dialog', { name: 'Sửa nhân sự' });
+  await edit.getByRole('radio', { name: 'RM', exact: true }).check();
+  await edit.getByRole('combobox', { name: 'Team' }).selectOption({ label: 'Sao Mai' });
+  await edit.getByRole('button', { name: 'Lưu' }).click();
+  const alert = edit.getByRole('alert');
+  await expect(alert).toContainText('RM không được đánh giá');
+  await expect(alert).toContainText('Bỏ người đánh giá ở các lịch đó (Sửa kết quả)');
+  await expect(alert).toContainText('Dọn sạch Thùng rác (Cài đặt → Thùng rác)');
+  await expect(alert).not.toContainText('người phối hợp');
+});
+
 /** Opens 9b of the person named `name`, from their Sửa button in `where`. */
 async function openDelete(page: Page, where: Locator, name: string) {
   await where.getByRole('button', { name: `Sửa ${name}` }).click();
@@ -1018,6 +1039,36 @@ test('Tìm RM finds an RM typed without accents; ↓ Enter opens their page, Esc
   await expect(page).toHaveURL(/#\/team\/rm\/[^/]+$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   await expect(rmList(page).getByRole('columnheader', { name: 'Nhịp gặp · 8 tuần' })).toBeVisible();
+});
+
+// DR6-184, review #1790 (T-583): on the page of an RM too, the links of two customers whose names read alike say
+// their codes after the name shown, masked too.
+test('the RM page names apart two customers whose names read alike, masked too', async ({
+  page,
+}) => {
+  await addRm(page, 'Phạm Thử Riêng', 'Sao Mai');
+  const names = ['Thuý Kiều Thử', 'THÚY KIỀU THỬ'];
+  for (const name of names) await createKycCustomer(page, name, 'Phạm Thử Riêng · Sao Mai');
+  await gotoScreen(page, '/#/team');
+  const field = page.getByRole('combobox', { name: 'Tìm RM' });
+  await field.fill('pham thu rieng');
+  await field.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Phạm Thử Riêng');
+  const codes: string[] = [];
+  for (const name of names) {
+    const row = rmList(page).getByRole('row').filter({ hasText: name });
+    const code = (await row.textContent())?.match(/K-[0-9A-Z]{4}/)?.[0] ?? '';
+    await expect(row.getByRole('link')).toHaveAccessibleName(`${name} · ${code}`);
+    codes.push(code);
+  }
+  expect(codes[0]).not.toBe(codes[1]);
+
+  await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
+  for (const code of codes) {
+    await expect(
+      rmList(page).getByRole('row').filter({ hasText: code }).getByRole('link'),
+    ).toHaveAccessibleName(`T. K. T. · ${code}`);
+  }
 });
 
 // C2b (ADR-0007 "Team & nhân sự"): no two of one name in a team, accents and case aside.

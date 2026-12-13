@@ -21,7 +21,7 @@ import {
 } from '@p2c/ui';
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
-import { CustomerName } from '../../shell/NameMask';
+import { CustomerName, useApartLabels } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { isReturning, navigate } from '../../shell/useRoute';
@@ -131,6 +131,11 @@ function Legend() {
   );
 }
 
+// A link to a profile says the code of a customer of a name another has (DR6-184).
+const rowName = (row: RmCustomer) => row.card.customer.name;
+const ROW_TELLS = [(row: RmCustomer) => row.card.customer.code];
+const NO_ROWS: readonly RmCustomer[] = [];
+
 /**
  * The columns of the list (mockup `#rm`); the strip of each customer is worked out as its cell
  * draws, so a failure stays in the card (`Boundary`).
@@ -139,23 +144,25 @@ const columnsOf = (
   byCustomer: ReadonlyMap<string, readonly AppointmentRecord[]>,
   rmId: string,
   today: CalendarDate,
+  named: (row: RmCustomer) => string | undefined,
 ): ReadonlyArray<DataTableColumn<RmCustomer>> => [
   {
     id: 'name',
     header: t('rmPage.colCustomer'),
     kind: 'text',
-    value: (row) => row.card.customer.name,
-    cell: ({ card: { customer } }) => (
+    value: rowName,
+    cell: (row) => (
       <span className={CELL_NAME}>
         {/* "Mở": the row grows into the profile, which goes back here (VA7b). */}
         <a
-          href={routeToHash({ screen: 'customer', id: customer.id })}
+          href={routeToHash({ screen: 'customer', id: row.card.customer.id })}
           data-open="row"
+          aria-label={named(row)}
           className={LINK}
         >
-          <CustomerName name={customer.name} />
+          <CustomerName name={row.card.customer.name} />
         </a>
-        <small className={`${SMALL} tabular-nums`}>{customer.code}</small>
+        <small className={`${SMALL} tabular-nums`}>{row.card.customer.code}</small>
       </span>
     ),
   },
@@ -231,7 +238,7 @@ export function PageFailed({ error }: { error: unknown }) {
   );
 }
 
-/** The strips could not be worked out: said in the card, the four numbers above still there. */
+/** The strips could not be worked out: said in the card, the five numbers above still there. */
 export function CadenceFailed({ retry }: { retry: () => void }) {
   return (
     <StateNote
@@ -246,7 +253,7 @@ export function CadenceFailed({ retry }: { retry: () => void }) {
 }
 
 /**
- * The page of an RM (spec Phase 6 §5, mockup search-rm-team.html `#rm`): the four numbers of the
+ * The page of an RM (spec Phase 6 §5, mockup search-rm-team.html `#rm`): the five numbers of the
  * period of its pill and Forecast tuần, always of this week (D6), then the customers whose profile
  * names this RM, longest unmet first. A
  * customer opens by "Mở"; the way back draws the page as it was left. A page of no RM never comes
@@ -272,9 +279,11 @@ function RmPageBody({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
   const view = useMemo(() => rmView(data, id, period, today), [data, id, period, today]);
+  const rows = !view ? NO_ROWS : closed ? view.closed : view.open;
+  const named = useApartLabels(rows, rowName, ROW_TELLS);
   const columns = useMemo(
-    () => columnsOf(appointmentsByCustomer(data.appointments, id), id, today),
-    [data.appointments, id, today],
+    () => columnsOf(appointmentsByCustomer(data.appointments, id), id, today, named),
+    [data.appointments, id, today, named],
   );
   if (!view) return null;
   const { rm, stats, open } = view;
@@ -286,7 +295,6 @@ function RmPageBody({ id }: { id: string }) {
     data.people,
     data.teams,
   );
-  const rows = closed ? view.closed : open;
   const counts = [
     t('rmPage.openCount', { count: open.length }),
     t('rmPage.closedCount', { count: view.closed.length }),

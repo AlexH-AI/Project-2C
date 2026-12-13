@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { CustomerRecord } from '@p2c/db';
 import {
   CLOSED_STAGES,
@@ -21,7 +21,7 @@ import { useTables } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
 import { isReturning } from '../../shell/useRoute';
-import { CustomerName, useApartLabels, useMasked } from '../../shell/NameMask';
+import { CustomerName, ReadDots, useApartLabels, useMasked } from '../../shell/NameMask';
 import { useCommand } from '../../shell/palette-commands';
 import { RmPicker } from '../../shell/RmPicker';
 import { scopeName, teamRms } from '../../shell/scope';
@@ -298,8 +298,10 @@ export function CustomersScreen() {
           <StateNote
             size="card"
             icon="search"
-            // What is typed may hold a name: masked, it shows as dots, as typed text does.
-            title={t('customers.search.none', { text: masked.text(query.trim()) })}
+            // What is typed may hold a name: masked, it shows as dots read "đã ẩn", as typed text.
+            title={
+              <ReadDots text={t('customers.search.none', { text: masked.text(query.trim()) })} />
+            }
             next={t('customers.search.noneNext')}
             action={<Button onClick={clear}>{t('customers.search.clear')}</Button>}
           />
@@ -402,13 +404,18 @@ export function StageHead({
   );
 }
 
-/** A customer on the board: a click grows the card into the profile (VA7b, "Mở"). */
-function Card({ card, lit }: { card: CustomerCard; lit: boolean | undefined }) {
+/**
+ * A customer on the board: a click grows the card into the profile (VA7b, "Mở"). A `memo`: a key
+ * typed in the search draws the board again with the cards lit by the text before (`lit`, deferred)
+ * until the new ones are found, and those stay as they were (review of PR 1483).
+ */
+const Card = memo(function Card({ card, lit }: { card: CustomerCard; lit: boolean | undefined }) {
   return (
     <a
       href={profileHref(card)}
       data-open
-      className={`press-card flex flex-col gap-1 rounded-control border bg-surface-2 px-2.5 py-2 text-sm hover:border-border-strong ${lit ? 'border-accent' : 'border-border'} ${FOCUS} ${findLook(lit)}`}
+      // A match keeps its gold edge under the pointer (mockup `.finding .lit`).
+      className={`press-card flex flex-col gap-1 rounded-control border bg-surface-2 px-2.5 py-2 text-sm ${lit ? 'border-accent' : 'border-border hover:border-border-strong'} ${FOCUS} ${findLook(lit)}`}
     >
       <span className="flex items-center justify-between gap-1.5">
         <b className="truncate font-semibold">
@@ -428,11 +435,12 @@ function Card({ card, lit }: { card: CustomerCard; lit: boolean | undefined }) {
       </span>
     </a>
   );
-}
+});
 
 type ClosedProps = { stage: ClosedStage; cards: Cards; lit: FoundIds; named: Named };
 
-function Closed({ stage, cards, lit, named }: ClosedProps) {
+/** A closed list; a `memo`, as `Card`. */
+const Closed = memo(function Closed({ stage, cards, lit, named }: ClosedProps) {
   const { shown, found } = kanbanColumn(cards, lit, CLOSED_LIMIT);
   const on = (card: CustomerCard) => lit?.has(card.customer.id);
   return (
@@ -442,7 +450,8 @@ function Closed({ stage, cards, lit, named }: ClosedProps) {
         {shown.map((card) => (
           <li
             key={card.customer.id}
-            className={`flex gap-2 border-b border-border py-1.5 last:border-b-0 ${on(card) ? '-mx-1 rounded-control-sm px-1' : ''} ${findLook(on(card))}`}
+            // Dims or lights in --t-2 (mockup `.finding [data-find]`).
+            className={`flex gap-2 border-b border-border py-1.5 transition duration-(--t-2) last:border-b-0 ${on(card) ? '-mx-1 rounded-control-sm px-1' : ''} ${findLook(on(card))}`}
           >
             <a
               href={profileHref(card)}
@@ -461,4 +470,4 @@ function Closed({ stage, cards, lit, named }: ClosedProps) {
       <p className="m-0 mt-1 text-xs text-fg-3">{t('customers.reopenHelp')}</p>
     </section>
   );
-}
+});

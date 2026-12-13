@@ -341,6 +341,77 @@ test('a search that finds no customer says so, with "Bỏ tìm" and no button to
   await expect(cards(page, 'N3')).toHaveCount(6);
 });
 
+/** The computed `prop` of `area` once the pointer has rested on it past every move (--t-1). */
+async function underPointer(area: Locator, prop: 'background-color' | 'border-top-color') {
+  await area.hover();
+  await area.page().waitForTimeout(400);
+  return area.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), prop);
+}
+
+// Review #1483 (T-583; mockup `.pal-o:hover`, `.pal-o.sel`, `.finding .lit`): under the pointer
+// an option not picked lights, the one picked keeps --fill-2, a matching card keeps its gold edge.
+test('under the pointer the option picked keeps its fill and a match its gold edge', async ({
+  page,
+}) => {
+  await field(page).fill('nguyen');
+  const [picked, other] = [
+    list(page).getByRole('option').first(),
+    list(page).getByRole('option').nth(1),
+  ];
+  await expect(picked).toHaveAttribute('aria-selected', 'true');
+  const fill = await picked.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const plain = await other.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await underPointer(other, 'background-color')).not.toBe(plain);
+  expect(await underPointer(picked, 'background-color')).toBe(fill);
+
+  const name = (await cards(page, 'N2').first().locator('b').textContent()) ?? '';
+  await field(page).fill(name);
+  await field(page).blur();
+  await expect(list(page)).toHaveCount(0);
+  const match = cards(page, 'N2').first();
+  await expect(match.locator('b')).toHaveText(name);
+  const gold = await match.evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(await underPointer(match, 'border-top-color')).toBe(gold);
+  const dimmed = cards(page, 'N2').filter({ hasNotText: name }).first();
+  await expect(dimmed).toHaveCSS('opacity', '0.7');
+  const edge = await dimmed.evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(await underPointer(dimmed, 'border-top-color')).not.toBe(edge);
+});
+
+// Review #1483 (T-583; mockup `.finding [data-find]`): a closed row dims and lights in --t-2, not
+// at once.
+test('a closed row dims and lights in --t-2', async ({ page }) => {
+  await field(page).fill((await cards(page, 'N3').first().locator('b').textContent()) ?? '');
+  const row = column(page, 'Tạm hoãn').getByRole('listitem').first();
+  await expect(row).toHaveCSS('opacity', '0.7');
+  const moves = await row.evaluate((el) => {
+    const style = getComputedStyle(el);
+    // --t-2 as a duration reads, whatever unit the token is written in.
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.transitionDuration = 'var(--t-2)';
+    const t2 = getComputedStyle(probe).transitionDuration;
+    probe.remove();
+    const names = style.transitionProperty.split(', ');
+    const times = style.transitionDuration.split(', ');
+    const of = (name: string) => times[names.indexOf(name) % times.length];
+    return { t2, opacity: of('opacity'), filter: of('filter') };
+  });
+  expect(parseFloat(moves.t2)).toBeGreaterThan(0);
+  expect(moves.opacity).toBe(moves.t2);
+  expect(moves.filter).toBe(moves.t2);
+});
+
+// Review #1790 (T-583): what is typed shows as dots while names are masked, which a screen reader reads "đã ẩn".
+test('a search finding no one says what was typed as hidden while names are masked', async ({
+  page,
+}) => {
+  await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
+  await field(page).fill('tran van xyzq');
+  const note = page.getByRole('status').filter({ hasText: 'Không có KH nào khớp' });
+  await expect(note).toContainText('Không có KH nào khớp "•••đã ẩn"');
+  await expect(note).not.toContainText('xyzq');
+});
+
 test('a dimmed card and a dimmed closed row read at AA on both systems, the macOS glass too', async ({
   page,
 }) => {
