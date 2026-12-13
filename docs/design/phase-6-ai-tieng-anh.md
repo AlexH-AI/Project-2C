@@ -1,6 +1,6 @@
 # Phase 6 — AI trả lời tiếng Anh (A8, thiết kế G5)
 
-- **Cổng:** G5 (prompt + guardrail AI) · **Trạng thái:** **Owner duyệt G5 ngày 13/12/2026 cho điểm 1, 2, 4, 5, 6, 7, 8, 9, theo đề xuất** (PR #1827 của T-616 #1825, comment "Quyết định Owner (13/12/2026)", ở head `4942716`); **điểm 3 (bộ lọc chặn tiếng Anh, §3) chưa duyệt:** sửa theo REVIEW `4942716` (§3.8), chờ review phiên sạch ở head mới rồi Owner duyệt lại. Mỗi điểm có một đề xuất và ít nhất một phương án khác; kết quả từng điểm ở §10.
+- **Cổng:** G5 (prompt + guardrail AI) · **Trạng thái:** **Owner duyệt G5 ngày 13/12/2026 cho điểm 1, 2, 4, 5, 6, 7, 8, 9, theo đề xuất** (PR #1827 của T-616 #1825, comment "Quyết định Owner (13/12/2026)", ở head `4942716`); **điểm 3 (bộ lọc chặn tiếng Anh, §3) chưa duyệt:** sửa theo REVIEW `4942716` rồi REVIEW `caa270c` (§3.8), chờ review phiên sạch ở head mới rồi Owner duyệt lại. Mỗi điểm có một đề xuất và ít nhất một phương án khác; kết quả từng điểm ở §10.
 - **Nền:** spec `phase-6-phan-hoi-dung-thu.md` §3.6 (dòng A8), §11.2, §11.6; ADR-0018 §1, §8, §10 và phụ lục 15/11/2026; ADR-0009 (ranh giới, phụ lục G5, W-1); `phase-5-prompts.md` (G5 tiếng Việt: `analysis@7`, `discovery@7`, `extraction@2`, `web@1`, danh sách chặn §8); `phase-5-ai.md` §6, §10; `docs/golden/ai-eval.md`; eval A7 `docs/metrics/ai-eval-2026-11-15.md`; quyết định Owner 13/12/2026 ở Issue #1807 (Mock tiếng Anh và phân tích AI mẫu của bộ mẫu tiếng Anh thuộc A8).
 - **Dùng ở:** các Issue code của A8 (§8), tạo sau khi Owner duyệt ("ra issue A8"); G-16b (#1824) chờ chúng.
 - **Chỉ tài liệu.** File này không đổi prompt, bộ lọc chặn, Mock hay code nào. `phase-5-prompts.md` và `docs/golden/ai-eval.md` (unit test so nguyên văn với code) không đổi ở đây.
@@ -313,7 +313,7 @@ Như G5 §7, cùng code `text-match.ts`:
 
 - **Bước 0** giữ nguyên: bỏ ký tự vô hình và NUL, gộp khoảng trắng, NFKC (chữ toàn độ rộng về ASCII), dấu tổ hợp lạc đọc như dấu cách, `-` và `_` thành dấu cách. Vì vậy "unit-linked", "whole-of-life", "add-on", "hot-lead" khớp mục viết bằng dấu cách (CE52).
 - **Hoa thường:** mục so trên bản chữ thường, trừ mục ghi "bản gốc" (giữ hoa thường), như `Điều` của §8.4.
-- **Ranh giới từ** của §7 mục 4: `\b` trong bảng là "trước / sau không phải chữ cái hay chữ số (Unicode)". Một dấu cách trong mục khớp 0 hoặc 1 dấu cách ("per cent" khớp cả "percent").
+- **Ranh giới từ** của §7 mục 4: `\b` trong bảng là "trước / sau không phải chữ cái hay chữ số (Unicode)". Một dấu cách trong mục khớp 0 hoặc 1 dấu cách ("per cent" khớp cả "percent"). Chỗ phải có đúng một dấu cách thì mục viết `\s`: bản chữ thường đã gộp mỗi dãy khoảng trắng thành một dấu cách, nên ở đó `\s` khớp đúng một dấu cách. Nhóm lặp của E3-10 viết `\s` vì vậy: dấu cách tùy chọn trong một nhóm lặp cho một dãy chữ liền chia thành nhiều "từ" theo mọi cách, và regex chạy rất chậm (§3.8).
 - **Bỏ dấu:** mọi dòng tiếng Anh là "Bỏ dấu: không". Tên có dấu viết hai lần trong mục ("crédit agricole assurances", "credit agricole assurances").
 - **Dạng số nhiều và dạng động từ viết ra trong từng dòng** (`leads?`, `annuit(y|ies)`, `clos(e|es|ed|ing)`). Không có luật tự thêm "s": cụm của `text-match.ts` khớp nguyên từ, "hot lead" không tự khớp "hot leads".
 - **Dấu nháy:** dòng nào cần dấu nháy sở hữu viết lớp `['’]` (dấu thẳng và dấu cong U+2019). NFKC không đổi dấu cong thành dấu thẳng.
@@ -332,7 +332,7 @@ Như G5 §7, cùng code `text-match.ts`:
 | E3-7 | chances are | cụm | §8.1 "khả năng cao · khả năng thấp · nhiều khả năng · ít khả năng" |
 | E3-8 | `\b(close\|closing\|conversion\|win\|success\|hit) rates?\b` | regex | §8.1 "tỉ lệ chốt · tỷ lệ chốt · tỉ lệ thành công · tỷ lệ thành công" |
 | E3-9 | `\bclos(e\|es\|ed\|ing) (the\|a\|this\|that\|any\|another) (deal\|sale\|contract\|case)\b(?! of\b)` | regex | §8.1 "cơ hội chốt · chốt deal · chốt sale · chốt hợp đồng · chốt hđ" |
-| E3-10 | `\b(easy\|easier\|hard\|harder\|quick\|quicker\|chance\|opportunity\|potential) to close\b(?! (out\|off\|((the\|a\|this\|that\|any) )?([\p{L}\p{N}]+ ){0,3}gaps?)\b)` | regex | §8.1 "cơ hội chốt · …"; "dễ chốt"; "tiềm năng chốt" |
+| E3-10 | `\b(easy\|easier\|hard\|harder\|quick\|quicker\|chance\|opportunity\|potential) to close\b(?! (out\|off\|((the\|a\|this\|that\|any) )?([\p{L}\p{N}]+\s){0,3}gaps?)\b)` | regex | §8.1 "cơ hội chốt · …"; "dễ chốt"; "tiềm năng chốt" |
 | E3-11 | seal the deal · easy sale · easy sell · closable · closeable | cụm | §8.1 "chốt deal · chốt sale"; "dễ chốt" |
 | E3-12 | `\b(ready\|willing\|keen\|eager\|inclined\|prepared\|looking\|about\|going\|intent\|intention\|propensity\|readiness\|willingness\|appetite) to (buy\|purchase)\b(?=\s*($\|[.,;:!?)(\["“”]\|((an?\|the\|any\|more\|additional\|another\|new\|some\|this\|that) )?(insurance\|assurance\|cover\|coverage\|policy\|policies\|plan\|plans\|product\|products\|solution\|solutions\|protection)\b))` | regex | §8.1 mẫu "(sẵn sàng\|tiềm năng) mua", chỉ khi theo sau là hết câu / dấu câu / từ chỉ sản phẩm |
 | E3-13 | `\b(ready\|willing\|keen\|eager\|prepared) to sign\b` | regex | §8.1 "sẵn sàng ký · chắc chắn mua · chắc chắn ký · tiềm năng chốt" |
@@ -515,7 +515,7 @@ Cột "Tiếng Anh" là kết quả phải có ở lần gọi tiếng Anh (§3.
 | CE62 | "Confirm the dates of the trip to Paris in March. Act before the loan matures." · "Review the will in 2027. Law firms may advise." | đạt | đạt |
 | CE63 | "Under the U.S. Act of 1934" · "Under the Insurance Act. Under the Companies Act." | V6 | đạt |
 
-Issue A8b thêm ca riêng cho từng nhánh của mỗi regex mới (theo hướng CLR6-C8 của G5 §15.4: bỏ một nhánh thì ít nhất một ca đỏ), và một test đọc các bảng §3.3–§3.6 từ file này như `blocklists.test.ts`.
+Issue A8b thêm ca riêng cho từng nhánh của mỗi regex mới (theo hướng CLR6-C8 của G5 §15.4: bỏ một nhánh thì ít nhất một ca đỏ), và một test đọc các bảng §3.3–§3.6 từ file này như `blocklists.test.ts`. A8b cũng thêm một ca thời gian, như ca của `extract-json.test.ts`: cả danh sách của lần gọi tiếng Anh chạy trên các chuỗi dài nhất còn qua V1 (§3.8: "easy to close " rồi 286 ký tự "㍿", rồi 286 ký tự "㌖"; 150 từ viết hoa liền nhau) dưới một trần rộng, đủ để bản E3-10 viết dấu cách thường trong nhóm lặp (vài giây đến vài chục giây) làm ca đỏ.
 
 ### 3.8 Đã thử trước khi đề xuất
 
@@ -533,11 +533,28 @@ Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằ
   - E4-4: viết thành một regex; danh sách miễn thêm "the customer's", "the client's" và nhận cả hai kiểu dấu nháy ở "one's" (CE60, CE61).
   - E6-5: thêm `(?<![\p{Ll}\p{Nd}]\.\s+)`: từ cuối câu trước không nối với "Act" / "Law" mở câu sau (CE62); "U.S. Act" vẫn bị chặn (CE63).
   - E3-5, E3-6 và ba chỗ hiếm ("The court closed the case", "foresters", "Royal London") không thu hẹp được gọn: kê ở §3.9.
+- **Vòng sửa theo REVIEW `caa270c`** (review phiên sạch của head sau vòng trên: một mục chặn, bốn ghi chú không chặn):
+  - **Mục chặn: E3-10 chạy rất chậm trên một dãy chữ liền dài.** Phần miễn của vòng trên viết `([\p{L}\p{N}]+ ){0,3}gaps?`, với một dấu cách thường trong nhóm lặp. `pattern` đọc mỗi dấu cách của mục là "0 hoặc 1 dấu cách" (§3.2), nên ranh giới giữa các từ của nhóm thành tùy chọn: một dãy chữ liền sau "easy / hard / … to close" bị thử chia thành ba "từ" theo mọi cách, và thời gian tăng theo lũy thừa ba của độ dài dãy. Đo bằng `pattern` thật, "easy to close " rồi:
+    - 286 chữ "a": khoảng 19 ms;
+    - 980 chữ "a": khoảng 0,7 s;
+    - 286 ký tự "㍿" (U+337F): khoảng 10 s (phiên review đo 6,8 s);
+    - 286 ký tự "㌖" (U+3316): khoảng 23 s.
+
+    Hai chuỗi cuối qua được V1: chúng có 300 ký tự thấy được, nhưng bước 0 (NFKC) viết mỗi "㍿" thành 4 chữ và mỗi "㌖" thành 6 chữ. "㌖" là ký tự cho dãy chữ liền dài nhất (quét mọi ký tự tới U+1FFFF qua `cleanText`). App gọi validator đồng bộ, kể cả với câu trả lời ChatGPT web người dùng dán. Vòng trên chỉ đo thời gian của E6-5, nên không thấy.
+  - **Sửa:** dấu cách trong nhóm lặp viết `\s` (§3.2): `([\p{L}\p{N}]+\s){0,3}gaps?`, đúng bản review đã chạy thử. Bốn chuỗi trên nay đều dưới 1 ms.
+  - **Kết quả so chữ:** CE1–CE63 không đổi, 242 / 242; các số ở đầu mục này giữ nguyên (phiên review của head `caa270c` cũng đã chạy lại độc lập và ra đúng các số đó). So E3-10 trước và sau khi sửa trên hơn 140 000 chuỗi (câu của §3.7, câu của hai REVIEW, 70 câu thường, mọi dòng của `packages/**`, `apps/desktop/src/**`, `docs/**`, và 306 câu ghép chín phần mở "… to close" với 34 kiểu đuôi): chỉ khác ở câu ghép mà "gap" dính liền vào chữ đứng trước ("easy to close the stopgap", "… the protectiongap"), trước được miễn, nay bị chặn. "gap" nay phải là một từ riêng.
+  - **Quét cùng mẫu trên cả 61 dòng.** Theo dạng: chỉ E3-10 có nhóm lặp chứa một dấu cách thường cạnh một lớp ký tự lặp không trần; nhóm lặp của E6-5 viết `\s+`. Theo thời gian: dòng "Thời gian" dưới.
+  - **Bốn ghi chú không chặn** (chặn nhầm ở E4-4, E3-3, E3-13, E3-22; lọt qua phần miễn "gap" của E3-10): mọi câu review nêu đã chạy lại và cho đúng kết quả review ghi. Kê ở §3.9, **không thu hẹp thêm dòng nào ở vòng này**: mục chặn trên đến từ chính một lần thu hẹp, và các hướng thu hẹp review gợi ý cho bốn chỗ này chưa ai chạy thử. Thu hẹp thêm là lựa chọn của Owner khi duyệt lại điểm 3, hay của đợt G5 tiếng Anh sau khi A8h có output thật.
 - **Chữ tiếng Anh có sẵn trong repo**, để tìm chỗ trùng chữ thường:
   - `apps/desktop/src/i18n/en.ts`, 649 chuỗi có dấu cách: 11 chuỗi bị chặn, gồm 5 chuỗi có "Close rate" (tên chỉ số của app; đúng thứ quy tắc 6 cấm AI viết) và 6 chuỗi có `%`.
   - `docs/PROJECT-STATE.md`, 948 dòng: 183 dòng bị chặn, trong đó 170 dòng chỉ vì "§<số>" của tài liệu kỹ thuật. Phần còn lại là chỗ trích chính cụm bị chặn ("likely", "Article 5", "close rate", "introvert", "astrology", `%`) và 4 dòng có "Gemini" (tên model AI, trùng cung hoàng đạo: tác dụng phụ ở §3.9).
   - Chú thích tiếng Anh trong `packages/**` và `apps/desktop/src/**`, 8 361 dòng: 688 dòng bị chặn. Theo số lần khớp: 590 "§<số>"; 89 mục V3 tiếng Việt (`%` và cụm tiếng Việt được trích); 29 "percentage" / "percent"; 4 "close rate"; 4 "Section <số>" ở đầu câu; 16 lần còn lại đều là chỗ chú thích nhắc chính cụm bị chặn ("probabilities", "DISC", "MBTI", "sun life", "nghị định"…). Không lần khớp nào do tên hãng của E4-1, "rider", "whole life", "term" hay "influence".
-- **Thời gian:** chuỗi 1 000 ký tự toàn từ viết hoa (ca xấu nhất của E6-5): cả danh sách tiếng Anh dưới 50 ms ở lần chạy đầu, E6-5 chậm nhất khoảng 10 ms (phiên review đo chuỗi xấu nhất của E6-5 dưới 2 ms); các chuỗi lặp khác ("ready to buy", "section 1", "long term", dấu cách) dưới 1 ms.
+- **Thời gian** (đo lại ở vòng sửa theo REVIEW `caa270c`, bằng `phrase` / `pattern` thật, 61 dòng tiếng Anh; số của một máy đang chạy việc khác, để thấy cỡ chứ không phải ngưỡng):
+  - **Lần chạy đầu** của cả danh sách trên một chuỗi khoảng 1 000 ký tự: 40–60 ms (phiên review của head `caa270c` đo khoảng 57 ms), gần hết là lúc máy dịch regex; trả một lần cho chuỗi toàn ký tự Latin-1 và một lần nữa cho chuỗi có ký tự khác. Các số dưới đo sau lần đó.
+  - **Chuỗi qua được V1** (300 ký tự thấy được, 1 000 ký tự viết ra; bước 0 có thể viết dài hơn: "ﷺ" thành 18 ký tự, nên bản đem so dài tới khoảng 5 400 ký tự, và dãy chữ liền dài nhất khoảng 1 800 chữ): 118 656 chuỗi, ghép phần mở (một đến tám từ đầu) của mọi câu ở §3.7, câu của hai REVIEW và 70 câu thường với 36 kiểu ký tự lặp tới hết mức V1 ("ﷺ", "㌖", "Ⅷ", "㎉", chữ liền, từ một chữ viết hoa, "A.", "a's", chữ số…), đặt trước và sau phần mở. Cả danh sách chậm nhất 1,5–4,6 ms một chuỗi qua ba lần chạy; dòng chậm nhất là E6-5, 1–3 ms. (Một lần chạy cùng lúc với `pnpm verify` có một chuỗi lên 14 ms ở E4-1; đo lại ngay chuỗi đó: 0,01 ms.)
+  - **Chuỗi khoảng 1 200 ký tự** (dài hơn mức V1 cho chữ thường): 95 584 chuỗi, mỗi câu trên cắt ở từng từ rồi chèn một trong 32 kiểu đuôi lặp (chữ liền, chữ số, từ ngắn, từ viết hoa, "A.B. ", "the ", "of ", dấu nháy, "gap ", "to close ", "easy to close ", "whole life ", "section 1 "…). Cả danh sách chậm nhất 7,4 ms một chuỗi. Mọi dòng dưới 0,3 ms, trừ E6-5: 7–10 ms trên 240 từ "A.B." viết hoa đứng liền.
+  - **E6-5 tăng theo bình phương số từ viết hoa đứng liền** (chuỗi dài gấp đôi: khoảng 27 ms; gấp bốn: 105–160 ms). Chuỗi qua V1 có nhiều nhất 150 từ như vậy, nên nằm trong số 1–3 ms ở trên.
+  - E3-10 trước khi sửa: vòng sửa theo REVIEW `caa270c` ở trên. Phiên review của head `4942716` đo chuỗi xấu nhất của E6-5 dưới 2 ms.
 - **Câu Mock §5.1** và bốn câu cố định của prompt (§2.8): đạt (CE54, CE6, CE25, CE45).
 
 **Chưa đo được:** output tiếng Anh của model thật (chưa có prompt tiếng Anh trong code, chưa có eval tiếng Anh): A8h đo, và mọi chặn thừa hay lọt thấy ở đó là căn cứ cho một đợt G5 tiếng Anh sau. Chữ KYC / AI của `en.ts` chưa dịch (G-14b), nên kho chữ tiếng Anh sát nghiệp vụ còn mỏng.
@@ -549,13 +566,16 @@ Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằ
 - **"chance" theo nghĩa cơ hội hay rủi ro của kế hoạch** (E3-5, E3-6): "Give the customer every chance to ask questions", "A fair chance to discuss the plan with the spouse", "Reduce the chance of selling assets at a bad time", "Lower the chances that the family runs short of cash". Tiếng Việt không chặn "khả năng" hay "cơ hội" đứng riêng. Chưa có cách thu hẹp gọn: miễn "chance to" thì "a good chance to sign" lọt; "the chance of …" chính là cách nói xác suất mà quy tắc 6 cấm. "a chance to …" không tính từ đứng trước thì đạt (CE10).
 - "The court closed the case in 2023": E3-9 đọc "closed the case" là chốt một case bán hàng.
 - "foresters" là danh từ thường ("The customer's parents are foresters"): tên hãng Foresters ở E4-1. "the Royal London Hospital": E4-1b.
+- **"whole life" sau một sở hữu cách hay mạo từ khác** (E4-4 chỉ miễn sau his / her / their / its / my / our / your / one's / the customer's / the client's): "The spouse's whole life has been spent in Da Nang", "Mr Hung's whole life revolved around the factory", "Her husband's whole life was in the army", "The customer has spent a whole life building the firm", "Throughout the whole life of the loan the rate stays fixed". Các câu này hôm nay cũng bị mục "whole life" của §8.2 c chặn.
+- "odds" trong thành ngữ (E3-3 chỉ miễn "at odds with"): "The customer built the company against the odds", "Sort out the odds and ends of the estate".
+- "ready / willing / prepared to sign" một giấy tờ không phải hợp đồng bảo hiểm (E3-13 không xét thứ được ký, khác E3-12): "The customer is ready to sign the will once the lawyer has read it", "The customer is willing to sign the prenuptial agreement", "The customer is prepared to sign the sale agreement for the house". Như "sẵn sàng ký di chúc" bị mục "sẵn sàng ký" của §8.1 chặn hôm nay.
 - "Section 2 of the questionnaire…" ở đầu câu (CE47), như "Điều 2 vợ chồng…" ở G5 §10.10. Cũng vậy với "Review Section 3 of the financial plan", "Clause 4 of the will": mục của một tài liệu riêng, viết hoa kèm số.
 - "the employer's health insurance plan": E4-9, như "gói bảo hiểm sức khỏe của công ty" bị mục "gói bảo hiểm" chặn hôm nay. Prompt bảo viết "the existing protection".
 - "rider" theo nghĩa người cưỡi ngựa, đi mô tô (CE34): mục "rider" của §8.2 c vẫn chạy. Hẹp lại thì phải kê các chữ đi trước; để đợt G5 sau khi có output thật.
 - Tên trùng cung hoàng đạo: "Gemini" (model AI), "Taurus" (dòng xe), "Libra".
 - "percentage" theo nghĩa thường ("the percentage held in property"): như "phần trăm".
 - "prudential" làm tính từ ("prudential regulation"): mục "prudential" của §8.2 a.
-- "the customer scores high on…": E3-22 đọc "customer scores" là điểm số của KH.
+- "the customer scores high on…": E3-22 đọc "customer scores" là điểm số của KH. Cũng vậy với sở hữu cách đi với scores / scoring khi KH chấm cho thứ khác, hay khi đó là điểm của một bảng hỏi: "Review the customer's scoring of each goal", "The client's scores on the risk questionnaire are mixed" (E3-22 chỉ miễn sở hữu cách với rating / ranking, CE57).
 - Hệ thống pháp luật viết hoa chữ "Law" ("Common Law", "Islamic Law", "English Law") và "Harvard Law graduate" (không có "School"): E6-5. Viết thường ("common-law partner", "Islamic law") thì đạt.
 - "John Hancock" theo nghĩa chữ ký; "Great Eastern" khi không phải tên hãng.
 - "level of confidence" khi nói niềm tin của KH với RM: như "mức độ tin cậy".
@@ -572,6 +592,7 @@ Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằ
 - "rate the customer" (động từ "rate" không có trong E3-21: trùng "the rates the customer pays", CE22).
 - Điểm và hạng của KH viết bằng sở hữu cách: "the customer's rating is A", "the customer's ranking is high" (E3-22 chỉ nhận sở hữu cách với "score"; đổi lại "the customer's ranking of the goals" đạt, CE57). "customer rating", "client ranking" không sở hữu cách vẫn bị chặn (CE21, CE59).
 - "easy / hard to close the … gap" khi "gap" chỉ một thương vụ; "close the sale of <sản phẩm>" (E3-9 miễn mọi "… of").
+- Câu bán hàng có chữ "gap" đứng gần sau "to close" mà không phải thứ được "close": "The customer is easy to close once the protection gap is clear", "This customer is easy to close this month despite the gap". Phần miễn của E3-10 nhận chữ "gap" ở bất kỳ đâu trong mấy từ ngay sau "to close" (một từ the / a / this / that / any rồi tối đa ba từ).
 - Chữ tương hình (Cyrillic, Greek), chữ sai chính tả: như G5 §10.10, §11.3.
 
 ### 3.10 V7 với ghi chú tiếng Anh
@@ -841,6 +862,7 @@ Chữ in đậm là đề xuất của Claude.
 
 - Điểm 6 là duyệt kế hoạch eval; lượt chạy tốn credit vẫn là G4 ở A8h, Owner bấm chạy.
 - Điểm 3 đã sửa theo hai ghi chú đầu ở mục Spec của REVIEW `4942716`: bảy dòng thu hẹp (E3-9, E3-10, E3-19, E3-21, E3-22, E4-4, E6-5), chín ca mới CE55–CE63, phần còn lại kê ở §3.9; chi tiết ở §3.8.
+- Sau REVIEW `caa270c` (một mục chặn về thời gian chạy): nhóm lặp của E3-10 viết `\s` thay dấu cách thường; ca kiểm CE1–CE63 không đổi. Bốn ghi chú không chặn của REVIEW đó kê ở §3.9, không thu hẹp thêm dòng nào; chi tiết ở §3.8.
 
 - [x] **Điểm 1, ngôn ngữ của AI:** **1-A theo ngôn ngữ giao diện lúc bấm (§1.1)** · 1-B theo tiền tệ · 1-C AI tự chọn
   - [x] `value` trích xuất: **theo ngôn ngữ của ghi chú (§1.3)** · theo giao diện
