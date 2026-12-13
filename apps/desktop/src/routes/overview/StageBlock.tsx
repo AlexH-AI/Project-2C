@@ -4,7 +4,7 @@ import { Chart } from '@p2c/ui';
 import { t } from '../../i18n';
 import { HEADING, PANEL } from '../classes';
 import { stageBadge } from '../stage-badge';
-import { ChartBoundary } from './CumulativeLine';
+import { ChartBoundary } from './ChartBoundary';
 import {
   stageChartOption,
   stageChartSummary,

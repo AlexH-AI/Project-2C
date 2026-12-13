@@ -11,6 +11,7 @@ import {
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { SERIES_TOKENS, chartTheme } from './chart-theme';
+import { calmMotion } from './motion';
 
 // Register only the ECharts modules in use (ADR-0014); add a chart type here when a screen needs it.
 // Every chart is small and drawn in SVG; register CanvasRenderer once one has many points (ADR-0014).
@@ -50,20 +51,20 @@ export const DRAW_LATE_MS = 1_000;
  * returns calls the run off.
  */
 export function afterPaint(run: () => void): () => void {
-  let [next, done] = [0, false];
-  const once = () => {
-    if (done) return;
-    done = true;
-    run();
-  };
+  let next = 0;
   const frame = requestAnimationFrame(() => (next = window.setTimeout(once)));
   const late = window.setTimeout(once, DRAW_LATE_MS);
-  return () => {
-    done = true;
+  // Run or called off, nothing of either way is left waiting.
+  function clear() {
     cancelAnimationFrame(frame);
     clearTimeout(next);
     clearTimeout(late);
-  };
+  }
+  function once() {
+    clear();
+    run();
+  }
+  return clear;
 }
 
 /** Set from `chartsAfterFirstFrame` until the first frame of the app is painted. */
@@ -95,10 +96,27 @@ interface ChartProps {
   palette?: readonly string[];
   /** Size classes; the chart fills the box. */
   className?: string;
+  /**
+   * Fades the chart in as it is drawn (mockup chuyen-dong.html `#where`: the cumulative line, 400
+   * ms), at once under "Giảm chuyển động" (`calmMotion`).
+   */
+  fade?: boolean;
+}
+
+/** Fades `box` in over --t-3, --ease-out, as `style` has them. */
+function fadeIn(box: HTMLElement, style: CSSStyleDeclaration) {
+  const ms = parseFloat(style.getPropertyValue('--t-3'));
+  if (calmMotion() || !(ms > 0)) return;
+  box.animate(
+    { opacity: [0, 1] },
+    { duration: ms, easing: style.getPropertyValue('--ease-out').trim() || 'ease-out' },
+  );
 }
 
 /**
  * ECharts wrapper (ADR-0014): themed from the tokens, resizes with its box, disposed on unmount.
+ * It runs no move of ECharts' own: every mark and label stands where it stays from the first frame,
+ * none comes late, with "Giảm chuyển động" on or off (`#where` has the box move, `fade`).
  * The box clips at its sides: a tooltip stays between them (`confine` of the theme), and on WebKit
  * the box counted a width past the window while its tooltip sat inside it, which let the page
  * scroll sideways (DR6-183; CI run 44214901028). Not at its bottom: a tooltip whose title takes
@@ -110,6 +128,7 @@ export function Chart({
   option,
   palette = SERIES_TOKENS,
   className = 'h-64 w-full',
+  fade = false,
 }: ChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const [, fail] = useState<unknown>();
@@ -136,9 +155,10 @@ export function Chart({
             renderer: 'svg',
           },
         );
-        chart.setOption(option);
+        chart.setOption({ ...option, animation: false });
         observer = new ResizeObserver(() => chart?.resize());
         observer.observe(element);
+        if (fade) fadeIn(element, style);
       } catch (error) {
         leave();
         fail(() => {
@@ -154,7 +174,7 @@ export function Chart({
       cancel?.();
       leave();
     };
-  }, [option, palette]);
+  }, [option, palette, fade]);
 
   return (
     <div

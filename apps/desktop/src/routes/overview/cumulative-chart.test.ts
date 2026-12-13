@@ -24,6 +24,7 @@ const view = (
   names: { current: 'Tháng này', previous: 'Tháng <trước>' },
   pin: { text: 'Dự kiến cuối tháng', amount: '400 tr' },
   label: '',
+  numbers: '',
   ...over,
 });
 
@@ -176,5 +177,30 @@ describe('cumulativeChartOption', () => {
     expect(axisLabel.formatter(1_500 * MILLION)).toBe('1.5 tỷ');
     // A mark the chart puts between two whole amounts is no amount: it is written rounded.
     expect(axisLabel.formatter(0.3)).toBe('0 VNĐ');
+  });
+
+  // With every point at 0 the chart still marks 0 and 1 (review notes, T-588): 1 VNĐ is no number
+  // of the data, so only 0 is written.
+  it('writes only the mark 0 when every point of every line is 0', () => {
+    const formatterOf = (shown: CumulativeView) =>
+      (
+        cumulativeChartOption(shown, NOVEMBER).yAxis as {
+          axisLabel: { formatter: (value: number) => string };
+        }
+      ).axisLabel.formatter;
+    const zeros = (days: number) => Array.from({ length: days }, () => 0);
+    const flat = formatterOf(
+      view(NOVEMBER, 30, {
+        current: zeros(3),
+        expected: zeros(3),
+        previous: { start: calendarDate(2026, 10, 1), values: zeros(31) },
+      }),
+    );
+
+    expect(flat(0)).toBe('0 VNĐ');
+    expect(flat(1)).toBe('');
+    // One line with a number is enough for the marks to be written.
+    const previousOnly = formatterOf(view(NOVEMBER, 30, { current: zeros(3), expected: null }));
+    expect(previousOnly(100 * MILLION)).toBe('100 tr');
   });
 });

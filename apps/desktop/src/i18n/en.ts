@@ -399,6 +399,7 @@ export const en: EnglishMessages = {
   'overview.cumulative.tip': '{name}: {value}',
   'overview.cumulative.tipBefore': '{name} ({date}): {value}',
   'overview.cumulative.day': 'A Day period is a single point, so no cumulative line is drawn.',
+  'overview.cumulative.oneDay': 'The period is a single day, so no cumulative line is drawn.',
   'overview.chartError': 'The chart could not be drawn',
   'overview.chartErrorNext': 'The other cards of the screen still work.',
   'overview.stages.error': 'The customers by stage chart could not be drawn',

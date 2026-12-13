@@ -122,9 +122,9 @@ function Change({ tile, className }: { tile: KpiTile; className: string }) {
  * `title`, the largest number of the screen, red below 0; `flag` says where the period stands
  * (MTD, kỳ đã qua…). Under it "FYP phát hành − FYP hủy", its two amounts bold, then its change
  * against the period before, a pill. Before the period starts it is "—" over `notStarted`. Under
- * them the cumulative line of its days (`lines`), its key at the far end of the numbers; a day,
- * one point, says it has no line. `heading` takes the focus when a button of the screen went with
- * its press.
+ * them the cumulative line of its days (`lines`), its key at the far end of the numbers; a period
+ * of one day, one point, says it has no line. `heading` takes the focus when a button of the screen
+ * went with its press.
  */
 export function LeadNumber({
   tile,
@@ -155,7 +155,9 @@ export function LeadNumber({
       {tile.amount === null && notStarted}
       {lines && <CumulativeLine view={lines} period={period} />}
       {tile.amount !== null && !lines && (
-        <p className="m-0 mt-3 text-sm text-fg-3">{t('overview.cumulative.day')}</p>
+        <p className="m-0 mt-3 text-sm text-fg-3">
+          {t(period.kind === 'day' ? 'overview.cumulative.day' : 'overview.cumulative.oneDay')}
+        </p>
       )}
     </section>
   );
