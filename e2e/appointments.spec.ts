@@ -887,6 +887,47 @@ test('a coordinator filter hiding the new appointment is cleared', async ({ page
   await expect(detail.getByRole('heading', { level: 2 })).toContainText(`30/09/2026 · ${f.name}`);
 });
 
+// The list on "Chưa ghi kết quả", as luật 2 of Điểm nhấn opens it: empty under two filters, it
+// names both with one "Bỏ lọc"; a new appointment of another group clears the group, so the list
+// shows it.
+test('a list on a group of Điểm nhấn names both filters when empty, and lets a new appointment of another group in', async ({
+  page,
+}) => {
+  const { list, rows, kinds, coordinator, detail } = screen(page);
+  const past = await fillAppointment(page, '10/9');
+  await past.create.click();
+  await expect(past.dialog).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await page
+    .getByRole('region', { name: 'Điểm nhấn' })
+    .getByRole('link')
+    .filter({ hasText: 'buổi hẹn đã qua chưa ghi kết quả' })
+    .click();
+  const listed = page.getByRole('region', { name: 'Danh sách lịch hẹn' });
+  await expect(listed).toContainText('Đang lọc: Chưa ghi kết quả');
+
+  // Today has nothing unrecorded: empty, the list names the group, then both filters.
+  await kinds.getByRole('radio', { name: 'Ngày' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Đang lọc nhóm Chưa ghi kết quả. Bỏ lọc hoặc xem kỳ khác.');
+  await expect(listed.getByRole('button', { name: 'Bỏ lọc' })).toHaveCount(1);
+  await coordinator.selectOption({ label: 'Không có người phối hợp' });
+  await expect(rows).toContainText(
+    'Đang lọc nhóm Chưa ghi kết quả và Phối hợp: Không có người phối hợp. Bỏ lọc hoặc xem kỳ khác.',
+  );
+  await expect(listed.getByRole('button', { name: 'Bỏ lọc' })).toHaveCount(1);
+
+  const f = await fillAppointment(page, '20/9');
+  await f.create.click();
+  await expect(f.dialog).toHaveCount(0);
+  await expect(listed.getByText('Đang lọc')).toHaveCount(0);
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText(`20/09/2026 · ${f.name}`);
+  const made = list.locator('tbody tr[aria-current="true"]');
+  await expect(made).toHaveCount(1);
+  await expect(made).toContainText(f.name);
+});
+
 test('an appointment for an RM outside the scope says so; the scope stays', async ({ page }) => {
   const { detail } = screen(page);
   await pickScope(page, { team: 'Sao Mai' });
@@ -1192,6 +1233,18 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await expect(moved).toHaveAccessibleDescription(
     '45,000,000 VNĐ (45 tr) · mở sẵn số của lịch đang dời; giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ (15/09/2026)',
   );
+  // A lịch of a customer in N1 (mockup forecast.html #dialogs): it leaves the Forecast, its number
+  // moves to the new day, unless that is a Sunday, which the Forecast does not count.
+  const newDay = moving.getByRole('textbox', { name: /^Ngày mới/ });
+  await newDay.fill('4/10');
+  await expect(moving).toContainText(
+    '30/09 → Dời lịch (giữ lại trong lịch sử, không tính gặp, rời khỏi Forecast)',
+  );
+  await expect(moving).not.toContainText('chuyển sang ngày');
+  await newDay.fill('2/10');
+  await expect(moving).toContainText(
+    'Tạo lịch hẹn mới 02/10/2026 · Dự kiến · cùng RM, trigger, người phối hợp; 45 tr chuyển sang ngày 02/10 của Forecast',
+  );
   await moveTo('2/10');
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('02/10/2026');
 
@@ -1219,4 +1272,79 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   );
   await size.fill('60 tr');
   await expect(size).toHaveAccessibleDescription(/^60,000,000 VNĐ \(60 tr\) Số này vào Forecast/);
+});
+
+// 6f opens the case size of a cancelled appointment too: made met without touching the field, it
+// keeps the number and the day it was entered (golden D mục 4 điểm 2).
+test('a cancelled appointment made met in 6f keeps its case size and the day it was entered', async ({
+  page,
+}) => {
+  const { detail } = screen(page);
+  const f = await fillAppointment(page, '14/9');
+  const size = f.dialog.getByRole('textbox', { name: /^Case size dự kiến/ });
+  await size.fill('45 tr');
+  await f.create.click();
+  await expect(f.dialog).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Ghi kết quả' }).click();
+  const outcome = page.getByRole('dialog', { name: 'Kết quả cuộc gặp' });
+  await outcome.getByRole('radio', { name: 'Hủy', exact: true }).check();
+  await outcome.getByRole('button', { name: 'Lưu kết quả' }).click();
+  await expect(outcome).toHaveCount(0);
+
+  // One day on: a number entered again would read 16/09.
+  await page.clock.fastForward('24:00:00');
+  await detail.getByRole('button', { name: 'Sửa kết quả' }).click();
+  const edit = page.getByRole('dialog', { name: 'Sửa kết quả cuộc gặp' });
+  await edit.getByRole('radio', { name: 'Đã gặp', exact: true }).check();
+  await edit
+    .getByRole('radiogroup', { name: 'Nhóm sau cuộc gặp' })
+    .getByRole('radio', { name: /giữ nguyên$/ })
+    .check();
+  await edit.getByRole('textbox', { name: /^Việc tiếp theo/ }).fill('Gửi bảng minh họa');
+  await expect(edit.getByRole('textbox', { name: /^Case size/ })).toHaveValue('45,000,000 VNĐ');
+  await edit.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(detail).toContainText('Đã gặp');
+
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const next = form(page);
+  await next.dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(f.name);
+  await next.dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
+  await expect(size).toHaveValue('45,000,000 VNĐ');
+  await expect(size).toHaveAccessibleDescription(
+    /điền sẵn số gần nhất của KH \(nhập 15\/09\/2026\)/,
+  );
+});
+
+// Two appointments of one customer on one day, no time, one cancelled: the buttons that open them
+// read apart by status (DR6-184); the detail keeps every line of a trigger note (DR6-190).
+test('two appointments of one customer on one day read apart by status; the detail keeps the lines of the trigger', async ({
+  page,
+}) => {
+  const { day, detail } = screen(page);
+  const first = await fillAppointment(page, '21/9');
+  await first.dialog.getByRole('textbox', { name: /^Mô tả trigger/ }).fill('Dòng một Dòng hai');
+  await first.create.click();
+  await expect(first.dialog).toHaveCount(0);
+  const trigger = detail.locator('div', { has: page.getByText('Trigger', { exact: true }) });
+  expect(await trigger.locator('dd').innerText()).toContain('Dòng một\nDòng hai');
+
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const again = form(page);
+  await again.dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(first.name);
+  await again.dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
+  await again.date.fill('21/9');
+  await again.trigger.selectOption({ label: 'Khác' });
+  await again.create.click();
+  await expect(again.dialog).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Ghi kết quả' }).click();
+  const outcome = page.getByRole('dialog', { name: 'Kết quả cuộc gặp' });
+  await outcome.getByRole('radio', { name: 'Hủy', exact: true }).check();
+  await outcome.getByRole('button', { name: 'Lưu kết quả' }).click();
+  await expect(outcome).toHaveCount(0);
+
+  const buttons = day.getByRole('button', { name: new RegExp(`^${first.name} · 21/09/2026 · `) });
+  await expect(buttons).toHaveCount(2);
+  const names = await buttons.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+  expect(names.map((name) => name?.split(' · ').at(-1)).sort()).toEqual(['Dự kiến', 'Hủy']);
 });

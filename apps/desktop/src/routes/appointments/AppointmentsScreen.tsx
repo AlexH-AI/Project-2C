@@ -39,6 +39,7 @@ import { viewingTrail } from '../../shell/screen-bar';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { useToast } from '../../shell/Toasts';
 import { ALERT, BADGE, CARD, CELL_NAME, FOCUS, HEADING, LINK } from '../classes';
+import { shownLines } from '../customers/kyc-view';
 import { PERIOD_LABELS } from '../period-labels';
 import { AppointmentAi } from './AppointmentAi';
 import { AppointmentDialog } from './AppointmentDialog';
@@ -65,8 +66,10 @@ import {
   outcomeText,
   personLabel,
   pickDay,
+  listFilterNext,
   rescheduleLinks,
   revealCreated,
+  revealGroup,
   rowsOfGroup,
   statusLabel,
   summaryText,
@@ -185,7 +188,8 @@ export function AppointmentsScreen() {
       .map((person) => ({ value: person.id, label: personLabel(person) })),
   ];
 
-  const named = useApartLabels(listed, rowCustomer, ROW_TELLS);
+  const tells = useMemo(() => rowTells(today), [today]);
+  const named = useApartLabels(listed, rowCustomer, tells);
   const columns = useMemo<ReadonlyArray<DataTableColumn<AppointmentRow>>>(() => {
     return [
       {
@@ -272,13 +276,14 @@ export function AppointmentsScreen() {
   };
 
   // Shows the day of the appointment just made (or `linked` by a reschedule), so it is there to see.
-  // A coordinator filter hiding it is cleared; the scope is shared by every screen, so a line
-  // says it hides it. Returns whether the appointment is there to see.
+  // A coordinator filter or a group of the list hiding it is cleared; the scope is shared by every
+  // screen, so a line says it hides it. Returns whether the appointment is there to see.
   const show = (appointment: AppointmentRecord, linked = false) => {
     const reveal = revealCreated(appointment, data.people, scope, coordinator);
     setPeriod(pickDay(period, appointment.date) ?? periodOf('month', appointment.date));
     setDay(appointment.date);
     setCoordinator(reveal.coordinator);
+    setGroup(revealGroup(appointment, group, today));
     setSelectedId(appointment.id);
     setOutOfSight(reveal.outsideScope ? { appointment, linked } : null);
     return !reveal.outsideScope;
@@ -286,8 +291,8 @@ export function AppointmentsScreen() {
   const outside = outOfSight?.appointment.id === selectedId && !selected ? outOfSight : null;
 
   // What the list says with no appointment in the period (mockup components.html 09): none yet,
-  // or none under the filter, which it names and can clear. A button gone with its click leaves
-  // the focus on the table.
+  // or none under the filters, which it names and clears in one button. A button gone with its
+  // click leaves the focus on the table.
   const list = useRef<HTMLTableElement>(null);
   const thenList = (act: () => void) => () => {
     act();
@@ -306,13 +311,7 @@ export function AppointmentsScreen() {
       size="table"
       icon={filtered || group ? 'search' : 'calendar'}
       title={t(filtered || group ? 'appointments.listNoMatch' : 'appointments.listEmpty', where)}
-      next={
-        groupName
-          ? t('appointments.listNoGroupNext', { name: groupName })
-          : filtered
-            ? t('appointments.listNoMatchNext', { name: filter })
-            : t('appointments.listEmptyNext')
-      }
+      next={listFilterNext(groupName || null, filtered ? filter : null)}
       action={
         <>
           {filtered || group ? (
@@ -433,15 +432,18 @@ export function AppointmentsScreen() {
           <h2 id="appointments-list" className={HEADING}>
             {t('appointments.list')}
           </h2>
-          {/* The one group the list keeps, as a sentence of Điểm nhấn opened it, and its way out. */}
+          {/* The one group the list keeps, as a sentence of Điểm nhấn opened it, and its way out:
+              the one of the empty list once it is empty, which clears every filter. */}
           {groupName && (
             <>
               <span className={`${BADGE} text-fg-2`}>
                 {t('appointments.groupFilter', { group: groupName })}
               </span>
-              <Button size="sm" variant="quiet" onClick={thenList(() => setGroup(null))}>
-                {t('filter.clear')}
-              </Button>
+              {listed.length > 0 && (
+                <Button size="sm" variant="quiet" onClick={thenList(() => setGroup(null))}>
+                  {t('filter.clear')}
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -689,7 +691,8 @@ function DayTable({
     () => groups.flatMap((group) => group.rms.flatMap((rm) => rm.rows)),
     [groups],
   );
-  const named = useApartLabels(shown, rowCustomer, ROW_TELLS);
+  const tells = useMemo(() => rowTells(today), [today]);
+  const named = useApartLabels(shown, rowCustomer, tells);
   return (
     <section aria-labelledby="appointments-day" className={CARD}>
       <h2 id="appointments-day" className={`${HEADING} mb-2`}>
@@ -751,12 +754,13 @@ const dateTime = (a: AppointmentRecord) => withTime(formatDate(a.date), a.time);
 
 /**
  * What tells apart the buttons of two rows of one customer's name (DR6-184, CLR6-E3): its day and
- * time, then the customer's code.
+ * time, then the customer's code, then its status as the row shows it on `today`.
  */
 const rowCustomer = (row: AppointmentRow) => row.customer?.name ?? '';
-const ROW_TELLS = [
+const rowTells = (today: CalendarDate) => [
   (row: AppointmentRow) => dateTime(row.appointment),
   (row: AppointmentRow) => row.customer?.code ?? '',
+  (row: AppointmentRow) => statusLabel(row.appointment, today).text,
 ];
 
 function Detail({
@@ -820,14 +824,18 @@ function Detail({
         {a.triggerNote && (
           <>
             {` ${t('sep.dot')} `}
-            <TypedText text={a.triggerNote} />
+            <TypedText text={shownLines(a.triggerNote)} />
           </>
         )}
       </>,
     ],
     [t('appointments.status'), <Status label={statusLabel(a, today)} />],
     [t('appointments.outcome'), outcomeText(row.outcome) || t('appointments.none')],
-    [t('appointments.note'), a.note ? <TypedText text={a.note} /> : t('appointments.none')],
+    // Every line break a note keeps, as `whitespace-pre-line` breaks at LF alone (DR6-190).
+    [
+      t('appointments.note'),
+      a.note ? <TypedText text={shownLines(a.note)} /> : t('appointments.none'),
+    ],
   ];
   if (links?.from) facts.push([t('appointments.rescheduledFrom'), link(links.from)]);
   if (links?.to) facts.push([t('appointments.rescheduledToLink'), link(links.to)]);

@@ -28,7 +28,7 @@ import {
   liveIds,
 } from './AppointmentDialog';
 import { DeleteAppointmentDialog, UndoneMoveNote } from './DeleteAppointmentDialog';
-import { MetFields, metDraftOf, EMPTY_MET } from './MetFields';
+import { MetFields, metDraftOf } from './MetFields';
 import { DayLockNote } from './OutcomeDialog';
 import { whenText } from './RescheduleFields';
 import { isPastOrToday, parseTime, prefill, readScheduleDate } from './appointment-form';
@@ -74,7 +74,7 @@ export function EditOutcomeDialog({
   const { caused, later, keptBy } = lock;
   const locked = later !== undefined || keptBy !== undefined;
   const [status, setStatus] = useState(a.status as OutcomeStatus);
-  const [metDraft, setMetDraft] = useState(a.status === 'MET' ? metDraftOf(a) : EMPTY_MET);
+  const [metDraft, setMetDraft] = useState(() => metDraftOf(a));
   const [note, setNote] = useState(a.note);
   const [filled] = useState(() => prefill(a.date, today));
   const [dateText, setDateText] = useState(filled.text);

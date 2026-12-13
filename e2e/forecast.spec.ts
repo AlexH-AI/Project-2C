@@ -542,6 +542,55 @@ test('the bảng Team → RM opens a team into its RM and a KPI into Sửa team;
   await expect(schedule).toBeVisible();
 });
 
+// Mockup forecast.html #dialogs: a KPI saved says so in a toast, set or cleared; a team saved with
+// its KPI untouched says nothing. The labels of its colour and icon read as every field label.
+test('Sửa team says the KPI tháng it sets or clears in a toast; its labels are field labels', async ({
+  page,
+}) => {
+  await openForecast(page);
+  const kpi = page
+    .getByRole('table', { name: 'Team → RM' })
+    .getByTitle('Sửa KPI tháng của team Sao Mai');
+  const dialog = page.getByRole('dialog', { name: 'Sửa team' });
+  const field = dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ });
+  const toast = page.locator('[aria-live="polite"]').filter({ hasText: 'KPI tháng' });
+  const look = (name: RegExp) =>
+    dialog
+      .getByRole('group', { name })
+      .locator('legend')
+      .evaluate((node) => {
+        const { fontSize, fontWeight, color } = getComputedStyle(node);
+        return [fontSize, fontWeight, color];
+      });
+  await pressButton(kpi);
+  const label = await dialog
+    .locator('label')
+    .filter({ hasText: /^Tên team/ })
+    .evaluate((node) => {
+      const { fontSize, fontWeight, color } = getComputedStyle(node);
+      return [fontSize, fontWeight, color];
+    });
+  expect(await look(/^Màu chữ của tên team/)).toEqual(label);
+  expect(await look(/^Icon/)).toEqual(label);
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(toast).toHaveCount(0);
+
+  // The page clock held: the toast stays, not leaving by itself in 4,2 s.
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
+  await pressButton(kpi);
+  await field.fill('1.5 tỷ');
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(toast).toContainText('Đã đặt KPI tháng 09/2026 của Sao Mai');
+  await expect(toast).toContainText('1.5 tỷ');
+  await pressButton(kpi);
+  await field.fill('');
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(toast).toContainText('Đã bỏ KPI tháng 09/2026 của Sao Mai');
+});
+
 test('with no lịch to the end of the month, the screen says so and offers to book one', async ({
   page,
 }) => {

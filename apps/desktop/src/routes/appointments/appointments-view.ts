@@ -7,6 +7,7 @@ import {
   daysBetween,
   formatDate,
   formatDayMonth,
+  forecast,
   inScope,
   isInPeriod,
   isRfTransition,
@@ -18,6 +19,7 @@ import {
   type AppointmentStatus,
   type CalendarDate,
   type CustomerStage,
+  type Money,
   type Period,
   type Person,
   type Scope,
@@ -288,6 +290,58 @@ export function revealCreated(
   return {
     coordinator: matchesCoordinator(created, coordinator) ? coordinator : 'any',
     outsideScope: !inScope(people, created.rmId, scope),
+  };
+}
+
+/** The group the list keeps once it shows `shown`: the same, cleared when it would hide it. */
+export const revealGroup = (
+  shown: AppointmentRecord,
+  group: AppointmentGroup | null,
+  today: CalendarDate,
+): AppointmentGroup | null => (appointmentGroup(shown, today) === group ? group : null);
+
+/**
+ * The line under a list no appointment matches, naming the filters on (mockup components.html
+ * 09): the group and the coordinator, both when both are; none on, how to fill the list.
+ */
+export function listFilterNext(group: string | null, coordinator: string | null): string {
+  if (group && coordinator) return t('appointments.listNoBothNext', { group, name: coordinator });
+  if (group) return t('appointments.listNoGroupNext', { name: group });
+  if (coordinator) return t('appointments.listNoMatchNext', { name: coordinator });
+  return t('appointments.listEmptyNext');
+}
+
+/**
+ * What "Khi lưu" of a reschedule (6e) says of the Forecast (mockup forecast.html `#dialogs`), asked
+ * of `forecast` itself: whether it lists `old` (a customer now in N3 / N2 / N1, from today, not a
+ * Sunday: D-c), which then leaves it; and the case size of the new appointment `next` once it is
+ * the lịch mang số of its customer, among the other `appointments` (golden D "Lịch mang số"). `next`
+ * is null until its day and time read.
+ */
+export function rescheduleForecast(
+  old: AppointmentRecord,
+  next: Pick<AppointmentRecord, 'date' | 'time' | 'expectedCaseSize'> | null,
+  stage: CustomerStage | undefined,
+  today: CalendarDate,
+  appointments: readonly AppointmentRecord[] = [],
+): { readonly leaves: boolean; readonly moves: Money | null } {
+  const figures = (listed: readonly AppointmentRecord[], date: CalendarDate) => {
+    const customers = stage === undefined ? [] : [{ id: old.customerId, stage }];
+    const of = forecast({ appointments: listed, customers, people: [] }, today);
+    return of(periodOf('day', date), { kind: 'all' });
+  };
+  const was = figures([old], old.date);
+  // Booked as the command books it: the old number keeps when it was entered, another is entered
+  // now, after every stamp stored.
+  const sameSize = next?.expectedCaseSize === old.expectedCaseSize;
+  const at = sameSize ? old.expectedCaseSizeAt : '9999-12-31T23:59:59.999Z';
+  const moved = next && { ...old, ...next, expectedCaseSizeAt: at };
+  const others = appointments.filter((a) => a.id !== old.id);
+  const carried = moved ? figures([...others, moved], moved.date).carrying : [];
+  return {
+    leaves: was.carrying.length + was.missing.length > 0,
+    moves:
+      moved && carried.some((entry) => entry.appointment === moved) ? moved.expectedCaseSize : null,
   };
 }
 

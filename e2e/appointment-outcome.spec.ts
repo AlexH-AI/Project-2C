@@ -494,8 +494,9 @@ test('on 31/12, 6c offers next year for 5/1 and the move says its year (DR6-193)
 
   await o.status.getByRole('radio', { name: 'Dời lịch' }).check();
   await o.dialog.getByRole('textbox', { name: /^Ngày mới/ }).fill('05/01/2027');
+  // A lịch of today of a customer in N3 leaves the Forecast (mockup forecast.html #dialogs).
   await expect(o.dialog.getByRole('listitem').first()).toHaveText(
-    '31/12 → Dời lịch (giữ lại trong lịch sử, không tính gặp)',
+    '31/12 → Dời lịch (giữ lại trong lịch sử, không tính gặp, rời khỏi Forecast)',
   );
   await o.dialog.getByRole('button', { name: 'Dời lịch' }).click();
   await expect(o.dialog).toHaveCount(0);

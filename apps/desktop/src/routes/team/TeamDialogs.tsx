@@ -11,9 +11,9 @@ import {
 import { Button, Dialog, NavIcon, TextField } from '@p2c/ui';
 import { useAppData, useTables } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
-import { useTrashUndo } from '../../shell/Toasts';
+import { useToast, useTrashUndo } from '../../shell/Toasts';
 import { MoneyField } from '../MoneyField';
-import { formRefusal, sentenceOnly } from '../money-view';
+import { formatAmountCompact, formRefusal, sentenceOnly } from '../money-view';
 import {
   retriesDelete,
   targetCapMessage,
@@ -47,7 +47,7 @@ function LookChoices<T extends string>({
 }) {
   return (
     <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-      <legend className="mb-1.5 p-0 text-sm font-medium">
+      <legend className="field-label mb-1.5 p-0">
         {label} <span className="font-normal text-fg-3">{t('team.optional')}</span>
       </legend>
       <div className="flex flex-wrap gap-2">
@@ -128,20 +128,29 @@ export function TeamDialog({
   const [targetText, setTargetText] = useState(target.text);
   const [targetError, setTargetError] = useState<string>();
   const kpi = targetChange(target, targetText);
+  const toast = useToast();
 
   const save = () => {
     if (!kpi.ok) return;
     try {
       const input = { name, color, icon };
-      onSaved(
-        data.run((db) =>
-          db.transaction(() => {
-            const saved = team ? updateTeam(db, team.id, input) : createTeam(db, input);
-            if (kpi.sent) setTeamTarget(db, saved.id, target.month, kpi.amount);
-            return saved;
-          }),
-        ),
+      const saved = data.run((db) =>
+        db.transaction(() => {
+          const row = team ? updateTeam(db, team.id, input) : createTeam(db, input);
+          if (kpi.sent) setTeamTarget(db, row.id, target.month, kpi.amount);
+          return row;
+        }),
       );
+      // A KPI set or cleared says so (mockup forecast.html `#dialogs`); a team saved alone, nothing.
+      if (kpi.sent) {
+        const said = { month: target.monthLabel, team: saved.name };
+        toast.show(
+          kpi.amount === null
+            ? { text: t('team.targetCleared', said) }
+            : { text: t('team.targetSet', said), detail: formatAmountCompact(kpi.amount) },
+        );
+      }
+      onSaved(saved);
     } catch (failure) {
       // The one refusal of the KPI the field cannot tell beforehand: past the cap (T-536).
       if (failure instanceof DbError && failure.code === 'TARGET_TOO_LARGE') {

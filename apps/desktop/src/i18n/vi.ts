@@ -912,6 +912,8 @@ export const vi = {
   // D8a: the list on one group, as a sentence of Điểm nhấn opens Lịch hẹn (luật 2).
   'appointments.groupFilter': 'Đang lọc: {group}',
   'appointments.listNoGroupNext': 'Đang lọc nhóm {name}. Bỏ lọc hoặc xem kỳ khác.',
+  'appointments.listNoBothNext':
+    'Đang lọc nhóm {group} và Phối hợp: {name}. Bỏ lọc hoặc xem kỳ khác.',
   'appointments.list': 'Danh sách lịch hẹn',
   'appointments.date': 'Ngày',
   'appointments.time': 'Giờ',
@@ -1037,6 +1039,11 @@ export const vi = {
   'reschedule.onSave': 'Khi lưu',
   'reschedule.oldBecomes': '{when} → {status} (giữ lại trong lịch sử, không tính gặp)',
   'reschedule.newOne': 'Tạo lịch hẹn mới {when} · Dự kiến · cùng RM, trigger, người phối hợp',
+  // Mockup forecast.html #dialogs: the two clauses of an appointment the Forecast lists.
+  'reschedule.oldLeaves':
+    '{when} → {status} (giữ lại trong lịch sử, không tính gặp, rời khỏi Forecast)',
+  'reschedule.newOneMoves':
+    'Tạo lịch hẹn mới {when} · Dự kiến · cùng RM, trigger, người phối hợp; {size} chuyển sang ngày {date} của Forecast',
   'reschedule.newDay': 'ở ngày mới',
   'reschedule.historyRead': 'Trong "Các lần hẹn trước": {date} · Dời lịch · Ghi chú: {note}',
   'reschedule.save': 'Dời lịch',
@@ -1762,6 +1769,8 @@ export const vi = {
     '{read} · mở sẵn KPI tháng {month} làm gợi ý; sửa được, lưu là đặt cho tháng này',
   'team.targetEmpty': 'Để trống: chưa đặt KPI tháng {month}.',
   'team.targetPositive': 'KPI tháng phải lớn hơn 0 (hoặc để trống).',
+  'team.targetSet': 'Đã đặt KPI tháng {month} của {team}',
+  'team.targetCleared': 'Đã bỏ KPI tháng {month} của {team}',
   'team.color.accent': 'Champagne',
   'team.color.info': 'Xanh dương',
   'team.color.n2': 'Tím',

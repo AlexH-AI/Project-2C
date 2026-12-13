@@ -752,8 +752,9 @@ async function expectHolds(page: Page, box: Locator, at: string) {
   await expect(box, at).toBeVisible();
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await sticksOut(box), `${at} at ${width}`).toEqual([]);
-    expect(await scrolls(box), `${at} at ${width}`).toBe(false);
+    // Polled, as WebKit may draw a chart at the new width a frame or more later.
+    await expect.poll(() => sticksOut(box), `${at} at ${width}`).toEqual([]);
+    await expect.poll(() => scrolls(box), `${at} at ${width}`).toBe(false);
     await expectNoSideways(page, `${at} at ${width}`);
   }
 }
@@ -974,24 +975,24 @@ test('names of 160 letters break in the body of 6b, 6h, 6f, 8d and 9a, and in th
   await expect(outside).toContainText(`Đã tạo KH ${customer} cho ${rm}.`);
   await expectHolds(page, outside, 'the line of a customer made out of the scope');
 
-  // 6b on a day past, for 6h and 6f below: the IS as coordinator, then the customer matched, then
-  // picked. The IS goes first: while the list of coordinators offers a name of 160 letters, the
-  // list takes its width and runs past the body (a note of the review of T-492).
+  // 6b on a day past, for 6h and 6f below: the customer matched while the list of coordinators
+  // still offers the IS, then picked with the IS as coordinator.
   await open(page, 'Lịch hẹn');
   await pickScope(page, 'all');
   await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
   const booking = page.getByRole('dialog', { name: 'Lịch hẹn mới' });
   const pick = booking.getByRole('combobox', { name: 'Thêm người phối hợp' });
+  await expect(pick.locator('option', { hasText: is })).toHaveCount(1);
+  await booking.getByRole('textbox', { name: /^Khách hàng/ }).fill(customer);
+  const match = booking.getByRole('list', { name: 'KH khớp' }).getByRole('button');
+  await expect(match.filter({ hasText: customer })).toBeVisible();
+  await expectHolds(page, booking, '6b, the matches and the IS in the list of coordinators');
+  await match.filter({ hasText: customer }).click();
   await pick.selectOption({
     label: (await pick.locator('option', { hasText: is }).textContent())!,
   });
   await booking.getByRole('button', { name: 'Thêm', exact: true }).click();
   await expect(booking.getByRole('button', { name: `Bỏ IS ${is}` })).toBeVisible();
-  await booking.getByRole('textbox', { name: /^Khách hàng/ }).fill(customer);
-  const match = booking.getByRole('list', { name: 'KH khớp' }).getByRole('button');
-  await expect(match.filter({ hasText: customer })).toBeVisible();
-  await expectHolds(page, booking, '6b, the matches and a coordinator');
-  await match.filter({ hasText: customer }).click();
   await expectHolds(page, booking, '6b, the customer picked and a coordinator');
   await booking.getByRole('textbox', { name: /^Ngày/ }).fill('14/9');
   await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
