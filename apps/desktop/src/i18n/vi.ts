@@ -1255,6 +1255,7 @@ export const vi = {
   'overview.cumulative.tip': '{name}: {value}',
   'overview.cumulative.tipBefore': '{name} ({date}): {value}',
   'overview.cumulative.day': 'Kỳ Ngày chỉ có một điểm nên không vẽ đường lũy kế.',
+  'overview.cumulative.oneDay': 'Kỳ chỉ có một ngày nên không vẽ đường lũy kế.',
   // D8b: a chart that failed to draw says so in its card (mockup components.html 10; tong-quan.html
   // #states, "Lỗi trong một thẻ"); the rest of the screen stays.
   'overview.chartError': 'Không vẽ được biểu đồ',

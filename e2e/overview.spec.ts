@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
   gotoScreen,
+  holdClock,
   periodLayer,
   periodName,
   periodPill,
@@ -12,6 +13,7 @@ import {
   scopePill,
   screenSub,
   sticksOut,
+  token,
   trackConsoleErrors,
   openLedger,
 } from './support';
@@ -509,6 +511,9 @@ test('the four stage tiles hold their number at the narrowest window and at 1 28
   await held('N4 hidden with four digits');
 });
 
+/** An amount in the compact form: `1.2 tỷ`, `950 tr`, `0 VNĐ`. */
+const AMOUNT = '−?[\\d.]+ (tr|tỷ|VNĐ)';
+
 // D8b (mockup #hero; spec Phase 6 §8, ý 14 and G3 đợt c điểm 2, 3).
 test('the cumulative line of Doanh số: three lines for the month in progress, none expected once over, no line for a day', async ({
   page,
@@ -526,8 +531,11 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
     'Dự kiến (Forecast)',
     'Tháng trước',
   ]);
-  // What is expected ends on the last day of the month, with its number.
-  await expect(line).toHaveAccessibleDescription(/^Dự kiến cuối tháng · [\d.]+ (tr|tỷ)$/);
+  // The last number of each line, the end of what is expected among them, for a keyboard and a
+  // screen reader (review notes, T-588).
+  await expect(line).toHaveAccessibleDescription(
+    new RegExp(`^Tháng này · ${AMOUNT}, Dự kiến cuối tháng · ${AMOUNT}, Tháng trước · ${AMOUNT}$`),
+  );
   await expect(line.locator('svg text', { hasText: 'Dự kiến cuối tháng' })).toHaveCount(1);
   // The change is a pill of its own beside the sentence.
   await expect(lead.locator('span', { hasText: /^[▲▼=]/ })).toHaveCSS('display', 'inline-flex');
@@ -558,6 +566,10 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
   );
   await expect(lead.getByRole('listitem')).toHaveText(['Tháng 08/2026', 'Tháng 07/2026']);
   await expect(line.locator('svg text', { hasText: 'Dự kiến' })).toHaveCount(0);
+  // A period over has its numbers described too: the number July ended on is nowhere else.
+  await expect(line).toHaveAccessibleDescription(
+    new RegExp(`^Tháng 08/2026 · ${AMOUNT}, Tháng 07/2026 · ${AMOUNT}$`),
+  );
 
   // A day is one point: a sentence in place of the line.
   const layer = await periodLayer(page);
@@ -566,6 +578,97 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
   await expect(line).toHaveCount(0);
   await expect(lead).toContainText('Kỳ Ngày chỉ có một điểm nên không vẽ đường lũy kế.');
 });
+
+// Review notes, T-588: a Tùy chọn of one day is one point, as a Ngày is.
+test('a Tùy chọn of one day says it has no cumulative line, as a Ngày does', async ({ page }) => {
+  await openOverview(page);
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+  const line = lead.getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+  await expect(line.locator('svg')).toHaveCount(1);
+
+  await pickCustomPeriod(page, '10/09/2026', '10/09/2026');
+  await expect(line).toHaveCount(0);
+  await expect(lead).toContainText('Kỳ chỉ có một ngày nên không vẽ đường lũy kế.');
+});
+
+// Review notes, T-588: with no Doanh số the axis of amounts marks 0 and 1 still; 1 VNĐ is no number.
+test('the cumulative line of a period with no Doanh số writes only the mark 0', async ({
+  page,
+}) => {
+  await openOverview(page);
+  const line = page
+    .getByRole('region', { name: 'Doanh số' })
+    .getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+
+  await pickCustomPeriod(page, '01/03/2000', '20/03/2000');
+  await expect(line).toHaveAccessibleName('Doanh số cộng dồn theo ngày: 01/03 – 20/03/2000');
+  const marks = line.locator('svg text', { hasText: /VNĐ$/ });
+  await expect(marks).toHaveText(['0 VNĐ']);
+  // A Tùy chọn has its number described too.
+  await expect(line).toHaveAccessibleDescription('01/03 – 20/03/2000 · 0 VNĐ');
+});
+
+/** Hears the moves a script starts (`Element.animate`), by the name of the box that moves. */
+async function hearScriptMoves(page: Page) {
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    const heard: unknown[] = [];
+    (window as { p2cMoves?: unknown[] }).p2cMoves = heard;
+    Element.prototype.animate = function (this: Element, keyframes, options) {
+      const timing = typeof options === 'object' ? options : { duration: options };
+      heard.push({
+        label: this.getAttribute('aria-label'),
+        keyframes,
+        duration: timing?.duration,
+        easing: timing?.easing,
+      });
+      return animate.call(this, keyframes, options);
+    };
+  });
+  return () => page.evaluate(() => (window as { p2cMoves?: unknown[] }).p2cMoves);
+}
+
+// Mockup chuyen-dong.html `#where`, Tổng quan: on another period the cumulative line is drawn again
+// and fades in over 400 ms; under "Giảm chuyển động" nothing moves (ADR-0013 appendix 14/11/2026
+// §7). No move of ECharts' own: the line, the dot of today and the label of what is expected stand
+// where they stay from the first frame (review notes, T-588).
+for (const motion of ['reduce', 'no-preference'] as const) {
+  test(`the cumulative line is drawn whole at once, fading in only with motion on (${motion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await openOverview(page);
+    const lead = page.getByRole('region', { name: 'Doanh số' });
+    const line = lead.getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+    const pill = periodPill(page);
+    await pill.getByRole('button', { name: 'Kỳ trước' }).click();
+    await expect(line).toHaveAccessibleName(/Tháng 08\/2026/);
+    const moves = await hearScriptMoves(page);
+    await holdClock(page);
+
+    await pill.getByRole('button', { name: 'Kỳ sau' }).click();
+    await expect(line).toHaveAccessibleName(/Tháng này/);
+    const svg = line.locator('svg');
+    await expect(svg.locator('text', { hasText: 'Dự kiến cuối tháng' })).toHaveCount(1);
+    const drawn = await svg.evaluate((node) => node.outerHTML);
+    await page.clock.runFor(2_000);
+    expect(await svg.evaluate((node) => node.outerHTML)).toBe(drawn);
+
+    const label = await line.getAttribute('aria-label');
+    expect(await moves()).toEqual(
+      motion === 'reduce'
+        ? []
+        : [
+            {
+              label,
+              keyframes: { opacity: [0, 1] },
+              duration: 400,
+              easing: (await token(page, '--ease-out')).trim(),
+            },
+          ],
+    );
+  });
+}
 
 const STAGES = 'Diễn biến khách hàng theo nhóm';
 
@@ -620,6 +723,42 @@ test('a chart that failed draws again when another scope is picked', async ({ pa
   await pickScope(page, { team: 'Sao Mai' });
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+});
+
+// Review notes, T-588: what the cumulative line is drawn from is worked out inside its card, so a
+// failure there says so in that card, as one in drawing it does. The days of a month that its axis
+// labels (`MONTH_DAYS` of cumulative-chart.ts) are looked up by that chart alone: the lookup fails
+// until the test sets `p2cOptionFixed`.
+test('a cumulative line that cannot be worked out says so in its card alone; Thử lại draws it', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const includes = Array.prototype.includes;
+    Array.prototype.includes = function (this: unknown[], ...args: [unknown, number?]) {
+      const fixed = (window as { p2cOptionFixed?: boolean }).p2cOptionFixed;
+      const monthDays = this.length === 7 && this[0] === 1 && this[1] === 5 && this[6] === 30;
+      if (!fixed && monthDays) throw new Error('e2e: chart option failure');
+      return includes.apply(this, args);
+    };
+  });
+  await openOverview(page);
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toHaveCount(1);
+  await expect(lead.getByRole('alert')).toContainText('Không vẽ được biểu đồ');
+  await expect(alert).toContainText('Các thẻ khác của màn vẫn dùng được.');
+  // The lead number, the other chart and the table stay.
+  await expect(lead.getByRole('heading')).toBeVisible();
+  await expect(page.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+  await expect(page.getByRole('table', { name: 'So sánh team' })).toBeVisible();
+
+  await page.evaluate(() => ((window as { p2cOptionFixed?: boolean }).p2cOptionFixed = true));
+  await alert.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(
+    lead.getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ }).locator('svg'),
+  ).toHaveCount(1);
 });
 
 /**
@@ -692,6 +831,7 @@ test('a team with no RM gives the screen to saying so, with the way to Team & nh
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Team Ban Mai chưa có RM']);
   await expect(main.getByRole('button', { name: 'Team & nhân sự' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Team & nhân sự' }).locator('svg')).toHaveCount(1);
   await main.getByRole('button', { name: 'Xem Toàn bộ' }).press('Enter');
   await expect(scopePill(page)).toHaveText('Toàn bộ');
   // The button went with the screen it stood on: the focus is on the heading of the lead number.

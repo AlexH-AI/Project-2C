@@ -21,7 +21,7 @@ import {
   type Period,
   type Scope,
 } from '@p2c/domain';
-import { t } from '../../i18n';
+import { joinParts, t } from '../../i18n';
 import { formatAmountCompact } from '../money-view';
 import { dayText, periodName } from './overview-view';
 
@@ -53,6 +53,11 @@ export interface CumulativeView {
   readonly pin: { readonly text: string; readonly amount: string } | null;
   /** The chart as one image: what it is and the lines it has. */
   readonly label: string;
+  /**
+   * What describes the image: the last number of each line, as `label` names them, the number of
+   * the period before seen nowhere else on the screen.
+   */
+  readonly numbers: string;
 }
 
 /** Doanh số of each day from `start`, `days` of them, added up. */
@@ -83,8 +88,8 @@ function expectedFrom(
 }
 
 /**
- * The lines of `period` for `scope`, viewed on `today`; null when there is none to draw: a day is
- * one point, a period not started has no number.
+ * The lines of `period` for `scope`, viewed on `today`; null when there is none to draw: a period
+ * of one day (a Ngày, a Tùy chọn of one day) is one point, a period not started has no number.
  */
 export function cumulativeView(
   data: CumulativeData,
@@ -92,7 +97,8 @@ export function cumulativeView(
   scope: Scope,
   today: CalendarDate,
 ): CumulativeView | null {
-  if (period.kind === 'day' || compareDates(today, period.start) < 0) return null;
+  if (period.kind === 'day' || daysBetween(period.start, period.end) === 0) return null;
+  if (compareDates(today, period.start) < 0) return null;
   const kind = period.kind === 'custom' ? null : period.kind;
   const inProgress = isInPeriod(today, period);
   const last = inProgress ? today : period.end;
@@ -131,6 +137,12 @@ export function cumulativeView(
     ...(expected ? [t('overview.cumulative.expectedPart')] : []),
     ...(names.previous ? [names.previous] : []),
   ];
+  const pin = expected && { text: end, amount: formatAmountCompact(expected.at(-1)!) };
+  const numbers = [
+    joinParts([names.current, formatAmountCompact(current.at(-1)!)]),
+    pin && joinParts([pin.text, pin.amount]),
+    previous && joinParts([names.previous, formatAmountCompact(previous.values.at(-1)!)]),
+  ];
   return {
     start: period.start,
     length: Math.max(
@@ -141,7 +153,8 @@ export function cumulativeView(
     expected,
     previous,
     names,
-    pin: expected && { text: end, amount: formatAmountCompact(expected.at(-1)!) },
+    pin,
     label: t('overview.cumulative.chart', { parts: lines.join(t('sep.list')) }),
+    numbers: numbers.filter(Boolean).join(t('sep.list')),
   };
 }

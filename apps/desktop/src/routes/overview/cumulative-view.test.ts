@@ -54,6 +54,11 @@ describe('cumulativeView', () => {
     expect(lines.names).toEqual({ current: 'Tháng này', previous: 'Tháng trước' });
     expect(lines.pin).toEqual({ text: 'Dự kiến cuối tháng', amount: '2.72 tỷ' });
     expect(lines.label).toBe('Doanh số cộng dồn theo ngày: Tháng này, phần dự kiến, Tháng trước');
+    // What a keyboard and a screen reader get of the numbers: the last of each line, in the order
+    // the label names them (review notes, T-588).
+    expect(lines.numbers).toBe(
+      'Tháng này · 1.3 tỷ, Dự kiến cuối tháng · 2.72 tỷ, Tháng trước · 180 tr',
+    );
   });
 
   it('adds what is expected day by day, a Sunday adding nothing, for the scope picked (F30)', () => {
@@ -106,6 +111,9 @@ describe('cumulativeView', () => {
   it('draws no line of a day, nor of a period not started', () => {
     expect(view(periodOf('day', FORECAST_TODAY))).toBeNull();
     expect(view(periodOf('month', d(1, 4)))).toBeNull();
+    // A custom range of one day is one point as a Ngày is (review notes, T-588).
+    expect(view(customPeriod(d(5, 3), d(5, 3)))).toBeNull();
+    expect(view(customPeriod(d(5, 3), d(6, 3)))).not.toBeNull();
   });
 
   it('draws a custom range alone: no period before, nothing expected', () => {
@@ -119,6 +127,7 @@ describe('cumulativeView', () => {
     expect(lines.pin).toBeNull();
     expect(lines.names).toEqual({ current: '01/03 – 20/03/2029', previous: null });
     expect(lines.label).toBe('Doanh số cộng dồn theo ngày: 01/03 – 20/03/2029');
+    expect(lines.numbers).toBe('01/03 – 20/03/2029 · 1.3 tỷ');
   });
 
   it('draws a period over to its last day, by name, with nothing expected', () => {
@@ -131,6 +140,8 @@ describe('cumulativeView', () => {
     expect(lines.previous?.values).toHaveLength(31);
     expect(lines.length).toBe(31);
     expect(lines.names).toEqual({ current: 'Tháng 02/2029', previous: 'Tháng 01/2029' });
+    // The last number of the period before is on the screen nowhere else.
+    expect(lines.numbers).toBe('Tháng 02/2029 · 180 tr, Tháng 01/2029 · 0 VNĐ');
   });
 
   it('has nothing expected when no appointment to come has a case size, nor a period before 1900', () => {

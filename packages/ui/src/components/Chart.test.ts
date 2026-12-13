@@ -55,6 +55,19 @@ describe('afterPaint', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  // A run leaves nothing of the other way waiting (review notes, T-588): no frame, no timer.
+  it('leaves nothing waiting once it has run, after the frame or late', () => {
+    afterPaint(vi.fn());
+    paint();
+    vi.advanceTimersByTime(0);
+    expect(vi.getTimerCount()).toBe(0);
+
+    afterPaint(vi.fn());
+    vi.advanceTimersByTime(DRAW_LATE_MS);
+    expect(frames.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('is called off by the function it returns: before the frame, and between the frame and its timer', () => {
     const run = vi.fn();
     afterPaint(run)();

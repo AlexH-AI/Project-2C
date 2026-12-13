@@ -64,6 +64,9 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
   const pinText = pin ? `${pin.text} {b|${pin.amount}}` : '';
   // Towards the middle of the chart: a year viewed in January ends what is expected near the left.
   const pinAlign = end < view.length / 2 ? ('left' as const) : ('right' as const);
+  const flat = [...current, ...(expected ?? []), ...(previous?.values ?? [])].every(
+    (value) => value === 0,
+  );
 
   return {
     grid: { left: 8, right: 12, top: 30, bottom: 4, containLabel: true },
@@ -118,9 +121,13 @@ export function cumulativeChartOption(view: CumulativeView, period: Period): Cha
     yAxis: {
       type: 'value',
       splitNumber: 3,
-      // Amounts are whole: a period with no Doanh số yet has no mark between 0 and 1.
+      // Amounts are whole: a period with no Doanh số yet has no mark between 0 and 1. Its marks
+      // are 0 and 1 still, and 1 VNĐ is no number of the data: only 0 is written.
       minInterval: 1,
-      axisLabel: { formatter: (value: number) => formatAmountCompact(Math.round(value)) },
+      axisLabel: {
+        formatter: (value: number) =>
+          flat && value !== 0 ? '' : formatAmountCompact(Math.round(value)),
+      },
     },
     series: [
       {
