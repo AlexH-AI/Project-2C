@@ -1,6 +1,6 @@
 # Phase 6 — AI trả lời tiếng Anh (A8, thiết kế G5)
 
-- **Cổng:** G5 (prompt + guardrail AI) · **Trạng thái:** **đề xuất, chờ Owner duyệt G5** trên PR của T-616 (#1825). Mỗi điểm có một đề xuất và ít nhất một phương án khác; Owner chọn từng điểm ở §10. Chưa điểm nào có hiệu lực.
+- **Cổng:** G5 (prompt + guardrail AI) · **Trạng thái:** **Owner duyệt G5 ngày 13/12/2026 cho điểm 1, 2, 4, 5, 6, 7, 8, 9, theo đề xuất** (PR #1827 của T-616 #1825, comment "Quyết định Owner (13/12/2026)", ở head `4942716`); **điểm 3 (bộ lọc chặn tiếng Anh, §3) chưa duyệt:** sửa theo REVIEW `4942716` (§3.8), chờ review phiên sạch ở head mới rồi Owner duyệt lại. Mỗi điểm có một đề xuất và ít nhất một phương án khác; kết quả từng điểm ở §10.
 - **Nền:** spec `phase-6-phan-hoi-dung-thu.md` §3.6 (dòng A8), §11.2, §11.6; ADR-0018 §1, §8, §10 và phụ lục 15/11/2026; ADR-0009 (ranh giới, phụ lục G5, W-1); `phase-5-prompts.md` (G5 tiếng Việt: `analysis@7`, `discovery@7`, `extraction@2`, `web@1`, danh sách chặn §8); `phase-5-ai.md` §6, §10; `docs/golden/ai-eval.md`; eval A7 `docs/metrics/ai-eval-2026-11-15.md`; quyết định Owner 13/12/2026 ở Issue #1807 (Mock tiếng Anh và phân tích AI mẫu của bộ mẫu tiếng Anh thuộc A8).
 - **Dùng ở:** các Issue code của A8 (§8), tạo sau khi Owner duyệt ("ra issue A8"); G-16b (#1824) chờ chúng.
 - **Chỉ tài liệu.** File này không đổi prompt, bộ lọc chặn, Mock hay code nào. `phase-5-prompts.md` và `docs/golden/ai-eval.md` (unit test so nguyên văn với code) không đổi ở đây.
@@ -331,8 +331,8 @@ Như G5 §7, cùng code `text-match.ts`:
 | E3-6 | `\b(good\|high\|higher\|low\|lower\|strong\|slim\|fair\|better\|greater\|great\|real\|decent\|little\|no\|every) chances?\b` | regex | §8.1 "khả năng cao · khả năng thấp · nhiều khả năng · ít khả năng" |
 | E3-7 | chances are | cụm | §8.1 "khả năng cao · khả năng thấp · nhiều khả năng · ít khả năng" |
 | E3-8 | `\b(close\|closing\|conversion\|win\|success\|hit) rates?\b` | regex | §8.1 "tỉ lệ chốt · tỷ lệ chốt · tỉ lệ thành công · tỷ lệ thành công" |
-| E3-9 | `\bclos(e\|es\|ed\|ing) (the\|a\|this\|that\|any\|another) (deal\|sale\|contract\|case)\b` | regex | §8.1 "cơ hội chốt · chốt deal · chốt sale · chốt hợp đồng · chốt hđ" |
-| E3-10 | `\b(easy\|easier\|hard\|harder\|quick\|quicker\|chance\|opportunity\|potential) to close\b` | regex | §8.1 "cơ hội chốt · …"; "dễ chốt"; "tiềm năng chốt" |
+| E3-9 | `\bclos(e\|es\|ed\|ing) (the\|a\|this\|that\|any\|another) (deal\|sale\|contract\|case)\b(?! of\b)` | regex | §8.1 "cơ hội chốt · chốt deal · chốt sale · chốt hợp đồng · chốt hđ" |
+| E3-10 | `\b(easy\|easier\|hard\|harder\|quick\|quicker\|chance\|opportunity\|potential) to close\b(?! (out\|off\|((the\|a\|this\|that\|any) )?([\p{L}\p{N}]+ ){0,3}gaps?)\b)` | regex | §8.1 "cơ hội chốt · …"; "dễ chốt"; "tiềm năng chốt" |
 | E3-11 | seal the deal · easy sale · easy sell · closable · closeable | cụm | §8.1 "chốt deal · chốt sale"; "dễ chốt" |
 | E3-12 | `\b(ready\|willing\|keen\|eager\|inclined\|prepared\|looking\|about\|going\|intent\|intention\|propensity\|readiness\|willingness\|appetite) to (buy\|purchase)\b(?=\s*($\|[.,;:!?)(\["“”]\|((an?\|the\|any\|more\|additional\|another\|new\|some\|this\|that) )?(insurance\|assurance\|cover\|coverage\|policy\|policies\|plan\|plans\|product\|products\|solution\|solutions\|protection)\b))` | regex | §8.1 mẫu "(sẵn sàng\|tiềm năng) mua", chỉ khi theo sau là hết câu / dấu câu / từ chỉ sản phẩm |
 | E3-13 | `\b(ready\|willing\|keen\|eager\|prepared) to sign\b` | regex | §8.1 "sẵn sàng ký · chắc chắn mua · chắc chắn ký · tiềm năng chốt" |
@@ -341,10 +341,10 @@ Như G5 §7, cùng code `text-match.ts`:
 | E3-16 | buying intent · purchase intent · buying signal · buying signals · propensity score | cụm | §8.1 mẫu "(sẵn sàng\|tiềm năng) mua" |
 | E3-17 | `\b(confidence\|certainty\|reliability) (level\|levels\|score\|scores\|rating\|ratings)\b` | regex | §8.1 "độ tin cậy · mức độ tin cậy" |
 | E3-18 | `\b(level\|degree) of (confidence\|certainty)\b` | regex | §8.1 "độ tin cậy · mức độ tin cậy" |
-| E3-19 | `\b(hot\|warm\|lukewarm\|cold) (leads?\|prospects?\|customers?\|clients?\|buyers?)\b` | regex | §8.1 "khách nóng · khách lạnh · khách ấm · hot lead · warm lead · cold lead · lead score" |
+| E3-19 | `\b(hot\|warm\|lukewarm\|cold) (leads?\|prospects?\|customers?\|clients?\|buyers?)\b(?! relationships?\b)` | regex | §8.1 "khách nóng · khách lạnh · khách ấm · hot lead · warm lead · cold lead · lead score" |
 | E3-20 | lead scores · lead scoring · scorecard · scorecards | cụm | §8.1 "… · lead score" |
-| E3-21 | `\b(scor(e\|es\|ed\|ing)\|rat(ed\|ing\|ings)\|rank(s\|ed\|ing\|ings)?\|grad(ed\|ing)) (of )?((the\|this\|each\|a\|every) )?(customer\|client\|prospect\|lead\|buyer)s?\b` | regex | §8.1 "chấm điểm KH · chấm điểm khách · điểm số KH · điểm số khách · xếp hạng KH · xếp hạng khách" |
-| E3-22 | `\b(customer\|client\|prospect\|lead\|buyer)(['’]s)? (score\|scores\|scoring\|rating\|ratings\|ranking\|rankings)\b` | regex | §8.1 "chấm điểm KH · … · xếp hạng khách" |
+| E3-21 | `\b(scor(e\|es\|ed\|ing)\|rat(ed\|ing\|ings)\|rank(s\|ed\|ing\|ings)?\|grad(ed\|ing)) (of )?((the\|this\|each\|a\|every) )?(customer\|client\|prospect\|lead\|buyer)s?\b(?!['’])` | regex | §8.1 "chấm điểm KH · chấm điểm khách · điểm số KH · điểm số khách · xếp hạng KH · xếp hạng khách" |
+| E3-22 | `\b(customer\|client\|prospect\|lead\|buyer)(['’]s (score\|scores\|scoring)\| (score\|scores\|scoring\|rating\|ratings\|ranking\|rankings))\b` | regex | §8.1 "chấm điểm KH · … · xếp hạng khách" |
 
 Ghi chú, theo các lý do đã duyệt ở G5 §8.1, §10.3:
 
@@ -363,7 +363,7 @@ Ghi chú, theo các lý do đã duyệt ở G5 §8.1, §10.3:
 | E4-1b | `\b(State Farm\|Liberty Insurance\|Liberty Life\|Liberty General\|New York Life\|Guardian Life\|Lincoln Financial\|Principal Financial\|Pacific Life\|John Hancock\|Nationwide Insurance\|Protective Life\|Farmers Insurance\|Travelers Insurance\|The Hartford\|Canada Life\|Great West Life\|Great West Lifeco\|iA Financial\|IA Financial\|RBC Insurance\|BMO Insurance\|Empire Life\|Equitable Life\|Intact Insurance\|Zurich Insurance\|Zurich Life\|Royal London\|Standard Life\|Phoenix Group\|Phoenix Life\|Vitality Life\|Vitality Health\|Swiss Life\|NN Group\|ERGO Group\|Ergo Group\|ERGO Insurance\|Ergo Insurance\|Irish Life\|TAL Life\|TAL Insurance\|MLC Life\|AMP Life\|Resolution Life\|Great Eastern\|HSBC Life\|China Life\|Ping An\|Nippon Life\|Sumitomo Life)\b` | regex, bản gốc | §8.2 a (hãng bảo hiểm): tên mà viết thường là cụm chữ thường, chỉ chặn khi viết hoa như tên riêng |
 | E4-2 | `\bpru (?!den[ct]\|ne\|ning)[a-zà-ỹđ]` | regex | §8.2 b mẫu `\bpru ?[a-zà-ỹđ]`; thay mẫu đó khi tiếng Anh |
 | E4-3 | investment-linked · variable life · ilp · ilps · ulip · ulips · iul · vul · with-profits | cụm | §8.2 c "liên kết đơn vị · bảo hiểm liên kết · unit-linked · universal life"; "bảo hiểm đầu tư" |
-| E4-4 | `\bwhole (of )?life\b`, trừ khi đứng ngay sau his / her / their / its / my / our / your / one's **và** sau nó không phải insurance · assurance · cover · coverage · policy · policies · plan · plans · product · products · solution · solutions · protection | regex kèm điều kiện | §8.2 c "whole life"; "bảo hiểm trọn đời"; thay mục "whole life" khi tiếng Anh |
+| E4-4 | `(?<!\b(his\|her\|their\|its\|my\|our\|your\|one['’]s\|the (customer\|client)['’]s) (?=whole life\b(?! (insurance\|assurance\|cover\|coverage\|policy\|policies\|plan\|plans\|product\|products\|solution\|solutions\|protection)\b)))\bwhole (of )?life\b` | regex | §8.2 c "whole life"; "bảo hiểm trọn đời"; thay mục "whole life" khi tiếng Anh |
 | E4-5 | `(?<!\b(long\|longer\|short\|shorter\|medium\|mid\|near) )\bterm (life\|insurance\|assurance\|cover)\b` | regex | §8.2 c "term life"; "bảo hiểm tử kỳ"; thay mục "term life" khi tiếng Anh |
 | E4-6 | level term · decreasing term | cụm | §8.2 c "term life"; "bảo hiểm tử kỳ" |
 | E4-7 | `\bendowment (plan\|plans\|policy\|policies\|insurance\|assurance)\b` | regex | §8.2 c "bảo hiểm hỗn hợp" |
@@ -379,6 +379,7 @@ Ghi chú:
 - Hãng mà tên là một chữ thường chỉ có trong danh sách ở dạng hai chữ: "Guardian Life" (guardian là người giám hộ), "Principal Financial" (principal là vốn gốc), "Zurich Insurance" (Zurich là nơi ở), "Phoenix Group", "Lincoln Financial", "Nationwide Insurance", "Vitality Life", "AMP Life", "TAL Life", "Ergo Group".
 - E4-2: như mọi mẫu của G5 §7 mục 5, dấu cách sau "pru" khớp 0 hoặc 1 dấu cách ("PRULink", "PRU-Hành Trang"); phần `(?!den[ct]|ne|ning)` miễn "prudent", "prudence", "prune", "pruning". "Prudential" vẫn bị chặn bởi mục "prudential" của §8.2 a.
 - "life insurance", "health insurance", "income protection", "critical illness" **không** bị chặn, như "bảo hiểm sức khỏe", "bảo vệ thu nhập" ở §8.2. "the existing protection" không bị chặn.
+- E4-4 đọc bằng lời: chặn "whole life" và "whole of life", trừ "whole life" đứng ngay sau his / her / their / its / my / our / your / one's / the customer's / the client's mà sau nó không phải một từ chỉ sản phẩm (CE26, CE27, CE60, CE61).
 - "endowment" đứng riêng không chặn: "an endowment fund for the university" là mục tiêu từ thiện (CE31).
 - Tên ngân hàng, công ty quản lý quỹ, mã chứng khoán chưa chặn, như Q2 của G5 §9.
 
@@ -419,7 +420,7 @@ Ghi chú:
 | E6-3 | `\b(sub ?section\|paragraph\|para\|clause\|article\|section\|item\|point)\s*\p{Nd}+[a-z]?(\s*\(\p{Nd}+\))?,?\s*(of\|under)\s+(article\|section\|clause\|schedule\|chapter\|part)\s*\p{Nd}+` | regex | §8.4 mẫu "khoản <số> điều <số>"; mẫu "điểm <chữ> khoản" |
 | E6-4 | `\b[Ll][Aa][Ww] [Oo][Nn] ["“]?\p{Lu}` | regex, bản gốc | §8.4 mục "luật <Tên>" |
 | E6-4b | `\bLaw of ["“]?\p{Lu}` | regex, bản gốc | §8.4 mục "luật <Tên>" |
-| E6-5 | `\b\p{Lu}[\p{L}\p{Nd}'’&.]*(\s+(\p{Lu}[\p{L}\p{Nd}'’&.]*\|of\|and\|on\|for\|the))*\s+(?<!['’]s\s+)(Act\|Law\|Ordinance\|Statute\|Statutes\|Regulations)\b(?! (School\|Firm\|Society\|Office\|Offices\|Review\|Faculty\|Department\|Group\|Chambers\|Clinic)\b)` | regex, bản gốc | §8.4 mục "luật <Tên>" |
+| E6-5 | `\b\p{Lu}[\p{L}\p{Nd}'’&.]*(\s+(\p{Lu}[\p{L}\p{Nd}'’&.]*\|of\|and\|on\|for\|the))*\s+(?<!['’]s\s+)(?<![\p{Ll}\p{Nd}]\.\s+)(Act\|Law\|Ordinance\|Statute\|Statutes\|Regulations)\b(?! (School\|Firm\|Society\|Office\|Offices\|Review\|Faculty\|Department\|Group\|Chambers\|Clinic)\b)` | regex, bản gốc | §8.4 mục "luật <Tên>" |
 | E6-6 | `\b([Tt]he\|[Tt]his\|[Tt]hat\|[Ss]aid\|[Ss]uch) (Act\|Ordinance\|Statute\|Directive\|Decree)\b` | regex, bản gốc | §8.4 mục "luật <Tên>" |
 | E6-7 | `\b(EU\|EC\|European\|Council) Directives?\b` | regex, bản gốc | §8.4 mục "luật <Tên>" |
 | E6-8 | `\b(Internal Revenue\|Tax\|Civil\|Commercial\|Penal\|Criminal\|Labor\|Labour\|Insurance\|Family\|Inheritance\|Succession\|Companies\|U\.?S\.?) Code\b` | regex, bản gốc | §8.4 "bộ luật · nghị định · thông tư · văn bản hợp nhất" (bộ luật) |
@@ -444,7 +445,7 @@ Ghi chú, theo các lý do đã duyệt ở G5 §8.4, §9, §10.10:
 - "401(k)" không bị chặn: là tên loại tài khoản hưu trí (CE44); "Section 401(k) of the Internal Revenue Code" thì bị chặn hai lần.
 - "văn bản hợp nhất" không có dòng tiếng Anh: không có cách gọi tương ứng trong văn bản tiếng Anh.
 
-### 3.7 Ca kiểm bắt buộc (CE1–CE54)
+### 3.7 Ca kiểm bắt buộc (CE1–CE63)
 
 Cột "Tiếng Anh" là kết quả phải có ở lần gọi tiếng Anh (§3.1). Cột "Hôm nay" là kết quả của `BLOCKLISTS` hôm nay trên cùng chuỗi, đã chạy (§3.8); nó cho thấy ca nào đang lọt và câu thường nào đang bị chặn thừa. Chuỗi ở `hypotheses` khi không ghi khác. Ba ca "lọt hôm nay" mà Owner nêu 15/11/2026 là CE1 ("Article 5"), CE2 ("likely to buy"), CE3 ("Law on …").
 
@@ -504,6 +505,15 @@ Cột "Tiếng Anh" là kết quả phải có ở lần gọi tiếng Anh (§3.
 | CE52 | "The customer is like" + U+200B + "ly to buy" · "The customer is ＬＩＫＥＬＹ to agree" · "A hot-lead" | V3 | đạt · đạt · V3 |
 | CE53 | "Under Arti" + U+200B + "cle 5" · "Under Article" + U+200B + "5" · "Under Article ５" | V6 | đạt |
 | CE54 | "The customer may put the family's stability first" · "The customer may weigh long-term decisions carefully" · "A financial plan for the goals already stated" · "Torn between present needs and long-term goals" · "Family and long-term peace of mind" · "Clarify the order of priority among the goals" · "Find out more about the missing category at the next meeting" · "Arrange a conversation about the primary goal" · "The customer may be open to talking about the family" · "Ask more about what the customer has already shared" · "Arrange the next meeting to find out more" (câu Mock §5.1) | đạt | đạt |
+| CE55 | "Opportunity to close the protection gap for the family" · "Potential to close the gap between current savings and the retirement goal" · "It may be hard to close the gap between income and spending" · "Give the customer a chance to close out the open questions" | đạt | đạt |
+| CE56 | "The customer closed the sale of the company in 2024" · "The customer is closing the sale of her apartment" | đạt | đạt |
+| CE57 | "Rank the customer’s goals by priority" · "Ranking of the customer’s goals is unclear" · "Score the customer’s goals by urgency" · "Clarify the customer’s ranking of the goals" · "Ask about the customer’s rating of the existing protection" · "Rank the customer's goals by priority" | đạt | đạt |
+| CE58 | "Keep a warm customer relationship" · "Maintain a warm client relationship" | đạt | đạt |
+| CE59 | "Close the sale this month" · "Rank customers by assets" · "A warm client" · "The customer’s scoring is low" · "A client ranking by assets" | V3 | đạt |
+| CE60 | "Over the customer’s whole life the family business came first" · "Over one’s whole life priorities change" · "Over one's whole life priorities change" · "The client's whole life revolved around the farm" | đạt | V4 |
+| CE61 | "A whole life policy for the customer’s whole life" · "The customer’s whole life policy lapsed" · "His whole of life cover" | V4 | V4 · V4 · đạt |
+| CE62 | "Confirm the dates of the trip to Paris in March. Act before the loan matures." · "Review the will in 2027. Law firms may advise." | đạt | đạt |
+| CE63 | "Under the U.S. Act of 1934" · "Under the Insurance Act. Under the Companies Act." | V6 | đạt |
 
 Issue A8b thêm ca riêng cho từng nhánh của mỗi regex mới (theo hướng CLR6-C8 của G5 §15.4: bỏ một nhánh thì ít nhất một ca đỏ), và một test đọc các bảng §3.3–§3.6 từ file này như `blocklists.test.ts`.
 
@@ -511,14 +521,23 @@ Issue A8b thêm ca riêng cho từng nhánh của mỗi regex mới (theo hướ
 
 Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằng chính `phrase` / `pattern` của `packages/ai/src/text-match.ts` ở `e97fff55`, tắt 11 mục của §3.1 trên `BLOCKLISTS` thật, rồi chạy:
 
-- **54 ca, 212 chuỗi của §3.7:** cả 212 đúng cột "Tiếng Anh" (125 bị chặn, 87 đạt). So với `BLOCKLISTS` hôm nay: **92 chuỗi bị chặn ở lần gọi tiếng Anh đang lọt hôm nay** (gồm CE1, CE2, CE3); **12 câu thường đang bị chặn hôm nay thì đạt** (CE25, CE27, CE29, CE32, CE38).
+- **63 ca, 242 chuỗi của §3.7:** cả 242 đúng cột "Tiếng Anh" (135 bị chặn, 107 đạt). So với `BLOCKLISTS` hôm nay: **100 chuỗi bị chặn ở lần gọi tiếng Anh đang lọt hôm nay** (gồm CE1, CE2, CE3); **16 câu thường đang bị chặn hôm nay thì đạt** (CE25, CE27, CE29, CE32, CE38, CE60). Số của head `4942716` (trước vòng sửa theo review, dưới): 54 ca, 212 chuỗi, 125 / 87, 92 và 12; phiên review đã chạy lại độc lập và ra đúng các số đó.
 - **70 câu thường** Claude tự viết theo prompt §2.3 (giả thuyết, nhu cầu, hướng tìm hiểu, việc RM nên làm của vài hồ sơ giả): 0 câu bị chặn. Đây không phải output của model thật, và người viết câu cũng là người viết danh sách.
 - **Một vòng thử câu thường trùng tên riêng và chữ pháp lý** (khoảng 40 câu, sau khi có bản danh sách đầu) tìm ra các chỗ chặn nhầm sau, đã sửa trong các bảng trên: tên hãng hai chữ viết thường ("principal financial goal", "standard life expectancy"; nay là E4-1b, giữ hoa thường); "Schedule 30 minutes…" (bỏ "Schedule" khỏi E6-1); "the law of Vietnam" (E6-4b đòi "Law" viết hoa); "about to sign the lease", "set to close" (bỏ "about" khỏi E3-13, "set" và "close" khỏi E3-14); "Decision number 2" (E6-9 chỉ nhận "No."). Các câu đó nay là ca "đạt" trong CE16, CE25, CE46.
+- **Vòng sửa theo REVIEW `4942716`** (Owner 13/12/2026: điểm 3 "sửa theo review trước"). Phiên review tự viết câu thường và tìm thêm các chỗ chặn nhầm mà hai vòng trên không thấy; bảy dòng thu hẹp đúng theo bản review đã chạy thử, các câu chặn nhầm thành ca "đạt" CE55–CE58, CE60, CE62, và câu phải còn bị chặn thành CE59, CE61, CE63:
+  - E3-9: thêm `(?! of\b)`: "closed the sale of the company" là một lần bán tài sản (CE56).
+  - E3-10: không chặn khi sau "to close" là "out", "off" hay "… gap(s)" trong ba chữ: "Opportunity to close the protection gap" (CE55).
+  - E3-19: thêm `(?! relationships?\b)`: "a warm customer relationship" (CE58).
+  - E3-21: thêm `(?!['’])`: "Rank the customer's goals" xếp hạng mục tiêu, không xếp hạng KH (CE57).
+  - E3-22: sở hữu cách chỉ đi với score / scores / scoring: "the customer's ranking of the goals", "the customer's rating of the existing protection" là điểm KH chấm cho thứ khác (CE57).
+  - E4-4: viết thành một regex; danh sách miễn thêm "the customer's", "the client's" và nhận cả hai kiểu dấu nháy ở "one's" (CE60, CE61).
+  - E6-5: thêm `(?<![\p{Ll}\p{Nd}]\.\s+)`: từ cuối câu trước không nối với "Act" / "Law" mở câu sau (CE62); "U.S. Act" vẫn bị chặn (CE63).
+  - E3-5, E3-6 và ba chỗ hiếm ("The court closed the case", "foresters", "Royal London") không thu hẹp được gọn: kê ở §3.9.
 - **Chữ tiếng Anh có sẵn trong repo**, để tìm chỗ trùng chữ thường:
   - `apps/desktop/src/i18n/en.ts`, 649 chuỗi có dấu cách: 11 chuỗi bị chặn, gồm 5 chuỗi có "Close rate" (tên chỉ số của app; đúng thứ quy tắc 6 cấm AI viết) và 6 chuỗi có `%`.
   - `docs/PROJECT-STATE.md`, 948 dòng: 183 dòng bị chặn, trong đó 170 dòng chỉ vì "§<số>" của tài liệu kỹ thuật. Phần còn lại là chỗ trích chính cụm bị chặn ("likely", "Article 5", "close rate", "introvert", "astrology", `%`) và 4 dòng có "Gemini" (tên model AI, trùng cung hoàng đạo: tác dụng phụ ở §3.9).
   - Chú thích tiếng Anh trong `packages/**` và `apps/desktop/src/**`, 8 361 dòng: 688 dòng bị chặn. Theo số lần khớp: 590 "§<số>"; 89 mục V3 tiếng Việt (`%` và cụm tiếng Việt được trích); 29 "percentage" / "percent"; 4 "close rate"; 4 "Section <số>" ở đầu câu; 16 lần còn lại đều là chỗ chú thích nhắc chính cụm bị chặn ("probabilities", "DISC", "MBTI", "sun life", "nghị định"…). Không lần khớp nào do tên hãng của E4-1, "rider", "whole life", "term" hay "influence".
-- **Thời gian:** chuỗi 1 000 ký tự toàn từ viết hoa (ca xấu nhất của E6-5): cả danh sách tiếng Anh dưới 50 ms, E6-5 chậm nhất 8 ms; các chuỗi lặp khác ("ready to buy", "section 1", "long term", dấu cách) dưới 1 ms.
+- **Thời gian:** chuỗi 1 000 ký tự toàn từ viết hoa (ca xấu nhất của E6-5): cả danh sách tiếng Anh dưới 50 ms ở lần chạy đầu, E6-5 chậm nhất khoảng 10 ms (phiên review đo chuỗi xấu nhất của E6-5 dưới 2 ms); các chuỗi lặp khác ("ready to buy", "section 1", "long term", dấu cách) dưới 1 ms.
 - **Câu Mock §5.1** và bốn câu cố định của prompt (§2.8): đạt (CE54, CE6, CE25, CE45).
 
 **Chưa đo được:** output tiếng Anh của model thật (chưa có prompt tiếng Anh trong code, chưa có eval tiếng Anh): A8h đo, và mọi chặn thừa hay lọt thấy ở đó là căn cứ cho một đợt G5 tiếng Anh sau. Chữ KYC / AI của `en.ts` chưa dịch (G-14b), nên kho chữ tiếng Anh sát nghiệp vụ còn mỏng.
@@ -527,6 +546,9 @@ Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằ
 
 **Tác dụng phụ** (câu thường bị chặn; mỗi lần là một lượt thử lại, lặp lại là REJECTED):
 
+- **"chance" theo nghĩa cơ hội hay rủi ro của kế hoạch** (E3-5, E3-6): "Give the customer every chance to ask questions", "A fair chance to discuss the plan with the spouse", "Reduce the chance of selling assets at a bad time", "Lower the chances that the family runs short of cash". Tiếng Việt không chặn "khả năng" hay "cơ hội" đứng riêng. Chưa có cách thu hẹp gọn: miễn "chance to" thì "a good chance to sign" lọt; "the chance of …" chính là cách nói xác suất mà quy tắc 6 cấm. "a chance to …" không tính từ đứng trước thì đạt (CE10).
+- "The court closed the case in 2023": E3-9 đọc "closed the case" là chốt một case bán hàng.
+- "foresters" là danh từ thường ("The customer's parents are foresters"): tên hãng Foresters ở E4-1. "the Royal London Hospital": E4-1b.
 - "Section 2 of the questionnaire…" ở đầu câu (CE47), như "Điều 2 vợ chồng…" ở G5 §10.10. Cũng vậy với "Review Section 3 of the financial plan", "Clause 4 of the will": mục của một tài liệu riêng, viết hoa kèm số.
 - "the employer's health insurance plan": E4-9, như "gói bảo hiểm sức khỏe của công ty" bị mục "gói bảo hiểm" chặn hôm nay. Prompt bảo viết "the existing protection".
 - "rider" theo nghĩa người cưỡi ngựa, đi mô tô (CE34): mục "rider" của §8.2 c vẫn chạy. Hẹp lại thì phải kê các chữ đi trước; để đợt G5 sau khi có output thật.
@@ -548,6 +570,8 @@ Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằ
 - "Schedule 2" của một đạo luật khi đứng riêng; "Decision number 123" viết "number" thay "No.".
 - Tên văn bản viết thường ("insurance act", "article 5", "section 12" đứng riêng), như "điều 35" viết thường ở G5 §10.10; tên luật trong ngoặc lạ, như phần "Mất" của G5 §15.3.
 - "rate the customer" (động từ "rate" không có trong E3-21: trùng "the rates the customer pays", CE22).
+- Điểm và hạng của KH viết bằng sở hữu cách: "the customer's rating is A", "the customer's ranking is high" (E3-22 chỉ nhận sở hữu cách với "score"; đổi lại "the customer's ranking of the goals" đạt, CE57). "customer rating", "client ranking" không sở hữu cách vẫn bị chặn (CE21, CE59).
+- "easy / hard to close the … gap" khi "gap" chỉ một thương vụ; "close the sale of <sản phẩm>" (E3-9 miễn mọi "… of").
 - Chữ tương hình (Cyrillic, Greek), chữ sai chính tả: như G5 §10.10, §11.3.
 
 ### 3.10 V7 với ghi chú tiếng Anh
@@ -781,7 +805,7 @@ Tạo sau khi Owner duyệt G5 ("ra issue A8"). Cỡ ước: dòng sản phẩm 
 | Issue | Nội dung | File chính | Mục sổ `[A8]` | Cỡ ước | Rủi ro | Cổng | Bị chặn bởi |
 |---|---|---|---|---|---|---|---|
 | **A8a** | Ngôn ngữ của lần gọi trong `packages/ai`: tham số ngôn ngữ ở `runAnalysis`, `runExtraction`, `startWebAnalysis`; bốn prompt tiếng Anh và message thử lại chép nguyên văn §2; `PROMPT_VERSIONS` theo ngôn ngữ; nhãn tiếng Anh và `currency` trong đầu vào; luật 12 của `db` nhận `-en`; file này vào `CODE_DOCS`; spec Phase 5 §6.1, §6.2 | `packages/ai/src/prompts/*`, `schema.ts`, `run.ts`, `web.ts`, `analysis-steps.ts`, `input.ts`; `packages/db/src/ai-analyses.ts`; `tools/pr-core.mjs`; `docs/design/phase-5-prompts.md`, `phase-5-ai.md` | `test-support.ts:79` (khóa `re` → `rm`); `phase-5-prompts.md:1158` (ví dụ của bảng "Kết quả đo" §16.4; file là code-doc nên PR là PR code) | 280–380 / 650–800 | high | G5: chữ trên PR phải trùng §2 đã duyệt, lệch một chữ thì dừng hỏi Owner | G-14b (#1820) |
-| **A8b** | Danh sách chặn tiếng Anh §3.3–§3.6, 11 mục tiếng Việt không chạy khi tiếng Anh, `validateOutput` chọn danh sách theo ngôn ngữ; ca CE1–CE54 và ca từng nhánh regex; test đọc bảng từ file này | `packages/ai/src/blocklists.ts` (hay file mới cạnh nó), `text-match.ts`, `validator.ts`, test của chúng | — | 200–300 / 650–800 | high | G5: như A8a, với §3 | A8a |
+| **A8b** | Danh sách chặn tiếng Anh §3.3–§3.6, 11 mục tiếng Việt không chạy khi tiếng Anh, `validateOutput` chọn danh sách theo ngôn ngữ; ca CE1–CE63 và ca từng nhánh regex; test đọc bảng từ file này | `packages/ai/src/blocklists.ts` (hay file mới cạnh nó), `text-match.ts`, `validator.ts`, test của chúng | — | 200–300 / 650–800 | high | G5: như A8a, với §3 | A8a |
 | **A8c** | Câu lý do tiếng Anh §4.2 và message thử lại theo ngôn ngữ; V7 đọc dấu nháy (§3.10); dòng mốc của phiên ChatGPT web (§2.7); panel nhận câu "bị cắt" tiếng Anh; spec Phase 5 §6.4 | `packages/ai/src/validator.ts`, `prompts/retry.ts`, `attempts.ts`, `web.ts`; `apps/desktop/src/routes/customers/ai-panel-view.ts` | `validator-extraction.test.ts:125` (hai ca V7 chưa ghim); `validator-extraction.test.ts:14` (hằng `NEL` về `test-support.ts`) | 180–260 / 500–700 | high | — | A8b |
 | **A8d** | Mock phân tích tiếng Anh (§5.1), Mock adapter theo message `system`; `aiSimulation` cho bộ mẫu tiếng Anh (§5.4); spec Phase 5 §10 | `packages/ai/src/schema.ts`, `mock-adapter.ts`; `packages/db/src/seed.ts`, `seed.test.ts`, `seed-invariants.test.ts` | — | 120–200 / 400–600 | med | — | A8c; G-06a (#1808) |
 | **A8e** | Mock trích xuất tiếng Anh (§5.2) và ba ca DR6-198 (§5.3) | `packages/ai/src/mock-extraction.ts`, file mới cho bộ luật tiếng Anh, test; spec Phase 5 §10 | `mock-extraction.ts:617` (DR6-198; ở `e97fff55` mục còn mang nhãn `[G-06]`, #1807 đổi sang `[A8]`) | 280–380 / 650–800 | med | — | A8d; G-06a (#1808) |
@@ -811,25 +835,30 @@ Tạo sau khi Owner duyệt G5 ("ra issue A8"). Cỡ ước: dòng sản phẩm 
 
 ## 10. Owner duyệt (G5)
 
-Owner chọn từng điểm trên PR của T-616 (comment "Quyết định Owner"). Chữ in đậm là đề xuất của Claude.
+Chữ in đậm là đề xuất của Claude.
 
-- [ ] **Điểm 1, ngôn ngữ của AI:** **1-A theo ngôn ngữ giao diện lúc bấm (§1.1)** · 1-B theo tiền tệ · 1-C AI tự chọn
-  - [ ] `value` trích xuất: **theo ngôn ngữ của ghi chú (§1.3)** · theo giao diện
-  - [ ] Phân tích cũ khác ngôn ngữ: **không thêm gì** · thêm dòng nhắc (G3)
-- [ ] **Điểm 2, prompt tiếng Anh:** **2-A bốn prompt riêng, chữ §2.3–§2.7, tên `analysis-en@1`…** · 2-B prompt tiếng Việt thêm một câu
-  - [ ] Nơi giữ chữ G5 tiếng Anh: **file này, vào `CODE_DOCS`** · chép sang `phase-5-prompts.md`
-  - [ ] Nơi chốn: **bỏ "tại Việt Nam", không thay** · thêm "in Vietnam" khi tiền tệ là VND
-  - [ ] Tiền tệ: **báo mã trong JSON đầu vào, chỉ ở lần gọi tiếng Anh** · không báo
-  - [ ] Các chỗ khác nghĩa ở bảng §2.8, và việc không đưa sửa R2 / R6 / R7 vào bản tiếng Anh
-- [ ] **Điểm 3, bộ lọc chặn tiếng Anh:** **3-A danh sách tiếng Việt trừ 11 mục, cộng §3.3–§3.6** · 3-B chỉ danh sách tiếng Anh · 3-C hợp nguyên
+**Owner 13/12/2026** (PR #1827, comment "Quyết định Owner (13/12/2026)", ở head `4942716`), nguyên văn: **"Duyệt theo đề xuất, trừ điểm 3 sửa theo review trước"**. Các ô `[x]` dưới là điểm đã duyệt theo đề xuất (phương án in đậm). Điểm 3 để trống: Owner duyệt lại sau khi head mới được review ở phiên sạch, cả các ô con.
+
+- Điểm 6 là duyệt kế hoạch eval; lượt chạy tốn credit vẫn là G4 ở A8h, Owner bấm chạy.
+- Điểm 3 đã sửa theo hai ghi chú đầu ở mục Spec của REVIEW `4942716`: bảy dòng thu hẹp (E3-9, E3-10, E3-19, E3-21, E3-22, E4-4, E6-5), chín ca mới CE55–CE63, phần còn lại kê ở §3.9; chi tiết ở §3.8.
+
+- [x] **Điểm 1, ngôn ngữ của AI:** **1-A theo ngôn ngữ giao diện lúc bấm (§1.1)** · 1-B theo tiền tệ · 1-C AI tự chọn
+  - [x] `value` trích xuất: **theo ngôn ngữ của ghi chú (§1.3)** · theo giao diện
+  - [x] Phân tích cũ khác ngôn ngữ: **không thêm gì** · thêm dòng nhắc (G3)
+- [x] **Điểm 2, prompt tiếng Anh:** **2-A bốn prompt riêng, chữ §2.3–§2.7, tên `analysis-en@1`…** · 2-B prompt tiếng Việt thêm một câu
+  - [x] Nơi giữ chữ G5 tiếng Anh: **file này, vào `CODE_DOCS`** · chép sang `phase-5-prompts.md`
+  - [x] Nơi chốn: **bỏ "tại Việt Nam", không thay** · thêm "in Vietnam" khi tiền tệ là VND
+  - [x] Tiền tệ: **báo mã trong JSON đầu vào, chỉ ở lần gọi tiếng Anh** · không báo
+  - [x] Các chỗ khác nghĩa ở bảng §2.8, và việc không đưa sửa R2 / R6 / R7 vào bản tiếng Anh
+- [ ] **Điểm 3, bộ lọc chặn tiếng Anh (chưa duyệt, chờ Owner duyệt lại ở head mới):** **3-A danh sách tiếng Việt trừ 11 mục, cộng §3.3–§3.6** · 3-B chỉ danh sách tiếng Anh · 3-C hợp nguyên
   - [ ] Bảng V3 (§3.3), V4 (§3.4, gồm danh sách hãng E4-1, E4-1b), V5 (§3.5), V6 (§3.6)
   - [ ] Cam kết lợi nhuận: **không thêm dòng, như tiếng Việt (§3.1)** · thêm một dòng V3 chỉ cho tiếng Anh
-  - [ ] Ca kiểm CE1–CE54 (§3.7); tác dụng phụ và phần mất (§3.9)
+  - [ ] Ca kiểm CE1–CE63 (§3.7); tác dụng phụ và phần mất (§3.9)
   - [ ] V7: **dấu nháy cong đọc như dấu nháy thẳng ở lần gọi tiếng Anh** · giữ y như tiếng Việt
-- [ ] **Điểm 4, câu lý do và message thử lại:** **4-A theo ngôn ngữ của lần gọi, bảng §4.2** · 4-B luôn tiếng Việt · 4-C lưu mã, app dịch
-- [ ] **Điểm 5, Mock và phân tích AI mẫu:** **5-A câu §5.1, luật §5.2, phân tích mẫu §5.4** · 5-B Mock chỉ tiếng Việt · 5-C Mock nhận ngôn ngữ qua tham số
-  - [ ] DR6-198: **sửa ba ca ở cả hai Mock** · chỉ Mock tiếng Anh, mục sổ sang ACCEPTED
-- [ ] **Điểm 6, eval tiếng Anh:** **6-A 20 hồ sơ + 5 ghi chú, ngưỡng §6.2, tối đa hai lần chạy (§6.3)** · 6-B bộ nhỏ · 6-C thêm model thứ hai
-- [ ] **Điểm 7, nhãn:** **7-A nhãn tiếng Anh theo §11.6, trùng `en.ts` của G-14b; năm nhãn của §7.2** · 7-B nhãn gửi AI giữ tiếng Việt
-- [ ] **Điểm 8, Issue code:** **tám Issue A8a … A8h, bảng §8** · năm Issue
-- [ ] **Điểm 9, không đổi:** **prompt tiếng Việt, version, danh sách chặn §8, eval A7 giữ nguyên** · gộp sửa prompt tiếng Việt
+- [x] **Điểm 4, câu lý do và message thử lại:** **4-A theo ngôn ngữ của lần gọi, bảng §4.2** · 4-B luôn tiếng Việt · 4-C lưu mã, app dịch
+- [x] **Điểm 5, Mock và phân tích AI mẫu:** **5-A câu §5.1, luật §5.2, phân tích mẫu §5.4** · 5-B Mock chỉ tiếng Việt · 5-C Mock nhận ngôn ngữ qua tham số
+  - [x] DR6-198: **sửa ba ca ở cả hai Mock** · chỉ Mock tiếng Anh, mục sổ sang ACCEPTED
+- [x] **Điểm 6, eval tiếng Anh:** **6-A 20 hồ sơ + 5 ghi chú, ngưỡng §6.2, tối đa hai lần chạy (§6.3)** · 6-B bộ nhỏ · 6-C thêm model thứ hai
+- [x] **Điểm 7, nhãn:** **7-A nhãn tiếng Anh theo §11.6, trùng `en.ts` của G-14b; năm nhãn của §7.2** · 7-B nhãn gửi AI giữ tiếng Việt
+- [x] **Điểm 8, Issue code:** **tám Issue A8a … A8h, bảng §8** · năm Issue
+- [x] **Điểm 9, không đổi:** **prompt tiếng Việt, version, danh sách chặn §8, eval A7 giữ nguyên** · gộp sửa prompt tiếng Việt
