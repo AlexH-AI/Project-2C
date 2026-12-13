@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { listTrash, type Database, type TrashRow } from '@p2c/db';
 import type { CalendarDate } from '@p2c/domain';
 import {
@@ -349,6 +349,12 @@ export function TrashSection() {
     value: kind,
     label: t('trash.kindCount', { label: t(`trash.kind.${kind}`), count: counts[kind] }),
   }));
+  // A purge opened by the mouse on macOS has no button to give the focus back to, a click giving a
+  // button no focus there: the notice takes it all the same (11j, review of PR 1829).
+  useEffect(() => {
+    if (notice?.kind === 'purged') done.current?.focus();
+  }, [notice]);
+
   return (
     <section aria-labelledby="trash-title" className={SETTINGS_SECTION}>
       <div className="mb-1 flex items-baseline gap-2">

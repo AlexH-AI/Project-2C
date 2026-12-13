@@ -599,7 +599,10 @@ test('purges the trash for good once DỌN SẠCH is typed, in web mode without 
   await expect(dialog).toBeHidden();
   await expect(table(page).getByRole('row')).toHaveCount(3);
 
-  await purgeButton(page).click();
+  // Opened as a click on macOS opens it, giving the button no focus: the dialog has no button to
+  // give the focus back to, and the notice takes it all the same (review of PR 1829).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await purgeButton(page).dispatchEvent('click');
   await confirmPurge(page);
 
   const notice = trash(page).getByRole('status');

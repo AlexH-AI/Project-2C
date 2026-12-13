@@ -335,8 +335,10 @@ test('a request running elsewhere says why the buttons of another customer are o
   const analyse = panelOf(page).getByRole('button', { name: 'Phân tích', exact: true });
   await analyse.press('Enter');
   await expect(panelOf(page).getByRole('status')).toContainText('Đang phân tích…');
-  // Off while it runs, it keeps the focus off the page (DR6-186, T-584).
+  // Off while it runs, it keeps the focus off the page, past the next frame, when Chromium lets go
+  // of a button turned off (DR6-186, T-584).
   await expect(analyse).toBeDisabled();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(analyse).toBeFocused();
   // Its own run says "Đang phân tích…" instead.
   await expect(panelOf(page)).not.toContainText(BUSY);

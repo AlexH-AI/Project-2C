@@ -5,11 +5,11 @@ import { focusBack, openingFocus } from './dialog-focus';
 const control = (inHead: boolean) => ({
   closest: (selector: string) => (inHead && selector === '[data-dialog-head]' ? {} : null),
 });
-/** A dialog's stand-in: what it marks to focus, and the controls Tab reaches, in order. */
-const dialogOf = (marked: unknown, reachable: unknown[]) =>
+/** A dialog's stand-in: what it marks to focus, and the controls `showModal()` may focus, in order. */
+const dialogOf = (marked: unknown, focusable: unknown[]) =>
   ({
     querySelector: (selector: string) => (selector === '[data-autofocus]' ? marked : null),
-    querySelectorAll: () => reachable,
+    querySelectorAll: () => focusable,
   }) as unknown as ParentNode;
 
 // Review of PR 1402: the × heads the dialog, first in the Tab order, yet a dialog opens on a field or a button.

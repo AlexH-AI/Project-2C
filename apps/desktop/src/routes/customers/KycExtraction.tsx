@@ -119,7 +119,7 @@ export function NoteEvent({
             // Off by `aria-disabled` while a request runs, as its own click starts one: it keeps
             // the focus (DR6-186).
             disabled={button.tooShort}
-            aria-disabled={busy || undefined}
+            aria-disabled={(busy && !button.tooShort) || undefined}
             title={button.tooShort ? t('extraction.tooShort') : undefined}
             // One per note of the timeline: named by its day (DR6-184, CLR6-D5).
             aria-label={apartLabel(t('extraction.button'), [formatDate(note.createdDate)])}
