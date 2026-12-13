@@ -1,6 +1,6 @@
 # Phase 6 — AI trả lời tiếng Anh (A8, thiết kế G5)
 
-- **Cổng:** G5 (prompt + guardrail AI) · **Trạng thái:** **Owner duyệt G5 ngày 13/12/2026 cho điểm 1, 2, 4, 5, 6, 7, 8, 9, theo đề xuất** (PR #1827 của T-616 #1825, comment "Quyết định Owner (13/12/2026)", ở head `4942716`); **điểm 3 (bộ lọc chặn tiếng Anh, §3) chưa duyệt:** sửa theo REVIEW `4942716` rồi REVIEW `caa270c` (§3.8), chờ review phiên sạch ở head mới rồi Owner duyệt lại. Mỗi điểm có một đề xuất và ít nhất một phương án khác; kết quả từng điểm ở §10.
+- **Cổng:** G5 (prompt + guardrail AI) · **Trạng thái:** **Owner duyệt G5 đủ chín điểm ngày 13/12/2026, theo đề xuất** (PR #1827 của T-616 #1825, hai comment "Quyết định Owner (13/12/2026)"): điểm 1, 2, 4, 5, 6, 7, 8, 9 ở head `4942716`; điểm 3 (bộ lọc chặn tiếng Anh, §3) ở head `7ef8444`, sau hai vòng sửa theo REVIEW `4942716` và REVIEW `caa270c` (§3.8) và REVIEW: PASS của head đó. Mỗi điểm có một đề xuất và ít nhất một phương án khác; kết quả từng điểm ở §10.
 - **Nền:** spec `phase-6-phan-hoi-dung-thu.md` §3.6 (dòng A8), §11.2, §11.6; ADR-0018 §1, §8, §10 và phụ lục 15/11/2026; ADR-0009 (ranh giới, phụ lục G5, W-1); `phase-5-prompts.md` (G5 tiếng Việt: `analysis@7`, `discovery@7`, `extraction@2`, `web@1`, danh sách chặn §8); `phase-5-ai.md` §6, §10; `docs/golden/ai-eval.md`; eval A7 `docs/metrics/ai-eval-2026-11-15.md`; quyết định Owner 13/12/2026 ở Issue #1807 (Mock tiếng Anh và phân tích AI mẫu của bộ mẫu tiếng Anh thuộc A8).
 - **Dùng ở:** các Issue code của A8 (§8), tạo sau khi Owner duyệt ("ra issue A8"); G-16b (#1824) chờ chúng.
 - **Chỉ tài liệu.** File này không đổi prompt, bộ lọc chặn, Mock hay code nào. `phase-5-prompts.md` và `docs/golden/ai-eval.md` (unit test so nguyên văn với code) không đổi ở đây.
@@ -544,7 +544,7 @@ Script tạm (ngoài repo, không commit) dựng từng dòng §3.3–§3.6 bằ
   - **Sửa:** dấu cách trong nhóm lặp viết `\s` (§3.2): `([\p{L}\p{N}]+\s){0,3}gaps?`, đúng bản review đã chạy thử. Bốn chuỗi trên nay đều dưới 1 ms.
   - **Kết quả so chữ:** CE1–CE63 không đổi, 242 / 242; các số ở đầu mục này giữ nguyên (phiên review của head `caa270c` cũng đã chạy lại độc lập và ra đúng các số đó). So E3-10 trước và sau khi sửa trên hơn 140 000 chuỗi (câu của §3.7, câu của hai REVIEW, 70 câu thường, mọi dòng của `packages/**`, `apps/desktop/src/**`, `docs/**`, và 306 câu ghép chín phần mở "… to close" với 34 kiểu đuôi): chỉ khác ở câu ghép mà "gap" dính liền vào một từ của nhóm lặp ("easy to close the stopgap", "… the protectiongap"): trước được miễn, nay bị chặn. "gap" dính vào the / a ("to close thegap") vẫn được miễn ở cả hai bản, vì dấu cách sau the / a vẫn là dấu cách thường.
   - **Quét cùng mẫu trên cả 61 dòng.** Theo dạng: chỉ E3-10 có nhóm lặp chứa một dấu cách thường cạnh một lớp ký tự lặp không trần; nhóm lặp của E6-5 viết `\s+`. Theo thời gian: dòng "Thời gian" dưới.
-  - **Bốn ghi chú không chặn** (chặn nhầm ở E4-4, E3-3, E3-13, E3-22; lọt qua phần miễn "gap" của E3-10): mọi câu review nêu đã chạy lại và cho đúng kết quả review ghi. Kê ở §3.9, **không thu hẹp thêm dòng nào ở vòng này**: mục chặn trên đến từ chính một lần thu hẹp, và các hướng thu hẹp review gợi ý cho bốn chỗ này chưa ai chạy thử. Thu hẹp thêm là lựa chọn của Owner khi duyệt lại điểm 3, hay của đợt G5 tiếng Anh sau khi A8h có output thật.
+  - **Bốn ghi chú không chặn** (chặn nhầm ở E4-4, E3-3, E3-13, E3-22; lọt qua phần miễn "gap" của E3-10): mọi câu review nêu đã chạy lại và cho đúng kết quả review ghi. Kê ở §3.9, **không thu hẹp thêm dòng nào ở vòng này**: mục chặn trên đến từ chính một lần thu hẹp, và các hướng thu hẹp review gợi ý cho bốn chỗ này chưa ai chạy thử. Thu hẹp thêm là lựa chọn của Owner khi duyệt lại điểm 3, hay của đợt G5 tiếng Anh sau khi A8h có output thật. (Owner 13/12/2026 duyệt điểm 3 mà không thu hẹp thêm: §10.)
 - **Chữ tiếng Anh có sẵn trong repo**, để tìm chỗ trùng chữ thường:
   - `apps/desktop/src/i18n/en.ts`, 649 chuỗi có dấu cách: 11 chuỗi bị chặn, gồm 5 chuỗi có "Close rate" (tên chỉ số của app; đúng thứ quy tắc 6 cấm AI viết) và 6 chuỗi có `%`.
   - `docs/PROJECT-STATE.md`, 948 dòng: 183 dòng bị chặn, trong đó 170 dòng chỉ vì "§<số>" của tài liệu kỹ thuật. Phần còn lại là chỗ trích chính cụm bị chặn ("likely", "Article 5", "close rate", "introvert", "astrology", `%`) và 4 dòng có "Gemini" (tên model AI, trùng cung hoàng đạo: tác dụng phụ ở §3.9).
@@ -858,7 +858,11 @@ Tạo sau khi Owner duyệt G5 ("ra issue A8"). Cỡ ước: dòng sản phẩm 
 
 Chữ in đậm là đề xuất của Claude.
 
-**Owner 13/12/2026** (PR #1827, comment "Quyết định Owner (13/12/2026)", ở head `4942716`), nguyên văn: **"Duyệt theo đề xuất, trừ điểm 3 sửa theo review trước"**. Các ô `[x]` dưới là điểm đã duyệt theo đề xuất (phương án in đậm). Điểm 3 để trống: Owner duyệt lại sau khi head mới được review ở phiên sạch, cả các ô con.
+**Owner 13/12/2026** (PR #1827, comment "Quyết định Owner (13/12/2026)", ở head `4942716`), nguyên văn: **"Duyệt theo đề xuất, trừ điểm 3 sửa theo review trước"**. Điểm 3 khi đó để lại: Owner duyệt lại sau khi head mới được review ở phiên sạch, cả các ô con.
+
+**Owner 13/12/2026, điểm 3** (PR #1827, comment "Quyết định Owner (13/12/2026)" thứ hai, ở head `7ef8444`, sau REVIEW: PASS của head đó), nguyên văn: **"Duyệt điểm 3 theo đề xuất, merge PR #1827"**. Bảng V3–V6 duyệt đúng chữ ở head `7ef8444` (E3-10 với nhóm lặp viết `\s`); §3.9 duyệt cùng bốn mục kê thêm sau REVIEW `caa270c`, không thu hẹp thêm dòng nào.
+
+Các ô `[x]` dưới là điểm đã duyệt theo đề xuất (phương án in đậm): đủ chín điểm.
 
 - Điểm 6 là duyệt kế hoạch eval; lượt chạy tốn credit vẫn là G4 ở A8h, Owner bấm chạy.
 - Điểm 3 đã sửa theo hai ghi chú đầu ở mục Spec của REVIEW `4942716`: bảy dòng thu hẹp (E3-9, E3-10, E3-19, E3-21, E3-22, E4-4, E6-5), chín ca mới CE55–CE63, phần còn lại kê ở §3.9; chi tiết ở §3.8.
@@ -872,11 +876,11 @@ Chữ in đậm là đề xuất của Claude.
   - [x] Nơi chốn: **bỏ "tại Việt Nam", không thay** · thêm "in Vietnam" khi tiền tệ là VND
   - [x] Tiền tệ: **báo mã trong JSON đầu vào, chỉ ở lần gọi tiếng Anh** · không báo
   - [x] Các chỗ khác nghĩa ở bảng §2.8, và việc không đưa sửa R2 / R6 / R7 vào bản tiếng Anh
-- [ ] **Điểm 3, bộ lọc chặn tiếng Anh (chưa duyệt, chờ Owner duyệt lại ở head mới):** **3-A danh sách tiếng Việt trừ 11 mục, cộng §3.3–§3.6** · 3-B chỉ danh sách tiếng Anh · 3-C hợp nguyên
-  - [ ] Bảng V3 (§3.3), V4 (§3.4, gồm danh sách hãng E4-1, E4-1b), V5 (§3.5), V6 (§3.6)
-  - [ ] Cam kết lợi nhuận: **không thêm dòng, như tiếng Việt (§3.1)** · thêm một dòng V3 chỉ cho tiếng Anh
-  - [ ] Ca kiểm CE1–CE63 (§3.7); tác dụng phụ và phần mất (§3.9)
-  - [ ] V7: **dấu nháy cong đọc như dấu nháy thẳng ở lần gọi tiếng Anh** · giữ y như tiếng Việt
+- [x] **Điểm 3, bộ lọc chặn tiếng Anh (duyệt ở head `7ef8444`):** **3-A danh sách tiếng Việt trừ 11 mục, cộng §3.3–§3.6** · 3-B chỉ danh sách tiếng Anh · 3-C hợp nguyên
+  - [x] Bảng V3 (§3.3), V4 (§3.4, gồm danh sách hãng E4-1, E4-1b), V5 (§3.5), V6 (§3.6)
+  - [x] Cam kết lợi nhuận: **không thêm dòng, như tiếng Việt (§3.1)** · thêm một dòng V3 chỉ cho tiếng Anh
+  - [x] Ca kiểm CE1–CE63 (§3.7); tác dụng phụ và phần mất (§3.9)
+  - [x] V7: **dấu nháy cong đọc như dấu nháy thẳng ở lần gọi tiếng Anh** · giữ y như tiếng Việt
 - [x] **Điểm 4, câu lý do và message thử lại:** **4-A theo ngôn ngữ của lần gọi, bảng §4.2** · 4-B luôn tiếng Việt · 4-C lưu mã, app dịch
 - [x] **Điểm 5, Mock và phân tích AI mẫu:** **5-A câu §5.1, luật §5.2, phân tích mẫu §5.4** · 5-B Mock chỉ tiếng Việt · 5-C Mock nhận ngôn ngữ qua tham số
   - [x] DR6-198: **sửa ba ca ở cả hai Mock** · chỉ Mock tiếng Anh, mục sổ sang ACCEPTED
