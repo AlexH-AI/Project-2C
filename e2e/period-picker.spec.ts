@@ -32,6 +32,24 @@ async function openPicker(page: Page) {
   };
 }
 
+/**
+ * Presses a step that is off and holds the focus, with the mouse: the focus stays on it. The press
+ * does nothing by default, which on macOS would take the focus off it (Mac-7b, as `Button` does;
+ * T-586): Windows keeps it there anyway, so the press is read out too.
+ */
+async function pressOffStep(page: Page, step: Locator) {
+  await expect(step).toBeFocused();
+  const prevented = await page.evaluateHandle(() => {
+    const presses: boolean[] = [];
+    window.addEventListener('mousedown', (event) => presses.push(event.defaultPrevented));
+    return presses;
+  });
+  // Off by aria-disabled, which Playwright reads as disabled and would wait on.
+  await step.click({ force: true });
+  expect(await prevented.jsonValue()).toEqual([true]);
+  await expect(step).toBeFocused();
+}
+
 test('opens on the current month', async ({ page }) => {
   const { kinds, label } = await openPicker(page);
 
@@ -138,6 +156,46 @@ test('the panel lists the weeks and the days of a month, and every year', async 
   await expect(picker.getByRole('button', { name: 'Năm trước' })).toHaveCount(0);
   await years.getByRole('button', { name: '2024' }).click();
   await expect(label).toHaveText('Năm 2024');
+});
+
+// T-586 (review of PR 1666): another kind opens on the page of the period viewed, as the mockup does
+// (`S.at = anchor`), though its first week starts in the month before.
+test('another kind keeps the month or the year viewed on the page of the panel', async ({
+  page,
+}) => {
+  const { kinds, label, picker, next, previous } = await openPicker(page);
+
+  await next.click();
+  await expect(label).toHaveText('Tháng 10/2026');
+  await kinds.getByRole('radio', { name: 'Tuần' }).click();
+  await expect(label).toHaveText('28/09 – 04/10/2026');
+  const october = picker.getByRole('group', { name: 'Tháng 10/2026' });
+  await expect(october.getByRole('button', { pressed: true })).toHaveText('28/09 – 04/10');
+
+  await kinds.getByRole('radio', { name: 'Năm' }).click();
+  await expect(label).toHaveText('Năm 2026');
+  await previous.click();
+  await expect(label).toHaveText('Năm 2025');
+  await kinds.getByRole('radio', { name: 'Tuần' }).click();
+  await expect(label).toHaveText('30/12/2024 – 05/01/2025');
+  const january = picker.getByRole('group', { name: 'Tháng 01/2025' });
+  await expect(january.getByRole('button', { pressed: true })).toHaveText('30/12 – 05/01');
+});
+
+// T-586 (review of PR 1666): ‹ › of the pill move the year viewed while the layer is open, and the
+// list of years follows it.
+test('the list of years follows ‹ › of the pill', async ({ page }) => {
+  const { kinds, label, picker, previous } = await openPicker(page);
+
+  await kinds.getByRole('radio', { name: 'Năm' }).click();
+  const chosen = picker.getByRole('group', { name: 'Năm' }).getByRole('button', { pressed: true });
+  await expect(chosen).toBeInViewport();
+  for (let year = 2025; year >= 2011; year -= 1) {
+    await previous.click();
+    await expect(label).toHaveText(`Năm ${year}`);
+  }
+  await expect(chosen).toHaveText('2011');
+  await expect(chosen).toBeInViewport();
 });
 
 test('the arrows move among the periods of the panel, Enter picks, Esc gives the focus back', async ({
@@ -289,6 +347,22 @@ test('a custom date is refused once the focus leaves both date fields, not on Ta
   await start.press('Enter');
   await expect(label).toHaveText('05/10 – 31/10/2026');
   await expect(invalid).toHaveCount(0);
+
+  // A press on the words over the other date takes the focus there as Tab does, and applies
+  // nothing yet (T-586, review of PR 1666).
+  const reversed = picker.getByText('Từ ngày phải trước hoặc trùng Đến ngày');
+  await start.fill('01/12/2026');
+  await picker.getByText('Đến ngày', { exact: true }).click({ position: { x: 2, y: 2 } });
+  await expect(end).toBeFocused();
+  await expect(start).toHaveAttribute('aria-invalid', 'false');
+  await expect(reversed).toHaveCount(0);
+  await expect(label).toHaveText('05/10 – 31/10/2026');
+  await end.fill('20/12/2026');
+  await picker.getByText('Từ ngày', { exact: true }).click({ position: { x: 2, y: 2 } });
+  await expect(start).toBeFocused();
+  await expect(label).toHaveText('05/10 – 31/10/2026');
+  await start.press('Enter');
+  await expect(label).toHaveText('01/12 – 20/12/2026');
 });
 
 // Spec Phase 4 §3.1: a custom range runs at most 3 calendar months.
@@ -365,7 +439,8 @@ test('disables ‹ at year 1900 and › at year 2100 without console errors', as
   await previous.press('Enter');
   await expect(label).toHaveText('Năm 1900');
   await expect(previous).toBeDisabled();
-  await expect(previous).toBeFocused();
+  await pressOffStep(page, previous);
+  await expect(label).toHaveText('Năm 1900');
   await next.click();
   await expect(label).toHaveText('Năm 1901');
 
@@ -410,7 +485,8 @@ test('the appointments calendar shows December 2100 with blank cells after it', 
   await next.press('Enter');
   await expect(picker.getByRole('status')).toHaveText('Tháng 12/2100');
   await expect(next).toBeDisabled();
-  await expect(next).toBeFocused();
+  await pressOffStep(page, next);
+  await expect(picker.getByRole('status')).toHaveText('Tháng 12/2100');
 });
 
 // Review #1410: ‹ › of the pill move the period from outside the layer, so what was typed in it goes,
@@ -501,6 +577,51 @@ test('"Hôm nay" goes back to the period containing today and stays enabled at y
   await expect(todayButton).toBeEnabled();
   await todayButton.click();
   await expect(label).toHaveText('Năm 2026');
+});
+
+// T-586 (review of PR 1666): a date refused as the press on "Hôm nay" takes the focus off it must not
+// move "Hôm nay" from under the pointer; dates that would apply go too, "Hôm nay" has the last word.
+test('"Hôm nay" takes the period of today over dates typed in a custom range', async ({ page }) => {
+  const { kinds, label, picker } = await openPicker(page);
+  const start = picker.getByRole('textbox', { name: 'Từ ngày' });
+  const todayButton = picker.getByRole('button', { name: 'Hôm nay' });
+
+  await kinds.getByRole('radio', { name: 'Tùy chọn' }).click();
+  await start.fill('99/99/9999');
+  await todayButton.click();
+  await expect(picker).toBeHidden();
+  await expect(label).toHaveText('Tháng 09/2026');
+
+  await periodLayer(page);
+  await kinds.getByRole('radio', { name: 'Tùy chọn' }).click();
+  await start.fill('01/08/2026');
+  await todayButton.click();
+  await expect(picker).toBeHidden();
+  await expect(label).toHaveText('Tháng 09/2026');
+});
+
+test.describe('with motion', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  // T-586 (review of PR 1666): opened again while it still moves out, the layer opens on the period
+  // viewed, as when it opens anew, not on the page turned before.
+  test('the layer opened again as it closes shows the year viewed, not the page turned', async ({
+    page,
+  }) => {
+    const { label, picker } = await openPicker(page);
+    await picker.getByRole('button', { name: 'Năm trước' }).click();
+    await expect(picker.getByRole('group', { name: '2025' })).toBeVisible();
+    const layer = await picker.elementHandle();
+
+    // Esc gives the focus back to the name of the period: Enter there opens the layer again.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await expect(picker).toBeVisible();
+    // The same layer: it had not gone yet.
+    expect(await layer!.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(picker.getByRole('group', { name: '2026' })).toBeVisible();
+    await expect(label).toHaveText('Tháng 09/2026');
+  });
 });
 
 test('the appointments screen keeps its picker in the screen, with "Hôm nay"', async ({ page }) => {

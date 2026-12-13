@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
   formatDate,
+  formatDatePart,
   formatDayMonth,
   formatPeriodValue,
   todayPeriod,
@@ -33,6 +34,8 @@ export interface PeriodPanelLabels extends PeriodPickerLabels {
 
 const RING = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
 const COLUMNS = { 2: 'grid-cols-2 gap-1', 3: 'grid-cols-3 gap-1', 7: 'grid-cols-7 gap-0.5' };
+/** A period by its kind and dates: a page turned holds only while they stay. */
+const keyOf = ({ kind, start, end }: Period) => `${kind} ${formatDate(start)} ${formatDate(end)}`;
 
 /**
  * What the layer of the period pill holds (mockup tong-quan.html `periodBody`, ui2.css `.ppop`):
@@ -42,6 +45,7 @@ const COLUMNS = { 2: 'grid-cols-2 gap-1', 3: 'grid-cols-3 gap-1', 7: 'grid-cols-
  * picked, as "Hôm nay", applies at once and ends the choice (`onClose`); a kind or dates typed
  * apply and leave the panel open. The arrows, Home and End move among the periods, one of which is
  * in the Tab order. ‹ › turn the page only, until the period moves: the page then follows it.
+ * Another kind opens on the page of the period it comes from (mockup: `S.at = anchor`).
  */
 export function PeriodPanel({
   value,
@@ -59,27 +63,29 @@ export function PeriodPanel({
 }) {
   const headId = useId();
   const grid = useRef<HTMLDivElement>(null);
-  const on = `${value.kind} ${formatDate(value.start)} ${formatDate(value.end)}`;
+  const on = keyOf(value);
   const [turned, setTurned] = useState<{ on: string; at: CalendarDate } | null>(null);
   if (turned && turned.on !== on) setTurned(null);
   const at = turned?.on === on ? turned.at : panelAnchor(value, today);
   const { head, columns, lead, cells } = panelPage(value, at, today);
   const { kind } = value;
 
-  // The years are a long list: it opens on the one in the Tab order, the year viewed.
+  // The years are a long list: it shows the one in the Tab order, the year viewed, as it opens
+  // and as ‹ › of the pill move it.
   useEffect(() => {
     const box = grid.current;
     const stop = box?.querySelector<HTMLElement>('[tabindex="0"]');
     if (box && stop) box.scrollTop = stop.offsetTop - (box.clientHeight - stop.offsetHeight) / 2;
-  }, [kind]);
+  }, [kind, on]);
 
   const text = ({ period }: PanelCell) => {
-    if (kind === 'month') return labels.monthName.replace('{value}', `${period.start.month}`);
+    if (kind === 'month')
+      return labels.monthName.replace('{value}', formatDatePart(period.start, 'month'));
     if (kind === 'week')
       return labels.range
         .replace('{from}', formatDayMonth(period.start))
         .replace('{to}', formatDayMonth(period.end));
-    return kind === 'day' ? `${period.start.day}` : formatPeriodValue(period);
+    return kind === 'day' ? formatDatePart(period.start, 'day') : formatPeriodValue(period);
   };
   // ‹ › of the heading: its year or month, one back or on, off at the ends of 1900–2100.
   const turn = (page: Period, by: -1 | 1, label: string) => (
@@ -110,7 +116,16 @@ export function PeriodPanel({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <PeriodKinds value={value} onChange={onChange} today={today} labels={labels} />
+      <PeriodKinds
+        value={value}
+        onChange={(next) => {
+          // The first week of a month may start in the month before: the page stays.
+          setTurned({ on: keyOf(next), at: panelAnchor(value, today) });
+          onChange(next);
+        }}
+        today={today}
+        labels={labels}
+      />
       {head && (
         <div className="flex items-center justify-between px-1 font-semibold">
           {turn(head, -1, byYear ? labels.previousYear : labels.previousMonth)}
@@ -171,10 +186,14 @@ export function PeriodPanel({
         <Button
           variant="quiet"
           size="sm"
+          // The focus stays until the click: dates of a custom range refused as it leaves them
+          // would push this button from under the pointer.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
+            // Closing takes the dates typed as the focus leaves them; today's period comes after.
+            onClose();
             const target = todayPeriod(value, today);
             if (target !== value) onChange(target);
-            onClose();
           }}
         >
           {labels.today}

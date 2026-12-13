@@ -1,11 +1,11 @@
 # packages/domain — quy tắc nghiệp vụ thuần
 
-TypeScript thuần: định nghĩa chỉ số, vòng đời khách hàng, KYC, kỳ báo cáo, tiền / số. Không I/O, không DB, không UI.
+TypeScript thuần: định nghĩa chỉ số, vòng đời KH, KYC, kỳ báo cáo, tiền / số. Không I/O, không DB, không UI.
 
 ## Ranh giới
 
 - **Không import package nào khác** (kể cả `node:*`, trình duyệt) — `dependency-cruiser` rule `domain-is-pure` (`pnpm lint:deps`). Test (`*.test.ts`) được import `vitest`.
-- Package khác dùng domain qua `@p2c/domain` (`src/index.ts`): export mới thêm vào `index.ts`, trừ hàm chỉ dùng chung giữa các file trong `src/` (vd. `markIndexer` của `stats.ts`).
+- Package khác dùng domain qua `@p2c/domain` (`src/index.ts`): export mới thêm vào `index.ts`, trừ hàm chỉ dùng giữa các file của `src/` (vd. `markIndexer` của `stats.ts`).
 - Lọc nhiều bản ghi theo góc nhìn: dựng `scopeMatcher(people, scope)` một lần (`inScope` chỉ cho một bản ghi). Nhiều góc nhìn cùng kỳ: `periodMetricsByScope`, `appointmentCountsByScope`.
 - Coverage ≥ 95% (`pnpm test:coverage` trong `pnpm verify`).
 
@@ -23,7 +23,7 @@ TypeScript thuần: định nghĩa chỉ số, vòng đời khách hàng, KYC, k
 ## Quy ước
 
 - Tiền, ngày, chỉ số chỉ tính / parse / format ở đây; package khác không tự làm lại.
-- Định nghĩa chỉ số mới hoặc đổi định nghĩa: theo `docs/design/phase-4-chi-so.md` và ADR-0007, đổi định nghĩa là G2.
+- Chỉ số mới hay đổi định nghĩa: theo `docs/design/phase-4-chi-so.md` và ADR-0007; đổi định nghĩa là G2.
 
 ## Bản đồ export
 
@@ -53,7 +53,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/money.ts` — CURRENCY_CODES, type CurrencyCode, type Money, type Currency, CURRENCIES, maxFee, languageFor, addMoney, formatMoney, formatMoneyCompact, type CompactMoneyParts, compactMoneyParts, formatMoneyDelta, type MoneyParseError, type MoneyParseResult, parseMoney
 - `src/name-order.ts` — LATIN, asciiDigits, byName
 - `src/number.ts` — groupDigits, formatNumber, formatSignedNumber, formatPercentage, type CountStep, countFrame, formatBytes
-- `src/period.ts` — type CalendarDate, PERIOD_KINDS, type PeriodKind, type Period, MIN_YEAR, MAX_YEAR, calendarDate, addDays, fromLocalDate, formatDate, formatLocalDateTime, formatLocalDayMonthTime, formatLocalTime, isTime, minuteOfDay, formatIsoDate, fromIsoDate, isIsoDate, formatIsoMonth, fromIsoMonth, isIsoMonth, localFileStamp, formatDayMonth, formatDayOfMonth, type Weekday, weekdayOf, daysBetween, sameDayYearBefore, compareDates, isInPeriod, parseDate, type QuickDateError, type QuickDateResult, parseQuickDate, periodOf, customPeriod, customRangeMaxEnd, customRangeAllowed, shift, canShift, switchKind, todayPeriod, formatPeriodValue, periodsIn, chartMarks, reportMarks
+- `src/period.ts` — type CalendarDate, PERIOD_KINDS, type PeriodKind, type Period, MIN_YEAR, MAX_YEAR, calendarDate, addDays, fromLocalDate, formatDate, formatLocalDateTime, formatLocalDayMonthTime, formatLocalTime, isTime, minuteOfDay, formatIsoDate, fromIsoDate, isIsoDate, formatIsoMonth, fromIsoMonth, isIsoMonth, localFileStamp, formatDayMonth, formatDayOfMonth, formatDatePart, type Weekday, weekdayOf, daysBetween, sameDayYearBefore, compareDates, samePeriod, isInPeriod, parseDate, type QuickDateError, type QuickDateResult, parseQuickDate, periodOf, customPeriod, APP_YEARS, customRangeMaxEnd, customRangeAllowed, shift, canShift, switchKind, todayPeriod, formatPeriodValue, periodsIn, chartMarks, reportMarks
 - `src/pipeline-stage.ts` — PIPELINE_STAGES, type PipelineStage, isPipelineStage
 - `src/stage-snapshot.ts` — snapshotDate, type StageCounts, stageSnapshot, stageSnapshotByScope, stageSnapshotSeries
 - `src/stats.ts` — type PolicyMetrics, scopeMatcher, markIndexer, inScope, policyMetrics, type CancelledPolicy, cancelledInPeriod, isRfAppointment, rfCount, type Rate, type CloseRate, type CancelRate, closeRate, cancelRate, closeRatePercent, type PeriodMetrics, type MetricsData, periodMetrics, sumMetrics, periodMetricsByMark, periodMetricsByScope

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  APP_YEARS,
   addDays,
   calendarDate,
   canShift,
@@ -10,6 +11,7 @@ import {
   customRangeMaxEnd,
   daysBetween,
   formatDate,
+  formatDatePart,
   formatDayMonth,
   formatDayOfMonth,
   formatIsoDate,
@@ -35,6 +37,7 @@ import {
   periodsIn,
   reportMarks,
   sameDayYearBefore,
+  samePeriod,
   shift,
   switchKind,
   todayPeriod,
@@ -77,6 +80,14 @@ describe('calendarDate', () => {
   it('formats the day of the month alone as dd', () => {
     expect(formatDayOfMonth(d(2, 10, 2026))).toBe('02');
     expect(formatDayOfMonth(d(28, 9, 2026))).toBe('28');
+  });
+
+  // T-586: the cells of the period panel, mockup tong-quan.html `periodBody` ("Tháng 1", "1").
+  it('formats the day or the month alone as a bare number, unpadded', () => {
+    expect(formatDatePart(d(2, 10, 2026), 'day')).toBe('2');
+    expect(formatDatePart(d(31, 1, 2026), 'day')).toBe('31');
+    expect(formatDatePart(d(2, 1, 2026), 'month')).toBe('1');
+    expect(formatDatePart(d(2, 12, 2026), 'month')).toBe('12');
   });
 });
 
@@ -471,6 +482,38 @@ describe('switchKind', () => {
   it('cuts a year to its first 3 months when turning it into a custom range', () => {
     const year = periodOf('year', today);
     expect(switchKind(year, 'custom', today)).toEqual(customPeriod(d(1, 1, 2026), d(31, 3, 2026)));
+  });
+});
+
+describe('samePeriod', () => {
+  const month = periodOf('month', d(15, 9, 2026));
+
+  it('holds for the same kind, first and last day, whether or not the same object', () => {
+    expect(samePeriod(month, month)).toBe(true);
+    expect(samePeriod(month, periodOf('month', d(1, 9, 2026)))).toBe(true);
+    expect(
+      samePeriod(
+        customPeriod(d(1, 9, 2026), d(3, 9, 2026)),
+        customPeriod(d(1, 9, 2026), d(3, 9, 2026)),
+      ),
+    ).toBe(true);
+  });
+
+  it('fails for another kind of the same days, or another first or last day', () => {
+    expect(samePeriod(month, customPeriod(month.start, month.end))).toBe(false);
+    expect(samePeriod(month, periodOf('month', d(1, 10, 2026)))).toBe(false);
+    expect(
+      samePeriod(
+        customPeriod(d(1, 9, 2026), d(3, 9, 2026)),
+        customPeriod(d(1, 9, 2026), d(4, 9, 2026)),
+      ),
+    ).toBe(false);
+    expect(
+      samePeriod(
+        customPeriod(d(1, 9, 2026), d(3, 9, 2026)),
+        customPeriod(d(2, 9, 2026), d(3, 9, 2026)),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -1000,6 +1043,12 @@ describe('periodsIn', () => {
 
     expect(days).toHaveLength(29);
     expect(marksOf(days.slice(-1))).toEqual(['day 29/02/2028–29/02/2028']);
+  });
+
+  it('APP_YEARS is every date of the app, 01/01/1900 to 31/12/2100, as one custom period', () => {
+    expect(APP_YEARS.kind).toBe('custom');
+    expect(range(APP_YEARS)).toBe('01/01/1900 – 31/12/2100');
+    expect(periodsIn(APP_YEARS, 'year')).toHaveLength(MAX_YEAR - MIN_YEAR + 1);
   });
 
   it('lists every year of the app, 1900 to 2100', () => {

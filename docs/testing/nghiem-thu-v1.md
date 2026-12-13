@@ -613,7 +613,7 @@ Mọi mockup và mọi hộp trong [`docs/design/mockups/README.md`](../design/m
 | `kyc-forms.html` | 7a → HS-04 · 7b → HS-05 · 7c → HS-06, 07 · 7d → HS-08, 09 · 7e → HS-10 |
 | `policy-forms.html` | 8a → HS-13 · 8b → HS-14, 15 · 8c → HS-16 · 8d → HS-17, 18 |
 | `huy-hd.html` | `#cancel`, `#effect`, `#row`, `#states`, `#mask` → HS-20 · `#edit` → HS-21 · `#count` → HS-22 |
-| `tong-quan.html` | `#tiles` → TQ-06, 07, 28, 29, BC-16 (B3); `#hero`, `#opt-place`, `#opt-ghost` → TQ-06, 08, 10, 12, 33; `#highlights` → TQ-30; `#views`, `#blocks`, `#states` → TQ-03, 12, 21, 23, 31, 32, 34 (D8a, D8b) |
+| `tong-quan.html` | `#tiles` → TQ-06, 07, 28, 29, BC-16 (B3); `#hero`, `#opt-place`, `#opt-ghost` → TQ-06, 08, 10, 12, 33; `#highlights` → TQ-30; `#views`, `#blocks`, `#states` → TQ-03, 12, 21, 23, 31, 32, 34 (D8a, D8b); `periodBody` (bảng chọn kỳ) → TQ-02 (D8c) |
 | `team.html` | Đầu màn, danh sách → TM-01, 02 · 9a → TM-07 · 9b → TM-10, 15, 16 · 9c → TM-05 · `.brand` → CH-09 |
 | `settings-data.html` | File dữ liệu → CD-02 · Xuất / nhập → CD-03 · Dữ liệu giả lập → CD-08 · 10a → CD-04, 05, EX-10 · 10b → CD-06, 07 · 10c → CD-08 · 10d → DB-03, 04, 07–09, 11, 13, 17–25 (trạng thái lưu, lưu lỗi và Thử lại, đóng khi đang thay, lỗi khởi động), EX-06 · `.brand` → CH-09 |
 | `phase-3-feedback.html` | B1 → TM-01–03, 06 · B2 → KH-04, 05 · B3 → LH-09, 12, 13 · B4 → LH-06–08 · B5 → LH-05 · B6 → LH-10, 11 |

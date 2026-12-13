@@ -72,7 +72,8 @@ const STEP_ROOM = 'px-1.5 py-0.5';
 /**
  * ‹ or ›: one period back or on, in the screen and on the pill of the toolbar alike. A step that
  * would leave 1900–2100 (or a custom range's 3-month cap) is off by `aria-disabled`, which keeps
- * the focus it has: `disabled` would drop it to the page (DR6-186). `room` is its padding.
+ * the focus it has: `disabled` would drop it to the page (DR6-186); a click keeps it too, as on
+ * `Button`. `room` is its padding.
  */
 export function PeriodStep({
   value,
@@ -93,6 +94,12 @@ export function PeriodStep({
       type="button"
       aria-label={label}
       aria-disabled={off}
+      onMouseDown={(event) => {
+        // On macOS a click takes the focus off what has it, this button too (WebKit; Mac-7b).
+        if (off && event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+          event.preventDefault();
+        }
+      }}
       onClick={() => {
         if (!off) onStep(shift(value, by));
       }}
@@ -169,7 +176,17 @@ export function CustomDates({
   );
   const dateField = (field: 'start' | 'end', label: string) =>
     stacked ? (
-      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-fg-2">
+      <label
+        className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-fg-2"
+        // A press on its words takes the focus straight to its field, as Tab does: the field
+        // left would see it go to the page first and apply what it holds.
+        onMouseDown={(event) => {
+          const field = event.currentTarget.querySelector('input');
+          if (!field || event.target === field) return;
+          event.preventDefault();
+          field.focus();
+        }}
+      >
         {label}
         {dateInput(field, label)}
       </label>

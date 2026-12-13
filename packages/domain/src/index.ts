@@ -1,6 +1,7 @@
 export { PIPELINE_STAGES, isPipelineStage } from './pipeline-stage';
 export type { PipelineStage } from './pipeline-stage';
 export {
+  APP_YEARS,
   MAX_YEAR,
   MIN_YEAR,
   PERIOD_KINDS,
@@ -14,6 +15,7 @@ export {
   customRangeMaxEnd,
   daysBetween,
   formatDate,
+  formatDatePart,
   formatDayMonth,
   formatDayOfMonth,
   formatIsoDate,
@@ -36,6 +38,7 @@ export {
   periodOf,
   periodsIn,
   reportMarks,
+  samePeriod,
   shift,
   switchKind,
   todayPeriod,

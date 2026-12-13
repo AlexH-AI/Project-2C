@@ -1,11 +1,9 @@
 import {
-  MAX_YEAR,
-  MIN_YEAR,
-  compareDates,
-  customPeriod,
+  APP_YEARS,
   isInPeriod,
   periodOf,
   periodsIn,
+  samePeriod,
   weekdayOf,
   type CalendarDate,
   type Period,
@@ -32,11 +30,6 @@ export interface PanelPage {
   readonly cells: readonly PanelCell[];
 }
 
-const EVERY_YEAR = customPeriod(
-  { year: MIN_YEAR, month: 1, day: 1 },
-  { year: MAX_YEAR, month: 12, day: 31 },
-);
-
 /**
  * The periods of the kind of `value` on the page around `at`: the 12 months of its year, the weeks
  * or the days of its month, every year of the app; none for a custom range, whose dates are typed.
@@ -46,10 +39,9 @@ export function panelPage(value: Period, at: CalendarDate, today: CalendarDate):
   if (kind === 'custom') return { head: null, columns: 3, lead: 0, cells: [] };
   // The page: a year of months, a month of weeks or days; the years are on one.
   const head = kind === 'year' ? null : periodOf(kind === 'month' ? 'year' : 'month', at);
-  const cells = periodsIn(head ?? EVERY_YEAR, kind).map((period) => ({
+  const cells = periodsIn(head ?? APP_YEARS, kind).map((period) => ({
     period,
-    chosen:
-      compareDates(period.start, value.start) === 0 && compareDates(period.end, value.end) === 0,
+    chosen: samePeriod(period, value),
     now: isInPeriod(today, period),
   }));
   return {
