@@ -602,9 +602,10 @@ test('the cumulative line of a period with no Doanh số writes only the mark 0'
 
   await pickCustomPeriod(page, '01/03/2000', '20/03/2000');
   await expect(line).toHaveAccessibleName('Doanh số cộng dồn theo ngày: 01/03 – 20/03/2000');
-  await expect(line).toHaveAccessibleDescription('01/03 – 20/03/2000 · 0 VNĐ');
   const marks = line.locator('svg text', { hasText: /VNĐ$/ });
   await expect(marks).toHaveText(['0 VNĐ']);
+  // A Tùy chọn has its number described too.
+  await expect(line).toHaveAccessibleDescription('01/03 – 20/03/2000 · 0 VNĐ');
 });
 
 /** Hears the moves a script starts (`Element.animate`), by the name of the box that moves. */
