@@ -1,4 +1,5 @@
 import { byName, isRm, searchText, type Person, type Team } from '@p2c/domain';
+import { nameRank } from '../search-rank';
 
 /** An RM in the list under "Tìm RM": "RM Họ tên – Team" (mockup search-rm-team.html `#team`). */
 export interface RmHit {
@@ -26,12 +27,7 @@ export function rmMatches(
   return people
     .filter(isRm)
     .flatMap((rm) => {
-      const name = searchText(rm.name);
-      const rank = name.startsWith(needle)
-        ? 3
-        : name.includes(` ${needle}`)
-          ? 2
-          : Number(name.includes(needle));
+      const rank = nameRank(searchText(rm.name), needle);
       const team = rm.teamId ? teamOf.get(rm.teamId) : undefined;
       return rank > 0 ? [{ rm, team, rank }] : [];
     })

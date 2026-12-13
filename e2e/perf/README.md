@@ -59,6 +59,7 @@ Thời gian tính **từ thao tác tới khung hình kế tiếp sau khi màn hi
 | Lịch hẹn kỳ Năm: sắp cột Ngày (tăng, giảm), chọn một dòng (năm nào: đoạn dưới bảng) | `appointments.sort-date-asc`, `-desc`, `appointments.select-row-year` |
 | Lịch hẹn kỳ Tháng: bấm một ngày có lịch Đã gặp, chọn một lịch trong ngày (tháng nào: đoạn dưới bảng) | `appointments.select-day-month`, `appointments.select-row-month` |
 | Khách hàng: sang Bảng, sắp Họ tên | `customers.view-table`, `customers.sort-name` |
+| Khách hàng ở Kanban: gõ "k" vào ô tìm (mọi mã KH bắt đầu "K-": gần mọi thẻ sáng), tới khi kanban sáng; rồi gõ "-", tới khung hình kế tiếp. Kanban sáng sau ô gõ (`useDeferredValue`), nên chỉ phím sau có ngưỡng (T-583) | `customers.search-lit`, `customers.search-key` |
 | Hồ sơ KH có panel AI; bấm một lần trong Lịch sử phân tích | `customer.open-ai`, `customer.ai-history` |
 | Tổng quan / Báo cáo: mở bảng chọn kỳ ở viên kỳ (không đo), chọn kỳ Năm rồi Tháng, số đổi ngay (từ VA4b không còn nút Lọc; tên số đo giữ `filter-…` để so với các lần đo trước, khi đó đo lần bấm Lọc); Báo cáo Theo RM | `overview.filter-year`, `-month`, `reports.filter-year`, `-month`, `reports.table-re` |
 | Thùng rác: mở (đo khi đã ngắt debugger), lọc Lịch hẹn | `trash.open`, `trash.kind-appointments` |

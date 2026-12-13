@@ -64,6 +64,49 @@ export function amountRead(amount: Money): string {
 export const readMoney = (text: string): MoneyParseResult =>
   parseMoney(text, dataCurrency(), appLanguage());
 
+/**
+ * A field of an amount above 0 or none (the case size of a meeting, the KPI of a month): none when
+ * it shows nothing, as the field reads the text (`normalizeText`, DR6-150); else read as every
+ * money field, 0 refused (the db stores only a positive one). A refusal carries the ways of writing
+ * to offer (ADR-0018 §5).
+ */
+export type OptionalAmountRead =
+  | null
+  | { readonly ok: true; readonly amount: Money }
+  | {
+      readonly ok: false;
+      readonly error: MoneyParseError | 'notPositive';
+      readonly suggestions: readonly string[];
+    };
+
+export function readOptionalAmount(text: string): OptionalAmountRead {
+  if (normalizeText(text) === '') return null;
+  const read = readMoney(text);
+  if (!read.ok) return read;
+  return read.amount > 0 ? read : { ok: false, error: 'notPositive', suggestions: [] };
+}
+
+/** What such a field opens with: the amount in full, which `readOptionalAmount` reads back. */
+export const optionalAmountText = (amount: Money | null) =>
+  amount === null ? '' : formatAmount(amount);
+
+/**
+ * What saving such a field sends of the amount it opened on, `kept`: nothing while it still reads
+ * it; else the amount typed, or null once emptied.
+ */
+export function optionalAmountChange(
+  text: string,
+  kept: Money | null,
+):
+  | { readonly ok: true; readonly sent: false }
+  | { readonly ok: true; readonly sent: true; readonly amount: Money | null }
+  | Extract<OptionalAmountRead, { ok: false }> {
+  const read = readOptionalAmount(text);
+  if (read && !read.ok) return read;
+  const amount = read?.amount ?? null;
+  return amount === kept ? { ok: true, sent: false } : { ok: true, sent: true, amount };
+}
+
 /** The example in an empty money field: `vd. 500 tr · 1.5 tỷ`, `e.g. 1,250.50 · 250K`. */
 export const moneyPlaceholder = (currency: CurrencyCode = dataCurrency()) =>
   t(currency === 'VND' ? 'money.placeholder' : 'money.placeholder.cents');

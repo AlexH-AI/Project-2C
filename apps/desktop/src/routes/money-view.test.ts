@@ -13,7 +13,10 @@ import {
   moneyPlaceholder,
   moneyRefusal,
   moneySymbol,
+  optionalAmountChange,
+  optionalAmountText,
   readMoney,
+  readOptionalAmount,
   refusalKey,
   sentenceOnly,
 } from './money-view';
@@ -252,6 +255,73 @@ describe('formRefusal', () => {
   it('shows any other as the money field refuses it', () => {
     const refused = refusalOf('1.500 tr');
     expect(formRefusal(refused, '1.500 tr', own)).toEqual(moneyRefusal(refused, '1.500 tr'));
+  });
+});
+
+// A review note of the KPI tháng of Team (T-583): one field of an amount above 0 or none, the case
+// size of a meeting and the KPI of a month alike.
+describe('readOptionalAmount', () => {
+  it('reads a text that shows nothing as none', () => {
+    for (const text of ['', '  ', '\u{200B}', ' \u{200B}\u{2060} ']) {
+      expect(readOptionalAmount(text)).toBeNull();
+    }
+  });
+
+  it('reads an amount above 0', () => {
+    expect(readOptionalAmount('800tr')).toEqual({ ok: true, amount: 800_000_000 });
+    expect(readOptionalAmount('1.2 tỷ')).toEqual({ ok: true, amount: 1_200_000_000 });
+  });
+
+  it('refuses 0, and a text not read as every money field refuses it', () => {
+    expect(readOptionalAmount('0')).toEqual({ ok: false, error: 'notPositive', suggestions: [] });
+    expect(readOptionalAmount('sai')).toEqual({ ok: false, error: 'format', suggestions: [] });
+    expect(readOptionalAmount('0,5 tỷ')).toEqual({
+      ok: false,
+      error: 'format',
+      suggestions: ['0.5 tỷ'],
+    });
+  });
+});
+
+describe('optionalAmountText', () => {
+  it('opens with the amount in full, which reads back; empty for none', () => {
+    expect(optionalAmountText(40_000_000)).toBe('40,000,000 VNĐ');
+    expect(readOptionalAmount(optionalAmountText(40_000_000))).toEqual({
+      ok: true,
+      amount: 40_000_000,
+    });
+    expect(optionalAmountText(null)).toBe('');
+  });
+});
+
+describe('optionalAmountChange', () => {
+  it('sends nothing while the field still reads the amount it opened on', () => {
+    expect(optionalAmountChange('40,000,000 VNĐ', 40_000_000)).toEqual({ ok: true, sent: false });
+    expect(optionalAmountChange('40 tr', 40_000_000)).toEqual({ ok: true, sent: false });
+    expect(optionalAmountChange(' \u{200B}', null)).toEqual({ ok: true, sent: false });
+  });
+
+  it('sends the amount once changed, and none (null) once emptied', () => {
+    expect(optionalAmountChange('50 tr', 40_000_000)).toEqual({
+      ok: true,
+      sent: true,
+      amount: 50_000_000,
+    });
+    expect(optionalAmountChange('30tr', null)).toEqual({
+      ok: true,
+      sent: true,
+      amount: 30_000_000,
+    });
+    expect(optionalAmountChange('', 40_000_000)).toEqual({ ok: true, sent: true, amount: null });
+  });
+
+  it('refuses what the field refuses', () => {
+    expect(optionalAmountChange('0', 40_000_000)).toEqual(readOptionalAmount('0'));
+    expect(optionalAmountChange('1.000 tr', null)).toEqual({
+      ok: false,
+      error: 'ambiguous',
+      suggestions: ['1 tr', '1,000 tr'],
+    });
   });
 });
 
