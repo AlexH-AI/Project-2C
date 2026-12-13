@@ -16,40 +16,27 @@ import {
   type CalendarDate,
   type CustomerStage,
   type Money,
-  type MoneyParseError,
   type StageTransition,
 } from '@p2c/domain';
 import { allowedStages } from '../customers/customers-view';
-import { formatAmount, readMoney } from '../money-view';
+import {
+  optionalAmountChange,
+  optionalAmountText,
+  readOptionalAmount,
+  type OptionalAmountRead,
+} from '../money-view';
 import { isPastOrToday, type parseTime, type ScheduleDate } from './appointment-form';
 
 /** The statuses the outcome dialog offers (mockups 6c–6e, 6i), in their order. */
 export const OUTCOME_CHOICES = ['MET', 'RESCHEDULED', 'CANCELLED', 'NO_SHOW'] as const;
 export type OutcomeChoice = (typeof OUTCOME_CHOICES)[number];
 
-/**
- * The case size typed, read as every money field (`readMoney`): none when it shows nothing, as the
- * field reads the text (`normalizeText`, DR6-150); the db only stores a positive one
- * (requireAmount). A refusal carries the ways of writing to offer (ADR-0018 §5).
- */
-export type CaseSizeRead =
-  | null
-  | { readonly ok: true; readonly amount: number }
-  | {
-      readonly ok: false;
-      readonly error: MoneyParseError | 'notPositive';
-      readonly suggestions: readonly string[];
-    };
-
-export function readCaseSize(text: string): CaseSizeRead {
-  if (normalizeText(text) === '') return null;
-  const size = readMoney(text);
-  if (!size.ok) return size;
-  return size.amount > 0 ? size : { ok: false, error: 'notPositive', suggestions: [] };
-}
+/** The case size typed: an amount above 0 or none (`readOptionalAmount`; requireAmount of the db). */
+export type CaseSizeRead = OptionalAmountRead;
+export const readCaseSize = readOptionalAmount;
 
 /** What a case size field opens with: the number in full, which `readCaseSize` reads back. */
-export const caseSizeText = (amount: Money | null) => (amount === null ? '' : formatAmount(amount));
+export const caseSizeText = optionalAmountText;
 
 /**
  * What the case size field of a reschedule (6e) sends with the new day: nothing while it reads the
@@ -63,10 +50,9 @@ export function movedCaseSize(
 ):
   | { readonly ok: true; readonly sent: { readonly expectedCaseSize?: Money | null } }
   | Extract<CaseSizeRead, { ok: false }> {
-  const size = readCaseSize(text);
-  if (size && !size.ok) return size;
-  const amount = size?.amount ?? null;
-  return { ok: true, sent: amount === old ? {} : { expectedCaseSize: amount } };
+  const change = optionalAmountChange(text, old);
+  if (!change.ok) return change;
+  return { ok: true, sent: change.sent ? { expectedCaseSize: change.amount } : {} };
 }
 
 /**

@@ -28,8 +28,13 @@ import {
 import { t } from '../../i18n';
 import { dataCurrency } from '../../i18n/language';
 import { apartDepth } from '../../shell/name-mask';
-import { caseSizeText, readCaseSize, type CaseSizeRead } from '../appointments/outcome-form';
-import { amountRead, formatAmountCompact } from '../money-view';
+import {
+  amountRead,
+  formatAmountCompact,
+  optionalAmountChange,
+  optionalAmountText,
+  readOptionalAmount,
+} from '../money-view';
 
 export interface TeamEntry {
   readonly team: Team;
@@ -243,7 +248,7 @@ export function targetField(
         ? { monthLabel: formatPeriodValue(before), amount: earlier }
         : null,
     suggested: current === null && earlier !== null,
-    text: caseSizeText(current ?? earlier),
+    text: optionalAmountText(current ?? earlier),
   };
 }
 
@@ -252,22 +257,12 @@ export function targetField(
  * else the amount to set, a suggestion left as it opened too, or null to clear it once emptied
  * (điểm 6). Read as a fee: above 0 or empty; the command checks the cap (`targetCap`).
  */
-export function targetChange(
-  field: Pick<TargetField, 'current'>,
-  text: string,
-):
-  | { readonly ok: true; readonly sent: false }
-  | { readonly ok: true; readonly sent: true; readonly amount: Money | null }
-  | Extract<CaseSizeRead, { ok: false }> {
-  const read = readCaseSize(text);
-  if (read && !read.ok) return read;
-  const amount = read?.amount ?? null;
-  return amount === field.current ? { ok: true, sent: false } : { ok: true, sent: true, amount };
-}
+export const targetChange = (field: Pick<TargetField, 'current'>, text: string) =>
+  optionalAmountChange(text, field.current);
 
 /** What the field reads as, under it (mockup `.read`); nothing for a text it refuses. */
 export function targetRead(field: TargetField, text: string): string | undefined {
-  const read = readCaseSize(text);
+  const read = readOptionalAmount(text);
   if (read === null) return t('team.targetEmpty', { month: field.monthLabel });
   if (!read.ok) return undefined;
   const { previous } = field;
