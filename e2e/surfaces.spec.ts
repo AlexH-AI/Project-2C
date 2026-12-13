@@ -6,6 +6,8 @@ import {
   lowestContrast,
   markOs,
   openProfile,
+  pickPeriodKind,
+  pickScope,
   pressButton,
   setTransparency,
   token,
@@ -318,15 +320,13 @@ test('Tổng quan reads 4.5:1 on its fills: the pill of the change, a 0 on an op
   await measure('glass');
 });
 
-// D8b (review of PR 1664; Owner 04/12/2026, "A: viên nền đặc"): --danger as small text is under
-// 4.5:1 on a card over the brightest glass, so a Doanh số below 0 stands in a pill of its own fill.
-test('a Doanh số below 0 of So sánh team reads 4.5:1 on a team, the team open and an RM under the pointer', async ({
-  page,
-}) => {
-  await asExe(page);
-  // A policy issued in August and cancelled today: the day's Doanh số of its RM is below 0, and
-  // of the team too, by more than a day of the simulated data issues.
-  await createKycCustomer(page, 'Hà Số Âm');
+/**
+ * A customer `name` of the first RM of Bình Minh with a policy of 9 tỷ issued in August and
+ * cancelled today: the Doanh số of the day and of the month of that RM is below 0, and of the
+ * day of its team too, by more than a day of the simulated data issues.
+ */
+async function cancelledToday(page: Page, name: string) {
+  await createKycCustomer(page, name);
   const policies = region(page, 'Hợp đồng');
   await policies.getByRole('button', { name: '+ Hợp đồng' }).first().click();
   const added = page.getByRole('dialog', { name: 'Hợp đồng mới · đã nộp' });
@@ -343,6 +343,41 @@ test('a Doanh số below 0 of So sánh team reads 4.5:1 on a team, the team open
     .getByRole('button', { name: 'Hủy HĐ', exact: true })
     .click();
   await expect(policies).toContainText('Đã hủy 15/09/2026');
+}
+
+/**
+ * The text of `area` written in --danger, each one alone: the colour of its own words, not of a
+ * fill or a block around them. At least one is there, so nothing passes for want of red.
+ */
+async function redWords(area: Locator, at: string) {
+  await expect(area, at).toBeVisible();
+  const count = await area.evaluate((root) => {
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--danger)';
+    root.append(probe);
+    const danger = getComputedStyle(probe).color;
+    probe.remove();
+    let found = 0;
+    for (const node of root.querySelectorAll('*')) {
+      const own = [...node.childNodes].some(
+        (child) => child.nodeType === Node.TEXT_NODE && child.textContent!.trim() !== '',
+      );
+      node.toggleAttribute('data-e2e-red', own && getComputedStyle(node).color === danger);
+      if (own && getComputedStyle(node).color === danger) found++;
+    }
+    return found;
+  });
+  expect(count, `red words of ${at}`).toBeGreaterThan(0);
+  return area.locator('[data-e2e-red]').all();
+}
+
+// D8b (review of PR 1664; Owner 04/12/2026, "A: viên nền đặc"): --danger as small text is under
+// 4.5:1 on a card over the brightest glass, so a Doanh số below 0 stands in a pill of its own fill.
+test('a Doanh số below 0 of So sánh team reads 4.5:1 on a team, the team open and an RM under the pointer', async ({
+  page,
+}) => {
+  await asExe(page);
+  await cancelledToday(page, 'Hà Số Âm');
 
   // Through the sidebar: a page load would open the simulated data again.
   await page.getByRole('link', { name: 'Tổng quan' }).click();
@@ -377,6 +412,40 @@ test('a Doanh số below 0 of So sánh team reads 4.5:1 on a team, the team open
     );
     await team.getByRole('button').click();
   }
+});
+
+// Small red text, one answer everywhere (DS-4, as So sánh team above): --danger stands in a pill of
+// its own fill, which reads 4.5:1 over the brightest glass where the colour bare does not. A figure
+// of 26 px is large text (WCAG 1.4.3), 3:1, and stays bare, as the lead number of Tổng quan.
+test('small red text reads 4.5:1 over the brightest glass: a change of the six tiles, of the nhịp of Forecast, a figure below 0 of Forecast and of Sổ số', async ({
+  page,
+}) => {
+  await asExe(page);
+  await cancelledToday(page, 'Hà Chữ Đỏ');
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  const expectRead = async (area: Locator, at: string, ratio = TEXT_CONTRAST) => {
+    await onBrightestGlass(page);
+    await page.mouse.move(0, 0);
+    for (const [index, red] of (await redWords(area, at)).entries()) {
+      expect(await lowestContrast(red), `${at}, red ${index}`).toBeGreaterThanOrEqual(ratio);
+    }
+  };
+
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expectRead(region(page, 'Chỉ số của kỳ'), 'the six tiles');
+
+  await nav.getByRole('link', { name: 'Forecast' }).click();
+  await pickScope(page, { team: 'Bình Minh' });
+  await expectRead(page.getByRole('table', { name: 'RM của team Bình Minh' }), 'Forecast');
+  const runway = page.getByRole('region', { name: /^Đường băng/ });
+  await expectRead(runway.getByRole('paragraph').filter({ hasText: 'dưới nhịp' }), 'the nhịp');
+
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await openLedger(page);
+  await pickPeriodKind(page, 'Ngày');
+  await expectRead(page.getByRole('table', { name: 'Kết quả' }), 'Sổ số');
+  const headline = region(page, 'Chỉ số của kỳ').getByRole('region', { name: 'Doanh số' });
+  await expectRead(headline, 'the Doanh số of Sổ số, 26 px', 3);
 });
 
 // The gold tint on the material of a card: --text-2 and --text-3 are under 4.5:1 there, as on the

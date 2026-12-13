@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { t } from '../../i18n';
-import { FOCUS, HEADING, PANEL } from '../classes';
+import { BELOW_ZERO, FOCUS, HEADING, PANEL } from '../classes';
 import type { CompareCell, CompareRow, TeamCompareView } from './team-compare-view';
 
 const HEADERS = [
@@ -16,26 +16,25 @@ const HEADERS = [
 ];
 
 // The table of numbers of mockup components.html 05 (`.tbl` of ui2.css): headers as written, a
-// hairline under each row, a 0 fainter, Tổng under a rule of its own.
-const CELL = 'border-b border-hairline px-3 py-2.5';
-const HEAD = 'border-b border-hairline px-3 py-2 text-xs font-semibold whitespace-nowrap text-fg-3';
+// hairline under each row, a 0 fainter, Tổng under a rule of its own. Its headers break over lines
+// at the foot of their cell, and under 1 280 px each cell keeps 7 px at its sides (tong-quan.html
+// `.ov-cmp .tbl th`, @container 1240): so it stays in its card at the narrowest window.
+const SIDES = 'px-3 max-xl:px-1.75';
+const CELL = `border-b border-hairline ${SIDES} py-2.5`;
+const HEAD = `border-b border-hairline ${SIDES} py-2 align-bottom text-xs font-semibold text-fg-3`;
 /** A figure stays on one line; a name breaks, even one with no space (DR6-148). */
 const FIGURE = `${CELL} relative whitespace-nowrap text-right`;
 const NAME = `${CELL} text-left wrap-anywhere`;
+/** An RM under its team steps in 38 px, in a narrow window too (ui2.css `.tbl tr.rm td:first-child`). */
+const STEP_IN = 'pl-9.5 max-xl:pl-9.5';
 const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
+/** A 0 fainter; a Doanh số below 0 red, in its pill (`BELOW_ZERO`), as all small red text. */
 const LOOK = { zero: 'text-fg-3', negative: 'text-danger' } as const;
 /**
  * On the fill of a team that is open, a 0 is one step lighter, as `row-hover` makes it on a row
  * under the pointer: --text-3 is under 4.5:1 there (review of PR 1664).
  */
 const LIT = { ...LOOK, zero: 'text-fg-2' } as const;
-/**
- * A Doanh số below 0 stands in a pill of its own fill (`label-fill`), as the change of the lead
- * number does: --danger as small text is under 4.5:1 on a card over the brightest glass, on any
- * row (Owner 04/12/2026, "A: viên nền đặc"; the mockup writes it bare). The pill reaches into the
- * room of the cell, so the digits stay in line with those of the other rows.
- */
-const BELOW = 'label-fill -mr-1.5 rounded-chip px-1.5 py-0.5';
 
 function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; lit?: boolean }) {
   const rest = 1 - (cell.bar ?? 0);
@@ -48,7 +47,7 @@ function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; li
           <i style={{ flex: rest }} />
         </span>
       )}
-      <span className={`relative ${cell.look === 'negative' ? BELOW : ''}`}>{cell.text}</span>
+      <span className={`relative ${cell.look === 'negative' ? BELOW_ZERO : ''}`}>{cell.text}</span>
     </td>
   );
 }
@@ -69,8 +68,9 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
       if (!after.delete(teamId)) after.add(teamId);
       return after;
     });
+  // An RM under its team is fainter (ui2.css `.tbl tr.rm td`); the RM of one team are not.
   const rmRow = (rm: CompareRow, inset = '') => (
-    <tr key={rm.key} className="row-hover text-fg-2">
+    <tr key={rm.key} className={`row-hover ${inset && 'text-fg-2'}`}>
       <th scope="row" className={`${NAME} font-normal ${inset}`}>
         {rm.name}
       </th>
@@ -136,7 +136,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
                   </th>
                   <Figures row={team} lit={expanded} />
                 </tr>
-                {expanded && team.rms.map((rm) => rmRow(rm, 'pl-9.5'))}
+                {expanded && team.rms.map((rm) => rmRow(rm, STEP_IN))}
               </Fragment>
             );
           })}

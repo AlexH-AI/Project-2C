@@ -22,10 +22,12 @@ import {
   STAGE_TRANSITIONS_B,
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { forecastToday } from '../reports/forecast-workbook';
 import { openReportAt, reportOpened, reportPeriod, reportRows } from '../reports/reports-view';
 import {
   KPI_STEP,
   comparedText,
+  dayText,
   kpiText,
   kpiTiles,
   overviewViewing,
@@ -625,6 +627,17 @@ describe('the lead number, Doanh số (mockup tong-quan.html #hero)', () => {
     expect(periodFlag(periodOf('month', d(2026, 12, 1)), today)).toBe('chưa bắt đầu');
     // The last day of a period is still in it.
     expect(periodFlag(periodOf('month', d(2026, 11, 30)), d(2026, 11, 30))).toBe('MTD');
+  });
+});
+
+describe('dayText', () => {
+  it('names a day by its weekday, then its date as dd/mm or as written', () => {
+    expect(dayText(d(2026, 11, 10))).toBe('Thứ Ba 10/11');
+    expect(dayText(d(2026, 11, 15), '15/11/2026')).toBe('Chủ nhật 15/11/2026');
+  });
+
+  it('is the day of the line "Hôm nay" of Forecast and of its Excel file', () => {
+    expect(forecastToday(d(2029, 3, 13))).toBe('Hôm nay Thứ Ba 13/03/2029');
   });
 });
 

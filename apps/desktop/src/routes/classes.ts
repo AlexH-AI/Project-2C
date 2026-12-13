@@ -52,12 +52,35 @@ export function lightCard({ clientX, clientY, target }: PointerOver) {
 export const HEADING = 'm-0 text-sm font-medium text-heading';
 
 /**
- * A label of words (mockup components.html 07 `.st`): a gate state, "Đã có key", "Chưa ghi kết
- * quả", "n HĐ"; where it is used adds its colour, which the fill mixes into the background.
- * `StageBadge` and `PolicyBadge` of `packages/ui`, which cannot import the app, write their own.
+ * What every pill of the app is: its words on one line, on a fill of their own colour mixed into
+ * --bg-0 (`label-fill` of theme.css), which reads 4.5:1 on a card, a chosen row and the brightest
+ * glass of macOS where a tint let through, or the colour bare, does not. So small red text always
+ * stands in one (DS-4). Where a pill is used adds its colour.
  */
-export const BADGE =
-  'label-fill inline-flex h-5 items-center rounded-chip px-2 text-xs font-bold whitespace-nowrap';
+const PILL = 'label-fill whitespace-nowrap';
+
+/**
+ * A label of words (mockup components.html 07 `.st`): a gate state, "Đã có key", "Chưa ghi kết
+ * quả", "n HĐ". `StageBadge` and `PolicyBadge` of `packages/ui`, which cannot import the app,
+ * write their own.
+ */
+export const BADGE = `${PILL} inline-flex h-5 items-center rounded-chip px-2 text-xs font-bold`;
+
+/** Where a period stands, beside the heading of a lead number: MTD, kỳ đã qua (mockup `.chip`). */
+export const FLAG = `${PILL} rounded-chip px-2 text-xs font-normal`;
+
+/**
+ * A change against the period before (mockup `.delta`): of the lead number, the six tiles of Tổng
+ * quan and the four numbers of Bản tin.
+ */
+export const CHANGE_PILL = `${PILL} inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold win:rounded-chip`;
+
+/**
+ * A figure below 0 in a cell of a table, red (Owner 04/12/2026, "A: viên nền đặc"; the mockups
+ * write it bare): the pill reaches into the room of the cell, so its digits stay in line with
+ * those of the other rows.
+ */
+export const BELOW_ZERO = `${PILL} -mr-1.5 rounded-chip px-1.5 py-0.5`;
 
 /**
  * A boxed line (mockup `.alert`); where it is used adds its border colour and anything else. A

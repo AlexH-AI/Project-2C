@@ -15,7 +15,7 @@ import {
   type Team,
 } from '@p2c/domain';
 import { t } from '../../i18n';
-import { teamRms } from '../../shell/scope';
+import { teamLeads, teamRms } from '../../shell/scope';
 import { countedWindow, rateText } from './overview-view';
 import { formatAmountCompact } from '../money-view';
 
@@ -154,9 +154,7 @@ export function teamCompare(
 
   if (scope.kind === 'team') {
     const rms = rmRows(scope.teamId);
-    const leads = data.people.filter(
-      (person) => person.role === 'TL' && person.teamId === scope.teamId,
-    );
+    const leads = teamLeads(data.people, scope.teamId);
     const name = leads.map((lead) => lead.name).join(t('sep.list'));
     return {
       title: t('overview.compare.rmTitle', {

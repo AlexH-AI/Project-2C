@@ -71,7 +71,11 @@ export function StageBlock({ block }: { block: StageBlockView }) {
           );
         })}
       </div>
-      <ChartBoundary title={t('overview.stages.error')} next={t('overview.stages.errorNext')}>
+      <ChartBoundary
+        title={t('overview.stages.error')}
+        next={t('overview.stages.errorNext')}
+        resetKey={block}
+      >
         <StageChartBox chart={block.chart} shown={shown} palette={palette} />
       </ChartBoundary>
     </section>
