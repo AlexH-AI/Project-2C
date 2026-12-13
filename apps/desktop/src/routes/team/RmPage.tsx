@@ -253,11 +253,11 @@ export function CadenceFailed({ retry }: { retry: () => void }) {
 }
 
 /**
- * The page of an RM (spec Phase 6 §5, mockup search-rm-team.html `#rm`): the five numbers of the
- * period of its pill and Forecast tuần, always of this week (D6), then the customers whose profile
- * names this RM, longest unmet first. A
- * customer opens by "Mở"; the way back draws the page as it was left. A page of no RM never comes
- * here: the shell takes it to Team & nhân sự (`resolveRoute`).
+ * The page of an RM (spec Phase 6 §5, mockup search-rm-team.html `#rm`): its five numbers, four of
+ * the period of its pill and Forecast tuần, always of this week (D6), then the customers whose
+ * profile names this RM, longest unmet first. A customer opens by "Mở"; the way back draws the page
+ * as it was left. A page of no RM never comes here: the shell takes it to Team & nhân sự
+ * (`resolveRoute`).
  */
 export function RmPage({ id }: { id: string }) {
   return (
