@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CalendarDate, Period } from '@p2c/domain';
 import { LAYER, useLayer } from './Menu';
 import { PeriodPanel, type PeriodPanelLabels } from './PeriodPanel';
@@ -11,6 +12,7 @@ const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visib
  * back or on, and the name of the period opens the panel of the periods (`PeriodPanel`) in a layer
  * under it. A choice applies at once; a period picked there, or "Hôm nay", closes the layer, as
  * Esc or a press outside does. A step that would leave 1900–2100 is off, and keeps the focus it has.
+ * Each opening shows the period viewed anew, also while the layer still moves out.
  */
 export function PeriodPill({
   value,
@@ -24,6 +26,7 @@ export function PeriodPill({
   labels: PeriodPanelLabels;
 }) {
   const { open, setOpen, close, root, trigger, drawn, layer } = useLayer();
+  const [opening, setOpening] = useState(0);
   const step = (by: -1 | 1, label: string) => (
     <PeriodStep value={value} by={by} label={label} onStep={onChange} room="px-1" />
   );
@@ -40,7 +43,11 @@ export function PeriodPill({
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => (open ? close() : setOpen(true))}
+          onClick={() => {
+            if (open) return close();
+            setOpening((count) => count + 1);
+            setOpen(true);
+          }}
           className={`cursor-pointer rounded-control-sm px-1.5 whitespace-nowrap tabular-nums ${RING}`}
         >
           {periodLabel(value, labels)}
@@ -55,6 +62,7 @@ export function PeriodPill({
           className={`${LAYER} rounded-pop p-3`}
         >
           <PeriodPanel
+            key={opening}
             value={value}
             onChange={onChange}
             today={today}

@@ -195,6 +195,11 @@ export function formatDayOfMonth(date: CalendarDate): string {
   return pad(date.day);
 }
 
+/** The day or the month alone, unpadded: `1` … `31`, `1` … `12`, as the period panel shows it. */
+export function formatDatePart(date: CalendarDate, part: 'day' | 'month'): string {
+  return String(date[part]);
+}
+
 /** Monday 1 … Sunday 7. */
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -220,6 +225,13 @@ export function sameDayYearBefore({ year, month, day }: CalendarDate): CalendarD
 /** Negative when `a` is earlier, positive when later, 0 on the same day — for `Array.sort`. */
 export function compareDates(a: CalendarDate, b: CalendarDate): number {
   return toDayNumber(a) - toDayNumber(b);
+}
+
+/** The same period: one kind, one first and one last day, whether or not the same object. */
+export function samePeriod(a: Period, b: Period): boolean {
+  return (
+    a.kind === b.kind && compareDates(a.start, b.start) === 0 && compareDates(a.end, b.end) === 0
+  );
 }
 
 /** Whether `date` falls in the period; the first and the last day count in full. */
@@ -354,6 +366,12 @@ export function customPeriod(start: CalendarDate, end: CalendarDate): Period {
   return { kind: 'custom', start, end };
 }
 
+/** Every date of the app, 01/01/1900 – 31/12/2100, as one custom period: the years of the app. */
+export const APP_YEARS: Period = customPeriod(
+  calendarDate(MIN_YEAR, 1, 1),
+  calendarDate(MAX_YEAR, 12, 31),
+);
+
 /** Calendar months a custom range chosen in the picker may run (spec Phase 4 §3.1). */
 const CUSTOM_RANGE_MAX_MONTHS = 3;
 
@@ -440,11 +458,7 @@ export function switchKind(period: Period, kind: PeriodKind, today: CalendarDate
  */
 export function todayPeriod(period: Period, today: CalendarDate): Period {
   const target = periodOf(period.kind === 'custom' ? 'month' : period.kind, today);
-  const same =
-    target.kind === period.kind &&
-    compareDates(target.start, period.start) === 0 &&
-    compareDates(target.end, period.end) === 0;
-  return same ? period : target;
+  return samePeriod(target, period) ? period : target;
 }
 
 /**
