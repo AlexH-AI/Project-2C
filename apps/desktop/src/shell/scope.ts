@@ -38,7 +38,7 @@ export function resolveScope(
 export function pinChoice(choice: ScopeChoice, scope: Scope): ScopeChoice {
   const id = scope.kind === 'team' ? scope.teamId : scope.kind === 'rm' ? scope.rmId : undefined;
   if (id === undefined || scope.kind !== choice.kind || id === choice.id) return choice;
-  return { ...choice, id, rmInTeam: choice.id === undefined ? choice.rmInTeam : undefined };
+  return { ...choice, id, rmInTeam: undefined };
 }
 
 /**
@@ -59,6 +59,16 @@ export function narrowScope(
 export function teamRms(people: readonly Person[], teamId: string): Person[] {
   return people
     .filter((person) => isRm(person) && person.teamId === teamId)
+    .sort((a, b) => byName(a.name, b.name));
+}
+
+/**
+ * The TL of one team, by name, as `teamRms` lists its RM: one in the data the app makes (spec §6
+ * rule 9); where there are more, the first by name is the one a single TL stands for.
+ */
+export function teamLeads(people: readonly Person[], teamId: string): Person[] {
+  return people
+    .filter((person) => person.role === 'TL' && person.teamId === teamId)
     .sort((a, b) => byName(a.name, b.name));
 }
 

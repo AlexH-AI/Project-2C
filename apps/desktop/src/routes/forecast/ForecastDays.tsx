@@ -16,6 +16,7 @@ import { routeToHash } from '../../shell/routes';
 import { personLabel } from '../appointments/appointments-view';
 import { BADGE, CARD_SKIN, FOCUS, HEADING } from '../classes';
 import { formatAmountCompact as money } from '../money-view';
+import { dayText } from '../overview/overview-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
 import {
@@ -27,10 +28,6 @@ import {
   type ForecastView,
   type ForecastWeekRow,
 } from './forecast-view';
-
-/** A day by its name: "Thứ Ba 10/11"; `text` writes the date another way. */
-export const dayText = (date: CalendarDate, text = formatDayMonth(date)): string =>
-  t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: text });
 
 /** The look of a card by the stage of its customer. */
 const STAGE_CARD: Record<ForecastStage, string> = {

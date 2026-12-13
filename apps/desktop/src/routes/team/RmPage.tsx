@@ -23,6 +23,7 @@ import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { CustomerName, useApartLabels } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
+import { teamLeads } from '../../shell/scope';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { isReturning, navigate } from '../../shell/useRoute';
 import { BADGE, CARD, CARD_SKIN, CELL_NAME, HEADING, LINK, ROOMY } from '../classes';
@@ -288,7 +289,7 @@ function RmPageBody({ id }: { id: string }) {
   if (!view) return null;
   const { rm, stats, open } = view;
   const team = data.teams.find((one) => one.id === rm.teamId);
-  const lead = data.people.find((person) => person.teamId === rm.teamId && person.role === 'TL');
+  const lead = rm.teamId === null ? undefined : teamLeads(data.people, rm.teamId)[0];
   const viewing = viewingText(
     { period, scope: { kind: 'rm', rmId: id } },
     today,

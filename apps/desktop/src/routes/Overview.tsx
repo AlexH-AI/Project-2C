@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { appointmentCounts, formatDate, highlights, periodOf, todayPeriod } from '@p2c/domain';
-import { Button, StateNote } from '@p2c/ui';
+import { Button, NavIcon, StateNote } from '@p2c/ui';
 import { useTables, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { askCommand } from '../shell/palette-commands';
@@ -32,11 +32,14 @@ const TEAM = routeToHash({ screen: 'team' });
  * month. A tile opens Báo cáo at the period viewed, a sentence of Điểm nhấn the screen it points
  * to; the scope picked is shared. "+ Lịch hẹn" books on Lịch hẹn, as the command bar does. A
  * screen that fails to draw says so in its own words (mockup `#states`, "Lỗi đọc dữ liệu: cả
- * màn"), in place of the note of the shell; **Thử lại** draws it again.
+ * màn"), in place of the note of the shell; **Thử lại** draws it again, and so does another scope
+ * picked, as the shell does for the other screens.
  */
 export function Overview() {
+  const { picked } = useScopeState();
   return (
     <Boundary
+      resetKey={picked}
       fallback={(error, retry) => (
         <StateNote
           size="screen"
@@ -131,7 +134,10 @@ function OverviewBody() {
             next={t('overview.noRmNext')}
             action={
               <>
-                <Button onClick={() => navigate(TEAM)}>{t('screen.team')}</Button>
+                <Button onClick={() => navigate(TEAM)}>
+                  <NavIcon name="team" className="size-4" />
+                  {t('screen.team')}
+                </Button>
                 <Button variant="quiet" onClick={thenLead(showAll)}>
                   {t('overview.noRm.all')}
                 </Button>

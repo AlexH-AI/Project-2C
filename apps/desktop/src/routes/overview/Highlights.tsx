@@ -18,31 +18,15 @@ const TONE = {
 
 const ICON = 'size-4';
 
-/** A mark the icons of `packages/ui` do not have, one path on the 24-unit grid (mockup `#i-*`). */
-const drawn = (path: string) => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.7"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={ICON}
-  >
-    <path d={path} />
-  </svg>
-);
-const RING = 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0';
-
-/** The mark of each rule (mockup `highlights`): alert, clock, coin, target, forecast, star, check. */
+/**
+ * The mark of each rule (mockup `highlights`): alert, clock, coin, target, forecast, star, check,
+ * each from the icons of `packages/ui`.
+ */
 const GLYPH: Record<HighlightRule, ReactNode> = {
   1: <Mark of="alert" className={ICON} stroke={1.7} />,
-  2: drawn(`${RING}M12 7.5V12l3 2`),
-  3: drawn(
-    `${RING}M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.7 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.3 0-2.2-.5-2.6-1.4M12 6.5v11`,
-  ),
-  4: drawn(`${RING}M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0M12 12v.01`),
+  2: <NavIcon name="clock" className={ICON} />,
+  3: <NavIcon name="coin" className={ICON} />,
+  4: <NavIcon name="target" className={ICON} />,
   5: <NavIcon name="forecast" className={ICON} />,
   6: <NavIcon name="star" className={ICON} />,
   7: <Mark of="check" className={ICON} stroke={1.7} />,
@@ -102,7 +86,7 @@ export function Highlights({
         <div className="px-2">
           <StateNote
             size="card"
-            icon={list ? 'info' : 'calendar'}
+            icon={list ? 'check' : 'calendar'}
             title={list ? noHighlightText() : t('overview.stages.notStarted')}
             next={t(list ? 'highlights.noneNext' : 'highlights.notStartedNext')}
           />

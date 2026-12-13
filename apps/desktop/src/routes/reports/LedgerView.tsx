@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { CustomerName } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { scopeName } from '../../shell/scope';
-import { CARD_SKIN, CELL_NAME, FOCUS, LINK } from '../classes';
+import { BELOW_ZERO, CARD_SKIN, CELL_NAME, FOCUS, LINK } from '../classes';
 import { formatAmount } from '../money-view';
 import { CHANGE_PILL, CHANGE_TONE } from '../overview/OverviewTiles';
 import { kpiText, periodLongName } from '../overview/overview-view';
@@ -286,7 +286,8 @@ function NumericTable({
           : 0;
       const rest = 1 - share;
       const dim = value === null || (value === 0 && column.format !== 'percent');
-      const tone = (value ?? 0) < 0 ? 'text-danger' : dim ? (lit ? 'text-fg-2' : 'text-fg-3') : '';
+      const below = (value ?? 0) < 0;
+      const tone = below ? 'text-danger' : dim ? (lit ? 'text-fg-2' : 'text-fg-3') : '';
       // Static grid overlay keeps the bar and text in the non-positioned paint layer so they scroll
       // strictly behind the sticky name column without giving the sticky th a z-index (review of PR 1744).
       return (
@@ -299,6 +300,8 @@ function NumericTable({
               </span>
               <span className="col-start-1 row-start-1">{text}</span>
             </span>
+          ) : below ? (
+            <span className={BELOW_ZERO}>{text}</span>
           ) : (
             text
           )}

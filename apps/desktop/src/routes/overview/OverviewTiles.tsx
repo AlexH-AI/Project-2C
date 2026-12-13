@@ -4,7 +4,7 @@ import type { ReactNode, Ref } from 'react';
 import { t } from '../../i18n';
 import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
-import { CARD_SKIN, FOCUS, ROOMY } from '../classes';
+import { CARD_SKIN, CHANGE_PILL, FLAG, FOCUS, ROOMY } from '../classes';
 import { KpiFigure } from '../KpiFigure';
 import { CumulativeKey, CumulativeLine } from './CumulativeLine';
 import type { CumulativeView } from './cumulative-view';
@@ -17,13 +17,8 @@ const UNIT = 'text-md font-medium text-fg-3';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
 /** The colour of a change: the better, the worse, none. Bản tin writes its changes so too. */
 export const CHANGE_TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
-/**
- * A change in a small pill (mockup `.delta`), the lead number's and those of Bản tin: its fill is
- * its own colour mixed into --bg-0 (`label-fill`), which reads 4.5:1 where a tint let through to
- * the card does not.
- */
-export const CHANGE_PILL =
-  'label-fill inline-flex h-5.5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap win:rounded-chip';
+/** The pill of a change (`classes.ts`), as Bản tin imports it from here. */
+export { CHANGE_PILL };
 
 /** `text`, its pieces `strong` bold (`strongParts`): the lead number, the sentences of Bản tin. */
 export function Strong({
@@ -102,15 +97,21 @@ export function AppointmentsTile({
   );
 }
 
-/** The change against the period before, green for the better and red for the worse, or why none. */
-function Change({ tile, className, pill }: { tile: KpiTile; className: string; pill?: boolean }) {
-  const tone = tile.delta?.tone ?? 'same';
+/**
+ * The change against the period before in its pill (mockup `.delta`), green for the better and red
+ * for the worse, then what it is compared with, or why there is none. A space after the pill keeps
+ * the two apart in the words of the line, copied or read aloud.
+ */
+function Change({ tile, className }: { tile: KpiTile; className: string }) {
   return (
     <p className={`m-0 ${className}`}>
-      {tile.delta && pill && (
-        <span className={`${CHANGE_PILL} mr-2 ${CHANGE_TONE[tone]}`}>{tile.delta.text}</span>
+      {tile.delta && (
+        <>
+          <span className={`${CHANGE_PILL} mr-1 ${CHANGE_TONE[tile.delta.tone]}`}>
+            {tile.delta.text}
+          </span>{' '}
+        </>
       )}
-      {tile.delta && !pill && <span className={CHANGE_TONE[tone]}>{tile.delta.text} </span>}
       {tile.note}
     </p>
   );
@@ -180,7 +181,7 @@ function LeadFigures({
         tabIndex={-1}
         className={`m-0 rounded-control-sm text-sm font-control wrap-anywhere text-fg-2 ${FOCUS}`}
       >
-        {title} <span className="label-fill rounded-chip px-2 text-xs font-normal">{flag}</span>
+        {title} <span className={FLAG}>{flag}</span>
       </h2>
       <p className={`lead-number m-0 mt-1 tabular-nums ${look}`}>
         <Count
@@ -203,7 +204,7 @@ function LeadFigures({
         </p>
       )}
       {tile.amount !== null && (
-        <Change tile={tile} className="mt-2.5 text-sm text-fg-2 tabular-nums" pill />
+        <Change tile={tile} className="mt-2.5 text-sm text-fg-2 tabular-nums" />
       )}
     </>
   );

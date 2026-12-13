@@ -9,19 +9,22 @@ import type { CumulativeView } from './cumulative-view';
 /**
  * Around a chart of Tổng quan (mockup tong-quan.html `#states`, "Lỗi trong một thẻ"; components.html
  * 10): one that fails to draw says so in its card, the rest of the screen stays, and **Thử lại**
- * draws it again.
+ * draws it again; so does another period or scope (`resetKey`, the view the chart is drawn from).
  */
 export function ChartBoundary({
   title,
   next,
+  resetKey,
   children,
 }: {
   title: string;
   next: string;
+  resetKey: unknown;
   children: ReactNode;
 }) {
   return (
     <Boundary
+      resetKey={resetKey}
       fallback={(_error, retry) => (
         <StateNote
           size="card"
@@ -77,7 +80,11 @@ export function CumulativeLine({ view, period }: { view: CumulativeView; period:
   const option = useMemo(() => cumulativeChartOption(view, period), [view, period]);
   const pinId = useId();
   return (
-    <ChartBoundary title={t('overview.chartError')} next={t('overview.chartErrorNext')}>
+    <ChartBoundary
+      title={t('overview.chartError')}
+      next={t('overview.chartErrorNext')}
+      resetKey={view}
+    >
       <Chart
         label={view.label}
         describedBy={view.pin ? pinId : undefined}

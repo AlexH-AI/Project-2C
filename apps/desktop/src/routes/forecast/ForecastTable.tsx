@@ -12,7 +12,7 @@ import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { CustomerName } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
-import { BADGE, CARD_SKIN, FOCUS, HEADING, LINK } from '../classes';
+import { BADGE, BELOW_ZERO, CARD_SKIN, FOCUS, HEADING, LINK } from '../classes';
 import { formatAmountCompact as money } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
@@ -41,11 +41,17 @@ const KPI = `-mx-1.5 cursor-pointer rounded-control-sm px-1.5 py-0.5 whitespace-
 const span = ({ start, end }: Period) =>
   t('sep.range', { from: formatDayMonth(start), to: formatDayMonth(end) });
 
-/** An amount of a row: nothing is "—", fainter; below 0 in red (mockup `.zero`, `.neg`). */
+/** An amount of a row: nothing is "—", fainter; below 0 red in its pill (mockup `.zero`, `.neg`). */
 function Figure({ amount }: { amount: Money }) {
   return (
     <td className={`${FIGURE} ${amount === 0 ? 'text-fg-3' : amount < 0 ? 'text-danger' : ''}`}>
-      {amount === 0 ? t('forecast.day.none') : money(amount)}
+      {amount === 0 ? (
+        t('forecast.day.none')
+      ) : amount < 0 ? (
+        <span className={BELOW_ZERO}>{money(amount)}</span>
+      ) : (
+        money(amount)
+      )}
     </td>
   );
 }

@@ -6,7 +6,6 @@ import {
   formatDayMonth,
   forecastMonth,
   forecastWeek,
-  weekdayOf,
   type CalendarDate,
   type ForecastStage,
   type Period,
@@ -14,6 +13,7 @@ import {
 } from '@p2c/domain';
 import { t } from '../../i18n';
 import { weekLabel, type ForecastTable, type ForecastTableRow } from '../forecast/forecast-view';
+import { dayText } from '../overview/overview-view';
 import {
   addHeadings,
   addPaperSheet,
@@ -102,10 +102,8 @@ export interface ForecastSheet {
 }
 
 /** "Hôm nay Thứ Ba 13/03/2029", as the line under the name of the screen Forecast. */
-export const forecastToday = (today: CalendarDate): string => {
-  const weekday = t(`weekdayLong.${weekdayOf(today)}`);
-  return t('forecast.today', { date: t('forecast.day', { weekday, date: formatDate(today) }) });
-};
+export const forecastToday = (today: CalendarDate): string =>
+  t('forecast.today', { date: dayText(today, formatDate(today)) });
 
 /** A row: a team, an RM under it or of its own, or Tổng; `of`: the rows it adds up. */
 interface Line {

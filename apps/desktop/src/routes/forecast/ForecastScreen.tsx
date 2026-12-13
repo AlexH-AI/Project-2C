@@ -17,14 +17,14 @@ import { scopeName } from '../../shell/scope';
 import { useScopeState } from '../../shell/ScopeContext';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { navigate } from '../../shell/useRoute';
-import { CARD_SKIN, HEADING } from '../classes';
+import { CARD_SKIN, CHANGE_PILL, FLAG, HEADING } from '../classes';
 import { formatAmountCompact } from '../money-view';
-import { KPI_STEP, kpiText } from '../overview/overview-view';
+import { dayText, KPI_STEP, kpiText } from '../overview/overview-view';
 import { useExport } from '../reports/ReportExport';
 import { Boundary } from '../team/Boundary';
 import { TeamDialog } from '../team/TeamDialogs';
 import { groupByTeam } from '../team/team-view';
-import { dayText as day, ForecastDays } from './ForecastDays';
+import { ForecastDays } from './ForecastDays';
 import { ForecastMissing, type ListAsks } from './ForecastMissing';
 import { ForecastTable } from './ForecastTable';
 import {
@@ -121,10 +121,7 @@ function Lead({
   return (
     <section aria-label={label} className={`${CARD_SKIN} flex flex-col items-start px-5.5 py-5`}>
       <h2 className={`m-0 ${LABEL}`}>
-        {label}{' '}
-        <span className="label-fill rounded-chip px-2 text-xs font-normal">
-          {t(`forecast.lead.chip.${side}`)}
-        </span>
+        {label} <span className={FLAG}>{t(`forecast.lead.chip.${side}`)}</span>
       </h2>
       <p className="lead-number m-0 mt-1 text-accent tabular-nums">
         <Amount value={lead.expected} unitLook="text-fg-2" />
@@ -252,7 +249,8 @@ function Pace({ view: { pace, sunday } }: { view: ForecastView }) {
             {t('sep.dot')} {t(sunday ? 'forecast.pace.nextWeek' : 'forecast.pace.week')}{' '}
             <b className={STRONG}>{money(pace.weekExpected)}</b>
           </span>
-          <span className={pace.under > 0 ? 'text-danger' : 'text-ok'}>
+          {/* Below or on the nhịp, in its pill (mockup `.delta`): red reads 4.5:1 only so. */}
+          <span className={`${CHANGE_PILL} ${pace.under > 0 ? 'text-danger' : 'text-ok'}`}>
             {pace.under > 0
               ? t('forecast.pace.under', { amount: money(pace.under) })
               : t('forecast.pace.enough')}
@@ -381,8 +379,11 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
  * week and month: no period to pick.
  */
 export function ForecastScreen() {
+  // Another scope draws a screen that failed again, as the shell does for the other screens.
+  const { picked } = useScopeState();
   return (
     <Boundary
+      resetKey={picked}
       fallback={(error, retry) => (
         <StateNote
           size="screen"
@@ -436,7 +437,7 @@ function ForecastBody() {
       <ScreenBar
         sub={
           <span aria-live="polite">
-            {joinParts([t('forecast.today', { date: day(today, formatDate(today)) }), scope])}
+            {joinParts([t('forecast.today', { date: dayText(today, formatDate(today)) }), scope])}
           </span>
         }
         // Xuất Excel, the main button (D-f; mockup forecast.html): the file of the góc nhìn, on
@@ -463,7 +464,7 @@ function ForecastBody() {
         />
         <span className="text-sm text-fg-2 tabular-nums max-xl:hidden">
           {joinParts([
-            joinParts([day(start, formatDayMonth(start)), day(end, formatDate(end))], 'arrow'),
+            joinParts([dayText(start), dayText(end, formatDate(end))], 'arrow'),
             t(`forecast.note.${mode}`),
           ])}
         </span>

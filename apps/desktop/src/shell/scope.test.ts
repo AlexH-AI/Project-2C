@@ -6,6 +6,7 @@ import {
   rmOptions,
   resolveScope,
   scopeName,
+  teamLeads,
   teamRms,
   type ScopeChoice,
 } from './scope';
@@ -36,8 +37,7 @@ describe('resolveScope', () => {
     });
   });
 
-  it('falls back to the first team or RM when none is chosen or it is gone', () => {
-    expect(resolveScope({ kind: 'team' }, teams, people)).toEqual({ kind: 'team', teamId: 't1' });
+  it('falls back to the first team or RM when the one chosen is gone', () => {
     expect(resolveScope({ kind: 'team', id: 'gone' }, teams, people)).toEqual({
       kind: 'team',
       teamId: 't1',
@@ -50,27 +50,23 @@ describe('resolveScope', () => {
   });
 
   it('shows everyone when there is no team or RM to pick', () => {
-    expect(resolveScope({ kind: 'team' }, [], people)).toEqual({ kind: 'all' });
-    expect(resolveScope({ kind: 'rm' }, teams, [])).toEqual({ kind: 'all' });
+    expect(resolveScope({ kind: 'team', id: 't1' }, [], people)).toEqual({ kind: 'all' });
+    expect(resolveScope({ kind: 'rm', id: 're1' }, teams, [])).toEqual({ kind: 'all' });
   });
 });
 
 describe('pinChoice', () => {
-  it('pins the team shown when none was chosen, so a name changed or added never moves it', () => {
-    const choice: ScopeChoice = { kind: 'team', rmInTeam: 're1' };
+  it('pins the team shown in place of one gone, so a name changed or added never moves it', () => {
+    const choice: ScopeChoice = { kind: 'team', id: 'gone' };
     const pinned = pinChoice(choice, resolveScope(choice, teams, people));
-    expect(pinned).toEqual({ kind: 'team', id: 't1', rmInTeam: 're1' });
+    expect(pinned).toEqual({ kind: 'team', id: 't1' });
     // Bình Minh renamed Xuân Thu, then An Phú created: both now sort before it.
     const later: Team[] = [{ id: 't0', name: 'An Phú' }, teams[1]!, { id: 't1', name: 'Xuân Thu' }];
     expect(resolveScope(pinned, later, people)).toEqual({ kind: 'team', teamId: 't1' });
-    expect(narrowScope(resolveScope(pinned, later, people), pinned.rmInTeam, people)).toEqual({
-      kind: 'rm',
-      rmId: 're1',
-    });
   });
 
-  it('pins the RM shown when none was chosen', () => {
-    const choice: ScopeChoice = { kind: 'rm' };
+  it('pins the RM shown in place of one gone', () => {
+    const choice: ScopeChoice = { kind: 'rm', id: 'gone' };
     expect(pinChoice(choice, resolveScope(choice, teams, people))).toEqual({
       kind: 'rm',
       id: 're1',
@@ -82,8 +78,8 @@ describe('pinChoice', () => {
     expect(pinChoice(team, resolveScope(team, teams, people))).toBe(team);
     const all: ScopeChoice = { kind: 'all' };
     expect(pinChoice(all, { kind: 'all' })).toBe(all);
-    // No team to pick: everyone is shown, and the first team created is the one shown.
-    const none: ScopeChoice = { kind: 'team' };
+    // No team left to pick: everyone is shown, and the first team created is the one shown.
+    const none: ScopeChoice = { kind: 'team', id: 't1' };
     expect(pinChoice(none, resolveScope(none, [], people))).toBe(none);
   });
 
@@ -93,6 +89,25 @@ describe('pinChoice', () => {
       kind: 'team',
       id: 't1',
     });
+  });
+});
+
+describe('teamLeads', () => {
+  const staff: Person[] = [
+    { id: 'tl2', name: 'Yến', role: 'TL', teamId: 't1' },
+    { id: 'rm1', name: 'Bình', role: 'RM', teamId: 't1' },
+    { id: 'tl3', name: 'Chi', role: 'TL', teamId: 't2' },
+    { id: 'tl1', name: 'Ánh', role: 'TL', teamId: 't1' },
+    { id: 'is', name: 'Đạt', role: 'IS', teamId: null },
+  ];
+
+  it('gives the TL of one team, by name, as the RM of a team are', () => {
+    expect(teamLeads(staff, 't1').map((lead) => lead.id)).toEqual(['tl1', 'tl2']);
+    expect(teamLeads(staff, 't2').map((lead) => lead.id)).toEqual(['tl3']);
+  });
+
+  it('gives none for a team without a TL', () => {
+    expect(teamLeads(staff, 't9')).toEqual([]);
   });
 });
 
@@ -127,7 +142,10 @@ describe('rmOptions', () => {
   });
 
   it('is where the RM scope falls back to its first RM', () => {
-    expect(resolveScope({ kind: 'rm' }, threeTeams, staff)).toEqual({ kind: 'rm', rmId: 'r3' });
+    expect(resolveScope({ kind: 'rm', id: 'gone' }, threeTeams, staff)).toEqual({
+      kind: 'rm',
+      rmId: 'r3',
+    });
   });
 
   it('leaves out TL, IS, BD and BDM', () => {

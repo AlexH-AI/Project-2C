@@ -144,8 +144,11 @@ export const pointsDelta = (points: number, rise: 'good' | 'bad'): KpiDelta =>
     rise,
   );
 
-/** A day with its weekday: `Thứ Bảy 14/11`, the date as `written` (`formatDayMonth`, `formatDate`). */
-export const dayText = (date: CalendarDate, written: string): string =>
+/**
+ * A day with its weekday: `Thứ Bảy 14/11`, or its date as `written` (`formatDate`): the one way
+ * Tổng quan, Forecast and its Excel file name a day.
+ */
+export const dayText = (date: CalendarDate, written = formatDayMonth(date)): string =>
   t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: written });
 
 /** As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates. */

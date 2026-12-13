@@ -28,6 +28,7 @@ import {
 import { t } from '../../i18n';
 import { dataCurrency } from '../../i18n/language';
 import { apartDepth } from '../../shell/name-mask';
+import { teamLeads } from '../../shell/scope';
 import {
   amountRead,
   formatAmountCompact,
@@ -56,9 +57,8 @@ export interface TeamView {
 export function groupByTeam(teams: readonly Team[], people: readonly Person[]): TeamView {
   return {
     teams: teams.map((team) => {
-      const members = people.filter((person) => person.teamId === team.id);
-      const leads = members.filter((p) => p.role === 'TL');
-      const reps = members.filter(isRm);
+      const leads = teamLeads(people, team.id);
+      const reps = people.filter((person) => person.teamId === team.id && isRm(person));
       return { team, lead: leads[0], reps, tl: leads.length, rm: reps.length };
     }),
     shared: people.filter((person) => person.teamId === null),

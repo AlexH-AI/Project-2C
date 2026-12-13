@@ -372,6 +372,8 @@ test('Điểm nhấn keeps its place with one line when no rule matches', async 
   await pickCustomPeriod(page, '01/01/2000', '10/01/2000');
   await expect(card).toContainText('Kỳ này không có điểm nào cần lưu ý');
   await expect(card.getByRole('link')).toHaveCount(0);
+  // Its mark is the check of the mockup (`#i-check`), not the (i) of a note.
+  await expect(card.locator('svg path')).toHaveAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
   await expect(page.getByRole('region', { name: 'Doanh số' })).toContainText('kỳ đã qua');
 });
 
@@ -565,13 +567,13 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
   await expect(lead).toContainText('Kỳ Ngày chỉ có một điểm nên không vẽ đường lũy kế.');
 });
 
-// D8b (mockup #states "Lỗi trong một thẻ"; components.html 10).
-test('a chart that fails to draw says so in its card alone; Thử lại draws it again', async ({
-  page,
-}) => {
-  const stages = 'Diễn biến khách hàng theo nhóm';
-  // The chart reads its colours from the style of its box: failing that read for the stage chart
-  // alone makes its drawing throw, and no other.
+const STAGES = 'Diễn biến khách hàng theo nhóm';
+
+/**
+ * The chart reads its colours from the style of its box: failing that read for the stage chart
+ * alone makes its drawing throw, and no other, until the test sets `p2cChartFixed`.
+ */
+async function breakStageChart(page: Page) {
   await page.addInitScript((label) => {
     const read = window.getComputedStyle;
     window.getComputedStyle = function (element: Element, pseudo?: string | null) {
@@ -581,7 +583,14 @@ test('a chart that fails to draw says so in its card alone; Thử lại draws it
       }
       return read.call(window, element, pseudo);
     };
-  }, stages);
+  }, STAGES);
+}
+
+// D8b (mockup #states "Lỗi trong một thẻ"; components.html 10).
+test('a chart that fails to draw says so in its card alone; Thử lại draws it again', async ({
+  page,
+}) => {
+  await breakStageChart(page);
   await openOverview(page);
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
 
@@ -597,14 +606,29 @@ test('a chart that fails to draw says so in its card alone; Thử lại draws it
   await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(block.getByRole('img', { name: stages }).locator('svg')).toHaveCount(1);
+  await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
 });
 
-test('a Tổng quan that fails to draw says so in its own words; Thử lại draws it again', async ({
-  page,
-}) => {
-  // The screen writes its dates with `padStart`, which the app shell never calls: breaking it
-  // while the hash is `#/overview` makes this screen alone throw as it renders (as forecast.spec.ts).
+// Another scope draws a chart that failed again, as it does a whole screen that failed.
+test('a chart that failed draws again when another scope is picked', async ({ page }) => {
+  await breakStageChart(page);
+  await openOverview(page);
+  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+  await expect(block.getByRole('alert')).toContainText('Không vẽ được diễn biến KH theo nhóm');
+
+  await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
+  await pickScope(page, { team: 'Sao Mai' });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+});
+
+/**
+ * Opens Tổng quan failing as it renders, until the test sets `p2cRenderFixed`. The screen writes
+ * its dates with `padStart`, which the app shell never calls: breaking it while the hash is
+ * `#/overview` makes this screen alone throw (as forecast.spec.ts). Opened from another screen:
+ * the data is read at startup, under another hash.
+ */
+async function openFailingOverview(page: Page) {
   await page.addInitScript(() => {
     const pad = String.prototype.padStart;
     String.prototype.padStart = function (this: string, ...args: Parameters<typeof pad>) {
@@ -613,10 +637,16 @@ test('a Tổng quan that fails to draw says so in its own words; Thử lại dra
       return pad.apply(this, args);
     };
   });
-  // Opened from another screen: the data is read at startup, under another hash.
   await page.goto('/#/customers');
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  return nav;
+}
+
+test('a Tổng quan that fails to draw says so in its own words; Thử lại draws it again', async ({
+  page,
+}) => {
+  const nav = await openFailingOverview(page);
 
   const alert = page.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText('Không đọc được dữ liệu để tính Tổng quan');
@@ -629,6 +659,20 @@ test('a Tổng quan that fails to draw says so in its own words; Thử lại dra
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Doanh số' })).toBeVisible();
+});
+
+// A failure that comes of the data of one scope: another scope picked on the toolbar draws the
+// screen again, as the shell does for the other screens (screen-error.spec.ts), not only Thử lại.
+test('a Tổng quan that failed draws again when another scope is picked', async ({ page }) => {
+  await openFailingOverview(page);
+  await expect(page.getByRole('alert').getByRole('heading')).toHaveText(
+    'Không đọc được dữ liệu để tính Tổng quan',
+  );
+
+  await page.evaluate(() => ((window as { p2cRenderFixed?: boolean }).p2cRenderFixed = true));
+  await pickScope(page, { team: 'Sao Mai' });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Doanh số' })).toContainText('Team Sao Mai');
 });
 
 test('a team with no RM gives the screen to saying so, with the way to Team & nhân sự and to Toàn bộ', async ({
@@ -696,6 +740,9 @@ test('So sánh team: nine columns of numbers, a team opens its RM by name; one t
   await expect(rows).toHaveCount(15);
   const rms = (await table.getByRole('rowheader').allInnerTexts()).slice(1, 11);
   expect(rms).toEqual([...rms].sort(new Intl.Collator('vi').compare));
+  // An RM under its team is fainter (ui2.css `.tbl tr.rm td`).
+  const [text, text2] = [await colour(page, '--text'), await colour(page, '--text-2')];
+  await expect(rows.nth(2).getByRole('rowheader')).toHaveCSS('color', text2);
 
   await team.click();
   await expect(team).toHaveAttribute('aria-expanded', 'false');
@@ -712,8 +759,79 @@ test('So sánh team: nine columns of numbers, a team opens its RM by name; one t
   expect(names.length).toBeGreaterThan(1);
   expect(names).toEqual([...names].sort(new Intl.Collator('vi').compare));
   await expect(own.getByRole('row').last()).toContainText('Tổng');
+  // The RM of one team are the rows of the table, not under a team: the colour of text
+  // (tong-quan.html `cmpCard`, a row with no class `rm`).
+  for (const name of await own.getByRole('rowheader').all()) {
+    await expect(name).toHaveCSS('color', text);
+  }
+  expect(text).not.toBe(text2);
 
   await pickFirstRm(page);
   await expect(page.getByRole('region', { name: 'Khách hàng theo nhóm' })).toBeVisible();
   await expect(table).toHaveCount(0);
+});
+
+/** The colour `name` (a token of tokens.css) as the page computes it. */
+const colour = (page: Page, name: string) =>
+  page.evaluate((token) => {
+    const probe = document.createElement('i');
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+
+// Mockup tong-quan.html (`.ov-cmp .tbl th`, @container 1240): the headers of So sánh team break
+// over lines at the foot of their cell, and under 1 280 px each cell keeps 7 px at its sides. So
+// the table stays inside the room of its card at 1 100 × 700, with headers of English too, a team
+// open (review of PR 1664).
+test('at 1 100 × 700 the headers of So sánh team break over lines and the table stays inside its card, in English too', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.addInitScript(() => localStorage.setItem('p2c.language', 'en'));
+  await page.goto('/#/overview');
+  const table = page.getByRole('table', { name: 'So sánh team' });
+  // The headers of English are there: the case does not measure the Vietnamese ones.
+  await expect(table.getByRole('columnheader', { name: 'Policies cancelled' })).toBeVisible();
+  await table.getByRole('button').first().click();
+  await expect(table.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true');
+  const header = table.getByRole('columnheader').nth(1);
+  await expect(header).toHaveCSS('white-space', 'normal');
+  await expect(header).toHaveCSS('vertical-align', 'bottom');
+
+  const fit = await table.evaluate((node) => {
+    const card = node.closest('section')!;
+    const inner =
+      card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+    const broken = [...node.querySelectorAll('thead th')].filter((head) => {
+      const words = document.createRange();
+      words.selectNodeContents(head);
+      return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size > 1;
+    });
+    return { past: node.getBoundingClientRect().right - inner, broken: broken.length };
+  });
+  expect(fit.past, 'past the room of the card').toBeLessThanOrEqual(0);
+  expect(fit.broken, 'headers over two lines').toBeGreaterThan(0);
+  // An RM under its team keeps its step in from the team's name.
+  const [teamName, rmName] = await table.getByRole('rowheader').all();
+  const indent = async (name: Locator) =>
+    name!.evaluate((cell) => parseFloat(getComputedStyle(cell).paddingLeft));
+  expect(await indent(rmName!)).toBeGreaterThan(await indent(teamName!));
+});
+
+// The change of the lead number and of a tile is a word of its line apart from what it is
+// compared with: copied, or read aloud, it does not run into it.
+test('a change in its pill is followed by a space in the words of its line', async ({ page }) => {
+  const { kpis } = await openOverview(page);
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+  for (const line of [
+    lead.getByRole('paragraph').filter({ hasText: 'so với' }),
+    kpis.getByRole('region', { name: 'Chuyển RF' }).getByRole('paragraph').filter({
+      hasText: 'so với',
+    }),
+  ]) {
+    expect(await line.innerText()).toMatch(/^[▲▼=][^\n]* so với /);
+  }
 });

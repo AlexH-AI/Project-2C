@@ -4,7 +4,8 @@
  * Forecast and the magnifier, for the item of Forecast (D4), the search of customers (C1) and the
  * command box (VA8); the eye of the mask of names, and the plus and the export of the commands of
  * the command box (VA8); the eight a team may take beside its name (C3, mockup search-rm-team.html); the
- * three of Cài đặt, each on its tile (F1, `tile-*` of theme.css).
+ * three of Cài đặt, each on its tile (F1, `tile-*` of theme.css); the clock, the coin and the
+ * target of Điểm nhấn (mockup tong-quan.html `#highlights`).
  */
 const PATHS = {
   overview: (
@@ -96,6 +97,25 @@ const PATHS = {
     <>
       <circle cx="12" cy="5.5" r="2" />
       <path d="M12 7.5V21M5 13c0 4 3 7 7 8 4-1 7-4 7-8M8.5 11h7" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  coin: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.7 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.3 0-2.2-.5-2.6-1.4M12 6.5v11" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M12 12v.01" />
     </>
   ),
 } as const;
