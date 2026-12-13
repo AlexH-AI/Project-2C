@@ -19,11 +19,11 @@ export interface MetDraft {
   readonly caseSize: string;
 }
 
-export const EMPTY_MET: MetDraft = { stageAfter: null, reviewerId: '', nextStep: '', caseSize: '' };
-
 /**
- * The draft of a met appointment as recorded, for the edit dialog (6f); of a booked one, its case
- * size alone, for the outcome dialog (6c; golden D mục 4 điểm 1), the rest being empty.
+ * The draft of an appointment as recorded: of a met one, all of it, for the edit dialog (6f); of
+ * any other, its case size alone, the rest being empty (the commands keep none of it then): for the
+ * outcome dialog (6c; golden D mục 4 điểm 1), and for 6f, so that a cancelled or missed one made
+ * met keeps its number and when it was entered unless the field changes.
  */
 export const metDraftOf = (a: AppointmentRecord): MetDraft => ({
   stageAfter: a.stageAfter,

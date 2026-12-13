@@ -8,10 +8,12 @@ import {
   type CalendarDate,
 } from '@p2c/domain';
 import { TextField } from '@p2c/ui';
+import { useTables } from '../../data/AppDataContext';
 import { t } from '../../i18n';
 import { ReadDots, useMasked } from '../../shell/NameMask';
 import { ALERT } from '../classes';
 import { withNode } from '../i18n-node';
+import { formatAmountCompact } from '../money-view';
 import { CaseSizeField, DateSuggestion, dateFieldError, dateReading } from './AppointmentDialog';
 import {
   dayText,
@@ -21,7 +23,7 @@ import {
   rescheduleReason,
   withTime,
 } from './appointment-form';
-import { STATUS_BADGE } from './appointments-view';
+import { rescheduleForecast, STATUS_BADGE } from './appointments-view';
 import { caseSizeText, movedCaseSize } from './outcome-form';
 
 /** An appointment's day and time as the dialogs write it: `dd/mm/yyyy hh:mm`. */
@@ -105,6 +107,12 @@ export function useRescheduleForm(old: AppointmentRecord, today: CalendarDate) {
     setCaseSize,
     /** Whether the field reads the number of the appointment moved, which has one. */
     sizeKept: size.ok && !('expectedCaseSize' in size.sent) && old.expectedCaseSize !== null,
+    /** The case size of the new appointment: typed, or the old one's; none while refused. */
+    nextSize: !size.ok
+      ? null
+      : 'expectedCaseSize' in size.sent
+        ? (size.sent.expectedCaseSize ?? null)
+        : old.expectedCaseSize,
     reason,
     setReason,
     backfill,
@@ -123,7 +131,10 @@ export function useRescheduleForm(old: AppointmentRecord, today: CalendarDate) {
 
 export type RescheduleForm = ReturnType<typeof useRescheduleForm>;
 
-/** Mockup 6e: new day and time, "Nhập bù", the reason, and what saving does. */
+/**
+ * Mockup 6e: new day and time, "Nhập bù", the reason, and what saving does, of the Forecast too
+ * for an appointment it lists (forecast.html `#dialogs`).
+ */
 export function RescheduleFields({
   form,
   onEdit,
@@ -136,6 +147,11 @@ export function RescheduleFields({
 }) {
   const { old, today, date, time, same } = form;
   const masked = useMasked();
+  const { customers, appointments } = useTables();
+  const next = date.ok && time.ok ? { date: date.date, time: time.time } : null;
+  const stage = customers.find((customer) => customer.id === old.customerId)?.stage;
+  const moved = next && { ...next, expectedCaseSize: form.nextSize };
+  const fc = rescheduleForecast(old, moved, stage, today, appointments);
   const reason = rescheduleReason(form.reason);
   const pending = normalizeText(form.dateText) === '' && !form.attempted;
   const past = !date.ok && date.error === 'past';
@@ -198,10 +214,19 @@ export function RescheduleFields({
       />
       <OnSave
         title={t('reschedule.onSave')}
-        oldLine={t('reschedule.oldBecomes', { when: shortWhen(old, today) })}
+        oldLine={t(fc.leaves ? 'reschedule.oldLeaves' : 'reschedule.oldBecomes', {
+          when: shortWhen(old, today),
+        })}
         status="RESCHEDULED"
-        newLine={t('reschedule.newOne')}
-        next={date.ok && time.ok ? { date: date.date, time: time.time } : null}
+        newLine={
+          next && fc.moves !== null
+            ? t('reschedule.newOneMoves', {
+                size: formatAmountCompact(fc.moves),
+                date: dayText(next.date, today),
+              })
+            : t('reschedule.newOne')
+        }
+        next={next}
       />
       {reason !== null && (
         <p className="m-0 text-xs text-fg-2 tabular-nums">

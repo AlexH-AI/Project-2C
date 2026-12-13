@@ -636,6 +636,8 @@ export const en: EnglishMessages = {
   'appointments.groupFilter': 'Filtering: {group}',
   'appointments.listNoGroupNext':
     'Filtering by group: {name}. Clear the filter or view another period.',
+  'appointments.listNoBothNext':
+    'Filtering by group: {group} and Coordinator: {name}. Clear the filter or view another period.',
   'appointments.dayEmptyNext': 'Pick a day with dots on the calendar to see its appointments.',
   'appointments.dayNoMatch': 'No appointments match on this day.',
   'appointments.dayNoMatchNext':
@@ -689,11 +691,17 @@ export const en: EnglishMessages = {
     '{read} · opened with the target of {month} as a suggestion; you can change it, and saving sets it for this month',
   'team.targetEmpty': 'Left empty: no monthly target (KPI) for {month}.',
   'team.targetPositive': 'The monthly target (KPI) must be above 0 (or left empty).',
+  'team.targetSet': 'Monthly target (KPI) {month} set for {team}',
+  'team.targetCleared': 'Monthly target (KPI) {month} cleared for {team}',
   'appointmentForm.caseSizeFilled':
     "{read} · filled in with the customer's latest number (entered {date}); you can change it",
   'appointmentForm.caseSizeHelp':
     'This number goes into the Forecast on the day of the appointment. Left empty, the appointment is listed under "Appointments missing case size".',
   'reschedule.caseSize': 'Expected case size (of the new appointment)',
+  'reschedule.oldLeaves':
+    '{when} → {status} (kept in the history, not counted as met, leaves the Forecast)',
+  'reschedule.newOneMoves':
+    'New appointment {when} · Scheduled · same RM, trigger, coordinators; {size} moves to {date} in the Forecast',
   'reschedule.caseSizeKept':
     '{read} · opened with the number of the appointment being rescheduled; left as it is, the new appointment keeps the number and the day it was entered ({date})',
   'team.lookHelp':

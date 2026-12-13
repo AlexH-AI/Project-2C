@@ -66,20 +66,21 @@ stateDiagram-v2
 
 Luật theo trạng thái **hiện có** (thao tác nào làm được) nằm ở một bảng: `appointmentActions` / `canAppointment` của `packages/domain/src/appointment-lifecycle.ts` (T-403, theo mẫu D1). Cùng file: `OUTCOME_STATUSES` / `isOutcomeStatus`, các trạng thái mà một kết quả đặt (ghi ở 6c, sửa ở 6f).
 
-| Trạng thái | Ghi kết quả (`record`, 6c) | Dời lịch (`reschedule`, 6e) | Sửa kết quả (`edit`, 6f) | Xóa (`delete`) |
-|---|---|---|---|---|
-| `SCHEDULED` | có | có | — | có, ở khung Chi tiết |
-| `MET`, `CANCELLED`, `NO_SHOW` | — | — | có | có, trong 6f |
-| `RESCHEDULED` | — | — | — | — |
+| Trạng thái | Ghi kết quả (`record`, 6c) | Dời lịch (`reschedule`, 6e) | Sửa kết quả (`edit`, 6f) | Xóa (`delete`) | Điền case size tại chỗ (`caseSize`, Forecast) |
+|---|---|---|---|---|---|
+| `SCHEDULED` | có | có | — | có, ở khung Chi tiết | có |
+| `MET`, `CANCELLED`, `NO_SHOW` | — | — | có | có, trong 6f | — |
+| `RESCHEDULED` | — | — | — | — | — |
 
 Chỗ đọc bảng:
 
-- `packages/db/src/appointments.ts`: `recordOutcomeWithNext` (`record`), `editMeetingOutcome` (`edit`), đều mã `INVALID_STATUS`; `rescheduleAppointment` (`reschedule`, mã `APPOINTMENT_NOT_SCHEDULED`); `outcomeFields` (đích: `isOutcomeStatus`, `stageAfter` / `nextStep` / người đánh giá chỉ khi `MET`). Hai lệnh rộng hơn UI, có chú thích lý do: `recordMeetingOutcome` nhận `record` hoặc `edit` (6c chỉ bày nó trên lịch `SCHEDULED`: UI, và `recordOutcomeWithNext` khi đặt lịch kế; test ghi lại kết quả của lịch đã có kết quả), `softDeleteAppointment` nhận mọi trạng thái (app không xóa lịch Dời lịch, #171, nhưng file nhập có thể giữ một lịch như vậy đã xóa, và test xóa / khôi phục mọi lịch của seed).
+- `packages/db/src/appointments.ts`: `recordOutcomeWithNext` (`record`), `editMeetingOutcome` (`edit`), đều mã `INVALID_STATUS`; `rescheduleAppointment` (`reschedule`, mã `APPOINTMENT_NOT_SCHEDULED`); `setExpectedCaseSize` (`caseSize`, cùng mã); `outcomeFields` (đích: `isOutcomeStatus`, `stageAfter` / `nextStep` / người đánh giá chỉ khi `MET`). Hai lệnh rộng hơn UI, có chú thích lý do: `recordMeetingOutcome` nhận `record` hoặc `edit` (6c chỉ bày nó trên lịch `SCHEDULED`: UI, và `recordOutcomeWithNext` khi đặt lịch kế; test ghi lại kết quả của lịch đã có kết quả), `softDeleteAppointment` nhận mọi trạng thái (app không xóa lịch Dời lịch, #171, nhưng file nhập có thể giữ một lịch như vậy đã xóa, và test xóa / khôi phục mọi lịch của seed).
 - `apps/desktop/src/routes/appointments/outcome-form.ts`: `outcomeChoices` (lựa chọn nào tắt).
+- `apps/desktop/src/routes/forecast/forecast-view.ts`: danh sách `missing` (lịch thiếu case size điền tại chỗ được, `caseSize`).
 - `apps/desktop/src/routes/appointments/OutcomeDialog.tsx` (hộp 6c): lựa chọn trạng thái từ `outcomeChoices`; trạng thái **đích** người dùng chọn quyết định lệnh và khung: `RESCHEDULED` → `rescheduleAppointment` (khung dời lịch), trạng thái khác → `recordMeetingOutcome` / `recordOutcomeWithNext` (khung kết quả).
 - `apps/desktop/src/routes/appointments/AppointmentsScreen.tsx`: các nút Ghi kết quả, Dời lịch, Sửa, Xóa của `Detail`. Lịch đã có kết quả xóa trong 6f (nói trước chuyển nhóm bị rút lại, khóa D7 chặn), nên khung Chi tiết chỉ bày Xóa khi `delete` mà không `edit`.
 - `apps/desktop/src/routes/appointments/EditOutcomeDialog.tsx`: trạng thái của 6f (`OutcomeStatus`), nút Xóa.
-- Test bảng: `packages/domain/src/appointment-lifecycle.test.ts` (5 trạng thái × 4 thao tác), ca "the status rule of the commands (T-403)" của `packages/db/src/appointments.test.ts` (5 lệnh × 5 trạng thái, cùng mã lỗi), ca T-403 của `outcome-form.test.ts`. Thêm một trạng thái thì bảng `ACTIONS` không biên dịch tới khi có dòng của nó.
+- Test bảng: `packages/domain/src/appointment-lifecycle.test.ts` (5 trạng thái × 5 thao tác), ca "the status rule of the commands (T-403)" của `packages/db/src/appointments.test.ts` (6 lệnh × 5 trạng thái, cùng mã lỗi), ca T-403 của `outcome-form.test.ts`. Thêm một trạng thái thì bảng `ACTIONS` không biên dịch tới khi có dòng của nó.
 
 Giữ ở chỗ cũ (ngoài P1):
 
@@ -124,9 +125,10 @@ stateDiagram-v2
   [*] --> DaNop: submitPolicy
   DaNop --> DaPhatHanh: issuePolicy / updatePolicy (ngày và FYP phát hành)
   DaPhatHanh --> DaNop: updatePolicy (xóa ngày và FYP phát hành)
-  DaPhatHanh --> DaHuy: cancelPolicy
+  DaPhatHanh --> DaHuy: cancelPolicy / updatePolicy (một ngày hủy)
   DaHuy --> DaHuy: updatePolicy (sửa ngày hủy)
   DaHuy --> DaPhatHanh: updatePolicy (bỏ hủy, xóa ngày hủy)
+  DaHuy --> DaNop: updatePolicy (bỏ hủy và xóa ngày phát hành trong cùng lần lưu)
   note right of DaHuy
     Ngày phát hành ≤ ngày hủy ≤ hôm nay.
     Hủy không đổi nhóm KH.
@@ -147,4 +149,4 @@ Khôi phục từ Thùng rác giữ ngày hủy và kiểm lại mọi ngày nh�
 - `packages/db/src/policies.ts`: `validate` (mọi lệnh HĐ và `checkRestorePolicy`; HĐ giữ ngày hủy cũ thì báo `POLICY_CANCELLED`), `cancelPolicy` (đã phát hành, chưa hủy).
 - `packages/db/src/backup-validation.ts`: `futureRule` (luật 10, ngày hủy của HĐ chưa xóa); CHECK của bảng chặn ngay khi nạp, cả HĐ đã xóa.
 - `packages/db/src/seed.ts`: `cancelSimulation` (dữ liệu giả lập: một trong mỗi 20 HĐ phát hành, 0–21 ngày sau ngày phát hành, không sau ngày neo).
-- UI: chưa có (B2). `PolicyValues` của `apps/desktop/src/routes/customers/policy-form.ts` không mang `cancelledDate`, nên hộp Sửa hiện nay giữ nguyên ngày hủy. Khi B2 thêm nút Hủy / Bỏ hủy và hộp Sửa của HĐ đã hủy, nút và lựa chọn suy từ cùng luật (§6).
+- UI (B2, mockup `huy-hd.html`): nút **Hủy HĐ** chỉ ở dòng HĐ đã phát hành (`policyStatus` của `apps/desktop/src/routes/customers/policy-form.ts`, đọc ở `CustomerPolicies.tsx`) mở hộp Hủy HĐ (`CancelPolicyDialog` của `PolicyDialogs.tsx`, lệnh `cancelPolicy`). Hộp Sửa (8d) của HĐ đã hủy có ô Ngày hủy và nút **Bỏ hủy** / **Hoàn lại** (`cancelled` của nháp trong `policy-form.ts`), lưu bằng `updatePolicy`.

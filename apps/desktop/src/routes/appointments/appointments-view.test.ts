@@ -26,8 +26,11 @@ import {
   personLabel,
   reviewerChoices,
   pickDay,
+  listFilterNext,
+  rescheduleForecast,
   rescheduleLinks,
   revealCreated,
+  revealGroup,
   rowsOfGroup,
   statusLabel,
   STATUS_TONE,
@@ -206,6 +209,89 @@ describe('revealCreated', () => {
     expect(revealCreated(alone, people, { kind: 'rm', rmId: 're1' }, 'any').outsideScope).toBe(
       true,
     );
+  });
+});
+
+describe('revealGroup', () => {
+  const ahead = appointment('a', 're1', day(9, 21));
+  const unrecorded = appointment('b', 're1', day(9, 10));
+
+  it('keeps the group of the list when the appointment shown is in it, and no group', () => {
+    expect(revealGroup(unrecorded, 'unrecorded', TODAY)).toBe('unrecorded');
+    expect(revealGroup(ahead, 'planned', TODAY)).toBe('planned');
+    expect(revealGroup(ahead, null, TODAY)).toBeNull();
+  });
+
+  it('clears the group of the list when the appointment shown is not in it', () => {
+    expect(revealGroup(ahead, 'unrecorded', TODAY)).toBeNull();
+    expect(revealGroup(unrecorded, 'met', TODAY)).toBeNull();
+  });
+});
+
+describe('listFilterNext', () => {
+  it('names the group and the coordinator the list is filtered by, both when both are', () => {
+    expect(listFilterNext('Chưa ghi kết quả', 'TL Nguyễn Thu Hà')).toBe(
+      'Đang lọc nhóm Chưa ghi kết quả và Phối hợp: TL Nguyễn Thu Hà. Bỏ lọc hoặc xem kỳ khác.',
+    );
+    expect(listFilterNext('Chưa ghi kết quả', null)).toBe(
+      'Đang lọc nhóm Chưa ghi kết quả. Bỏ lọc hoặc xem kỳ khác.',
+    );
+    expect(listFilterNext(null, 'TL Nguyễn Thu Hà')).toBe(
+      'Đang lọc Phối hợp: TL Nguyễn Thu Hà. Bỏ lọc hoặc xem kỳ khác.',
+    );
+    expect(listFilterNext(null, null)).toBe('Tạo lịch hẹn mới, hoặc xem kỳ khác.');
+  });
+});
+
+describe('rescheduleForecast', () => {
+  // Today is Tuesday 15/09/2026: 20/09 is a Sunday, 14/09 has gone by.
+  const old = appointment('f', 're1', day(9, 18), { expectedCaseSize: 40_000_000 });
+  const to = (date: CalendarDate, expectedCaseSize: number | null = 40_000_000) => ({
+    date,
+    time: null,
+    expectedCaseSize,
+  });
+
+  it('has the appointment leave the Forecast and its case size move to the new day, both in it', () => {
+    expect(rescheduleForecast(old, to(day(9, 21)), 'N2', TODAY)).toEqual({
+      leaves: true,
+      moves: 40_000_000,
+    });
+    expect(rescheduleForecast({ ...old, date: TODAY }, to(TODAY), 'N3', TODAY).leaves).toBe(true);
+  });
+
+  it('says neither of a customer outside N3 / N2 / N1', () => {
+    const none = { leaves: false, moves: null };
+    expect(rescheduleForecast(old, to(day(9, 21)), 'N4', TODAY)).toEqual(none);
+    expect(rescheduleForecast(old, to(day(9, 21)), 'LOST', TODAY)).toEqual(none);
+    expect(rescheduleForecast(old, to(day(9, 21)), undefined, TODAY)).toEqual(none);
+  });
+
+  it('has nothing leave from a day gone by or a Sunday', () => {
+    expect(rescheduleForecast({ ...old, date: day(9, 14) }, null, 'N1', TODAY).leaves).toBe(false);
+    expect(rescheduleForecast({ ...old, date: day(9, 20) }, null, 'N1', TODAY).leaves).toBe(false);
+  });
+
+  it('moves no case size to a Sunday, to a day gone by (nhập bù), when none, or before a new day', () => {
+    expect(rescheduleForecast(old, to(day(9, 20)), 'N1', TODAY).moves).toBeNull();
+    expect(rescheduleForecast(old, to(day(9, 14)), 'N1', TODAY).moves).toBeNull();
+    expect(rescheduleForecast(old, to(day(9, 21), null), 'N1', TODAY).moves).toBeNull();
+    expect(rescheduleForecast(old, null, 'N1', TODAY)).toEqual({ leaves: true, moves: null });
+  });
+
+  it('moves the case size only when the new appointment carries the number of its customer', () => {
+    const was = { ...old, expectedCaseSizeAt: '2026-09-09T02:00:00.000Z' };
+    const later = appointment('g', 're1', day(9, 25), {
+      customerId: old.customerId,
+      expectedCaseSize: 50_000_000,
+      expectedCaseSizeAt: '2026-09-12T02:00:00.000Z',
+    });
+    // Kept, the number keeps when it was entered: the later one carries.
+    expect(rescheduleForecast(was, to(day(9, 21)), 'N2', TODAY, [was, later]).moves).toBeNull();
+    // Typed anew, it is entered now: the new appointment carries.
+    expect(
+      rescheduleForecast(was, to(day(9, 21), 60_000_000), 'N2', TODAY, [was, later]).moves,
+    ).toBe(60_000_000);
   });
 });
 
