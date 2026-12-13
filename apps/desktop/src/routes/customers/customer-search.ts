@@ -1,5 +1,6 @@
 import type { CustomerRecord } from '@p2c/db';
 import { byName, scopeMatcher, searchText, type Person, type Scope, type Team } from '@p2c/domain';
+import { nameRank } from '../search-rank';
 
 /** A customer in the list under the search field: "KH – RM – Team" (spec Phase 6 phản hồi §5). */
 export interface CustomerHit {
@@ -62,14 +63,8 @@ export function customerMatches(
   const needle = searchText(query);
   if (needle === '') return null;
   const ranked = index.hits.flatMap((hit) => {
-    const { name, code } = hit;
-    const rank = name.startsWith(needle)
-      ? 4
-      : name.includes(` ${needle}`)
-        ? 3
-        : name.includes(needle)
-          ? 2
-          : Number(code.includes(needle));
+    const byName = nameRank(hit.name, needle);
+    const rank = byName > 0 ? byName + 1 : Number(hit.code.includes(needle));
     return rank > 0 ? [{ hit, rank }] : [];
   });
   const best = [...ranked].sort((a, b) => b.rank - a.rank).slice(0, LISTED);
