@@ -103,9 +103,10 @@ interface ChartProps {
   fade?: boolean;
 }
 
-/** Fades `box` in over --t-3, --ease-out, as `style` has them. */
+/** Fades `box` in over --t-3, --ease-out, as `style` has them (a built page writes `.4s`). */
 function fadeIn(box: HTMLElement, style: CSSStyleDeclaration) {
-  const ms = parseFloat(style.getPropertyValue('--t-3'));
+  const time = style.getPropertyValue('--t-3').trim();
+  const ms = parseFloat(time) * (time.endsWith('ms') ? 1 : 1_000);
   if (calmMotion() || !(ms > 0)) return;
   box.animate(
     { opacity: [0, 1] },
