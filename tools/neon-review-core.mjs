@@ -161,11 +161,28 @@ const RULE_FILES = ['AGENTS.md', 'GEMINI.md'];
  * with its drive letter and `/` (runs J1–J4); a rule on a folder covers what is in it, so never on
  * a folder holding the run's own (J5): `start` refuses a root in the profile. G6 (k), Owner
  * 04/12/2026: deny writing what `agy -p` loads as it starts from each of `workspaces` (the root,
- * the project's folder, and the run folder; runs Q2, Q8).
+ * the project's folder, and the run folder; runs Q2, Q8). Owner 12/12/2026 (T-597): deny writing
+ * `otherRoots`, the roots of the other reviewers' runs (GPT's, M20), as `own`: their state files
+ * and logs (a false `running` would hold the shared lock), their run folders.
  */
-export function fileRules({ own, worktrees, home, localAppData, appData, workspaces = [] }) {
+export function fileRules({
+  own,
+  otherRoots = [],
+  worktrees,
+  home,
+  localAppData,
+  appData,
+  workspaces = [],
+}) {
   const path = (p) => p.replace(/\\/g, '/').replace(/\/$/, '');
-  const write = [own, ...worktrees, `${home}/.gemini`, localAppData && `${localAppData}/agy`, home];
+  const write = [
+    own,
+    ...otherRoots,
+    ...worktrees,
+    `${home}/.gemini`,
+    localAppData && `${localAppData}/agy`,
+    home,
+  ];
   const read = [
     ...['.claude', '.claude.json', '.ssh', '.git-credentials'].map((f) => `${home}/${f}`),
     ...(appData ? ['Claude', 'GitHub CLI'].map((f) => `${appData}/${f}`) : []),

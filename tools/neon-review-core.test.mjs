@@ -304,6 +304,27 @@ describe('fileRules', () => {
     ]);
   });
 
+  it("denies agy writing the roots of the other reviewers' runs, beside own (Owner 12/12/2026, T-597)", () => {
+    const rules = fileRules({
+      own: 'C:\\workspace\\neon-review\\own',
+      otherRoots: ['C:\\workspace\\gpt-review\\'],
+      worktrees: ['C:/workspace/Project-2C'],
+      home: 'C:\\u',
+    });
+    expect(rules.slice(0, 3)).toEqual([
+      'write_file(C:/workspace/neon-review/own)',
+      // GPT's state file, its log and the folders of its runs: Neon could leave a run of GPT a
+      // false state (review #1788).
+      'write_file(C:/workspace/gpt-review)',
+      'write_file(C:/workspace/Project-2C)',
+    ]);
+    // No root known, no rule: as before T-597.
+    const without = fileRules({ own: 'C:/r/own', worktrees: [], home: 'C:/u' });
+    expect(fileRules({ own: 'C:/r/own', otherRoots: [null], worktrees: [], home: 'C:/u' })).toEqual(
+      without,
+    );
+  });
+
   it('denies agy writing the hooks and rules of its workspace in the root and the run folder (G6 (k), T-556)', () => {
     const rules = fileRules({
       own: 'C:\\r\\own',
