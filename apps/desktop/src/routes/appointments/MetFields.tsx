@@ -66,7 +66,7 @@ export function MetFields({
     <>
       {stageLocked && stageAfter ? (
         <div className="flex flex-col gap-1">
-          <span className="font-medium">{t('outcome.stageAfter')}</span>
+          <span className="field-label">{t('outcome.stageAfter')}</span>
           <p className={LOCKED}>
             {stageBadge(stageAfter)} {t('outcomeEdit.lockMark')}
           </p>

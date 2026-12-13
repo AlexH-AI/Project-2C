@@ -439,3 +439,60 @@ test('exe: a save that failed keeps the key status, read late or not (R2-14)', a
   // one, review #1348).
   await expect(card.getByRole('alert')).toContainText('kho key của máy');
 });
+
+// DR6-186 (T-584): a button or field that turns off while it runs keeps the focus off the page. Lưu
+// key by Enter in its field: the focus goes to Lưu key, off while it saves; Kiểm tra kết nối by
+// the keyboard keeps it while it runs.
+test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the focus while they run', async ({
+  page,
+}) => {
+  await asExe(page);
+  // After `asExe`: saving the key waits until the test lets it.
+  await page.addInitScript(() => {
+    type Invoke = (command: string, args: unknown) => Promise<unknown>;
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const invoke = internals.invoke.bind(internals);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    Object.assign(window, { releaseKeySet: () => release() });
+    internals.invoke = async (command: string, args: unknown) => {
+      if (command === 'ai_key_set') await held;
+      return invoke(command, args);
+    };
+  });
+  await openAi(page);
+  const card = keyCard(page);
+  const save = card.getByRole('button', { name: 'Lưu key' });
+  await card.getByLabel('Key', { exact: true }).fill(KEY);
+  await card.getByLabel('Key', { exact: true }).press('Enter');
+  await expect(save).toBeDisabled();
+  await expect(save).toBeFocused();
+  await page.evaluate(() => (window as unknown as { releaseKeySet(): void }).releaseKeySet());
+  await expect(card.getByRole('status')).toHaveText('Đã lưu key.');
+  await expect(save).toBeFocused();
+
+  await chooseOpenCode(page, 'Credit');
+  const check = checkCard(page).getByRole('button', { name: 'Kiểm tra kết nối' });
+  await page.evaluate(() => window.exe.holdAi());
+  await check.press('Enter');
+  await expect(checkCard(page).getByRole('status')).toHaveText('Đang kiểm tra…');
+  await expect(check).toBeDisabled();
+  await expect(check).toBeFocused();
+  // Pressed again while it runs, it runs nothing more.
+  await check.press('Enter');
+  await page.evaluate(() => window.exe.releaseAi());
+  await expect(checkCard(page).getByRole('status')).toHaveText(
+    'Kết nối được · Credit · DeepSeek V4.1 Flash',
+  );
+  await expect(check).toBeFocused();
+  expect(await page.evaluate(() => window.exe.aiCalls)).toHaveLength(1);
+
+  // Xóa key takes Xóa key… away with the key: the focus goes back to Lưu key, not to the page.
+  await card.getByRole('button', { name: 'Xóa key…' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Xóa API key OpenCode?' });
+  await dialog.getByRole('button', { name: 'Xóa key' }).press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toContainText('Chưa có key');
+  await expect(save).toBeFocused();
+});

@@ -237,7 +237,8 @@ export function TeamDialog({
 
 /**
  * Soft-deletes a team; one that still has people is refused with the reason, and Xóa stays off
- * unless the refusal says to try again.
+ * unless the refusal says to try again: off by `aria-disabled`, as its own click turned it off, so
+ * it keeps the focus (DR6-186).
  */
 export function DeleteTeamDialog({ team, onClose }: { team: Team; onClose: () => void }) {
   const data = useAppData();
@@ -246,6 +247,7 @@ export function DeleteTeamDialog({ team, onClose }: { team: Team; onClose: () =>
   const [final, setFinal] = useState(false);
 
   const remove = () => {
+    if (final) return;
     try {
       data.run((db) => softDeleteTeam(db, team.id));
       undo('team', team.id);
@@ -266,7 +268,7 @@ export function DeleteTeamDialog({ team, onClose }: { team: Team; onClose: () =>
       actions={
         <>
           <Button onClick={onClose}>{t('team.close')}</Button>
-          <Button type="submit" variant="danger" disabled={final}>
+          <Button type="submit" variant="danger" aria-disabled={final || undefined}>
             {t('team.deleteConfirm')}
           </Button>
         </>

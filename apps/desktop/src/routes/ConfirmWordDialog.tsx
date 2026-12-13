@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button, Dialog, TextField } from '@p2c/ui';
 import { t } from '../i18n';
+import { withNode } from './i18n-node';
 
 /**
  * The button of a dialog that runs what it confirms (10a, 10c, 11i). While it runs it says so and
@@ -96,24 +97,13 @@ export function ConfirmWordDialog({
       }
     >
       {children}
+      {/* "Gõ NẠP LẠI để xác nhận", the word in bold as mockups 10c and 11i show it. */}
       <TextField
-        label={<WordToType word={word} />}
+        label={withNode(t('settings.demo.confirmWordLabel'), 'word', <b>{word}</b>)}
         value={typed}
         disabled={running}
         onChange={setTyped}
       />
     </Dialog>
-  );
-}
-
-/** "Gõ NẠP LẠI để xác nhận", the word in bold as mockups 10c and 11i show it. */
-function WordToType({ word }: { word: string }) {
-  const [before, after = ''] = t('settings.demo.confirmWordLabel').split('{word}');
-  return (
-    <>
-      {before}
-      <b>{word}</b>
-      {after}
-    </>
   );
 }

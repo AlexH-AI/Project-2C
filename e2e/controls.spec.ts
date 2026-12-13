@@ -349,6 +349,11 @@ test('the label of a field is 12.5 px, 600, --text-2, its * gold, wherever a dia
     await expect(edit).toHaveCount(0);
   }
   await expectFieldLabel(page, edit.getByText('Trạng thái', { exact: true }), 'a locked field');
+  await expectFieldLabel(
+    page,
+    edit.getByText('Nhóm sau cuộc gặp', { exact: true }),
+    'the locked stage after (T-584)',
+  );
 });
 
 /** `label` reads 4.5:1 on a fill of its own that nothing shows through. */

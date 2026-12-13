@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { AppointmentRecord } from '@p2c/db';
 import {
   compareDates,
@@ -9,8 +9,9 @@ import {
 } from '@p2c/domain';
 import { TextField } from '@p2c/ui';
 import { t } from '../../i18n';
-import { useMasked } from '../../shell/NameMask';
+import { ReadDots, useMasked } from '../../shell/NameMask';
 import { ALERT } from '../classes';
+import { withNode } from '../i18n-node';
 import { CaseSizeField, DateSuggestion, dateFieldError, dateReading } from './AppointmentDialog';
 import {
   dayText,
@@ -26,18 +27,6 @@ import { caseSizeText, movedCaseSize } from './outcome-form';
 /** An appointment's day and time as the dialogs write it: `dd/mm/yyyy hh:mm`. */
 export const whenText = (a: Pick<AppointmentRecord, 'date' | 'time'>) =>
   withTime(formatDate(a.date), a.time);
-
-/** `text` with its `{slot}` filled by `node`, split as `KycExtraction` does. */
-const withNode = (text: string, slot: string, node: ReactNode) => {
-  const [before, after = ''] = text.split(`{${slot}}`);
-  return (
-    <>
-      {before}
-      {node}
-      {after}
-    </>
-  );
-};
 
 /** The appointment shown in "Khi lưu" (6e, 6i): `28/09 14:00`, the year when not this one. */
 export const shortWhen = (a: Pick<AppointmentRecord, 'date' | 'time'>, today: CalendarDate) =>
@@ -216,10 +205,13 @@ export function RescheduleFields({
       />
       {reason !== null && (
         <p className="m-0 text-xs text-fg-2 tabular-nums">
-          {t('reschedule.historyRead', {
-            date: dayText(old.date, today),
-            note: masked.text(reason),
-          })}
+          {/* The reason masked reads "đã ẩn", as in Các lần hẹn trước (T-584). */}
+          <ReadDots
+            text={t('reschedule.historyRead', {
+              date: dayText(old.date, today),
+              note: masked.text(reason),
+            })}
+          />
         </p>
       )}
     </>

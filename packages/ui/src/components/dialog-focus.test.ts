@@ -5,11 +5,11 @@ import { focusBack, openingFocus } from './dialog-focus';
 const control = (inHead: boolean) => ({
   closest: (selector: string) => (inHead && selector === '[data-dialog-head]' ? {} : null),
 });
-/** A dialog's stand-in: what it marks to focus, and the controls Tab reaches, in order. */
-const dialogOf = (marked: unknown, reachable: unknown[]) =>
+/** A dialog's stand-in: what it marks to focus, and the controls `showModal()` may focus, in order. */
+const dialogOf = (marked: unknown, focusable: unknown[]) =>
   ({
     querySelector: (selector: string) => (selector === '[data-autofocus]' ? marked : null),
-    querySelectorAll: () => reachable,
+    querySelectorAll: () => focusable,
   }) as unknown as ParentNode;
 
 // Review of PR 1402: the × heads the dialog, first in the Tab order, yet a dialog opens on a field or a button.
@@ -29,8 +29,12 @@ describe('openingFocus', () => {
   });
 });
 
-/** An element's stand-in: on the page or not, and what focusing it was asked. */
-const element = (isConnected: boolean) => ({ isConnected, focus: vi.fn() });
+/** An element's stand-in: on the page or not, off or not, and what focusing it was asked. */
+const element = (isConnected: boolean, disabled = false) => ({
+  isConnected,
+  matches: (selector: string) => selector === ':disabled' && disabled,
+  focus: vi.fn(),
+});
 const asElement = (node: ReturnType<typeof element>) => node as unknown as Element;
 
 describe('focusBack', () => {
@@ -45,6 +49,15 @@ describe('focusBack', () => {
   // DR6-83: the save took the opener away; the screen's fallback, not the page, gets the focus.
   it('gives it to the fallback once the opener has left the page, brought into view', () => {
     const opener = element(false);
+    const target = element(true);
+    focusBack(asElement(opener), () => target as unknown as HTMLElement);
+    expect(opener.focus).not.toHaveBeenCalled();
+    expect(target.focus).toHaveBeenCalledWith();
+  });
+
+  // DR6-186 (T-584): the save turned the opener off, as Xóa vĩnh viễn once every record left is kept.
+  it('gives it to the fallback once the opener is off', () => {
+    const opener = element(true, true);
     const target = element(true);
     focusBack(asElement(opener), () => target as unknown as HTMLElement);
     expect(opener.focus).not.toHaveBeenCalled();

@@ -14,6 +14,7 @@ import {
 import { analyseCustomer, startChatGptWeb, type WebAnswerOutcome } from '../../data/ai-analysis';
 import { useAppData } from '../../data/AppDataContext';
 import { t } from '../../i18n';
+import { withNode } from '../i18n-node';
 import { useJobs } from '../../shell/background-jobs';
 import { TypedText } from '../../shell/NameMask';
 import { errorParts, SETTINGS_AI_HASH, type AiFailure } from '../ai-error-view';
@@ -56,21 +57,20 @@ export const BADGE_COLORS = {
 } as const;
 
 /** `text` with its `{fields}` slot filled by the names, in bold as the mockup shows them. */
-function withNames(text: string, names: readonly string[]): ReactNode {
-  const [before, after] = text.split('{fields}');
-  return (
-    <>
-      {before}
-      {names.map((name, index) => (
-        <span key={name}>
-          {index > 0 && t('sep.list')}
-          <b>{name}</b>
-        </span>
-      ))}
-      {after}
-    </>
+const withNames = (text: string, names: readonly string[]) =>
+  withNode(
+    text,
+    'fields',
+    names.map((name, index) => (
+      <span key={name}>
+        {index > 0 && t('sep.list')}
+        <b>{name}</b>
+      </span>
+    )),
   );
-}
+
+/** A control that is off: by `disabled`, or by `aria-disabled`, which keeps the focus (DR6-186). */
+export const OFF = ':disabled, [aria-disabled="true"]';
 
 /** Mockups 2b, 2c: why the gate lets no AI through, and where to act on it. */
 function BlockedNote({ blocked }: { blocked: AiPanelBlocked }) {
@@ -116,30 +116,27 @@ function focusPanel(buttonId: string) {
   const active = document.activeElement;
   if (active && active !== document.body) return;
   const button = document.getElementById(buttonId);
-  if (button instanceof HTMLButtonElement && !button.disabled) button.focus();
+  if (button && !button.matches(OFF)) button.focus();
   else document.getElementById('kyc-intelligence')?.focus();
 }
 
 /** "Bằng chứng: F12, F13", each code a link to its fact when the screen lists the facts (3a). */
 function Codes({ codes, onCode }: { codes: readonly string[]; onCode?: (code: string) => void }) {
-  const [before, after] = t('aiPanel.evidence').split('{value}');
-  return (
-    <>
-      {before}
-      {codes.map((code, index) => (
-        <span key={code}>
-          {index > 0 && t('sep.list')}
-          {onCode ? (
-            <button type="button" className={LINK} onClick={() => onCode(code)}>
-              {code}
-            </button>
-          ) : (
-            code
-          )}
-        </span>
-      ))}
-      {after}
-    </>
+  return withNode(
+    t('aiPanel.evidence'),
+    'value',
+    codes.map((code, index) => (
+      <span key={code}>
+        {index > 0 && t('sep.list')}
+        {onCode ? (
+          <button type="button" className={LINK} onClick={() => onCode(code)}>
+            {code}
+          </button>
+        ) : (
+          code
+        )}
+      </span>
+    )),
   );
 }
 
@@ -309,7 +306,8 @@ function BusyLine({ children, action }: { children: ReactNode; action?: ReactNod
 
 /**
  * A failure and its Thử lại (mockups 2f, 3e), which waits for the runner as every AI button (P5):
- * the error of one card, in the shape of every error (mockup components.html 10).
+ * the error of one card, in the shape of every error (mockup components.html 10). Off by
+ * `aria-disabled`, as a request may start while it has the focus (DR6-186).
  */
 function RetryAlert({
   children,
@@ -327,7 +325,11 @@ function RetryAlert({
       icon="alert"
       title={children}
       action={
-        <Button size="sm" disabled={!retryOn} onClick={onRetry}>
+        <Button
+          size="sm"
+          aria-disabled={!retryOn || undefined}
+          onClick={() => retryOn && onRetry()}
+        >
           {t('aiPanel.retry')}
         </Button>
       }
@@ -550,6 +552,9 @@ export function KycIntelligence({
 
   // What runs, as taken at the click: Settings changed meanwhile do not change it (DR5-31).
   const { settings } = analysis;
+  const ready = view.button.enabled;
+  const blocked = view.blocked !== null;
+  const waits = !ready && !blocked;
   const faded =
     view.blocked !== null ||
     showing?.state === 'STALE' ||
@@ -564,14 +569,22 @@ export function KycIntelligence({
         <span className={`${BADGE} ${BADGE_COLORS[view.badge]}`}>{view.badge}</span>
         {view.shown && !view.blocked && !web && <SourceBadge source={analysisSource(view.shown)} />}
         <div className="flex-1" />
-        <Button id={webStartId} disabled={!view.button.enabled} onClick={() => void startWeb()}>
+        {/* Off for the gate from the start; while a request or the web session runs by
+            `aria-disabled`, as their own click starts one: they keep the focus (DR6-186). */}
+        <Button
+          id={webStartId}
+          disabled={blocked}
+          aria-disabled={waits || undefined}
+          onClick={() => ready && void startWeb()}
+        >
           {t('aiPanel.web.start')}
         </Button>
         <Button
           id={analyseId}
           variant={view.button.primary ? 'primary' : 'default'}
-          disabled={!view.button.enabled}
-          onClick={analyse}
+          disabled={blocked}
+          aria-disabled={waits || undefined}
+          onClick={() => ready && analyse()}
         >
           {t(view.button.again ? 'aiPanel.reanalyse' : 'aiPanel.analyse')}
         </Button>

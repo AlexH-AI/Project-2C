@@ -312,6 +312,35 @@ test('Tuần này shows the dải tuần, a card a lịch; a card opens the prof
   await expect(strip).toBeVisible();
 });
 
+// T-584: a customer with two cards in the week. Back from the profile, the focus is on the card
+// opened, the last of them, not on the first one with the same link.
+test('back from a profile opened by another card of its customer, the focus is on that card', async ({
+  page,
+}) => {
+  await openForecast(page);
+  await side(page, 'Tuần này').click();
+  const cards = lead(page, STRIP).getByRole('link');
+  const href = (await cards.first().getAttribute('href')) ?? '';
+  const same = lead(page, STRIP).locator(`a[href="${href}"]`);
+  const had = await same.count();
+  const heading = page.getByRole('heading', { level: 1 });
+  await cards.first().click();
+  await expect(heading).toHaveText('Hồ sơ khách hàng');
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const booking = page.getByRole('dialog');
+  await booking.getByRole('textbox', { name: /^Ngày/ }).fill('19/9');
+  await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+  await booking.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+  await expect(booking).toHaveCount(0);
+  await page.getByRole('link', { name: '← Forecast' }).click();
+
+  await expect(same).toHaveCount(had + 1);
+  await same.last().click();
+  await expect(heading).toHaveText('Hồ sơ khách hàng');
+  await page.getByRole('link', { name: '← Forecast' }).click();
+  await expect(same.last()).toBeFocused();
+});
+
 test('with the names masked, neither the cards nor a list of the screen show a full name', async ({
   page,
 }) => {

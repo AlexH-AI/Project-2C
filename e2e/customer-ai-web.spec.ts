@@ -182,9 +182,14 @@ test('a wrong paste then a right one is ACCEPTED; two wrong ones are REJECTED', 
 
   await start.click();
   await panel.getByRole('textbox', { name: 'Dán kết quả' }).fill('Xin lỗi, tôi không chắc.');
-  await save.click();
+  await save.press('Enter');
   await expect(panel).toContainText('Câu trả lời chưa đạt — còn 1 lần thử');
   await expect(panel.getByRole('listitem')).toHaveText(['V1 · Không có khối JSON hợp lệ']);
+  // The box emptied for the next attempt turns Kiểm tra và lưu off: it keeps the focus all the same,
+  // past the next frame, when Chromium lets go of a button turned off (DR6-186, T-584).
+  await expect(save).toBeDisabled();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(save).toBeFocused();
   const retryBox = panel.getByRole('textbox', { name: 'Dán kết quả (lần thử 2 / 2)' });
   await expect(retryBox).toHaveValue('');
   await panel.getByRole('button', { name: 'Copy yêu cầu sửa' }).click();

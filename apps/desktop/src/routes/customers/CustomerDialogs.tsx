@@ -95,7 +95,8 @@ export function InvalidAlert({ count }: { count: number }) {
 /**
  * The red box a dialog shows when saving failed or its form cannot be read. It sits at the top of
  * the dialog and Lưu at its foot, so in a dialog that scrolls it comes into view as it shows, and
- * takes the focus unless a field has it (DR6-189); again when its message, a string, changes.
+ * takes the focus unless a field has it (DR6-189); again when its message changes, a string, or at
+ * each save that failed, a node of `useSaveFailure`.
  */
 export function FailureAlert({ children }: { children: ReactNode }) {
   const box = useRef<HTMLParagraphElement>(null);
@@ -116,10 +117,15 @@ export function FailureAlert({ children }: { children: ReactNode }) {
 
 /**
  * The failure of a dialog's last save, shown in a `FailureAlert` until a field changes: `edit`
- * wraps a field's setter so that typing clears it.
+ * wraps a field's setter so that typing clears it. A new node at each save that failed, its words
+ * the same or not, so that the alert comes into view and takes the focus again (T-584).
  */
 export function useSaveFailure() {
-  const [failure, setFailure] = useState<string>();
+  const [failure, setShown] = useState<ReactNode>();
+  const setFailure = useCallback(
+    (text: string | undefined) => setShown(text === undefined ? undefined : <>{text}</>),
+    [],
+  );
   const edit =
     <T,>(set: (value: T) => void) =>
     (value: T) => {

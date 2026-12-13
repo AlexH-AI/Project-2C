@@ -349,8 +349,8 @@ export function TrashSection() {
     value: kind,
     label: t('trash.kindCount', { label: t(`trash.kind.${kind}`), count: counts[kind] }),
   }));
-  // A purge that kept records leaves its button, off, which takes the focus back as its dialog
-  // goes: the notice takes it after that, as when the button went with the records (11j).
+  // A purge opened by the mouse on macOS has no button to give the focus back to, a click giving a
+  // button no focus there: the notice takes it all the same (11j, review of PR 1829).
   useEffect(() => {
     if (notice?.kind === 'purged') done.current?.focus();
   }, [notice]);
@@ -445,6 +445,8 @@ export function TrashSection() {
           )
         }
       />
+      {/* A row restored goes with its button; a purge takes its button away, or leaves it off when
+          every record left is kept: the notice takes the focus as the dialog goes (11j, DR6-186). */}
       <DialogFocusFallback value={() => done.current}>
         {restoring && (
           <RestoreDialog

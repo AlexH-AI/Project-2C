@@ -98,11 +98,13 @@ export function Toolbar({
             keeps 80 px at least. */}
         <div className="min-w-20 shrink-1000">
           {/* Cut at its end only (`clip` on x): the marks over a capital (Ổ) and the tails under
-              the line pass its 1.15 line, and `truncate` would cut them too. */}
+              the line pass its 1.15 line, and `truncate` would cut them too. A screen opened
+              gives it the focus (`useScreenFocus`) with no ring, the default of WebKit on macOS
+              too: there is nothing to act on (T-584). */}
           <h1
             ref={heading}
             tabIndex={-1}
-            className="screen-title m-0 overflow-x-clip text-ellipsis whitespace-nowrap"
+            className="screen-title m-0 overflow-x-clip text-ellipsis whitespace-nowrap outline-none"
           >
             {title}
           </h1>

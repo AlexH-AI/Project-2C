@@ -161,13 +161,18 @@ test('refuses to delete a team that still has people', async ({ page }) => {
   await teamButton(page, 'Bình Minh').click();
   await members(page, 'Bình Minh').getByRole('button', { name: 'Xóa team' }).click();
   const dialog = page.getByRole('dialog', { name: 'Xóa team Bình Minh?' });
-  await dialog.getByRole('button', { name: 'Xóa', exact: true }).click();
+  const remove = dialog.getByRole('button', { name: 'Xóa', exact: true });
+  await remove.press('Enter');
 
   await expect(dialog.getByRole('alert')).toHaveText(
     'Team còn nhân sự: chuyển hoặc xóa hết nhân sự trước khi xóa team.',
   );
   // Trying again would be refused the same: only the write lock of a data replace says to (S2-2).
-  await expect(dialog.getByRole('button', { name: 'Xóa', exact: true })).toBeDisabled();
+  // Off, it keeps the focus it had, not the page (DR6-186): Chromium lets go of a button turned off
+  // as it draws the next frame.
+  await expect(remove).toBeDisabled();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(remove).toBeFocused();
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(teamButton(page, 'Bình Minh')).toBeVisible();
 });

@@ -15,7 +15,7 @@ import {
   type AiSettings,
   type ConnectionResult,
 } from '@p2c/ai';
-import { Button, Choices, Dialog, SelectField, TextField } from '@p2c/ui';
+import { Button, Choices, Dialog, DialogFocusFallback, SelectField, TextField } from '@p2c/ui';
 import { useAppData } from '../data/AppDataContext';
 import type { OpenCodeClient } from '../data/ai-tauri';
 import { t } from '../i18n';
@@ -145,7 +145,10 @@ export function AiSection() {
         />
       </section>
       {ai.opencode ? (
-        <KeyCard client={ai.opencode} />
+        // Xóa key takes Xóa key… away with the key: the focus goes back to Lưu key (DR6-83).
+        <DialogFocusFallback value={() => document.getElementById(KEY_SAVE)}>
+          <KeyCard client={ai.opencode} />
+        </DialogFocusFallback>
       ) : (
         <section aria-labelledby="ai-key-title" className={AI_SECTION}>
           <CardHead id="ai-key-title" title={t('settingsAi.keyTitle')} />
@@ -161,6 +164,9 @@ export function AiSection() {
 type KeyOutcome =
   | { readonly kind: 'saved' }
   | { readonly kind: 'error'; readonly text: string; readonly notSaved: boolean };
+
+/** Lưu key: the focus goes there from the field, off while it saves (DR6-186), and after Xóa key. */
+const KEY_SAVE = 'ai-key-save';
 
 /** The key (mockup 1a, 1d, 1e): written only, never shown again; its status comes from Rust. */
 function KeyCard({ client }: { client: OpenCodeClient }) {
@@ -207,6 +213,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
     }
     setFieldError(undefined);
     actions.current += 1;
+    document.getElementById(KEY_SAVE)?.focus();
     setWorking(true);
     try {
       await client.setKey(checked.key);
@@ -223,6 +230,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
   };
 
   const deleteKey = async () => {
+    if (working) return;
     setOutcome(undefined);
     actions.current += 1;
     setWorking(true);
@@ -272,7 +280,14 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
           />
         </div>
         <span className="pt-6">
-          <Button type="submit" variant="primary" disabled={working}>
+          {/* Off by `aria-disabled` while it saves, as the buttons below: they keep the focus
+              (DR6-186); `onSubmit` and `deleteKey` run nothing then. */}
+          <Button
+            id={KEY_SAVE}
+            type="submit"
+            variant="primary"
+            aria-disabled={working || undefined}
+          >
             {t('settingsAi.keySave')}
           </Button>
         </span>
@@ -291,7 +306,11 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
       )}
       {stored && (
         <div>
-          <Button variant="danger" disabled={working} onClick={() => setConfirming(true)}>
+          <Button
+            variant="danger"
+            aria-disabled={working || undefined}
+            onClick={() => !working && setConfirming(true)}
+          >
             {t('settingsAi.keyDeleteOpen')}
           </Button>
         </div>
@@ -308,7 +327,11 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
               <Button disabled={working} onClick={() => setConfirming(false)}>
                 {t('settingsAi.cancel')}
               </Button>
-              <Button variant="danger" disabled={working} onClick={() => void deleteKey()}>
+              <Button
+                variant="danger"
+                aria-disabled={working || undefined}
+                onClick={() => void deleteKey()}
+              >
                 {t('settingsAi.keyDelete')}
               </Button>
             </>
@@ -362,6 +385,7 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
   }, [jobs, kept]);
 
   const check = () => {
+    if (busy) return;
     const call = ai.call();
     const run = async (): Promise<Checked> => {
       let result: ConnectionResult | null;
@@ -390,7 +414,9 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
         <p className="m-0 text-fg-3">{t('settingsAi.checkMock')}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={busy} onClick={check}>
+          {/* Off by `aria-disabled` while a request runs, as its own click starts one: it keeps
+              the focus (DR6-186). */}
+          <Button aria-disabled={busy || undefined} onClick={check}>
             {t('settingsAi.check')}
           </Button>
           {running && (

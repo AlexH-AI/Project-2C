@@ -34,14 +34,17 @@ async function expectInside(box: Locator, link: string, texts: number, what: str
 
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
-async function createCustomer(page: Page) {
+/** A new customer, opened on its profile; `born`, with a birth year and gender, which make KYC v1. */
+async function createCustomer(page: Page, born = true) {
   await page.goto('/#/customers');
   await page.getByRole('button', { name: '+ Khách hàng' }).click();
   const dialog = page.getByRole('dialog', { name: 'Khách hàng mới' });
   await dialog.getByRole('textbox', { name: 'Họ tên' }).fill(NAME);
   await dialog.getByRole('combobox', { name: 'RM phụ trách' }).selectOption({ index: 1 });
-  await dialog.getByRole('textbox', { name: /^Ngày sinh/ }).fill('1984');
-  await dialog.getByRole('radio', { name: 'Nữ' }).check();
+  if (born) {
+    await dialog.getByRole('textbox', { name: /^Ngày sinh/ }).fill('1984');
+    await dialog.getByRole('radio', { name: 'Nữ' }).check();
+  }
   await dialog.getByRole('button', { name: 'Lưu KH' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('link', { name: new RegExp(NAME) }).click();
@@ -665,4 +668,31 @@ test('the box of a change that matters, in 7a and 7d, marks the version it saves
   await expect(resolve).toBeHidden();
   await expect(latest).toContainText('kyc v4');
   await expect(latest).toContainText('thay đổi quan trọng');
+});
+
+// T-584: 7a of a customer with no KYC version yet. Its facts are labelled as its fields are (mockup
+// kyc-forms.html `.field > .label`), and the box of a change that matters says why it is ticked:
+// the first version, not a cốt lõi trường.
+test('7a of a customer with no KYC version: facts labelled as a field, the box ticked for the first version', async ({
+  page,
+}) => {
+  await createCustomer(page, false);
+  await page.getByRole('button', { name: '+ Ghi chú KYC' }).click();
+  const dialog = page.getByRole('dialog', { name: `Ghi chú KYC · ${NAME}` });
+  const look = (label: Locator) =>
+    label.evaluate((node) => {
+      const { fontSize, fontWeight, color } = getComputedStyle(node);
+      return { fontSize, fontWeight, color };
+    });
+  expect(await look(dialog.getByText('Dữ kiện từ ghi chú này', { exact: true }))).toEqual(
+    await look(dialog.locator('label').filter({ hasText: /^Ghi chú/ })),
+  );
+  await dialog.getByRole('combobox', { name: 'Trường' }).selectOption({ label: 'Nghề nghiệp' });
+  await dialog.getByRole('textbox', { name: 'Giá trị' }).fill('Kỹ sư');
+  await dialog.getByRole('button', { name: 'Thêm dữ kiện' }).click();
+  const material = dialog.getByRole('checkbox', { name: /^thay đổi quan trọng/ });
+  await expect(material).toBeChecked();
+  await expect(material).toBeDisabled();
+  await expect(dialog).toContainText('tự động vì là phiên bản KYC đầu tiên');
+  await expect(dialog).not.toContainText('vì đổi trường cốt lõi');
 });

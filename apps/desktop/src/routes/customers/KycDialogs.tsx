@@ -28,7 +28,7 @@ import {
 import { Button, Choices, Dialog, SelectField, TextField } from '@p2c/ui';
 import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, joinParts, t, type MessageKey } from '../../i18n';
-import { useMasked } from '../../shell/NameMask';
+import { ReadDots, useMasked } from '../../shell/NameMask';
 import { ALERT, BADGE } from '../classes';
 import { Actions, FailureAlert, useDateField } from './CustomerDialogs';
 import { factWords, YES_NO } from './CustomerKyc';
@@ -130,17 +130,20 @@ function FactValue({
     <>
       {has.length > 0 && (
         <p id={currentId} className="m-0 text-xs wrap-anywhere text-warn tabular-nums">
-          {t('kycNote.current', {
-            values: has
-              .map((fact) =>
-                t('kycNote.currentValue', {
-                  value: factWords(field, fact.value, masked),
-                  code: factCode(fact.seq),
-                  date: formatDate(fact.confirmedDate),
-                }),
-              )
-              .join(t('sep.semicolon')),
-          })}
+          {/* Masked, its words read "đã ẩn", as everywhere they show as dots (T-584). */}
+          <ReadDots
+            text={t('kycNote.current', {
+              values: has
+                .map((fact) =>
+                  t('kycNote.currentValue', {
+                    value: factWords(field, fact.value, masked),
+                    code: factCode(fact.seq),
+                    date: formatDate(fact.confirmedDate),
+                  }),
+                )
+                .join(t('sep.semicolon')),
+            })}
+          />
         </p>
       )}
       {kycFieldType(field) === 'boolean' ? (
@@ -331,7 +334,7 @@ export function KycNoteDialog({
         required
       />
       <div ref={factsBox} className="flex flex-col gap-2 border-t border-border pt-3">
-        <span id="kyc-note-facts" className="font-medium">
+        <span id="kyc-note-facts" className="field-label">
           {t('kycNote.facts')}
         </span>
         <span className="text-xs text-fg-3">{t('kycNote.factsHelp')}</span>
@@ -344,7 +347,7 @@ export function KycNoteDialog({
               >
                 <b className="flex-1">{t(`kycField.${fact.field}`)}</b>
                 <span className="min-w-0 flex-1 wrap-anywhere">
-                  {factWords(fact.field, fact.value, masked)}
+                  <ReadDots text={factWords(fact.field, fact.value, masked)} />
                 </span>
                 <span className={`${BADGE} ${fact.conflict ? 'text-danger' : 'text-info'}`}>
                   {t(
@@ -462,7 +465,11 @@ export function ResolveKycDialog({
           disabled: option.disabled,
           label: (
             <span className="flex min-w-0 flex-col wrap-anywhere">
-              <b>{t('kycResolve.value', { value: factWords(field, option.value, masked) })}</b>
+              <b>
+                <ReadDots
+                  text={t('kycResolve.value', { value: factWords(field, option.value, masked) })}
+                />
+              </b>
               <span className="text-xs text-fg-3 tabular-nums">
                 {t(option.source === 'SYSTEM' ? 'kycResolve.systemSource' : 'kycResolve.source', {
                   code: option.code,
@@ -555,7 +562,9 @@ export function ConfirmFactDialog({
       {error && <FailureAlert>{error}</FailureAlert>}
       <p className={`${ALERT} border-border`}>
         {t('kycConfirm.quote')}{' '}
-        <b>{t('kycConfirm.quoted', { value: masked.text(proposal.quote) })}</b>
+        <b>
+          <ReadDots text={t('kycConfirm.quoted', { value: masked.text(proposal.quote) })} />
+        </b>
       </p>
       <FactValue
         field={field}
