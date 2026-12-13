@@ -249,7 +249,7 @@ function Pace({ view: { pace, sunday } }: { view: ForecastView }) {
             {t('sep.dot')} {t(sunday ? 'forecast.pace.nextWeek' : 'forecast.pace.week')}{' '}
             <b className={STRONG}>{money(pace.weekExpected)}</b>
           </span>
-          {/* Below or on the nhịp, in its pill (mockup `.delta`), as all small red text. */}
+          {/* Below or on the nhịp, in its pill (mockup `.delta`): red reads 4.5:1 only so. */}
           <span className={`${CHANGE_PILL} ${pace.under > 0 ? 'text-danger' : 'text-ok'}`}>
             {pace.under > 0
               ? t('forecast.pace.under', { amount: money(pace.under) })

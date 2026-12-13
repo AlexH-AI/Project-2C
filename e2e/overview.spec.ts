@@ -567,13 +567,13 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
   await expect(lead).toContainText('Kỳ Ngày chỉ có một điểm nên không vẽ đường lũy kế.');
 });
 
-// D8b (mockup #states "Lỗi trong một thẻ"; components.html 10).
-test('a chart that fails to draw says so in its card alone; Thử lại draws it again', async ({
-  page,
-}) => {
-  const stages = 'Diễn biến khách hàng theo nhóm';
-  // The chart reads its colours from the style of its box: failing that read for the stage chart
-  // alone makes its drawing throw, and no other.
+const STAGES = 'Diễn biến khách hàng theo nhóm';
+
+/**
+ * The chart reads its colours from the style of its box: failing that read for the stage chart
+ * alone makes its drawing throw, and no other, until the test sets `p2cChartFixed`.
+ */
+async function breakStageChart(page: Page) {
   await page.addInitScript((label) => {
     const read = window.getComputedStyle;
     window.getComputedStyle = function (element: Element, pseudo?: string | null) {
@@ -583,7 +583,14 @@ test('a chart that fails to draw says so in its card alone; Thử lại draws it
       }
       return read.call(window, element, pseudo);
     };
-  }, stages);
+  }, STAGES);
+}
+
+// D8b (mockup #states "Lỗi trong một thẻ"; components.html 10).
+test('a chart that fails to draw says so in its card alone; Thử lại draws it again', async ({
+  page,
+}) => {
+  await breakStageChart(page);
   await openOverview(page);
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
 
@@ -599,7 +606,20 @@ test('a chart that fails to draw says so in its card alone; Thử lại draws it
   await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(block.getByRole('img', { name: stages }).locator('svg')).toHaveCount(1);
+  await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+});
+
+// Another scope draws a chart that failed again, as it does a whole screen that failed.
+test('a chart that failed draws again when another scope is picked', async ({ page }) => {
+  await breakStageChart(page);
+  await openOverview(page);
+  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+  await expect(block.getByRole('alert')).toContainText('Không vẽ được diễn biến KH theo nhóm');
+
+  await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
+  await pickScope(page, { team: 'Sao Mai' });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
 });
 
 /**
@@ -773,8 +793,13 @@ test('at 1 100 × 700 the headers of So sánh team break over lines and the tabl
   await page.addInitScript(() => localStorage.setItem('p2c.language', 'en'));
   await page.goto('/#/overview');
   const table = page.getByRole('table', { name: 'So sánh team' });
+  // The headers of English are there: the case does not measure the Vietnamese ones.
+  await expect(table.getByRole('columnheader', { name: 'Policies cancelled' })).toBeVisible();
   await table.getByRole('button').first().click();
   await expect(table.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true');
+  const header = table.getByRole('columnheader').nth(1);
+  await expect(header).toHaveCSS('white-space', 'normal');
+  await expect(header).toHaveCSS('vertical-align', 'bottom');
 
   const fit = await table.evaluate((node) => {
     const card = node.closest('section')!;

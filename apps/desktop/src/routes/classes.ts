@@ -54,8 +54,9 @@ export const HEADING = 'm-0 text-sm font-medium text-heading';
 /**
  * What every pill of the app is: its words on one line, on a fill of their own colour mixed into
  * --bg-0 (`label-fill` of theme.css), which reads 4.5:1 on a card, a chosen row and the brightest
- * glass of macOS where a tint let through, or the colour bare, does not. So small red text always
- * stands in one (DS-4). Where a pill is used adds its colour.
+ * glass of macOS where a tint let through, or the colour bare, does not: the small red figures and
+ * changes of Tổng quan, Forecast and Sổ số stand in one (DS-4). Where a pill is used adds its
+ * colour.
  */
 const PILL = 'label-fill whitespace-nowrap';
 

@@ -33,24 +33,23 @@ describe('written in one place', () => {
 // Mockup tong-quan.html `#highlights`: the marks of luật 2, 3 and 4 are icons of `packages/ui`,
 // drawn as the mockup's `<symbol>`; Điểm nhấn draws none of its own.
 describe('the marks of Điểm nhấn', () => {
-  const mockup = readFileSync(
-    new URL('../../../../../docs/design/mockups/tong-quan.html', import.meta.url),
-    'utf8',
-  );
-  const symbol = (id: string) =>
-    new RegExp(`<symbol id="${id}" viewBox="0 0 24 24">(.*?)</symbol>`).exec(mockup)?.[1];
   const drawn = (name: NavIconName) =>
     /^<svg[^>]*>(.*)<\/svg>$/
       .exec(renderToStaticMarkup(<NavIcon name={name} />))?.[1]
       ?.replace(/><\/\w+>/g, ' />');
 
+  // The inside of `#i-clock`, `#i-coin` and `#i-target` of tong-quan.html (G3 đợt c), as written
+  // there (as NavIcon.test.ts of `packages/ui` copies those of app-shell.html).
+  const RING = '<circle cx="12" cy="12" r="8.5" />';
   it.each([
-    ['clock', 'i-clock'],
-    ['coin', 'i-coin'],
-    ['target', 'i-target'],
-  ] as const)('draws `%s` as the mockup draws #%s', (name, id) => {
-    expect(symbol(id)).toBeDefined();
-    expect(drawn(name)).toBe(symbol(id));
+    ['clock', `${RING}<path d="M12 7.5V12l3 2" />`],
+    [
+      'coin',
+      `${RING}<path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.7 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.3 0-2.2-.5-2.6-1.4M12 6.5v11" />`,
+    ],
+    ['target', `${RING}<circle cx="12" cy="12" r="4.5" /><path d="M12 12v.01" />`],
+  ] as const)('draws `%s` as the mockup does', (name, mockup) => {
+    expect(drawn(name)).toBe(mockup);
   });
 
   it('Highlights.tsx draws no icon of its own', () => {

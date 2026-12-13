@@ -28,7 +28,7 @@ const NAME = `${CELL} text-left wrap-anywhere`;
 /** An RM under its team steps in 38 px, in a narrow window too (ui2.css `.tbl tr.rm td:first-child`). */
 const STEP_IN = 'pl-9.5 max-xl:pl-9.5';
 const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
-/** A 0 fainter; a Doanh số below 0 red, in its pill (`BELOW_ZERO`), as all small red text. */
+/** A 0 fainter; a Doanh số below 0 red, in its pill (`BELOW_ZERO`), as on Forecast and Sổ số. */
 const LOOK = { zero: 'text-fg-3', negative: 'text-danger' } as const;
 /**
  * On the fill of a team that is open, a 0 is one step lighter, as `row-hover` makes it on a row

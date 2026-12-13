@@ -414,8 +414,9 @@ test('a Doanh số below 0 of So sánh team reads 4.5:1 on a team, the team open
   }
 });
 
-// Small red text, one answer everywhere (DS-4, as So sánh team above): --danger stands in a pill of
-// its own fill, which reads 4.5:1 over the brightest glass where the colour bare does not. A figure
+// The small red text of Tổng quan, Forecast and Sổ số, one answer (DS-4, as So sánh team above):
+// --danger stands in a pill of its own fill, which reads 4.5:1 over the brightest glass where the
+// colour bare does not. A figure
 // of 26 px is large text (WCAG 1.4.3), 3:1, and stays bare, as the lead number of Tổng quan.
 test('small red text reads 4.5:1 over the brightest glass: a change of the six tiles, of the nhịp of Forecast, a figure below 0 of Forecast and of Sổ số', async ({
   page,
