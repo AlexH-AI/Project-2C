@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,7 +15,7 @@ import {
   type AiSettings,
   type ConnectionResult,
 } from '@p2c/ai';
-import { Button, Choices, Dialog, SelectField, TextField } from '@p2c/ui';
+import { Button, Choices, Dialog, DialogFocusFallback, SelectField, TextField } from '@p2c/ui';
 import { useAppData } from '../data/AppDataContext';
 import type { OpenCodeClient } from '../data/ai-tauri';
 import { t } from '../i18n';
@@ -146,7 +145,10 @@ export function AiSection() {
         />
       </section>
       {ai.opencode ? (
-        <KeyCard client={ai.opencode} />
+        // Xóa key takes Xóa key… away with the key: the focus goes back to Lưu key (DR6-83).
+        <DialogFocusFallback value={() => document.getElementById(KEY_SAVE)}>
+          <KeyCard client={ai.opencode} />
+        </DialogFocusFallback>
       ) : (
         <section aria-labelledby="ai-key-title" className={AI_SECTION}>
           <CardHead id="ai-key-title" title={t('settingsAi.keyTitle')} />
@@ -163,6 +165,9 @@ type KeyOutcome =
   | { readonly kind: 'saved' }
   | { readonly kind: 'error'; readonly text: string; readonly notSaved: boolean };
 
+/** Lưu key: the focus goes there from the field, off while it saves (DR6-186), and after Xóa key. */
+const KEY_SAVE = 'ai-key-save';
+
 /** The key (mockup 1a, 1d, 1e): written only, never shown again; its status comes from Rust. */
 function KeyCard({ client }: { client: OpenCodeClient }) {
   const [stored, setStored] = useState<boolean>();
@@ -171,8 +176,6 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
   const [outcome, setOutcome] = useState<KeyOutcome>();
   const [working, setWorking] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  // The focus goes from the field, off while it saves, to Lưu key (DR6-186).
-  const saveId = useId();
   // Each save or delete makes a status read before it out of date (DR5-37); one that fails changed
   // nothing, so the status is read again (R2-14).
   const actions = useRef(0);
@@ -210,7 +213,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
     }
     setFieldError(undefined);
     actions.current += 1;
-    document.getElementById(saveId)?.focus();
+    document.getElementById(KEY_SAVE)?.focus();
     setWorking(true);
     try {
       await client.setKey(checked.key);
@@ -279,7 +282,12 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
         <span className="pt-6">
           {/* Off by `aria-disabled` while it saves, as the buttons below: they keep the focus
               (DR6-186); `onSubmit` and `deleteKey` run nothing then. */}
-          <Button id={saveId} type="submit" variant="primary" aria-disabled={working || undefined}>
+          <Button
+            id={KEY_SAVE}
+            type="submit"
+            variant="primary"
+            aria-disabled={working || undefined}
+          >
             {t('settingsAi.keySave')}
           </Button>
         </span>

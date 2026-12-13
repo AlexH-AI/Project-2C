@@ -487,4 +487,12 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   );
   await expect(check).toBeFocused();
   expect(await page.evaluate(() => window.exe.aiCalls)).toHaveLength(1);
+
+  // Xóa key takes Xóa key… away with the key: the focus goes back to Lưu key, not to the page.
+  await card.getByRole('button', { name: 'Xóa key…' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Xóa API key OpenCode?' });
+  await dialog.getByRole('button', { name: 'Xóa key' }).press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toContainText('Chưa có key');
+  await expect(save).toBeFocused();
 });
