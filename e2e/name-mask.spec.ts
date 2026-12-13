@@ -215,6 +215,11 @@ test('what was typed or written by the AI shows as dots: a note, a trigger, KYC 
     /^AI đề xuất: Tình trạng hôn nhân: •••đã ẩn \("•••đã ẩn"\)/,
     /^AI đề xuất: Số con: 2 \("•••đã ẩn"\)/,
   ]);
+  // The quote in the dialog of Xác nhận reads "đã ẩn" too (T-584).
+  await proposals.first().getByRole('button', { name: 'Xác nhận' }).click();
+  const confirm = page.getByRole('dialog', { name: '+ Dữ kiện · Tình trạng hôn nhân' });
+  await expect(confirm).toContainText(`"${HIDDEN}"`);
+  await page.keyboard.press('Escape');
   await eye(page).click();
   await expect(proposals.first()).toContainText('Đã kết hôn');
   // Facts in words and numbers, and an analysis of them.
@@ -250,12 +255,18 @@ test('what was typed or written by the AI shows as dots: a note, a trigger, KYC 
   await expect(timeline).not.toContainText(note);
   await expect(item).toContainText(HIDDEN);
   await expect(item).not.toContainText(said.slice(0, 20));
-  // A trường's current value, said in a new note's dialog: dots too.
+  // A trường's current value, said in a new note's dialog, and a fact added there: dots too, read
+  // "đã ẩn" (T-584).
   await page.getByRole('button', { name: '+ Ghi chú KYC' }).click();
   const another = page.getByRole('dialog', { name: 'Ghi chú KYC · H. C. T.' });
   await another.getByRole('combobox', { name: 'Trường' }).selectOption({ label: 'Nghề nghiệp' });
-  await expect(another).toContainText('Đang có: •••');
+  await expect(another).toContainText(`Đang có: ${HIDDEN}`);
   await expect(another).not.toContainText('Bác sĩ');
+  await another.getByRole('textbox', { name: 'Giá trị' }).fill('Kỹ sư');
+  await another.getByRole('button', { name: 'Thêm dữ kiện' }).click();
+  await expect(another.getByRole('list', { name: 'Dữ kiện từ ghi chú này' })).toContainText(
+    `Nghề nghiệp${HIDDEN}`,
+  );
   await page.keyboard.press('Escape');
 });
 

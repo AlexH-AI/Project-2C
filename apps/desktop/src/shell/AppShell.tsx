@@ -40,15 +40,30 @@ import { Sidebar } from './Sidebar';
 import { ToastProvider, ToastRegion } from './Toasts';
 import { forgetWays, navigate, openWay, returnTo, useRoute, wayBack } from './useRoute';
 
-/**
- * The link on the screen shown to the page `href`: one of "Mở" (`data-open`) first, the one a page
- * opened by it shrinks back to, else any. The focus and the way back of "Mở" find the same one.
- */
-function linkTo(main: HTMLElement | null, href: string): HTMLElement | undefined {
+/** The links on the screen shown to the page `href`, and those of them of "Mở" (`data-open`). */
+function linksTo(main: HTMLElement | null, href: string) {
   const links = [...(main?.querySelectorAll<HTMLElement>('a[href]') ?? [])].filter(
     (link) => link.getAttribute('href') === href,
   );
-  return links.find((link) => link.hasAttribute('data-open')) ?? links[0];
+  return { links, opens: links.filter((link) => link.hasAttribute('data-open')) };
+}
+
+/**
+ * Which link of "Mở" opened a page from a screen, by its place among those to that page: a
+ * customer may have two cards in a week (T-584). By the screen and the page, as a page opened so
+ * may open another.
+ */
+type Opened = Map<string, number>;
+const openedKey = (screen: string, page: string) => `${screen} ${page}`;
+
+/**
+ * The link on the screen shown to the page `href`: the one of "Mở" (`data-open`) at `at`, the
+ * one that opened it, which the page shrinks back to; else the first of them; else any. The focus
+ * and the way back of "Mở" find the same one.
+ */
+function linkTo(main: HTMLElement | null, href: string, at = 0): HTMLElement | undefined {
+  const { links, opens } = linksTo(main, href);
+  return opens[at] ?? opens[0] ?? links[0];
 }
 
 /**
@@ -59,7 +74,12 @@ function linkTo(main: HTMLElement | null, href: string): HTMLElement | undefined
  * top (DR6-81), the card just seen in view.
  * The exe's title bar does not follow the page's title (Tauri 2): its window is given the name too.
  */
-function useScreenFocus(route: Route, name: string, appWindow: AppWindow | undefined) {
+function useScreenFocus(
+  route: Route,
+  name: string,
+  appWindow: AppWindow | undefined,
+  opened: Opened,
+) {
   const heading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -74,13 +94,13 @@ function useScreenFocus(route: Route, name: string, appWindow: AppWindow | undef
     const before = shown.current;
     shown.current = hash;
     if (before === hash) return;
-    const seen = linkTo(main.current, before);
+    const seen = linkTo(main.current, before, opened.get(openedKey(hash, before)));
     if (seen && (onCustomers || seen.hasAttribute('data-open'))) seen.focus();
     else {
       window.scrollTo(0, 0);
       heading.current?.focus({ preventScroll: true });
     }
-  }, [hash, onCustomers]);
+  }, [hash, onCustomers, opened]);
   return { heading, main };
 }
 
@@ -146,7 +166,7 @@ const grower = (link: HTMLElement): HTMLElement =>
  * screen (the sidebar, any other link) forgets the ways back. Gives the click handler of `main`,
  * and `still`: set while "Mở" draws a screen, which comes as one block ("Hiện" does not play).
  */
-function useOpen(main: RefObject<HTMLElement | null>, hash: string) {
+function useOpen(main: RefObject<HTMLElement | null>, hash: string, opened: Opened) {
   const still = useRef(false);
   useEffect(() => forgetWays(hash), [hash]);
   const go = (to: string, moving: boolean) => {
@@ -166,13 +186,14 @@ function useOpen(main: RefObject<HTMLElement | null>, hash: string) {
     if (link.hasAttribute('data-open')) {
       event.preventDefault();
       openWay({ from: hash, scroll: window.scrollY, to });
+      opened.set(openedKey(hash, to), linksTo(main.current, to).opens.indexOf(link));
       openFrom(grower(link), (moving) => go(to, moving), { to: () => main.current });
     } else if (back && to === back.from) {
       event.preventDefault();
       wayBack(hash, true);
       // The link of the page on the screen returned to, if it is still there.
       const shown = () => {
-        const link = linkTo(main.current, back.to);
+        const link = linkTo(main.current, back.to, opened.get(openedKey(to, back.to)));
         return link ? grower(link) : null;
       };
       const change = (moving: boolean) => {
@@ -206,8 +227,9 @@ function Shell({ appWindow }: { appWindow?: AppWindow }) {
   const { teams, people } = useTables();
   const route = useRoute((parsed) => resolveRoute(parsed, people));
   const title = screenTitle(route, people);
-  const { heading, main } = useScreenFocus(route, title, appWindow);
-  const { onOpen, still } = useOpen(main, routeToHash(route));
+  const [opened] = useState<Opened>(() => new Map());
+  const { heading, main } = useScreenFocus(route, title, appWindow, opened);
+  const { onOpen, still } = useOpen(main, routeToHash(route), opened);
   useRise(main, heading, routeToHash(route), still);
   // The charts of the screen the app opens on wait for its first frame (T-525); before theirs.
   useLayoutEffect(() => chartsAfterFirstFrame(), []);

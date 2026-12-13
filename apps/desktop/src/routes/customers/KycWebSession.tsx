@@ -5,6 +5,7 @@ import { saveChatGptAnswer, type WebAnswerOutcome } from '../../data/ai-analysis
 import { useAppData } from '../../data/AppDataContext';
 import { t } from '../../i18n';
 import { ALERT } from '../classes';
+import { withNode } from '../i18n-node';
 import { webAfter, webChip, webFailure, type AiPanelIssue, type AiPanelWeb } from './ai-panel-view';
 
 const ROW = 'flex flex-wrap items-center gap-2';
@@ -75,7 +76,9 @@ export function KycWebSession({
     const opened = await app.ai.web.openChatGpt();
     update({ openFailed: !opened });
   };
+  const blank = isBlankWebAnswer(pasted);
   const check = () => {
+    if (blank) return;
     const outcome = saveChatGptAnswer(app, web, pasted);
     onChecked(outcome);
     const next = webAfter(web, outcome);
@@ -101,7 +104,10 @@ export function KycWebSession({
             <Button variant="primary" onClick={() => void copy(web.retry!.message)}>
               {t('aiPanel.web.copyFix')}
             </Button>
-            <span className="text-xs text-fg-2">{withSameChat(t('aiPanel.web.copyFixHelp'))}</span>
+            {/* "cùng cuộc chat" in bold, as mockup 4g shows it. */}
+            <span className="text-xs text-fg-2">
+              {withNode(t('aiPanel.web.copyFixHelp'), 'where', <b>{t('aiPanel.web.sameChat')}</b>)}
+            </span>
           </div>
         </>
       ) : (
@@ -174,23 +180,17 @@ export function KycWebSession({
         <Button onClick={() => onChange(null)}>{t('aiPanel.cancel')}</Button>
         {/* Off for a blank paste, by the rule of `checkWebAnswer` (review of PR 1066): characters
             that show nothing are blank too (DR6-168); a paste too long to be read never is
-            (DR5-09). */}
-        <Button variant="primary" disabled={isBlankWebAnswer(pasted)} onClick={check}>
+            (DR5-09). On the second attempt by `aria-disabled`: its own click emptied the box,
+            and it keeps the focus (DR6-186). */}
+        <Button
+          variant="primary"
+          disabled={blank && !second}
+          aria-disabled={(blank && second) || undefined}
+          onClick={check}
+        >
           {t('aiPanel.web.save')}
         </Button>
       </div>
     </div>
-  );
-}
-
-/** The help line with "cùng cuộc chat" in bold, as mockup 4g shows it. */
-function withSameChat(text: string) {
-  const [before, after] = text.split('{where}');
-  return (
-    <>
-      {before}
-      <b>{t('aiPanel.web.sameChat')}</b>
-      {after}
-    </>
   );
 }

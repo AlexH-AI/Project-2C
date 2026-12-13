@@ -7,9 +7,10 @@ import { extractFromNote } from '../../data/ai-analysis';
 import { useAppData } from '../../data/AppDataContext';
 import { fillSlots, t } from '../../i18n';
 import { apartLabel, ReadDots, TypedText, useMasked } from '../../shell/NameMask';
+import { withNode } from '../i18n-node';
 import { factWords, UpdateHead, VersionLines } from './CustomerKyc';
 import { busyElsewhere, extractionButton, extractionView } from './extraction-view';
-import { AiErrorText, AiRunStatus } from './KycIntelligence';
+import { AiErrorText, AiRunStatus, OFF } from './KycIntelligence';
 import type { TimelineVersion } from './kyc-view';
 import { useAiJob } from './use-ai-job';
 
@@ -22,13 +23,13 @@ type ConfirmProposal = (note: KycNoteRecord, proposal: ExtractedFact, onSaved: (
  */
 function Proposed({ fact }: { fact: ExtractedFact }) {
   const masked = useMasked();
-  const [before, after = ''] = t('extraction.proposed').split('{field}');
-  return (
-    <>
-      {before}
-      <b>{t(`kycField.${fact.field}`)}</b>
+  return withNode(
+    t('extraction.proposed'),
+    'field',
+    <b>{t(`kycField.${fact.field}`)}</b>,
+    (after) => (
       <ReadDots text={fillSlots(after, { value: factWords(fact.field, fact.value, masked) })} />
-    </>
+    ),
   );
 }
 
@@ -84,7 +85,7 @@ export function NoteEvent({
     if (active && active !== document.body) return;
     [focusTo.id, buttonId, textId]
       .map((id) => document.getElementById(id))
-      .find((node) => node && !(node instanceof HTMLButtonElement && node.disabled))
+      .find((node) => node && !node.matches(OFF))
       ?.focus();
   }, [focusTo, buttonId, textId]);
   const thenFocus = (action: () => void) => () => {
@@ -115,11 +116,14 @@ export function NoteEvent({
           <Button
             id={buttonId}
             size="sm"
-            disabled={busy || button.tooShort}
+            // Off by `aria-disabled` while a request runs, as its own click starts one: it keeps
+            // the focus (DR6-186).
+            disabled={button.tooShort}
+            aria-disabled={busy || undefined}
             title={button.tooShort ? t('extraction.tooShort') : undefined}
             // One per note of the timeline: named by its day (DR6-184, CLR6-D5).
             aria-label={apartLabel(t('extraction.button'), [formatDate(note.createdDate)])}
-            onClick={extract}
+            onClick={() => !busy && extract()}
           >
             {t('extraction.button')}
           </Button>

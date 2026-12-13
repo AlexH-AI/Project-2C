@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -170,6 +171,8 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
   const [outcome, setOutcome] = useState<KeyOutcome>();
   const [working, setWorking] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // The focus goes from the field, off while it saves, to Lưu key (DR6-186).
+  const saveId = useId();
   // Each save or delete makes a status read before it out of date (DR5-37); one that fails changed
   // nothing, so the status is read again (R2-14).
   const actions = useRef(0);
@@ -207,6 +210,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
     }
     setFieldError(undefined);
     actions.current += 1;
+    document.getElementById(saveId)?.focus();
     setWorking(true);
     try {
       await client.setKey(checked.key);
@@ -223,6 +227,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
   };
 
   const deleteKey = async () => {
+    if (working) return;
     setOutcome(undefined);
     actions.current += 1;
     setWorking(true);
@@ -272,7 +277,9 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
           />
         </div>
         <span className="pt-6">
-          <Button type="submit" variant="primary" disabled={working}>
+          {/* Off by `aria-disabled` while it saves, as the buttons below: they keep the focus
+              (DR6-186); `onSubmit` and `deleteKey` run nothing then. */}
+          <Button id={saveId} type="submit" variant="primary" aria-disabled={working || undefined}>
             {t('settingsAi.keySave')}
           </Button>
         </span>
@@ -291,7 +298,11 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
       )}
       {stored && (
         <div>
-          <Button variant="danger" disabled={working} onClick={() => setConfirming(true)}>
+          <Button
+            variant="danger"
+            aria-disabled={working || undefined}
+            onClick={() => !working && setConfirming(true)}
+          >
             {t('settingsAi.keyDeleteOpen')}
           </Button>
         </div>
@@ -308,7 +319,11 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
               <Button disabled={working} onClick={() => setConfirming(false)}>
                 {t('settingsAi.cancel')}
               </Button>
-              <Button variant="danger" disabled={working} onClick={() => void deleteKey()}>
+              <Button
+                variant="danger"
+                aria-disabled={working || undefined}
+                onClick={() => void deleteKey()}
+              >
                 {t('settingsAi.keyDelete')}
               </Button>
             </>
@@ -362,6 +377,7 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
   }, [jobs, kept]);
 
   const check = () => {
+    if (busy) return;
     const call = ai.call();
     const run = async (): Promise<Checked> => {
       let result: ConnectionResult | null;
@@ -390,7 +406,9 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
         <p className="m-0 text-fg-3">{t('settingsAi.checkMock')}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={busy} onClick={check}>
+          {/* Off by `aria-disabled` while a request runs, as its own click starts one: it keeps
+              the focus (DR6-186). */}
+          <Button aria-disabled={busy || undefined} onClick={check}>
             {t('settingsAi.check')}
           </Button>
           {running && (

@@ -462,6 +462,14 @@ test('a refused save of 6c is said in view, naming the field (DR6-189)', async (
   );
   await expect(alert).toBeInViewport();
   await expect(alert).toBeFocused();
+  // Saved again from the foot, nothing changed: the same refusal comes into view and takes the
+  // focus again (T-584).
+  await o.dialog.getByRole('textbox', { name: /^Ngày hẹn tiếp/ }).hover();
+  await page.mouse.wheel(0, 2_000);
+  await expect(alert).not.toBeInViewport();
+  await o.dialog.getByRole('button', { name: 'Lưu kết quả + tạo lịch' }).press('Enter');
+  await expect(alert).toBeInViewport();
+  await expect(alert).toBeFocused();
   // Fixed, it saves.
   await o.nextStep.fill('Gửi bảng minh họa');
   await o.dialog.getByRole('button', { name: 'Lưu kết quả + tạo lịch' }).click();

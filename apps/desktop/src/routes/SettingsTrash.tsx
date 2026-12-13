@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { listTrash, type Database, type TrashRow } from '@p2c/db';
 import type { CalendarDate } from '@p2c/domain';
 import {
@@ -349,12 +349,6 @@ export function TrashSection() {
     value: kind,
     label: t('trash.kindCount', { label: t(`trash.kind.${kind}`), count: counts[kind] }),
   }));
-  // A purge that kept records leaves its button, off, which takes the focus back as its dialog
-  // goes: the notice takes it after that, as when the button went with the records (11j).
-  useEffect(() => {
-    if (notice?.kind === 'purged') done.current?.focus();
-  }, [notice]);
-
   return (
     <section aria-labelledby="trash-title" className={SETTINGS_SECTION}>
       <div className="mb-1 flex items-baseline gap-2">
@@ -445,6 +439,8 @@ export function TrashSection() {
           )
         }
       />
+      {/* A row restored goes with its button; a purge takes its button away, or leaves it off when
+          every record left is kept: the notice takes the focus as the dialog goes (11j, DR6-186). */}
       <DialogFocusFallback value={() => done.current}>
         {restoring && (
           <RestoreDialog

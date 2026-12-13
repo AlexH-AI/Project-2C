@@ -188,6 +188,7 @@ export function DeletePersonDialog({
   const inUse = isPersonInUse(usage);
 
   const remove = () => {
+    if (inUse || final) return;
     try {
       data.run((db) => softDeletePerson(db, person.id));
       undo('person', person.id);
@@ -209,7 +210,14 @@ export function DeletePersonDialog({
       actions={
         <>
           <Button onClick={onClose}>{t('team.close')}</Button>
-          <Button type="submit" variant="danger" disabled={inUse || final}>
+          {/* Off from the start for a person in use; refused for good, by `aria-disabled`, as its
+              own click turned it off: it keeps the focus (DR6-186). */}
+          <Button
+            type="submit"
+            variant="danger"
+            disabled={inUse}
+            aria-disabled={final || undefined}
+          >
             {t('team.deleteConfirm')}
           </Button>
         </>

@@ -130,6 +130,9 @@ test('a new screen takes the focus on its heading and names the window; back on 
   await page.keyboard.press('Enter');
   await expect(heading).toHaveText('Hồ sơ khách hàng');
   await expect(heading).toBeFocused();
+  // No ring of the browser round it, reached by the keyboard too: only the screen changed, there
+  // is nothing to act on (T-584, the default ring of WebKit on macOS).
+  await expect(heading).toHaveCSS('outline-style', 'none');
   await expect(page).toHaveTitle('Hồ sơ khách hàng · Heritas L-CRM');
 
   await page.getByRole('link', { name: '← Khách hàng' }).focus();
@@ -144,6 +147,7 @@ test('a new screen takes the focus on its heading and names the window; back on 
     .click();
   await expect(heading).toHaveText('Báo cáo');
   await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS('outline-style', 'none');
   await expect(page).toHaveTitle('Báo cáo · Heritas L-CRM');
 });
 

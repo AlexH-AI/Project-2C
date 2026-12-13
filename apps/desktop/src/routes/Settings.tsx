@@ -145,7 +145,9 @@ function DemoSection({ notice: outcome, onNotice, busy }: DemoSectionProps) {
             {t('settings.demo.reloadHelp')} {hasFile && t('settings.demo.reloadHelpBackup')}
           </span>
         </div>
-        <Button disabled={busy} onClick={() => setConfirming(true)}>
+        {/* Off by `aria-disabled` while a backup runs, as `BackupSection`: it keeps the focus
+            (DR6-186). */}
+        <Button aria-disabled={busy || undefined} onClick={() => !busy && setConfirming(true)}>
           {t('settings.demo.reloadOpen')}
         </Button>
       </div>
