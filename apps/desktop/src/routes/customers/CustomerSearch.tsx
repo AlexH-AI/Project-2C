@@ -1,30 +1,12 @@
-import { useId, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { NavIcon } from '@p2c/ui';
 import { t } from '../../i18n';
 import { CustomerName, useMasked, useNameMask } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { navigate } from '../../shell/useRoute';
+import { Lit, SearchOption, useSearchList } from '../search-list';
 import { stageBadge } from '../stage-badge';
-import { foundIn, type CustomerFound, type CustomerHit } from './customer-search';
-
-const OPTION =
-  'relative flex min-h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-control-sm px-2.5 text-md whitespace-nowrap hover:bg-fill-1';
-/** The option picked: lighter, and on Windows 11 a gold bar at its left (mockup `.pal-o.sel`). */
-const PICKED =
-  'bg-fill-2 win:before:absolute win:before:inset-y-2.5 win:before:left-0 win:before:w-0.75 win:before:rounded-full win:before:bg-accent';
-
-/** The part typed, lit (mockup `.pal-o mark`). */
-function Lit({ text, query }: { text: string; query: string }) {
-  const at = foundIn(text, query);
-  if (!at) return text;
-  return (
-    <>
-      {text.slice(0, at[0])}
-      <mark className="bg-transparent font-bold text-accent">{text.slice(...at)}</mark>
-      {text.slice(at[1])}
-    </>
-  );
-}
+import type { CustomerFound, CustomerHit } from './customer-search';
 
 /**
  * The search of Khách hàng (C1, mockup search-rm-team.html `#customers`): a combobox whose list
@@ -49,35 +31,21 @@ export function CustomerSearch({
   const id = useId();
   const { masked } = useNameMask();
   const shown = useMasked();
-  const [focused, setFocused] = useState(false);
-  const [active, setActive] = useState(0);
   const hits = found ? [...found.inside, ...found.outside] : [];
-  const open = focused && hits.length > 0;
-  const at = Math.min(active, hits.length - 1);
   const pick = (hit: CustomerHit) =>
     navigate(routeToHash({ screen: 'customer', id: hit.customer.id }));
+  const list = useSearchList(hits, query, () => onQuery(''), pick);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (event.key === 'Escape' && query !== '') onQuery('');
-    else if (open && step) setActive((at + step + hits.length) % hits.length);
-    else if (open && event.key === 'Enter') pick(hits[at]!);
-    else return;
-    event.preventDefault();
-  };
-
-  const options = (group: readonly CustomerHit[]) =>
-    group.map((hit) => {
+  const options = (items: readonly CustomerHit[]) =>
+    items.map((hit) => {
       const { customer, rm, team } = hit;
       const sub = t('customers.search.sub', { rm: rm?.name ?? '', team: team?.name ?? '' });
       return (
-        <div
+        <SearchOption
           key={customer.id}
           id={`${id}-${customer.id}`}
-          role="option"
-          aria-selected={hit === hits[at]}
-          onClick={() => pick(hit)}
-          className={`${OPTION} ${hit === hits[at] ? PICKED : ''}`}
+          picked={hit === list.picked}
+          onPick={() => pick(hit)}
         >
           {stageBadge(customer.stage)}
           {/* Cut by an ellipsis once too long: a hover reads the words as drawn, the name masked
@@ -95,16 +63,16 @@ export function CustomerSearch({
           <span className="text-xs text-fg-2 tabular-nums">
             <Lit text={customer.code} query={query} />
           </span>
-        </div>
+        </SearchOption>
       );
     });
-  const group = (label: 'inView' | 'outOfView', hits: readonly CustomerHit[]) =>
-    hits.length > 0 && (
+  const group = (label: 'inView' | 'outOfView', items: readonly CustomerHit[]) =>
+    items.length > 0 && (
       <div role="group" aria-labelledby={`${id}-${label}`} className="flex flex-col">
         <span id={`${id}-${label}`} className="px-2.5 pt-2 pb-1 text-xs font-semibold text-fg-3">
           {t(`customers.search.${label}`, { scope: view })}
         </span>
-        {options(hits)}
+        {options(items)}
       </div>
     );
 
@@ -119,23 +87,21 @@ export function CustomerSearch({
         role="combobox"
         aria-label={t('customers.search.label')}
         aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={open ? `${id}-list` : undefined}
-        aria-activedescendant={open ? `${id}-${hits[at]!.customer.id}` : undefined}
+        aria-expanded={list.open}
+        aria-controls={list.open ? `${id}-list` : undefined}
+        aria-activedescendant={list.picked && `${id}-${list.picked.customer.id}`}
         placeholder={t('customers.search.placeholder')}
         autoComplete="off"
         spellCheck={false}
         value={query}
         onChange={(event) => {
-          setActive(0);
+          list.restart();
           onQuery(event.target.value);
         }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyDown={onKeyDown}
+        {...list.field}
         className="field h-8.5 w-full rounded-field pr-2.75 pl-8.5 text-md"
       />
-      {open && (
+      {list.open && (
         <div
           id={`${id}-list`}
           role="listbox"

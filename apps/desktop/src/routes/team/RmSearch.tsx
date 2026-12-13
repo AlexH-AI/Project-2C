@@ -1,35 +1,15 @@
-import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { Person, Team } from '@p2c/domain';
 import { NavIcon, StateNote } from '@p2c/ui';
 import { t } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
 import { navigate } from '../../shell/useRoute';
-import { foundIn } from '../customers/customer-search';
+import { Lit, SearchOption, useSearchList } from '../search-list';
 import { rmMatches, type RmHit } from './rm-search';
 import { TeamMark } from './TeamLook';
 
-// The option and its pick as the search of Khách hàng draws them (C1, mockup `.pal-o`).
-const OPTION =
-  'relative flex min-h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-control-sm px-2.5 text-md whitespace-nowrap';
-// Only on a row not picked: the picked one keeps --fill-2 under the pointer (mockup `.pal-o.sel`, review of PR 1487).
-const HOVER = 'hover:bg-fill-1';
-const PICKED =
-  'bg-fill-2 win:before:absolute win:before:inset-y-2.5 win:before:left-0 win:before:w-0.75 win:before:rounded-full win:before:bg-accent';
 const POP =
   'pop absolute top-full left-0 z-20 mt-1.5 flex w-120 max-w-screen flex-col rounded-menu';
-
-/** The name with the part typed lit (mockup `.pal-o mark`). */
-function Lit({ text, query }: { text: string; query: string }) {
-  const at = foundIn(text, query);
-  if (!at) return text;
-  return (
-    <>
-      {text.slice(0, at[0])}
-      <mark className="bg-transparent font-bold text-accent">{text.slice(...at)}</mark>
-      {text.slice(at[1])}
-    </>
-  );
-}
 
 /** "– <team>" after the name of an RM: drawn, and in the `title` a hover reads the row whole by. */
 const subOf = (hit: RmHit) => t('team.searchRm.sub', { team: hit.team?.name ?? '' });
@@ -42,22 +22,9 @@ const subOf = (hit: RmHit) => t('team.searchRm.sub', { team: hit.team?.name ?? '
 export function RmSearch({ people, teams }: { people: readonly Person[]; teams: readonly Team[] }) {
   const id = useId();
   const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState(false);
-  const [active, setActive] = useState(0);
   const found = useMemo(() => rmMatches(people, teams, query), [people, teams, query]);
-  const hits = found ?? [];
-  const open = focused && hits.length > 0;
-  const at = Math.min(active, hits.length - 1);
   const pick = (hit: RmHit) => navigate(routeToHash({ screen: 'rm', id: hit.rm.id }));
-
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (event.key === 'Escape' && query !== '') setQuery('');
-    else if (open && step) setActive((at + step + hits.length) % hits.length);
-    else if (open && event.key === 'Enter') pick(hits[at]!);
-    else return;
-    event.preventDefault();
-  };
+  const list = useSearchList(found ?? [], query, () => setQuery(''), pick);
 
   return (
     <div className="relative w-95 max-w-full">
@@ -69,23 +36,21 @@ export function RmSearch({ people, teams }: { people: readonly Person[]; teams: 
         role="combobox"
         aria-label={t('team.searchRm.label')}
         aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={open ? `${id}-list` : undefined}
-        aria-activedescendant={open ? `${id}-${hits[at]!.rm.id}` : undefined}
+        aria-expanded={list.open}
+        aria-controls={list.open ? `${id}-list` : undefined}
+        aria-activedescendant={list.picked && `${id}-${list.picked.rm.id}`}
         placeholder={t('team.searchRm.placeholder')}
         autoComplete="off"
         spellCheck={false}
         value={query}
         onChange={(event) => {
-          setActive(0);
+          list.restart();
           setQuery(event.target.value);
         }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyDown={onKeyDown}
+        {...list.field}
         className="field h-8.5 w-full rounded-field pr-2.75 pl-8.5 text-md"
       />
-      {open && (
+      {list.open && (
         <div
           id={`${id}-list`}
           role="listbox"
@@ -94,14 +59,12 @@ export function RmSearch({ people, teams }: { people: readonly Person[]; teams: 
           onMouseDown={(event) => event.preventDefault()}
           className={`${POP} p-1.5`}
         >
-          {hits.map((hit) => (
-            <div
+          {found!.map((hit) => (
+            <SearchOption
               key={hit.rm.id}
               id={`${id}-${hit.rm.id}`}
-              role="option"
-              aria-selected={hit === hits[at]}
-              onClick={() => pick(hit)}
-              className={`${OPTION} ${hit === hits[at] ? PICKED : HOVER}`}
+              picked={hit === list.picked}
+              onPick={() => pick(hit)}
             >
               <span
                 title={`${t('rmPage.role')} ${hit.rm.name} ${subOf(hit)}`}
@@ -117,11 +80,11 @@ export function RmSearch({ people, teams }: { people: readonly Person[]; teams: 
                 </span>
               </span>
               <span className="text-xs text-fg-2">{t('team.searchRm.kind')}</span>
-            </div>
+            </SearchOption>
           ))}
         </div>
       )}
-      {focused && found?.length === 0 && (
+      {list.focused && found?.length === 0 && (
         <div role="status" className={POP}>
           <StateNote
             size="card"
