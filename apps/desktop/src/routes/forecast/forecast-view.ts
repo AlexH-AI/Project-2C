@@ -33,6 +33,7 @@ import {
   type Scope,
   type Team,
   type TeamTarget,
+  type Weekday,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { teamRms } from '../../shell/scope';
@@ -95,7 +96,9 @@ export function switchLine(mode: ForecastMode, today: CalendarDate): string {
   const weekday = weekdayOf(today);
   if (mode === 'week') {
     const { start, end } = forecastWeek(today);
-    const last = weekdayOf(addDays(today, -1));
+    // From a Tuesday to a Saturday, the last day of the week gone by: by its weekday alone, as the
+    // day before the first day of the app has no date.
+    const last = weekday > 1 && weekday < 7 ? ((weekday - 1) as Weekday) : null;
     return joinParts([
       joinParts(
         [
@@ -104,8 +107,7 @@ export function switchLine(mode: ForecastMode, today: CalendarDate): string {
         ],
         'arrow',
       ),
-      weekday !== 1 &&
-        weekday !== 7 &&
+      last !== null &&
         t('forecast.note.week', {
           days: joinParts([t('weekdayLong.1'), last > 1 && t(`weekdayLong.${last}`)], 'arrow'),
         }),

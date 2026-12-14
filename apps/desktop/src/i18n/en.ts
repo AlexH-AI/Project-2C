@@ -785,7 +785,7 @@ export const en: EnglishMessages = {
   'forecast.nextWeek': 'Next week',
   'forecast.thisMonth': 'This month',
   'forecast.note.week': '{days} already past, not counted',
-  'forecast.note.month': 'Monday → Saturday only, Sundays {days} left out',
+  'forecast.note.month': 'Monday → Saturday only, Sundays left out: {days}',
   'forecast.lead.week': 'Forecast · This week',
   'forecast.lead.nextWeek': 'Forecast · Next week',
   'forecast.lead.month': 'Forecast · Month {month}, from today',

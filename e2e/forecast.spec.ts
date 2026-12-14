@@ -89,6 +89,11 @@ test('Forecast opens from the sidebar on Tháng này; the switch turns to the we
   await expect(page).toHaveTitle('Forecast · Heritas L-CRM');
   await expect(screenSub(page)).toHaveText('Hôm nay Thứ Ba 15/09/2026 · Toàn bộ');
   await expect(side(page, 'Tháng này')).toBeChecked();
+  // Beside the switch, from 1 280 px: the range and the days it leaves out (mockup `.fc-bar`).
+  const note = page.getByText(/ → .+ · (chỉ Thứ Hai|Thứ Hai đã qua)/);
+  await expect(note).toHaveText(
+    'Hôm nay 15/09 → 30/09/2026 · chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 20, 27',
+  );
   const month = lead(page, MONTH);
   await expect(month).toContainText('tới cuối tháng, không tính Chủ Nhật');
   await expect(month).toContainText('15/09 – 30/09/2026');
@@ -98,6 +103,9 @@ test('Forecast opens from the sidebar on Tháng này; the switch turns to the we
   await side(page, 'Tuần này').click();
   await expect(lead(page, WEEK)).toContainText('hôm nay → Thứ Bảy');
   await expect(lead(page, WEEK)).toContainText('15/09 – 19/09/2026');
+  await expect(note).toHaveText(
+    'Hôm nay Thứ Ba 15/09 → Thứ Bảy 19/09/2026 · Thứ Hai đã qua không tính',
+  );
   await expect(month).toHaveCount(0);
   // The week is a part of what is left of the month.
   const ofWeek = await carrying(page, WEEK);
@@ -482,6 +490,12 @@ test('with the names masked, neither the cards nor a list of the screen show a f
   await expect(missing.getByRole('listitem').first()).toBeVisible();
   expect(await fullNamesShown(page, names)).toEqual([]);
   await expect(missing.getByRole('textbox').first()).toHaveAccessibleName(initials);
+  // Saved, its toast names the customer by the first letters too.
+  await missing.getByRole('textbox').first().fill('45 tr');
+  await missing.getByRole('textbox').first().press('Enter');
+  const toast = page.locator('[aria-live="polite"]').filter({ hasText: 'Đã cộng' });
+  await expect(toast).toContainText(initials);
+  expect(await fullNamesShown(page, names)).toEqual([]);
 
   // The list of the lịch of an RM.
   await page.keyboard.press('Escape');

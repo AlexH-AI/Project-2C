@@ -104,6 +104,10 @@ describe('switchLine, beside the switch: its range and the days it leaves out (m
     );
     expect(switchLine('week', d(17, 3))).toMatch(/· Thứ Hai → Thứ Sáu đã qua không tính$/);
     expect(switchLine('week', d(12, 3))).toBe('Hôm nay Thứ Hai 12/03 → Thứ Bảy 17/03/2029');
+    // The first day of the app, a Monday: no day before it to name, nor to reach.
+    expect(switchLine('week', calendarDate(1900, 1, 1))).toBe(
+      'Hôm nay Thứ Hai 01/01 → Thứ Bảy 06/01/1900',
+    );
   });
 
   it('Tuần sau, on a Sunday: Monday to Saturday after it, no day left out', () => {
