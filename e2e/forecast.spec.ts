@@ -408,9 +408,9 @@ test('under the pointer every card lights as the mockup draws it; a cell of the 
 });
 
 // Review of PR 1842 (Neon): the fill of a card under the pointer is lighter (mockup `button.ap:hover`),
-// so its words are --text there, as `row-hover` lightens --text-3 of a row: each card reads 4.5:1
-// under the pointer, a lịch khác and a lịch thiếu too, on the solid window and the brightest glass.
-test('the words of every card under the pointer read 4.5:1, over the brightest glass too', async ({
+// so its words are --text there, as `row-hover` lightens --text-3 of a row: a card of each kind on
+// each stage reads 4.5:1 under the pointer, on the solid window and the brightest glass.
+test('the words of every kind of card under the pointer read 4.5:1, over the brightest glass too', async ({
   page,
 }) => {
   await asExe(page);
@@ -419,6 +419,19 @@ test('the words of every card under the pointer read 4.5:1, over the brightest g
   const cards = lead(page, STRIP).getByRole('link');
   await bookAgain(page, cards.filter({ hasNotText: 'thiếu case size' }).first());
   await expect(cards.filter({ hasText: 'theo lịch' })).toHaveCount(1);
+  // The fill and the words of a card go by its kind and its stage alone: one card of each, so the
+  // step stays well inside the time of a test on CI (every card of the week ran past it).
+  const kinds = await cards.evaluateAll((links) => {
+    const seen = new Set<string>();
+    return links.flatMap((link, index) => {
+      const kind = `${link.dataset.role} ${getComputedStyle(link).getPropertyValue('--c')}`;
+      if (seen.has(kind)) return [];
+      seen.add(kind);
+      return [index];
+    });
+  });
+  // Lịch mang số and lịch thiếu on N1, N2 and N3, and the lịch khác.
+  expect(kinds.length).toBeGreaterThanOrEqual(7);
   for (const on of ['the solid window', 'glass']) {
     if (on === 'glass') {
       await setTransparency(page, 'no-preference');
@@ -429,7 +442,8 @@ test('the words of every card under the pointer read 4.5:1, over the brightest g
         document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
       });
     }
-    for (const card of await cards.all()) {
+    for (const index of kinds) {
+      const card = cards.nth(index);
       await card.hover();
       const words = (await card.innerText()).replace(/\s+/g, ' ');
       expect(await lowestContrast(card), `${words}, ${on}`).toBeGreaterThanOrEqual(4.5);
