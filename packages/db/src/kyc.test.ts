@@ -11,9 +11,11 @@ import {
   listKycVersionFacts,
   listKycVersions,
   markKycConflict,
+  profileFactValue,
   recordKycNote,
   resolveKycConflict,
 } from './kyc';
+import { GENDERS } from './schema';
 import { createPerson, createTeam } from './team';
 import { codeOf, d, setup } from './test-support';
 
@@ -375,6 +377,26 @@ describe('birth year and gender come from the customer profile (D2)', () => {
     expect(current(getKycProfile(database, customer.id).facts)).toEqual([
       ['birthYear', 1972, 'active'],
     ]);
+  });
+
+  it('refuses a flagged birth year or gender the profile never writes (NER6-A5)', async () => {
+    const profile = { birthDate: { year: 1972 }, gender: 'MALE' } as const;
+    const { db: database, customer, note } = await withCustomer(profile);
+    const at = { noteId: note.id, date: d(3, 9) };
+    const flag = (field: 'birthYear' | 'gender') => (value: number | string) =>
+      codeOf(() => markKycConflict(database, customer.id, { field, value, ...at }));
+
+    expect([0, 1800, 2101, 999999, 1900, 2100].map(flag('birthYear'))).toEqual([
+      ...Array(4).fill('INVALID_KYC_VALUE'),
+      undefined,
+      undefined,
+    ]);
+    expect(['Khác', 'Nữ'].map(flag('gender'))).toEqual(['INVALID_KYC_VALUE', undefined]);
+    // The labels the profile writes are those the trường holds.
+    const labels = GENDERS.map((gender) =>
+      profileFactValue('gender', { birthDate: null, gender })!,
+    );
+    expect(labels.map((label) => db.normalizeKycValue('gender', label))).toEqual(labels);
   });
 
   it('refuses a fact on a SYSTEM note: only the profile writes there (D2)', async () => {
