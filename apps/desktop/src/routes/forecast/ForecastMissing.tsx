@@ -168,9 +168,12 @@ export function ForecastMissing({
   });
   // Opened as asked, the list still has its button: what Esc, a press outside and a scroll give
   // the focus back to, as when the button itself was pressed.
+  // Asked on a screen scrolled away from it, the list opens in sight: its button is brought into
+  // view first, so the list stands beside it within the window (Neon on PR 1630).
   useEffect(() => {
     if (handled.current === taken) return;
     buttonRef.current = root.current?.querySelector('button') ?? null;
+    buttonRef.current?.scrollIntoView({ block: 'nearest' });
     setOpen(true);
   }, [taken, handled, buttonRef, root, setOpen]);
   // The focus goes in as the list opens, and back in once the row it was on is saved and gone.

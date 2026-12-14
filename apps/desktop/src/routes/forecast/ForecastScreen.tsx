@@ -36,7 +36,7 @@ import {
   onForecastAsk,
   openForecastAt,
   runwayBar,
-  switchNote,
+  switchLine,
   takeMissingAsk,
   weekLabel,
   type ForecastView,
@@ -440,7 +440,6 @@ function ForecastBody() {
   const [kpiTeam, setKpiTeam] = useState<string | null>(null);
   const edited = groupByTeam(data.teams, data.people).teams.find((one) => one.team.id === kpiTeam);
   const closeKpi = () => setKpiTeam(null);
-  const { start, end } = view.range;
   const scope = scopeName(picked, data.teams, data.people);
   const exporter = useExport('forecast');
 
@@ -475,10 +474,7 @@ function ForecastBody() {
           onChange={(next) => openForecastAt(next)}
         />
         <span className="text-sm text-fg-2 tabular-nums max-xl:hidden">
-          {joinParts([
-            joinParts([dayText(start), dayText(end, formatDate(end))], 'arrow'),
-            switchNote(mode, today),
-          ])}
+          {switchLine(mode, today)}
         </span>
       </div>
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}

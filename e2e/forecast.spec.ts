@@ -622,17 +622,17 @@ test('the list of lịch thiếu stays open as its rows run out under the wheel,
   const field = list.getByRole('textbox').first();
   await field.fill('45 tr');
   const rows = list.getByRole('list');
-  expect(await rows.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+  const overflow = await rows.evaluate((node) => node.scrollHeight - node.clientHeight);
+  expect(overflow).toBeGreaterThan(0);
   const end = () =>
     rows.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1);
+  // The wheel over the rows, notches enough to run them to their end and four more past it, then
+  // time for a scroll of the page to close the list.
   await list.getByRole('listitem').first().hover();
-  await expect(async () => {
+  for (let notch = 0; notch < Math.ceil(overflow / 120) + 4; notch++) {
     await page.mouse.wheel(0, 120);
-    expect(await end()).toBe(true);
-  }).toPass();
-  // Two notches more past the last row, then time for a scroll of the page to close the list.
-  await page.mouse.wheel(0, 120);
-  await page.mouse.wheel(0, 120);
+  }
+  await expect.poll(end).toBe(true);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(list).toBeVisible();
@@ -640,9 +640,10 @@ test('the list of lịch thiếu stays open as its rows run out under the wheel,
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
 
-  // Tháng này scrolled down to the bảng Team → RM: "Lưu ý" turns the switch to the week and asks
-  // for its list, which opens, in sight, and stays.
-  await page.getByRole('table', { name: 'Team → RM' }).scrollIntoViewIfNeeded();
+  // Tháng này scrolled to its foot, in the smallest window: "Lưu ý" turns the switch to the week
+  // and asks for its list, which opens whole in sight and stays.
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await page
     .getByRole('banner')
@@ -656,7 +657,7 @@ test('the list of lịch thiếu stays open as its rows run out under the wheel,
   await expect(list).toBeFocused();
   await page.waitForTimeout(300);
   await expect(list).toBeVisible();
-  await expect(list).toBeInViewport();
+  await expect(list).toBeInViewport({ ratio: 1 });
 });
 
 // D5b (mockup `tableCard`, `rmTable`, `#views`): last on the screen, by the góc nhìn.

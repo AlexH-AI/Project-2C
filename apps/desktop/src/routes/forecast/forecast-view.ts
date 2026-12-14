@@ -10,6 +10,7 @@ import {
   forecast,
   forecastMonth,
   forecastWeek,
+  formatDate,
   formatDatePart,
   formatDayMonth,
   formatIsoDate,
@@ -37,6 +38,7 @@ import { joinParts, t } from '../../i18n';
 import { teamRms } from '../../shell/scope';
 import type { ToastSpec } from '../../shell/toast-queue';
 import { formatAmountCompact } from '../money-view';
+import { dayText } from '../overview/overview-view';
 
 /** The two sides of the switch of the screen: Forecast tuần, Forecast tháng. */
 export type ForecastMode = 'week' | 'month';
@@ -83,28 +85,42 @@ export const weekLabel = (sunday: boolean): string =>
   t(sunday ? 'forecast.nextWeek' : 'forecast.thisWeek');
 
 /**
- * Beside the switch, after its range (mockup forecast.html, the note of `.fc-bar`): the days the
- * range leaves out. Tuần này, the days of the week gone by; Tháng này, its Sundays from hôm nay.
- * Nothing when it leaves none out: on a Monday, on a Sunday (the week is the next one), in a month
- * left with no Sunday.
+ * Beside the switch (mockup forecast.html, the note of `.fc-bar`): the range of the side shown,
+ * from hôm nay, then the days it leaves out. Tuần này, "Hôm nay Thứ Ba 10/11 → Thứ Bảy 14/11/2026"
+ * and the days of the week gone by; Tháng này, "Hôm nay 10/11 → 30/11/2026" and its Sundays from
+ * hôm nay. No days to name, no note: on a Monday, on a Sunday (Tuần sau, from the Monday after),
+ * in a month left with no Sunday.
  */
-export function switchNote(mode: ForecastMode, today: CalendarDate): string | null {
+export function switchLine(mode: ForecastMode, today: CalendarDate): string {
+  const weekday = weekdayOf(today);
   if (mode === 'week') {
-    const weekday = weekdayOf(today);
-    if (weekday === 1 || weekday === 7) return null;
+    const { start, end } = forecastWeek(today);
     const last = weekdayOf(addDays(today, -1));
-    return t('forecast.note.week', {
-      days: joinParts([t('weekdayLong.1'), last > 1 && t(`weekdayLong.${last}`)], 'arrow'),
-    });
+    return joinParts([
+      joinParts(
+        [
+          weekday === 7 ? dayText(start) : t('forecast.today', { date: dayText(start) }),
+          dayText(end, formatDate(end)),
+        ],
+        'arrow',
+      ),
+      weekday !== 1 &&
+        weekday !== 7 &&
+        t('forecast.note.week', {
+          days: joinParts([t('weekdayLong.1'), last > 1 && t(`weekdayLong.${last}`)], 'arrow'),
+        }),
+    ]);
   }
   const { start, end } = forecastMonth(today);
   const sundays: string[] = [];
-  for (let day = start; compareDates(day, end) <= 0; day = addDays(day, 1)) {
-    if (weekdayOf(day) === 7) sundays.push(formatDatePart(day, 'day'));
+  for (let day = 0; day <= daysBetween(start, end); day++) {
+    const date = addDays(start, day);
+    if (weekdayOf(date) === 7) sundays.push(formatDatePart(date, 'day'));
   }
-  return sundays.length > 0
-    ? t('forecast.note.month', { days: sundays.join(t('sep.list')) })
-    : null;
+  return joinParts([
+    joinParts([t('forecast.today', { date: formatDayMonth(start) }), formatDate(end)], 'arrow'),
+    sundays.length > 0 && t('forecast.note.month', { days: sundays.join(t('sep.list')) }),
+  ]);
 }
 
 /** The tables the screen reads (`Tables`), or the rows of a golden. */

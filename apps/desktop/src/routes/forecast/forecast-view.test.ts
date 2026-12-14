@@ -30,7 +30,7 @@ import {
   openForecastAt,
   otherNote,
   runwayBar,
-  switchNote,
+  switchLine,
   takeMissingAsk,
   weekLabel,
   type ForecastDayView,
@@ -94,23 +94,31 @@ describe('forecastView, the number of the switch (golden D mục 2.1)', () => {
 });
 
 // 12/03/2029 is a Monday, 18/03 a Sunday; the Sundays of March 2029 are 4, 11, 18 and 25.
-describe('switchNote, the days the range of the switch leaves out (mockup `.fc-bar .note`)', () => {
-  it('Tuần này: the days of the week gone by, Thứ Hai first; none on a Monday', () => {
-    expect(switchNote('week', d(13, 3))).toBe('Thứ Hai đã qua không tính');
-    expect(switchNote('week', d(14, 3))).toBe('Thứ Hai → Thứ Ba đã qua không tính');
-    expect(switchNote('week', d(17, 3))).toBe('Thứ Hai → Thứ Sáu đã qua không tính');
-    expect(switchNote('week', d(12, 3))).toBeNull();
+describe('switchLine, beside the switch: its range and the days it leaves out (mockup `.fc-bar .note`)', () => {
+  it('Tuần này: from hôm nay to Saturday, the days of the week gone by; none on a Monday', () => {
+    expect(switchLine('week', d(13, 3))).toBe(
+      'Hôm nay Thứ Ba 13/03 → Thứ Bảy 17/03/2029 · Thứ Hai đã qua không tính',
+    );
+    expect(switchLine('week', d(14, 3))).toBe(
+      'Hôm nay Thứ Tư 14/03 → Thứ Bảy 17/03/2029 · Thứ Hai → Thứ Ba đã qua không tính',
+    );
+    expect(switchLine('week', d(17, 3))).toMatch(/· Thứ Hai → Thứ Sáu đã qua không tính$/);
+    expect(switchLine('week', d(12, 3))).toBe('Hôm nay Thứ Hai 12/03 → Thứ Bảy 17/03/2029');
   });
 
-  it('Tuần sau, on a Sunday, leaves no day out', () => {
-    expect(switchNote('week', d(18, 3))).toBeNull();
+  it('Tuần sau, on a Sunday: Monday to Saturday after it, no day left out', () => {
+    expect(switchLine('week', d(18, 3))).toBe('Thứ Hai 19/03 → Thứ Bảy 24/03/2029');
   });
 
-  it('Tháng này: its Sundays from hôm nay, hôm nay too; none in a month left with no Sunday', () => {
-    expect(switchNote('month', d(1, 3))).toBe('chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 4, 11, 18, 25');
-    expect(switchNote('month', d(13, 3))).toBe('chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 18, 25');
-    expect(switchNote('month', d(25, 3))).toBe('chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 25');
-    expect(switchNote('month', d(26, 3))).toBeNull();
+  it('Tháng này: from hôm nay to the last day, its Sundays, hôm nay too; none in a month left with no Sunday', () => {
+    expect(switchLine('month', d(1, 3))).toBe(
+      'Hôm nay 01/03 → 31/03/2029 · chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 4, 11, 18, 25',
+    );
+    expect(switchLine('month', d(13, 3))).toBe(
+      'Hôm nay 13/03 → 31/03/2029 · chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 18, 25',
+    );
+    expect(switchLine('month', d(25, 3))).toMatch(/· chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 25$/);
+    expect(switchLine('month', d(26, 3))).toBe('Hôm nay 26/03 → 31/03/2029');
   });
 });
 
@@ -218,6 +226,16 @@ describe('forecastView, the days under the two cards (mockup `#days`)', () => {
     expect([heat('20/03'), heat('14/03'), heat('17/03'), heat('19/03'), heat('22/03')]).toEqual([
       5, 4, 2, 0, 0,
     ]);
+  });
+
+  it('ends the last week of the app on Friday 31/12/2100, on both sides of the switch', () => {
+    const monday = calendarDate(2100, 12, 27);
+    for (const mode of ['week', 'month'] as const) {
+      const { weeks } = forecastView(DATA, ALL, mode, monday);
+      expect(weeks.map((week) => week.days.map((day) => formatDayMonth(day.date)))).toEqual([
+        ['27/12', '28/12', '29/12', '30/12', '31/12'],
+      ]);
+    }
   });
 
   it('strikes the days after the month in the lưới, never in the dải tuần', () => {

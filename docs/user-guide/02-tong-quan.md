@@ -13,7 +13,7 @@ Màn này không ghi tên KH, nên khi đang [che tên KH](01-bat-dau.md#che-tê
 Viên **kỳ** trên thanh công cụ, cạnh viên góc nhìn, ghi kỳ đang xem (lúc mở màn là tháng hiện tại):
 
 1. Dùng hai nút mũi tên ‹ › (**Kỳ trước** / **Kỳ sau**) ở hai đầu viên để lùi / tiến một kỳ.
-2. Bấm tên kỳ ở giữa viên để mở bảng **Chọn kỳ**. Chọn loại kỳ: **Ngày**, **Tuần** (Thứ Hai → Chủ nhật), **Tháng**, **Năm** hoặc **Tùy chọn**. Đổi loại kỳ giữ ngày đang xem: đang ở tháng có hôm nay, chọn **Tuần** là ra tuần này.
+2. Bấm tên kỳ ở giữa viên để mở bảng **Chọn kỳ**. Chọn loại kỳ: **Ngày**, **Tuần** (Thứ Hai → Chủ Nhật), **Tháng**, **Năm** hoặc **Tùy chọn**. Đổi loại kỳ giữ ngày đang xem: đang ở tháng có hôm nay, chọn **Tuần** là ra tuần này.
 3. Dưới hàng loại kỳ là các kỳ của loại đó, bấm một kỳ là xem kỳ đó và bảng đóng:
    - **Tháng**: 12 tháng của một năm; hai nút ‹ › cạnh số năm lật sang năm khác.
    - **Tuần**: các tuần của một tháng, ghi "dd/mm – dd/mm"; **Ngày**: lịch của một tháng. Hai nút ‹ › cạnh "Tháng mm/yyyy" lật sang tháng khác.
