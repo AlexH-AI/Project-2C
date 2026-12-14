@@ -1,6 +1,7 @@
 import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
+  asExe,
   fullNamesShown,
   holdClock,
   lowestContrast,
@@ -12,6 +13,7 @@ import {
   recordMoves,
   screenSub,
   seededNames,
+  setTransparency,
   tabKey,
 } from './support';
 
@@ -403,6 +405,36 @@ test('under the pointer every card lights as the mockup draws it; a cell of the 
   await cell.hover();
   await expect.poll(() => edge(cell)).toContain(await painted(page, '--border-control'));
   expect(await background(cell)).toBe(still);
+});
+
+// Review of PR 1842 (Neon): the fill of a card under the pointer is lighter (mockup `button.ap:hover`),
+// so its words are --text there, as `row-hover` lightens --text-3 of a row: each card reads 4.5:1
+// under the pointer, a lịch khác and a lịch thiếu too, on the solid window and the brightest glass.
+test('the words of every card under the pointer read 4.5:1, over the brightest glass too', async ({
+  page,
+}) => {
+  await asExe(page);
+  await openForecast(page);
+  await side(page, 'Tuần này').click();
+  const cards = lead(page, STRIP).getByRole('link');
+  await bookAgain(page, cards.filter({ hasNotText: 'thiếu case size' }).first());
+  await expect(cards.filter({ hasText: 'theo lịch' })).toHaveCount(1);
+  for (const on of ['the solid window', 'glass']) {
+    if (on === 'glass') {
+      await setTransparency(page, 'no-preference');
+      await page.evaluate(() => {
+        document.getElementById('exe-window-stand-in')?.remove();
+        document.documentElement.dataset.os = 'mac';
+        document.documentElement.dataset.backdrop = 'glass';
+        document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
+      });
+    }
+    for (const card of await cards.all()) {
+      await card.hover();
+      const words = (await card.innerText()).replace(/\s+/g, ' ');
+      expect(await lowestContrast(card), `${words}, ${on}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
 
 test('with the names masked, neither the cards nor a list of the screen show a full name', async ({

@@ -48,6 +48,13 @@ const edge = (day: ForecastDayView) =>
 const profile = (entry: DayEntry) =>
   routeToHash({ screen: 'customer', id: entry.appointment.customerId });
 
+/**
+ * The words of a card under the pointer: its fill is lighter there (mockup `button.ap:hover`), and
+ * --text-2 or orange on it falls under 4.5:1 (4.36 on the solid window, 3.55 over the brightest
+ * glass), so they are --text, as `row-hover` lightens --text-3 of a row (review of PR 1842).
+ */
+const LIT = 'group-hover:text-fg';
+
 /** A lịch as a card under its day; "Mở" grows it into the profile of its customer (VA7b). */
 function Card({ entry }: { entry: DayEntry }) {
   const { appointment, role } = entry;
@@ -56,12 +63,14 @@ function Card({ entry }: { entry: DayEntry }) {
       href={profile(entry)}
       data-open
       data-role={role}
-      className={`press-card ${STAGE_CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
+      className={`group press-card ${STAGE_CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
     >
-      <b className={`truncate ${weight(entry)}`}>
+      <b className={`truncate ${weight(entry)} ${LIT}`}>
         <CustomerName name={entry.name} />
       </b>
-      <span className={`truncate tabular-nums ${role === 'missing' ? 'text-warn' : 'text-fg-2'}`}>
+      <span
+        className={`truncate tabular-nums ${role === 'missing' ? 'text-warn' : 'text-fg-2'} ${LIT}`}
+      >
         {joinParts([appointment.time, cardDetail(entry)])}
       </span>
     </a>
