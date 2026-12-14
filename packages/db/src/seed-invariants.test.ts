@@ -51,6 +51,18 @@ const DATA_SETS: readonly (readonly [string, SeedOptions])[] = [
       trash: true,
     },
   ],
+  // G-06a: the English set of the currencies with cents, on the same rules.
+  ['the English demo', { anchorDate: ANCHOR, seed: 11, currency: 'USD' }],
+  [
+    'the English load data',
+    {
+      anchorDate: ANCHOR,
+      seed: 11,
+      scale: { teams: 4, rmsPerTeam: 3, customersPerRm: 20, meetingDays: [4, 4] },
+      trash: true,
+      currency: 'USD',
+    },
+  ],
 ];
 
 describe.each(DATA_SETS)('on %s', (_, options) => {

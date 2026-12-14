@@ -1,9 +1,49 @@
-/** Static lists and weights the simulated data picks from (spec §7). Data only, no logic. */
-import type { CustomerStage, KycCategory, KycField, KycValue, Team } from '@p2c/domain';
+/**
+ * Static lists and weights the simulated data picks from (spec §7), and the Vietnamese sample set
+ * (the English one: `seed-data-en.ts`). Data only, no logic.
+ */
+import type { CustomerStage, KycCategory, KycField, KycValue, Money, Team } from '@p2c/domain';
 import type { AppointmentTrigger } from './appointments';
 
 /** Values with relative weights. */
 export type Weighted<T> = readonly (readonly [T, number])[];
+
+/** The trường a KYC note gives: all but birth year and gender, which the profile gives (D2). */
+export type NoteField = Exclude<KycField, 'birthYear' | 'gender'>;
+
+/**
+ * The words and the money of a sample data set (ADR-0018 §8). The simulation is the same for each:
+ * the same seed draws the same records, in other words and at another scale of money.
+ */
+export interface SampleSet {
+  /** Given to the teams in turn; past the last, again with a number (`Sao Mai 2`). */
+  readonly teamNames: readonly string[];
+  /** The team the load data closes, named apart from those of `teamNames`. */
+  readonly closedTeam: string;
+  /** The parts of a person's name, drawn in this order and joined by a space. */
+  readonly nameParts: readonly [readonly string[], readonly string[], readonly string[]];
+  readonly triggerNotes: readonly string[];
+  readonly nextSteps: readonly string[];
+  readonly meetingNotes: readonly string[];
+  /**
+   * Label and possible values of each trường the RM confirms, as written in a KYC note: two values
+   * at least, so that the customer can give another one.
+   */
+  readonly kycValues: Readonly<
+    Record<
+      NoteField,
+      { readonly label: string; readonly values: readonly [KycValue, KycValue, ...KycValue[]] }
+    >
+  >;
+  /** A yes and a no as a KYC note writes them, and the words before a value given again. */
+  readonly kycWords: { readonly yes: string; readonly no: string; readonly again: string };
+  /** Expected case sizes and FYP, in the smallest unit of the currency. */
+  readonly caseSizes: readonly Money[];
+  /** The KPI tháng of a team is 10 to 16 of these. */
+  readonly targetStep: Money;
+  /** Whether the RM runs the Mock analysis now and then: the Mock reads Vietnamese only (A8). */
+  readonly aiAnalyses: boolean;
+}
 
 export const STARTING_STAGES: Weighted<CustomerStage> = [
   ['N4', 6],
@@ -42,16 +82,19 @@ export const TRIGGERS: Weighted<AppointmentTrigger> = [
   ['OTHER', 10],
 ];
 
-export const TEAM_NAMES = ['Sao Mai', 'Bình Minh', 'Hừng Đông'] as const;
+const TEAM_NAMES = ['Sao Mai', 'Bình Minh', 'Hừng Đông'] as const;
 
-/** The look of each of `TEAM_NAMES` as mockup search-rm-team.html draws it (C3); Hừng Đông the default. */
+/**
+ * The look of each team name of a sample set as mockup search-rm-team.html draws it (C3): Sao Mai,
+ * Bình Minh, and Hừng Đông in the default one.
+ */
 export const TEAM_LOOKS: readonly Pick<Team, 'color' | 'icon'>[] = [
   { color: 'accent', icon: 'star' },
   { color: 'warn', icon: 'sunrise' },
   { color: null, icon: null },
 ];
 
-export const FAMILY_NAMES = [
+const FAMILY_NAMES = [
   'Nguyễn',
   'Trần',
   'Lê',
@@ -70,7 +113,7 @@ export const FAMILY_NAMES = [
   'Lý',
 ] as const;
 
-export const MIDDLE_NAMES = [
+const MIDDLE_NAMES = [
   'Văn',
   'Thị',
   'Minh',
@@ -85,7 +128,7 @@ export const MIDDLE_NAMES = [
   'Bảo',
 ] as const;
 
-export const GIVEN_NAMES = [
+const GIVEN_NAMES = [
   'An',
   'Bình',
   'Chi',
@@ -135,7 +178,7 @@ export const APPOINTMENT_TIMES = [
   '19:30',
 ] as const;
 
-export const TRIGGER_NOTES = [
+const TRIGGER_NOTES = [
   'Được KH cũ giới thiệu',
   'Sổ tiết kiệm sắp đáo hạn',
   'Gặp ở hội thảo tài chính gia đình',
@@ -143,7 +186,7 @@ export const TRIGGER_NOTES = [
   'KH chủ động liên hệ',
 ] as const;
 
-export const NEXT_STEPS = [
+const NEXT_STEPS = [
   'Gửi bảng minh họa quyền lợi',
   'Hẹn gặp cả gia đình',
   'Chuẩn bị hồ sơ yêu cầu bảo hiểm',
@@ -154,7 +197,7 @@ export const NEXT_STEPS = [
   'Hoàn tất khám sức khỏe',
 ] as const;
 
-export const MEETING_NOTES = [
+const MEETING_NOTES = [
   'KH quan tâm quỹ học vấn cho con',
   'KH muốn tăng quyền lợi bệnh hiểm nghèo',
   'KH còn cân nhắc ngân sách',
@@ -163,16 +206,13 @@ export const MEETING_NOTES = [
   'KH hỏi kỹ về điều khoản loại trừ',
 ] as const;
 
-/** Expected case sizes and FYP, in millions of đồng. */
-export const CASE_SIZES_MILLION = [10, 15, 20, 25, 30, 40, 50, 60, 80, 100] as const;
-
 /**
  * What an RM learns about a hạng mục in one KYC note: each trường with the chance it is asked.
  * Trường chính always are (chance 1). Birth year and gender come from the customer profile (D2).
  */
 export const KYC_TOPICS: readonly {
   readonly category: KycCategory;
-  readonly fields: readonly (readonly [KycField, number])[];
+  readonly fields: readonly (readonly [NoteField, number])[];
 }[] = [
   {
     category: 'FAMILY',
@@ -230,10 +270,7 @@ export const KYC_TOPICS: readonly {
   { category: 'IDENTITY', fields: [['residence', 1]] },
 ];
 
-/** Label and possible values of each trường the RM confirms, as written in a KYC note. */
-export const KYC_VALUES: Readonly<
-  Partial<Record<KycField, { readonly label: string; readonly values: readonly KycValue[] }>>
-> = {
+const KYC_VALUES: SampleSet['kycValues'] = {
   residence: {
     label: 'Nơi ở',
     values: [
@@ -310,4 +347,24 @@ export const KYC_VALUES: Readonly<
     label: 'Trăn trở khác',
     values: ['Thuế thu nhập', 'Chăm sóc bố mẹ', 'Biến động thị trường'],
   },
+};
+
+/** The Vietnamese set, of the data in VND (ADR-0018 §8). */
+export const VIETNAMESE_SAMPLE: SampleSet = {
+  teamNames: TEAM_NAMES,
+  closedTeam: 'Ánh Dương',
+  nameParts: [FAMILY_NAMES, MIDDLE_NAMES, GIVEN_NAMES],
+  triggerNotes: TRIGGER_NOTES,
+  nextSteps: NEXT_STEPS,
+  meetingNotes: MEETING_NOTES,
+  kycValues: KYC_VALUES,
+  kycWords: { yes: 'có', no: 'chưa có', again: 'KH cho biết lại' },
+  // 10 to 100 million đồng.
+  caseSizes: [
+    10_000_000, 15_000_000, 20_000_000, 25_000_000, 30_000_000, 40_000_000, 50_000_000, 60_000_000,
+    80_000_000, 100_000_000,
+  ],
+  // A hundred million đồng: a KPI tháng of 1 to 1.6 tỷ.
+  targetStep: 100_000_000,
+  aiAnalyses: true,
 };
