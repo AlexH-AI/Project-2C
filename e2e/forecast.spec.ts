@@ -1,7 +1,9 @@
 import { maskName } from '../apps/desktop/src/shell/name-mask';
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Locator, type Page } from './fixtures';
 import {
+  asExe,
   fullNamesShown,
+  holdClock,
   lowestContrast,
   markOs,
   pastTheWindow,
@@ -11,6 +13,7 @@ import {
   recordMoves,
   screenSub,
   seededNames,
+  setTransparency,
   tabKey,
 } from './support';
 
@@ -35,14 +38,7 @@ const dayButton = (page: Page, card: string, day: string) =>
 /** The edge of a day, as drawn; and the green of hôm nay as a browser writes it. */
 const edge = (day: ReturnType<typeof dayButton>) =>
   day.evaluate((node) => getComputedStyle(node).boxShadow);
-const todayGreen = (page: Page) =>
-  page.evaluate(() => {
-    const probe = document.body.appendChild(document.createElement('i'));
-    probe.style.color = 'var(--date-today)';
-    const { color } = getComputedStyle(probe);
-    probe.remove();
-    return color;
-  });
+const todayGreen = (page: Page) => painted(page, '--date-today');
 /** The line under the đường băng, whichever the seed of the day gives: the nhịp, or why none. */
 const PACE = /Nhịp cần mỗi tuần|Đã đạt KPI tháng|chưa đủ một tuần/;
 
@@ -56,6 +52,33 @@ async function openForecast(page: Page) {
   await page.goto('/#/overview');
   await nav(page, 'Forecast').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Forecast');
+}
+
+/** The colour `token` paints, as a browser writes it. */
+const painted = (page: Page, token: string) =>
+  page.evaluate((token) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = `var(${token})`;
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }, token);
+
+/**
+ * Books one more lịch, on 19/09, for the customer `link` opens, from its profile, then goes back
+ * to Forecast: the customer then has two lịch in the week, the second a lịch khác once the first
+ * carries its number.
+ */
+async function bookAgain(page: Page, link: Locator) {
+  await link.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hồ sơ khách hàng');
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const booking = page.getByRole('dialog');
+  await booking.getByRole('textbox', { name: /^Ngày/ }).fill('19/9');
+  await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+  await booking.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+  await expect(booking).toHaveCount(0);
+  await page.getByRole('link', { name: '← Forecast' }).click();
 }
 
 test('Forecast opens from the sidebar on Tháng này; the switch turns to the week, and the run keeps it', async ({
@@ -341,6 +364,93 @@ test('back from a profile opened by another card of its customer, the focus is o
   await expect(same.last()).toBeFocused();
 });
 
+// Review of PR 1628 (mockup ui2.css `button.ap:hover`, `button.wk-h:hover`, `button.mc:hover`):
+// under the pointer every card of the dải tuần lights, a lịch khác and a lịch thiếu too; the head
+// of a day takes a deeper fill, a cell of the lưới the edge of a field and no fill.
+test('under the pointer every card lights as the mockup draws it; a cell of the lưới takes the edge of a field', async ({
+  page,
+}) => {
+  await openForecast(page);
+  await side(page, 'Tuần này').click();
+  const cards = lead(page, STRIP).getByRole('link');
+  await bookAgain(page, cards.filter({ hasNotText: 'thiếu case size' }).first());
+  /** The fill of `card`, and the one the mockup gives it under the pointer, of its own stage. */
+  const fill = (card: Locator) =>
+    card.evaluate((node) => {
+      const probe = node.appendChild(document.createElement('i'));
+      probe.style.background = 'color-mix(in srgb, var(--c) 16%, var(--fill-1))';
+      const lit = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { now: getComputedStyle(node).backgroundColor, lit };
+    });
+  for (const kind of [/ tr$/, /theo lịch/, /thiếu case size/]) {
+    const card = cards.filter({ hasText: kind }).first();
+    await page.mouse.move(0, 0);
+    const { lit } = await fill(card);
+    await expect.poll(async () => (await fill(card)).now, String(kind)).not.toBe(lit);
+    await card.hover();
+    await expect.poll(async () => (await fill(card)).now, String(kind)).toBe(lit);
+  }
+
+  const background = (box: Locator) =>
+    box.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const head = dayButton(page, STRIP, 'Thứ Tư 16/09');
+  await head.hover();
+  await expect.poll(() => background(head)).toContain(await painted(page, '--fill-2'));
+
+  await side(page, 'Tháng này').click();
+  const cell = dayButton(page, GRID, 'Thứ Tư 16/09');
+  await page.mouse.move(0, 0);
+  const still = await background(cell);
+  await cell.hover();
+  await expect.poll(() => edge(cell)).toContain(await painted(page, '--border-control'));
+  expect(await background(cell)).toBe(still);
+});
+
+// Review of PR 1842 (Neon): the fill of a card under the pointer is lighter (mockup `button.ap:hover`),
+// so its words are --text there, as `row-hover` lightens --text-3 of a row: a card of each kind on
+// each stage reads 4.5:1 under the pointer, on the solid window and the brightest glass.
+test('the words of every kind of card under the pointer read 4.5:1, over the brightest glass too', async ({
+  page,
+}) => {
+  await asExe(page);
+  await openForecast(page);
+  await side(page, 'Tuần này').click();
+  const cards = lead(page, STRIP).getByRole('link');
+  await bookAgain(page, cards.filter({ hasNotText: 'thiếu case size' }).first());
+  await expect(cards.filter({ hasText: 'theo lịch' })).toHaveCount(1);
+  // The fill and the words of a card go by its kind and its stage alone: one card of each, so the
+  // step stays well inside the time of a test on CI (every card of the week ran past it).
+  const kinds = await cards.evaluateAll((links) => {
+    const seen = new Set<string>();
+    return links.flatMap((link, index) => {
+      const kind = `${link.dataset.role} ${getComputedStyle(link).getPropertyValue('--c')}`;
+      if (seen.has(kind)) return [];
+      seen.add(kind);
+      return [index];
+    });
+  });
+  // Lịch mang số and lịch thiếu on N1, N2 and N3, and the lịch khác.
+  expect(kinds.length).toBeGreaterThanOrEqual(7);
+  for (const on of ['the solid window', 'glass']) {
+    if (on === 'glass') {
+      await setTransparency(page, 'no-preference');
+      await page.evaluate(() => {
+        document.getElementById('exe-window-stand-in')?.remove();
+        document.documentElement.dataset.os = 'mac';
+        document.documentElement.dataset.backdrop = 'glass';
+        document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
+      });
+    }
+    for (const index of kinds) {
+      const card = cards.nth(index);
+      await card.hover();
+      const words = (await card.innerText()).replace(/\s+/g, ' ');
+      expect(await lowestContrast(card), `${words}, ${on}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
 test('with the names masked, neither the cards nor a list of the screen show a full name', async ({
   page,
 }) => {
@@ -435,6 +545,11 @@ test('the lịch thiếu case size are listed from the card of dự kiến: one 
   const field = rows.first().getByRole('textbox');
   await expect(field).toHaveAccessibleName(/^Case size dự kiến của lịch /);
   const who = await rows.first().innerText();
+  // The day, hour and RM under a name are cut short in the narrow list: their title reads whole.
+  for (const row of await rows.all()) {
+    const when = row.getByText(/ · RM /);
+    await expect(when).toHaveAttribute('title', await when.innerText());
+  }
 
   // 0 is no case size (F19): refused in its field, the row stays and nothing is counted.
   await field.fill('0');
@@ -486,7 +601,17 @@ test('the bảng Team → RM opens a team into its RM and a KPI into Sửa team;
   ]);
   // The three teams of the seed and Tổng, under the headers.
   await expect(table.getByRole('row')).toHaveCount(5);
-  await expect(table.getByRole('row').last()).toContainText(/^Tổng/);
+  const total = table.getByRole('row').last();
+  await expect(total).toContainText(/^Tổng/);
+  // Tổng under a rule of its own, all of it of one weight (mockup `.tbl tr.total td`, as So sánh
+  // team).
+  const rule = await painted(page, '--text-3');
+  for (const cell of [total.getByRole('rowheader'), ...(await total.getByRole('cell').all())]) {
+    await expect(cell).toHaveCSS('border-top-width', '2px');
+    await expect(cell).toHaveCSS('border-top-color', rule);
+    await expect(cell).toHaveCSS('border-bottom-width', '0px');
+    await expect(cell).toHaveCSS('font-weight', '700');
+  }
   const team = table.getByRole('button', { name: /^Sao Mai/ });
   await expect(team).toHaveAttribute('aria-expanded', 'false');
   await team.click();
@@ -535,11 +660,59 @@ test('the bảng Team → RM opens a team into its RM and a KPI into Sửa team;
   await expect(schedule.getByRole('row').nth(1)).toContainText(
     /tính ở ngày này|không cộng: KH tính theo số ở lịch|chưa tính: thiếu case size/,
   );
+  // Ngày, Giờ and Case size dự kiến are figures, in columns of even digits.
+  for (const index of [0, 1, 4]) {
+    await expect(schedule.getByRole('row').nth(1).getByRole('cell').nth(index)).toHaveCSS(
+      'font-variant-numeric',
+      'tabular-nums',
+    );
+  }
   // A name opens the profile, which goes back to Forecast.
   await schedule.getByRole('link').first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hồ sơ khách hàng');
   await page.getByRole('link', { name: '← Forecast' }).click();
   await expect(schedule).toBeVisible();
+});
+
+// Review of PR 1790 (Neon, DR6-184): two lịch of one customer in the list of an RM are two links
+// of one name; each says which lịch it opens, by its day and hour.
+test('two lịch of one customer in the list of an RM tell their links apart by day and hour', async ({
+  page,
+}) => {
+  await openForecast(page);
+  await pickScope(page, { team: 'Sao Mai', rm: 'Trần Văn Tuấn' });
+  const schedule = page.getByRole('table', { name: 'Lịch của RM tới cuối tháng' });
+  const first = schedule.getByRole('link').first();
+  const name = await first.innerText();
+  await bookAgain(page, first);
+
+  const same = schedule.getByRole('link').filter({ hasText: name });
+  await expect(same).toHaveCount(2);
+  const names = await Promise.all(
+    (await same.all()).map((link) =>
+      link.evaluate((node) => node.getAttribute('aria-label') ?? node.textContent),
+    ),
+  );
+  expect(new Set(names).size).toBe(2);
+  for (const label of names) expect(label).toMatch(new RegExp(`^${name} · T\\d \\d\\d/\\d\\d`));
+});
+
+// Neon on PR 1628 (golden F27, F28): on the last day of the month its week runs into the next one.
+// An RM with lịch in those days alone has a Forecast tuần, so the screen is not empty, while its
+// list to the end of the month is: the table says so under its headers.
+test('on the last day of the month, the list of an RM with lịch only after it says it has none', async ({
+  page,
+}) => {
+  await openForecast(page);
+  // 30/09 by the page's clock, which the e2e day follows from the anchor (T-126).
+  await page.clock.fastForward(15 * 24 * 60 * 60_000);
+  await expect(screenSub(page)).toContainText('30/09/2026');
+  await side(page, 'Tuần này').click();
+  await pickScope(page, { team: 'Bình Minh', rm: 'Đỗ Văn Hà' });
+  await expect(lead(page, WEEK)).toContainText('2 lịch có case size');
+  const schedule = page.getByRole('table', { name: 'Lịch của RM tới cuối tháng' });
+  await expect(schedule.getByRole('link')).toHaveCount(0);
+  await expect(schedule).toContainText('RM chưa có lịch tới cuối tháng');
 });
 
 // Mockup forecast.html #dialogs: a KPI saved says so in a toast, set or cleared; a team saved with
@@ -572,12 +745,13 @@ test('Sửa team says the KPI tháng it sets or clears in a toast; its labels ar
     });
   expect(await look(/^Màu chữ của tên team/)).toEqual(label);
   expect(await look(/^Icon/)).toEqual(label);
+  // The page clock held from here: a toast shown stays, not leaving by itself in 4,2 s, so the
+  // step that finds none can see one shown in error.
+  await holdClock(page);
   await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(toast).toHaveCount(0);
 
-  // The page clock held: the toast stays, not leaving by itself in 4,2 s.
-  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
   await pressButton(kpi);
   await field.fill('1.5 tỷ');
   await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();

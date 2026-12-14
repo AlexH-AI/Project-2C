@@ -18,18 +18,20 @@ import { useScopeState } from '../../shell/ScopeContext';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { navigate } from '../../shell/useRoute';
 import { CARD_SKIN, CHANGE_PILL, FLAG, HEADING } from '../classes';
+import { dayRange } from '../date-range';
 import { formatAmountCompact } from '../money-view';
 import { dayText, KPI_STEP, kpiText } from '../overview/overview-view';
 import { useExport } from '../reports/ReportExport';
 import { Boundary } from '../team/Boundary';
 import { TeamDialog } from '../team/TeamDialogs';
 import { groupByTeam } from '../team/team-view';
-import { ForecastDays } from './ForecastDays';
+import { CARD_HEAD, ForecastDays } from './ForecastDays';
 import { ForecastMissing, type ListAsks } from './ForecastMissing';
 import { ForecastTable } from './ForecastTable';
 import {
   forecastMode,
   forecastView,
+  kpiMissingNote,
   kpiShare,
   onForecastAsk,
   openForecastAt,
@@ -149,14 +151,7 @@ function Lead({
       {/* At the foot of the card, which is as tall as the đường băng beside it. */}
       <div className="mt-auto pt-3.5">
         {lead.missing > 0 ? (
-          <ForecastMissing
-            view={view}
-            asks={listAsks}
-            range={t('sep.range', {
-              from: formatDayMonth(range.start),
-              to: formatDayMonth(range.end),
-            })}
-          />
+          <ForecastMissing view={view} asks={listAsks} range={dayRange(range)} />
         ) : (
           <p
             ref={foot}
@@ -213,17 +208,14 @@ function Kpi({ view, scope, month, onKpi }: OfKpi & { scope: string; month: numb
     );
   }
   const { setAt } = kpi.kind === 'rm' ? { setAt: null } : kpi;
+  const missing = kpiMissingNote(kpi, month);
   return (
     <>
       <b className="block text-lg leading-8 font-control text-fg-2">
         {t(`forecast.kpi.${kpi.kind}`)}
       </b>
       {kpi.kind === 'rm' && <span className={SUB}>{t('forecast.kpi.byTeam')}</span>}
-      {kpi.kind === 'incomplete' && (
-        <span className={SUB}>
-          {t('forecast.kpi.missing', { name: kpi.missing.join(t('sep.list')), month })}
-        </span>
-      )}
+      {missing && <span className={SUB}>{missing}</span>}
       {setAt && (
         <Button size="sm" className="mt-1" onClick={() => onKpi(setAt)}>
           {kpi.kind === 'unset' ? t('forecast.kpi.set', { month }) : t('forecast.table.setKpi')}
@@ -272,12 +264,10 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
   const bar = runwayBar(view);
   const month = periodOf('month', today);
   const money = formatAmountCompact;
-  const span = (from: CalendarDate, to: CalendarDate) =>
-    t('sep.range', { from: formatDayMonth(from), to: formatDayMonth(to) });
   const over = gap?.kind === 'over' ? 'font-semibold text-ok' : STRONG;
   return (
     <section aria-labelledby="forecast-runway" className={`${CARD_SKIN} px-5.5 py-4.5`}>
-      <div className="mb-3.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <div className={`${CARD_HEAD} mb-3.5`}>
         <h2 id="forecast-runway" tabIndex={-1} className={HEADING}>
           {t('forecast.runway', { month: formatPeriodValue(month) })}
         </h2>
@@ -301,7 +291,7 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
             <Amount value={achieved} unitLook={UNIT} />
           </b>
           <span className={SUB}>
-            {t('forecast.achieved.sub', { range: span(month.start, today) })}
+            {t('forecast.achieved.sub', { range: dayRange(month.start, today) })}
           </span>
         </Figure>
         <Figure label={t('forecast.ahead')}>
@@ -310,7 +300,7 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
           </b>
           <span className={SUB}>
             {joinParts([
-              span(today, view.monthEnd),
+              dayRange(today, view.monthEnd),
               t('forecast.ahead.count', { count: view.monthCarrying }),
             ])}
           </span>
@@ -411,10 +401,10 @@ function ForecastBody() {
   const view = useMemo(() => forecastView(data, picked, mode, today), [data, picked, mode, today]);
   // The list of lịch thiếu case size is asked for before coming here, or with the screen shown
   // (`openForecastAt`). The asks are taken here, where there is always someone to take them, and
-  // each holds for one drawing, while `drawn` is behind `taken`: the list opens with it, or the
+  // each holds for one drawing, while `handled` is behind `taken`: the list opens with it, or the
   // side shown has no lịch thiếu and the ask ends there, never kept for a góc nhìn picked later.
   const [taken, setTaken] = useState(0);
-  const drawn = useRef(0);
+  const handled = useRef(0);
   useEffect(() => {
     const take = () => {
       if (takeMissingAsk()) setTaken((count) => count + 1);
@@ -423,7 +413,7 @@ function ForecastBody() {
     return onForecastAsk(take);
   }, []);
   useEffect(() => {
-    drawn.current = taken;
+    handled.current = taken;
   }, [taken]);
   const [kpiTeam, setKpiTeam] = useState<string | null>(null);
   const edited = groupByTeam(data.teams, data.people).teams.find((one) => one.team.id === kpiTeam);
@@ -471,7 +461,7 @@ function ForecastBody() {
       </div>
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
       <div className="grid grid-cols-12 gap-4 *:col-span-12 xl:*:first:col-span-4 xl:*:last:col-span-8">
-        <Lead view={view} today={today} listAsks={{ taken, drawn }} />
+        <Lead view={view} today={today} listAsks={{ taken, handled }} />
         <Runway view={view} today={today} scope={scope} onKpi={setKpiTeam} />
       </div>
       {view.empty ? (

@@ -218,7 +218,9 @@
 
 /* A press (ui2.css .btn, .choice): the control shrinks 4% and springs back; under the pointer only
    its light changes, in --t-1. Off, it does not answer the pointer. A card that opens something
-   (a customer card) shrinks 1.5% (`press-card`). Still under "Giảm chuyển động" ("Motion"). */
+   (a customer card) shrinks 1.5% (`press-card`). Still under "Giảm chuyển động" ("Motion"). A card
+   that dims as a search passes it by, and lights again, does so in --t-2 (ui2.css
+   `.finding [data-find]`). */
 @utility press {
   transition:
     background-color var(--t-1),
@@ -226,6 +228,7 @@
     color var(--t-1),
     box-shadow var(--t-1),
     filter var(--t-1),
+    opacity var(--t-2),
     transform var(--t-3) var(--spring-snappy);
   &:active {
     transform: scale(0.96);
@@ -665,14 +668,12 @@
 
 /* A lịch of the dải tuần (ui2.css `.ap`): the colour of the stage of its customer down its left
    edge and, faint, behind it. A lịch khác of a customer already counted has no ground, a lịch thiếu
-   case size the orange one (`data-role`). */
+   case size the orange one (`data-role`). Under the pointer every card lights, those two as well
+   (ui2.css `button.ap:hover`, which outranks `.ap.dup`, `.ap.miss`): the rule stands last. */
 @utility appt-card-* {
   --c: --value(--color-*);
   background: color-mix(in srgb, var(--c) 9%, var(--fill-1));
   box-shadow: inset 3px 0 0 var(--c);
-  &:hover {
-    background: color-mix(in srgb, var(--c) 16%, var(--fill-1));
-  }
   &[data-role='other'] {
     background: none;
     box-shadow:
@@ -684,6 +685,9 @@
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent),
       inset 3px 0 0 var(--c);
+  }
+  &:hover {
+    background: color-mix(in srgb, var(--c) 16%, var(--fill-1));
   }
 }
 

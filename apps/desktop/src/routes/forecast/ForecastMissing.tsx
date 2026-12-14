@@ -7,18 +7,22 @@ import { errorMessage, joinParts, t } from '../../i18n';
 import { CustomerName, useMasked } from '../../shell/NameMask';
 import { personLabel } from '../appointments/appointments-view';
 import { readCaseSize } from '../appointments/outcome-form';
+import { BADGE } from '../classes';
 import { MoneyField } from '../MoneyField';
 import { amountRead, formRefusal, sentenceOnly } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { LIST, ROWS, useBeside } from './ForecastDays';
 import { shortDay, type DayEntry, type ForecastView } from './forecast-view';
 
-/** A number by a name: so many lịch thiếu case size (mockup ui2.css `.count`). */
+/**
+ * A number by a name: so many lịch thiếu case size (mockup ui2.css `.count`), a label of the app
+ * (`BADGE`), whose fill reads 4.5:1 on a card, a row under the pointer and the brightest glass.
+ */
 export function MissingCount({ count, title }: { count: number; title?: string }) {
   return (
     <span
       title={title}
-      className="inline-grid h-5 min-w-5 flex-none place-items-center rounded-full bg-warn/20 px-1.5 text-xs font-bold text-warn tabular-nums"
+      className={`${BADGE} min-w-5 flex-none justify-center text-warn tabular-nums`}
     >
       {count}
     </span>
@@ -38,6 +42,7 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
   const [failure, setFailure] = useState<string>();
   const size = readCaseSize(text);
   const rm = people.find((person) => person.id === appointment.rmId);
+  const when = joinParts([shortDay(appointment.date), appointment.time, rm && personLabel(rm)]);
   const save = () => {
     // Nothing typed is the number the lịch has: no command for it.
     if (!size?.ok) return;
@@ -63,8 +68,9 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
             </span>
             {stageBadge(stage)}
           </span>
-          <small className="block truncate text-sm text-fg-2">
-            {joinParts([shortDay(appointment.date), appointment.time, rm && personLabel(rm)])}
+          {/* Cut short in the narrow list: its title reads it whole. */}
+          <small title={when} className="block truncate text-sm text-fg-2">
+            {when}
           </small>
         </span>
         <span className="w-43 flex-none">
@@ -72,7 +78,7 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
             label={
               <span className="sr-only">
                 {t('forecast.missing.field', {
-                  date: joinParts([
+                  label: joinParts([
                     appointment.time,
                     formatDayMonth(appointment.date),
                     masked.name(name),
@@ -108,11 +114,11 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
 
 /**
  * The asks for the list (`openForecastAt`) the screen has taken, and how many of them a drawing
- * has held already: an ask opens the list in the one drawing where `drawn` is still behind.
+ * has handled already: an ask opens the list in the one drawing where `handled` is still behind.
  */
 export interface ListAsks {
   readonly taken: number;
-  readonly drawn: RefObject<number>;
+  readonly handled: RefObject<number>;
 }
 
 /**
@@ -124,7 +130,7 @@ export interface ListAsks {
 export function ForecastMissing({
   view,
   range,
-  asks: { taken, drawn: held },
+  asks: { taken, handled },
 }: {
   view: ForecastView;
   range: string;
@@ -139,21 +145,16 @@ export function ForecastMissing({
   // Opened as asked, the list still has its button: what Esc, a press outside and a scroll give
   // the focus back to, as when the button itself was pressed.
   useEffect(() => {
-    if (held.current === taken || count === 0) return;
+    if (handled.current === taken) return;
     buttonRef.current = root.current?.querySelector('button') ?? null;
     setOpen(true);
-  }, [taken, held, count, buttonRef, root, setOpen]);
+  }, [taken, handled, buttonRef, root, setOpen]);
   // The focus goes in as the list opens, and back in once the row it was on is saved and gone.
   useEffect(() => {
     if (drawn && open && !panel.current?.contains(document.activeElement)) {
       panel.current?.focus({ preventScroll: true });
     }
   }, [drawn, open, count, panel]);
-  // With none left there is no list: one asked for then must not open with the next lịch thiếu.
-  useEffect(() => {
-    if (count === 0) setOpen(false);
-  }, [count, setOpen]);
-  if (count === 0) return null;
   const title = t('forecast.missing.title');
   return (
     <span ref={root} className="relative inline-block">

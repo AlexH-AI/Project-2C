@@ -877,13 +877,13 @@ export const en: EnglishMessages = {
   'forecast.missing.open': 'fill in now',
   'forecast.missing.title': 'Appointments missing case size',
   'forecast.missing.now': 'counted as soon as filled in',
-  'forecast.missing.field': 'Expected case size of the appointment of {date}',
+  'forecast.missing.field': 'Expected case size of the appointment of {label}',
   'forecast.missing.save': 'Save',
   'forecast.missing.note':
     'The expected case size of the appointment, above 0. Once saved, the number is in the Forecast.',
   'forecast.table.title': 'Team → RM',
   'forecast.table.titleTeam': 'RMs of team {team}',
-  'forecast.table.meta': 'week {from} · month {to}',
+  'forecast.table.meta': 'week {range} · month {month}',
   'forecast.table.hint': 'click a team to see its RMs · click a KPI to change it',
   'forecast.table.hintTeam': {
     one: '{count} RM · an RM has no KPI of their own',
@@ -907,6 +907,7 @@ export const en: EnglishMessages = {
     other: '{count} appointments of customers in N3 / N2 / N1',
   },
   'forecast.schedule.hint': 'click a customer name to open the profile',
+  'forecast.schedule.empty': 'The RM has no appointments to the end of the month',
   'forecast.schedule.inForecast': 'In the Forecast',
   'forecast.schedule.none': 'missing',
   'forecast.schedule.carrying': 'counted on this day',
