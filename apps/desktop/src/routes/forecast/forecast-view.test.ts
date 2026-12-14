@@ -2,6 +2,8 @@ import {
   calendarDate,
   compareDates,
   customPeriod,
+  forecast,
+  forecastMonth,
   formatDayMonth,
   formatPercentage,
   type Scope,
@@ -22,6 +24,7 @@ import {
   daySumText,
   filledToast,
   forecastMode,
+  forecastSchedule,
   forecastView,
   inForecastNote,
   kpiMissingNote,
@@ -30,6 +33,7 @@ import {
   openForecastAt,
   otherNote,
   runwayBar,
+  scheduleOf,
   switchLine,
   takeMissingAsk,
   weekLabel,
@@ -409,6 +413,19 @@ describe('forecastView, the bảng Team → RM (mockup `#table`)', () => {
       ['fc-22', 'carrying', 'KH 66'],
     ]);
     expect(forecastView(DATA, ALL, 'week', FORECAST_TODAY).schedule).toEqual([]);
+  });
+
+  it('lists the lịch of the month one way, for the table of an RM and Lịch hẹn of the file', () => {
+    for (const scope of [rm('re-an'), rm('re-chi'), ALL]) {
+      const month = forecast(DATA, FORECAST_TODAY)(forecastMonth(FORECAST_TODAY), scope);
+      const listed = scheduleOf(DATA, month);
+      expect(listed.length, JSON.stringify(scope)).toBe(
+        month.carrying.length + month.missing.length + month.other.length,
+      );
+      expect(forecastSchedule(DATA, scope, FORECAST_TODAY)).toEqual(listed);
+      if (scope.kind === 'rm')
+        expect(forecastView(DATA, scope, 'week', FORECAST_TODAY).schedule).toEqual(listed);
+    }
   });
 });
 

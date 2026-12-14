@@ -21,6 +21,8 @@ export const PAPER = {
   ink2: 'FF4A5568',
   ink3: 'FF5F6876',
   red: 'FFA12A22',
+  /** Under the red of a cell that needs filling in (mockup `.xl-sheet td.red`). */
+  redSoft: 'FFFDE8E6',
   green: 'FF1C6B45',
 } as const;
 
@@ -177,6 +179,12 @@ export function addPaperSheet(
   return worksheet;
 }
 
+/**
+ * Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps, a count
+ * one in two lines ("Total appointments").
+ */
+export const WIDTH = { name: 26, money: 17, count: 16, percent: 13, date: 13 } as const;
+
 /** A run of text and its look over the paper's font. */
 export interface TextRun {
   readonly text: string;
@@ -234,7 +242,7 @@ export interface ColumnBand {
 }
 
 /** Navy, its text in champagne, as every heading of a table. */
-function styleHeading(cell: ExcelJS.Cell, horizontal: 'left' | 'center') {
+function styleHeading(cell: ExcelJS.Cell, horizontal: 'left' | 'center' | 'right') {
   cell.fill = solid(PAPER.navy);
   cell.font = paperFont({ bold: true }, 'gold');
   cell.alignment = { horizontal, vertical: 'middle', wrapText: true };
@@ -242,13 +250,16 @@ function styleHeading(cell: ExcelJS.Cell, horizontal: 'left' | 'center') {
 
 /**
  * The headings of a table from row `y`: the bands over the figures, then a heading a column, navy
- * from column A on (Owner on PR 1750: "ô A3 cần được fill trên tất cả các sheet").
+ * from column A on (Owner on PR 1750: "ô A3 cần được fill trên tất cả các sheet"). A heading of
+ * `words` reads from the left, one of figures or days from the right, as its cells (mockup `td.hd.l`,
+ * `td.hd`); by default the names of column A are the words.
  */
 export function addHeadings(
   worksheet: ExcelJS.Worksheet,
   bands: readonly ColumnBand[],
   headings: readonly string[],
   y = TABLE_ROW,
+  words: (index: number) => boolean = (index) => index === 0,
 ) {
   if (bands.length) styleHeading(worksheet.getCell(y, 1), 'left');
   let column = 2;
@@ -265,7 +276,7 @@ export function addHeadings(
   headings.forEach((heading, index) => {
     const cell = row.getCell(index + 1);
     cell.value = cellText(heading);
-    styleHeading(cell, index ? 'center' : 'left');
+    styleHeading(cell, words(index) ? 'left' : 'right');
   });
   row.height = 32;
 }
@@ -294,6 +305,20 @@ export function setDate(cell: ExcelJS.Cell, date: CalendarDate) {
   cell.numFmt = 'dd/mm/yyyy';
 }
 
+/** The letter of the column of `key` among `columns`, which start at column `x` (B by default). */
+export const columnLetter = <K>(
+  worksheet: ExcelJS.Worksheet,
+  columns: readonly { readonly key: K }[],
+  key: K,
+  x = 2,
+): string => worksheet.getColumn(columns.findIndex((column) => column.key === key) + x).letter;
+
+/** A cell to fill in, red on light red as the mockup (`.xl-sheet td.red`), bold as it was. */
+export function markRed(cell: ExcelJS.Cell) {
+  cell.fill = solid(PAPER.redSoft);
+  cell.font = paperFont(cell.font, 'red');
+}
+
 /** How a row of figures reads: a team over its RMs, one of them, a row of its own, or Tổng. */
 export type LineKind = 'team' | 'sub' | 'detail' | 'total';
 
@@ -313,6 +338,13 @@ export function styleLine(row: ExcelJS.Row, kind: LineKind, columns: number) {
     else
       cell.border = { top: { style: 'thin', color: ink }, bottom: { style: 'double', color: ink } };
   }
+}
+
+/** The fold of a sheet, its team rows over the RMs folded under them; none without such an RM. */
+export function foldRows(worksheet: ExcelJS.Worksheet, lines: readonly { kind: LineKind }[]) {
+  if (!lines.some((line) => line.kind === 'sub')) return;
+  worksheet.properties.outlineLevelRow = 1;
+  worksheet.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
 }
 
 /** The step of ExcelJS 4.4.0's writer that puts each sheet's XML in the file (not in its types). */

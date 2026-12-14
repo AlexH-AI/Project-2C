@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
-import { calendarDate, excelDate, type Scope } from '@p2c/domain';
-import { describe, expect, it } from 'vitest';
+import { calendarDate, type Scope } from '@p2c/domain';
+import { describe, expect, it, vi } from 'vitest';
 import {
   APPOINTMENT_ROWS_D,
   CUSTOMER_ROWS_D,
@@ -9,7 +9,9 @@ import {
   TEAM_TARGETS_D,
 } from '../../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics.fixture';
-import { PAPER } from '../reports/paper-workbook';
+import { setDataCurrency } from '../../i18n/language';
+import { PAPER, WIDTH } from '../reports/paper-workbook';
+import { dayCell, excelDay } from '../reports/test-support';
 import { exportForecast, forecastFileName, type ExportedForecast } from './forecast-file';
 import type { ForecastViewData } from './forecast-view';
 
@@ -29,9 +31,9 @@ const ALL: Scope = { kind: 'all' };
 const MADE = new Date(2029, 2, 13, 13, 35);
 
 /** The file `exportForecast` writes for `scope`, as Excel reads it, and its name. */
-async function exported(scope: Scope, scopeName: string) {
+async function exported(scope: Scope, scopeName: string, data = DATA) {
   const forecast: ExportedForecast = {
-    data: DATA,
+    data,
     scope,
     scopeName,
     today: FORECAST_TODAY,
@@ -47,12 +49,9 @@ async function exported(scope: Scope, scopeName: string) {
   return { outcome, workbook };
 }
 
-/** Ngày of a row of Lịch hẹn: the count of days of an Excel date, shown dd/mm/yyyy. */
-const dayOf = (sheet: ExcelJS.Worksheet, y: number) => {
-  const { value, numFmt } = sheet.getCell(y, 1);
-  return [value instanceof Date ? value.getTime() / 86_400_000 + 25_569 : value, numFmt];
-};
-const march = (day: number) => [excelDate(calendarDate(2029, 3, day)), 'dd/mm/yyyy'];
+/** Ngày of a row of Lịch hẹn, a date of Excel. */
+const dayOf = (sheet: ExcelJS.Worksheet, y: number) => dayCell(sheet.getCell(y, 1));
+const march = (day: number) => excelDay(calendarDate(2029, 3, day));
 /** The text of cells A … I of row `y`. */
 const texts = (sheet: ExcelJS.Worksheet, y: number) =>
   Array.from({ length: 9 }, (_, k) => sheet.getCell(y, k + 1).text);
@@ -118,6 +117,9 @@ describe('exportForecast', () => {
       'Case size dự kiến (VNĐ)',
       'Trong Forecast',
     ]);
+    // Ngày and Case size dự kiến from the right, as their cells; the words from the left (`apptSheet`).
+    const sides = texts(sheet, 3).map((_, k) => sheet.getCell(3, k + 1).alignment?.horizontal);
+    expect(sides).toEqual(['right', ...Array<string>(6).fill('left'), 'right', 'left']);
     // By day (F09): KH 52 is counted by its lịch of 15/03; KH 66, a customer of Chi, booked by An.
     // Ngày is a date of Excel, which sorts and filters it as one.
     expect([4, 5, 6, 7].map((y) => dayOf(sheet, y))).toEqual([14, 15, 17, 27].map(march));
@@ -160,5 +162,90 @@ describe('exportForecast', () => {
       'Chưa tính: thiếu case size',
     ]);
     expect(sheet.getCell(y, 9).font?.color?.argb).toBe(PAPER.red);
+    expect(sheet.getCell(y, 9).fill).toMatchObject({ fgColor: { argb: PAPER.redSoft } });
+    expect(sheet.getCell(y - 1, 9).fill).not.toMatchObject({ pattern: 'solid' });
+  });
+
+  it('wraps Trong Forecast in its cell, and gives RM the width of a name', async () => {
+    const { workbook } = await exported(ALL, 'Toàn bộ');
+    const sheet = workbook.getWorksheet('Lịch hẹn')!;
+    expect(sheet.getColumn(6).width).toBe(WIDTH.name);
+    expect(sheet.getCell('I4').alignment).toMatchObject({ wrapText: true });
+  });
+
+  it('says on Định nghĩa that an RM has no KPI, in both languages', async () => {
+    const said = async () => {
+      const { workbook } = await exported({ kind: 'rm', rmId: 're-an' }, 'RM An');
+      return workbook.worksheets[2]!.getCell('B7').text;
+    };
+    expect(await said()).toBe(
+      'Mục tiêu Doanh số của một team cho một tháng; của Toàn bộ là tổng các team. RM không có KPI.',
+    );
+    try {
+      setDataCurrency('USD', 'vi');
+      expect(await said()).toMatch(/\. RMs have no KPI\.$/);
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  it('lists a team its RM and their lịch, an hour where a lịch has one', async () => {
+    const { workbook } = await exported({ kind: 'team', teamId: 'team-b' }, 'Team B');
+    const [forecast, sheet] = workbook.worksheets;
+    expect([5, 6, 7].map((y) => forecast!.getCell(y, 1).text)).toEqual(['Chi', 'Dũng', 'Tổng']);
+    const rows = Array.from({ length: sheet!.rowCount - 3 }, (_, k) => texts(sheet!, 4 + k));
+    expect(new Set(rows.map((row) => row[6]))).toEqual(new Set(['Team B']));
+    // `fc-09`: KH 56 of Chi today at 09:00.
+    expect(rows.find((row) => row[3] === 'KH 56')?.slice(1, 3)).toEqual(['Thứ Ba', '09:00']);
+  });
+
+  it('leaves RM and Team empty for a lịch whose RM or team it cannot find', async () => {
+    const people = PEOPLE.filter((person) => person.id !== 're-chi').map((person) =>
+      person.id === 're-dung' ? { ...person, teamId: null } : person,
+    );
+    const { workbook } = await exported(ALL, 'Toàn bộ', { ...DATA, people });
+    const sheet = workbook.getWorksheet('Lịch hẹn')!;
+    const of = (name: string) => texts(sheet, sheet.getColumn(4).values.indexOf(name)).slice(5, 7);
+    // `fc-08` of Chi, `fc-25` of Dũng.
+    expect([of('KH 55'), of('KH 69')]).toEqual([
+      ['', ''],
+      ['Dũng', ''],
+    ]);
+  });
+
+  it('writes only the headings of Lịch hẹn when no lịch is left to the end of the month', async () => {
+    const { workbook } = await exported(ALL, 'Toàn bộ', { ...DATA, appointments: [] });
+    const sheet = workbook.getWorksheet('Lịch hẹn')!;
+    expect(sheet.getCell('A2').text).toMatch(/ · Toàn bộ · 0 lịch · /);
+    expect([sheet.getCell('A3').text, sheet.rowCount]).toEqual(['Ngày', 3]);
+  });
+
+  it('fails at writing when the file cannot be written', async () => {
+    const forecast = { data: DATA, scope: ALL, scopeName: 'Toàn bộ', today: FORECAST_TODAY };
+    const write = vi.fn(() => Promise.reject(new Error('os error 5')));
+    expect(await exportForecast({ ...forecast, madeAt: MADE }, write)).toEqual({
+      kind: 'failed',
+      step: 'write',
+    });
+  });
+
+  it('fails at building when ExcelJS does not load, and writes nothing', async () => {
+    vi.resetModules();
+    vi.doMock('exceljs', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    try {
+      const { exportForecast: withoutExcel } = await import('./forecast-file');
+      const forecast = { data: DATA, scope: ALL, scopeName: 'Toàn bộ', today: FORECAST_TODAY };
+      const write = vi.fn(() => Promise.resolve(undefined));
+      expect(await withoutExcel({ ...forecast, madeAt: MADE }, write)).toEqual({
+        kind: 'failed',
+        step: 'build',
+      });
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('exceljs');
+      vi.resetModules();
+    }
   });
 });

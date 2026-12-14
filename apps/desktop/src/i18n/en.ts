@@ -922,6 +922,8 @@ export const en: EnglishMessages = {
   'forecast.excel.schedule': 'Forecast appointments',
   'forecast.excel.count': { one: '{count} appointment', other: '{count} appointments' },
   'forecast.excel.weekday': 'Day',
+  'forecast.excel.target':
+    'Total FYP target of a team for a month; the overall target is the sum of all teams. RMs have no KPI.',
   'forecast.error.title': 'The data of the Forecast could not be read',
   'screen.error.help':
     'The saved data is not affected. Click Try again; if the error comes back, send the technical detail below to whoever supports you.',

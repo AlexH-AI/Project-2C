@@ -3,11 +3,9 @@ import ExcelJS from 'exceljs';
 import {
   calendarDate,
   customPeriod,
-  excelDate,
   FORECAST_STAGES,
   highlights,
   periodOf,
-  type CalendarDate,
   type Money,
   type Period,
   type PeriodMetrics,
@@ -40,7 +38,13 @@ import {
   type ForecastViewData,
 } from '../forecast/forecast-view';
 import { highlightText } from '../overview/highlight-text';
-import { addPaperSheet, newPaperWorkbook, setText, writePaperWorkbook } from './paper-workbook';
+import {
+  addPaperSheet,
+  newPaperWorkbook,
+  PAPER,
+  setText,
+  writePaperWorkbook,
+} from './paper-workbook';
 import { viewingText } from '../overview/overview-view';
 import {
   briefHeadline,
@@ -73,6 +77,7 @@ import {
   type ReportSummary,
   type ReportWorkbookMeta,
 } from './report-workbook';
+import { dayCell, excelDay } from './test-support';
 
 /** The zip reader ExcelJS opens a file with: the app has none of its own. */
 const JSZip = createRequire(createRequire(import.meta.url).resolve('exceljs'))('jszip') as {
@@ -199,14 +204,6 @@ const texts = (sheet: ExcelJS.Worksheet, ...addresses: string[]) =>
   addresses.map((address) => sheet.getCell(address).text);
 const values = (sheet: ExcelJS.Worksheet, row: number) =>
   (sheet.getRow(row).values as unknown[]).slice(1);
-/** 01/01/1970 as Excel counts it: ExcelJS reads a cell shown as a date back as a `Date`. */
-const EXCEL_1970 = 25_569;
-/** A cell of a date as Excel holds it: a count of days, shown dd/mm/yyyy. */
-const dayCell = ({ value, numFmt }: ExcelJS.Cell) => ({
-  days: value instanceof Date ? value.getTime() / 86_400_000 + EXCEL_1970 : value,
-  numFmt,
-});
-const excelDay = (date: CalendarDate) => ({ days: excelDate(date), numFmt: 'dd/mm/yyyy' });
 /** The bands of row 3: each merged run of cells, by its text and span. */
 function bands(sheet: ExcelJS.Worksheet): [string, number][] {
   const out: [string, number][] = [];
@@ -274,6 +271,15 @@ describe('buildReportWorkbook', () => {
       'HĐ hủy',
       'Định nghĩa',
     ]);
+    // Only what the book lists, in its order (review of PR 1848).
+    const two = await read({ ...BOOK, sheets: ['definitions', 'summary'] });
+    expect(two.worksheets.map((sheet) => sheet.name)).toEqual(['Định nghĩa', 'Tóm tắt']);
+  });
+
+  it('leaves out Xu hướng and Forecast the book lists without their table', async () => {
+    const sheets = ['summary', 'trend', 'forecast', 'definitions'] as const;
+    const workbook = await read({ ...BOOK, sheets: [...sheets] });
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Tóm tắt', 'Định nghĩa']);
   });
 
   it('heads every sheet with the logo over row 1, both pieces put in the file once', async () => {
@@ -1234,6 +1240,32 @@ describe('exportReport', () => {
     expect(column.width).toBeGreaterThanOrEqual(42);
   });
 
+  it('heads a column of words from the left, one of figures or days from the right, as its cells', async () => {
+    const file = await exported({ period: periodOf('week', today) });
+    const sides = (name: string, y: number) => {
+      const out: unknown[] = [];
+      file
+        .getWorksheet(name)!
+        .getRow(y)
+        .eachCell((cell) => out.push(cell.alignment?.horizontal));
+      return out;
+    };
+    // The names, then figures (mockup `ledgerSheet`, `trendSheet`, `forecastSheet`; `td.hd`).
+    for (const [name, y] of [
+      ['Tóm tắt', 14],
+      ['Team – RM', 4],
+      ['Theo mốc', 4],
+      ['Xu hướng', 3],
+      ['Forecast', 4],
+    ] as const) {
+      const [first, ...rest] = sides(name, y);
+      expect([first, new Set(rest)], name).toEqual(['left', new Set(['right'])]);
+    }
+    // Ngày hủy, Khách hàng, RM, Team, Ngày phát hành, FYP hủy (mockup `cutSheet`; `td.hd.l`).
+    expect(sides('HĐ hủy', 3)).toEqual(['right', 'left', 'left', 'left', 'right', 'right']);
+    expect(sides('Định nghĩa', 3)).toEqual(['left', 'left']);
+  });
+
   it('lists on HĐ hủy each policy cancelled in the period, its customer in full, then Tổng', async () => {
     const policies = POLICY_ROWS_B.filter((row) => !row.deleted).map((row) => row.policy);
     const scenarioB = { ...data, customers: CUSTOMERS_B, policies };
@@ -1554,6 +1586,62 @@ describe('addForecastSheet', () => {
     expect(sheet.getCell('F11').value).toBe(table.total.month);
     expect(sheet.getCell('G5').value).toMatchObject({ formula: 'SUM(G6:G7)' });
     expect(misworked(sheet)).toEqual([]);
+  });
+
+  it('marks Thiếu case size above 0 on light red, as the mockup, on every kind of row', async () => {
+    const { sheet } = await sheetOf(ALL);
+    const look = (y: number) => {
+      const { fill, font, border } = sheet.getCell(y, 12);
+      const ground = fill?.type === 'pattern' ? fill.fgColor?.argb : undefined;
+      return [
+        figuresAt(sheet, y)[10],
+        ground,
+        font?.color?.argb,
+        font?.bold,
+        border?.bottom?.style,
+      ];
+    };
+    // Two lịch of Chi have no case size: Team B, Chi and Tổng; a team stays bold, Tổng ruled.
+    expect([5, 6, 7, 8, 9, 10, 11].map(look)).toEqual([
+      [0, PAPER.goldFaint, PAPER.ink, true, undefined],
+      [0, undefined, PAPER.ink, undefined, undefined],
+      [0, undefined, PAPER.ink, undefined, undefined],
+      [2, PAPER.redSoft, PAPER.red, true, undefined],
+      [2, PAPER.redSoft, PAPER.red, undefined, undefined],
+      [0, undefined, PAPER.ink, undefined, undefined],
+      [2, PAPER.redSoft, PAPER.red, true, 'double'],
+    ]);
+  });
+
+  it('folds nothing when no team of Toàn bộ has an RM yet', async () => {
+    const { table } = await sheetOf(ALL);
+    const teams = table.teams.map((team) => ({ ...team, rms: [] }));
+    const { sheet, bytes } = await sheetOf(ALL, '', FORECAST_TODAY, { ...table, teams });
+    expect(texts(sheet, 'A5', 'A6', 'A7')).toEqual(['Team A', 'Team B', 'Tổng']);
+    expect(sheet.properties.outlineLevelRow).toBe(0);
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    expect(xml).not.toContain('<outlinePr');
+    expect(sheet.getCell('G7').value).toMatchObject({ formula: 'SUM(G5:G6)' });
+    expect(misworked(sheet)).toEqual([]);
+  });
+
+  it('makes Số lịch tới cuối tháng as wide as its band reads, in both languages', async () => {
+    const wide = async () => {
+      const { sheet } = await sheetOf(ALL);
+      const band = sheet.getCell('K3').text;
+      return [band, sheet.getColumn(11).width! + sheet.getColumn(12).width! - band.length];
+    };
+    expect(await wide()).toEqual(['Số lịch tới cuối tháng', expect.any(Number)]);
+    expect((await wide())[1]).toBeGreaterThanOrEqual(0);
+    try {
+      setDataCurrency('USD', 'vi');
+      const [band, room] = await wide();
+      expect(band).toBe('Appointments to month end');
+      expect(room).toBeGreaterThanOrEqual(0);
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 
   it('names the week of a Sunday Tuần sau, the week after it', async () => {

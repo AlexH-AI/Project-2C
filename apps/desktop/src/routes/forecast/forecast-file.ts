@@ -13,12 +13,13 @@ import {
   addHeadings,
   addPaperSheet,
   cellText,
+  markRed,
   moneyHeading,
   newPaperWorkbook,
-  paperFont,
   setDate,
   setFigure,
   TABLE_ROW,
+  WIDTH,
   writePaperWorkbook,
   type PaperLogo,
 } from '../reports/paper-workbook';
@@ -81,7 +82,8 @@ const SCHEDULE_HEADS = [
 
 /**
  * Lịch hẹn (mockup `apptSheet`): the lịch of Forecast tháng by day and hour, the customer by full
- * name whatever the screen masks (ADR-0011 phụ lục đợt e), a lịch thiếu case size in red.
+ * name whatever the screen masks (ADR-0011 phụ lục đợt e), a lịch thiếu case size in red. Trong
+ * Forecast wraps: an English one is twice as long as the Vietnamese (review of PR 1766).
  */
 function addScheduleSheet(
   workbook: ExcelJS.Workbook,
@@ -93,26 +95,35 @@ function addScheduleSheet(
     name: t('screen.appointments'),
     title: t('forecast.excel.schedule'),
     subtitle,
-    widths: [13, 12, 8, 24, 8, 22, 16, 24, 40],
+    widths: [13, 12, 8, 24, 8, WIDTH.name, 16, 24, 40],
     headRows: 1,
   });
   const headings = SCHEDULE_HEADS.map((key) => t(key));
   const money = moneyHeading(t('forecast.schedule.caseSize'));
-  addHeadings(worksheet, [], [...headings, money, t('forecast.schedule.inForecast')]);
+  // Ngày and Case size dự kiến read from the right, as their cells; the others are words.
+  const words = (index: number) => index !== 0 && index !== 7;
+  addHeadings(
+    worksheet,
+    [],
+    [...headings, money, t('forecast.schedule.inForecast')],
+    TABLE_ROW,
+    words,
+  );
   rows.forEach(({ date, words, caseSize, note, missing }, index) => {
     const row = worksheet.getRow(TABLE_ROW + 1 + index);
     setDate(row.getCell(1), date);
     words.forEach((text, x) => (row.getCell(x + 2).value = cellText(text)));
     setFigure(row.getCell(8), { value: caseSize, format: 'money' });
     row.getCell(9).value = cellText(note);
-    if (missing) row.getCell(9).font = paperFont({}, 'red');
+    row.getCell(9).alignment = { wrapText: true };
+    if (missing) markRed(row.getCell(9));
   });
 }
 
 /**
  * The file of the screen Forecast (D-f; mockup bao-cao.html `#excel`, G3 đợt e điểm 13): Forecast,
- * as the sheet of the file of Báo cáo; Lịch hẹn; Định nghĩa of Forecast and KPI tháng (mockup
- * `defSheet`). Every table is read before the first `await` (`exportWorkbook`).
+ * as the sheet of the file of Báo cáo; Lịch hẹn; Định nghĩa of Forecast and KPI tháng, which an
+ * RM has none of (mockup `defSheet(true)`). Every table is read before the first `await` (`exportWorkbook`).
  */
 export const exportForecast = (
   forecast: ExportedForecast,
@@ -128,7 +139,7 @@ export const exportForecast = (
     const range = t('sep.range', { from: formatDate(start), to: formatDate(end) });
     const count = t('forecast.excel.count', { count: rows.length });
     const subtitle = joinParts([forecastToday(today), scopeName, made]);
-    const target = { term: t('reports.def.target.term'), body: t('reports.def.target.body') };
+    const target = { term: t('reports.def.target.term'), body: t('forecast.excel.target') };
     const build = async () => {
       const { workbook, logo } = await newPaperWorkbook();
       addForecastSheet(workbook, logo, { table, scope, rm: rm?.name ?? '', today, subtitle });
