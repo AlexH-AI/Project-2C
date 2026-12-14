@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { Period, Scope } from '@p2c/domain';
+import { Button } from '@p2c/ui';
 import { useAppData } from '../../data/AppDataContext';
 import type { AppData } from '../../data/app-data';
 import { t } from '../../i18n';
@@ -9,6 +10,7 @@ import { OpenFolderButton } from '../SettingsDataFile';
 import { exportForecast } from '../forecast/forecast-file';
 import { viewingText } from '../overview/overview-view';
 import { samePeriodScope, type PeriodScope } from '../period-scope';
+import { failReason, writtenName } from './report-export-view';
 import {
   exportFailedHelp,
   exportReport,
@@ -37,10 +39,15 @@ export type ExportAsk =
 const JOB = { report: 'export', forecast: 'forecast' } as const;
 
 /**
- * The line of Báo cáo after its last export, kept by the app for the Báo cáo shown then (E6b);
- * each change of it comes just before one of the jobs, which tells the screens.
+ * The line of Báo cáo after its last export, kept by the app for the Báo cáo shown then (E6b), and
+ * the revision of the data the file was made from; each change of it comes just before one of the
+ * jobs, which tells the screens.
  */
-let last: { readonly notice: ExportNotice; readonly for: PeriodScope } | null = null;
+let last: {
+  readonly notice: ExportNotice;
+  readonly for: PeriodScope;
+  readonly revision: number;
+} | null = null;
 
 /**
  * Exports `ask` from the data and the day of now, unless one of its file runs. Its failure, pressed
@@ -50,6 +57,7 @@ let last: { readonly notice: ExportNotice; readonly for: PeriodScope } | null = 
 async function runExport(data: AppData, jobs: BackgroundJobs, ask: ExportAsk): Promise<void> {
   if (jobs.busy(JOB[ask.file])) return;
   const tables = data.tables();
+  const revision = data.revision();
   const today = data.today();
   const madeAt = data.db().clockNow();
   const { kind } = ask.scope;
@@ -87,11 +95,11 @@ async function runExport(data: AppData, jobs: BackgroundJobs, ask: ExportAsk): P
               where: exported.path ?? exported.name,
               inFolder: exported.path !== undefined,
             };
-      last = { notice, for: shown };
+      last = { notice, for: shown, revision };
     }
-    const onDisk = outcome.kind === 'failed' && outcome.step === 'write' && data.hasFile;
-    if (outcome.kind === 'failed') job.fail(again, t(`jobs.reason.${onDisk ? 'write' : 'build'}`));
-    else job.done(outcome.name);
+    if (outcome.kind === 'failed')
+      job.fail(again, t(`jobs.reason.${failReason(outcome.step, data.hasFile)}`));
+    else job.done(writtenName(outcome));
   } catch (error) {
     // A bug: the job ends, so Xuất Excel is not off until the app is opened again.
     job.fail(again);
@@ -114,27 +122,48 @@ export function useExport(file: ExportAsk['file']) {
  * it until Thử lại (review of PR 1410); the data in the app is untouched. The notice of a file is for its
  * period and the scope on screen when it was asked for, and goes once another is picked: the
  * numbers shown are no longer those of the file it names. Back on that period and scope, it shows
- * again.
+ * again, unless the data changed since the file was made (review of PR 1766). `told`: the failure
+ * was told already, by this screen or as it opened (the pill told it), and is not told again.
  */
 export function useReportExport(shown: PeriodScope) {
   const { busy, start } = useExport('report');
   const { subscribe } = useJobs();
+  const data = useAppData();
   const kept = useSyncExternalStore(subscribe, () => last);
+  const revision = useSyncExternalStore(data.subscribe, data.revision);
+  const [opened] = useState(() => last);
   // By value: the same period and scope picked again are new objects.
   const notice =
-    kept && (kept.notice.kind === 'failed' || samePeriodScope(kept.for, shown))
+    kept &&
+    (kept.notice.kind === 'failed' ||
+      (samePeriodScope(kept.for, shown) && kept.revision === revision))
       ? kept.notice
       : null;
   // The command bar exports this month as it puts it on screen, a period not shown yet.
   const run = (period: Period) => start({ file: 'report', period, scope: shown.scope });
-  return { busy, notice, run };
+  return { busy, notice, told: kept === opened, run };
 }
 
-/** The line over the tables after an export (mockup reports.html 2f). */
-export function ExportNoticeLine({ notice }: { notice: ExportNotice }) {
+/**
+ * Xuất Excel of Báo cáo and Forecast, the main button of the screen: off by `aria-disabled` while
+ * its file is written, which keeps the focus on it (DR6-186).
+ */
+export function ExportButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <Button variant="primary" aria-disabled={busy || undefined} onClick={onClick}>
+      {busy ? t('reports.exporting') : t('reports.export')}
+    </Button>
+  );
+}
+
+/**
+ * The line over the tables after an export (mockup reports.html 2f). A failure is an alert as it
+ * comes; shown again as Báo cáo opens, it is not read out as new (review of PR 1766).
+ */
+export function ExportNoticeLine({ notice, told }: { notice: ExportNotice; told: boolean }) {
   if (notice.kind === 'failed') {
     return (
-      <p role="alert" className="m-0 flex flex-col text-sm">
+      <p role={told ? 'status' : 'alert'} className="m-0 flex flex-col text-sm">
         <b className="text-danger">{t('reports.exportFailed')}</b>
         <span className="text-fg-2">{exportFailedHelp(notice.step, notice.inFolder)}</span>
       </p>

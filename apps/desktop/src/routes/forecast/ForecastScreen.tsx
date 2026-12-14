@@ -11,17 +11,18 @@ import {
 import { Button, Count, DialogFocusFallback, Mark, Segmented, StateNote } from '@p2c/ui';
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t } from '../../i18n';
-import { askCommand } from '../../shell/palette-commands';
+import { askCommand, useCommand } from '../../shell/palette-commands';
 import { routeToHash } from '../../shell/routes';
 import { scopeName } from '../../shell/scope';
 import { useScopeState } from '../../shell/ScopeContext';
 import { ScreenBar } from '../../shell/ScreenBar';
+import { useToast } from '../../shell/Toasts';
 import { navigate } from '../../shell/useRoute';
 import { CARD_SKIN, CHANGE_PILL, FLAG, HEADING } from '../classes';
 import { dayRange } from '../date-range';
 import { formatAmountCompact } from '../money-view';
 import { dayText, KPI_STEP, kpiText } from '../overview/overview-view';
-import { useExport } from '../reports/ReportExport';
+import { ExportButton, useExport } from '../reports/ReportExport';
 import { Boundary } from '../team/Boundary';
 import { TeamDialog } from '../team/TeamDialogs';
 import { groupByTeam } from '../team/team-view';
@@ -442,6 +443,13 @@ function ForecastBody() {
   const closeKpi = () => setKpiTeam(null);
   const scope = scopeName(picked, data.teams, data.people);
   const exporter = useExport('forecast');
+  const exportFile = () => exporter.start({ file: 'forecast', scope: picked });
+  // "Xuất Excel Forecast" of the command bar (mockup forecast.html): the file of the góc nhìn; while
+  // one runs, it says so and runs nothing, as on Báo cáo.
+  const toast = useToast();
+  useCommand('exportForecast', () =>
+    exporter.busy ? toast.show({ text: t('jobs.busy.forecast'), tone: 'info' }) : exportFile(),
+  );
 
   return (
     <>
@@ -452,16 +460,8 @@ function ForecastBody() {
           </span>
         }
         // Xuất Excel, the main button (D-f; mockup forecast.html): the file of the góc nhìn, on
-        // "Lưu ý"; off by `aria-disabled` while it writes, which keeps the focus on it (DR6-186).
-        actions={
-          <Button
-            variant="primary"
-            aria-disabled={exporter.busy || undefined}
-            onClick={() => exporter.start({ file: 'forecast', scope: picked })}
-          >
-            {exporter.busy ? t('reports.exporting') : t('reports.export')}
-          </Button>
-        }
+        // "Lưu ý".
+        actions={<ExportButton busy={exporter.busy} onClick={exportFile} />}
       />
       <div data-part className="flex min-h-8.5 items-center gap-3">
         <Segmented

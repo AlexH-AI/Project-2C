@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import type ExcelJS from '../apps/desktop/node_modules/exceljs';
 import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Page } from './fixtures';
@@ -16,12 +15,8 @@ import {
   scopePill,
   screenSub,
   useOpenCode,
+  workbookOf,
 } from './support';
-
-// ExcelJS is a dependency of the app only (as in support.ts): a file written is read with it.
-const excel = createRequire(new URL('../apps/desktop/package.json', import.meta.url))(
-  'exceljs',
-) as typeof ExcelJS;
 
 // VA9 (mockup search-rm-team.html #now): "Lưu ý", a pill between the name of the screen and its
 // buttons on every screen, with the next appointment of the scope picked and the time left; a
@@ -723,18 +718,23 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   await page.goto('/#/reports');
   await page.evaluate(() => (window.files.fail = true));
   await exportButton(page).click();
-  const failed =
-    'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được vào thư mục exports · bấm để thử lại';
+  const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được file · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
   await expect(pill(page)).not.toHaveAttribute('aria-haspopup');
-  // DS-34: no panel opens on a failure, so the words of the pill, cut in a narrow window, are
-  // their own `title`.
+  // A window of 1440 × 900 reads the words whole, why and "bấm để thử lại" (review of PR 1766),
+  // the buttons of the toolbar all in it.
   const words = failed.slice('Lưu ý: '.length);
-  await page.setViewportSize({ width: 1100, height: 700 });
   const cut = pill(page).getByTitle(words, { exact: true });
+  const isCut = () => cut.evaluate((node) => node.scrollWidth > node.clientWidth);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(cut).toHaveText(words);
-  // Read again until so: the narrower cap comes with the render after the window's `resize`.
-  await expect.poll(() => cut.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  await expect.poll(isCut).toBe(false);
+  await expect(exportButton(page)).toBeInViewport({ ratio: 1 });
+  // DS-34: no panel opens on a failure, so the words of the pill, cut in a narrow window, are
+  // their own `title`. Read again until so: the narrower cap comes with the render after the
+  // window's `resize`.
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect.poll(isCut).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   const [edge, danger] = await pill(page).evaluate((button) => {
     const probe = document.createElement('i');
@@ -768,10 +768,7 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
 
 /** The last file `export_write` was given, as Excel reads it. */
 async function lastWritten(page: Page): Promise<ExcelJS.Workbook> {
-  const bytes = await page.evaluate(() => window.files.written.at(-1)!);
-  const workbook = new excel.Workbook();
-  await workbook.xlsx.load(Uint8Array.from(bytes).buffer);
-  return workbook;
+  return workbookOf(await page.evaluate(() => window.files.written.at(-1)!));
 }
 
 test('a failed export pressed after the data changed, Báo cáo left meanwhile, writes the numbers of now and says so on Báo cáo (E6b)', async ({
@@ -781,8 +778,7 @@ test('a failed export pressed after the data changed, Báo cáo left meanwhile, 
   await page.goto('/#/reports');
   await page.evaluate(() => (window.files.fail = true));
   await exportButton(page).click();
-  const failed =
-    'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được vào thư mục exports · bấm để thử lại';
+  const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được file · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
 
   // Meanwhile Sao Mai gets another KPI tháng, on Forecast.
@@ -794,8 +790,12 @@ test('a failed export pressed after the data changed, Báo cáo left meanwhile, 
   await dialog.getByRole('button', { name: 'Lưu' }).click();
   await expect(dialog).toHaveCount(0);
 
-  // Back on a Báo cáo drawn anew, the press writes the file of the data of now.
+  // Back on a Báo cáo drawn anew, the failure is there, but not read out as new (review of PR
+  // 1766): the pill and the screen told it already. The press writes the file of the data of now.
   await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  const failure = page.getByText('Không xuất được báo cáo', { exact: true });
+  await expect(failure).toBeVisible();
+  await expect(page.getByRole('alert').filter({ has: failure })).toHaveCount(0);
   await page.evaluate(() => (window.files.fail = false));
   await pressButton(pill(page));
   await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã xuất ${SEPTEMBER}`);
@@ -805,7 +805,7 @@ test('a failed export pressed after the data changed, Báo cáo left meanwhile, 
   expect(row.getCell(10).value).toBe(7_770_000_000);
   // Its line is on the Báo cáo shown now, not on the one left.
   await expect(page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' })).toHaveText(
-    'Đã xuất báo cáo · 7 sheet: C:\\Project2C-data\\exports\\export.p2cbackup',
+    `Đã xuất báo cáo · 7 sheet: C:\\Project2C-data\\exports\\${SEPTEMBER}`,
   );
   await expect(page.getByRole('button', { name: 'Mở thư mục' })).toBeVisible();
 });
@@ -843,8 +843,124 @@ test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs
   await page.evaluate(() => (window.files.fail = true));
   await pressButton(button);
   await expect(pill(page)).toHaveAccessibleName(
-    'Lưu ý: Xuất Excel Forecast không xong · không ghi được vào thư mục exports · bấm để thử lại',
+    'Lưu ý: Xuất Excel Forecast không xong · không ghi được file · bấm để thử lại',
   );
+  // Whole in a window of 1440 × 900 (review of PR 1766).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const words = pill(page).getByTitle(/^Xuất Excel Forecast không xong · /);
+  await expect
+    .poll(() => words.evaluate((node) => node.scrollWidth > node.clientWidth))
+    .toBe(false);
+  await expect(button).toBeInViewport({ ratio: 1 });
+});
+
+test('Xuất Excel twice in a day: the pill and "Việc chạy nền" name the file the exe wrote, "-2" added (review #1766)', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/forecast');
+  const button = toolbar(page).getByRole('button', { name: 'Xuất Excel', exact: true });
+  await pressButton(button);
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đã xuất forecast_toan-bo_2026-09-15.xlsx');
+  // The exe writes over no file: the second file of the day is "-2".
+  await pressButton(button);
+  await expect(pill(page)).toHaveAccessibleName(
+    'Lưu ý: Đã xuất forecast_toan-bo_2026-09-15-2.xlsx',
+  );
+  await pill(page).click();
+  await expect(jobRows(page).first()).toHaveText(
+    /^Đã xuất forecast_toan-bo_2026-09-15-2\.xlsx\d\d:\d\d$/,
+  );
+});
+
+test('"Xuất Excel Forecast" of the command bar exports the file of the góc nhìn; run again meanwhile it says so (review #1766)', async ({
+  page,
+  browserName,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/forecast');
+  await pickScope(page, { team: 'Sao Mai' });
+  await hold(page);
+  const bar = page.getByRole('dialog', { name: 'Ô lệnh' });
+  const run = async () => {
+    await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+    await bar.getByRole('combobox', { name: 'Ô lệnh' }).fill('xuat excel');
+    await bar.getByRole('option', { name: /^Xuất Excel Forecast/ }).click();
+  };
+  await run();
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đang xuất Excel Forecast');
+  await run();
+  await expect(
+    page.getByText('Một lần xuất Excel Forecast đang chạy: chạy lại lệnh khi lần đó xong.'),
+  ).toBeVisible();
+
+  await release(page);
+  await expect(pill(page)).toHaveAccessibleName(
+    'Lưu ý: Đã xuất forecast_team-sao-mai_2026-09-15.xlsx',
+  );
+  expect(await page.evaluate(() => window.files.written.length)).toBe(1);
+});
+
+test('the line "Đã xuất báo cáo" comes back with its period and scope, not once the data changed (review #1766)', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/reports');
+  await exportButton(page).click();
+  const exported = page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' });
+  await expect(exported).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Forecast' }).click();
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await expect(exported).toBeVisible();
+
+  // Sao Mai gets another KPI tháng, on Forecast: the numbers on Báo cáo are no longer the file's.
+  await nav.getByRole('link', { name: 'Forecast' }).click();
+  await pressButton(page.getByTitle('Sửa KPI tháng của team Sao Mai'));
+  const dialog = page.getByRole('dialog', { name: 'Sửa team' });
+  await dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ }).fill('7.77 tỷ');
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await expect(dialog).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await expect(screenSub(page)).toContainText('Tháng 09/2026');
+  await expect(exported).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mở thư mục' })).toHaveCount(0);
+});
+
+test('a failed export of a team gone since by Nạp lại, pressed, exports the team the góc nhìn gives way to (review #1766)', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/team');
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const create = page.getByRole('dialog', { name: 'Team mới' });
+  await create.getByRole('textbox', { name: 'Tên team' }).fill('Tạm Thời');
+  await create.getByRole('button', { name: 'Tạo team' }).click();
+  await expect(create).toBeHidden();
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await pickScope(page, { team: 'Tạm Thời' });
+  await page.evaluate(() => (window.files.fail = true));
+  await exportButton(page).click();
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Xuất Excel Báo cáo không xong · /);
+
+  // Nạp lại takes the team away (the seed has no such team): the góc nhìn gives way to the first
+  // team, and so does the export pressed again, whose file and line 2 name that team.
+  await nav.getByRole('link', { name: 'Cài đặt' }).click();
+  await page.getByRole('button', { name: 'Nạp lại…' }).click();
+  const reload = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
+  await reload.getByRole('textbox').fill('NẠP LẠI');
+  await reload.getByRole('button', { name: 'Backup rồi nạp lại' }).click();
+  await expect(page.getByText('Đã nạp lại dữ liệu giả lập, neo ở ngày 15/09/2026.')).toBeVisible();
+  await page.evaluate(() => (window.files.fail = false));
+  await pressButton(pill(page));
+  await expect(pill(page)).toHaveAccessibleName(
+    'Lưu ý: Đã xuất bao-cao_2026-09_team-binh-minh_2026-09-15.xlsx',
+  );
+  const sheet = (await lastWritten(page)).getWorksheet('Team – RM')!;
+  expect(sheet.getCell('A2').text).toMatch(/^Tháng 09\/2026 \(MTD [^)]+\) · Team Bình Minh · /);
+  await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  await expect(scopePill(page)).toContainText('Bình Minh');
 });
 
 test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cáo kept on its period (review #1491)', async ({

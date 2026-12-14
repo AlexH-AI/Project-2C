@@ -249,4 +249,10 @@ test('"xyz" finds nothing; masked, a customer is found by the real name and show
   await expect(words).toHaveText((await words.getAttribute('title'))!);
   expect((await words.getAttribute('title'))!.startsWith(`${maskName(name)} – RM `)).toBe(true);
   await expect(palette(page).getByTitle(name)).toHaveCount(0);
+
+  // Masked, what is typed may hold a name: it shows as dots, read "đã ẩn" (review of PR 1826).
+  await field(page).fill('tran van xyzq');
+  const none = palette(page).getByRole('status');
+  await expect(none).toContainText('Không có KH, RM, màn hay lệnh nào khớp "•••đã ẩn"');
+  await expect(none).not.toContainText('xyzq');
 });
