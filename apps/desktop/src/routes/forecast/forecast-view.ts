@@ -318,7 +318,7 @@ export function forecastView(
     lead,
     monthEnd: monthRange.end,
     empty: [month, lead].every((one) => one.carrying + one.missing + one.other === 0),
-    weeks: weekRows(shownOf, named, weekRange.start, range.end, today, sunday),
+    weeks: weekRows(shownOf, scheduleOf(data, shownOf), weekRange.start, range.end, today, sunday),
     monthCarrying: month.carrying,
     inWeek: inWeek.byStage,
     rest: addMoney(month.expected, -inWeek.expected),
@@ -330,8 +330,7 @@ export function forecastView(
       canAppointment(entry.appointment.status, 'caseSize'),
     ),
     table: scope.kind === 'rm' ? null : tableOf(data, scope, today, figures, progressOf),
-    schedule:
-      scope.kind === 'rm' ? named([...monthOf.carrying, ...monthOf.missing, ...monthOf.other]) : [],
+    schedule: scope.kind === 'rm' ? scheduleOf(data, monthOf) : [],
   };
 }
 
@@ -401,11 +400,18 @@ function namedBy({ customers }: Pick<ForecastViewData, 'customers'>): Named {
       .sort(inOrder);
 }
 
+/**
+ * The lịch of `figures` by day and hour, with the name of their customer: the one list of the days
+ * of the screen, the table of an RM and Lịch hẹn of the file, so none lists them otherwise.
+ */
+export const scheduleOf = (
+  data: Pick<ForecastViewData, 'customers'>,
+  { carrying, missing, other }: ForecastFigures<ForecastAppointment>,
+): DayEntry[] => namedBy(data)([...carrying, ...missing, ...other]);
+
 /** The lịch of Forecast tháng of a góc nhìn, by day and hour: Lịch hẹn of the file (E6b). */
-export function forecastSchedule(data: ForecastViewData, scope: Scope, today: CalendarDate) {
-  const { carrying, missing, other } = forecast(data, today)(forecastMonth(today), scope);
-  return namedBy(data)([...carrying, ...missing, ...other]);
-}
+export const forecastSchedule = (data: ForecastViewData, scope: Scope, today: CalendarDate) =>
+  scheduleOf(data, forecast(data, today)(forecastMonth(today), scope));
 
 /** A lịch before another: the earlier day, then hour (one with none first), then by name. */
 const inOrder = (a: DayEntry, b: DayEntry): number =>
@@ -415,19 +421,19 @@ const inOrder = (a: DayEntry, b: DayEntry): number =>
 
 /**
  * The weeks from the one `first` is in to the one `end` is in, each Monday → Saturday (D-c: no
- * Sunday), with the lịch of `figures` on their days. A day after `end` is struck through, as one
+ * Sunday), with the lịch `entries` on their days. A day after `end` is struck through, as one
  * before hôm nay; one after the last day the app has is left out.
  */
 function weekRows(
-  { carrying, missing, other, days: counted }: ForecastFigures<ForecastAppointment>,
-  named: Named,
+  { days: counted }: ForecastFigures<ForecastAppointment>,
+  entries: readonly DayEntry[],
   first: CalendarDate,
   end: CalendarDate,
   today: CalendarDate,
   sunday: boolean,
 ): ForecastWeekRow[] {
   const byDay = new Map<string, DayEntry[]>();
-  for (const entry of named([...carrying, ...missing, ...other])) {
+  for (const entry of entries) {
     const key = formatIsoDate(entry.appointment.date);
     byDay.set(key, [...(byDay.get(key) ?? []), entry]);
   }

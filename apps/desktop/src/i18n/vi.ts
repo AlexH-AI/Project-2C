@@ -1963,6 +1963,9 @@ export const vi = {
   'forecast.excel.schedule': 'Lịch hẹn thuộc Forecast',
   'forecast.excel.count': '{count} lịch',
   'forecast.excel.weekday': 'Thứ',
+  // KPI tháng on Định nghĩa of the file of Forecast, whose RM rows have none (mockup `defSheet(true)`).
+  'forecast.excel.target':
+    'Mục tiêu Doanh số của một team cho một tháng; của Toàn bộ là tổng các team. RM không có KPI.',
   'forecast.error.title': 'Không đọc được dữ liệu để tính Forecast',
   // The same sentence under the error of a whole screen, Forecast and Tổng quan.
   'screen.error.help':

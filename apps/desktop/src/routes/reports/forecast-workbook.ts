@@ -3,25 +3,28 @@ import {
   compareDates,
   FORECAST_STAGES,
   formatDate,
-  formatDayMonth,
   forecastMonth,
   forecastWeek,
   type CalendarDate,
   type ForecastStage,
-  type Period,
   type Scope,
 } from '@p2c/domain';
 import { t } from '../../i18n';
+import { dayRange } from '../date-range';
 import { weekLabel, type ForecastTable, type ForecastTableRow } from '../forecast/forecast-view';
 import { dayText } from '../overview/overview-view';
 import {
   addHeadings,
   addPaperSheet,
   cellText,
-  currencyHeading,
+  columnLetter,
+  foldRows,
+  markRed,
+  moneyHeading,
   setFigure,
   styleLine,
   TABLE_ROW,
+  WIDTH,
   type FigureFormat,
   type LineKind,
   type PaperLogo,
@@ -47,10 +50,9 @@ interface Column {
 
 /** B … L (mockup `forecastSheet`): the week by stage and its sum, the month, its lịch. */
 function forecastColumns(): Column[] {
-  const money = (label: string) => t('reports.excel.money', { label, currency: currencyHeading() });
   const amount = (key: Figure, label: string, more: Partial<Column> = { sum: true }): Column => ({
     key,
-    heading: money(label),
+    heading: moneyHeading(label),
     format: 'money',
     value: (row) => row[key],
     ...more,
@@ -63,7 +65,7 @@ function forecastColumns(): Column[] {
   return [
     ...FORECAST_STAGES.map((stage): Column => ({
       key: stage,
-      heading: money(t(`stage.${stage}`)),
+      heading: moneyHeading(t(`stage.${stage}`)),
       format: 'money',
       value: (row) => row.byStage[stage],
       sum: true,
@@ -113,9 +115,6 @@ interface Line {
   readonly of?: readonly number[];
 }
 
-const span = ({ start, end }: Period) =>
-  t('sep.range', { from: formatDayMonth(start), to: formatDayMonth(end) });
-
 /**
  * The sheet Forecast (D-f, mockup `forecastSheet`): Toàn bộ each team over its RM, folded, then
  * Tổng; a team its RM, an RM its row, then Tổng. A team and Tổng add up their rows by formula when
@@ -128,7 +127,8 @@ export function addForecastSheet(
 ): ExcelJS.Worksheet {
   const columns = forecastColumns();
   const name = t('screen.forecast');
-  const widths = [26, 16, 16, 16, 17, 19, 17, 17, 17, 12, 12, 12];
+  // Số lịch tới cuối tháng over K and L reads whole: "Appointments to month end" (review of PR 1766).
+  const widths = [WIDTH.name, 16, 16, 16, 17, 19, 17, 17, 17, 12, WIDTH.count, WIDTH.count];
   const worksheet = addPaperSheet(workbook, logo, {
     name,
     title: name,
@@ -139,9 +139,9 @@ export function addForecastSheet(
   const [week, month] = [forecastWeek(today), forecastMonth(today)];
   const label = weekLabel(compareDates(week.start, today) > 0);
   const bands = [
-    { label: t('reports.excel.forecast.week', { label, range: span(week) }), span: 4 },
+    { label: t('reports.excel.forecast.week', { label, range: dayRange(week) }), span: 4 },
     {
-      label: t('reports.excel.forecast.month', { month: today.month, range: span(month) }),
+      label: t('reports.excel.forecast.month', { month: today.month, range: dayRange(month) }),
       span: 5,
     },
     { label: t('reports.excel.forecast.count'), span: 2 },
@@ -164,10 +164,7 @@ export function addForecastSheet(
   const of = teams.length ? teams : lines.map((_, index) => y + index);
   lines.push({ row: table.total, name: table.total.name, kind: 'total', of });
   writeLines(worksheet, columns, lines, y);
-  if (teams.length) {
-    worksheet.properties.outlineLevelRow = 1;
-    worksheet.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
-  }
+  foldRows(worksheet, lines);
   return worksheet;
 }
 
@@ -177,8 +174,7 @@ function writeLines(
   lines: readonly Line[],
   first: number,
 ) {
-  const letter = (key: ColumnKey) =>
-    worksheet.getColumn(columns.findIndex((column) => column.key === key) + 2).letter;
+  const letter = (key: ColumnKey) => columnLetter(worksheet, columns, key);
   lines.forEach((line, index) => {
     const y = first + index;
     const row = worksheet.getRow(y);
@@ -195,6 +191,8 @@ function writeLines(
       setFigure(row.getCell(x + 2), { value, format: column.format, formula });
     });
     styleLine(row, line.kind, columns.length + 1);
+    // Lịch thiếu case size to fill in, red as the mockup `forecastSheet`.
+    if (line.row.missing) markRed(row.getCell(letter('missing')), line.kind !== 'team');
   });
 }
 

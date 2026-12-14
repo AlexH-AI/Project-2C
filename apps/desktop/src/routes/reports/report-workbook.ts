@@ -54,7 +54,9 @@ import {
   addHeadings,
   addPaperSheet,
   cellText,
-  currencyHeading,
+  columnLetter,
+  foldRows,
+  moneyHeading,
   newPaperWorkbook,
   PAPER,
   setDate,
@@ -62,6 +64,7 @@ import {
   setText,
   styleLine,
   TABLE_ROW,
+  WIDTH,
   writePaperWorkbook,
   type FigureFormat,
   type LineKind,
@@ -269,16 +272,14 @@ const CONVERSION = new Set<SheetColumn['key']>(['rfCount', 'submittedCount', 'ca
  */
 const RESULTS_LAST: readonly SheetColumn['key'][] = ['revenue', 'kpi', 'target'];
 
-const money = (label: string) => t('reports.excel.money', { label, currency: currencyHeading() });
-
 function sheetColumn(column: LedgerColumn, snapshot = false): SheetColumn[] {
   const { key, label, format, value, computed } = column;
-  const heading = format === 'money' ? money(label) : label;
+  const heading = format === 'money' ? moneyHeading(label) : label;
   if (key !== 'target') return [{ key, heading, format, value, computed, snapshot }];
   return [
     {
       key: 'kpi',
-      heading: money(t('reports.excel.kpi')),
+      heading: moneyHeading(t('reports.excel.kpi')),
       format: 'money',
       value: (row) => row.target,
       computed: false,
@@ -393,14 +394,6 @@ function sheetLines(
   return lines;
 }
 
-/** The letter of the column of `key`, the figures from column `x` on (B, unless Xu hướng). */
-const letterOf = (
-  worksheet: ExcelJS.Worksheet,
-  columns: readonly SheetColumn[],
-  key: SheetColumn['key'],
-  x = 2,
-) => worksheet.getColumn(columns.findIndex((column) => column.key === key) + x).letter;
-
 /**
  * The rows of a table from row `first`, its figures from column `x`, each a number or a formula with
  * its result, a data bar on Doanh số: a team against the largest team, an RM or a mark against the
@@ -413,7 +406,8 @@ function writeLines(
   first: number,
   x = 2,
 ) {
-  const letter = (key: SheetColumn['key']) => letterOf(worksheet, columns, key, x);
+  // The figures from column `x` on (B, unless Xu hướng).
+  const letter = (key: SheetColumn['key']) => columnLetter(worksheet, columns, key, x);
   const bars: Record<'team' | 'detail', string[]> = { team: [], detail: [] };
   lines.forEach((line, index) => {
     const y = first + index;
@@ -442,17 +436,9 @@ function writeLines(
   });
   for (const cells of [bars.team, bars.detail])
     if (cells.length) addDataBar(worksheet, cells.join(' '));
-  if (lines.some((line) => line.kind === 'sub')) {
-    worksheet.properties.outlineLevelRow = 1;
-    worksheet.properties.outlineProperties = { summaryBelow: false, summaryRight: true };
-  }
+  foldRows(worksheet, lines);
 }
 
-/**
- * Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps, a count
- * one in two lines ("Total appointments").
- */
-const WIDTH = { name: 26, money: 17, count: 16, percent: 13, date: 13 } as const;
 /** Tóm tắt narrower, to read well on one sheet of A4. */
 const SUMMARY_WIDTH = { name: 20, money: 16, count: 10, percent: 10 } as const;
 /** Xu hướng wider: "Tuần 28/12/2026 – 03/01/2027 · tới hôm nay" whole, 42 characters. */
@@ -538,7 +524,7 @@ function addSummarySheet(
     const y = SUMMARY_ROW.figures;
     const column = columns.find((each) => each.key === key)!;
     const { label } = figureLook(key);
-    const heading = column.format === 'money' ? money(label) : label;
+    const heading = column.format === 'money' ? moneyHeading(label) : label;
     setText(worksheet, y, span, [{ text: heading, font: SMALL, ink: 'ink3' }]);
     const value = column.value(rows.total);
     const none = value === null ? t('overview.none') : '';
@@ -546,7 +532,7 @@ function addSummarySheet(
       { text: none, font: { size: 18, bold: true }, ink: 'navy' },
     ]);
     if (value !== null) {
-      const formula = `${letterOf(worksheet, columns, key)}${total}`;
+      const formula = `${columnLetter(worksheet, columns, key)}${total}`;
       setFigure(cell, { value, format: column.format, formula });
     }
     for (let x = span[0]; x <= span[1]; x++) {
@@ -606,10 +592,11 @@ function addCancelledSheet(
     headRows: 1,
   });
   // The columns of the list of Sổ số (mockup `cutSheet`, without Số HĐ), FYP hủy last, in VNĐ.
-  const headings = cancelledHeads().map(({ label }, index, all) =>
-    index === all.length - 1 ? money(label) : label,
+  const heads = cancelledHeads();
+  const headings = heads.map(({ label }, index, all) =>
+    index === all.length - 1 ? moneyHeading(label) : label,
   );
-  addHeadings(worksheet, [], headings);
+  addHeadings(worksheet, [], headings, TABLE_ROW, (index) => heads[index]!.words);
   const first = TABLE_ROW + 1;
   cancelled.forEach((one, index) => {
     const row = worksheet.getRow(first + index);
@@ -685,7 +672,8 @@ export function addDefinitionsSheet(
     widths: [24, 100],
     headRows: 1,
   });
-  addHeadings(worksheet, [], [t('reports.excel.def.term'), t('reports.excel.def.body')]);
+  const headings = [t('reports.excel.def.term'), t('reports.excel.def.body')];
+  addHeadings(worksheet, [], headings, TABLE_ROW, () => true);
   definitions.forEach(({ term, body }, index) => {
     const y = TABLE_ROW + 1 + index;
     setText(worksheet, y, [1, 1], [{ text: term, font: { bold: true } }]);

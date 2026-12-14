@@ -37,6 +37,23 @@ describe('printBrief', () => {
     });
   });
 
+  it('reports a throw that is not an Error by its text', async () => {
+    const print = vi.fn(() => Promise.reject('print cancelled'));
+    await expect(printBrief({ print })).resolves.toEqual({ ok: false, error: 'print cancelled' });
+  });
+
+  it('prints the window of the page when given none, and fails where there is no window', async () => {
+    await expect(printBrief()).resolves.toEqual({ ok: false, error: 'window.print unavailable' });
+    const print = vi.fn();
+    vi.stubGlobal('window', { print });
+    try {
+      await expect(printBrief()).resolves.toEqual({ ok: true });
+      expect(print).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('falls back with an error when print is unavailable', async () => {
     await expect(printBrief(null)).resolves.toEqual({
       ok: false,
