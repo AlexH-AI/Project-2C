@@ -92,7 +92,7 @@ export const ALERT = 'm-0 rounded-field border px-3 py-2 wrap-anywhere';
 /**
  * A name in a cell of a table (Khách hàng, Lịch hẹn, the history of AI analyses): under a cap it
  * keeps its line and its column its width; a longer one breaks at the cap, even with no space, so
- * the table stays in the window (DR6-170). Báo cáo has its own (`ReportTable.tsx`).
+ * the table stays in the window (DR6-170). Sổ số of Báo cáo has its own (`LedgerView.tsx`).
  */
 export const CELL_NAME = 'block max-w-60 wrap-anywhere';
 

@@ -35,7 +35,9 @@ import {
 } from './brief-view';
 import { addForecastSheet, forecastDefinitions, forecastToday } from './forecast-workbook';
 import {
+  cancelledHeads,
   cancelledPolicies,
+  figureLook,
   ledgerColumns,
   ledgerFirstColumn,
   ledgerHeadline,
@@ -499,12 +501,6 @@ function addLedgerSheet(
 
 /** The four numbers of Tóm tắt over columns A … I, 3 · 2 · 2 · 2 (mockup `sumSheet`). */
 const FIGURE_SPAN = { revenue: 3, netCount: 2, closeRate: 2, cancelRate: 2 } as const;
-const FIGURE_LABEL = {
-  revenue: 'overview.kpi.revenue',
-  netCount: 'overview.kpi.net',
-  closeRate: 'overview.kpi.closeRate',
-  cancelRate: 'overview.kpi.cancelRate',
-} as const;
 /** A change for the better in the green of the paper, for the worse in its red. */
 const TONE = { good: 'green', bad: 'red', same: 'ink2' } as const;
 const SMALL = { size: 10 } as const;
@@ -551,7 +547,7 @@ function addSummarySheet(
     from = span[1] + 1;
     const y = SUMMARY_ROW.figures;
     const column = columns.find((each) => each.key === key)!;
-    const label = t(FIGURE_LABEL[key]);
+    const { label } = figureLook(key);
     const heading = column.format === 'money' ? money(label) : label;
     setText(worksheet, y, span, [{ text: heading, font: SMALL, ink: 'ink3' }]);
     const value = column.value(rows.total);
@@ -601,15 +597,6 @@ function addSummarySheet(
   });
 }
 
-/** The columns of the list HĐ hủy of Sổ số, FYP hủy last (mockup `cutSheet`, without Số HĐ). */
-const CANCELLED_HEADS = [
-  'policyForm.cancelledDate',
-  'appointments.customer',
-  'reports.col.rm',
-  'reports.col.team',
-  'policyForm.issuedDate',
-] as const;
-
 /**
  * HĐ hủy (mockup `cutSheet`): the list of Sổ số, each policy cancelled in the period with the full
  * name of its customer, whatever the screen masks (ADR-0011 phụ lục đợt e); Tổng adds up FYP hủy.
@@ -628,7 +615,10 @@ function addCancelledSheet(
     widths: [WIDTH.date, WIDTH.name, WIDTH.name, WIDTH.name, WIDTH.date, WIDTH.money],
     headRows: 1,
   });
-  const headings = [...CANCELLED_HEADS.map((key) => t(key)), money(t('overview.kpi.cancelledFyp'))];
+  // The columns of the list of Sổ số (mockup `cutSheet`, without Số HĐ), FYP hủy last, in VNĐ.
+  const headings = cancelledHeads().map(({ label }, index, all) =>
+    index === all.length - 1 ? money(label) : label,
+  );
   addHeadings(worksheet, [], headings);
   const first = TABLE_ROW + 1;
   cancelled.forEach((one, index) => {

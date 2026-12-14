@@ -6,14 +6,16 @@ import { t } from '../../i18n';
 import { CustomerName } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { scopeName } from '../../shell/scope';
-import { BELOW_ZERO, CARD_SKIN, CELL_NAME, FOCUS, LINK } from '../classes';
+import { BELOW_ZERO, CARD_SKIN, CELL_NAME, CHANGE_PILL, FOCUS, LINK } from '../classes';
 import { formatAmount } from '../money-view';
-import { CHANGE_PILL, CHANGE_TONE } from '../overview/OverviewTiles';
+import { CHANGE_TONE } from '../overview/OverviewTiles';
 import { kpiText, periodLongName } from '../overview/overview-view';
 import { comparedLine, figureChange, figureFormula } from './brief-view';
 import {
+  cancelledHeads,
   cancelledPolicies,
   effectiveRowMode,
+  figureLook,
   LEDGER_TABS,
   ledgerColumns,
   ledgerFirstColumn,
@@ -27,27 +29,15 @@ import {
   type LedgerRow,
   type LedgerState,
   type LedgerTable,
+  type TargetCell,
 } from './ledger-view';
-
-const HEADLINE_META = {
-  revenue: ['overview.kpi.revenue', 'money'],
-  netCount: ['overview.kpi.net', 'count'],
-  closeRate: ['overview.kpi.closeRate', 'percent'],
-  cancelRate: ['overview.kpi.cancelRate', 'percent'],
-} as const;
 
 const STICKY = 'sticky left-0 card-cover';
 const NAME = 'block w-max max-w-60 whitespace-normal wrap-anywhere';
 const CANCELLED_NAME = `${CELL_NAME} whitespace-normal`;
 const TODAY_BAR = 'before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-date-today';
-const CANCELLED_HEADS = [
-  ['policyForm.cancelledDate', 'text-left'],
-  ['appointments.customer', 'text-left'],
-  ['reports.col.rm', 'text-left'],
-  ['reports.col.team', 'text-left'],
-  ['policyForm.issuedDate', 'text-right'],
-  ['overview.kpi.cancelledFyp', 'text-right'],
-] as const;
+/** A figure below 0: narrower than `xl`, a cell of `ledger-table` has less room for its pill. */
+const BELOW = `${BELOW_ZERO} max-xl:-mr-1 max-xl:px-1`;
 
 export interface LedgerViewProps {
   readonly data: Tables;
@@ -189,8 +179,7 @@ function SummaryStrip({
         <>
           <div className="grid grid-cols-4 gap-5 max-xl:gap-3">
             {headline.figures.map((figure) => {
-              const [labelKey, kind] = HEADLINE_META[figure.key];
-              const label = t(labelKey);
+              const { label, kind } = figureLook(figure.key);
               const { value, unit, unitSpaced } = kpiText(kind, figure.value);
               const change = figureChange(figure);
               return (
@@ -267,14 +256,7 @@ function NumericTable({
             data-highlighted={hi}
             className={`text-right ${cell ? '' : lit ? 'text-fg-2' : 'text-fg-3'}`}
           >
-            {cell ? (
-              <span className="inline-flex items-baseline gap-1.5">
-                {cell.target}{' '}
-                <b className={`font-semibold ${cell.ok ? 'text-ok' : ''}`}>{cell.share}</b>
-              </span>
-            ) : (
-              column.text(row)
-            )}
+            {cell ? <TargetShare cell={cell} /> : column.text(row)}
           </td>
         );
       }
@@ -301,7 +283,7 @@ function NumericTable({
               <span className="col-start-1 row-start-1">{text}</span>
             </span>
           ) : below ? (
-            <span className={BELOW_ZERO}>{text}</span>
+            <span className={BELOW}>{text}</span>
           ) : (
             text
           )}
@@ -399,6 +381,15 @@ function NumericTable({
   );
 }
 
+/** KPI tháng · đạt of a row on Sổ số and Bản tin (mockup `td.kc`): its share bold, green at KPI. */
+export function TargetShare({ cell }: { cell: TargetCell }) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      {cell.target} <b className={`font-semibold ${cell.ok ? 'text-ok' : ''}`}>{cell.share}</b>
+    </span>
+  );
+}
+
 function CancelledTable({
   label,
   list,
@@ -411,14 +402,19 @@ function CancelledTable({
   scope: string;
 }) {
   const totalFyp = list.reduce((sum, row) => addMoney(sum, row.cancelledFyp), 0);
+  const heads = cancelledHeads();
   return (
     <div className="overflow-x-auto">
       <table aria-label={label} className="ledger-table">
         <thead>
           <tr>
-            {CANCELLED_HEADS.map(([key, align]) => (
-              <th key={key} scope="col" className={align}>
-                {t(key)}
+            {heads.map(({ label: head, words }, index) => (
+              <th
+                key={head}
+                scope="col"
+                className={index === 0 || words ? 'text-left' : 'text-right'}
+              >
+                {head}
               </th>
             ))}
           </tr>
@@ -426,7 +422,7 @@ function CancelledTable({
         <tbody>
           {list.length === 0 ? (
             <tr data-empty="">
-              <td colSpan={CANCELLED_HEADS.length}>
+              <td colSpan={heads.length}>
                 <StateNote
                   size="table"
                   icon="info"

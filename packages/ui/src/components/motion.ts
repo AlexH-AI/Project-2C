@@ -14,6 +14,12 @@ export const RISE_STEPS = 8;
 /** The step of a part by its place in the screen (0 first): the ninth and later rise with the eighth. */
 export const riseStep = (index: number) => Math.min(index, RISE_STEPS - 1);
 
+/**
+ * Past the last move of "Hiện" (a bar of the eighth step lands at 0.9 s): the parts have risen,
+ * and what marked them for it comes off.
+ */
+export const RISE_MS = 1_000;
+
 /** The system's "Giảm chuyển động"; where it cannot be asked (a test without a page), no motion. */
 export const calmMotion = () =>
   typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;

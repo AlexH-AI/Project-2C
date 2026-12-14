@@ -269,6 +269,7 @@ export function ToastRegion({ heading }: { heading: RefObject<HTMLElement | null
     <div
       ref={popover ? hosted : base}
       popover={popover}
+      data-print-hide
       onFocus={() => queue.hold('focus', true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) queue.hold('focus', false);

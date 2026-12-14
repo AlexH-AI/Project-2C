@@ -55,7 +55,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/components/field-notes.ts` — type FieldNote, fieldNotes, describedBy
 - `src/components/menu-keys.ts` — menuMove
 - `src/components/motion-hooks.tsx` — useGlide, useCount, Count
-- `src/components/motion.ts` — RISE_STEPS, riseStep, calmMotion, type LayerState, layerState, GONE_MS, glide, COUNT_MS, type CountClock, type Counter, counter, openFrom
+- `src/components/motion.ts` — RISE_STEPS, riseStep, RISE_MS, calmMotion, type LayerState, layerState, GONE_MS, glide, COUNT_MS, type CountClock, type Counter, counter, openFrom
 - `src/components/period-panel.ts` — panelAnchor, type PanelCell, type PanelPage, panelPage, gridMove
 - `src/components/show-more.ts` — SHOW_MORE_STEP, type ShowMoreFoot, showMore
 - `src/components/table-view.ts` — type ColumnSorting, sorts, rowState, tableView

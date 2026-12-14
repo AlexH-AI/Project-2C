@@ -178,6 +178,20 @@ export const markOs = (page: Page, os: 'mac' | 'win') =>
   page.evaluate((os) => void (document.documentElement.dataset.os = os), os);
 
 /**
+ * The window of the macOS exe over its glass at its brightest, the measure the Owner chose for the
+ * text of the content (21/11/2026, review #1418): 1.6 times the glass the Owner measured (shell.spec.ts).
+ */
+export async function onBrightestGlass(page: Page) {
+  await setTransparency(page, 'no-preference');
+  await page.evaluate(() => {
+    document.getElementById('exe-window-stand-in')?.remove();
+    document.documentElement.dataset.os = 'mac';
+    document.documentElement.dataset.backdrop = 'glass';
+    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
+  });
+}
+
+/**
  * The radius a corner of the nominal radii given is drawn with on the system the page is marked
  * with: Windows 11 draws a circular arc of that radius; macOS a continuous corner in a box of
  * r × 1.5, or a circular arc of radius r in a web view without `corner-shape` (tokens.css).

@@ -23,7 +23,7 @@ import {
 import { t } from '../../i18n';
 import { kpiShare } from '../forecast/forecast-view';
 import { formatAmountCompact } from '../money-view';
-import { countedWindow } from '../overview/overview-view';
+import { countedWindow, type KpiKind } from '../overview/overview-view';
 import {
   REPORT_COLUMNS,
   reportRows,
@@ -374,6 +374,33 @@ export function cancelledPolicies(
       (a, b) => compareDates(b.cancelledDate, a.cancelledDate) || byName(a.customer, b.customer),
     );
 }
+
+/** The columns of the list HĐ hủy (mockup `cutTable`, without Số HĐ); `true`: names. */
+const CANCELLED_HEADS = [
+  ['policyForm.cancelledDate', false],
+  ['appointments.customer', true],
+  ['reports.col.rm', true],
+  ['reports.col.team', true],
+  ['policyForm.issuedDate', false],
+  ['overview.kpi.cancelledFyp', false],
+] as const;
+
+/** The headings of HĐ hủy on Sổ số, Bản tin and the file, FYP hủy last; `words`: of names. */
+export const cancelledHeads = (): { label: string; words: boolean }[] =>
+  CANCELLED_HEADS.map(([key, words]) => ({ label: t(key), words }));
+
+const FIGURE_LOOK = {
+  revenue: ['overview.kpi.revenue', 'money'],
+  netCount: ['overview.kpi.net', 'count'],
+  closeRate: ['overview.kpi.closeRate', 'percent'],
+  cancelRate: ['overview.kpi.cancelRate', 'percent'],
+} as const;
+
+/** Name and kind of one of the four numbers (mockup `kpi4`) on Sổ số, Bản tin and the file. */
+export const figureLook = (key: HeadlineFigure['key']): { label: string; kind: KpiKind } => ({
+  label: t(FIGURE_LOOK[key][0]),
+  kind: FIGURE_LOOK[key][1],
+});
 
 /** The four numbers over the tables of Sổ số and on page 1 of Bản tin (mockup `kpi4`). */
 export interface HeadlineFigure {
