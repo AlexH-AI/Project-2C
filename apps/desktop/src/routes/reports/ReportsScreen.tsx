@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { periodOf, type Period, type Scope } from '@p2c/domain';
-import { Button, Segmented, StateNote } from '@p2c/ui';
+import { Button, RISE_MS, Segmented, StateNote } from '@p2c/ui';
 import { useDatabase, useTables, useToday } from '../../data/AppDataContext';
 import { t } from '../../i18n';
 import { useCommand } from '../../shell/palette-commands';
@@ -19,8 +19,6 @@ import { reportOpened, reportOpening } from './reports-view';
 
 /** The two faces of the screen (mockup bao-cao.html, G3 đợt e điểm 1, "A · Công tắc"). */
 type Face = 'brief' | 'ledger';
-/** The face turned to has risen by then, as the parts of a screen opened (`RISE_MS` of the shell). */
-const RISE_MS = 1_000;
 
 const scopeKey = (scope: Scope): string =>
   scope.kind === 'all'
@@ -33,11 +31,14 @@ const scopeKey = (scope: Scope): string =>
  * the scope picked, the current month at first. Another period or scope keeps the face. Xuất Excel
  * exports the period and scope on screen, from either face. A tile of Tổng quan opens it at the
  * period of Tổng quan (`openReportAt`); the scope is the one picked, shared by both screens.
- * A screen that fails to draw says so in its own words (mockup `#states`), with **Thử lại**.
+ * A screen that fails to draw says so in its own words (mockup `#states`), with **Thử lại**; another
+ * scope picked draws it again too, as on Tổng quan and Forecast.
  */
 export function ReportsScreen() {
+  const { picked } = useScopeState();
   return (
     <Boundary
+      resetKey={picked}
       fallback={(error, retry) => (
         <StateNote
           size="screen"
@@ -220,6 +221,7 @@ function ReportsBody() {
           period or scope picked changes it at once. */}
       <div
         key={face}
+        data-print-flow
         data-rise={switched ? '' : undefined}
         className={
           face === 'brief' && paperLight ? 'paper-stage flex flex-col gap-5' : 'flex flex-col gap-4'

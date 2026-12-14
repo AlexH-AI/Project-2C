@@ -3,7 +3,6 @@ import {
   compareDates,
   customPeriod,
   formatDate,
-  formatDayMonth,
   formatNumber,
   formatPercentage,
   formatPeriodValue,
@@ -21,6 +20,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { scopeName } from '../../shell/scope';
+import { dayRange } from '../date-range';
 import { formatAmountCompact } from '../money-view';
 import { listed } from '../overview/highlight-text';
 import {
@@ -379,9 +379,7 @@ export interface BriefTrend {
 }
 
 const trendShortLabel = (period: Period): string =>
-  period.kind === 'week'
-    ? t('sep.range', { from: formatDayMonth(period.start), to: formatDayMonth(period.end) })
-    : formatPeriodValue(period);
+  period.kind === 'week' ? dayRange(period) : formatPeriodValue(period);
 
 /**
  * Xu hướng for the last page of Bản tin (mockup `trendHtml`, ý 35): null when `trendRows` is null

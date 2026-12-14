@@ -5,6 +5,7 @@ import {
   drawnCorner,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   openProfile,
   pickPeriodKind,
   pickScope,
@@ -267,20 +268,6 @@ test('the link of a tile of Tổng quan covers the tile', async ({ page }) => {
   expect(await box(tile.getByRole('link'))).toEqual(await box(tile));
 });
 
-/**
- * The window of the macOS exe over its glass at its brightest, the measure the Owner chose for the
- * text of the content (21/11/2026, review #1418): 1.6 times the glass the Owner measured (shell.spec.ts).
- */
-async function onBrightestGlass(page: Page) {
-  await setTransparency(page, 'no-preference');
-  await page.evaluate(() => {
-    document.getElementById('exe-window-stand-in')?.remove();
-    document.documentElement.dataset.os = 'mac';
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
-}
-
 // D8b (review of PR 1664): the pill of the change is its colour mixed into --bg-0, not a tint let
 // through to the card; a 0 of the table is --text-3, one step lighter on a row with a fill of its
 // own, the team that is open and the row under the pointer.
@@ -385,6 +372,14 @@ test('a card of the board dims and lights in --t-2', async ({ page }) => {
   });
   expect(parseFloat(moves.t2)).toBeGreaterThan(0);
   expect(moves.opacity).toBe(moves.t2);
+
+  // A button switched off goes dim at once, as ui2.css `.btn[disabled]` (review notes, T-591).
+  const fade = await page.getByRole('button', { name: '+ Khách hàng' }).evaluate((node) => {
+    const style = getComputedStyle(node);
+    const names = style.transitionProperty.split(', ');
+    return style.transitionDuration.split(', ')[names.indexOf('opacity')];
+  });
+  expect(fade).toBe('0s');
 });
 
 /**

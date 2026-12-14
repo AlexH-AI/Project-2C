@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { chartsAfterFirstFrame, IconButton, openFrom, riseStep } from '@p2c/ui';
+import { chartsAfterFirstFrame, IconButton, openFrom, RISE_MS, riseStep } from '@p2c/ui';
 import { useAppData, useTables } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { lightCard } from '../routes/classes';
@@ -106,9 +106,6 @@ function useScreenFocus(
 
 /** A part of a screen for "Hiện": a card, or a block marked `data-part` (a row of controls). */
 const PART = '.card, [data-part]';
-
-/** Past the last move of "Hiện" (a bar of the eighth step lands at 0.9 s). */
-const RISE_MS = 1_000;
 
 /**
  * "Hiện" (VA7a, chuyen-dong.html `#hien`): a new screen is there at once, the one before gone with
@@ -255,14 +252,20 @@ function Shell({ appWindow }: { appWindow?: AppWindow }) {
   usePaletteKey(setPalette);
 
   return (
-    <div className="flex min-h-screen">
+    // Print lays the shell flat and keeps Bản tin alone (`data-print-flow`, `data-print-hide`).
+    <div data-print-flow className="flex min-h-screen">
       {/* On Windows the content lies on a pane of its own, its edge and corner drawn above the
           toolbar (VA5); the column keeps the 1 px of the edge it had. */}
       <div aria-hidden="true" data-slot="content-pane" className="content-pane" />
       <div aria-hidden="true" data-slot="content-edge" className="content-edge" />
       <Sidebar current={sectionOf(route)} />
-      <div className="flex min-w-0 flex-1 flex-col win:border-l win:border-transparent">
-        <SaveWarning heading={heading} />
+      <div
+        data-print-flow
+        className="flex min-w-0 flex-1 flex-col win:border-l win:border-transparent"
+      >
+        <div data-print-hide className="contents">
+          <SaveWarning heading={heading} />
+        </div>
         <Toolbar
           title={title}
           heading={heading}

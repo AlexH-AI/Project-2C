@@ -11,6 +11,9 @@ import {
   type Period,
   type Scope,
 } from '@p2c/domain';
+import lcrm from '../../assets/brand/heritas-lcrm.png';
+import tree from '../../assets/brand/heritas-tree.png';
+import wordmark from '../../assets/brand/heritas-wordmark.png';
 import type { Tables } from '../../data/tables';
 import { joinParts, t } from '../../i18n';
 import { Brand } from '../../shell/Brand';
@@ -37,7 +40,9 @@ import {
   type BriefTrend,
 } from './brief-view';
 import {
+  cancelledHeads,
   cancelledPolicies,
+  figureLook,
   ledgerColumns,
   ledgerHeadline,
   ledgerRows,
@@ -48,6 +53,7 @@ import {
   type LedgerColumn,
   type LedgerRow,
 } from './ledger-view';
+import { TargetShare } from './LedgerView';
 import { summaryMeta } from './reports-view';
 import { trendColumns } from './trend-view';
 
@@ -75,18 +81,6 @@ const PAGE_COLUMNS = new Set([
   'closeRate',
   'target',
 ]);
-const FIGURE_LABEL = {
-  revenue: 'overview.kpi.revenue',
-  netCount: 'overview.kpi.net',
-  closeRate: 'overview.kpi.closeRate',
-  cancelRate: 'overview.kpi.cancelRate',
-} as const;
-const FIGURE_KIND = {
-  revenue: 'money',
-  netCount: 'count',
-  closeRate: 'percent',
-  cancelRate: 'percent',
-} as const;
 
 /** What the pages are of, and when they were drawn up (`madeAt`, as Bản tin opened). */
 export interface BriefView {
@@ -141,7 +135,7 @@ export function BriefPages({
         key="head"
         className="flex items-start justify-between gap-6 border-b-2 border-accent pb-4"
       >
-        <Brand />
+        <Letterhead paperLight={paperLight} />
         <p className="m-0 min-w-0 text-right text-sm text-fg-2">
           <b className="block text-xs font-bold tracking-widest text-accent uppercase">
             {t('reports.brief.title')}
@@ -358,8 +352,8 @@ function Figures({
     <>
       <div className="mt-5.5 mb-1 grid grid-cols-4 gap-5.5">
         {headline.figures.map((figure) => {
-          const label = t(FIGURE_LABEL[figure.key]);
-          const { value, unit, unitSpaced } = kpiText(FIGURE_KIND[figure.key], figure.value);
+          const { label, kind } = figureLook(figure.key);
+          const { value, unit, unitSpaced } = kpiText(kind, figure.value);
           const change = figureChange(figure);
           return (
             <section
@@ -520,14 +514,7 @@ function PageTable({
             const cell = targetCell(row);
             return (
               <td key={column.key} className={`${TD} ${cell ? '' : 'text-fg-3'} ${cellLook}`}>
-                {cell ? (
-                  <span className="inline-flex items-baseline gap-1.5">
-                    {cell.target}{' '}
-                    <b className={`font-semibold ${cell.ok ? 'text-ok' : ''}`}>{cell.share}</b>
-                  </span>
-                ) : (
-                  text
-                )}
+                {cell ? <TargetShare cell={cell} /> : text}
               </td>
             );
           }
@@ -586,6 +573,33 @@ function PageTable({
 }
 
 /**
+ * The logo of the letterhead (mockup `#print`): outlined on the dark page (`Brand`); bare on light
+ * paper and in print, by `@media print` alone, as the navy needs no outline on white.
+ */
+function Letterhead({ paperLight }: { paperLight: boolean }) {
+  return (
+    <>
+      {!paperLight && (
+        <div className="print:hidden">
+          <Brand />
+        </div>
+      )}
+      <div
+        role="img"
+        aria-label={t('app.title')}
+        className={`${paperLight ? 'flex' : 'hidden print:flex'} items-center gap-2.5 px-2 pt-0.5 pb-2`}
+      >
+        <img src={tree} alt="" width={264} height={247} className="h-auto w-10.5" />
+        <div>
+          <img src={wordmark} alt="" width={450} height={111} className="h-auto w-27" />
+          <img src={lcrm} alt="" width={395} height={38} className="mt-1 h-auto w-23.75" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
  * Customer name on a Bản tin page (G3 đợt a, bao-cao.html `#mask`, E4 Issue 1704): light-paper preview
  * and printed output always show the full name; on the dark screen while the mask is on, the full
  * name is `display: none` (`hidden print:inline`) so `innerText` and screen readers stay masked
@@ -616,14 +630,6 @@ function Cancelled({ list, paperLight }: { list: readonly CancelledRow[]; paperL
           list.length > CANCELLED_ON_PAGE &&
             t('reports.brief.cancelled.cut', { count: CANCELLED_ON_PAGE }),
         ]);
-  const heads = [
-    ['policyForm.cancelledDate', 'text-right'],
-    ['appointments.customer', 'text-left'],
-    ['reports.col.rm', 'text-left'],
-    ['reports.col.team', 'text-left'],
-    ['policyForm.issuedDate', 'text-right'],
-    ['overview.kpi.cancelledFyp', 'text-right'],
-  ] as const;
   const title = t('reports.brief.cancelled');
   return (
     <Section heading={3} title={title} meta={meta} keepTogether>
@@ -634,9 +640,13 @@ function Cancelled({ list, paperLight }: { list: readonly CancelledRow[]; paperL
           <table aria-label={title} className="w-full border-collapse text-sm tabular-nums">
             <thead>
               <tr>
-                {heads.map(([key, align]) => (
-                  <th key={key} scope="col" className={`${TH} ${align}`}>
-                    {t(key)}
+                {cancelledHeads().map(({ label, words }) => (
+                  <th
+                    key={label}
+                    scope="col"
+                    className={`${TH} ${words ? 'text-left' : 'text-right'}`}
+                  >
+                    {label}
                   </th>
                 ))}
               </tr>

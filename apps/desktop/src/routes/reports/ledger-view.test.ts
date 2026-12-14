@@ -24,9 +24,11 @@ import {
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import {
+  cancelledHeads,
   cancelledPolicies,
   comparedHeadline,
   effectiveRowMode,
+  figureLook,
   headlineFigures,
   initialLedgerState,
   kpiPercent,
@@ -384,6 +386,31 @@ describe('KPI tháng · đạt', () => {
     expect(targetCell(ledgerRows(GOLDEN, JAN_2027, AN, MARCH_2027).total)).toBeNull();
     expect(kpiPercent({ numerator: -50, denominator: 100 })).toBe('0%');
     expect(kpiPercent({ numerator: 150, denominator: 100 })).toBe('150%');
+  });
+});
+
+// One naming for both faces of Báo cáo and its file (review notes, T-591): the four numbers of
+// mockup `kpi4`, and the columns of HĐ hủy of mockup `cutTable` without Số HĐ.
+describe('figureLook, cancelledHeads', () => {
+  it('names the four numbers and says how each is written', () => {
+    const keys = ['revenue', 'netCount', 'closeRate', 'cancelRate'] as const;
+    expect(keys.map(figureLook)).toEqual([
+      { label: 'Doanh số', kind: 'money' },
+      { label: 'Tổng số HĐ', kind: 'count' },
+      { label: 'Tỷ lệ chốt', kind: 'percent' },
+      { label: 'Tỷ lệ hủy', kind: 'percent' },
+    ]);
+  });
+
+  it('heads the list HĐ hủy, its names apart from its dates and money, FYP hủy last', () => {
+    expect(cancelledHeads()).toEqual([
+      { label: 'Ngày hủy', words: false },
+      { label: 'Khách hàng', words: true },
+      { label: 'RM', words: true },
+      { label: 'Team', words: true },
+      { label: 'Ngày phát hành', words: false },
+      { label: 'FYP hủy', words: false },
+    ]);
   });
 });
 

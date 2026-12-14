@@ -4,11 +4,13 @@ import { inflateSync } from 'node:zlib';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
   amountOf,
+  asExe,
   createKycCustomer,
   fullNamesShown,
   holdClock,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   openLedger,
   pastTheWindow,
   periodName,
@@ -22,7 +24,6 @@ import {
   reportFaces,
   scopePill,
   screenSub,
-  setTransparency,
   token,
   trackConsoleErrors,
 } from './support';
@@ -529,9 +530,11 @@ test('a period not started: the letterhead and what it says alone; a new RM: 0 a
   await expect(figure(page, 'Tỷ lệ hủy')).toHaveText('—');
 });
 
-test('a Báo cáo that fails to draw says so in its own words; Thử lại draws it again', async ({
-  page,
-}) => {
+/**
+ * Báo cáo opened from another screen (the data is read at startup, under another hash), throwing as
+ * it renders until the test sets `p2cRenderFixed`.
+ */
+async function openFailingReports(page: Page) {
   // The screen writes its dates with `padStart`, which the app shell never calls: breaking it
   // while the hash is `#/reports` makes this screen alone throw as it renders (as overview.spec.ts).
   await page.addInitScript(() => {
@@ -542,10 +545,16 @@ test('a Báo cáo that fails to draw says so in its own words; Thử lại draws
       return pad.apply(this, args);
     };
   });
-  // Opened from another screen: the data is read at startup, under another hash.
   await page.goto('/#/customers');
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   await nav.getByRole('link', { name: 'Báo cáo' }).click();
+  return nav;
+}
+
+test('a Báo cáo that fails to draw says so in its own words; Thử lại draws it again', async ({
+  page,
+}) => {
+  const nav = await openFailingReports(page);
 
   const alert = page.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText('Không đọc được dữ liệu để lập báo cáo');
@@ -558,6 +567,20 @@ test('a Báo cáo that fails to draw says so in its own words; Thử lại draws
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(firstPage(page)).toBeVisible();
+});
+
+// Review notes, T-591 (as Tổng quan and Forecast): another scope picked draws a failed Báo cáo
+// again, as the shell does for the other screens.
+test('a Báo cáo that failed draws again when another scope is picked', async ({ page }) => {
+  await openFailingReports(page);
+  await expect(page.getByRole('alert').getByRole('heading')).toHaveText(
+    'Không đọc được dữ liệu để lập báo cáo',
+  );
+
+  await page.evaluate(() => ((window as { p2cRenderFixed?: boolean }).p2cRenderFixed = true));
+  await pickScope(page, { team: 'Sao Mai' });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(firstPage(page)).toContainText('Team Sao Mai');
 });
 
 test('the narrowest window, 1 100 × 700: Bản tin goes no further than the window', async ({
@@ -840,6 +863,18 @@ test('negative numbers use --danger as Forecast / Tổng quan, 0 dims to --text-
     mutedRgb,
   );
 
+  // In the narrowest window a cell keeps 4 px each side: the pill of a figure below 0 stays inside
+  // its cell (review notes, T-591).
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const below = results.getByRole('cell', { name: /^-[\d.,]+ (tr|tỷ)$/ }).first();
+  const past = await below
+    .locator('span')
+    .evaluate(
+      (pill) =>
+        pill.getBoundingClientRect().right - pill.closest('td')!.getBoundingClientRect().right,
+    );
+  expect(Math.round(past)).toBeLessThanOrEqual(0);
+
   const before = await summary.textContent();
   await pickPeriodKind(page, 'Năm');
   await expect(summary).not.toHaveText(before ?? '');
@@ -1058,12 +1093,7 @@ test('from Tổng quan: every KPI tile opens its table and highlighted column in
     expect(await lowestContrast(hiHeader), `th ${os}`).toBeGreaterThanOrEqual(4.5);
     expect(await lowestContrast(hiCell), `td ${os}`).toBeGreaterThanOrEqual(4.5);
   }
-  await setTransparency(page, 'no-preference');
-  await page.evaluate(() => {
-    document.documentElement.dataset.os = 'mac';
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
+  await onBrightestGlass(page);
   expect(await lowestContrast(hiHeader), 'th brightest glass').toBeGreaterThanOrEqual(4.5);
   expect(await lowestContrast(hiCell), 'td brightest glass').toBeGreaterThanOrEqual(4.5);
 
@@ -1483,4 +1513,69 @@ test('customer mask on: Bản tin stays masked on screen, shows full name in Xem
   await expect(customer).toHaveText(fullName, { useInnerText: true });
   await page.emulateMedia({ media: 'screen' });
   expect(errors).toEqual([]);
+});
+
+// Review notes, T-591 (mockup bao-cao.html `#print`, ui2.css `.paper.light .b-out`): the navy of
+// the logo needs no outline on white, so light paper and print show its bare pieces. The images of
+// the tree: the outlined ones 44 px wide a scale (`Brand`), the bare one 264.
+test('the letterhead shows the outlined logo on the dark page, the bare one on light paper and in print', async ({
+  page,
+}) => {
+  await page.goto('/#/reports');
+  const tree = () =>
+    firstPage(page)
+      .getByRole('img', { name: 'Heritas L-CRM' })
+      .locator('img')
+      .first()
+      .evaluate((img: HTMLImageElement) => img.naturalWidth);
+  await expect.poll(tree).toBeGreaterThan(0);
+  expect(await tree()).toBeLessThan(264);
+
+  const preview = page.getByRole('button', { name: 'Xem bản in' });
+  await preview.click();
+  await expect.poll(tree).toBe(264);
+  await preview.click();
+  await expect(preview).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(tree).toBeLessThan(264);
+
+  await page.emulateMedia({ media: 'print' });
+  await expect.poll(tree).toBe(264);
+  await page.emulateMedia({ media: 'screen' });
+});
+
+// Review notes, T-591: what print lays flat or leaves off the paper is marked so where it is drawn
+// (`data-print-flow`, `data-print-hide`), not found by the shape of the page: the save warning
+// and a toast stay off, the shell and the face of Báo cáo lie flat around Bản tin.
+test('print leaves the save warning and a toast off the paper, and lays flat what holds Bản tin', async ({
+  page,
+}) => {
+  await asExe(page);
+  await page.goto('/#/team');
+  await page.evaluate(() => (window.exe.failSaves = true));
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Team mới' });
+  await dialog.getByRole('textbox', { name: 'Tên team' }).fill('Ban Mai');
+  await dialog.getByRole('button', { name: 'Tạo team' }).click();
+  const warning = page.getByRole('alert').filter({ hasText: 'Chưa lưu được dữ liệu vào file' });
+  await expect(warning).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Báo cáo' })
+    .click();
+  await holdClock(page);
+  await page.getByRole('button', { name: 'Che tên khách hàng' }).click();
+  const toast = page.locator('[aria-live]').filter({ hasText: 'Đang che tên khách hàng' });
+  await expect(toast).toBeVisible();
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(warning).toBeHidden();
+  await expect(toast).toBeHidden();
+  await expect(firstPage(page)).toBeVisible();
+  const flat = page.locator('[data-print-flow]');
+  await expect(flat).toHaveCount(3);
+  expect(
+    await flat.evaluateAll((parts) => parts.map((part) => getComputedStyle(part).display)),
+  ).toEqual(['block', 'block', 'block']);
+  await page.emulateMedia({ media: 'screen' });
+  await expect(warning).toBeVisible();
 });

@@ -220,7 +220,7 @@
    its light changes, in --t-1. Off, it does not answer the pointer. A card that opens something
    (a customer card) shrinks 1.5% (`press-card`). Still under "Giảm chuyển động" ("Motion"). A card
    that dims as a search passes it by, and lights again, does so in --t-2 (ui2.css
-   `.finding [data-find]`). */
+   `.finding [data-find]`); a control switched off, at once (ui2.css `.btn[disabled]`). */
 @utility press {
   transition:
     background-color var(--t-1),
@@ -228,7 +228,7 @@
     color var(--t-1),
     box-shadow var(--t-1),
     filter var(--t-1),
-    opacity var(--t-2),
+    opacity var(--press-fade, 0s),
     transform var(--t-3) var(--spring-snappy);
   &:active {
     transform: scale(0.96);
@@ -239,6 +239,7 @@
 }
 @utility press-card {
   @apply press;
+  --press-fade: var(--t-2);
   &:active {
     transform: scale(0.985);
   }
@@ -557,9 +558,7 @@
     background-color: var(--accent-soft);
   }
   & td[data-highlighted] {
-    --text-2: var(--text);
-    --text-3: var(--text);
-    background-color: var(--accent-soft);
+    @apply chosen-tint;
   }
   & tr[data-rm] th {
     padding-left: 30px;
@@ -987,7 +986,7 @@
      after the name. A bar in a part (`data-bar`) grows from its left 100 ms after its part, the
      bars of one part in their order, 40 ms apart: `data-bar` holds the place of each, from 0 to 4
      (a sixth bar would grow with the first). No bar waits past 380 ms, so each has landed when
-     the shell takes `data-rise` off, 1 s in (`RISE_MS`). */
+     the shell takes `data-rise` off, 1 s in (`RISE_MS` of motion.ts). */
   [data-rise] {
     animation: rise var(--t-3) var(--spring-snappy) backwards;
     animation-delay: calc(var(--rise-step, 0) * 28ms);
@@ -1229,10 +1228,9 @@
     transition: none;
   }
 
-  #root > div,
-  #root > div > div:has(> main),
+  /* What holds Bản tin, marked so by the shell and the screen. */
+  [data-print-flow],
   main,
-  main:has(.paper) > div:not([data-print-hide]),
   .paper-stage {
     display: block;
     min-height: 0;
@@ -1249,9 +1247,7 @@
   [data-slot='content-pane'],
   [data-slot='content-edge'],
   dialog,
-  [data-print-hide],
-  #root > div > div:has(> [aria-live]),
-  [role='alert']:has(+ header.toolbar) {
+  [data-print-hide] {
     display: none;
   }
 

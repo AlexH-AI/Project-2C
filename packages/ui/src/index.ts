@@ -6,7 +6,7 @@ export { PeriodPanel, type PeriodPanelLabels } from './components/PeriodPanel';
 export { PeriodPill } from './components/PeriodPill';
 export { MenuButton, MenuRows, useLayer, useLayerState, type MenuRow } from './components/Menu';
 export { Mark } from './components/FieldMarks';
-export { calmMotion, openFrom, riseStep, type LayerState } from './components/motion';
+export { calmMotion, openFrom, RISE_MS, riseStep, type LayerState } from './components/motion';
 export { Count, useCount, useGlide } from './components/motion-hooks';
 export {
   DataTable,
