@@ -168,6 +168,15 @@ export function formatMoney(amount: Money, currency: CurrencyCode): string {
 }
 
 /**
+ * The amount in whole đồng or dollars, the number its full form writes: `125050` USD is 1250.5, as
+ * `$1,250.50`. A cell of Excel holds this, to go on counting with it.
+ */
+export function majorUnits(amount: Money, currency: CurrencyCode): number {
+  assertMoney(amount);
+  return amount / 10 ** CURRENCIES[currency].decimals;
+}
+
+/**
  * The currency as its full form names it, the number left out (ADR-0018 §4): `VNĐ`, `$`; a dollar
  * other than USD with its code, `$ AUD` (Q1). A heading of a column of money says it.
  */

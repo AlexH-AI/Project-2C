@@ -1,5 +1,5 @@
 import type ExcelJS from 'exceljs';
-import { CURRENCIES, currencyLabel, excelDate, type CalendarDate } from '@p2c/domain';
+import { CURRENCIES, currencyLabel, excelDate, majorUnits, type CalendarDate } from '@p2c/domain';
 import { t } from '../../i18n';
 import { dataCurrency } from '../../i18n/language';
 
@@ -60,7 +60,7 @@ export function numberFormat(format: FigureFormat): string {
 
 /** A figure Excel goes on counting with: money in whole đồng or dollars, not in cents. */
 const excelNumber = (value: number, format: FigureFormat) =>
-  format === 'money' ? value / 10 ** CURRENCIES[dataCurrency()].decimals : value;
+  format === 'money' ? majorUnits(value, dataCurrency()) : value;
 
 /** The currency of the data as a heading names it: `VNĐ`, `$ AUD` (`currencyLabel`). */
 export const currencyHeading = (): string => currencyLabel(dataCurrency());

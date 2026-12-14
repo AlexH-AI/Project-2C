@@ -183,6 +183,7 @@ export {
   formatMoneyCompact,
   formatMoneyDelta,
   languageFor,
+  majorUnits,
   maxFee,
   parseMoney,
 } from './money';
