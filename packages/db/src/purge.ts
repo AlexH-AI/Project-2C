@@ -120,11 +120,10 @@ const COUNTS = `SELECT
 /**
  * Children before the rows they point to. A transition goes only once withdrawn: a live one never
  * points to a deleted appointment (D7, rule 4), and if one did, the check of `purgeTrash` refuses.
+ * The KYC notes, facts and AI analyses follow their customers: their delete triggers let a row go
+ * only once its customer is gone for good, which only the purge does (0022, NER6-A6).
  */
 const PURGE = [
-  `DELETE FROM ai_analyses WHERE ${OF_DELETED_CUSTOMER}`,
-  `DELETE FROM kyc_facts WHERE ${OF_DELETED_CUSTOMER}`,
-  `DELETE FROM kyc_notes WHERE ${OF_DELETED_CUSTOMER}`,
   `DELETE FROM kyc_versions WHERE ${OF_DELETED_CUSTOMER}`,
   `DELETE FROM stage_transitions WHERE ${OF_DELETED_CUSTOMER}
     OR (deleted_at IS NOT NULL AND appointment_id IN (SELECT id FROM appointments WHERE ${GONE_APPOINTMENT}))`,
@@ -133,6 +132,9 @@ const PURGE = [
   `DELETE FROM appointments WHERE ${GONE_APPOINTMENT}`,
   `DELETE FROM policies WHERE deleted_at IS NOT NULL OR ${OF_DELETED_CUSTOMER}`,
   'DELETE FROM customers WHERE deleted_at IS NOT NULL',
+  'DELETE FROM ai_analyses WHERE customer_id NOT IN (SELECT id FROM customers)',
+  'DELETE FROM kyc_facts WHERE customer_id NOT IN (SELECT id FROM customers)',
+  'DELETE FROM kyc_notes WHERE customer_id NOT IN (SELECT id FROM customers)',
   `DELETE FROM people WHERE deleted_at IS NOT NULL AND ${notKept('$people')}`,
   // The KPI tháng of a purged team go with it (D1; golden D `forecast.md` mục 4 điểm 11).
   `DELETE FROM team_targets WHERE team_id IN
@@ -156,7 +158,8 @@ export function previewPurge(db: Database): PurgePlan {
  * With foreign keys on, each deleted row looks for rows pointing to it, even through a column
  * without an index (`kyc_facts.note_id`; `rescheduled_from_id` until 0012): 3.5 s for the 1 313
  * trash rows of the load data, 0.1 s without. So, as `migrate()` does, they are off while it
- * deletes, and every reference is checked once before COMMIT instead.
+ * deletes, and every reference is checked once before COMMIT instead. Off, they also let it delete
+ * the customers before their KYC notes, facts and AI analyses, which only then may go (0022).
  */
 export function purgeTrash(db: Database): PurgePlan {
   db.sqlite.run('PRAGMA foreign_keys = OFF');

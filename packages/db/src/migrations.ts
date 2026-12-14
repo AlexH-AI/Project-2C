@@ -24,6 +24,7 @@ import m0018 from '../migrations/0018_policies_cancelled.sql?raw';
 import m0019 from '../migrations/0019_teams_style.sql?raw';
 import m0020 from '../migrations/0020_forecast_data.sql?raw';
 import m0021 from '../migrations/0021_forecast_case_size_at.sql?raw';
+import m0022 from '../migrations/0022_kyc_rows_go_with_customer.sql?raw';
 
 export interface Migration {
   /** Migration number; the database `schemaVersion` is the highest applied id. */
@@ -60,6 +61,8 @@ export const MIGRATIONS: readonly Migration[] = [
   // the stamp of the case sizes already there.
   { id: 21, tag: '0020_forecast_data', sql: m0020 },
   { id: 22, tag: '0021_forecast_case_size_at', sql: m0021 },
+  // NER6-A6: by hand, the delete triggers of the KYC notes, facts and AI analyses; no schema change.
+  { id: 23, tag: '0022_kyc_rows_go_with_customer', sql: m0022 },
 ];
 
 /** The highest schema version a list of migrations reaches. */
