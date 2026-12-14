@@ -468,7 +468,7 @@ describe('migrating a saved database', () => {
    * cancelled, a team in the default look (0019 adds its colour and icon last), an appointment's
    * case size entered at its last change (0020 adds the stamp last, 0021 fills it).
    */
-  const notCancelled = (table: string, rows: ReturnType<typeof rowsOf>) =>
+  const asMigrated = (table: string, rows: ReturnType<typeof rowsOf>) =>
     table === 'policies'
       ? rows.map((row) => row.toSpliced(CANCELLED_AT, 0, null))
       : table === 'teams'
@@ -531,7 +531,7 @@ describe('migrating a saved database', () => {
     for (const table of tables) expect(rowsOf(db.sqlite, table)).toEqual(withRm(before[table]!));
     // The new column comes last and is empty on every existing appointment (then D1's stamp).
     expect(rowsOf(db.sqlite, 'appointments')).toEqual(
-      notCancelled('appointments', appointmentsBefore).map((row) => row.toSpliced(-1, 0, null)),
+      asMigrated('appointments', appointmentsBefore).map((row) => row.toSpliced(-1, 0, null)),
     );
     expect(columnNames(db, 'appointments').at(-2)).toBe('outcome_reviewer_id');
     expect(foreignKeys(db, 'appointments')).toContain('outcome_reviewer_id->people.id');
@@ -580,7 +580,7 @@ describe('migrating a saved database', () => {
 
     expect(db.schemaVersion()).toBe(LATEST_SCHEMA_VERSION);
     expect(tables.map((table) => rowsOf(db.sqlite, table))).toEqual(
-      before.map((rows, i) => notCancelled(tables[i]!, rows)),
+      before.map((rows, i) => asMigrated(tables[i]!, rows)),
     );
     // Thùng rác, the profile and 5f look these up per record: an index, no scan of the table.
     const plan = (query: string) => queryPlan(db, query);
@@ -638,7 +638,7 @@ describe('migrating a saved database', () => {
 
     expect(db.schemaVersion()).toBe(LATEST_SCHEMA_VERSION);
     expect(tables.map((table) => rowsOf(db.sqlite, table))).toEqual(
-      before.map((rows, i) => notCancelled(tables[i]!, rows)),
+      before.map((rows, i) => asMigrated(tables[i]!, rows)),
     );
     expect(purge.kept).toEqual([expect.objectContaining({ kind: 'appointment', id: 'a1' })]);
     // What the purge keeps is looked for from the deleted appointments, then what was booked from
@@ -689,7 +689,7 @@ describe('migrating a saved database', () => {
 
     expect(db.schemaVersion()).toBe(LATEST_SCHEMA_VERSION);
     expect(tables.map((table) => rowsOf(db.sqlite, table))).toEqual(
-      before.map((rows, i) => notCancelled(tables[i]!, withRm(rows))),
+      before.map((rows, i) => asMigrated(tables[i]!, withRm(rows))),
     );
     expect(foreignKeys(db, 'people')).toContain('team_id->teams.id');
     expect(db.sqlite.exec('PRAGMA foreign_key_check')).toEqual([]);
@@ -732,6 +732,15 @@ describe('migrating a saved database', () => {
       "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'kyc_notes' ORDER BY name",
     )[0]?.values ?? [];
 
+  /**
+   * The app's migrations before 0022, which rewrites the delete triggers of the KYC rows (NER6-A6):
+   * a file upgraded by them keeps its triggers as they were, and a migration that loses or rewrites
+   * one shows. Upgraded to the latest, a file has the triggers of a new database by construction.
+   */
+  const beforeNer6A6 = MIGRATIONS.filter(
+    (m) => m.id < MIGRATIONS.find((fix) => fix.tag === '0022_kyc_rows_go_with_customer')!.id,
+  );
+
   it('A2: stores RM in place of the role and the KYC note source RE, keeping every row and id', async () => {
     const old = await savedAtVersion13();
     const tables = ['teams', 'people', 'customers', 'kyc_notes', 'kyc_facts'];
@@ -745,7 +754,7 @@ describe('migrating a saved database', () => {
     expect(column('SELECT source FROM kyc_notes ORDER BY rowid')).toEqual(['SYSTEM', 'RM']);
     // Every other value, every id and every reference stays.
     expect(tables.map((table) => rowsOf(db.sqlite, table))).toEqual(
-      before.map((rows, i) => notCancelled(tables[i]!, withRm(rows))),
+      before.map((rows, i) => asMigrated(tables[i]!, withRm(rows))),
     );
     expect(foreignKeys(db, 'people')).toContain('team_id->teams.id');
     expect(foreignKeys(db, 'kyc_notes')).toContain('customer_id->customers.id');
@@ -759,9 +768,10 @@ describe('migrating a saved database', () => {
 
     const db = await openDatabase({ bytes: old.export() });
 
-    // The triggers of 0003 and 0011 then, of a new database now (0022).
+    // The triggers of 0003 and 0011, as they were up to 0022 (its own case is in purge.test.ts).
     expect(triggers.map(([name]) => name)).toEqual(['kyc_notes_no_delete', 'kyc_notes_no_update']);
-    expect(kycNoteTriggers(db.sqlite)).toEqual(kycNoteTriggers((await openDatabase()).sqlite));
+    const beforeFix = await openDatabase({ bytes: old.export(), migrations: beforeNer6A6 });
+    expect(kycNoteTriggers(beforeFix.sqlite)).toEqual(triggers);
     expect(() => db.sqlite.run("UPDATE kyc_notes SET text = 'Ba con' WHERE id = 'n2'")).toThrow(
       /append-only/,
     );
@@ -825,8 +835,10 @@ describe('migrating a saved database', () => {
     return db;
   }
 
-  /** The indexes or triggers of a database, with the SQL that made them. */
-  /** Of the tables a file saved before D1 has: the KPI table of 0020 brings its own key. */
+  /**
+   * The indexes or triggers of a database, with the SQL that made them, on the tables a file saved
+   * before D1 has: the KPI table of 0020 brings its own key.
+   */
   const schemaOf = (sqlite: SqlJsDatabase, type: 'index' | 'trigger') =>
     sqlite.exec(
       `SELECT name, sql FROM sqlite_master WHERE type = '${type}' AND tbl_name <> 'team_targets' ORDER BY name`,
@@ -859,7 +871,7 @@ describe('migrating a saved database', () => {
     // Only the name of the column changes, in its place: every row is the same, value for value
     // (and a policy not cancelled, B1a).
     expect(tables.map((table) => rowsOf(db.sqlite, table))).toEqual(
-      before.map((rows, i) => notCancelled(tables[i]!, rows)),
+      before.map((rows, i) => asMigrated(tables[i]!, rows)),
     );
     const renamed = columnsBefore.map((columns) =>
       columns.map((c) => (c === 're_id' ? 'rm_id' : c)),
@@ -878,9 +890,10 @@ describe('migrating a saved database', () => {
       db.sqlite.exec("SELECT type, name FROM sqlite_master WHERE instr(sql, 're_id') > 0"),
     ).toEqual([]);
     expect(schemaOf(db.sqlite, 'index')).toEqual(indexes);
-    // Every trigger, as a new database has them (0022 rewrote three after this file).
-    const latest = await openDatabase();
-    expect(schemaOf(db.sqlite, 'trigger')).toEqual(schemaOf(latest.sqlite, 'trigger'));
+    // Every trigger as the file had it, up to 0022, which rewrites three: its own case is in
+    // purge.test.ts ("the migration of NER6-A6 (0022)").
+    const beforeFix = await openDatabase({ bytes: old.export(), migrations: beforeNer6A6 });
+    expect(schemaOf(beforeFix.sqlite, 'trigger')).toEqual(schemaOf(old.sqlite, 'trigger'));
     expect(db.sqlite.exec('PRAGMA foreign_key_check')).toEqual([]);
   });
 
@@ -917,7 +930,7 @@ describe('migrating a saved database', () => {
     expect(columnNames(db, 'policies')).toEqual(
       columnsBefore.toSpliced(CANCELLED_AT, 0, 'cancelled_date'),
     );
-    expect(rowsOf(db.sqlite, 'policies')).toEqual(notCancelled('policies', before));
+    expect(rowsOf(db.sqlite, 'policies')).toEqual(asMigrated('policies', before));
     expect(foreignKeys(db, 'policies')).toEqual(['customer_id->customers.id', 'rm_id->people.id']);
     expect(schemaOf(db.sqlite, 'index')).toEqual(indexes);
     expect(db.sqlite.exec('PRAGMA foreign_key_check')).toEqual([]);
@@ -959,7 +972,7 @@ describe('migrating a saved database', () => {
 
     expect(db.schemaVersion()).toBe(LATEST_SCHEMA_VERSION);
     expect(columnNames(db, 'appointments')).toEqual([...columnsBefore, 'expected_case_size_at']);
-    expect(rowsOf(db.sqlite, 'appointments')).toEqual(notCancelled('appointments', before));
+    expect(rowsOf(db.sqlite, 'appointments')).toEqual(asMigrated('appointments', before));
     expect(
       listAppointments(db).map((a) => [a.id, a.expectedCaseSize, a.expectedCaseSizeAt]),
     ).toEqual([

@@ -4,7 +4,8 @@
  * it. Everything goes through the commands (spec §4), day by day, in one transaction with seeded
  * sources — the same anchor day and seed give the same data on any machine from UTC−12 to UTC+11,
  * and the same days in any time zone (`middayOf`). The load data of spec Phase 6 §5.1
- * (`tools/load-data.mjs`) is the same simulation at a bigger `scale`, with Thùng rác.
+ * (`tools/load-data.mjs`) is the same simulation at a bigger `scale`, with Thùng rác. The currency
+ * picks the sample set, its words and the scale of its money (ADR-0018 §8).
  */
 import {
   buildAnalysisInput,
@@ -16,6 +17,7 @@ import {
   addDays,
   calendarDate,
   canShift,
+  CURRENCIES,
   daysBetween,
   evaluateKycGate,
   formatIsoMonth,
@@ -28,8 +30,9 @@ import {
   searchText,
   shift,
   type CalendarDate,
+  type Currency,
+  type CurrencyCode,
   type CustomerStage,
-  type KycField,
   type KycValue,
   type Money,
   type Period,
@@ -77,23 +80,18 @@ import { setCurrency } from './settings';
 import {
   APPOINTMENT_TIMES,
   BIRTH_DATE_KINDS,
-  CASE_SIZES_MILLION,
-  FAMILY_NAMES,
-  GIVEN_NAMES,
   KYC_TOPICS,
-  KYC_VALUES,
-  MEETING_NOTES,
-  MIDDLE_NAMES,
   MOVES,
-  NEXT_STEPS,
   OUTCOMES,
   STARTING_STAGES,
   TEAM_LOOKS,
-  TEAM_NAMES,
-  TRIGGER_NOTES,
   TRIGGERS,
+  VIETNAMESE_SAMPLE,
+  type NoteField,
+  type SampleSet,
   type Weighted,
 } from './seed-data';
+import { ENGLISH_SAMPLE } from './seed-data-en';
 import {
   createPerson,
   createTeam,
@@ -115,6 +113,11 @@ export interface SeedOptions {
    * commands (spec Phase 6 §5.1): the load data has it, the demo does not.
    */
   readonly trash?: boolean;
+  /**
+   * The currency of the data, VND when not given (ADR-0018 §8): the Vietnamese set in VND, the
+   * English set in the currencies with cents, one for all six (G-06a).
+   */
+  readonly currency?: CurrencyCode;
 }
 
 export interface SeedScale {
@@ -137,7 +140,6 @@ const HISTORY_DAYS = 365;
 const FUTURE_DAYS = 24;
 /** Customers each RM already has when the history starts; the rest arrive over the year. */
 const STARTING_CUSTOMERS = 10;
-const MILLION = 1_000_000;
 /** Chance that a meeting leaving the customer in N1 ends with a submitted policy. */
 const POLICY_CHANCE = 0.8;
 /** KYC notes written by the RM per customer: one at the first contact, more after meetings. */
@@ -160,14 +162,17 @@ const CANCEL_DAYS = 21;
 const CANCEL_STREAM = 0x5eed_ca;
 /** Of the appointments ahead of a customer in the Forecast, the share with a case size (D1). */
 const CASE_SIZE_SHARE = 0.85;
-/** The KPI tháng of a team: 10 to 16 hundred million đồng (D1). */
-const TARGET_HUNDRED_MILLIONS = [10, 16] as const;
+/** The KPI tháng of a team: 10 to 16 of the `targetStep` of the sample set (D1). */
+const TARGET_STEPS = [10, 16] as const;
 /** Mixed into the seed for the Forecast's own random stream. */
 const FORECAST_STREAM = 0x5eed_fc;
 /** Of the customers, appointments and policies, the share the load data deletes. */
 const TRASH_SHARE = 0.01;
-/** The team the load data closes, named apart from those `teamName` gives. */
-const CLOSED_TEAM = 'Ánh Dương';
+/** The sample set of a currency, by its decimals. */
+const SAMPLES: Readonly<Record<Currency['decimals'], SampleSet>> = {
+  0: VIETNAMESE_SAMPLE,
+  2: ENGLISH_SAMPLE,
+};
 
 interface SimCustomer {
   readonly id: string;
@@ -184,7 +189,7 @@ interface SimKyc {
   /** Topics not asked yet, roughly in the order an RM gets to them. */
   readonly topics: (typeof KYC_TOPICS)[number][];
   /** Facts in effect on each trường the RM confirmed: one, or several in conflict. */
-  readonly current: Map<KycField, { readonly id: string; readonly value: KycValue }[]>;
+  readonly current: Map<NoteField, { readonly id: string; readonly value: KycValue }[]>;
 }
 
 interface Slot {
@@ -202,6 +207,8 @@ interface Booked {
 export function seedDemoData(db: Database, options: SeedOptions): void {
   const scale = options.scale ?? DEMO_SCALE;
   assertScale(scale);
+  const currency = options.currency ?? 'VND';
+  const words = SAMPLES[CURRENCIES[currency].decimals];
   const rng = createRng(options.seed);
   // Its own stream, so the AI analyses leave the rest of the data as it was before them.
   const aiRng = createRng(options.seed ^ AI_STREAM);
@@ -221,13 +228,15 @@ export function seedDemoData(db: Database, options: SeedOptions): void {
       if (listTeams(db).length > 0 || listPeople(db).length > 0) {
         throw new DbError('SEED_DATABASE_NOT_EMPTY');
       }
-      const simulate = simulation(db, { rng, aiRng, cancelRng }, anchor, scale);
+      const simulate = simulation(db, { rng, aiRng, cancelRng }, anchor, scale, words);
       for (; today <= end; today++) simulate.day(today);
-      forecastData(db, createRng(options.seed ^ FORECAST_STREAM), anchor);
+      forecastData(db, createRng(options.seed ^ FORECAST_STREAM), anchor, words);
       // The clock is back on the anchor day.
       if (options.trash) simulate.fillTrash();
-      // The sample data is in VND (ADR-0018 §8), stamped by the seed's clock as the rest of it.
-      setCurrency(db, 'VND');
+      // Stamped by the seed's clock as the rest of the data, last as before the English set (the
+      // VND data pins the place). Until here the commands check the fees against the cap of VND,
+      // the currency of a new database (0016), which every fee of either set is far under.
+      setCurrency(db, currency);
     }),
   );
 }
@@ -267,6 +276,7 @@ function simulation(
   { rng, aiRng, cancelRng }: { rng: Rng; aiRng: Rng; cancelRng: Rng },
   anchor: number,
   scale: SeedScale,
+  words: SampleSet,
 ) {
   const { start, end } = simulatedDays(anchor);
   const coordinators = new Map<string, Person[]>();
@@ -278,13 +288,13 @@ function simulation(
     map.set(day, [...(map.get(day) ?? []), item]);
 
   const born = birthYears(rng, toDate(anchor).year);
-  const kyc = kycSimulation(db, rng, born);
-  const ai = aiSimulation(db, aiRng);
+  const kyc = kycSimulation(db, rng, born, words);
+  const ai = words.aiAnalyses ? aiSimulation(db, aiRng) : { afterMeeting: () => undefined };
   const cancelAfterIssue = cancelSimulation(db, cancelRng, anchor);
   // Each staff name once, accents and case aside: no two of one name in a team (C2b) at any scale.
   const names = new Set<string>();
   const staffName = (): string => {
-    const name = personName(rng);
+    const name = personName(rng, words);
     if (names.has(searchText(name))) return staffName();
     names.add(searchText(name));
     return name;
@@ -296,7 +306,7 @@ function simulation(
   for (let t = 0; t < scale.teams; t++) {
     // By the index, never the stream: every later row stays as it was (C3).
     const look = TEAM_LOOKS[t % TEAM_LOOKS.length];
-    const team = createTeam(db, { name: teamName(t), ...look });
+    const team = createTeam(db, { name: teamName(t, words), ...look });
     const tl = createPerson(db, { name: staffName(), role: 'TL', teamId: team.id });
     for (let i = 0; i < scale.rmsPerTeam; i++) {
       const rm = createPerson(db, { name: staffName(), role: 'RM', teamId: team.id });
@@ -313,7 +323,7 @@ function simulation(
   const arrive = (rm: Person, day: number) => {
     const given = profile(rng, born);
     const record = createCustomer(db, {
-      name: personName(rng),
+      name: personName(rng, words),
       rmId: rm.id,
       stage: rng.weighted(STARTING_STAGES),
       date: toDate(day),
@@ -352,14 +362,14 @@ function simulation(
       date: toDate(day),
       time,
       triggerType: rng.weighted(TRIGGERS),
-      triggerNote: rng.chance(0.4) ? rng.pick(TRIGGER_NOTES) : null,
+      triggerNote: rng.chance(0.4) ? rng.pick(words.triggerNotes) : null,
       coordinatorIds: rng.chance(0.15) ? [rng.pick(coordinators.get(rm.id)!).id] : [],
     });
     return { id: appointment.id, time, customer };
   };
 
   const submit = (customer: SimCustomer, day: number) => {
-    const fyp = rng.pick(CASE_SIZES_MILLION) * MILLION;
+    const fyp = rng.pick(words.caseSizes);
     const policy = submitPolicy(db, {
       customerId: customer.id,
       rmId: customer.rmId,
@@ -391,9 +401,9 @@ function simulation(
     recordMeetingOutcome(db, id, {
       status: 'MET',
       stageAfter,
-      nextStep: rng.pick(NEXT_STEPS),
-      expectedCaseSize: rng.chance(0.7) ? rng.pick(CASE_SIZES_MILLION) * MILLION : null,
-      note: rng.pick(MEETING_NOTES),
+      nextStep: rng.pick(words.nextSteps),
+      expectedCaseSize: rng.chance(0.7) ? rng.pick(words.caseSizes) : null,
+      note: rng.pick(words.meetingNotes),
     });
     customer.stage = stageAfter;
     kyc.afterMeeting(customer, day);
@@ -463,7 +473,7 @@ function simulation(
    * and policies deleted before their customer wait for the customer.
    */
   const fillTrash = () => {
-    const closed = createTeam(db, { name: CLOSED_TEAM });
+    const closed = createTeam(db, { name: words.closedTeam });
     for (const role of ['TL', 'RM'] as const) {
       softDeletePerson(db, createPerson(db, { name: staffName(), role, teamId: closed.id }).id);
     }
@@ -505,16 +515,21 @@ function simulation(
 }
 
 /** Sao Mai, Bình Minh, Hừng Đông, then Sao Mai 2, Bình Minh 2…: unique at any scale. */
-function teamName(index: number): string {
-  const round = Math.floor(index / TEAM_NAMES.length);
-  const name = TEAM_NAMES[index % TEAM_NAMES.length]!;
+function teamName(index: number, { teamNames }: SampleSet): string {
+  const round = Math.floor(index / teamNames.length);
+  const name = teamNames[index % teamNames.length]!;
   return round === 0 ? name : `${name} ${round + 1}`;
 }
 
 /** KYC grows with the meetings (spec §7): notes, facts, conflicts and their settling. */
-function kycSimulation(db: Database, rng: Rng, born: () => number | null) {
-  const line = (field: KycField, value: KycValue) =>
-    `${KYC_VALUES[field]!.label}: ${typeof value === 'boolean' ? (value ? 'có' : 'chưa có') : value}`;
+function kycSimulation(
+  db: Database,
+  rng: Rng,
+  born: () => number | null,
+  { kycValues, kycWords }: SampleSet,
+) {
+  const line = (field: NoteField, value: KycValue) =>
+    `${kycValues[field].label}: ${typeof value === 'boolean' ? (value ? kycWords.yes : kycWords.no) : value}`;
   const addNote = (customer: SimCustomer, day: number, lines: string[]) => {
     customer.kyc.notes++;
     return addKycNote(db, customer.id, { text: lines.join('; '), date: toDate(day) }).id;
@@ -531,7 +546,7 @@ function kycSimulation(db: Database, rng: Rng, born: () => number | null) {
       .flatMap(({ fields }) =>
         fields
           .filter(([, chance]) => rng.chance(chance))
-          .map(([field]) => [field, rng.pick(KYC_VALUES[field]!.values)] as const),
+          .map(([field]) => [field, rng.pick(kycValues[field].values)] as const),
       )
       // "Bảo vệ hiện có" only follows a yes to "Đã có bảo vệ".
       .filter(
@@ -566,9 +581,9 @@ function kycSimulation(db: Database, rng: Rng, born: () => number | null) {
     const field = rng.pick(pool);
     const facts = current.get(field)!;
     const value = rng.pick(
-      KYC_VALUES[field]!.values.filter((v) => !facts.some((fact) => fact.value === v)),
+      kycValues[field].values.filter((v) => !facts.some((fact) => fact.value === v)),
     );
-    const noteId = addNote(customer, day, [`KH cho biết lại ${line(field, value)}`]);
+    const noteId = addNote(customer, day, [`${kycWords.again} ${line(field, value)}`]);
     const { fact } = markKycConflict(db, customer.id, { field, value, noteId, date: toDate(day) });
     facts.push({ id: fact.id, value });
   };
@@ -627,7 +642,7 @@ function cancelSimulation(db: Database, rng: Rng, anchor: number) {
  * its own random stream and a clock of its own, on the day before the anchor day, so that every
  * other record stays as it was without it.
  */
-function forecastData(db: Database, rng: Rng, anchor: number): void {
+function forecastData(db: Database, rng: Rng, anchor: number, words: SampleSet): void {
   const stages = new Map(listCustomers(db).map((c) => [c.id, c.stage]));
   const ahead = listAppointments(db).filter(
     (a) =>
@@ -645,14 +660,14 @@ function forecastData(db: Database, rng: Rng, anchor: number): void {
     for (const { id, createdAt } of ahead) {
       if (!rng.chance(CASE_SIZE_SHARE)) continue;
       booked = Date.parse(createdAt);
-      setExpectedCaseSize(db, id, rng.pick(CASE_SIZES_MILLION) * MILLION);
+      setExpectedCaseSize(db, id, rng.pick(words.caseSizes));
     }
     booked = Infinity;
     const thisMonth = periodOf('month', toDate(anchor));
     for (const team of listTeams(db)) {
       for (let back = 3; back >= 0; back--) {
         const month = monthsBefore(thisMonth, back);
-        const amount = rng.int(...TARGET_HUNDRED_MILLIONS) * 100 * MILLION;
+        const amount = rng.int(...TARGET_STEPS) * words.targetStep;
         if (month) setTeamTarget(db, team.id, formatIsoMonth(month.start), amount);
       }
     }
@@ -742,8 +757,8 @@ function stageRank(stage: CustomerStage): number {
   return PIPELINE_STAGES.indexOf(stage as 'N4');
 }
 
-function personName(rng: Rng): string {
-  return `${rng.pick(FAMILY_NAMES)} ${rng.pick(MIDDLE_NAMES)} ${rng.pick(GIVEN_NAMES)}`;
+function personName(rng: Rng, { nameParts }: SampleSet): string {
+  return nameParts.map((part) => rng.pick(part)).join(' ');
 }
 
 /**

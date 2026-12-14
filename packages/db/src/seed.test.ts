@@ -10,6 +10,8 @@ import {
   APPOINTMENT_STATUSES,
   calendarDate,
   compareDates,
+  CURRENCIES,
+  CURRENCY_CODES,
   daysBetween,
   evaluateKycGate,
   formatIsoDate,
@@ -23,19 +25,23 @@ import {
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { listAiAnalyses } from './ai-analyses';
 import { listAppointments } from './appointments';
+import { isFee } from './common';
 import { listCustomers, listStageTransitions } from './customers';
 import { openDatabase, type Database } from './database';
 import { getKycProfile } from './kyc';
 import { listPolicies } from './policies';
 import { APPOINTMENT_TRIGGERS } from './schema';
-import { seedDemoData } from './seed';
-import { createTeam, listPeople, listTeams } from './team';
+import { seedDemoData, type SeedOptions } from './seed';
+import { getCurrency } from './settings';
+import { createTeam, listPeople, listTeams, listTeamTargets } from './team';
 import { codeOf } from './test-support';
 import { listTrash } from './trash';
 // @ts-expect-error This package declares only `*.sql?raw` (sql-raw.d.ts); Vite reads any file so.
 import seedSource from './seed.ts?raw';
 // @ts-expect-error As above: the words of the sample data, as written.
 import seedDataSource from './seed-data.ts?raw';
+// @ts-expect-error As above: the words of the English sample data (G-06a).
+import seedDataEnSource from './seed-data-en.ts?raw';
 
 const ANCHOR = calendarDate(2026, 9, 15);
 // A seed is slow, the more so when other test files run in parallel: 60 s made `pnpm verify` flaky
@@ -116,13 +122,16 @@ const DEMO_ROW_COUNTS = {
 // its appointment and the stamps of the KPI tháng; every other value of every row as it was.
 const DEMO_HASH = 'd4b843b6973548f8caf48393c777c5d4c69f8568cbcc6c5656fb26fb8d515ac4';
 
-async function seeded(seed: number, anchorDate = ANCHOR) {
+async function seeded(seed: number, anchorDate = ANCHOR, options: Partial<SeedOptions> = {}) {
   const persist = vi.fn();
   const db = await openDatabase({ persist });
   persist.mockClear();
-  seedDemoData(db, { anchorDate, seed });
+  seedDemoData(db, { anchorDate, seed, ...options });
   return { db, persist };
 }
+
+/** A small simulation, quick to seed several times. */
+const SMALL = { teams: 2, rmsPerTeam: 2, customersPerRm: 10, meetingDays: [3, 4] } as const;
 
 /** Every day the data records, by table — what must not move with the machine's time zone. */
 function recordedDays(db: Database): unknown[] {
@@ -163,6 +172,18 @@ describe('seedDemoData', () => {
       // DR-15: at UTC+14 noon UTC is already the next day, yet a profile change keeps its day.
       const east = await inTimeZone('Pacific/Kiritimati', () => seeded(1));
       expect(recordedDays(east.db)).toEqual(recordedDays(first.db));
+    },
+    SLOW,
+  );
+
+  // G-06a: the currency picks the sample set; none given is VND, the Vietnamese set as before.
+  it(
+    'seeds in VND when no currency is given, as when VND is',
+    async () => {
+      const none = await seeded(3, ANCHOR, { scale: SMALL });
+      const vnd = await seeded(3, ANCHOR, { scale: SMALL, currency: 'VND' });
+      expect(getCurrency(none.db)).toBe('VND');
+      expect(await contentHash(vnd.db)).toBe(await contentHash(none.db));
     },
     SLOW,
   );
@@ -470,6 +491,104 @@ describe('seedDemoData', () => {
   );
 });
 
+/** The amounts of `sql`, one a row. */
+const amounts = (db: Database, sql: string) =>
+  (db.sqlite.exec(sql)[0]?.values ?? []).map(([amount]) => Number(amount));
+
+/** Whether a fee in cents has any (`$12,480.50`), not a whole number of dollars. */
+const hasCents = (amount: number) => amount % 100 !== 0;
+
+// G-06a (ADR-0018 §8): the set of the six currencies with cents, in English, until A8 without the
+// Mock analyses.
+describe('the English sample data', () => {
+  let db: Database;
+  beforeAll(async () => {
+    ({ db } = await seeded(1, ANCHOR, { currency: 'USD' }));
+  }, SLOW);
+
+  it('writes its currency, and the records of the Vietnamese demo of the seed but its AI analyses', () => {
+    expect(getCurrency(db)).toBe('USD');
+    // The same simulation draws the same records, in other words and at another scale of money.
+    expect(rowCounts(db)).toEqual({ ...DEMO_ROW_COUNTS, ai_analyses: 0 });
+  });
+
+  it(
+    'writes no Vietnamese letter in its names, notes or facts, only ASCII, the deleted rows too',
+    async () => {
+      // Thùng rác has the team the load data closes and the deleted rows: raw SQL reads them all.
+      const { db: trash } = await seeded(1, ANCHOR, { scale: SMALL, trash: true, currency: 'USD' });
+      // The notes of the profile and their facts (D2) are words of the app, not of the set: in the
+      // language of the app from G-10 (#1811).
+      const words = (data: Database) =>
+        data.sqlite
+          .exec(
+            `SELECT name FROM teams UNION ALL SELECT name FROM people UNION ALL SELECT name FROM customers
+             UNION ALL SELECT trigger_note FROM appointments WHERE trigger_note IS NOT NULL
+             UNION ALL SELECT next_step FROM appointments WHERE next_step IS NOT NULL
+             UNION ALL SELECT note FROM appointments
+             UNION ALL SELECT text FROM kyc_notes WHERE source <> 'SYSTEM'
+             UNION ALL SELECT f.value_json FROM kyc_facts f JOIN kyc_notes n ON n.id = f.note_id
+               WHERE n.source <> 'SYSTEM'`,
+          )[0]!
+          .values.map(([text]) => String(text));
+      const closed = trash.sqlite.exec('SELECT name FROM teams WHERE deleted_at IS NOT NULL');
+      expect(closed[0]!.values).toHaveLength(1);
+      const all = [...words(db), ...words(trash)];
+      expect(all.length).toBeGreaterThan(10_000);
+      expect(all.filter((text) => /[^\x20-\x7e]/.test(text))).toEqual([]);
+    },
+    SLOW,
+  );
+
+  it('writes fees of a few thousand dollars, a third or so with cents, and a KPI tháng for every team', () => {
+    const issued = amounts(db, 'SELECT issued_fyp FROM policies WHERE issued_fyp IS NOT NULL');
+    const sizes = amounts(
+      db,
+      'SELECT expected_case_size FROM appointments WHERE expected_case_size IS NOT NULL',
+    );
+    const fees = [...amounts(db, 'SELECT submitted_fyp FROM policies'), ...issued, ...sizes];
+    expect(issued.some(hasCents)).toBe(true);
+    expect(sizes.some(hasCents)).toBe(true);
+    expect(fees.some((fee) => !hasCents(fee))).toBe(true);
+    expect(fees.filter(hasCents).length / fees.length).toBeGreaterThan(0.2);
+    expect(fees.filter(hasCents).length / fees.length).toBeLessThan(0.45);
+    expect(fees.every((fee) => isFee(fee, 'USD'))).toBe(true);
+    // The scale of the set: $2,250.00 (an issued FYP of 90% of the least) to $25,000.00.
+    expect(Math.min(...fees)).toBeGreaterThanOrEqual(225_000);
+    expect(Math.max(...fees)).toBeLessThanOrEqual(2_500_000);
+    // $250,000.00 to $400,000.00 a month.
+    const targets = listTeamTargets(db);
+    for (const team of listTeams(db)) {
+      const own = targets.filter((target) => target.teamId === team.id).map((t) => t.amount);
+      expect(own).toHaveLength(4);
+      for (const amount of own) {
+        expect(amount).toBeGreaterThanOrEqual(25_000_000);
+        expect(amount).toBeLessThanOrEqual(40_000_000);
+      }
+    }
+  });
+
+  it(
+    'writes the same data for the same anchor day and seed, in every currency with cents but its key',
+    async () => {
+      const usd = await seeded(5, ANCHOR, { scale: SMALL, currency: 'USD' });
+      const again = await seeded(5, ANCHOR, { scale: SMALL, currency: 'USD' });
+      const hash = await contentHash(usd.db);
+      expect(await contentHash(again.db)).toBe(hash);
+      const others = CURRENCY_CODES.filter((c) => CURRENCIES[c].decimals === 2 && c !== 'USD');
+      expect(others).toHaveLength(5);
+      for (const currency of others) {
+        const { db: other } = await seeded(5, ANCHOR, { scale: SMALL, currency });
+        expect(getCurrency(other)).toBe(currency);
+        // Every row, its stamps too, but the value of the key.
+        other.sqlite.run(`UPDATE settings SET value_json = '"USD"' WHERE key = 'currency'`);
+        expect(await contentHash(other), currency).toBe(hash);
+      }
+    },
+    SLOW,
+  );
+});
+
 /**
  * A number written as the app read a money field before the rule of the two marks (ADR-0018 §5):
  * groups by `.` (`500.000.000`) or a decimal `,` before a unit (`1,5 tỷ`). The field now refuses
@@ -488,7 +607,7 @@ describe('the words of the sample data', () => {
   });
 
   it('write no number the money field now refuses', () => {
-    const lines = [seedSource, seedDataSource]
+    const lines = [seedSource, seedDataSource, seedDataEnSource]
       .flatMap((source: string) => source.split('\n'))
       .filter((line) => OLD_NUMBER.test(line));
     expect(lines).toEqual([]);
