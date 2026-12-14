@@ -313,9 +313,12 @@ export const columnLetter = <K>(
   x = 2,
 ): string => worksheet.getColumn(columns.findIndex((column) => column.key === key) + x).letter;
 
-/** A cell to fill in, red on light red as the mockup (`.xl-sheet td.red`), bold as it was. */
-export function markRed(cell: ExcelJS.Cell) {
-  cell.fill = solid(PAPER.redSoft);
+/**
+ * A cell to fill in, red on light red as the mockup (`.xl-sheet td.red`), bold as it was; red on
+ * the champagne of a team row (`tr.grp td` paints over `td.red`).
+ */
+export function markRed(cell: ExcelJS.Cell, ground = true) {
+  if (ground) cell.fill = solid(PAPER.redSoft);
   cell.font = paperFont(cell.font, 'red');
 }
 

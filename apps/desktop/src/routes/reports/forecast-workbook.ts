@@ -191,8 +191,8 @@ function writeLines(
       setFigure(row.getCell(x + 2), { value, format: column.format, formula });
     });
     styleLine(row, line.kind, columns.length + 1);
-    // Lịch thiếu case size to fill in, on light red as the mockup `forecastSheet`.
-    if (line.row.missing) markRed(row.getCell(letter('missing')));
+    // Lịch thiếu case size to fill in, red as the mockup `forecastSheet`.
+    if (line.row.missing) markRed(row.getCell(letter('missing')), line.kind !== 'team');
   });
 }
 

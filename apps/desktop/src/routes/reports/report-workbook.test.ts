@@ -1588,7 +1588,7 @@ describe('addForecastSheet', () => {
     expect(misworked(sheet)).toEqual([]);
   });
 
-  it('marks Thiếu case size above 0 on light red, as the mockup, on every kind of row', async () => {
+  it('marks Thiếu case size above 0 in red, on light red but on a team row, as the mockup', async () => {
     const { sheet } = await sheetOf(ALL);
     const look = (y: number) => {
       const { fill, font, border } = sheet.getCell(y, 12);
@@ -1601,12 +1601,12 @@ describe('addForecastSheet', () => {
         border?.bottom?.style,
       ];
     };
-    // Two lịch of Chi have no case size: Team B, Chi and Tổng; a team stays bold, Tổng ruled.
+    // Two lịch of Chi have no case size: Team B on its champagne, bold; Chi; Tổng ruled.
     expect([5, 6, 7, 8, 9, 10, 11].map(look)).toEqual([
       [0, PAPER.goldFaint, PAPER.ink, true, undefined],
       [0, undefined, PAPER.ink, undefined, undefined],
       [0, undefined, PAPER.ink, undefined, undefined],
-      [2, PAPER.redSoft, PAPER.red, true, undefined],
+      [2, PAPER.goldFaint, PAPER.red, true, undefined],
       [2, PAPER.redSoft, PAPER.red, undefined, undefined],
       [0, undefined, PAPER.ink, undefined, undefined],
       [2, PAPER.redSoft, PAPER.red, true, 'double'],
