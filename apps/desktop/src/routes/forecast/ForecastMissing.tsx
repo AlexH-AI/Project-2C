@@ -2,9 +2,11 @@ import { useEffect, useState, type RefObject } from 'react';
 import { setExpectedCaseSize } from '@p2c/db';
 import { formatDayMonth } from '@p2c/domain';
 import { Button, useLayer } from '@p2c/ui';
-import { useAppData, useTables } from '../../data/AppDataContext';
+import { useAppData, useTables, useToday } from '../../data/AppDataContext';
 import { errorMessage, joinParts, t } from '../../i18n';
 import { CustomerName, useMasked } from '../../shell/NameMask';
+import { useScopeState } from '../../shell/ScopeContext';
+import { useToast } from '../../shell/Toasts';
 import { personLabel } from '../appointments/appointments-view';
 import { readCaseSize } from '../appointments/outcome-form';
 import { BADGE } from '../classes';
@@ -12,7 +14,7 @@ import { MoneyField } from '../MoneyField';
 import { amountRead, formRefusal, sentenceOnly } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { LIST, ROWS, useBeside } from './ForecastDays';
-import { shortDay, type DayEntry, type ForecastView } from './forecast-view';
+import { filledToast, shortDay, type DayEntry, type ForecastView } from './forecast-view';
 
 /**
  * A number by a name: so many lịch thiếu case size (mockup ui2.css `.count`), a label of the app
@@ -32,11 +34,22 @@ export function MissingCount({ count, title }: { count: number; title?: string }
 /**
  * A lịch thiếu case size and the field that fills it in (mockup `missHtml`, `#states`): the law of
  * the case size of 6c, above 0. Lưu sends the number, which the Forecast counts at once, the row
- * going with it; one the command refuses stays in its field with the reason.
+ * going with it, and a toast says so; one the command refuses stays in its field with the reason.
  */
-function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
+function Row({
+  entry: { appointment, name, stage },
+  view,
+  onSaved,
+}: {
+  entry: DayEntry;
+  view: ForecastView;
+  onSaved: () => void;
+}) {
   const data = useAppData();
   const { people } = useTables();
+  const { picked } = useScopeState();
+  const today = useToday();
+  const toast = useToast();
   const masked = useMasked();
   const [text, setText] = useState('');
   const [failure, setFailure] = useState<string>();
@@ -44,13 +57,21 @@ function Row({ entry: { appointment, name, stage } }: { entry: DayEntry }) {
   const rm = people.find((person) => person.id === appointment.rmId);
   const when = joinParts([shortDay(appointment.date), appointment.time, rm && personLabel(rm)]);
   const save = () => {
-    // Nothing typed is the number the lịch has: no command for it.
-    if (!size?.ok) return;
+    // Nothing typed sends nothing: what to do instead, as the mockup says it (`#states`).
+    if (!size) {
+      setFailure(t('forecast.missing.empty'));
+      return;
+    }
+    if (!size.ok) return;
     try {
       data.run((db) => setExpectedCaseSize(db, appointment.id, size.amount));
     } catch (error) {
       setFailure(errorMessage(error));
+      return;
     }
+    onSaved();
+    const filled = { amount: size.amount, name: masked.name(name) };
+    toast.show(filledToast(data.tables(), picked, view, today, filled));
   };
   return (
     <li className="min-w-0">
@@ -131,10 +152,13 @@ export function ForecastMissing({
   view,
   range,
   asks: { taken, handled },
+  onSaved,
 }: {
   view: ForecastView;
   range: string;
   asks: ListAsks;
+  /** A row was saved, its lịch no longer thiếu case size. */
+  onSaved: () => void;
 }) {
   const { open, setOpen, root, trigger: buttonRef, drawn, layer } = useLayer();
   const count = view.missing.length;
@@ -186,7 +210,7 @@ export function ForecastMissing({
           </h3>
           <ul className={ROWS}>
             {view.missing.map((entry) => (
-              <Row key={entry.appointment.id} entry={entry} />
+              <Row key={entry.appointment.id} entry={entry} view={view} onSaved={onSaved} />
             ))}
           </ul>
           <p className="m-0 mx-1 mt-2 text-sm text-fg-2">{t('forecast.missing.note')}</p>

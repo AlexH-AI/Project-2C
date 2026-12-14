@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { MARKS } from './FieldMarks';
+import { navIconShapes } from './NavIcon';
 
 /**
  * The icons of a mark, from the approved mockups (`#i-*` of components.html), each as one path on
@@ -19,7 +20,8 @@ const ICONS = {
   data: 'M5 6a7 3 0 1 0 14 0a7 3 0 1 0-14 0M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6',
 } as const;
 
-export type StateNoteIcon = keyof typeof ICONS;
+/** Those above, and that of Forecast: two strokes, one dashed, drawn as the sidebar draws it. */
+export type StateNoteIcon = keyof typeof ICONS | 'forecast';
 
 interface StateNoteProps {
   /**
@@ -108,7 +110,7 @@ export function StateNote({
           strokeLinejoin="round"
           className={big ? 'size-5.5' : 'size-4'}
         >
-          <path d={ICONS[icon]} />
+          {icon === 'forecast' ? navIconShapes(icon) : <path d={ICONS[icon]} />}
         </svg>
       </span>
       {big ? words : <div className="flex min-w-0 flex-1 flex-col gap-0.5">{words}</div>}

@@ -21,6 +21,7 @@ Công tắc đầu màn chọn khoảng của số dự kiến:
 
 - Chủ Nhật là ngày nghỉ: lịch đặt vào Chủ Nhật không tính ở cả hai khoảng. Buổi hẹn ngoại lệ vào Chủ Nhật thì đặt ở Thứ Bảy của tuần đó.
 - Hôm nay là Chủ Nhật thì công tắc ghi **Tuần sau**: khoảng là Thứ Hai → Thứ Bảy của tuần sau.
+- Cạnh công tắc (khi cửa sổ rộng từ 1 280 px) là khoảng ngày và những ngày khoảng đó bỏ qua: ở **Tuần này**, các ngày đã qua của tuần ("Thứ Hai → Thứ Tư đã qua không tính"); ở **Tháng này**, các Chủ Nhật còn lại của tháng ("chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 20, 27"). Không bỏ ngày nào (hôm nay là Thứ Hai, là Chủ Nhật, hay tháng không còn Chủ Nhật) thì chỉ ghi khoảng ngày.
 - Màn mở lần đầu ở **Tháng này**. Trong một lần mở app, màn nhớ phía bạn chọn: sang màn khác rồi quay lại vẫn thấy đúng phía đó.
 
 ## Số dự kiến
@@ -34,7 +35,7 @@ Thẻ **Dự kiến** ghi:
 
 Một lịch được tính khi đủ các điều sau:
 
-1. Lịch ở trạng thái **Dự kiến** (đã đặt, chưa ghi kết quả), ngày từ hôm nay trở đi và không phải Chủ Nhật.
+1. Lịch **Đã lên lịch** (đã đặt, chưa ghi kết quả; màn Lịch hẹn xếp các lịch này vào nhóm **Dự kiến**), ngày từ hôm nay trở đi và không phải Chủ Nhật.
 2. KH của lịch đang ở nhóm **N3**, **N2** hoặc **N1**.
 3. Lịch có **Case size dự kiến**. Ô này nằm trong hộp đặt lịch và hộp dời lịch (xem [3. Lịch hẹn](03-lich-hen.md)); lịch đã đặt mà chưa có số thì điền ngay ở màn này (mục "Điền case size còn thiếu" dưới đây).
 
@@ -49,9 +50,11 @@ Bấm nút **n lịch thiếu case size · điền ngay** ở cuối thẻ để
 1. Gõ case size dự kiến vào ô của lịch, ví dụ `45 tr`. Dưới ô hiện số app đọc được.
 2. Bấm **Lưu** (hoặc nhấn Enter).
 
-Số được cộng ngay vào mọi chỗ của màn, và dòng đó rời danh sách. Case size phải lớn hơn 0: gõ `0` thì ô báo lỗi và không lưu. Nếu KH đã có lịch khác mang số, số vừa điền là số nhập gần đây nhất nên từ lúc này KH được tính theo lịch vừa điền.
+Số được cộng ngay vào mọi chỗ của màn, dòng đó rời danh sách, và thông báo nổi ghi "Đã cộng … của … vào Forecast" kèm số dự kiến mới của khoảng đang xem. Nếu KH đã có lịch khác mang số, số vừa điền là số nhập gần đây nhất nên từ lúc này KH được tính theo lịch vừa điền.
 
-Nhấn Esc hoặc bấm ra ngoài để đóng danh sách. Số của một lịch đã có số đổi được trong hộp **Dời lịch** ở màn Lịch hẹn, khi dời lịch sang ngày mới.
+Case size phải lớn hơn 0: bấm **Lưu** khi ô trống thì dưới ô ghi "Nhập một số lớn hơn 0, hoặc đóng bảng để điền sau."; gõ `0` thì ô báo lỗi. Số quá 100 tỷ đồng thì dòng đó giữ số vừa gõ và ghi lý do. Cả ba trường hợp đều không lưu, các dòng khác vẫn dùng được.
+
+Danh sách dài thì các dòng cuộn trong danh sách; lăn chuột quá dòng cuối không cuộn màn. Nhấn Esc, bấm ra ngoài hay cuộn màn để đóng danh sách; số đã gõ mà chưa lưu sẽ mất. Số của một lịch đã có số đổi được trong hộp **Dời lịch** ở màn Lịch hẹn, khi dời lịch sang ngày mới.
 
 ## Đường băng tháng
 
@@ -138,7 +141,7 @@ Bấm tên một ngày ở dải tuần, hoặc một ô có lịch ở lưới 
 
 Bấm một dòng để mở hồ sơ KH (bấm **← Forecast** ở hồ sơ để quay lại). Bấm một ngày khác để chuyển danh sách sang ngày đó; nhấn Esc hoặc bấm ra ngoài danh sách để đóng.
 
-Danh sách chỉ gồm lịch được tính trong Forecast: lịch **Dự kiến** từ hôm nay của KH đang ở N3, N2, N1. Lịch khác vẫn xem được ở màn Lịch hẹn.
+Danh sách chỉ gồm lịch được tính trong Forecast: lịch **Đã lên lịch** (nhóm **Dự kiến** ở màn Lịch hẹn) từ hôm nay của KH đang ở N3, N2, N1. Lịch khác vẫn xem được ở màn Lịch hẹn.
 
 Khi bật nút che tên KH trên thanh công cụ, thẻ lịch và danh sách chỉ hiện chữ cái đầu của tên KH.
 
@@ -188,7 +191,7 @@ Không xuất được (ổ đĩa đầy, không có quyền ghi): viên "Lưu �
 
 ## Khi chưa có lịch
 
-Góc nhìn không có lịch nào tính được từ hôm nay tới cuối tháng thì số dự kiến là "0 VNĐ" và chỗ của dải tuần, lưới tháng là khối "Chưa có lịch hẹn nào từ hôm nay tới …". Riêng ở **Tuần này**, khi tuần chạy sang tháng sau và các ngày đó có lịch, dải tuần vẫn hiện. Bấm **+ Lịch hẹn** trong khối đó để sang màn Lịch hẹn và mở hộp đặt lịch.
+Góc nhìn không có lịch nào tính được từ hôm nay tới cuối tháng thì số dự kiến là "0 VNĐ" và chỗ của dải tuần, lưới tháng là khối "Chưa có lịch hẹn nào từ hôm nay tới …". Riêng ở **Tuần này**, khi tuần chạy sang tháng sau và các ngày đó có lịch, dải tuần vẫn hiện. Bấm **+ Lịch hẹn** trong khối đó để sang màn Lịch hẹn và mở hộp đặt lịch. Ở góc nhìn một team hay một RM, khối có thêm nút **Xem Toàn bộ** để chuyển góc nhìn về Toàn bộ.
 
 ## Khi màn báo lỗi
 

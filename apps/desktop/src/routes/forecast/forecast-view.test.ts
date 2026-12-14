@@ -20,6 +20,7 @@ import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics
 import {
   cardDetail,
   daySumText,
+  filledToast,
   forecastMode,
   forecastView,
   inForecastNote,
@@ -29,6 +30,7 @@ import {
   openForecastAt,
   otherNote,
   runwayBar,
+  switchNote,
   takeMissingAsk,
   weekLabel,
   type ForecastDayView,
@@ -88,6 +90,27 @@ describe('forecastView, the number of the switch (golden D mục 2.1)', () => {
     expect([dung.empty, dung.monthEnd]).toEqual([true, d(30, 4)]);
     // Chi on Monday 19/03 has `fc-11` (thiếu case size), `fc-21` (lịch khác), `fc-24`: not empty.
     expect(forecastView(DATA, rm('re-chi'), 'week', d(19, 3)).empty).toBe(false);
+  });
+});
+
+// 12/03/2029 is a Monday, 18/03 a Sunday; the Sundays of March 2029 are 4, 11, 18 and 25.
+describe('switchNote, the days the range of the switch leaves out (mockup `.fc-bar .note`)', () => {
+  it('Tuần này: the days of the week gone by, Thứ Hai first; none on a Monday', () => {
+    expect(switchNote('week', d(13, 3))).toBe('Thứ Hai đã qua không tính');
+    expect(switchNote('week', d(14, 3))).toBe('Thứ Hai → Thứ Ba đã qua không tính');
+    expect(switchNote('week', d(17, 3))).toBe('Thứ Hai → Thứ Sáu đã qua không tính');
+    expect(switchNote('week', d(12, 3))).toBeNull();
+  });
+
+  it('Tuần sau, on a Sunday, leaves no day out', () => {
+    expect(switchNote('week', d(18, 3))).toBeNull();
+  });
+
+  it('Tháng này: its Sundays from hôm nay, hôm nay too; none in a month left with no Sunday', () => {
+    expect(switchNote('month', d(1, 3))).toBe('chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 4, 11, 18, 25');
+    expect(switchNote('month', d(13, 3))).toBe('chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 18, 25');
+    expect(switchNote('month', d(25, 3))).toBe('chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 25');
+    expect(switchNote('month', d(26, 3))).toBeNull();
   });
 });
 
@@ -391,6 +414,26 @@ describe('forecastView, the lịch thiếu case size of the range shown (mockup 
     const expected = (mode: 'week' | 'month') =>
       forecastView(filled, ALL, mode, FORECAST_TODAY).lead.expected / MILLION;
     expect([expected('week'), expected('month')]).toEqual([920, 1_720]);
+    // Its toast: what was added and to whom, then the number of the side shown, as it is now.
+    const toast = (mode: 'week' | 'month') =>
+      filledToast(filled, ALL, forecastView(DATA, ALL, mode, FORECAST_TODAY), FORECAST_TODAY, {
+        amount: 300 * MILLION,
+        name: 'KH 55',
+      });
+    expect(toast('week')).toEqual({
+      text: 'Đã cộng 300 tr của KH 55 vào Forecast',
+      detail: 'tuần này 920 tr',
+    });
+    expect(toast('month').detail).toBe('tháng này 1.72 tỷ');
+  });
+
+  it('F24: a toast on a Sunday names the week after', () => {
+    const sunday = d(18, 3);
+    const { detail } = filledToast(DATA, ALL, forecastView(DATA, ALL, 'week', sunday), sunday, {
+      amount: MILLION,
+      name: 'KH 1',
+    });
+    expect(detail).toMatch(/^tuần sau /);
   });
 });
 

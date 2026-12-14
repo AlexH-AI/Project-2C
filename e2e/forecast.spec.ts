@@ -297,7 +297,7 @@ test('Tuần này shows the dải tuần, a card a lịch; a card opens the prof
   for (const day of ['Thứ Hai 14/09', 'Thứ Ba 15/09', 'Thứ Bảy 19/09']) {
     await expect(strip).toContainText(day);
   }
-  await expect(strip).not.toContainText(/Chủ nhật|20\/09/);
+  await expect(strip).not.toContainText(/Chủ Nhật|20\/09/);
   // Monday is gone by: no sum, no card, nothing to press.
   await expect(strip).toContainText('Thứ Hai 14/09đã qua');
   await expect(dayButton(page, STRIP, 'Thứ Hai')).toHaveCount(0);
@@ -551,13 +551,26 @@ test('the lịch thiếu case size are listed from the card of dự kiến: one 
     await expect(when).toHaveAttribute('title', await when.innerText());
   }
 
+  // Lưu with nothing typed says what to do (mockup forecast.html `#states`): nothing is sent.
+  const save = rows.first().getByRole('button', { name: 'Lưu' });
+  await save.click();
+  await expect(rows.first()).toContainText('Nhập một số lớn hơn 0, hoặc đóng bảng để điền sau.');
+  await expect(rows).toHaveCount(missing);
   // 0 is no case size (F19): refused in its field, the row stays and nothing is counted.
   await field.fill('0');
-  await rows.first().getByRole('button', { name: 'Lưu' }).click();
+  await save.click();
   await expect(rows.first()).toContainText('Case size phải lớn hơn 0 (hoặc để trống).');
   await expect(rows).toHaveCount(missing);
+  // Past 100 tỷ the field lets it by and the command refuses it (`#states`, the error of a save):
+  // the row keeps the number with the reason, the other rows stay as they were.
+  await field.fill('150 tỷ');
+  await save.click();
+  await expect(rows.first()).toContainText('Số tiền tối đa 100 tỷ đồng.');
+  await expect(field).toHaveValue('150 tỷ');
+  await expect(rows).toHaveCount(missing);
 
-  // A number (F17): the row goes, the focus stays in the list, dự kiến has the number at once.
+  // A number (F17): the row goes, the focus stays in the list, dự kiến has the number at once,
+  // and a toast says what was added to which number (mockup `#states`, a case size filled in).
   await field.fill('50000000000');
   await expect(rows.first()).toContainText('50,000,000,000 VNĐ');
   await field.press('Enter');
@@ -565,13 +578,24 @@ test('the lịch thiếu case size are listed from the card of dự kiến: one 
   await expect(rows.first()).not.toHaveText(who);
   await expect(list).toBeFocused();
   await expect(number).toHaveText(/^5\d(\.\d+)? tỷ$/);
+  const toast = page.locator('[aria-live="polite"]').filter({ hasText: 'Đã cộng' });
+  await expect(toast).toContainText(/Đã cộng 50 tỷ của .+ vào Forecast · tuần này 5\d(\.\d+)? tỷ/);
+  expect(await toast.innerText()).toContain(await number.innerText());
   await expect(open).toHaveText(`${missing - 1} lịch thiếu case size · điền ngay`);
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
   await expect(open).toBeFocused();
 
-  // The last one filled in: the list goes, and the line that says so takes the focus.
+  // The last one filled in: the list goes, and the line that says so takes the focus. Not so when
+  // the count falls to 0 as the switch turns: a press gives the switch no focus on WebKit, as
+  // `click()` here, and the focus stays where it was (review of PR 1628).
   await pickScope(page, { team: 'Sao Mai', rm: 'Trần Văn Tuấn' });
+  await side(page, 'Tháng này').click();
+  await expect(lead(page, MONTH)).toContainText('1 lịch thiếu case size');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await side(page, 'Tuần này').evaluate((radio: HTMLElement) => radio.click());
+  await expect(lead(page, WEEK)).toContainText('Chưa có lịch nào trong khoảng');
+  await expect(page.locator('body')).toBeFocused();
   await side(page, 'Tháng này').click();
   const last = lead(page, MONTH).getByRole('button', {
     name: '1 lịch thiếu case size · điền ngay',
@@ -581,6 +605,58 @@ test('the lịch thiếu case size are listed from the card of dự kiến: one 
   await list.getByRole('button', { name: 'Lưu' }).click();
   await expect(list).toHaveCount(0);
   await expect(lead(page, MONTH).getByText('Mọi lịch trong khoảng đã có case size')).toBeFocused();
+});
+
+// The list of lịch thiếu closes as the screen scrolls (ui2.js §19), with the numbers typed and not
+// saved. Its own rows running out under the wheel are no scroll of the screen (review of PR 1628),
+// nor is the page moving under it as "Lưu ý" turns the switch to the week (Neon on PR 1630).
+test('the list of lịch thiếu stays open as its rows run out under the wheel, and as "Lưu ý" turns the switch on a screen scrolled down', async ({
+  page,
+}) => {
+  await openForecast(page);
+  await lead(page, MONTH)
+    .getByRole('button', { name: /lịch thiếu case size · điền ngay$/ })
+    .click();
+  const list = page.getByRole('dialog', { name: 'Lịch thiếu case size' });
+  await expect(list).toBeFocused();
+  const field = list.getByRole('textbox').first();
+  await field.fill('45 tr');
+  const rows = list.getByRole('list');
+  expect(await rows.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+  const end = () =>
+    rows.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1);
+  await list.getByRole('listitem').first().hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, 120);
+    expect(await end()).toBe(true);
+  }).toPass();
+  // Two notches more past the last row, then time for a scroll of the page to close the list.
+  await page.mouse.wheel(0, 120);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(list).toBeVisible();
+  await expect(field).toHaveValue('45 tr');
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+
+  // Tháng này scrolled down to the bảng Team → RM: "Lưu ý" turns the switch to the week and asks
+  // for its list, which opens, in sight, and stays.
+  await page.getByRole('table', { name: 'Team → RM' }).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Lưu ý: / })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Lưu ý' })
+    .getByRole('button', { name: /^\d+ lịch tuần này thiếu case size$/ })
+    .click();
+  await expect(side(page, 'Tuần này')).toBeChecked();
+  await expect(list).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(list).toBeVisible();
+  await expect(list).toBeInViewport();
 });
 
 // D5b (mockup `tableCard`, `rmTable`, `#views`): last on the screen, by the góc nhìn.
@@ -790,6 +866,23 @@ test('with no lịch to the end of the month, the screen says so and offers to b
   await side(page, 'Tuần này').click();
   await expect(lead(page, STRIP)).toHaveCount(0);
   await side(page, 'Tháng này').click();
+
+  // The mark of the block is the icon of Forecast, as on the sidebar (mockup `#states`).
+  const empty = page.getByRole('main').locator('section', {
+    has: page.getByRole('heading', { level: 2, name: /^Chưa có lịch hẹn nào/ }),
+  });
+  const shapes = (icon: Locator) =>
+    icon.evaluate((svg) => [...svg.children].map((shape) => shape.outerHTML).join(''));
+  expect(await shapes(empty.locator('svg'))).toBe(
+    await shapes(nav(page, 'Forecast').locator('svg')),
+  );
+  // Xem Toàn bộ picks the whole: the days are back where the block stood, the focus on them.
+  await empty.getByRole('button', { name: 'Xem Toàn bộ' }).click();
+  await expect(screenSub(page)).toContainText('Toàn bộ');
+  await expect(lead(page, GRID)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: GRID })).toBeFocused();
+  await expect(empty).toHaveCount(0);
+  await pickScope(page, { team: 'Sao Mai', rm });
 
   await page.getByRole('main').getByRole('button', { name: '+ Lịch hẹn' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lịch hẹn');

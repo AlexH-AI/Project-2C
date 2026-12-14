@@ -132,6 +132,7 @@ export {
   forecast,
   forecastMonth,
   forecastWeek,
+  formatWeeksLeft,
   monthProgress,
   scopeTarget,
 } from './forecast';

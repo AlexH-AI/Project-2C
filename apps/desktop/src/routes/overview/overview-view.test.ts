@@ -27,6 +27,7 @@ import { openReportAt, reportOpened, reportPeriod, reportRows } from '../reports
 import {
   KPI_STEP,
   comparedText,
+  dayParts,
   dayText,
   kpiText,
   kpiTiles,
@@ -633,7 +634,11 @@ describe('the lead number, Doanh số (mockup tong-quan.html #hero)', () => {
 describe('dayText', () => {
   it('names a day by its weekday, then its date as dd/mm or as written', () => {
     expect(dayText(d(2026, 11, 10))).toBe('Thứ Ba 10/11');
-    expect(dayText(d(2026, 11, 15), '15/11/2026')).toBe('Chủ nhật 15/11/2026');
+    expect(dayText(d(2026, 11, 15), '15/11/2026')).toBe('Chủ Nhật 15/11/2026');
+  });
+
+  it('gives its two parts, for a weekday set apart: the words with {weekday} left in, the weekday', () => {
+    expect(dayParts(d(2026, 11, 15))).toEqual({ words: '{weekday} 15/11', weekday: 'Chủ Nhật' });
   });
 
   it('is the day of the line "Hôm nay" of Forecast and of its Excel file', () => {

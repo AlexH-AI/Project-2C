@@ -22,6 +22,8 @@ const PLAIN_SLOTS: ReadonlySet<string> = new Set([
   'currency',
   'customer',
   'date',
+  // Days named, not counted: "Thứ Hai → Thứ Tư", Sundays "15, 22, 29" (`forecast.note.*`).
+  'days',
   'defaults',
   'diff',
   'expected',
@@ -36,6 +38,8 @@ const PLAIN_SLOTS: ReadonlySet<string> = new Set([
   'gate',
   'group',
   'issued',
+  // A KPI tháng, written as an amount (`forecast.bar.kpi`, `forecast.pace.formula`).
+  'kpi',
   'label',
   'limitMb',
   'mark',
