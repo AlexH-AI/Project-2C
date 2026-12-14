@@ -29,28 +29,30 @@ Phase 5 (`docs/design/phase-5-ai.md`, ADR-0009): kiểu dữ liệu, mã lỗi, 
 Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `pnpm verify` báo đỏ khi lệch code.
 
 <!-- codemap:start -->
-- `src/adapter.ts` — type AiMessage, type AiCompleteRequest, type AiCompletion, type AiAdapter
-- `src/analysis-steps.ts` — type AnalysisSubject, subjectOf, ANALYSIS_PROMPTS, takeAnalysisInput, checkAnalysisAnswer, type AnalysisOutcome, analysisOutcome, EMPTY_RAW_OUTPUT, NO_MODEL
-- `src/attempts.ts` — MAX_ATTEMPTS, type CheckedAnswer, checkAnswer, lastAnswer, nextRetry
-- `src/blocklists.ts` — BLOCKLISTS
-- `src/code-points.ts` — codePointCount, codePointsOver, cutCodePoints
-- `src/errors.ts` — AI_ERROR_CODES, type AiErrorCode, type AiErrorDetails, type AiErrorResult, errorDetails, isAiErrorCode, AiError
-- `src/extract-json.ts` — type ExtractedJson, type ExtractOptions, extractJson
-- `src/index.ts` — re-exports ./errors, ./models, ./adapter, ./extract-json, ./schema, ./mock-adapter, ./validator, ./input, ./run, ./settings, ./web
-- `src/input.ts` — type ExtractionInput, buildExtractionInput
-- `src/mock-adapter.ts` — createMockAdapter
-- `src/mock-extraction.ts` — mockExtractionOutput
-- `src/models.ts` — type AiReasoningEffort, type AiModel, AI_MODELS, type AiModelId, DEFAULT_AI_MODEL
-- `src/prompts/analysis.ts` — analysisPrompt
-- `src/prompts/connection.ts` — connectionCheck
-- `src/prompts/discovery.ts` — discoveryPrompt
-- `src/prompts/extraction.ts` — extractionPrompt
-- `src/prompts/retry.ts` — RETRY_TEMPLATE, retryMessage
-- `src/run.ts` — type AiAbortSignal, type AiRunner, createAiRunner, type AnalysisRequest, type AnalysisRow, type AnalysisResult, runAnalysis, type ExtractionRequest, type ExtractionResult, runExtraction, type ConnectionResult, checkConnection
-- `src/schema.ts` — AI_MODES, type AiMode, AI_PROVIDERS, type AiProvider, AI_ANALYSIS_PROVIDERS, type AiAnalysisProvider, AI_ANALYSIS_NO_MODEL, MAX_AI_RAW_OUTPUT, AI_REASONING_LEVELS, type AiReasoningLevel, FACT_CODE, factCode, analysisInputSchema, type AnalysisInput, PERSONALITY_SYSTEMS, analysisOutputSchema, discoveryOutputSchema, extractionOutputSchema, type AnalysisOutput, type DiscoveryOutput, type ExtractionOutput, AI_OUTPUT_SCHEMAS, KYC_CATEGORY_LABELS, KYC_FIELD_LABELS, type AnalysisFact, type AnalysisProfile, buildAnalysisInput, PROMPT_VERSIONS, mockAnalysisOutput, mockDiscoveryOutput
-- `src/settings.ts` — AI_OPENCODE_PLANS, type AiOpencodePlan, type AiSettings, DEFAULT_AI_SETTINGS, type AiSettingsProblem, type StoredAiSettings, readAiSettings
-- `src/test-support.ts` — ZWSP, NUL, nfdZw, lettersAround, TODAY, mockRequest, completeMock, fact, PRIVATE, ANALYSIS_FACTS, PROFILE
-- `src/text-match.ts` — type MatchText, type Span, type Matcher, cleanText, matchText, WORD_START, WORD_END, char, phrase, pattern
-- `src/validator.ts` — VALIDATION_CODES, type ValidationCode, type ValidationIssue, type OutputCheckInput, CUT_ANSWER, validateOutput, EXTRACTION_FIELDS, type ExtractionCheckInput, type ExtractedFact, filterExtraction
-- `src/web.ts` — WEB_WRAPPER, webPromptVersion, buildWebMessage, type WebSession, type WebAnalysisRequest, type WebStart, startWebAnalysis, isBlankWebAnswer, type WebAnswerResult, checkWebAnswer
+- `src/`
+  - `adapter.ts` — types AiMessage, AiCompleteRequest, AiCompletion, AiAdapter
+  - `analysis-steps.ts` — subjectOf, ANALYSIS_PROMPTS, takeAnalysisInput, checkAnalysisAnswer, analysisOutcome, EMPTY_RAW_OUTPUT, NO_MODEL; types AnalysisSubject, AnalysisOutcome
+  - `attempts.ts` — MAX_ATTEMPTS, checkAnswer, lastAnswer, nextRetry; types CheckedAnswer
+  - `blocklists.ts` — BLOCKLISTS
+  - `code-points.ts` — codePointCount, codePointsOver, cutCodePoints
+  - `errors.ts` — AI_ERROR_CODES, errorDetails, isAiErrorCode, AiError; types AiErrorCode, AiErrorDetails, AiErrorResult
+  - `extract-json.ts` — extractJson; types ExtractedJson, ExtractOptions
+  - `index.ts` — re-exports ./errors, ./models, ./adapter, ./extract-json, ./schema, ./mock-adapter, ./validator, ./input, ./run, ./settings, ./web
+  - `input.ts` — buildExtractionInput; types ExtractionInput
+  - `mock-adapter.ts` — createMockAdapter
+  - `mock-extraction.ts` — mockExtractionOutput
+  - `models.ts` — AI_MODELS, DEFAULT_AI_MODEL; types AiReasoningEffort, AiModel, AiModelId
+  - `run.ts` — createAiRunner, runAnalysis, runExtraction, checkConnection; types AiAbortSignal, AiRunner, AnalysisRequest, AnalysisRow, AnalysisResult, ExtractionRequest, ExtractionResult, ConnectionResult
+  - `schema.ts` — AI_MODES, AI_PROVIDERS, AI_ANALYSIS_PROVIDERS, AI_ANALYSIS_NO_MODEL, MAX_AI_RAW_OUTPUT, AI_REASONING_LEVELS, FACT_CODE, factCode, analysisInputSchema, PERSONALITY_SYSTEMS, analysisOutputSchema, discoveryOutputSchema, extractionOutputSchema, AI_OUTPUT_SCHEMAS, KYC_CATEGORY_LABELS, KYC_FIELD_LABELS, buildAnalysisInput, PROMPT_VERSIONS, mockAnalysisOutput, mockDiscoveryOutput; types AiMode, AiProvider, AiAnalysisProvider, AiReasoningLevel, AnalysisInput, AnalysisOutput, DiscoveryOutput, ExtractionOutput, AnalysisFact, AnalysisProfile
+  - `settings.ts` — AI_OPENCODE_PLANS, DEFAULT_AI_SETTINGS, readAiSettings; types AiOpencodePlan, AiSettings, AiSettingsProblem, StoredAiSettings
+  - `test-support.ts` — ZWSP, NUL, nfdZw, lettersAround, TODAY, mockRequest, completeMock, fact, PRIVATE, ANALYSIS_FACTS, PROFILE
+  - `text-match.ts` — cleanText, matchText, WORD_START, WORD_END, char, phrase, pattern; types MatchText, Span, Matcher
+  - `validator.ts` — VALIDATION_CODES, CUT_ANSWER, validateOutput, EXTRACTION_FIELDS, filterExtraction; types ValidationCode, ValidationIssue, OutputCheckInput, ExtractionCheckInput, ExtractedFact
+  - `web.ts` — WEB_WRAPPER, webPromptVersion, buildWebMessage, startWebAnalysis, isBlankWebAnswer, checkWebAnswer; types WebSession, WebAnalysisRequest, WebStart, WebAnswerResult
+- `src/prompts/`
+  - `analysis.ts` — analysisPrompt
+  - `connection.ts` — connectionCheck
+  - `discovery.ts` — discoveryPrompt
+  - `extraction.ts` — extractionPrompt
+  - `retry.ts` — RETRY_TEMPLATE, retryMessage
 <!-- codemap:end -->

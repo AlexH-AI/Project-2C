@@ -71,29 +71,43 @@ const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 function describeFile({ names, reexports }) {
   const parts = [];
-  if (names.length) parts.push(names.map((n) => (n.type ? `type ${n.name}` : n.name)).join(', '));
+  const values = names.filter((n) => !n.type).map((n) => n.name);
+  const types = names.filter((n) => n.type).map((n) => n.name);
+  if (values.length) parts.push(values.join(', '));
+  if (types.length) parts.push(`types ${types.join(', ')}`);
   if (reexports.length) parts.push(`re-exports ${reexports.join(', ')}`);
   return parts.length ? parts.join('; ') : '(no exports)';
 }
 
+/** `files` sorted by path, grouped by directory: `[dir, [{ ...file, name }]]`, dirs sorted. */
+function byDirectory(files) {
+  const dirs = new Map();
+  for (const file of [...files].sort(byPath)) {
+    const cut = file.path.lastIndexOf('/') + 1;
+    const dir = file.path.slice(0, cut);
+    dirs.set(dir, [...(dirs.get(dir) ?? []), { ...file, name: file.path.slice(cut) }]);
+  }
+  return [...dirs.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
 /**
- * Markdown list of the files and what they export, one line per file sorted by path.
- * Over `limit` characters, it falls back to one line per directory listing file names only,
- * so the CLAUDE.md that Claude Code loads into context stays small.
+ * Markdown list of the files and what they export: a line per directory, under it one line per
+ * file with its values, then its types after one "types" (T-617: shorter than a path and a
+ * "type" on every line, so the map keeps room for new exports). Over `limit` characters, it
+ * falls back to one line per directory listing file names only, so the CLAUDE.md that Claude
+ * Code loads into context stays small.
  */
 export function renderExportMap(files, limit = Infinity) {
-  const sorted = [...files].sort(byPath);
-  const full = sorted.map((f) => `- \`${f.path}\` — ${describeFile(f)}`).join('\n');
+  const dirs = byDirectory(files);
+  const full = dirs
+    .flatMap(([dir, list]) => [
+      `- \`${dir}\``,
+      ...list.map((f) => `  - \`${f.name}\` — ${describeFile(f)}`),
+    ])
+    .join('\n');
   if (full.length <= limit) return full;
-  const dirs = new Map();
-  for (const { path } of sorted) {
-    const cut = path.lastIndexOf('/') + 1;
-    const dir = path.slice(0, cut);
-    dirs.set(dir, [...(dirs.get(dir) ?? []), path.slice(cut)]);
-  }
-  return [...dirs.keys()]
-    .sort()
-    .map((dir) => `- \`${dir}\` — ${dirs.get(dir).join(', ')}`)
+  return dirs
+    .map(([dir, list]) => `- \`${dir}\` — ${list.map((f) => f.name).join(', ')}`)
     .join('\n');
 }
 
