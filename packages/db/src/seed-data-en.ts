@@ -6,7 +6,7 @@
  */
 import type { SampleSet } from './seed-data';
 
-/** Drawn in this order: given name, middle name, family name. */
+/** Drawn in this order: given name, middle initial, family name. */
 const GIVEN_NAMES = [
   'Alice',
   'Amelia',
@@ -34,8 +34,8 @@ const GIVEN_NAMES = [
   'Oliver',
   'Olivia',
   'Owen',
+  'Phoebe',
   'Rachel',
-  'Ruby',
   'Samuel',
   'Sarah',
   'Sophie',
@@ -45,36 +45,36 @@ const GIVEN_NAMES = [
   'Zoe',
 ] as const;
 
-/** Given to men and women alike, as the given names are drawn whatever the gender. */
-const MIDDLE_NAMES = [
-  'Avery',
-  'Blake',
-  'Drew',
-  'Jamie',
-  'Jay',
-  'Jordan',
-  'Kai',
-  'Lee',
-  'Morgan',
-  'Quinn',
-  'Reese',
-  'Riley',
+/** Initials: they fit men and women alike, and make no known name with a given name. */
+const MIDDLE_INITIALS = [
+  'A.',
+  'B.',
+  'C.',
+  'D.',
+  'E.',
+  'J.',
+  'K.',
+  'L.',
+  'M.',
+  'P.',
+  'R.',
+  'S.',
 ] as const;
 
 const FAMILY_NAMES = [
   'Barker',
-  'Bennett',
-  'Carter',
+  'Bramley',
+  'Calder',
   'Clarke',
   'Ellis',
   'Fletcher',
   'Foster',
+  'Hadley',
   'Harper',
-  'Holt',
   'Hughes',
   'Lawson',
   'Mitchell',
-  'Porter',
+  'Prescott',
   'Rowe',
   'Shaw',
   'Walsh',
@@ -84,7 +84,7 @@ export const ENGLISH_SAMPLE: SampleSet = {
   // In the looks of `TEAM_LOOKS`: a star, a sunrise, the default.
   teamNames: ['North Star', 'Sunrise', 'Horizon'],
   closedTeam: 'Daylight',
-  nameParts: [GIVEN_NAMES, MIDDLE_NAMES, FAMILY_NAMES],
+  nameParts: [GIVEN_NAMES, MIDDLE_INITIALS, FAMILY_NAMES],
   triggerNotes: [
     'Referred by an existing customer',
     'Savings deposit maturing soon',
