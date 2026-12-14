@@ -57,6 +57,7 @@ import {
   currencyHeading,
   newPaperWorkbook,
   PAPER,
+  setDate,
   setFigure,
   setText,
   styleLine,
@@ -207,9 +208,11 @@ export interface ReportBook {
   readonly rm: string;
   readonly summary: ReportSummary;
   readonly cancelled: readonly CancelledRow[];
-  /** Null when the report has no sheet Xu hướng, none Forecast (`reportSheets`). */
+  /** Null when the report has no sheet Xu hướng, none Forecast. */
   readonly trend: BriefTrend | null;
   readonly forecast: ForecastTable | null;
+  /** The sheets of the file, in their order: `buildReportWorkbook` adds them, the line after counts. */
+  readonly sheets: readonly ReportSheet[];
 }
 
 /** The seven sheets of the file, in their order (G3 đợt e điểm 11). */
@@ -222,28 +225,15 @@ const SHEETS = [
   'forecast',
   'definitions',
 ] as const;
-export type ReportSheet = (typeof SHEETS)[number];
+type ReportSheet = (typeof SHEETS)[number];
 
 /**
- * The sheets of the report of `period` and `scope` on `today`, in their order: Xu hướng only where
- * Bản tin has it, a Week, Month or Year of two periods at least (`briefTrend`; mockup `sheetsOf`);
- * Forecast while the period is in progress (Owner 11/11/2026: a period over has none).
+ * The sheets of a report, in their order: Xu hướng only where Bản tin has it, a Week, Month or Year
+ * of two periods at least (`briefTrend`; mockup `sheetsOf`); Forecast while the period is in
+ * progress (Owner 11/11/2026: a period over has none).
  */
-export function reportSheets(
-  data: LedgerData,
-  period: Period,
-  scope: Scope,
-  today: CalendarDate,
-): ReportSheet[] {
-  const [trend, forecast] = [briefTrend(data, period, scope, today), isInPeriod(today, period)];
-  return SHEETS.filter(
-    (sheet) => (sheet !== 'trend' || trend) && (sheet !== 'forecast' || forecast),
-  );
-}
-
-/** How many sheets the file of a report has: the line after an export says it. */
-export const reportSheetCount = ({ data, period, scope, today }: ExportedReport): number =>
-  reportSheets(data, period, scope, today).length;
+const sheetsOf = (trend: BriefTrend | null, forecast: ForecastTable | null): ReportSheet[] =>
+  SHEETS.filter((sheet) => (sheet !== 'trend' || trend) && (sheet !== 'forecast' || forecast));
 
 /** A figure column of the ledger sheets; KPI tháng is the amount of Đạt KPI (`target`). */
 interface SheetColumn {
@@ -465,8 +455,8 @@ function writeLines(
 const WIDTH = { name: 26, money: 17, count: 16, percent: 13, date: 13 } as const;
 /** Tóm tắt narrower, to read well on one sheet of A4. */
 const SUMMARY_WIDTH = { name: 20, money: 16, count: 10, percent: 10 } as const;
-/** Xu hướng wider: "Tuần 29/12/2026 – 04/01/2027 · tới hôm nay" whole (review of PR 1762). */
-const TREND_NAME_WIDTH = 38;
+/** Xu hướng wider: "Tuần 28/12/2026 – 03/01/2027 · tới hôm nay" whole, 42 characters. */
+const TREND_NAME_WIDTH = 42;
 
 const subtitleOf = (meta: ReportWorkbookMeta) => joinParts([meta.period, meta.scope, meta.made]);
 
@@ -623,10 +613,11 @@ function addCancelledSheet(
   const first = TABLE_ROW + 1;
   cancelled.forEach((one, index) => {
     const row = worksheet.getRow(first + index);
-    const texts = [one.cancelledDate, one.customer, one.rm, one.team, one.issuedDate];
-    texts.forEach((text, x) => {
-      row.getCell(x + 1).value = cellText(typeof text === 'string' ? text : formatDate(text));
+    setDate(row.getCell(1), one.cancelledDate);
+    [one.customer, one.rm, one.team].forEach((text, x) => {
+      row.getCell(x + 2).value = cellText(text);
     });
+    setDate(row.getCell(5), one.issuedDate);
     setFigure(row.getCell(6), { value: one.cancelledFyp, format: 'money' });
   });
   if (!cancelled.length) return;
@@ -666,8 +657,8 @@ function addTrendSheet(
   writeLines(worksheet, columns, lines, first, 4);
   trend.rows.forEach(({ period: { start, end }, untilToday }, index) => {
     const row = worksheet.getRow(first + index);
-    row.getCell(2).value = formatDate(start);
-    row.getCell(3).value = formatDate(untilToday ? today : end);
+    setDate(row.getCell(2), start);
+    setDate(row.getCell(3), untilToday ? today : end);
   });
 }
 
@@ -706,30 +697,58 @@ export function addDefinitionsSheet(
 /**
  * The report as an `.xlsx` file (ADR-0011 phụ lục đợt e, mockup bao-cao.html `#excel`): Tóm tắt,
  * page 1 of Bản tin; the two ledger sheets, Team – RM and Theo mốc, each row with every figure of
- * Sổ số in four named bands; HĐ hủy; Xu hướng and Forecast when the report has them
- * (`reportSheets`); Định nghĩa. Each sheet has the logo over its heading. Figures stay numbers
- * (money in the currency of the data, the rates fractions shown as %), and the computed cells, the
- * team rows and Tổng are formulas with their results, so Excel goes on counting what the receiver
- * changes; a "—" of the screen is an empty cell.
+ * Sổ số in four named bands; HĐ hủy; Xu hướng and Forecast when the report has them (`sheets`
+ * of the book); Định nghĩa. Each sheet has the logo over its heading. Figures stay numbers (money
+ * in the currency of the data, the rates fractions shown as %, dates as Excel counts them), and the
+ * computed cells, the team rows and Tổng are formulas with their results, so Excel goes on counting
+ * what the receiver changes; a "—" of the screen is an empty cell.
  */
 export async function buildReportWorkbook(
   book: ReportBook,
   meta: ReportWorkbookMeta,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { workbook, logo } = await newPaperWorkbook();
-  addSummarySheet(workbook, logo, book, meta);
-  for (const sheet of ['ledger', 'marks'] as const)
-    addLedgerSheet(workbook, logo, book, meta, sheet);
-  addCancelledSheet(workbook, logo, book, meta);
-  if (book.trend) addTrendSheet(workbook, logo, book, book.trend, meta);
-  if (book.forecast) {
-    const { scope, rm, today, forecast: table } = book;
-    const subtitle = joinParts([forecastToday(today), meta.scope, meta.made]);
-    addForecastSheet(workbook, logo, { table, scope, rm, today, subtitle });
-  }
-  const definitions = [...reportDefinitions(), ...forecastDefinitions()];
-  addDefinitionsSheet(workbook, logo, definitions, subtitleOf(meta));
+  for (const sheet of book.sheets) addReportSheet(workbook, logo, book, meta, sheet);
   return writePaperWorkbook(workbook);
+}
+
+/** Adds one sheet of the report to `workbook`, after those added before it. */
+function addReportSheet(
+  workbook: ExcelJS.Workbook,
+  logo: PaperLogo,
+  book: ReportBook,
+  meta: ReportWorkbookMeta,
+  sheet: ReportSheet,
+) {
+  const { scope, rm, today, trend, forecast: table } = book;
+  switch (sheet) {
+    case 'summary':
+      addSummarySheet(workbook, logo, book, meta);
+      break;
+    case 'ledger':
+    case 'marks':
+      addLedgerSheet(workbook, logo, book, meta, sheet);
+      break;
+    case 'cancelled':
+      addCancelledSheet(workbook, logo, book, meta);
+      break;
+    case 'trend':
+      if (trend) addTrendSheet(workbook, logo, book, trend, meta);
+      break;
+    case 'forecast':
+      if (table) {
+        const subtitle = joinParts([forecastToday(today), meta.scope, meta.made]);
+        addForecastSheet(workbook, logo, { table, scope, rm, today, subtitle });
+      }
+      break;
+    case 'definitions':
+      addDefinitionsSheet(
+        workbook,
+        logo,
+        [...reportDefinitions(), ...forecastDefinitions()],
+        subtitleOf(meta),
+      );
+  }
 }
 
 /** What Xuất Excel exports: Sổ số of the period and scope viewed. */
@@ -754,6 +773,11 @@ export type ExportOutcome =
       readonly path: string | undefined;
     }
   | { readonly kind: 'failed'; readonly step: ExportStep };
+
+/** Xuất Excel of Báo cáo: a file exported also says how many sheets it has, as the line after. */
+export type ReportOutcome =
+  | (Extract<ExportOutcome, { kind: 'exported' }> & { readonly sheets: number })
+  | Extract<ExportOutcome, { kind: 'failed' }>;
 
 /** A file of Báo cáo or Forecast, named and its tables read by `build` before it awaits anything. */
 export async function exportWorkbook(
@@ -781,11 +805,14 @@ export async function exportWorkbook(
 export async function exportReport(
   { data, period, scope, viewing, today, madeAt }: ExportedReport,
   write: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<string | undefined>,
-): Promise<ExportOutcome> {
-  return exportWorkbook(() => {
+): Promise<ReportOutcome> {
+  let sheets = 0;
+  const outcome = await exportWorkbook(() => {
     const rm = data.people.find((person) => scope.kind === 'rm' && person.id === scope.rmId);
     const rows = ledgerRows(data, period, scope, today);
     const summary = reportSummary(data, period, scope, today, rows.total);
+    const trend = briefTrend(data, period, scope, today);
+    const forecast = isInPeriod(today, period) ? forecastTable(data, scope, today) : null;
     const book: ReportBook = {
       period,
       scope,
@@ -793,13 +820,16 @@ export async function exportReport(
       rows,
       rm: rm?.name ?? '',
       summary,
-      trend: briefTrend(data, period, scope, today),
+      trend,
       cancelled: cancelledPolicies(data, period, scope, today),
-      forecast: isInPeriod(today, period) ? forecastTable(data, scope, today) : null,
+      forecast,
+      sheets: sheetsOf(trend, forecast),
     };
+    sheets = book.sheets.length;
     const name = reportFileName(period, viewing.scope, today);
     return [name, buildReportWorkbook(book, reportWorkbookMeta(viewing, madeAt))];
   }, write);
+  return outcome.kind === 'exported' ? { ...outcome, sheets } : outcome;
 }
 
 /** Why an export failed, under "Không xuất được báo cáo"; `inFolder` is the exe's `exports\`. */

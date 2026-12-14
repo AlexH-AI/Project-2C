@@ -385,9 +385,14 @@ test('Xuất Excel of Báo cáo writes the file masked as unmasked, names in ful
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Xuất Excel' }).click();
     const workbook = await readWorkbook(await download);
-    return workbook.worksheets.map((sheet) => JSON.stringify(sheet.getSheetValues()));
+    // Every row but row 2, which gives the minute of the export ("Lập lúc 09:30 …").
+    return workbook.worksheets.map((sheet) =>
+      JSON.stringify(sheet.getSheetValues().map((row, y) => (y === 2 ? null : row))),
+    );
   };
   const shown = await exported();
+  // The second file a minute later, as on a slow runner (review of PR 1750): row 2 differs.
+  await page.clock.fastForward('01:00');
   await eye(page).click();
   const masked = await exported();
   expect(masked).toEqual(shown);

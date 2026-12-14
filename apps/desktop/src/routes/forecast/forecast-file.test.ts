@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { calendarDate, type Scope } from '@p2c/domain';
+import { calendarDate, excelDate, type Scope } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import {
   APPOINTMENT_ROWS_D,
@@ -47,6 +47,12 @@ async function exported(scope: Scope, scopeName: string) {
   return { outcome, workbook };
 }
 
+/** Ngày of a row of Lịch hẹn: the count of days of an Excel date, shown dd/mm/yyyy. */
+const dayOf = (sheet: ExcelJS.Worksheet, y: number) => {
+  const { value, numFmt } = sheet.getCell(y, 1);
+  return [value instanceof Date ? value.getTime() / 86_400_000 + 25_569 : value, numFmt];
+};
+const march = (day: number) => [excelDate(calendarDate(2029, 3, day)), 'dd/mm/yyyy'];
 /** The text of cells A … I of row `y`. */
 const texts = (sheet: ExcelJS.Worksheet, y: number) =>
   Array.from({ length: 9 }, (_, k) => sheet.getCell(y, k + 1).text);
@@ -113,11 +119,12 @@ describe('exportForecast', () => {
       'Trong Forecast',
     ]);
     // By day (F09): KH 52 is counted by its lịch of 15/03; KH 66, a customer of Chi, booked by An.
-    expect([4, 5, 6, 7].map((y) => texts(sheet, y))).toEqual([
-      ['14/03/2029', 'Thứ Tư', '', 'KH 51', 'N1', 'An', 'Team A', '200000000', 'Tính ở ngày này'],
-      ['15/03/2029', 'Thứ Năm', '', 'KH 52', 'N2', 'An', 'Team A', '150000000', 'Tính ở ngày này'],
+    // Ngày is a date of Excel, which sorts and filters it as one.
+    expect([4, 5, 6, 7].map((y) => dayOf(sheet, y))).toEqual([14, 15, 17, 27].map(march));
+    expect([4, 5, 6, 7].map((y) => texts(sheet, y).slice(1))).toEqual([
+      ['Thứ Tư', '', 'KH 51', 'N1', 'An', 'Team A', '200000000', 'Tính ở ngày này'],
+      ['Thứ Năm', '', 'KH 52', 'N2', 'An', 'Team A', '150000000', 'Tính ở ngày này'],
       [
-        '17/03/2029',
         'Thứ Bảy',
         '',
         'KH 52',
@@ -127,7 +134,7 @@ describe('exportForecast', () => {
         '100000000',
         'Không cộng: KH tính theo số ở lịch T5 15/03',
       ],
-      ['27/03/2029', 'Thứ Ba', '', 'KH 66', 'N2', 'An', 'Team A', '220000000', 'Tính ở ngày này'],
+      ['Thứ Ba', '', 'KH 66', 'N2', 'An', 'Team A', '220000000', 'Tính ở ngày này'],
     ]);
     // A number, in money of the data, with the format of money.
     expect(sheet.getCell('H4').value).toBe(200_000_000);
@@ -141,8 +148,8 @@ describe('exportForecast', () => {
     const names = sheet.getColumn(4).values;
     // `fc-08`: KH 55 on 16/03, no case size.
     const y = names.indexOf('KH 55');
-    expect(texts(sheet, y)).toEqual([
-      '16/03/2029',
+    expect(dayOf(sheet, y)).toEqual(march(16));
+    expect(texts(sheet, y).slice(1)).toEqual([
       'Thứ Sáu',
       '',
       'KH 55',

@@ -213,6 +213,20 @@ export function daysBetween(from: CalendarDate, to: CalendarDate): number {
   return toDayNumber(to) - toDayNumber(from);
 }
 
+/** 30/12/1899: Excel counts the days of a date from it (1 for 01/01/1900 is the exception). */
+const EXCEL_DAY_ZERO = Date.UTC(1899, 11, 30) / MS_PER_DAY;
+/** 01/03/1900: the first day Excel counts right, past the 29/02/1900 it counts but never was. */
+const EXCEL_LEAP_DAY_AFTER = Date.UTC(1900, 2, 1) / MS_PER_DAY;
+
+/**
+ * The date as an Excel cell holds it, a count of days: 36526 for 01/01/2000. With a date format
+ * the cell shows the date, and Excel sorts and filters it as one, never as text.
+ */
+export function excelDate(date: CalendarDate): number {
+  const dayNumber = toDayNumber(date);
+  return dayNumber - EXCEL_DAY_ZERO - (dayNumber < EXCEL_LEAP_DAY_AFTER ? 1 : 0);
+}
+
 /**
  * The same day and month a year earlier; 29/02 becomes 28/02. Not checked against 1900–2100: a day
  * of 1900 gives one of 1899, which is only compared (`evidenceLevel`). Shared by `compare.ts` and

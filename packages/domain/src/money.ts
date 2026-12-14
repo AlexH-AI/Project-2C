@@ -167,6 +167,15 @@ export function formatMoney(amount: Money, currency: CurrencyCode): string {
   return unit ? `${number} ${unit}` : number;
 }
 
+/**
+ * The currency as its full form names it, the number left out (ADR-0018 §4): `VNĐ`, `$`; a dollar
+ * other than USD with its code, `$ AUD` (Q1). A heading of a column of money says it.
+ */
+export function currencyLabel(currency: CurrencyCode): string {
+  const { symbol, codeAfter } = CURRENCIES[currency];
+  return codeAfter ? `${symbol} ${currency}` : symbol;
+}
+
 /** The full form in two parts: the number with its sign and the symbol before it, what follows. */
 function fullParts(amount: Money, currency: CurrencyCode): { number: string; unit: string } {
   assertMoney(amount);

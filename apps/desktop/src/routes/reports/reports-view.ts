@@ -361,20 +361,16 @@ export function reportRows(
   return { summary, byTeam: table(teams), byRm: table(rms), byMark };
 }
 
-/** The groups of the figure columns, in their order: Lịch hẹn · Kết quả · KH cuối kỳ. */
-type ReportGroup = 'appointments' | 'results' | 'stages';
-
 type ReportColumnKey =
   (typeof APPOINTMENT_SUMS)[number] | MetricSum | RateKey | (typeof REPORT_STAGES)[number];
 
 /**
- * A figure column of the report tables. `ledgerColumns` and the Excel export (`report-workbook.ts`,
- * until E5a) read this single list (DR6-67).
+ * A figure column of the report tables, in three groups: Lịch hẹn · Kết quả · KH cuối kỳ.
+ * `ledgerColumns` reads this single list, for Sổ số and its file Excel (DR6-67).
  */
 export interface ReportColumn {
   /** Which figure; the table colours some headings by it. */
   readonly key: ReportColumnKey;
-  readonly group: ReportGroup;
   readonly label: string;
   /** How Excel writes the number: money in đồng (its heading says so), a rate in %. */
   readonly format: 'count' | 'money' | 'percent';
@@ -390,7 +386,6 @@ export interface ReportColumn {
 /** A column of a count, or of money, written short on screen; "-" first below 0 (ADR-0018). */
 function figureColumn(
   key: ReportColumnKey,
-  group: ReportGroup,
   label: string,
   value: (figures: ReportFigures) => number | null,
   format: 'count' | 'money' = 'count',
@@ -400,17 +395,16 @@ function figureColumn(
     const figure = value(figures);
     return figure === null ? t('overview.none') : write(figure);
   };
-  return { key, group, label, format, value, text };
+  return { key, label, format, value, text };
 }
 
 /** Kết quả, there once the period has started. */
 const result = (key: MetricSum, label: string, format?: 'money') =>
-  figureColumn(key, 'results', label, ({ metrics }) => metrics?.[key] ?? null, format);
+  figureColumn(key, label, ({ metrics }) => metrics?.[key] ?? null, format);
 
 /** A rate of Kết quả: Excel keeps the fraction and shows it as %; nothing to divide by, "—". */
 const rate = (key: RateKey): ReportColumn => ({
   key,
-  group: 'results',
   label: t(`overview.kpi.${key}`),
   format: 'percent',
   value: ({ metrics }) => {
@@ -429,7 +423,7 @@ const rate = (key: RateKey): ReportColumn => ({
  */
 export const REPORT_COLUMNS: readonly ReportColumn[] = [
   ...APPOINTMENT_SUMS.map((key) =>
-    figureColumn(key, 'appointments', t(`reports.col.${key}`), (row) => row.appointments[key]),
+    figureColumn(key, t(`reports.col.${key}`), (row) => row.appointments[key]),
   ),
   result('rfCount', t('overview.kpi.rf')),
   result('submittedCount', t('overview.kpi.submitted')),
@@ -443,29 +437,6 @@ export const REPORT_COLUMNS: readonly ReportColumn[] = [
   rate('cancelRate'),
   rate('closeRate'),
   ...REPORT_STAGES.map((stage) =>
-    figureColumn(stage, 'stages', t(`stage.${stage}`), ({ stages }) => stages?.[stage] ?? null),
+    figureColumn(stage, t(`stage.${stage}`), ({ stages }) => stages?.[stage] ?? null),
   ),
 ];
-
-/** A group heading over the columns: from its first column, as many as it spans. */
-interface ReportGroupHeading {
-  readonly group: ReportGroup;
-  readonly label: string;
-  /** Index in `REPORT_COLUMNS`. */
-  readonly first: number;
-  readonly span: number;
-}
-
-/** The headings of the groups, read off `REPORT_COLUMNS`: 5 · 11 · 6 columns. */
-export const REPORT_GROUPS: readonly ReportGroupHeading[] = REPORT_COLUMNS.reduce<
-  ReportGroupHeading[]
->((groups, { group }, index) => {
-  const last = groups.at(-1);
-  if (last?.group === group) groups.splice(-1, 1, { ...last, span: last.span + 1 });
-  else groups.push({ group, label: t(`reports.group.${group}`), first: index, span: 1 });
-  return groups;
-}, []);
-
-/** A row as the screen shows it, a cell per column. No number yet → "—"; 0 RF → "—" rate. */
-export const reportCells = (figures: ReportFigures): string[] =>
-  REPORT_COLUMNS.map((column) => column.text(figures));

@@ -10,6 +10,7 @@ import {
   customRangeAllowed,
   customRangeMaxEnd,
   daysBetween,
+  excelDate,
   formatDate,
   formatDatePart,
   formatDayMonth,
@@ -888,6 +889,21 @@ describe('daysBetween', () => {
     expect(daysBetween(d(28, 9, 2026), d(26, 9, 2026))).toBe(-2);
     expect(daysBetween(d(28, 9, 2026), d(28, 9, 2026))).toBe(0);
     expect(daysBetween(d(31, 12, 2026), d(1, 1, 2027))).toBe(1);
+  });
+});
+
+describe('excelDate', () => {
+  it('counts the days of an Excel date, 1 for 01/01/1900', () => {
+    expect(excelDate(d(1, 1, 2000))).toBe(36526);
+    expect(excelDate(d(15, 1, 2027))).toBe(46402);
+    expect(excelDate(d(31, 12, 2100))).toBe(73415);
+    // Excel counts a 29/02/1900 that never was: 59 is 28/02/1900, 61 is 01/03/1900.
+    expect([d(1, 1, 1900), d(28, 2, 1900), d(1, 3, 1900)].map(excelDate)).toEqual([1, 59, 61]);
+  });
+
+  it('keeps the order of the dates, a day apart one apart', () => {
+    expect(excelDate(d(3, 2, 2027)) - excelDate(d(15, 1, 2027))).toBe(19);
+    expect(excelDate(d(1, 1, 2027)) - excelDate(d(31, 12, 2026))).toBe(1);
   });
 });
 

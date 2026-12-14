@@ -39,9 +39,6 @@ export const amountCompactParts = (amount: Money) =>
 export const formatAmountDelta = (amount: Money) =>
   formatMoneyDelta(amount, dataCurrency(), appLanguage());
 
-/** The currency's symbol, for a heading in money: `VNĐ`. */
-export const moneySymbol = () => CURRENCIES[dataCurrency()].symbol;
-
 /**
  * What an amount typed reads as, under its field: "800,000,000 VNĐ (800 tr)", the full form alone
  * when the short one is the same, under 1,000. The case size of a meeting (mockups 6c, 6d), a

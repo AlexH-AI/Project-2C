@@ -1,5 +1,5 @@
 import type ExcelJS from 'exceljs';
-import { CURRENCIES } from '@p2c/domain';
+import { CURRENCIES, currencyLabel, excelDate, type CalendarDate } from '@p2c/domain';
 import { t } from '../../i18n';
 import { dataCurrency } from '../../i18n/language';
 
@@ -62,12 +62,8 @@ export function numberFormat(format: FigureFormat): string {
 const excelNumber = (value: number, format: FigureFormat) =>
   format === 'money' ? value / 10 ** CURRENCIES[dataCurrency()].decimals : value;
 
-/** The currency a heading names: `VNĐ`, `$`; a dollar but USD with its code, `$ AUD` (ADR-0018 §4). */
-export function currencyHeading(): string {
-  const code = dataCurrency();
-  const { symbol, codeAfter } = CURRENCIES[code];
-  return codeAfter ? `${symbol} ${code}` : symbol;
-}
+/** The currency of the data as a heading names it: `VNĐ`, `$ AUD` (`currencyLabel`). */
+export const currencyHeading = (): string => currencyLabel(dataCurrency());
 
 /** The heading of a column of money, its currency after it: "Doanh số (VNĐ)". */
 export const moneyHeading = (label: string): string =>
@@ -287,6 +283,15 @@ export function setFigure(cell: ExcelJS.Cell, { value, format, formula }: Figure
   const number = value === null ? '' : excelNumber(value, format);
   cell.value = formula ? { formula, result: number } : number;
   cell.numFmt = numberFormat(format);
+}
+
+/**
+ * A date as Excel holds one, shown as a table writes it in both languages (golden
+ * so-va-tien-te.md Y01): Excel sorts and filters it as a date, not as the text "15/01/2027".
+ */
+export function setDate(cell: ExcelJS.Cell, date: CalendarDate) {
+  cell.value = excelDate(date);
+  cell.numFmt = 'dd/mm/yyyy';
 }
 
 /** How a row of figures reads: a team over its RMs, one of them, a row of its own, or Tổng. */

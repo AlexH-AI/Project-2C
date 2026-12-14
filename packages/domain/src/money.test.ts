@@ -16,6 +16,7 @@ import {
   compactMoneyParts,
   CURRENCIES,
   CURRENCY_CODES,
+  currencyLabel,
   formatMoney,
   formatMoneyCompact,
   formatMoneyDelta,
@@ -117,6 +118,23 @@ describe('the currency table (golden §1)', () => {
       if (compact !== null) expect(formatMoneyCompact(example, currency, 'en')).toBe(compact);
     },
   );
+});
+
+describe('currencyLabel (golden §1)', () => {
+  it('names each currency as its full form has it, the number left out', () => {
+    expect(CURRENCY_CODES.map(currencyLabel)).toEqual(
+      CURRENCY_GOLDEN_ROWS.map(({ full }) => full.replace(/-?[\d,.]+ ?/, ' ').trim()),
+    );
+    expect(CURRENCY_CODES.map(currencyLabel)).toEqual([
+      'VNĐ',
+      '$',
+      '€',
+      '£',
+      '$ AUD',
+      '$ CAD',
+      '$ SGD',
+    ]);
+  });
 });
 
 describe('addMoney', () => {
