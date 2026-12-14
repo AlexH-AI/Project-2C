@@ -386,7 +386,8 @@ function chained(appointments: Map<unknown, Row>): boolean {
  * active fact or at least two in conflict, of different values; the birth year and gender in effect
  * are the profile's, from a `SYSTEM` note, and one in conflict from a `SYSTEM` note is the profile's
  * too, which resolving the conflict would confirm; a `SYSTEM` note holds nothing else. A birth date
- * or gender in the profile has such a fact, active or in conflict, as saving it records one (DR-07).
+ * or gender in the profile has such a fact, active or in conflict, as saving it records one (DR-07);
+ * so has any birth year or gender in effect, as only the profile's value settles one (NER6-A1).
  * The versions fit the facts too (rule 7, `versionsFit`).
  */
 function kycRule(read: (sql: string) => Row[], customers: Row[]): Rule | null {
@@ -396,6 +397,7 @@ function kycRule(read: (sql: string) => Row[], customers: Row[]): Rule | null {
   const byCustomer = new Map(customers.map((c) => [c.id, c]));
   const counts = new Map<string, { active: number; conflict: unknown[] }>();
   const fromProfile = new Set<string>();
+  const inEffect = new Set<string>();
   for (const fact of facts) {
     if (fact.note_customer_id !== fact.customer_id) return 6;
     const key = `${String(fact.customer_id)}\n${String(fact.field)}`;
@@ -412,10 +414,11 @@ function kycRule(read: (sql: string) => Row[], customers: Row[]): Rule | null {
     if (profileField && (fact.status === 'active' || system)) {
       const customer = byCustomer.get(fact.customer_id)!;
       const field = fact.field as 'birthYear' | 'gender';
-      const expected = JSON.stringify(profileFactValue(field, profileOf(customer)));
-      if (!system || fact.value_json !== expected) return 8;
+      const expected = profileFactValue(field, profileOf(customer));
+      if (!system || expected === null || fact.value_json !== JSON.stringify(expected)) return 8;
       fromProfile.add(key);
     }
+    if (profileField) inEffect.add(key);
   }
   const missing = customers.some((customer) =>
     (['birthYear', 'gender'] as const).some(
@@ -424,7 +427,7 @@ function kycRule(read: (sql: string) => Row[], customers: Row[]): Rule | null {
         !fromProfile.has(`${String(customer.id)}\n${field}`),
     ),
   );
-  if (missing) return 8;
+  if (missing || [...inEffect].some((key) => !fromProfile.has(key))) return 8;
   // In conflict, each value differs from the others, as `markConflict` takes it (DR6-50).
   const settled = [...counts.values()].every(
     ({ active, conflict }) =>

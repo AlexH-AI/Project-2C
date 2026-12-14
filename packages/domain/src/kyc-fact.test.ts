@@ -36,6 +36,15 @@ describe('normalizeKycValue', () => {
     expect(refuses('occupation', true)).toThrow(RangeError);
   });
 
+  it('keeps a birth year and a gender to what the profile writes (D2, NER6-A5)', () => {
+    expect([1900, '2100'].map((year) => normalizeKycValue('birthYear', year))).toEqual([
+      1900, 2100,
+    ]);
+    expect(normalizeKycValue('gender', ' Nữ ')).toBe('Nữ');
+    for (const year of [1899, 2101, 999999]) expect(refuses('birthYear', year)).toThrow(RangeError);
+    expect(refuses('gender', 'Khác')).toThrow(RangeError);
+  });
+
   it('refuses a NUL, as stored text does', () => {
     expect(refuses('occupation', 'A\u0000B')).toThrow(RangeError);
     expect(refuses('childrenCount', '1\u0000')).toThrow(RangeError);

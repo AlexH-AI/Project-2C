@@ -813,6 +813,14 @@ describe('importBackup — rules across tables', () => {
         fact(b, ids.lan, 'childrenCount').note_id = note.id;
       },
     ],
+    [
+      '8: a birth year in conflict from notes only, none in the profile (D2, NER6-A1)',
+      (b, ids) => conflictWithoutProfile(b, ids, 'birthYear', ['1985', '1986']),
+    ],
+    [
+      '8: a gender in conflict from notes only, none in the profile (D2, NER6-A1)',
+      (b, ids) => conflictWithoutProfile(b, ids, 'gender', ['"Nam"', '"Nữ"']),
+    ],
     ['9: two live TLs in a team', (b, ids) => person(b, ids.tl, { id: 'second-tl', name: 'Hải' })],
     [
       '9: two live TLs in a deleted team',
@@ -1105,6 +1113,14 @@ describe('importBackup — rules across tables', () => {
           value_json: '"\\u200b"',
           status: 'active',
         }),
+    ],
+    ...['0', '1800', '2101', '999999'].map((year): [string, (b: BackupJson, ids: Ids) => void] => [
+      `VALUE: a birth year of ${year}, which no profile writes (D2, NER6-A5)`,
+      (b, ids) => conflictWithoutProfile(b, ids, 'birthYear', ['1985', year]),
+    ]),
+    [
+      'VALUE: a gender no profile writes (D2, NER6-A5)',
+      (b, ids) => conflictWithoutProfile(b, ids, 'gender', ['"Nam"', '"Khác"']),
     ],
     // DR6-105: the instant of the deletion, written otherwise than the app writes it; the restore
     // and Thùng rác would not find the transition the meeting withdrew (CL3-A28).
@@ -1611,6 +1627,19 @@ function birthYearConflict(backup: BackupJson, ids: Ids, systemValue: string): v
     value_json: '1985',
   });
   rehash(backup, ids.lan);
+}
+
+/** Values of `field` in conflict for Hoa, from her RM's note, and the version they make (rule 7). */
+function conflictWithoutProfile(backup: BackupJson, ids: Ids, field: string, values: string[]) {
+  const note = row(backup, 'kyc_notes', (n) => n.customer_id === ids.hoa);
+  const hoa = { customer_id: ids.hoa, note_id: note.id, field };
+  const conflict = { ...fact(backup, ids.lan, 'childrenCount'), ...hoa };
+  for (const [i, value_json] of values.entries()) {
+    backup.tables.kyc_facts!.push({ ...conflict, id: `f${i}`, seq: i + 1, value_json });
+  }
+  const version = { ...kycVersion(backup, ids.lan, 1), id: 'v', customer_id: ids.hoa };
+  backup.tables.kyc_versions!.push(version);
+  rehash(backup, ids.hoa);
 }
 
 /**
