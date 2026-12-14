@@ -93,20 +93,46 @@ describe('renderExportMap', () => {
     { path: 'src/z/a.ts', names: [], reexports: ['./b'] },
   ];
 
-  it('writes one line per file, sorted by path', () => {
+  it('writes one line per file under a line per directory, sorted by path', () => {
     expect(renderExportMap(files)).toBe(
       [
-        '- `src/index.ts` — VERSION; re-exports ./period, ./z/b',
-        '- `src/main.tsx` — (no exports)',
-        '- `src/period.ts` — addDays, type Period',
-        '- `src/z/a.ts` — re-exports ./b',
-        '- `src/z/b.ts` — b',
+        '- `src/`',
+        '  - `index.ts` — VERSION; re-exports ./period, ./z/b',
+        '  - `main.tsx` — (no exports)',
+        '  - `period.ts` — addDays; types Period',
+        '- `src/z/`',
+        '  - `a.ts` — re-exports ./b',
+        '  - `b.ts` — b',
+      ].join('\n'),
+    );
+  });
+
+  it('writes the values, then the types after one "types" (T-617, DS-67)', () => {
+    const value = (name) => ({ name, type: false });
+    const type = (name) => ({ name, type: true });
+    const mixed = {
+      path: 'src/range.ts',
+      names: [type('Range'), value('range'), type('Step'), value('step')],
+      reexports: ['./period'],
+    };
+    const typesOnly = {
+      path: 'src/shapes.ts',
+      names: [type('Shape'), type('Size')],
+      reexports: [],
+    };
+    expect(renderExportMap([mixed, typesOnly])).toBe(
+      [
+        '- `src/`',
+        '  - `range.ts` — range, step; types Range, Step; re-exports ./period',
+        '  - `shapes.ts` — types Shape, Size',
       ].join('\n'),
     );
   });
 
   it('groups files by directory, without names, when the full map is over the limit', () => {
-    expect(renderExportMap(files, 100)).toBe(
+    const full = renderExportMap(files);
+    expect(renderExportMap(files, full.length)).toBe(full);
+    expect(renderExportMap(files, full.length - 1)).toBe(
       ['- `src/` — index.ts, main.tsx, period.ts', '- `src/z/` — a.ts, b.ts'].join('\n'),
     );
   });

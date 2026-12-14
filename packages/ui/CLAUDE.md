@@ -30,34 +30,36 @@ Component React thuần trình bày (ADR-0013): nhận dữ liệu và nhãn qua
 Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `pnpm verify` báo đỏ khi lệch code.
 
 <!-- codemap:start -->
-- `src/components/Button.tsx` — type ButtonVariant, Button, IconButton
-- `src/components/Chart.tsx` — type ChartOption, encodeHtml, DRAW_LATE_MS, afterPaint, chartsAfterFirstFrame, Chart
-- `src/components/Choices.tsx` — type Choice, Choices
-- `src/components/DataTable.tsx` — type DataTableColumn, type DataTableSort, type DataTableView, type DataTableMoreLabels, DataTable
-- `src/components/Dialog.tsx` — DialogFocusFallback, useLeaveBehind, Dialog
-- `src/components/FieldMarks.tsx` — MARKS, Mark, ErrorMark, ListArrow
-- `src/components/Menu.tsx` — useLayerState, useLayer, LAYER, type MenuRow, MenuRows, MenuButton
-- `src/components/NavIcon.tsx` — type NavIconName, navIconShapes, NavIcon
-- `src/components/PeriodPanel.tsx` — type PeriodPanelLabels, PeriodPanel
-- `src/components/PeriodPicker.label.ts` — type PeriodLabelTemplates, periodLabel
-- `src/components/PeriodPicker.tsx` — type PeriodPickerLabels, PeriodStep, CustomDates, PeriodKinds, PeriodPicker
-- `src/components/PeriodPill.tsx` — PeriodPill
-- `src/components/PolicyBadge.tsx` — PolicyBadge
-- `src/components/Segmented.tsx` — type SegmentedOption, Segmented
-- `src/components/SelectField.tsx` — type SelectOption, SelectField
-- `src/components/StageBadge.tsx` — StageBadge
-- `src/components/StateNote.tsx` — type StateNoteIcon, StateNote
-- `src/components/TextField.tsx` — TextField
-- `src/components/Toast.tsx` — Toast
-- `src/components/chart-theme.ts` — SERIES_TOKENS, chartTheme
-- `src/components/compare-cells.ts` — type CellValues, type CellKind, compareCells, compareCellsThen
-- `src/components/dialog-focus.ts` — openingFocus, focusBack
-- `src/components/field-notes.ts` — type FieldNote, fieldNotes, describedBy
-- `src/components/menu-keys.ts` — menuMove
-- `src/components/motion-hooks.tsx` — useGlide, useCount, Count
-- `src/components/motion.ts` — RISE_STEPS, riseStep, RISE_MS, calmMotion, type LayerState, layerState, GONE_MS, glide, COUNT_MS, type CountClock, type Counter, counter, openFrom
-- `src/components/period-panel.ts` — panelAnchor, type PanelCell, type PanelPage, panelPage, gridMove
-- `src/components/show-more.ts` — SHOW_MORE_STEP, type ShowMoreFoot, showMore
-- `src/components/table-view.ts` — type ColumnSorting, sorts, rowState, tableView
-- `src/index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPanel, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices
+- `src/`
+  - `index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPanel, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices
+- `src/components/`
+  - `Button.tsx` — Button, IconButton; types ButtonVariant
+  - `Chart.tsx` — encodeHtml, DRAW_LATE_MS, afterPaint, chartsAfterFirstFrame, Chart; types ChartOption
+  - `Choices.tsx` — Choices; types Choice
+  - `DataTable.tsx` — DataTable; types DataTableColumn, DataTableSort, DataTableView, DataTableMoreLabels
+  - `Dialog.tsx` — DialogFocusFallback, useLeaveBehind, Dialog
+  - `FieldMarks.tsx` — MARKS, Mark, ErrorMark, ListArrow
+  - `Menu.tsx` — useLayerState, useLayer, LAYER, MenuRows, MenuButton; types MenuRow
+  - `NavIcon.tsx` — navIconShapes, NavIcon; types NavIconName
+  - `PeriodPanel.tsx` — PeriodPanel; types PeriodPanelLabels
+  - `PeriodPicker.label.ts` — periodLabel; types PeriodLabelTemplates
+  - `PeriodPicker.tsx` — PeriodStep, CustomDates, PeriodKinds, PeriodPicker; types PeriodPickerLabels
+  - `PeriodPill.tsx` — PeriodPill
+  - `PolicyBadge.tsx` — PolicyBadge
+  - `Segmented.tsx` — Segmented; types SegmentedOption
+  - `SelectField.tsx` — SelectField; types SelectOption
+  - `StageBadge.tsx` — StageBadge
+  - `StateNote.tsx` — StateNote; types StateNoteIcon
+  - `TextField.tsx` — TextField
+  - `Toast.tsx` — Toast
+  - `chart-theme.ts` — SERIES_TOKENS, chartTheme
+  - `compare-cells.ts` — compareCells, compareCellsThen; types CellValues, CellKind
+  - `dialog-focus.ts` — openingFocus, focusBack
+  - `field-notes.ts` — fieldNotes, describedBy; types FieldNote
+  - `menu-keys.ts` — menuMove
+  - `motion-hooks.tsx` — useGlide, useCount, Count
+  - `motion.ts` — RISE_STEPS, riseStep, RISE_MS, calmMotion, layerState, GONE_MS, glide, COUNT_MS, counter, openFrom; types LayerState, CountClock, Counter
+  - `period-panel.ts` — panelAnchor, panelPage, gridMove; types PanelCell, PanelPage
+  - `show-more.ts` — SHOW_MORE_STEP, showMore; types ShowMoreFoot
+  - `table-view.ts` — sorts, rowState, tableView; types ColumnSorting
 <!-- codemap:end -->
