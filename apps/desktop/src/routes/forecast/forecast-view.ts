@@ -471,9 +471,10 @@ function kpiState(
       done,
     };
   }
-  const missing = data.teams.filter(
-    (team) => scopeTarget(data, { kind: 'team', teamId: team.id }, today) === null,
-  );
+  // By name, as the bảng Team → RM: "Đặt KPI" opens the first of them there.
+  const missing = data.teams
+    .filter((team) => scopeTarget(data, { kind: 'team', teamId: team.id }, today) === null)
+    .sort((a, b) => byName(a.name, b.name));
   // A team has its own alone; with none at all the month has none set (F41); else the screen
   // names the teams the whole is short of (F34).
   const setAt = scope.kind === 'team' ? scope.teamId : (missing[0]?.id ?? null);
@@ -481,6 +482,15 @@ function kpiState(
     ? { kind: 'unset', missing: [], setAt }
     : { kind: 'incomplete', missing: missing.map((team) => team.name), setAt };
 }
+
+/**
+ * The teams the KPI of the whole is short of, in a sentence (F34); none when no team has its own,
+ * which "Chưa đặt KPI" says alone.
+ */
+export const kpiMissingNote = (kpi: KpiState, month: number): string | undefined =>
+  kpi.kind === 'incomplete'
+    ? t('forecast.kpi.missing', { name: kpi.missing.join(t('sep.list')), month })
+    : undefined;
 
 /**
  * A share of a KPI as the screen writes it: never below 0%, though đã đạt and về đích may be

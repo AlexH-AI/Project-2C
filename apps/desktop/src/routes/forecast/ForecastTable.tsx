@@ -1,24 +1,20 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import {
-  FORECAST_STAGES,
-  forecastMonth,
-  forecastWeek,
-  formatDayMonth,
-  type Money,
-  type Period,
-} from '@p2c/domain';
-import { DataTable, Mark, type DataTableColumn } from '@p2c/ui';
+import { FORECAST_STAGES, forecastMonth, forecastWeek, type Money } from '@p2c/domain';
+import { DataTable, Mark, StateNote, type DataTableColumn } from '@p2c/ui';
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
-import { CustomerName } from '../../shell/NameMask';
+import { CustomerName, useApartLabels } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { BADGE, BELOW_ZERO, CARD_SKIN, FOCUS, HEADING, LINK } from '../classes';
+import { dayRange } from '../date-range';
 import { formatAmountCompact as money } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
+import { CARD_HEAD } from './ForecastDays';
 import { MissingCount } from './ForecastMissing';
 import {
   inForecastNote,
+  kpiMissingNote,
   kpiShare,
   shortDay,
   weekLabel,
@@ -32,19 +28,20 @@ const CELL = 'border-b border-hairline px-2.5 py-2';
 const FIGURE = `${CELL} text-right whitespace-nowrap`;
 const NAME = `${CELL} text-left wrap-anywhere`;
 const HEAD = `${CELL} align-bottom text-xs font-semibold text-fg-3`;
+/** Tổng under a rule of its own, all of it of one weight (mockup `.tbl tr.total td`). */
+const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
 const CARD = `${CARD_SKIN} px-5.5 py-4.5`;
-const TOP = 'mb-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1';
+const TOP = `${CARD_HEAD} mb-3`;
 const META = 'text-xs text-fg-3 tabular-nums';
 /** What a KPI is pressed at (mockup `.kpi-b`). */
 const KPI = `-mx-1.5 cursor-pointer rounded-control-sm px-1.5 py-0.5 whitespace-nowrap hover:bg-fill-2 ${FOCUS}`;
 
-const span = ({ start, end }: Period) =>
-  t('sep.range', { from: formatDayMonth(start), to: formatDayMonth(end) });
-
 /** An amount of a row: nothing is "—", fainter; below 0 red in its pill (mockup `.zero`, `.neg`). */
-function Figure({ amount }: { amount: Money }) {
+function Figure({ amount, look }: { amount: Money; look: string }) {
   return (
-    <td className={`${FIGURE} ${amount === 0 ? 'text-fg-3' : amount < 0 ? 'text-danger' : ''}`}>
+    <td
+      className={`${FIGURE} ${amount === 0 ? 'text-fg-3' : amount < 0 ? 'text-danger' : ''} ${look}`}
+    >
       {amount === 0 ? (
         t('forecast.day.none')
       ) : amount < 0 ? (
@@ -61,17 +58,21 @@ function Row({
   row,
   kpi,
   look = '',
+  cells = '',
   children = row.name,
 }: {
   row: ForecastTableRow;
   kpi?: ReactNode;
+  /** Of its name alone. */
   look?: string;
+  /** Of each of its cells, the name too. */
+  cells?: string;
   /** In place of the name alone: the button that opens a team. */
   children?: ReactNode;
 }) {
   return (
     <>
-      <th scope="row" className={`${NAME} ${look}`}>
+      <th scope="row" className={`${NAME} ${look} ${cells}`}>
         <span className="inline-flex items-center gap-2">
           {children}
           {row.missing > 0 && (
@@ -82,19 +83,21 @@ function Row({
           )}
         </span>
       </th>
-      <Figure amount={row.week} />
+      <Figure amount={row.week} look={cells} />
       {FORECAST_STAGES.map((stage) => (
-        <Figure key={stage} amount={row.byStage[stage]} />
+        <Figure key={stage} amount={row.byStage[stage]} look={cells} />
       ))}
-      <Figure amount={row.month} />
-      <Figure amount={row.achieved} />
-      <td className={`${FIGURE} ${kpi ? '' : 'text-fg-3'}`}>{kpi ?? t('forecast.day.none')}</td>
+      <Figure amount={row.month} look={cells} />
+      <Figure amount={row.achieved} look={cells} />
+      <td className={`${FIGURE} ${kpi ? '' : 'text-fg-3'} ${cells}`}>
+        {kpi ?? t('forecast.day.none')}
+      </td>
     </>
   );
 }
 
 /** A KPI and how far về đích is of it, green once there (mockup `kpiText`). */
-function kpiText({ target, percent, landing }: ForecastTableRow): ReactNode {
+function kpiCell({ target, percent, landing }: ForecastTableRow): ReactNode {
   if (target === null || percent === null) return undefined;
   return (
     <>
@@ -140,7 +143,7 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
       }}
       className={`${KPI} ${row.target === null ? 'text-accent' : ''}`}
     >
-      {kpiText(row) ?? t('forecast.table.setKpi')}
+      {kpiCell(row) ?? t('forecast.table.setKpi')}
     </button>
   );
   const rmRows = (rows: readonly ForecastTableRow[], look: string) =>
@@ -168,8 +171,8 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
         </h2>
         <span className={META}>
           {t('forecast.table.meta', {
-            from: span(forecastWeek(today)),
-            to: span(forecastMonth(today)),
+            range: dayRange(forecastWeek(today)),
+            month: dayRange(forecastMonth(today)),
           })}
         </span>
         <span className="ml-auto text-xs text-fg-3">
@@ -199,7 +202,8 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
                 const shown = open.has(team.id);
                 return (
                   <Fragment key={team.id}>
-                    <tr onClick={() => toggle(team.id)} className="cursor-pointer hover:bg-fill-1">
+                    {/* Under the pointer --text-3 is a step lighter, a "—" at 4.5:1 (`row-hover`). */}
+                    <tr onClick={() => toggle(team.id)} className="row-hover cursor-pointer">
                       <Row row={team} kpi={teamKpi(team)}>
                         <button
                           type="button"
@@ -224,21 +228,17 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
                 );
               })
             : rmRows(only?.rms ?? [], '')}
-          <tr className="font-semibold">
+          <tr>
             <Row
               row={table.total}
+              cells={TOTAL}
               kpi={
                 !whole && only ? (
                   teamKpi(only)
                 ) : view.kpi.kind === 'set' ? (
-                  kpiText(table.total)
+                  kpiCell(table.total)
                 ) : view.kpi.kind !== 'rm' ? (
-                  <span
-                    title={t('forecast.kpi.missing', {
-                      name: view.kpi.missing.join(t('sep.list')),
-                      month: today.month,
-                    })}
-                  >
+                  <span title={kpiMissingNote(view.kpi, today.month)}>
                     {t(`forecast.kpi.${view.kpi.kind}`)}
                   </span>
                 ) : undefined
@@ -252,15 +252,21 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
 }
 
 const text = { kind: 'text', sortable: false } as const;
-const SCHEDULE: ReadonlyArray<DataTableColumn<DayEntry>> = [
+/** A column of figures, the day and the hour too: of even digits (`tabular-nums`). */
+const figures = { ...text, cellClass: () => 'tabular-nums' } as const;
+
+/** The columns of the list of an RM; `named` tells apart two links of one name (DR6-184). */
+const scheduleColumns = (
+  named: (entry: DayEntry) => string | undefined,
+): ReadonlyArray<DataTableColumn<DayEntry>> => [
   {
-    ...text,
+    ...figures,
     id: 'day',
     header: t('appointments.date'),
     value: ({ appointment }) => shortDay(appointment.date),
   },
   {
-    ...text,
+    ...figures,
     id: 'time',
     header: t('appointments.time'),
     value: ({ appointment }) => appointment.time ?? '',
@@ -275,6 +281,7 @@ const SCHEDULE: ReadonlyArray<DataTableColumn<DayEntry>> = [
       <a
         href={routeToHash({ screen: 'customer', id: entry.appointment.customerId })}
         data-open="row"
+        aria-label={named(entry)}
         className={LINK}
       >
         <CustomerName name={entry.name} />
@@ -289,7 +296,7 @@ const SCHEDULE: ReadonlyArray<DataTableColumn<DayEntry>> = [
     cell: (entry) => stageBadge(entry.stage),
   },
   {
-    ...text,
+    ...figures,
     id: 'caseSize',
     header: t('forecast.schedule.caseSize'),
     align: 'end',
@@ -310,10 +317,23 @@ const SCHEDULE: ReadonlyArray<DataTableColumn<DayEntry>> = [
   },
 ];
 
+const entryName = (entry: DayEntry) => entry.name;
+
 /** For an RM: its lịch trong Forecast to the end of the month, by day (mockup `rmTable`). */
 function Schedule({ view }: { view: ForecastView }) {
   const today = useToday();
+  const { customers } = useTables();
   const rows = useMemo(() => [...view.schedule], [view.schedule]);
+  // Two lịch of one customer: their day and hour, then the code of a namesake (DR6-184).
+  const tells = useMemo(() => {
+    const codes = new Map(customers.map((customer) => [customer.id, customer.code]));
+    return [
+      ({ appointment }: DayEntry) => joinParts([shortDay(appointment.date), appointment.time]),
+      ({ appointment }: DayEntry) => codes.get(appointment.customerId) ?? '',
+    ];
+  }, [customers]);
+  const named = useApartLabels(rows, entryName, tells);
+  const columns = useMemo(() => scheduleColumns(named), [named]);
   const title = t('forecast.schedule.title');
   return (
     <section aria-labelledby="forecast-table" className={CARD}>
@@ -323,7 +343,7 @@ function Schedule({ view }: { view: ForecastView }) {
         </h2>
         <span className={META}>
           {joinParts([
-            span(forecastMonth(today)),
+            dayRange(forecastMonth(today)),
             t('forecast.schedule.meta', { count: rows.length }),
           ])}
         </span>
@@ -331,10 +351,12 @@ function Schedule({ view }: { view: ForecastView }) {
       </div>
       <DataTable
         label={title}
-        columns={SCHEDULE}
+        columns={columns}
         rows={rows}
         getRowId={(entry) => entry.appointment.id}
         moreLabels={tableMore('appointments')}
+        // The week may run into the next month (F27, F28): lịch then, none to the end of this one.
+        empty={<StateNote size="table" icon="calendar" title={t('forecast.schedule.empty')} />}
       />
     </section>
   );

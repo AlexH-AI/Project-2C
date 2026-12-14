@@ -11,7 +11,6 @@ import {
   daysBetween,
   forecast,
   forecastWeek,
-  formatDayMonth,
   isRm,
   weekdayOf,
   type CalendarDate,
@@ -21,6 +20,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { customerBoard, type CustomerCard } from '../customers/customers-view';
+import { dayRange } from '../date-range';
 import type { Figure } from '../KpiFigure';
 import { kpiTiles, type KpiTile } from '../overview/overview-view';
 
@@ -134,9 +134,6 @@ export function appointmentsByCustomer(
   return own;
 }
 
-const days = (from: CalendarDate, to: CalendarDate) =>
-  t('sep.range', { from: formatDayMonth(from), to: formatDayMonth(to) });
-
 /** The strip as one sentence, for a screen reader: how many weeks of each shape (mockup `#rm`). */
 export function cadenceLabel(weeks: readonly CadenceWeek[]): string {
   const count = (mark: CadenceMark) => weeks.filter((week) => week.mark === mark).length;
@@ -144,14 +141,14 @@ export function cadenceLabel(weeks: readonly CadenceWeek[]): string {
     t(`rmPage.cadence.count.${mark}`, { count: count(mark) }),
   );
   return t('rmPage.cadence.read', {
-    range: days(weeks[0]!.start, weeks.at(-1)!.end),
+    range: dayRange(weeks[0]!.start, weeks.at(-1)!.end),
     parts: counts.join(t('sep.list')),
   });
 }
 
 /** A week as the pointer over it reads it: "Tuần 21/09 – 27/09: đã gặp". */
 export const cadenceWeekTitle = ({ start, end, mark }: CadenceWeek): string =>
-  t('rmPage.cadence.week', { range: days(start, end), mark: t(`rmPage.cadence.${mark}`) });
+  t('rmPage.cadence.week', { range: dayRange(start, end), mark: t(`rmPage.cadence.${mark}`) });
 
 /** Whether `a` comes before `b`: an earlier day, or the same day earlier (no time first). */
 const sooner = (a: AppointmentRecord, b: AppointmentRecord): boolean => {
@@ -225,7 +222,7 @@ export function rmView(
       amount: weekly.expected,
       negative: false,
       formula: joinParts([
-        days(week.start, week.end),
+        dayRange(week),
         missing > 0 && t('forecast.lead.missing', { count: missing }),
       ]),
     },

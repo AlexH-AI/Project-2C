@@ -23,6 +23,7 @@ import {
   forecastMode,
   forecastView,
   inForecastNote,
+  kpiMissingNote,
   kpiShare,
   onForecastAsk,
   openForecastAt,
@@ -431,6 +432,36 @@ describe('forecastView, the month against its KPI (golden D mục 2.2)', () => {
       FORECAST_TODAY,
     );
     expect(teamB.kpi).toEqual({ kind: 'unset', missing: [], setAt: 'team-b' });
+  });
+
+  // Teams made in an order other than their names': the table lists them by name, and so do the
+  // teams short of their KPI and the one "Đặt KPI" opens.
+  const unordered = (teamTargets: ForecastViewData['teamTargets']) =>
+    forecastView(
+      { ...DATA, teams: [TEAMS[1]!, TEAMS[0]!, { id: 'team-c', name: 'An Khang' }], teamTargets },
+      ALL,
+      'month',
+      FORECAST_TODAY,
+    ).kpi;
+
+  it('names the teams short of their KPI by name, and "Đặt KPI" opens the first of them', () => {
+    expect(unordered(TEAM_TARGETS_D.slice(0, 1))).toEqual({
+      kind: 'incomplete',
+      missing: ['An Khang', 'Team B'],
+      setAt: 'team-c',
+    });
+    // No team has its own: "Đặt KPI tháng m" opens the first team of the table.
+    expect(unordered([])).toEqual({ kind: 'unset', missing: [], setAt: 'team-c' });
+  });
+
+  it('says which teams are short of their KPI only when some team has its own', () => {
+    expect(kpiMissingNote(unordered(TEAM_TARGETS_D.slice(0, 1)), 3)).toBe(
+      'An Khang, Team B chưa đặt KPI tháng 3',
+    );
+    // No team has one: "Chưa đặt KPI" says it all, with no sentence missing its subject.
+    expect(kpiMissingNote(unordered([]), 3)).toBeUndefined();
+    expect(kpiMissingNote(progressView('F29').kpi, 3)).toBeUndefined();
+    expect(kpiMissingNote(progressView('F32').kpi, 3)).toBeUndefined();
   });
 
   it('counts the lịch mang số to the end of the month, on both sides of the switch', () => {

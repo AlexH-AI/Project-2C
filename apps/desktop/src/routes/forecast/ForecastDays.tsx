@@ -15,6 +15,7 @@ import { CustomerName } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { personLabel } from '../appointments/appointments-view';
 import { BADGE, CARD_SKIN, FOCUS, HEADING } from '../classes';
+import { dayRange } from '../date-range';
 import { formatAmountCompact as money } from '../money-view';
 import { dayText } from '../overview/overview-view';
 import { stageBadge } from '../stage-badge';
@@ -171,12 +172,15 @@ function DayButton({
       aria-expanded={isAt(list, day) && list.open}
       title={t('forecast.day.open', { count: day.entries.length, date: dayText(day.date) })}
       onClick={(event) => list.press(day.date, event.currentTarget)}
-      className={`${className} cursor-pointer hover:bg-fill-2 ${FOCUS}`}
+      className={`${className} cursor-pointer ${FOCUS}`}
     >
       {children}
     </button>
   );
 }
+
+/** The head of a card of Forecast: its title, then what it is of and a hint, on one baseline. */
+export const CARD_HEAD = 'flex flex-wrap items-baseline gap-x-2.5 gap-y-1';
 
 /** A list beside what opened it; its rows scroll in the room `useBeside` leaves it. */
 export const LIST =
@@ -277,7 +281,8 @@ function Strip({ week, list, scope }: OfDays & { week: ForecastWeekRow }) {
           <div key={formatDayMonth(day.date)} className="flex min-w-0 flex-col gap-1.5">
             <span data-day className="relative block">
               {day.entries.length > 0 ? (
-                <DayButton day={day} list={list} className={look}>
+                // Under the pointer it takes a deeper fill (mockup `button.wk-h:hover`).
+                <DayButton day={day} list={list} className={`${look} hover:bg-fill-2`}>
                   {head}
                 </DayButton>
               ) : (
@@ -337,15 +342,19 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
         return (
           <span key={formatDayMonth(first)} className="flex items-center gap-1.5">
             <span className={SIDE}>
-              <b className="block font-semibold text-fg">
-                {t('sep.range', { from: formatDayMonth(first), to: formatDayMonth(last) })}
-              </b>
+              <b className="block font-semibold text-fg">{dayRange(first, last)}</b>
               {week.tag ? t(`forecast.row.${week.tag}`, { month: last.month }) : '\u00a0'}
             </span>
             {week.days.map((day, index) => (
               <span key={day.date.day} data-day className="relative min-w-0 flex-1 basis-0">
                 {day.entries.length > 0 ? (
-                  <DayButton day={day} list={list} className={`${CELL} ${edge(day)}`}>
+                  <DayButton
+                    day={day}
+                    list={list}
+                    // Under the pointer a cell takes the edge of a field, and no fill: its gold
+                    // stays as it is (mockup `button.mc:hover`).
+                    className={`${CELL} ${edge(day)} hover:inset-ring hover:inset-ring-border-control`}
+                  >
                     <i aria-hidden="true" className={`absolute inset-0 ${HEAT[day.heat]}`} />
                     {day.missing && (
                       <i
@@ -429,7 +438,7 @@ export function ForecastDays({
   const week = view.mode === 'week';
   return (
     <section aria-labelledby="forecast-days" className={`${CARD_SKIN} px-5.5 py-4.5`}>
-      <div className="mb-3.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <div className={`${CARD_HEAD} mb-3.5`}>
         <h2 id="forecast-days" className={HEADING}>
           {week
             ? t(view.sunday ? 'forecast.days.nextWeek' : 'forecast.days.week')

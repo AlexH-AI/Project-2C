@@ -23,6 +23,7 @@ import { routeToHash } from '../../shell/routes';
 import { ScreenBar } from '../../shell/ScreenBar';
 import { isReturning } from '../../shell/useRoute';
 import { CARD, FOCUS, HEADING, LINK } from '../classes';
+import { dayRange } from '../date-range';
 import { formatAmountCompact } from '../money-view';
 import { DeletePersonDialog, PersonDialog } from './PersonDialogs';
 import { RmSearch } from './RmSearch';
@@ -395,8 +396,7 @@ function SharedSupport({
  */
 function Brief({ brief, today, small }: { brief: TeamBrief; today: CalendarDate; small: boolean }) {
   const when = t('team.brief.when', { month: today.month, date: formatDayMonth(today) });
-  const { start, end } = brief.week;
-  const week = t('sep.range', { from: formatDayMonth(start), to: formatDayMonth(end) });
+  const week = dayRange(brief.week);
   const numbers = [
     [t('overview.kpi.revenue'), formatAmountCompact(brief.revenue), brief.revenue < 0, when],
     [t('team.brief.net'), formatSignedNumber(brief.net), brief.net < 0, when],

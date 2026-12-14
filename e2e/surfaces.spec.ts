@@ -320,6 +320,73 @@ test('Tổng quan reads 4.5:1 on its fills: the pill of the change, a 0 on an op
   await measure('glass');
 });
 
+// Review of PR 1628, 1664 (Neon): on the bảng Team → RM of Forecast the orange count by a name
+// stands in the fill of a label, and a team row under the pointer writes --text-3 one step lighter
+// (`row-hover`), as So sánh team: each reads 4.5:1, over the brightest glass too.
+test('the bảng Team → RM of Forecast reads 4.5:1: the orange count, a team row of zeros under the pointer', async ({
+  page,
+}) => {
+  await asExe(page);
+  await page.goto('/#/team');
+  // A team with no RM yet: its row is all "—", in --text-3.
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const create = page.getByRole('dialog', { name: 'Team mới' });
+  await create.getByRole('textbox', { name: 'Tên team' }).fill('An Khang');
+  await create.getByRole('button', { name: 'Tạo team' }).click();
+  await expect(create).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Forecast' })
+    .click();
+  const table = page.getByRole('table', { name: 'Team → RM' });
+  const team = (name: string) =>
+    table
+      .getByRole('row')
+      .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
+  const zeros = team('An Khang');
+  const counted = team('Bình Minh');
+  await expect(zeros.getByRole('cell', { name: '—', exact: true })).toHaveCount(6);
+  await expect(counted.getByTitle(/lịch thiếu case size tới cuối tháng$/)).toBeVisible();
+
+  for (const on of ['the solid window', 'glass']) {
+    if (on === 'glass') await onBrightestGlass(page);
+    for (const [row, at] of [
+      [zeros, 'a team of zeros'],
+      [counted, 'the orange count'],
+    ] as const) {
+      await page.mouse.move(0, 0);
+      expect(await lowestContrast(row), `${at}, ${on}`).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      await row.getByRole('rowheader').hover();
+      expect(await lowestContrast(row), `${at} under the pointer, ${on}`).toBeGreaterThanOrEqual(
+        TEXT_CONTRAST,
+      );
+    }
+  }
+});
+
+// Review of PR 1826 (mockup search-rm-team.html `.finding [data-find]`): a card of the board that
+// does not match a search dims and lights in --t-2, not at once, as a closed row does.
+test('a card of the board dims and lights in --t-2', async ({ page }) => {
+  await page.goto('/#/customers');
+  const column = page.getByRole('region', { name: 'N3', exact: true });
+  const name = await column.getByRole('link').first().locator('b').innerText();
+  await page.getByRole('combobox', { name: 'Tìm khách hàng' }).fill(name);
+  const dimmed = column.getByRole('link').filter({ hasNotText: name }).first();
+  await expect(dimmed).toHaveCSS('opacity', '0.7');
+  const moves = await dimmed.evaluate((node) => {
+    const style = getComputedStyle(node);
+    // --t-2 as a duration reads, whatever unit the token is written in.
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.transitionDuration = 'var(--t-2)';
+    const t2 = getComputedStyle(probe).transitionDuration;
+    probe.remove();
+    const names = style.transitionProperty.split(', ');
+    return { t2, opacity: style.transitionDuration.split(', ')[names.indexOf('opacity')] };
+  });
+  expect(parseFloat(moves.t2)).toBeGreaterThan(0);
+  expect(moves.opacity).toBe(moves.t2);
+});
+
 /**
  * A customer `name` of the first RM of Bình Minh with a policy of 9 tỷ issued in August and
  * cancelled today: the Doanh số of the day and of the month of that RM is below 0, and of the
