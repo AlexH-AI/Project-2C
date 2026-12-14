@@ -71,7 +71,14 @@ test('changing the scope renders a failed screen again', async ({ page }) => {
 // customers screen's alone.
 test('only the customers screen breaks', async ({ page }) => {
   await page.goto('/#/overview');
-  for (const name of ['Tổng quan', 'Lịch hẹn', 'Báo cáo', 'Team & nhân sự', 'Cài đặt']) {
+  for (const name of [
+    'Tổng quan',
+    'Lịch hẹn',
+    'Forecast',
+    'Báo cáo',
+    'Team & nhân sự',
+    'Cài đặt',
+  ]) {
     // By its whole name: a sentence of Điểm nhấn is a link too, and may say "lịch hẹn".
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);

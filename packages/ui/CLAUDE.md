@@ -37,7 +37,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/components/Dialog.tsx` — DialogFocusFallback, useLeaveBehind, Dialog
 - `src/components/FieldMarks.tsx` — MARKS, Mark, ErrorMark, ListArrow
 - `src/components/Menu.tsx` — useLayerState, useLayer, LAYER, type MenuRow, MenuRows, MenuButton
-- `src/components/NavIcon.tsx` — type NavIconName, NavIcon
+- `src/components/NavIcon.tsx` — type NavIconName, navIconShapes, NavIcon
 - `src/components/PeriodPanel.tsx` — type PeriodPanelLabels, PeriodPanel
 - `src/components/PeriodPicker.label.ts` — type PeriodLabelTemplates, periodLabel
 - `src/components/PeriodPicker.tsx` — type PeriodPickerLabels, PeriodStep, CustomDates, PeriodKinds, PeriodPicker

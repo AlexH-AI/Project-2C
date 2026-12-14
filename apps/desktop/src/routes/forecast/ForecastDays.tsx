@@ -4,7 +4,6 @@ import {
   formatDate,
   formatDayMonth,
   formatDayOfMonth,
-  weekdayOf,
   type CalendarDate,
   type ForecastStage,
 } from '@p2c/domain';
@@ -16,8 +15,9 @@ import { routeToHash } from '../../shell/routes';
 import { personLabel } from '../appointments/appointments-view';
 import { BADGE, CARD_SKIN, FOCUS, HEADING } from '../classes';
 import { dayRange } from '../date-range';
+import { withNode } from '../i18n-node';
 import { formatAmountCompact as money } from '../money-view';
-import { dayText } from '../overview/overview-view';
+import { dayParts, dayText } from '../overview/overview-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
 import {
@@ -191,10 +191,14 @@ function DayButton({
 /** The head of a card of Forecast: its title, then what it is of and a hint, on one baseline. */
 export const CARD_HEAD = 'flex flex-wrap items-baseline gap-x-2.5 gap-y-1';
 
-/** A list beside what opened it; its rows scroll in the room `useBeside` leaves it. */
+/**
+ * A list beside what opened it; its rows scroll in the room `useBeside` leaves it, the wheel past
+ * their end not reaching the page, whose scroll would close the list (`overscroll-contain`).
+ */
 export const LIST =
   'pop motion-layer absolute top-full z-20 mt-1.5 flex w-108 flex-col rounded-pop px-3 pt-3.5 pb-2.5 text-md font-normal tabular-nums outline-none data-above:top-auto data-above:bottom-full data-above:mt-0 data-above:mb-1.5';
-export const ROWS = 'm-0 mt-2 grid max-h-90 min-h-0 list-none gap-0.5 overflow-y-auto p-0';
+export const ROWS =
+  'm-0 mt-2 grid max-h-90 min-h-0 list-none gap-0.5 overflow-y-auto overscroll-contain p-0';
 /** Between a list and what opened it (`mt-1.5`), and from it to the edge of the window. */
 const GAP = 6;
 /** The least a list is given, were the window too short for more. */
@@ -225,8 +229,13 @@ export function useBeside(shown: boolean, close: () => void) {
   });
   useEffect(() => {
     if (!shown) return;
-    // The scroll of the rows of the list does not reach the window.
-    const onScroll = () => latest.current();
+    // Where the page stands, the list drawn: the switch turning under it as it opened (an ask of
+    // "Lưu ý") may have moved the page then, by scroll anchoring, which is no scroll of the user's
+    // (Neon on PR 1630). The scroll of the rows of the list does not reach the window (`ROWS`).
+    const at = window.scrollY;
+    const onScroll = () => {
+      if (window.scrollY !== at) latest.current();
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [shown]);
@@ -271,12 +280,13 @@ function Strip({ week, list, scope }: OfDays & { week: ForecastWeekRow }) {
   return (
     <span className="grid grid-cols-6 items-start gap-2">
       {week.days.map((day, index) => {
+        const { words, weekday } = dayParts(day.date);
         const head = (
           <>
-            {/* On the stripes of a day gone by every word is --text (`hatch`). */}
+            {/* The words of `dayText`, its weekday in bold. On the stripes of a day gone by every
+                word is --text (`hatch`). */}
             <span className={`text-sm whitespace-nowrap ${day.off ? '' : 'text-fg-2'}`}>
-              <b className="font-semibold text-fg">{t(`weekdayLong.${weekdayOf(day.date)}`)}</b>{' '}
-              {formatDayMonth(day.date)}
+              {withNode(words, 'weekday', <b className="font-semibold text-fg">{weekday}</b>)}
             </span>
             <span
               className={`whitespace-nowrap tabular-nums ${day.off ? 'text-sm leading-5.5 font-medium' : 'text-title leading-tight font-semibold'}`}
@@ -448,7 +458,7 @@ export function ForecastDays({
   return (
     <section aria-labelledby="forecast-days" className={`${CARD_SKIN} px-5.5 py-4.5`}>
       <div className={`${CARD_HEAD} mb-3.5`}>
-        <h2 id="forecast-days" className={HEADING}>
+        <h2 id="forecast-days" tabIndex={-1} className={HEADING}>
           {week
             ? t(view.sunday ? 'forecast.days.nextWeek' : 'forecast.days.week')
             : t('forecast.days.month', { month })}

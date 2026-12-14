@@ -18,7 +18,15 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 });
 });
 
-const SCREENS = ['Tổng quan', 'Lịch hẹn', 'Khách hàng', 'Báo cáo', 'Team & nhân sự', 'Cài đặt'];
+const SCREENS = [
+  'Tổng quan',
+  'Lịch hẹn',
+  'Khách hàng',
+  'Forecast',
+  'Báo cáo',
+  'Team & nhân sự',
+  'Cài đặt',
+];
 
 const bar = (page: Page) => page.getByRole('banner');
 

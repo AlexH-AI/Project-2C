@@ -2,7 +2,6 @@ import {
   addDays,
   addMoney,
   byName,
-  calendarDate,
   canAppointment,
   closeRatePercent,
   compareDates,
@@ -11,10 +10,12 @@ import {
   forecast,
   forecastMonth,
   forecastWeek,
+  formatDate,
+  formatDatePart,
   formatDayMonth,
   formatIsoDate,
   formatPercentage,
-  MAX_YEAR,
+  formatWeeksLeft,
   monthProgress,
   scopeTarget,
   weekdayOf,
@@ -32,10 +33,13 @@ import {
   type Scope,
   type Team,
   type TeamTarget,
+  type Weekday,
 } from '@p2c/domain';
-import { t } from '../../i18n';
+import { joinParts, t } from '../../i18n';
 import { teamRms } from '../../shell/scope';
+import type { ToastSpec } from '../../shell/toast-queue';
 import { formatAmountCompact } from '../money-view';
+import { dayText } from '../overview/overview-view';
 
 /** The two sides of the switch of the screen: Forecast tuần, Forecast tháng. */
 export type ForecastMode = 'week' | 'month';
@@ -80,6 +84,46 @@ export function onForecastAsk(tell: () => void): () => void {
 /** The week of the switch by its name: on a Sunday Forecast tuần is the week after (D-c). */
 export const weekLabel = (sunday: boolean): string =>
   t(sunday ? 'forecast.nextWeek' : 'forecast.thisWeek');
+
+/**
+ * Beside the switch (mockup forecast.html, the note of `.fc-bar`): the range of the side shown,
+ * from hôm nay, then the days it leaves out. Tuần này, "Hôm nay Thứ Ba 10/11 → Thứ Bảy 14/11/2026"
+ * and the days of the week gone by; Tháng này, "Hôm nay 10/11 → 30/11/2026" and its Sundays from
+ * hôm nay. No days to name, no note: on a Monday, on a Sunday (Tuần sau, from the Monday after),
+ * in a month left with no Sunday.
+ */
+export function switchLine(mode: ForecastMode, today: CalendarDate): string {
+  const weekday = weekdayOf(today);
+  if (mode === 'week') {
+    const { start, end } = forecastWeek(today);
+    // From a Tuesday to a Saturday, the last day of the week gone by: by its weekday alone, as the
+    // day before the first day of the app has no date.
+    const last = weekday > 1 && weekday < 7 ? ((weekday - 1) as Weekday) : null;
+    return joinParts([
+      joinParts(
+        [
+          weekday === 7 ? dayText(start) : t('forecast.today', { date: dayText(start) }),
+          dayText(end, formatDate(end)),
+        ],
+        'arrow',
+      ),
+      last !== null &&
+        t('forecast.note.week', {
+          days: joinParts([t('weekdayLong.1'), last > 1 && t(`weekdayLong.${last}`)], 'arrow'),
+        }),
+    ]);
+  }
+  const { start, end } = forecastMonth(today);
+  const sundays: string[] = [];
+  for (let day = 0; day <= daysBetween(start, end); day++) {
+    const date = addDays(start, day);
+    if (weekdayOf(date) === 7) sundays.push(formatDatePart(date, 'day'));
+  }
+  return joinParts([
+    joinParts([t('forecast.today', { date: formatDayMonth(start) }), formatDate(end)], 'arrow'),
+    sundays.length > 0 && t('forecast.note.month', { days: sundays.join(t('sep.list')) }),
+  ]);
+}
 
 /** The tables the screen reads (`Tables`), or the rows of a golden. */
 export interface ForecastViewData extends ForecastData<ForecastAppointment> {
@@ -369,8 +413,6 @@ const inOrder = (a: DayEntry, b: DayEntry): number =>
   (a.appointment.time ?? '').localeCompare(b.appointment.time ?? '') ||
   byName(a.name, b.name);
 
-const LAST_DAY = calendarDate(MAX_YEAR, 12, 31);
-
 /**
  * The weeks from the one `first` is in to the one `end` is in, each Monday → Saturday (D-c: no
  * Sunday), with the lịch of `figures` on their days. A day after `end` is struck through, as one
@@ -396,8 +438,10 @@ function weekRows(
   const rows: ForecastWeekRow[] = [];
   for (let week = 0; week * 7 <= daysBetween(monday, end); week++) {
     const days: ForecastDayView[] = [];
-    for (let day = week * 7; day < week * 7 + 6 && day <= daysBetween(monday, LAST_DAY); day++) {
-      const date = addDays(monday, day);
+    // The week of the domain from its Monday: to Saturday, cut to the last day of the app.
+    const { start, end: last } = forecastWeek(addDays(monday, week * 7));
+    for (let day = 0; day <= daysBetween(start, last); day++) {
+      const date = addDays(start, day);
       const off =
         compareDates(date, today) < 0 ? 'past' : compareDates(date, end) > 0 ? 'after' : null;
       const entries = byDay.get(formatIsoDate(date)) ?? [];
@@ -425,6 +469,30 @@ function weekRows(
 /** The day the number of a customer lies on, short: "T7 14/11". */
 export const shortDay = (date: CalendarDate): string =>
   t('forecast.day', { weekday: t(`weekday.${weekdayOf(date)}`), date: formatDayMonth(date) });
+
+/**
+ * The toast of a case size filled in place (mockup forecast.html `#states`): what was added and to
+ * whom, then dự kiến of the side shown, read again from `data` once saved: the customer may have
+ * another number, which the one just filled in takes the place of.
+ */
+export function filledToast(
+  data: ForecastViewData,
+  scope: Scope,
+  { mode, sunday, range }: ForecastView,
+  today: CalendarDate,
+  filled: { readonly amount: Money; readonly name: string },
+): ToastSpec {
+  const side = mode === 'month' ? 'month' : sunday ? 'nextWeek' : 'week';
+  return {
+    text: t('forecast.missing.saved', {
+      amount: formatAmountCompact(filled.amount),
+      name: filled.name,
+    }),
+    detail: t(`forecast.missing.saved.${side}`, {
+      amount: formatAmountCompact(forecast(data, today)(range, scope).expected),
+    }),
+  };
+}
 
 /** What a day sums to, or why it has no sum (mockup `stripCard`, `gridCard`). */
 export function daySumText(day: ForecastDayView): string {
@@ -512,10 +580,9 @@ function paceState(progress: MonthProgress, scope: Scope, weekExpected: Money): 
     kind: 'pace',
     perWeek: pacePerWeek,
     formula: t('forecast.pace.formula', {
-      max: inSum(target),
+      kpi: inSum(target),
       amount: inSum(achieved),
-      // The weeks left, a week being six days: one decimal and no `.0`, as a percentage is written.
-      number: formatPercentage(daysLeft / 6),
+      number: formatWeeksLeft(daysLeft),
     }),
     weekExpected,
     under: Math.max(0, addMoney(pacePerWeek, -weekExpected)),

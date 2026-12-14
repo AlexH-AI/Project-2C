@@ -122,6 +122,9 @@ const PATHS = {
 
 export type NavIconName = keyof typeof PATHS;
 
+/** The shapes of an icon alone, for a mark that draws them at its own size and stroke. */
+export const navIconShapes = (name: NavIconName) => PATHS[name];
+
 /** `className` sizes it: 18 px when left out. */
 export function NavIcon({
   name,

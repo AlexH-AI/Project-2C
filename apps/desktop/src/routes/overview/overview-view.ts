@@ -151,6 +151,15 @@ export const pointsDelta = (points: number, rise: 'good' | 'bad'): KpiDelta =>
 export const dayText = (date: CalendarDate, written = formatDayMonth(date)): string =>
   t('forecast.day', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: written });
 
+/**
+ * `dayText` in two parts, for a place that sets its weekday apart (in bold on the dải tuần of
+ * Forecast, `withNode`): its words with `{weekday}` left in, and the weekday.
+ */
+export const dayParts = (date: CalendarDate) => ({
+  words: t('forecast.day', { date: formatDayMonth(date) }),
+  weekday: t(`weekdayLong.${weekdayOf(date)}`),
+});
+
 /** As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates. */
 export function periodName(period: Period): string {
   const value = formatPeriodValue(period);

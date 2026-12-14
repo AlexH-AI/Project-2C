@@ -89,7 +89,7 @@ Với bốn bảng số, công tắc **Dòng** ở góc phải chọn **Theo tea
 |---|---|
 | Ngày | Chính ngày đó (một dòng) |
 | Tuần | Một ngày |
-| Tháng | Một tuần Thứ Hai → Chủ nhật, cắt ở đầu và cuối tháng (ví dụ "01–06/09 (T3–CN)") |
+| Tháng | Một tuần Thứ Hai → Chủ Nhật, cắt ở đầu và cuối tháng (ví dụ "01–06/09 (T3–CN)") |
 | Năm | Một tháng |
 | Tùy chọn | Một ngày (kỳ tới 31 ngày) hoặc một tháng (kỳ dài hơn) |
 

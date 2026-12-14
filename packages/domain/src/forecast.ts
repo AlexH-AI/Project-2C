@@ -12,6 +12,7 @@
  */
 import type { Appointment, Customer, Person, Policy, Scope, Team, TeamTarget } from './model';
 import { addMoney, type Money } from './money';
+import { formatPercentage } from './number';
 import {
   addDays,
   calendarDate,
@@ -290,6 +291,13 @@ export interface MonthProgress {
 
 /** A week of the Forecast is six days, Monday → Saturday. */
 const DAYS_A_WEEK = 6;
+
+/**
+ * The weeks left of the nhịp, `daysLeft` (of `MonthProgress`) ÷ 6, as its sum on the screen writes
+ * them: to one decimal and no `.0`, the way a percentage is written ("2.8", "3").
+ */
+export const formatWeeksLeft = (daysLeft: number): string =>
+  formatPercentage(daysLeft / DAYS_A_WEEK);
 
 /**
  * `left` ÷ (`days` ÷ 6), rounded to the unit, half a unit up; null when nothing is left or the days

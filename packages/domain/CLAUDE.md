@@ -35,7 +35,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/compare.ts` — type ComparisonWindows, comparisonWindows, firstRecord, previousWithData, type MetricDeltas, metricDeltas
 - `src/customer-lifecycle.ts` — assertValidTransition, isRfTransition, sortedByDate, stageAtEndOf
 - `src/evidence-level.ts` — EVIDENCE_LEVELS, type EvidenceLevel, type EvidenceFact, type Evidence, evidenceLevel
-- `src/forecast.ts` — FORECAST_STAGES, type ForecastStage, type ForecastAppointment, type ForecastData, type ForecastRole, type ForecastEntry, type ForecastDay, type ForecastFigures, forecast, forecastWeek, forecastMonth, type TargetData, scopeTarget, type MonthProgressData, type TargetGap, type MonthProgress, monthProgress
+- `src/forecast.ts` — FORECAST_STAGES, type ForecastStage, type ForecastAppointment, type ForecastData, type ForecastRole, type ForecastEntry, type ForecastDay, type ForecastFigures, forecast, forecastWeek, forecastMonth, type TargetData, scopeTarget, type MonthProgressData, type TargetGap, type MonthProgress, formatWeeksLeft, monthProgress
 - `src/golden/appointments.fixture.ts` — APPOINTMENT_TODAY, type GoldenAppointmentRow, APPOINTMENT_ROWS, type AppointmentGoldenCase, APPOINTMENT_GOLDEN_CASES
 - `src/golden/forecast.fixture.ts` — FORECAST_TODAY, TEAM_TARGETS_D, type GoldenForecastCustomer, CUSTOMER_ROWS_D, type GoldenForecastRow, APPOINTMENT_ROWS_D, POLICIES_D, type ForecastChange, type ForecastGoldenCase, FORECAST_GOLDEN_CASES, type ForecastProgressGoldenCase, FORECAST_PROGRESS_GOLDEN_CASES
 - `src/golden/kyc.fixture.ts` — type ExpectedGate, type KycGoldenProfile, KYC_GOLDEN_PROFILES

@@ -1160,7 +1160,7 @@ Góc nhìn và kỳ:
 | Từ ngày / Đến ngày | From / To | |
 | So với kỳ trước | vs. previous period | |
 | T2 … CN | Mon … Sun | tên thứ ngắn |
-| Thứ Hai … Chủ nhật | Monday … Sunday | tên thứ dài |
+| Thứ Hai … Chủ Nhật | Monday … Sunday | tên thứ dài |
 | Tháng 11/2026 | November 2026 | golden Y10 |
 
 Người và team:

@@ -3,6 +3,7 @@ import {
   forecast,
   forecastMonth,
   forecastWeek,
+  formatWeeksLeft,
   monthProgress,
   scopeTarget,
   type ForecastAppointment,
@@ -286,6 +287,13 @@ describe('forecastWeek, forecastMonth', () => {
     expect(forecast(DATA, last)(forecastWeek(last), ALL).days).toEqual([
       { date: last, expected: 0 },
     ]);
+  });
+});
+
+describe('formatWeeksLeft, the weeks of the nhịp', () => {
+  it('writes the days Monday → Saturday left ÷ 6, to one decimal and no ".0"', () => {
+    // 17 days (F29, 13/03/2029) are 2.83 weeks; 12 days (18/03) 2 weeks; 13 days 2.17 weeks.
+    expect([17, 12, 13, 6].map(formatWeeksLeft)).toEqual(['2.8', '2', '2.2', '1']);
   });
 });
 

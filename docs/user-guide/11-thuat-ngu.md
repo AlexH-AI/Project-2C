@@ -62,7 +62,7 @@ Thuật ngữ ngành giữ tiếng Anh như trên màn. Bảng dưới giải th
 | **Doanh số** | FYP phát hành − FYP hủy trong kỳ; có thể âm |
 | **Tỷ lệ chốt** | HĐ phát hành trong kỳ ÷ Chuyển RF trong kỳ, không lũy kế, không trừ HĐ hủy. Kỳ có 0 RF hiện "—" |
 | **Tỷ lệ hủy** | HĐ hủy trong kỳ ÷ HĐ phát hành trong kỳ, không lũy kế; có thể vượt 100%. Kỳ có 0 HĐ phát hành hiện "—". Dòng Tổng = tổng HĐ hủy ÷ tổng HĐ phát hành |
-| **Kỳ** | Ngày, Tuần (Thứ Hai → Chủ nhật), Tháng, Năm hoặc Tùy chọn (tối đa 3 tháng) |
+| **Kỳ** | Ngày, Tuần (Thứ Hai → Chủ Nhật), Tháng, Năm hoặc Tùy chọn (tối đa 3 tháng) |
 | **MTD** | Month to date: từ ngày 1 của tháng tới hôm nay |
 | **KPI** | Các ô chỉ số của kỳ ở Tổng quan: Doanh số, Tổng số HĐ, Tỷ lệ hủy, Tỷ lệ chốt, Chuyển RF, HĐ nộp, Case size |
 

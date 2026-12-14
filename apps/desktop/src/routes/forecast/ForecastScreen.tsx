@@ -36,6 +36,7 @@ import {
   onForecastAsk,
   openForecastAt,
   runwayBar,
+  switchLine,
   takeMissingAsk,
   weekLabel,
   type ForecastView,
@@ -112,13 +113,18 @@ function Lead({
   const label = t(`forecast.lead.${side}`, { month: today.month });
   const stages = FORECAST_STAGES.map((key) => ({ key, amount: lead.byStage[key] }));
   const listed = lead.carrying + lead.missing + lead.other;
-  // The last lịch thiếu filled in: its list went with the focus in it, which this line takes.
+  // The last lịch thiếu filled in: its list went with the focus in it, which this line takes. Not
+  // so when the count falls to 0 as the switch or the góc nhìn turns: no row was saved.
   const foot = useRef<HTMLParagraphElement>(null);
   const had = useRef(lead.missing);
+  const saved = useRef(false);
   useEffect(() => {
     const emptied = had.current > 0 && lead.missing === 0;
     had.current = lead.missing;
-    if (emptied && document.activeElement === document.body) foot.current?.focus();
+    if (emptied && saved.current && document.activeElement === document.body) {
+      foot.current?.focus();
+    }
+    saved.current = false;
   }, [lead.missing]);
   return (
     <section aria-label={label} className={`${CARD_SKIN} flex flex-col items-start px-5.5 py-5`}>
@@ -151,7 +157,14 @@ function Lead({
       {/* At the foot of the card, which is as tall as the đường băng beside it. */}
       <div className="mt-auto pt-3.5">
         {lead.missing > 0 ? (
-          <ForecastMissing view={view} asks={listAsks} range={dayRange(range)} />
+          <ForecastMissing
+            view={view}
+            asks={listAsks}
+            range={dayRange(range)}
+            onSaved={() => {
+              saved.current = true;
+            }}
+          />
         ) : (
           <p
             ref={foot}
@@ -315,7 +328,7 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
           aria-label={t(target === null ? 'forecast.bar' : 'forecast.bar.kpi', {
             amount: money(achieved),
             expected: money(ahead),
-            max: target === null ? '' : money(target),
+            kpi: target === null ? '' : money(target),
           })}
           className="flex h-6 gap-0.5 overflow-hidden rounded-control-sm bg-fill-1 inset-ring inset-ring-hairline"
         >
@@ -395,7 +408,16 @@ export function ForecastScreen() {
 function ForecastBody() {
   const data = useTables();
   const today = useToday();
-  const { picked } = useScopeState();
+  const { picked, showAll } = useScopeState();
+  // Xem Toàn bộ of the block with no lịch took its button away: the focus goes to the days now
+  // in its place (as `thenLead` of Tổng quan), or to the đường băng when Toàn bộ has none either.
+  const [allShown, setAllShown] = useState(0);
+  useEffect(() => {
+    if (allShown === 0) return;
+    (
+      document.getElementById('forecast-days') ?? document.getElementById('forecast-runway')
+    )?.focus();
+  }, [allShown]);
   // The side of the switch is the one last asked for, by the switch or by another screen.
   const mode = useSyncExternalStore(onForecastAsk, forecastMode);
   const view = useMemo(() => forecastView(data, picked, mode, today), [data, picked, mode, today]);
@@ -418,7 +440,6 @@ function ForecastBody() {
   const [kpiTeam, setKpiTeam] = useState<string | null>(null);
   const edited = groupByTeam(data.teams, data.people).teams.find((one) => one.team.id === kpiTeam);
   const closeKpi = () => setKpiTeam(null);
-  const { start, end } = view.range;
   const scope = scopeName(picked, data.teams, data.people);
   const exporter = useExport('forecast');
 
@@ -453,10 +474,7 @@ function ForecastBody() {
           onChange={(next) => openForecastAt(next)}
         />
         <span className="text-sm text-fg-2 tabular-nums max-xl:hidden">
-          {joinParts([
-            joinParts([dayText(start), dayText(end, formatDate(end))], 'arrow'),
-            t(`forecast.note.${mode}`),
-          ])}
+          {switchLine(mode, today)}
         </span>
       </div>
       {/* Side by side from 1 280 px (mockup @container 1240), stacked under it. */}
@@ -468,20 +486,34 @@ function ForecastBody() {
         <section className={CARD_SKIN}>
           <StateNote
             size="screen"
-            icon="calendar"
+            icon="forecast"
             heading={2}
             title={t('forecast.empty', { date: formatDate(view.monthEnd) })}
             next={t('forecast.empty.next')}
             action={
-              <Button
-                variant="primary"
-                onClick={() => {
-                  navigate(routeToHash({ screen: 'appointments' }));
-                  askCommand('appointment');
-                }}
-              >
-                {t('appointments.new')}
-              </Button>
+              <>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    navigate(routeToHash({ screen: 'appointments' }));
+                    askCommand('appointment');
+                  }}
+                >
+                  {t('appointments.new')}
+                </Button>
+                {/* A team or an RM with no lịch (mockup `#states`): the whole may have some. */}
+                {picked.kind !== 'all' && (
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      showAll();
+                      setAllShown((count) => count + 1);
+                    }}
+                  >
+                    {t('overview.noRm.all')}
+                  </Button>
+                )}
+              </>
             }
           />
         </section>

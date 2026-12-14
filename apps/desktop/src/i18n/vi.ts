@@ -960,7 +960,7 @@ export const vi = {
   'weekdayLong.4': 'Thứ Năm',
   'weekdayLong.5': 'Thứ Sáu',
   'weekdayLong.6': 'Thứ Bảy',
-  'weekdayLong.7': 'Chủ nhật',
+  'weekdayLong.7': 'Chủ Nhật',
   'appointments.new': '+ Lịch hẹn',
   'appointments.next': 'Tạo lịch hẹn tiếp theo',
   'appointments.createdOutside':
@@ -1849,8 +1849,9 @@ export const vi = {
   'forecast.thisWeek': 'Tuần này',
   'forecast.nextWeek': 'Tuần sau',
   'forecast.thisMonth': 'Tháng này',
-  'forecast.note.week': 'không tính ngày đã qua và Chủ Nhật',
-  'forecast.note.month': 'chỉ Thứ Hai → Thứ Bảy, không tính Chủ Nhật',
+  // {days} the days left out: "Thứ Hai → Thứ Tư"; Sundays by their day of the month, "15, 22, 29".
+  'forecast.note.week': '{days} đã qua không tính',
+  'forecast.note.month': 'chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật {days}',
   'forecast.lead.week': 'Dự kiến · Tuần này',
   'forecast.lead.nextWeek': 'Dự kiến · Tuần sau',
   'forecast.lead.month': 'Dự kiến · Tháng {month}, từ hôm nay',
@@ -1886,12 +1887,12 @@ export const vi = {
   'forecast.kpi.missing': '{name} chưa đặt KPI tháng {month}',
   'forecast.kpi.mark': 'KPI {amount}',
   'forecast.bar': 'Đường băng: đã đạt {amount}, dự kiến {expected}',
-  'forecast.bar.kpi': 'Đường băng: đã đạt {amount}, dự kiến {expected}, KPI {max}',
+  'forecast.bar.kpi': 'Đường băng: đã đạt {amount}, dự kiến {expected}, KPI {kpi}',
   'forecast.key.thisWeek': 'Tuần này {stage}',
   'forecast.key.rest': 'Các tuần còn lại',
   'forecast.pace': 'Nhịp cần mỗi tuần',
-  // {max} the KPI, {amount} đã đạt, in brackets below 0: "= (950 tr − (-50 tr)) ÷ 3 tuần còn lại".
-  'forecast.pace.formula': '= ({max} − {amount}) ÷ {number} tuần còn lại',
+  // {kpi} the KPI, {amount} đã đạt, in brackets below 0: "= (950 tr − (-50 tr)) ÷ 3 tuần còn lại".
+  'forecast.pace.formula': '= ({kpi} − {amount}) ÷ {number} tuần còn lại',
   'forecast.pace.week': 'tuần này dự kiến',
   'forecast.pace.nextWeek': 'tuần sau dự kiến',
   'forecast.pace.enough': 'đủ nhịp',
@@ -1932,6 +1933,12 @@ export const vi = {
   'forecast.missing.now': 'điền xong là cộng ngay',
   'forecast.missing.field': 'Case size dự kiến của lịch {label}',
   'forecast.missing.save': 'Lưu',
+  'forecast.missing.empty': 'Nhập một số lớn hơn 0, hoặc đóng bảng để điền sau.',
+  // A toast, then the number of the side shown, after its dot: "· tuần này 52.3 tỷ".
+  'forecast.missing.saved': 'Đã cộng {amount} của {name} vào Forecast',
+  'forecast.missing.saved.week': 'tuần này {amount}',
+  'forecast.missing.saved.nextWeek': 'tuần sau {amount}',
+  'forecast.missing.saved.month': 'tháng này {amount}',
   'forecast.missing.note':
     'Case size dự kiến của buổi hẹn, lớn hơn 0. Lưu là số cộng ngay vào Forecast.',
   'forecast.table.title': 'Team → RM',
