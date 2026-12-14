@@ -158,7 +158,8 @@ export function previewPurge(db: Database): PurgePlan {
  * With foreign keys on, each deleted row looks for rows pointing to it, even through a column
  * without an index (`kyc_facts.note_id`; `rescheduled_from_id` until 0012): 3.5 s for the 1 313
  * trash rows of the load data, 0.1 s without. So, as `migrate()` does, they are off while it
- * deletes, and every reference is checked once before COMMIT instead.
+ * deletes, and every reference is checked once before COMMIT instead. Off, they also let it delete
+ * the customers before their KYC notes, facts and AI analyses, which only then may go (0022).
  */
 export function purgeTrash(db: Database): PurgePlan {
   db.sqlite.run('PRAGMA foreign_keys = OFF');
