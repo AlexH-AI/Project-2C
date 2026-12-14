@@ -3,10 +3,11 @@ import ExcelJS from 'exceljs';
 import {
   calendarDate,
   customPeriod,
+  excelDate,
   FORECAST_STAGES,
-  formatDate,
   highlights,
   periodOf,
+  type CalendarDate,
   type Money,
   type Period,
   type PeriodMetrics,
@@ -63,8 +64,6 @@ import {
   exportFailedHelp,
   exportReport,
   reportFileName,
-  reportSheetCount,
-  reportSheets,
   reportSummary,
   reportWorkbookMeta,
   summaryChange,
@@ -185,6 +184,7 @@ const BOOK: ReportBook = {
   cancelled: [],
   trend: null,
   forecast: null,
+  sheets: ['summary', 'ledger', 'marks', 'cancelled', 'definitions'],
 };
 
 async function read(book: ReportBook, meta = META): Promise<ExcelJS.Workbook> {
@@ -199,6 +199,14 @@ const texts = (sheet: ExcelJS.Worksheet, ...addresses: string[]) =>
   addresses.map((address) => sheet.getCell(address).text);
 const values = (sheet: ExcelJS.Worksheet, row: number) =>
   (sheet.getRow(row).values as unknown[]).slice(1);
+/** 01/01/1970 as Excel counts it: ExcelJS reads a cell shown as a date back as a `Date`. */
+const EXCEL_1970 = 25_569;
+/** A cell of a date as Excel holds it: a count of days, shown dd/mm/yyyy. */
+const dayCell = ({ value, numFmt }: ExcelJS.Cell) => ({
+  days: value instanceof Date ? value.getTime() / 86_400_000 + EXCEL_1970 : value,
+  numFmt,
+});
+const excelDay = (date: CalendarDate) => ({ days: excelDate(date), numFmt: 'dd/mm/yyyy' });
 /** The bands of row 3: each merged run of cells, by its text and span. */
 function bands(sheet: ExcelJS.Worksheet): [string, number][] {
   const out: [string, number][] = [];
@@ -258,7 +266,7 @@ function misworked(sheet: ExcelJS.Worksheet): string[] {
 }
 
 describe('buildReportWorkbook', () => {
-  it('writes Xu hướng and Forecast only when the book has them', async () => {
+  it('writes the sheets the book lists, in their order', async () => {
     expect((await read(BOOK)).worksheets.map((sheet) => sheet.name)).toEqual([
       'Tóm tắt',
       'Team – RM',
@@ -1042,6 +1050,7 @@ describe('exportReport', () => {
       kind: 'exported',
       name: NAME,
       path: `C:\\data\\exports\\${NAME}`,
+      sheets: 6,
     });
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(write.mock.calls[0]![1].buffer);
@@ -1152,22 +1161,8 @@ describe('exportReport', () => {
     return workbook;
   }
 
-  it('lists the sheets of a report by its period, its scope and today (G3 đợt e điểm 11)', async () => {
-    const all = ['summary', 'ledger', 'marks', 'cancelled', 'trend', 'forecast', 'definitions'];
-    const but = (...gone: string[]) => all.filter((sheet) => !gone.includes(sheet));
-    const sheets = (period: Period) => reportSheets(data, period, ALL, today);
-    expect(sheets(periodOf('month', today))).toEqual(all);
-    // A period over has no Forecast (Owner 11/11/2026).
-    expect(sheets(report.period)).toEqual(but('forecast'));
-    expect(sheets(periodOf('week', today))).toEqual(all);
-    expect(sheets(periodOf('year', today))).toEqual(all);
-    expect(sheets(periodOf('day', today))).toEqual(but('trend'));
-    const custom = customPeriod(calendarDate(2027, 1, 1), calendarDate(2027, 1, 20));
-    expect(sheets(custom)).toEqual(but('trend', 'forecast'));
-    // The first month of the data has no month before it: no Xu hướng, as Bản tin.
-    expect(sheets(periodOf('month', calendarDate(2026, 12, 1)))).toEqual(but('trend', 'forecast'));
-    // Each file has the sheets of its list, in their order, and the line after it their count.
-    const names = [
+  it('lists the sheets of a report by its period, its scope and today, the line after it their count (G3 đợt e điểm 11)', async () => {
+    const all = [
       'Tóm tắt',
       'Team – RM',
       'Theo mốc',
@@ -1176,16 +1171,29 @@ describe('exportReport', () => {
       'Forecast',
       'Định nghĩa',
     ];
-    const periods = [periodOf('month', today), report.period, periodOf('week', today)];
-    const counts: number[] = [];
-    for (const period of [...periods, periodOf('day', today), custom]) {
-      const listed = sheets(period).map((sheet) => names[all.indexOf(sheet)]);
-      const file = await exported({ period });
-      expect(file.worksheets.map((sheet) => sheet.name)).toEqual(listed);
-      expect(reportSheetCount({ ...report, period })).toBe(listed.length);
-      counts.push(listed.length);
+    const but = (...gone: string[]) => all.filter((sheet) => !gone.includes(sheet));
+    const custom = customPeriod(calendarDate(2027, 1, 1), calendarDate(2027, 1, 20));
+    const cases: [Period, string[]][] = [
+      [periodOf('month', today), all],
+      // A period over has no Forecast (Owner 11/11/2026).
+      [report.period, but('Forecast')],
+      [periodOf('week', today), all],
+      [periodOf('year', today), all],
+      [periodOf('day', today), but('Xu hướng')],
+      [custom, but('Xu hướng', 'Forecast')],
+      // The first month of the data has no month before it: no Xu hướng, as Bản tin.
+      [periodOf('month', calendarDate(2026, 12, 1)), but('Xu hướng', 'Forecast')],
+    ];
+    for (const [period, sheets] of cases) {
+      const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<undefined>>(
+        async () => undefined,
+      );
+      const outcome = await exportReport({ ...report, period }, write);
+      const file = new ExcelJS.Workbook();
+      await file.xlsx.load(write.mock.calls[0]![1].buffer);
+      expect(file.worksheets.map((sheet) => sheet.name)).toEqual(sheets);
+      expect(outcome).toMatchObject({ kind: 'exported', sheets: sheets.length });
     }
-    expect(counts).toEqual([7, 6, 7, 6, 5]);
   });
 
   it('keeps the headings of HĐ hủy, Xu hướng, Forecast, Định nghĩa in view, printed A4 landscape', async () => {
@@ -1218,6 +1226,12 @@ describe('exportReport', () => {
     const longest = Math.max(...names.map((name) => String(name).length));
     expect(names.at(-1)).toMatch(/^Tuần .* · tới hôm nay$/);
     expect(trend.getColumn(1).width).toBeGreaterThanOrEqual(longest);
+    // The week across two years has the longest of these names, 42 characters.
+    const newYear = calendarDate(2027, 1, 2);
+    const across = await exported({ period: periodOf('week', newYear), today: newYear });
+    const column = across.getWorksheet('Xu hướng')!.getColumn(1);
+    expect(column.values.at(-1)).toBe('Tuần 28/12/2026 – 03/01/2027 · tới hôm nay');
+    expect(column.width).toBeGreaterThanOrEqual(42);
   });
 
   it('lists on HĐ hủy each policy cancelled in the period, its customer in full, then Tổng', async () => {
@@ -1238,16 +1252,19 @@ describe('exportReport', () => {
       'Ngày phát hành',
       'FYP hủy (VNĐ)',
     ]);
-    list.forEach((one, k) =>
-      expect(values(sheet, 4 + k)).toEqual([
-        formatDate(one.cancelledDate),
+    list.forEach((one, k) => {
+      const row = sheet.getRow(4 + k);
+      expect([dayCell(row.getCell(1)), ...values(sheet, 4 + k).slice(1, 4)]).toEqual([
+        excelDay(one.cancelledDate),
         one.customer,
         one.rm,
         one.team,
-        formatDate(one.issuedDate),
+      ]);
+      expect([dayCell(row.getCell(5)), row.getCell(6).value]).toEqual([
+        excelDay(one.issuedDate),
         one.cancelledFyp,
-      ]),
-    );
+      ]);
+    });
     expect(texts(sheet, 'A8', 'B8')).toEqual(['Tổng', '4 HĐ']);
     expect(sheet.getCell('F8').value).toEqual({ formula: 'SUM(F4:F7)', result: 1_080e6 });
     expect(sheet.getCell('F8').border.bottom).toMatchObject({ style: 'double' });
@@ -1255,6 +1272,24 @@ describe('exportReport', () => {
     // None cancelled: the headings alone.
     const before = customPeriod(calendarDate(2028, 1, 1), calendarDate(2028, 1, 10));
     expect((await exported({ ...on, period: before })).getWorksheet('HĐ hủy')!.rowCount).toBe(3);
+  });
+
+  it('writes the days of HĐ hủy as dates, which Excel sorts 15/01 before 03/02 (review of PR 1766)', async () => {
+    const d = calendarDate;
+    const cancelled = [
+      [d(2027, 2, 3), d(2026, 12, 20)],
+      [d(2027, 1, 15), d(2027, 1, 2)],
+    ].map(([cancelledDate, issuedDate], k) => ({
+      ...{ id: `p${k}`, customerId: `c${k}`, customer: 'KH', rm: 'An', team: 'Team A' },
+      ...{ cancelledDate: cancelledDate!, issuedDate: issuedDate!, cancelledFyp: 1e6 },
+    }));
+    const sheet = (await read({ ...BOOK, cancelled })).getWorksheet('HĐ hủy')!;
+    const cells = ['A4', 'A5', 'E4', 'E5'].map((address) => dayCell(sheet.getCell(address)));
+    expect(cells).toEqual(
+      [d(2027, 2, 3), d(2027, 1, 15), d(2026, 12, 20), d(2027, 1, 2)].map(excelDay),
+    );
+    // Sorted up, the numbers put 15/01/2027 first; the text "03/02/2027" would come first.
+    expect(cells[1]!.days).toBeLessThan(cells[0]!.days as number);
   });
 
   it('gives Xu hướng the periods of Bản tin, Doanh số after the rates, KPI in a Month', async () => {
@@ -1277,11 +1312,12 @@ describe('exportReport', () => {
       'KPI tháng (VNĐ)',
       'Đạt KPI',
     ]);
-    expect(trend.rows.map((_, k) => texts(sheet, `A${4 + k}`, `B${4 + k}`, `C${4 + k}`))).toEqual(
+    const days = (y: number) => [sheet.getCell(`B${y}`), sheet.getCell(`C${y}`)].map(dayCell);
+    expect(trend.rows.map((_, k) => [sheet.getCell(`A${4 + k}`).text, ...days(4 + k)])).toEqual(
       trend.rows.map(({ name, period, untilToday }) => [
         name,
-        formatDate(period.start),
-        formatDate(untilToday ? today : period.end),
+        excelDay(period.start),
+        excelDay(untilToday ? today : period.end),
       ]),
     );
     // January has a KPI tháng: Đạt KPI is Doanh số ÷ KPI tháng, Doanh số FYP phát hành − FYP hủy.

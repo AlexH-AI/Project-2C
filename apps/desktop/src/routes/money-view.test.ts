@@ -12,7 +12,6 @@ import {
   formRefusal,
   moneyPlaceholder,
   moneyRefusal,
-  moneySymbol,
   optionalAmountChange,
   optionalAmountText,
   readMoney,
@@ -39,10 +38,6 @@ describe('money in the currency of the data', () => {
     expect(formatAmountDelta(-14_500_000)).toBe('−14.5 tr');
     expect(formatAmountDelta(2_000_000_000)).toBe('+2 tỷ');
     expect(formatAmountDelta(0)).toBe('0 VNĐ');
-  });
-
-  it('names the currency by its symbol', () => {
-    expect(moneySymbol()).toBe('VNĐ');
   });
 });
 
@@ -226,7 +221,6 @@ describe('money in the currency of a database not in VND', () => {
       expect(formatAmount(125_050)).toBe('$1,250.50');
       expect(formatAmountCompact(125_000_000)).toBe('$1.25 Mil');
       expect(readMoney('1,250.50')).toEqual({ ok: true, amount: 125_050 });
-      expect(moneySymbol()).toBe('$');
       expect(moneyPlaceholder()).toBe('e.g. 1,250.50 · 250K');
     } finally {
       setDataCurrency('VND', 'vi');

@@ -16,6 +16,7 @@ import {
   moneyHeading,
   newPaperWorkbook,
   paperFont,
+  setDate,
   setFigure,
   TABLE_ROW,
   writePaperWorkbook,
@@ -43,7 +44,10 @@ export interface ExportedForecast {
 export const forecastFileName = (scope: string, today: CalendarDate): string =>
   `${[t('forecast.excel.file'), slug(scope), formatIsoDate(today)].join('_')}.xlsx`;
 
-/** The rows of Lịch hẹn: Ngày … Team in words, the case size dự kiến, what each is to Forecast. */
+/**
+ * The rows of Lịch hẹn: Ngày, then Thứ … Team in words, the case size dự kiến, what each is to
+ * Forecast.
+ */
 function scheduleRows({ people, teams }: ForecastViewData, entries: readonly DayEntry[]) {
   const rms = new Map(people.map((person) => [person.id, person]));
   const names = new Map(teams.map((team) => [team.id, team.name]));
@@ -55,7 +59,8 @@ function scheduleRows({ people, teams }: ForecastViewData, entries: readonly Day
     const day = t(`weekdayLong.${weekdayOf(date)}`);
     const stage = t(`stage.${entry.stage}`);
     return {
-      words: [formatDate(date), day, time ?? '', entry.name, stage, rm?.name ?? '', team],
+      date,
+      words: [day, time ?? '', entry.name, stage, rm?.name ?? '', team],
       caseSize: expectedCaseSize ?? null,
       note: note.charAt(0).toUpperCase() + note.slice(1),
       missing: entry.role === 'missing',
@@ -94,9 +99,10 @@ function addScheduleSheet(
   const headings = SCHEDULE_HEADS.map((key) => t(key));
   const money = moneyHeading(t('forecast.schedule.caseSize'));
   addHeadings(worksheet, [], [...headings, money, t('forecast.schedule.inForecast')]);
-  rows.forEach(({ words, caseSize, note, missing }, index) => {
+  rows.forEach(({ date, words, caseSize, note, missing }, index) => {
     const row = worksheet.getRow(TABLE_ROW + 1 + index);
-    words.forEach((text, x) => (row.getCell(x + 1).value = cellText(text)));
+    setDate(row.getCell(1), date);
+    words.forEach((text, x) => (row.getCell(x + 2).value = cellText(text)));
     setFigure(row.getCell(8), { value: caseSize, format: 'money' });
     row.getCell(9).value = cellText(note);
     if (missing) row.getCell(9).font = paperFont({}, 'red');

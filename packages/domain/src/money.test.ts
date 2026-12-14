@@ -16,10 +16,12 @@ import {
   compactMoneyParts,
   CURRENCIES,
   CURRENCY_CODES,
+  currencyLabel,
   formatMoney,
   formatMoneyCompact,
   formatMoneyDelta,
   languageFor,
+  majorUnits,
   maxFee,
   parseMoney,
 } from './money';
@@ -119,6 +121,23 @@ describe('the currency table (golden §1)', () => {
   );
 });
 
+describe('currencyLabel (golden §1)', () => {
+  it('names each currency as its full form has it, the number left out', () => {
+    expect(CURRENCY_CODES.map(currencyLabel)).toEqual(
+      CURRENCY_GOLDEN_ROWS.map(({ full }) => full.replace(/-?[\d,.]+ ?/, ' ').trim()),
+    );
+    expect(CURRENCY_CODES.map(currencyLabel)).toEqual([
+      'VNĐ',
+      '$',
+      '€',
+      '£',
+      '$ AUD',
+      '$ CAD',
+      '$ SGD',
+    ]);
+  });
+});
+
 describe('addMoney', () => {
   it('adds whole amounts exactly', () => {
     expect(addMoney(125_050, 5)).toBe(125_055);
@@ -149,6 +168,17 @@ describe('formatMoney (golden §2)', () => {
 
   it('refuses what is not a whole number of the smallest unit', () => {
     for (const amount of NOT_WHOLE) expect(() => formatMoney(amount, 'USD')).toThrow(RangeError);
+  });
+});
+
+// Owner, G2 of T-592 (14/12/2026): no new golden row; the number each approved full form writes.
+describe('majorUnits (golden §2)', () => {
+  it.each(FULL_GOLDEN_ROWS)('$id: $amount $currency → the number of $text', (row) => {
+    expect(majorUnits(row.amount, row.currency)).toBe(Number(row.text.replace(/[^\d.-]/g, '')));
+  });
+
+  it('refuses what is not a whole number of the smallest unit', () => {
+    for (const amount of NOT_WHOLE) expect(() => majorUnits(amount, 'USD')).toThrow(RangeError);
   });
 });
 

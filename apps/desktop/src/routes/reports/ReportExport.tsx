@@ -12,7 +12,6 @@ import { samePeriodScope, type PeriodScope } from '../period-scope';
 import {
   exportFailedHelp,
   exportReport,
-  reportSheetCount,
   type ExportOutcome,
   type ExportStep,
 } from './report-workbook';
@@ -77,16 +76,16 @@ async function runExport(data: AppData, jobs: BackgroundJobs, ask: ExportAsk): P
       const shown = { period: ask.period, scope };
       const viewing = viewingText(shown, today, tables.people, tables.teams);
       const report = { ...shown, data: tables, viewing, today, madeAt };
-      const sheets = reportSheetCount(report);
-      outcome = await exportReport(report, write);
+      const exported = await exportReport(report, write);
+      outcome = exported;
       const notice: ExportNotice =
-        outcome.kind === 'failed'
-          ? { kind: 'failed', step: outcome.step, inFolder: data.hasFile }
+        exported.kind === 'failed'
+          ? { kind: 'failed', step: exported.step, inFolder: data.hasFile }
           : {
               kind: 'exported',
-              sheets,
-              where: outcome.path ?? outcome.name,
-              inFolder: outcome.path !== undefined,
+              sheets: exported.sheets,
+              where: exported.path ?? exported.name,
+              inFolder: exported.path !== undefined,
             };
       last = { notice, for: shown };
     }

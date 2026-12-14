@@ -37,9 +37,7 @@ import {
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import {
   REPORT_COLUMNS,
-  REPORT_GROUPS,
   openReportAt,
-  reportCells,
   reportOpened,
   reportOpening,
   reportPeriod,
@@ -63,6 +61,9 @@ const d = calendarDate;
 const JAN_2027 = periodOf('month', d(2027, 1, 1));
 /** Seeding the demo data takes seconds, more under coverage on a busy machine. */
 const SEEDING = 60_000;
+/** A row as the screen shows it, a cell per column. */
+const reportCells = (figures: ReportFigures): string[] =>
+  REPORT_COLUMNS.map((column) => column.text(figures));
 /** The cells of a row under the columns of `keys`, in that order. */
 const cellsOf =
   (keys: readonly ReportColumn['key'][]) =>
@@ -222,8 +223,8 @@ describe('reportRows, cancelled policies (golden B)', () => {
   };
 
   it('has the five columns of part B after HĐ phát hành, in Kết quả (spec Phase 6 §4.4)', () => {
-    const { first, span } = REPORT_GROUPS.find((group) => group.group === 'results')!;
-    expect(REPORT_COLUMNS.slice(first, first + span).map(({ label }) => label)).toEqual([
+    // Kết quả after the five of Lịch hẹn, before the six of KH cuối kỳ.
+    expect(REPORT_COLUMNS.slice(5, -6).map(({ label }) => label)).toEqual([
       'Chuyển RF',
       'HĐ nộp',
       'Case size',
