@@ -390,7 +390,8 @@ test('under the pointer every card lights as the mockup draws it; a cell of the 
     await expect.poll(async () => (await fill(card)).now, String(kind)).toBe(lit);
   }
 
-  const background = (box: Locator) => box.evaluate((node) => getComputedStyle(node).background);
+  const background = (box: Locator) =>
+    box.evaluate((node) => getComputedStyle(node).backgroundColor);
   const head = dayButton(page, STRIP, 'Thứ Tư 16/09');
   await head.hover();
   await expect.poll(() => background(head)).toContain(await painted(page, '--fill-2'));
