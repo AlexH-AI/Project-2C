@@ -12,6 +12,7 @@ import {
   type CustomerHit,
   type CustomerIndex,
 } from '../routes/customers/customer-search';
+import { nameRank } from '../routes/search-rank';
 import { rmMatches, type RmHit } from '../routes/team/rm-search';
 import { isMac } from './platform';
 import { SECTIONS, type Section } from './routes';
@@ -30,8 +31,19 @@ export const isPaletteKey = (
   typeof event.key === 'string' &&
   event.key.toLowerCase() === 'k';
 
-/** The six commands of v1.0 (mockup search-rm-team.html `#ask` 2), in the order of the mockup. */
-export const COMMANDS = ['appointment', 'customer', 'team', 'export', 'backup', 'mask'] as const;
+/**
+ * The commands of v1.0 (mockup search-rm-team.html `#ask` 2), in the order of the mockup; the
+ * export of Forecast after that of Báo cáo (mockup forecast.html, its palette).
+ */
+export const COMMANDS = [
+  'appointment',
+  'customer',
+  'team',
+  'export',
+  'exportForecast',
+  'backup',
+  'mask',
+] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** The name of a command: the export names the month of `today` (`Báo cáo tháng 11/2026`). */
@@ -60,9 +72,9 @@ const CAP = { customers: 8, rms: 4, screens: 4, commands: 4 } as const;
 const IDLE_COMMANDS = 3;
 
 /**
- * The items whose name answers the text, best first (mockup ui2.js `score`): the name starts with
- * it, then a word of it does, then it holds it, then the other words of the item do; alike, in
- * their order.
+ * The items whose name answers the text, best first (mockup ui2.js `score`): by the name as the
+ * searches of Khách hàng and Tìm RM rank it (`nameRank`), then the other words of the item; alike,
+ * in their order.
  */
 function best<T>(
   items: readonly T[],
@@ -71,14 +83,11 @@ function best<T>(
   words?: (item: T) => string,
 ) {
   const ranked = items.flatMap((item) => {
-    const text = searchText(name(item));
-    const rank = text.startsWith(needle)
-      ? 4
-      : text.includes(` ${needle}`)
-        ? 3
-        : text.includes(needle)
-          ? 2
-          : Number(words !== undefined && searchText(words(item)).includes(needle));
+    const byName = nameRank(searchText(name(item)), needle);
+    const rank =
+      byName > 0
+        ? byName + 1
+        : Number(words !== undefined && searchText(words(item)).includes(needle));
     return rank > 0 ? [{ item, rank }] : [];
   });
   return ranked.sort((a, b) => b.rank - a.rank).map(({ item }) => item);

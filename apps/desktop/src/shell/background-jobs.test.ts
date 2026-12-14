@@ -4,6 +4,7 @@ import {
   DONE_MS,
   jobPercent,
   jobPillText,
+  jobRowText,
   jobText,
   pillJob,
   type BackgroundJobs,
@@ -137,14 +138,25 @@ describe('job texts', () => {
     expect(jobText(jobs.list()[0]!)).toBe('Đang xuất Excel Forecast');
     expect(jobs.busy('forecast')).toBe(true);
     expect(jobs.busy('export')).toBe(false);
-    file.fail(() => undefined, 'không ghi được vào thư mục exports');
+    file.fail(() => undefined, 'không ghi được file');
     // Why it failed, between what failed and the press that runs it again (bao-cao.html `#states`).
     expect(jobPillText(jobs.list()[0]!)).toBe(
-      'Xuất Excel Forecast không xong · không ghi được vào thư mục exports · bấm để thử lại',
+      'Xuất Excel Forecast không xong · không ghi được file · bấm để thử lại',
     );
     jobs.start('forecast', 'forecast').done('forecast_toan-bo_2026-11-10.xlsx');
     expect(jobText(onPill()!)).toBe('Đã xuất forecast_toan-bo_2026-11-10.xlsx');
     vi.advanceTimersByTime(DONE_MS);
     expect(jobPillText(onPill()!)).toBe('Xuất Excel Báo cáo không xong · bấm để thử lại');
+  });
+
+  it('says in the panel of today why a job failed, with no "bấm để thử lại": its row has Thử lại', () => {
+    jobs.start('export', 'export').fail(() => undefined, 'không lập được file');
+    jobs.start('backup', 'backup').fail(() => undefined);
+    jobs.start('forecast', 'forecast').done('forecast_toan-bo_2026-11-10.xlsx');
+    expect(jobs.list().map((job) => jobRowText(job))).toEqual([
+      'Đã xuất forecast_toan-bo_2026-11-10.xlsx',
+      'Sao lưu không xong',
+      'Xuất Excel Báo cáo không xong · không lập được file',
+    ]);
   });
 });

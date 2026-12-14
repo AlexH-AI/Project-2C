@@ -133,6 +133,10 @@ export const jobPillText = (job: BackgroundJob, name = ''): string =>
     ? joinParts([jobText(job, name), job.reason, t('jobs.retryHint')])
     : jobText(job, name);
 
+/** The words of its row in "Việc chạy nền": a failure says why; Thử lại beside it runs it again. */
+export const jobRowText = (job: BackgroundJob, name = ''): string =>
+  job.state === 'failed' ? joinParts([jobText(job, name), job.reason]) : jobText(job, name);
+
 /** "60%" of a job running whose progress is measured; none else. */
 export const jobPercent = (job: BackgroundJob): string | null =>
   job.state === 'running' && job.progress !== undefined

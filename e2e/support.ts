@@ -20,6 +20,13 @@ export async function readWorkbook(download: Download): Promise<ExcelJS.Workbook
   return workbook;
 }
 
+/** Opens the bytes of an `.xlsx`, as the exe got them (`export_write`), the way Excel would. */
+export async function workbookOf(bytes: readonly number[]): Promise<ExcelJS.Workbook> {
+  const workbook = new excel.Workbook();
+  await workbook.xlsx.load(Uint8Array.from(bytes).buffer);
+  return workbook;
+}
+
 /**
  * The WCAG contrast of two colours, 1 to 21: the one formula of luminance of the e2e (review #1414). Each
  * is an `rgb(…)` / `rgba(…)` as a browser writes it, painted on a white page; another syntax fails
@@ -712,6 +719,8 @@ export async function asExe(page: Page) {
     let aiGate: Promise<void> | undefined;
     let releaseAi = () => {};
     let key: string | null = null;
+    /** The names of `exports\`. */
+    const written = new Set<string>();
     const exe = {
       failSaves: false as boolean | string,
       destroyed: false,
@@ -743,7 +752,10 @@ export async function asExe(page: Page) {
         void callbacks.get(closeHandler)?.({ event: 'tauri://close-requested', id: 1 });
       },
     };
-    const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
+    const commands: Record<
+      string,
+      (args: Record<string, unknown>, options?: Record<string, unknown>) => unknown
+    > = {
       db_open: () => new ArrayBuffer(0),
       db_save: async () => {
         await saveGate;
@@ -761,9 +773,18 @@ export async function asExe(page: Page) {
       db_latest_backup: () => null,
       // The folder of a portable exe, as export_write's path below.
       data_folder: () => 'C:\\Project2C-data',
-      export_write: (args) => {
+      // As storage.rs: the name asked for, `-2`, `-3` … once taken, never over a file written. A
+      // wrapper of a test that passes on no header gets one name.
+      export_write: (args, options) => {
         exe.exports.push(new TextDecoder().decode(args as unknown as Uint8Array));
-        return 'C:\\Project2C-data\\exports\\export.p2cbackup';
+        const headers = options?.headers as Record<string, string> | undefined;
+        const name = headers?.['x-p2c-file-name'] ?? 'export.p2cbackup';
+        const dot = name.lastIndexOf('.');
+        let free = name;
+        for (let n = 2; written.has(free); n++)
+          free = `${name.slice(0, dot)}-${n}${name.slice(dot)}`;
+        written.add(free);
+        return `C:\\Project2C-data\\exports\\${free}`;
       },
       ai_key_status: () => key !== null,
       ai_key_set: (args) => {
@@ -818,10 +839,14 @@ export async function asExe(page: Page) {
           callbacks.set(id, callback);
           return id;
         },
-        async invoke(command: string, args: Record<string, unknown>) {
+        async invoke(
+          command: string,
+          args: Record<string, unknown>,
+          options?: Record<string, unknown>,
+        ) {
           const run = commands[command];
           if (!run) throw new Error(`unexpected command ${command}`);
-          return run(args);
+          return run(args, options);
         },
       },
     });

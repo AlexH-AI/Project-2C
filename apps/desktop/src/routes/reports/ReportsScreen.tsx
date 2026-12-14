@@ -14,7 +14,7 @@ import { briefPageCount } from './brief-view';
 import { initialLedgerState, type LedgerState } from './ledger-view';
 import { LedgerView } from './LedgerView';
 import { printBrief } from './print-brief';
-import { ExportNoticeLine, useReportExport } from './ReportExport';
+import { ExportButton, ExportNoticeLine, useReportExport } from './ReportExport';
 import { reportOpened, reportOpening } from './reports-view';
 
 /** The two faces of the screen (mockup bao-cao.html, G3 đợt e điểm 1, "A · Công tắc"). */
@@ -164,20 +164,11 @@ function ReportsBody() {
         onPeriod={changePeriod}
         today={today}
         viewing={viewing}
-        actions={
-          // Off by `aria-disabled` while it writes, which keeps the focus on it (DR6-186).
-          <Button
-            variant="primary"
-            aria-disabled={exporter.busy || undefined}
-            onClick={() => exporter.run(period)}
-          >
-            {exporter.busy ? t('reports.exporting') : t('reports.export')}
-          </Button>
-        }
+        actions={<ExportButton busy={exporter.busy} onClick={() => exporter.run(period)} />}
       />
       {exporter.notice && (
         <div data-print-hide>
-          <ExportNoticeLine notice={exporter.notice} />
+          <ExportNoticeLine notice={exporter.notice} told={exporter.told} />
         </div>
       )}
       <div data-part data-print-hide className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -218,10 +209,11 @@ function ReportsBody() {
         )}
       </div>
       {/* The face turned to rises once (chuyen-dong.html `#where`: "nội dung: Hiện một nhịp"); a
-          period or scope picked changes it at once. */}
+          period or scope picked changes it at once. Laid flat in print for Bản tin only: Sổ số,
+          printed by Ctrl+P, keeps the gap between its cards (review of PR 1846). */}
       <div
         key={face}
-        data-print-flow
+        data-print-flow={face === 'brief' || undefined}
         data-rise={switched ? '' : undefined}
         className={
           face === 'brief' && paperLight ? 'paper-stage flex flex-col gap-5' : 'flex flex-col gap-4'

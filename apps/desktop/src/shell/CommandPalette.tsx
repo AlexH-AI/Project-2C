@@ -2,11 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefOb
 import { NavIcon, StateNote, useLeaveBehind, type NavIconName } from '@p2c/ui';
 import { useTables, useToday } from '../data/AppDataContext';
 import { t } from '../i18n';
-import { customerIndex, foundIn } from '../routes/customers/customer-search';
+import { customerIndex } from '../routes/customers/customer-search';
+import { Lit, SearchOption, useSearchList } from '../routes/search-list';
 import { TeamMark } from '../routes/team/TeamLook';
 import { stageBadge } from '../routes/stage-badge';
 import { commandTitle, paletteResults, type Command } from './command-palette';
-import { CustomerName, useMasked, useMaskToggle, useNameMask } from './NameMask';
+import { CustomerName, ReadDots, useMasked, useMaskToggle, useNameMask } from './NameMask';
 import { askCommand } from './palette-commands';
 import { routeToHash, type Route } from './routes';
 import { SECTION_ICONS } from './Sidebar';
@@ -18,6 +19,7 @@ const COMMAND_AT: Record<Exclude<Command, 'mask'>, Route> = {
   customer: { screen: 'customers' },
   team: { screen: 'team' },
   export: { screen: 'reports' },
+  exportForecast: { screen: 'forecast' },
   backup: { screen: 'settings' },
 };
 const COMMAND_ICON: Record<Command, NavIconName> = {
@@ -25,30 +27,13 @@ const COMMAND_ICON: Record<Command, NavIconName> = {
   customer: 'plus',
   team: 'plus',
   export: 'export',
+  exportForecast: 'export',
   backup: 'data',
   mask: 'eye',
 };
 
-// The option and its pick as the search of Khách hàng draws them (C1, mockup `.pal-o`): 40 px here.
-const OPTION =
-  'relative flex min-h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-control-sm px-2.5 text-md whitespace-nowrap';
-const PICKED =
-  'bg-fill-2 win:before:absolute win:before:inset-y-2.5 win:before:left-0 win:before:w-0.75 win:before:rounded-full win:before:bg-accent';
 const KBD =
   'mr-1 rounded-chip bg-fill-2 px-1.5 py-0.5 text-xs text-fg-2 inset-ring inset-ring-hairline';
-
-/** The part typed, lit (mockup `.pal-o mark`). */
-function Lit({ text, query }: { text: string; query: string }) {
-  const at = foundIn(text, query);
-  if (!at) return text;
-  return (
-    <>
-      {text.slice(0, at[0])}
-      <mark className="bg-transparent font-bold text-accent">{text.slice(...at)}</mark>
-      {text.slice(at[1])}
-    </>
-  );
-}
 
 type Named = { readonly name: string } | undefined;
 /** What a row says after its name: drawn, and in the `title` a hover reads the row whole by. */
@@ -81,7 +66,6 @@ export function CommandPalette({
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
   const { customers, people, teams } = useTables();
   const today = useToday();
   const { masked } = useNameMask();
@@ -206,16 +190,13 @@ export function CommandPalette({
     ],
   ];
   const options = groups.flatMap(([, list]) => list);
-  const at = Math.min(active, options.length - 1);
-  // The option picked stays in view of the list, as `move()` of the mockup keeps it (ui2.js).
-  const picked = options[at] && `${id}-${options[at].key}`;
-  useEffect(() => {
-    if (picked) document.getElementById(picked)?.scrollIntoView({ block: 'nearest' });
-  }, [picked]);
   const pick = (option: Option) => {
     onClose();
     option.pick();
   };
+  // Esc with something typed closes too: the bar has no text of its own to clear.
+  const optionId = (option: Option) => `${id}-${option.key}`;
+  const list = useSearchList(options, query, onClose, pick, optionId);
 
   return (
     <dialog
@@ -242,25 +223,18 @@ export function CommandPalette({
           role="combobox"
           aria-label={t('palette.label')}
           aria-autocomplete="list"
-          aria-expanded={options.length > 0}
+          aria-expanded={list.open}
           aria-controls={`${id}-list`}
-          aria-activedescendant={picked}
+          aria-activedescendant={list.picked && optionId(list.picked)}
           placeholder={t('palette.placeholder')}
           autoComplete="off"
           spellCheck={false}
           value={query}
           onChange={(event) => {
-            setActive(0);
+            list.restart();
             setQuery(event.target.value);
           }}
-          onKeyDown={(event) => {
-            const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-            if (step && options.length > 0)
-              setActive((at + step + options.length) % options.length);
-            else if (event.key === 'Enter' && options[at]) pick(options[at]);
-            else return;
-            event.preventDefault();
-          }}
+          {...list.field}
           className="h-full min-w-0 flex-1 bg-transparent text-title text-fg outline-none placeholder:text-fg-3"
         />
         <kbd className={KBD}>{t('palette.key.close')}</kbd>
@@ -269,11 +243,13 @@ export function CommandPalette({
         id={`${id}-list`}
         role="listbox"
         aria-label={t('palette.label')}
+        // A press on the list keeps the focus in the field, where ↑ ↓ and Enter go on.
+        onMouseDown={(event) => event.preventDefault()}
         className="max-h-117.5 min-h-0 overflow-y-auto px-1.5 pt-1 pb-1.5 empty:p-0"
       >
         {groups.map(
-          ([name, list], group) =>
-            list.length > 0 && (
+          ([name, rows], group) =>
+            rows.length > 0 && (
               <div
                 key={name}
                 role="group"
@@ -286,21 +262,20 @@ export function CommandPalette({
                 >
                   {name}
                 </span>
-                {list.map((option) => (
-                  <div
+                {rows.map((option) => (
+                  <SearchOption
                     key={option.key}
-                    id={`${id}-${option.key}`}
-                    role="option"
-                    aria-selected={option === options[at]}
-                    onClick={() => pick(option)}
-                    className={`${OPTION} ${option === options[at] ? PICKED : 'hover:bg-fill-1'}`}
+                    id={optionId(option)}
+                    picked={option === list.picked}
+                    onPick={() => pick(option)}
+                    tall
                   >
                     {option.face}
                     <span className="min-w-11 text-right text-xs text-fg-2">
                       {option.kind}
-                      {option === options[at] && ` ${t('palette.kind.picked')}`}
+                      {option === list.picked && ` ${t('palette.kind.picked')}`}
                     </span>
-                  </div>
+                  </SearchOption>
                 ))}
               </div>
             ),
@@ -312,7 +287,8 @@ export function CommandPalette({
           <StateNote
             size="card"
             icon="search"
-            title={t('palette.none', { text: query.trim() })}
+            // What is typed may hold a name: masked, it shows as dots read "đã ẩn", as on Khách hàng.
+            title={<ReadDots text={t('palette.none', { text: shown.text(query.trim()) })} />}
             next={t('palette.noneNext')}
           />
         </div>

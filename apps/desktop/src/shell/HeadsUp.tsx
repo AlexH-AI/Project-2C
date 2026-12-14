@@ -16,6 +16,7 @@ import { openForecastAt } from '../routes/forecast/forecast-view';
 import {
   jobPercent,
   jobPillText,
+  jobRowText,
   jobText,
   pillJob,
   useJobs,
@@ -224,7 +225,9 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
           setOpen(false);
           job.retry?.();
         }}
-        className={`press btn-default inline-flex h-8.5 max-w-95 min-w-0 cursor-pointer items-center gap-2 rounded-control pr-3.25 pl-2.75 text-md whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${failed ? 'outline-1 -outline-offset-1 outline-danger' : ''}`}
+        // A failure says what failed, why, and that a press runs it again: wider from 1440 px,
+        // which reads it whole; a narrower window keeps the room of the name (review of PR 1766).
+        className={`press btn-default inline-flex h-8.5 max-w-95 min-w-0 cursor-pointer items-center gap-2 rounded-control pr-3.25 pl-2.75 text-md whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${failed ? 'outline-1 -outline-offset-1 outline-danger wide:max-w-140' : ''}`}
       >
         {job ? (
           <JobFace job={job} name={jobName!} narrow={narrow} />
@@ -469,10 +472,10 @@ function TodayPanel({
             <li key={job.id} className="flex min-h-8 flex-none items-center gap-2 py-1">
               <JobIcon job={job} />
               <span
-                title={jobText(job, nameOf(job.customerId))}
+                title={jobRowText(job, nameOf(job.customerId))}
                 className="min-w-0 flex-1 truncate"
               >
-                {jobText(job, nameOf(job.customerId))}
+                {jobRowText(job, nameOf(job.customerId))}
               </span>
               {job.state === 'failed' ? (
                 <Button size="sm" onClick={() => onRetry(job)}>

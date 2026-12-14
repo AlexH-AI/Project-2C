@@ -1517,29 +1517,31 @@ test('customer mask on: Bản tin stays masked on screen, shows full name in Xem
 
 // Review notes, T-591 (mockup bao-cao.html `#print`, ui2.css `.paper.light .b-out`): the navy of
 // the logo needs no outline on white, so light paper and print show its bare pieces. The images of
-// the tree: the outlined ones 44 px wide a scale (`Brand`), the bare one 264.
+// the tree and of "Heritas": the outlined ones 44 and 112 px wide a scale (`Brand`), the bare ones
+// 264 and 450; the line "L-CRM" is one image, 395, in both (review of PR 1846: every image read).
 test('the letterhead shows the outlined logo on the dark page, the bare one on light paper and in print', async ({
   page,
 }) => {
   await page.goto('/#/reports');
-  const tree = () =>
+  const widths = () =>
     firstPage(page)
       .getByRole('img', { name: 'Heritas L-CRM' })
       .locator('img')
-      .first()
-      .evaluate((img: HTMLImageElement) => img.naturalWidth);
-  await expect.poll(tree).toBeGreaterThan(0);
-  expect(await tree()).toBeLessThan(264);
+      .evaluateAll((images: HTMLImageElement[]) => images.map((img) => img.naturalWidth));
+  const BARE = [264, 450, 395];
+  const outlined = async () =>
+    (await widths()).map((width, at) => (width > 0 && width < BARE[at]! ? 'outlined' : width));
+  await expect.poll(outlined).toEqual(['outlined', 'outlined', 395]);
 
   const preview = page.getByRole('button', { name: 'Xem bản in' });
   await preview.click();
-  await expect.poll(tree).toBe(264);
+  await expect.poll(widths).toEqual(BARE);
   await preview.click();
   await expect(preview).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(tree).toBeLessThan(264);
+  await expect.poll(outlined).toEqual(['outlined', 'outlined', 395]);
 
   await page.emulateMedia({ media: 'print' });
-  await expect.poll(tree).toBe(264);
+  await expect.poll(widths).toEqual(BARE);
   await page.emulateMedia({ media: 'screen' });
 });
 
@@ -1578,4 +1580,17 @@ test('print leaves the save warning and a toast off the paper, and lays flat wha
   ).toEqual(['block', 'block', 'block']);
   await page.emulateMedia({ media: 'screen' });
   await expect(warning).toBeVisible();
+});
+
+// Review of PR 1846: Sổ số, printed by Ctrl+P, is no Bản tin: nothing of it lies flat, and its
+// four numbers keep their gap of 16 px over the table under them.
+test('print of Sổ số keeps the gap between its cards', async ({ page }) => {
+  const { summary } = await openReports(page);
+  await page.emulateMedia({ media: 'print' });
+  const gap = await summary.evaluate(
+    (card) =>
+      card.nextElementSibling!.getBoundingClientRect().top - card.getBoundingClientRect().bottom,
+  );
+  expect(Math.round(gap)).toBe(16);
+  await page.emulateMedia({ media: 'screen' });
 });
