@@ -224,10 +224,10 @@ function commit(sqlite: SqlJsDatabase): void {
 
 /**
  * The pragmas a connection starts without: foreign keys, and recursive triggers, so that REPLACE
- * runs the delete triggers of the rows it removes. The append-only tables (0003, 0006, 0008, 0011)
+ * runs the delete triggers of the rows it removes. The append-only tables (0003, 0006, 0008, 0022)
  * refuse every edit and every delete but those TR-11 and D11 allow (the purge takes the rows of a
  * deleted customer; a fact changes its status); without them `INSERT OR REPLACE` would edit a note
- * or an analysis of a customer in use (DR6-113). No trigger changes a table, so none recurses.
+ * or an analysis of any customer (DR6-113, NER6-A6). No trigger changes a table, so none recurses.
  */
 function enableConnectionPragmas(sqlite: SqlJsDatabase): void {
   sqlite.run('PRAGMA foreign_keys = ON');

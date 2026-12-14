@@ -759,9 +759,9 @@ describe('migrating a saved database', () => {
 
     const db = await openDatabase({ bytes: old.export() });
 
-    // The triggers of 0003 and 0011, as they were.
+    // The triggers of 0003 and 0011 then, of a new database now (0022).
     expect(triggers.map(([name]) => name)).toEqual(['kyc_notes_no_delete', 'kyc_notes_no_update']);
-    expect(kycNoteTriggers(db.sqlite)).toEqual(triggers);
+    expect(kycNoteTriggers(db.sqlite)).toEqual(kycNoteTriggers((await openDatabase()).sqlite));
     expect(() => db.sqlite.run("UPDATE kyc_notes SET text = 'Ba con' WHERE id = 'n2'")).toThrow(
       /append-only/,
     );
@@ -782,10 +782,9 @@ describe('migrating a saved database', () => {
       );
     expect(note('n3', 'RE')).toThrow(/CHECK constraint failed: kyc_notes_source/);
     note('n4', 'RM')();
-    // A deleted customer's notes still go with the purge of Thùng rác (0011).
+    // A deleted customer's notes still go with the purge of Thùng rác (0011, 0022).
     db.sqlite.run("UPDATE customers SET deleted_at = 'y' WHERE id = 'c'");
-    db.sqlite.run("DELETE FROM kyc_facts WHERE customer_id = 'c'");
-    db.sqlite.run("DELETE FROM kyc_notes WHERE customer_id = 'c'");
+    purgeTrash(db);
     expect(rowsOf(db.sqlite, 'kyc_notes')).toEqual([]);
   });
 
@@ -840,7 +839,6 @@ describe('migrating a saved database', () => {
     const before = tables.map((table) => rowsOf(old.sqlite, table));
     const columnsBefore = OWNED.map((table) => columnNames(old, table));
     const indexes = schemaOf(old.sqlite, 'index');
-    const triggers = schemaOf(old.sqlite, 'trigger');
 
     const db = await openDatabase({ bytes: old.export() });
 
@@ -880,7 +878,9 @@ describe('migrating a saved database', () => {
       db.sqlite.exec("SELECT type, name FROM sqlite_master WHERE instr(sql, 're_id') > 0"),
     ).toEqual([]);
     expect(schemaOf(db.sqlite, 'index')).toEqual(indexes);
-    expect(schemaOf(db.sqlite, 'trigger')).toEqual(triggers);
+    // Every trigger, as a new database has them (0022 rewrote three after this file).
+    const latest = await openDatabase();
+    expect(schemaOf(db.sqlite, 'trigger')).toEqual(schemaOf(latest.sqlite, 'trigger'));
     expect(db.sqlite.exec('PRAGMA foreign_key_check')).toEqual([]);
   });
 
@@ -981,7 +981,7 @@ describe('migrating a saved database', () => {
     }
     db.sqlite.run("UPDATE customers SET rm_id = 'an' WHERE id = 'c2'");
     expect(listCustomers(db).map((c) => c.rmId)).toEqual(['an', 'an']);
-    // The triggers of 0011 read customers: a live customer's note stays, the deleted one's goes.
+    // The triggers of 0022 read customers: a live customer's note stays, the deleted one's goes.
     expect(() => db.sqlite.run("DELETE FROM kyc_notes WHERE id = 'n1'")).toThrow(/append-only/);
     expect(purgeTrash(db).counts).toMatchObject({ customers: 1, customerRecords: { kycNotes: 1 } });
     expect(rowsOf(db.sqlite, 'kyc_notes').map(([id]) => id)).toEqual(['n1']);

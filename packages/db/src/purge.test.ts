@@ -13,6 +13,7 @@ import { countRecords } from './counts';
 import {
   createCustomer,
   getCustomer,
+  restoreCustomer,
   softDeleteCustomer,
   updateCustomerProfile,
 } from './customers';
@@ -857,10 +858,13 @@ describe('the triggers of KYC notes, facts and AI analyses (D11, ADR-0008 phụ 
     expect(dump(db)).toEqual(before);
   });
 
-  it('let those of a deleted customer go, and only those, still never edited', async () => {
+  // NER6-A6: a REPLACE runs the delete triggers (DR6-113), which let a deleted customer's rows go:
+  // it edited them, and restoring the customer brought the edit back.
+  it('refuse to edit, replace or delete those of a deleted customer, which only the purge takes', async () => {
     const { db, rm } = await setup(TODAY);
     const live = withKyc(db, rm.id, 'Lan');
     const gone = withKyc(db, rm.id, 'Huệ');
+    const atDelete = dump(db);
     softDeleteCustomer(db, gone.id);
     const run = statement(db, gone.id);
     const kyc = (customerId: string) =>
@@ -870,7 +874,6 @@ describe('the triggers of KYC notes, facts and AI analyses (D11, ADR-0008 phụ 
 
     expect(run("UPDATE kyc_notes SET text = 'sửa'")).toThrow(/append-only/);
     expect(run('UPDATE kyc_facts SET value_json = \'"Bác sĩ"\'')).toThrow(/append-only/);
-    expect(run("UPDATE kyc_facts SET status = 'superseded', updated_at = 'x'")).not.toThrow();
     expect(run('UPDATE ai_analyses SET attempts = 2')).toThrow(/append-only/);
     // A customer in the trash frees nothing of a live one's: one statement over both customers
     // deletes nothing, in any of the three tables.
@@ -878,12 +881,54 @@ describe('the triggers of KYC notes, facts and AI analyses (D11, ADR-0008 phụ 
       expect(() => db.sqlite.run(`DELETE FROM ${table}`)).toThrow(/append-only/);
       expect(statement(db, live.id)(`DELETE FROM ${table}`)).toThrow(/append-only/);
     }
+    // Nor anything of its own (NER6-A6).
+    for (const history of HISTORY) {
+      expect(replaceRow(db, gone.id, history, 'INSERT OR REPLACE INTO')).toThrow(/append-only/);
+    }
     expect(kyc(gone.id)).toEqual([1, 1, 1]);
-    expect(run('DELETE FROM ai_analyses')).not.toThrow();
-    expect(run('DELETE FROM kyc_facts')).not.toThrow();
-    expect(run('DELETE FROM kyc_notes')).not.toThrow();
+    expect(run('DELETE FROM ai_analyses')).toThrow(/append-only/);
+    expect(run('DELETE FROM kyc_facts')).toThrow(/append-only/);
+    expect(run('DELETE FROM kyc_notes')).toThrow(/append-only/);
+    restoreCustomer(db, gone.id);
+    const kycOf = (rows: ReturnType<typeof dump>) => HISTORY.map(([table]) => rows[table]);
+    expect(kycOf(dump(db))).toEqual(kycOf(atDelete));
+    softDeleteCustomer(db, gone.id);
+    expect(run("UPDATE kyc_facts SET status = 'superseded', updated_at = 'x'")).not.toThrow();
+    // Its rows hold on to the customer: with foreign keys on, only the purge deletes it for good.
+    expect(() => db.sqlite.run('DELETE FROM customers WHERE id = ?', [gone.id])).toThrow(
+      /FOREIGN KEY/,
+    );
+    purgeTrash(db);
     expect(kyc(gone.id)).toEqual([0, 0, 0]);
     expect(kyc(live.id)).toEqual([1, 1, 1]);
+  });
+});
+
+describe('the migration of NER6-A6 (0022)', () => {
+  it('opens a database saved before it with its data, then only the purge takes a deleted customer’s rows', async () => {
+    const now = () => new Date(Date.UTC(2026, 9, 11, 11));
+    const fix = MIGRATIONS.find((m) => m.tag === '0022_kyc_rows_go_with_customer')!;
+    const old = await openDatabase({ migrations: MIGRATIONS.filter((m) => m.id < fix.id), now });
+    const team = createTeam(old, { name: 'Sao Mai' });
+    const rm = createPerson(old, { name: 'An', role: 'RM', teamId: team.id });
+    withKyc(old, rm.id, 'Lan');
+    const gone = withKyc(old, rm.id, 'Huệ');
+    softDeleteCustomer(old, gone.id);
+    const saved = dump(old);
+
+    const migrated = await openDatabase({ bytes: old.export(), now });
+
+    expect(migrated.schemaVersion()).toBe(LATEST_SCHEMA_VERSION);
+    for (const history of HISTORY) {
+      expect(replaceRow(migrated, gone.id, history, 'REPLACE INTO')).toThrow(/append-only/);
+    }
+    expect(dump(migrated)).toEqual(saved);
+    expect(purgeTrash(migrated).counts).toMatchObject({
+      customers: 1,
+      customerRecords: { kycNotes: 1, aiAnalyses: 1 },
+    });
+    // The live customer's note stays.
+    expect(countOf(migrated, 'SELECT COUNT(*) FROM kyc_notes')).toBe(1);
   });
 });
 

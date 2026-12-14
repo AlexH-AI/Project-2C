@@ -120,11 +120,10 @@ const COUNTS = `SELECT
 /**
  * Children before the rows they point to. A transition goes only once withdrawn: a live one never
  * points to a deleted appointment (D7, rule 4), and if one did, the check of `purgeTrash` refuses.
+ * The KYC notes, facts and AI analyses follow their customers: their delete triggers let a row go
+ * only once its customer is gone for good, which only the purge does (0022, NER6-A6).
  */
 const PURGE = [
-  `DELETE FROM ai_analyses WHERE ${OF_DELETED_CUSTOMER}`,
-  `DELETE FROM kyc_facts WHERE ${OF_DELETED_CUSTOMER}`,
-  `DELETE FROM kyc_notes WHERE ${OF_DELETED_CUSTOMER}`,
   `DELETE FROM kyc_versions WHERE ${OF_DELETED_CUSTOMER}`,
   `DELETE FROM stage_transitions WHERE ${OF_DELETED_CUSTOMER}
     OR (deleted_at IS NOT NULL AND appointment_id IN (SELECT id FROM appointments WHERE ${GONE_APPOINTMENT}))`,
@@ -133,6 +132,9 @@ const PURGE = [
   `DELETE FROM appointments WHERE ${GONE_APPOINTMENT}`,
   `DELETE FROM policies WHERE deleted_at IS NOT NULL OR ${OF_DELETED_CUSTOMER}`,
   'DELETE FROM customers WHERE deleted_at IS NOT NULL',
+  'DELETE FROM ai_analyses WHERE customer_id NOT IN (SELECT id FROM customers)',
+  'DELETE FROM kyc_facts WHERE customer_id NOT IN (SELECT id FROM customers)',
+  'DELETE FROM kyc_notes WHERE customer_id NOT IN (SELECT id FROM customers)',
   `DELETE FROM people WHERE deleted_at IS NOT NULL AND ${notKept('$people')}`,
   // The KPI tháng of a purged team go with it (D1; golden D `forecast.md` mục 4 điểm 11).
   `DELETE FROM team_targets WHERE team_id IN

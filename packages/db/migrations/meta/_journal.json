@@ -155,6 +155,13 @@
       "when": 1795529255829,
       "tag": "0021_forecast_case_size_at",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797279797288,
+      "tag": "0022_kyc_rows_go_with_customer",
+      "breakpoints": true
     }
   ]
 }
