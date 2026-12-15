@@ -541,11 +541,21 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
   page.evaluate(() => {
     const VIETNAMESE = /[ăâêôơưđàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/iu;
     // A tone or letter mark NFC leaves apart, on a letter it does not compose with, still counts.
-    const MARK = /[̀-̛̣̃̆̉]/u;
+    const MARK = /[\u0300-\u0303\u0306\u0309\u031b\u0323]/u;
     const isVietnamese = (text: string) => VIETNAMESE.test(text) || MARK.test(text);
-    // Text clipped for a screen reader only (`sr-only`) is shown: it is heard.
-    const shown = (element: Element) =>
-      element.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
+    // Text clipped for a screen reader only (`sr-only`) is shown: it is heard. An element with no
+    // box (`display: contents`) shows its text where its parent shows it.
+    const shown = (element: Element): boolean => {
+      const style = getComputedStyle(element);
+      if (style.display !== 'contents') {
+        return element.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
+      }
+      return (
+        style.visibility === 'visible' &&
+        element.parentElement !== null &&
+        shown(element.parentElement)
+      );
+    };
     const describe = (element: Element) => {
       const parts: string[] = [];
       for (
@@ -570,9 +580,17 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
-      if (!parent || parent.closest('script, style, noscript, template') || !shown(parent))
+      if (!parent || parent.closest('script, style, noscript, template, select') || !shown(parent))
         continue;
       add(node.textContent ?? '', describe(parent));
+    }
+    // A select draws its choices itself, none of them with a box of its own: closed, the one
+    // chosen; drawn as a list (`multiple`, `size` over 1), every one.
+    for (const select of document.body.querySelectorAll('select')) {
+      if (!shown(select)) continue;
+      const choices =
+        select.multiple || select.size > 1 ? [...select.options] : [...select.selectedOptions];
+      for (const choice of choices) add(choice.text, describe(select));
     }
     for (const element of document.body.querySelectorAll('[aria-label], [title], [placeholder]')) {
       if (!shown(element)) continue;

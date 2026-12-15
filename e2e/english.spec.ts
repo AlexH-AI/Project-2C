@@ -27,6 +27,18 @@ async function expectEnglishSetInUsd(page: Page) {
   await expect(main).not.toContainText(/\d (tr|tỷ)(?!\p{L})/u);
 }
 
+/**
+ * VND data in Vietnamese: the page in Vietnamese once the screen shows (until the data opens it has
+ * the machine's language, so earlier it would pass too soon), and the Vietnamese sample set.
+ */
+async function expectVietnameseSet(page: Page) {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  for (const team of VIETNAMESE_TEAMS) {
+    await expect(teamRows(page).filter({ hasText: team })).toHaveCount(1);
+  }
+}
+
 test('USD data opens in English: the page, the period picker, dollars and the English sample set', async ({
   page,
 }) => {
@@ -73,12 +85,7 @@ test('without the option, or with a code it does not know, web mode opens VND da
 }) => {
   for (const open of [() => gotoDemo(page, 'VND', '#/overview'), () => page.goto('/?demo=JPY')]) {
     await open();
-    // Once the screens show: until the data opens the page has the machine's language.
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-    for (const team of VIETNAMESE_TEAMS) {
-      await expect(teamRows(page).filter({ hasText: team })).toHaveCount(1);
-    }
+    await expectVietnameseSet(page);
   }
 });
 
@@ -87,11 +94,7 @@ test('without the option, or with a code it does not know, web mode opens VND da
 test('the exe leaves `?demo=` alone and opens VND data in Vietnamese', async ({ page }) => {
   await asExe(page);
   await page.goto('/?demo=USD#/overview');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  for (const team of VIETNAMESE_TEAMS) {
-    await expect(teamRows(page).filter({ hasText: team })).toHaveCount(1);
-  }
+  await expectVietnameseSet(page);
 });
 
 test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a page in English', async ({
@@ -116,24 +119,37 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <p style="display: none">Đã lưu</p>
       <p style="visibility: hidden">Lịch hẹn</p>
       <div style="display: none"><button aria-label="Đóng">x</button></div>
+      <select><option>All RMs</option><option>Lê Thu Hà</option></select>
+      <div hidden><div style="display: contents">Chưa dịch</div></div>
     </main>`);
   expect(await vietnameseTextOn(page)).toEqual([]);
 
-  // Text, the three attributes, a word typed decomposed (NFD) and one for a screen reader only.
+  // Text, the three attributes, a word typed decomposed (NFD), one for a screen reader only, text
+  // straight in an element with no box (`display: contents`), the choice a closed select shows (not
+  // its other choices), and every choice of a select drawn as a list.
   await page.setContent(`
     <main>
       <button aria-label="Đóng hộp" title="Đóng">x</button>
       <input placeholder="Tìm KH">
       <p id="cancel">${'Hủy'.normalize('NFD')}</p>
       <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Đã chọn</span>
+      <div id="note" style="display: contents">Chưa dịch</div>
+      <select id="rm"><option value="">Tất cả RM</option><option>Lê Thu Hà</option></select>
+      <select id="kind" size="3"><option>Một lần</option><option>Hằng tháng</option></select>
     </main>`);
-  expect(await vietnameseTextOn(page)).toEqual(
+  const found = await vietnameseTextOn(page);
+  expect(found).toEqual(
     expect.arrayContaining([
       { text: 'Đóng hộp', where: 'main > button @aria-label' },
       { text: 'Đóng', where: 'main > button @title' },
       { text: 'Tìm KH', where: 'main > input @placeholder' },
       { text: 'Hủy', where: 'main > p#cancel' },
       { text: 'Đã chọn', where: 'main > span' },
+      { text: 'Chưa dịch', where: 'main > div#note' },
+      { text: 'Tất cả RM', where: 'main > select#rm' },
+      { text: 'Một lần', where: 'main > select#kind' },
+      { text: 'Hằng tháng', where: 'main > select#kind' },
     ]),
   );
+  expect(found).toHaveLength(9);
 });
