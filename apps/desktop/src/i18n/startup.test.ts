@@ -61,7 +61,9 @@ describe('the language of a run', () => {
     expect((await loadWith(null, 'VND')).appLanguage()).toBe('vi');
   });
 
-  // The currency is in the database, opened after the i18n loaded: the screens load after it.
+  // The currency is in the database, opened after the i18n loaded: the screens load after it. This
+  // follows the order of main.tsx; that main.tsx keeps it is checked on the web build, on USD data
+  // (e2e/english.spec.ts: the period picker in English).
   it('is English for data not in VND, though the machine stored Vietnamese', async () => {
     const { t, PERIOD_LABELS, appLanguage, dataCurrency } = await loadWith('vi', 'USD');
     expect(dataCurrency()).toBe('USD');

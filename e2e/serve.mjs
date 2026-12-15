@@ -19,6 +19,9 @@ const { preview, runnerImport } = await import(pathToFileURL(vite).href);
 
 // The pinned day's simulated data, seeded once here with the app's own code: every page load
 // opens this file instead of seeding again (DR-79). seed-timing.spec.ts blocks it to time the seed.
+// One file per currency the specs open: VND, and USD and EUR through `?demo=` (gotoDemo of
+// support.ts); another currency seeds in the page.
+const CURRENCIES = ['VND', 'USD', 'EUR'];
 const anchor = process.env.VITE_DEMO_ANCHOR;
 if (anchor) {
   const load = async (id) =>
@@ -29,7 +32,12 @@ if (anchor) {
   );
   const day = parseDate(anchor);
   if (!day) throw new Error(`VITE_DEMO_ANCHOR is not a date: ${anchor}`);
-  await writeFile(resolve(app, 'dist', demoSnapshotName(day)), await buildDemoSnapshot(day));
+  for (const currency of CURRENCIES) {
+    await writeFile(
+      resolve(app, 'dist', demoSnapshotName(day, currency)),
+      await buildDemoSnapshot(day, currency),
+    );
+  }
 }
 
 const server = await preview({

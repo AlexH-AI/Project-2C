@@ -1,6 +1,6 @@
 # apps/desktop — app Tauri 2 + React UI
 
-Vỏ Tauri (`src-tauri/`, Rust: lệnh đọc / ghi file, ADR-0016; lệnh AI `ai_complete`, `ai_key_*` giữ key và gọi OpenCode, ADR-0009 D-1) và UI React (`src/`). Chạy web không cần Tauri: `pnpm dev:web` (DB trong bộ nhớ, seed mỗi lần mở).
+Vỏ Tauri (`src-tauri/`, Rust: lệnh đọc / ghi file, ADR-0016; lệnh AI `ai_complete`, `ai_key_*` giữ key và gọi OpenCode, ADR-0009 D-1) và UI React (`src/`). Chạy web không cần Tauri: `pnpm dev:web` (DB trong bộ nhớ, seed mỗi lần mở). Bản web mở dữ liệu mẫu của tiền tệ khác VND (giao diện English) khi địa chỉ có `?demo=<mã>` trước dấu `#`, một trong bảy mã của `CURRENCY_CODES` (vd. `http://localhost:1420/?demo=USD#/overview`; e2e: `gotoDemo` của `e2e/support.ts`); mã lạ thì mở VND, exe bỏ qua tham số (`demoCurrencyOf` của `src/data/demo-snapshot.ts`).
 
 Thư mục dữ liệu của app (`platform::data_dir`, module `src-tauri/src/platform/`; ADR-0019 §2), chọn một lần mỗi lần chạy: bản debug (`pnpm dev`) `Project2C-data` cạnh file chạy, trên cả hai nền tảng; Windows bản cài `%LOCALAPPDATA%\com.heritas.lcrm\`, chế độ portable khi có thư mục `Project2C-data\` cạnh exe thì dùng nó; macOS `~/Library/Application Support/com.heritas.lcrm/`. Cùng tên file và thư mục con.
 
