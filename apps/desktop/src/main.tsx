@@ -6,7 +6,7 @@ import { parseDate } from '@p2c/domain';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { tauriOpenCode } from './data/ai-tauri';
 import { openAppData } from './data/app-data';
-import { fetchDemoSnapshot } from './data/demo-snapshot';
+import { demoCurrencyOf, fetchDemoSnapshot } from './data/demo-snapshot';
 import { tauriStorage } from './data/tauri-storage';
 import { t } from './i18n';
 import { appLanguage, setDataCurrency } from './i18n/language';
@@ -22,6 +22,9 @@ const render = (node: ReactNode) => root.render(<StrictMode>{node}</StrictMode>)
 
 // A new database gets simulated data anchored today; e2e builds pin the day (spec §7).
 const pinnedDay = parseDate(String(import.meta.env.VITE_DEMO_ANCHOR ?? ''));
+// Web mode opens the simulated data of another currency on request, `?demo=USD` (e2e,
+// `pnpm dev:web`); the exe never does (ADR-0018 §7).
+const demoCurrency = demoCurrencyOf(window.location.search, isTauri());
 
 // The machine's language until the data opens (ADR-0018 §1); `index.html` says `vi`.
 document.documentElement.lang = appLanguage();
@@ -52,10 +55,12 @@ async function start(): Promise<ReactNode> {
     storage,
     locateFile: () => wasmUrl,
     today: pinnedDay ? () => pinnedDay : undefined,
-    // e2e serves the pinned day's data already seeded (DR-79); without the file the app seeds. The
-    // exe's stand-in opens it too (T-481): seeding in the page now and then fails on Playwright's
-    // WebKit (DS-10). Only e2e builds pin a day, so the exe itself seeds on its first start.
-    snapshot: pinnedDay ? (day) => fetchDemoSnapshot(day) : undefined,
+    demoCurrency,
+    // e2e serves the pinned day's data already seeded (DR-79), in VND, USD and EUR; without the
+    // file the app seeds. The exe's stand-in opens it too (T-481): seeding in the page now and then
+    // fails on Playwright's WebKit (DS-10). Only e2e builds pin a day, so the exe itself seeds on
+    // its first start.
+    snapshot: pinnedDay ? (day, currency) => fetchDemoSnapshot(day, currency) : undefined,
     // OpenCode needs Rust; web mode runs the Mock only (spec Phase 5 §4.1).
     ai: isTauri() ? { opencode: tauriOpenCode(invoke) } : undefined,
   });

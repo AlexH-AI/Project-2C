@@ -7,6 +7,7 @@ import {
   type Page,
 } from '@playwright/test';
 import type ExcelJS from '../apps/desktop/node_modules/exceljs';
+import type { CurrencyCode } from '../packages/domain/src/money';
 
 // ExcelJS is a dependency of the app only; read it from there rather than add it to the root.
 const excel = createRequire(new URL('../apps/desktop/package.json', import.meta.url))(
@@ -511,6 +512,77 @@ export async function gotoScreen(page: Page, path: string) {
   const here = page.url();
   if (!URL.canParse(path, here) || new URL(path, here).href !== here) await page.goto(path);
 }
+
+/**
+ * Opens the web build on the simulated data of `currency` (`?demo=`, apps/desktop/CLAUDE.md), at
+ * `hash` (`#/…`), as `gotoScreen` does: VND without the option, as every other spec opens. e2e/serve.mjs
+ * seeds VND, USD and EUR beforehand; another currency seeds in the page. The option lives before
+ * the `#`, so a bare `/#/…` path opens VND data again: on other data, move on through the app's
+ * links or this.
+ */
+export async function gotoDemo(page: Page, currency: CurrencyCode, hash = '') {
+  await gotoScreen(page, currency === 'VND' ? `/${hash}` : `/?demo=${currency}${hash}`);
+}
+
+/** Text in Vietnamese still on a page, and where: what a screen in English has left to translate. */
+export interface VietnameseText {
+  readonly text: string;
+  /** The element, from up to four levels above it, and the attribute when the text is one. */
+  readonly where: string;
+}
+
+/**
+ * The Vietnamese text a person sees or hears on the page now: the text of every element shown, and
+ * its `aria-label`, `title` and `placeholder`. Vietnamese is a letter of its alphabet with a mark
+ * (`ă`, `ế`, `ợ`…), composed or not, or đ / Đ: `·`, `–`, `…`, `€` and the like in English text are
+ * not.
+ */
+export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
+  page.evaluate(() => {
+    const VIETNAMESE = /[ăâêôơưđàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/iu;
+    // A tone or letter mark NFC leaves apart, on a letter it does not compose with, still counts.
+    const MARK = /[̀-̛̣̃̆̉]/u;
+    const isVietnamese = (text: string) => VIETNAMESE.test(text) || MARK.test(text);
+    // Text clipped for a screen reader only (`sr-only`) is shown: it is heard.
+    const shown = (element: Element) =>
+      element.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
+    const describe = (element: Element) => {
+      const parts: string[] = [];
+      for (
+        let at: Element | null = element;
+        at && at !== document.body && parts.length < 4;
+        at = at.parentElement
+      ) {
+        const role = at.getAttribute('role');
+        parts.unshift(`${at.localName}${at.id ? `#${at.id}` : ''}${role ? `[role=${role}]` : ''}`);
+      }
+      return parts.join(' > ');
+    };
+    const found: { text: string; where: string }[] = [];
+    // Composed, as it is matched and as a test writes it.
+    const add = (text: string, where: string) => {
+      const clean = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+      if (!isVietnamese(clean)) return;
+      if (!found.some((item) => item.text === clean && item.where === where)) {
+        found.push({ text: clean, where });
+      }
+    };
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('script, style, noscript, template') || !shown(parent))
+        continue;
+      add(node.textContent ?? '', describe(parent));
+    }
+    for (const element of document.body.querySelectorAll('[aria-label], [title], [placeholder]')) {
+      if (!shown(element)) continue;
+      for (const name of ['aria-label', 'title', 'placeholder']) {
+        const value = element.getAttribute(name);
+        if (value) add(value, `${describe(element)} @${name}`);
+      }
+    }
+    return found;
+  });
 
 /** The transform and the opacity of a frame of a move. */
 interface Frame {

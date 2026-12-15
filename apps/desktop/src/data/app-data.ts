@@ -207,13 +207,26 @@ export interface OpenAppDataOptions {
    * app's day is the clock's local calendar day.
    */
   readonly today?: () => CalendarDate;
-  /** Writes the simulated data into a new database; tests pass a small stand-in. */
-  readonly seed?: (db: Database, anchorDate: CalendarDate) => void;
   /**
-   * The simulated data of a day already seeded into a database file (e2e, DR-79): a new database
-   * at startup opens it instead of seeding; `undefined` seeds. Settings → Nạp lại always seeds.
+   * Writes the simulated data of `currency` into a new database (ADR-0018 §8: the Vietnamese set
+   * in VND, the English set in the currencies with cents); tests pass a small stand-in.
    */
-  readonly snapshot?: (day: CalendarDate) => Promise<Uint8Array | undefined>;
+  readonly seed?: (db: Database, anchorDate: CalendarDate, currency: CurrencyCode) => void;
+  /**
+   * The currency of the simulated data a new database opens at startup: web mode's `?demo=` (e2e,
+   * `pnpm dev:web`), VND when not given. A saved file opens in its own; Nạp lại keeps the one of
+   * the data open (ADR-0018 §7).
+   */
+  readonly demoCurrency?: CurrencyCode;
+  /**
+   * The simulated data of a day and a currency already seeded into a database file (e2e, DR-79): a
+   * new database at startup opens it instead of seeding; `undefined` seeds. Settings → Nạp lại
+   * always seeds.
+   */
+  readonly snapshot?: (
+    day: CalendarDate,
+    currency: CurrencyCode,
+  ) => Promise<Uint8Array | undefined>;
   /** Local time for export file names and the last save; tests pin it. */
   readonly clock?: () => Date;
   /** The AI: the exe passes Rust's OpenCode commands; left out, only the Mock runs. */
@@ -276,11 +289,18 @@ const DEMO_SEED = 1;
 const SAVE_MEASURE = 'p2c:db-save';
 const MAX_SAVE_MEASURES = 50;
 
-export const seedDemo = (db: Database, anchorDate: CalendarDate): void =>
-  seedDemoData(db, { anchorDate, seed: DEMO_SEED });
+export const seedDemo = (db: Database, anchorDate: CalendarDate, currency: CurrencyCode): void =>
+  seedDemoData(db, { anchorDate, seed: DEMO_SEED, currency });
 
 export async function openAppData(options: OpenAppDataOptions = {}): Promise<AppData> {
-  const { storage, locateFile, seed = seedDemo, snapshot, clock = () => new Date() } = options;
+  const {
+    storage,
+    locateFile,
+    seed = seedDemo,
+    demoCurrency = 'VND',
+    snapshot,
+    clock = () => new Date(),
+  } = options;
   // A pinned day is the day the app opened on; the clock moves it on from there, so an app left
   // open past midnight (e2e: `page.clock`) reaches the next day as an unpinned one does (T-126).
   const opened = fromLocalDate(clock());
@@ -353,22 +373,24 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
   };
 
   // Seeded apart and saved as one file: the saved file never holds a half-built database.
-  // `aiSettings` is the stored JSON of Settings → AI, carried over as it is, and `currency` the
-  // currency of the data it replaces (ADR-0018 §7).
+  // `currency` picks the sample set and is the currency of the data (ADR-0018 §7, §8): web mode's
+  // own at startup, the one of the data it replaces on Nạp lại. `aiSettings` is the stored JSON of
+  // Settings → AI, carried over as it is.
   const demoData = async (
     anchor: CalendarDate,
+    currency: CurrencyCode,
     aiSettings?: string,
-    currency?: CurrencyCode,
   ): Promise<Uint8Array> => {
     const db = await openDatabase({ locateFile, now });
     try {
       const start = performance.now();
-      seed(db, anchor);
+      seed(db, anchor, currency);
       // Read by the e2e check of #64 (under 5 s in the browser).
       performance.measure('p2c:demo-seed', { start });
       const carried = parseJson(aiSettings);
       if (carried !== undefined) putSetting(db, AI_SETTINGS, carried);
-      if (currency !== undefined) setCurrency(db, currency);
+      // The app's seed writes it already; set here too, so no seed can leave the data in another.
+      setCurrency(db, currency);
       return db.export();
     } finally {
       db.sqlite.close();
@@ -384,9 +406,9 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
   };
   const openNew = async (
     anchor: CalendarDate,
+    currency: CurrencyCode,
     aiSettings?: string,
-    currency?: CurrencyCode,
-  ): Promise<Database> => openFrom(await demoData(anchor, aiSettings, currency));
+  ): Promise<Database> => openFrom(await demoData(anchor, currency, aiSettings));
 
   const stored = await storage?.load();
   const folder = await storage?.dataFolder();
@@ -402,8 +424,8 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
     }
     release();
   } else {
-    const ready = await snapshot?.(today());
-    db = ready ? await openFrom(ready) : await openNew(today());
+    const ready = await snapshot?.(today(), demoCurrency);
+    db = ready ? await openFrom(ready) : await openNew(today(), demoCurrency);
   }
   const currency = getCurrency(db);
   const listeners = new Set<() => void>();
@@ -487,11 +509,11 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
       // The day is read once the backup is done, so the data and the message name the same day
       // even when the dialog or the backup ran past midnight (DR-30).
       // Settings → AI belong to the machine, not to the simulated data: the new data keeps them
-      // (DR5-50), and the currency of the data (ADR-0018 §7). An import takes the backup's AI
-      // settings instead (§4.1).
+      // (DR5-50). It keeps the currency of the data too, in the sample set of that currency
+      // (ADR-0018 §7, §8). An import takes the backup's AI settings instead (§4.1).
       let anchor!: CalendarDate;
       const backup = await replace(() =>
-        openNew((anchor = today()), getSetting(db, AI_SETTINGS), currency),
+        openNew((anchor = today()), currency, getSetting(db, AI_SETTINGS)),
       );
       return { anchor, backup };
     },

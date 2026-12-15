@@ -34,6 +34,9 @@ import {
 
 const TODAY = calendarDate(2026, 9, 27);
 
+/** For a test that runs the app's own seed, of the whole simulated data. */
+const SLOW = 30_000;
+
 /** Stand-in for the simulated data: one team named after the anchor day. */
 function fakeSeed(db: Database, anchorDate: CalendarDate) {
   createTeam(db, { name: `Seed ${formatDate(anchorDate)}` });
@@ -223,7 +226,7 @@ describe('openAppData', () => {
     const seed = vi.fn(fakeSeed);
 
     const app = await openAppData({ today: () => TODAY, seed, snapshot });
-    expect(snapshot).toHaveBeenCalledWith(TODAY);
+    expect(snapshot).toHaveBeenCalledWith(TODAY, 'VND');
     expect(seed).not.toHaveBeenCalled();
     expect(teamNames(app.db())).toEqual(['Snapshot']);
 
@@ -241,6 +244,34 @@ describe('openAppData', () => {
     });
     expect(seed).toHaveBeenCalledTimes(1);
     expect(teamNames(app.db())).toEqual(['Seed 27/09/2026']);
+  });
+
+  // ADR-0018 §7: web mode opens the simulated data of another currency on request (`?demo=`).
+  it('opens a new database in the currency asked for: its snapshot, else seeded in it', async () => {
+    const seed = vi.fn(fakeSeed);
+    const snapshot = vi.fn(() => Promise.resolve(undefined));
+
+    const app = await openAppData({ today: () => TODAY, seed, snapshot, demoCurrency: 'USD' });
+
+    expect(snapshot).toHaveBeenCalledWith(TODAY, 'USD');
+    expect(seed).toHaveBeenCalledWith(expect.anything(), TODAY, 'USD');
+    expect(app.currency).toBe('USD');
+    expect(getCurrency(app.db())).toBe('USD');
+  });
+
+  it('seeds in VND when no currency is asked for', async () => {
+    const seed = vi.fn(fakeSeed);
+    const app = await openAppData({ today: () => TODAY, seed });
+    expect(seed).toHaveBeenCalledWith(expect.anything(), TODAY, 'VND');
+    expect(app.currency).toBe('VND');
+  });
+
+  it('opens a saved file in its own currency, whatever new data would take', async () => {
+    const { storage } = memoryStorage(await fileIn('VND'));
+    const seed = vi.fn(fakeSeed);
+    const app = await openAppData({ storage, today: () => TODAY, seed, demoCurrency: 'EUR' });
+    expect(seed).not.toHaveBeenCalled();
+    expect(app.currency).toBe('VND');
   });
 
   it("dates the database's writes and checks on the app's day, also after new data", async () => {
@@ -739,6 +770,47 @@ describe('reloadDemoData', () => {
     expect(teamNames(app.db())).toEqual(['Seed 27/09/2026']);
     expect(getCurrency(await openDatabase({ bytes: saves.at(-1) }))).toBe('USD');
   });
+
+  // ADR-0018 §7, §8: the app's own seed, given the currency of the data, seeds the set of it.
+  it(
+    'seeds the English set again on USD data, keeping Settings → AI',
+    async () => {
+      const { storage, saves } = memoryStorage(await fileIn('USD'));
+      const app = await openAppData({ storage, today: () => TODAY });
+      const chosen = {
+        provider: 'OPENCODE_GO',
+        opencodePlan: 'CREDIT',
+        model: 'kimi-k3',
+        reasoning: 'HIGH',
+      } as const;
+      app.ai.save(chosen);
+
+      await app.reloadDemoData();
+      await app.saves.idle();
+
+      expect(getCurrency(app.db())).toBe('USD');
+      expect(teamNames(app.db())).toEqual(['Horizon', 'North Star', 'Sunrise']);
+      expect(app.ai.stored()).toEqual({ settings: chosen, problem: null });
+      const saved = await openDatabase({ bytes: saves.at(-1) });
+      expect(getCurrency(saved)).toBe('USD');
+      expect(JSON.parse(getSetting(saved, 'ai')!)).toEqual(chosen);
+    },
+    SLOW,
+  );
+
+  it(
+    'seeds the Vietnamese set again on VND data',
+    async () => {
+      const { storage } = memoryStorage(await fileIn('VND'));
+      const app = await openAppData({ storage, today: () => TODAY });
+
+      await app.reloadDemoData();
+
+      expect(getCurrency(app.db())).toBe('VND');
+      expect(teamNames(app.db())).toEqual(['Bình Minh', 'Hừng Đông', 'Sao Mai']);
+    },
+    SLOW,
+  );
 
   it('leaves Settings → AI at the defaults when none were saved', async () => {
     const app = await openAppData({ today: () => TODAY, seed: fakeSeed });
