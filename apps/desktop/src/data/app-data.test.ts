@@ -18,7 +18,14 @@ import {
   softDeleteTeam,
   type Database,
 } from '@p2c/db';
-import { byName, calendarDate, formatDate, fromLocalDate, type CalendarDate } from '@p2c/domain';
+import {
+  byName,
+  calendarDate,
+  formatDate,
+  fromLocalDate,
+  type CalendarDate,
+  type CurrencyCode,
+} from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { errorMessage, t } from '../i18n';
 import {
@@ -37,9 +44,13 @@ const TODAY = calendarDate(2026, 9, 27);
 /** For a test that runs the app's own seed, of the whole simulated data. */
 const SLOW = 30_000;
 
-/** Stand-in for the simulated data: one team named after the anchor day. */
-function fakeSeed(db: Database, anchorDate: CalendarDate) {
+/**
+ * Stand-in for the simulated data: one team named after the anchor day, in the currency given,
+ * which it writes as the app's seed does.
+ */
+function fakeSeed(db: Database, anchorDate: CalendarDate, currency: CurrencyCode = 'VND') {
   createTeam(db, { name: `Seed ${formatDate(anchorDate)}` });
+  setCurrency(db, currency);
 }
 
 /** In-memory stand-in for the exe's database file. */

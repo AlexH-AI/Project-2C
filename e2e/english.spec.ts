@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { gotoDemo, periodName, vietnameseTextOn } from './support';
+import { asExe, gotoDemo, periodName, vietnameseTextOn } from './support';
 
 // The app in English, on data in USD (ADR-0018 §1: data in another currency than VND always shows
 // English). The data opens through web mode's `?demo=` (gotoDemo). Each round of translation
@@ -73,11 +73,24 @@ test('without the option, or with a code it does not know, web mode opens VND da
 }) => {
   for (const open of [() => gotoDemo(page, 'VND', '#/overview'), () => page.goto('/?demo=JPY')]) {
     await open();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+    // Once the screens show: until the data opens the page has the machine's language.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
     for (const team of VIETNAMESE_TEAMS) {
       await expect(teamRows(page).filter({ hasText: team })).toHaveCount(1);
     }
+  }
+});
+
+// `?demo=` is web mode's: the exe opens its file, or on a first start its own data (main.tsx asks
+// `isTauri()` first).
+test('the exe leaves `?demo=` alone and opens VND data in Vietnamese', async ({ page }) => {
+  await asExe(page);
+  await page.goto('/?demo=USD#/overview');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  for (const team of VIETNAMESE_TEAMS) {
+    await expect(teamRows(page).filter({ hasText: team })).toHaveCount(1);
   }
 });
 

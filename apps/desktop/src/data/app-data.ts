@@ -15,7 +15,6 @@ import {
   purgeTrash,
   putSetting,
   seedDemoData,
-  setCurrency,
   type Database,
   type PurgePlan,
   type RecordCounts,
@@ -373,9 +372,11 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
   };
 
   // Seeded apart and saved as one file: the saved file never holds a half-built database.
-  // `currency` picks the sample set and is the currency of the data (ADR-0018 §7, §8): web mode's
-  // own at startup, the one of the data it replaces on Nạp lại. `aiSettings` is the stored JSON of
-  // Settings → AI, carried over as it is.
+  // `currency` picks the sample set and is the currency of the data, which the seed writes
+  // (ADR-0018 §7, §8): web mode's own at startup, the one of the data it replaces on Nạp lại. Its
+  // key is not written again here: the data seeded at startup stays the very data of the e2e
+  // snapshot, its `settings` row included (seeded-snapshot.spec.ts). `aiSettings` is the stored
+  // JSON of Settings → AI, carried over as it is.
   const demoData = async (
     anchor: CalendarDate,
     currency: CurrencyCode,
@@ -389,8 +390,6 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
       performance.measure('p2c:demo-seed', { start });
       const carried = parseJson(aiSettings);
       if (carried !== undefined) putSetting(db, AI_SETTINGS, carried);
-      // The app's seed writes it already; set here too, so no seed can leave the data in another.
-      setCurrency(db, currency);
       return db.export();
     } finally {
       db.sqlite.close();
