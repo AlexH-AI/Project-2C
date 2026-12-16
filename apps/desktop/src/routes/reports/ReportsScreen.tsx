@@ -146,7 +146,7 @@ function ReportsBody() {
     }
   };
 
-  const viewing = viewingText({ period, scope: picked }, today, data.people, data.teams);
+  const viewing = viewingText({ period, scope: picked }, today, data.people, data.teams, 'wide');
   // "Xuất Excel Báo cáo tháng này" of the command bar: the month of today on screen, and its file.
   // While an export runs, it says so and changes nothing (review of PR 1491).
   useCommand('export', () => {

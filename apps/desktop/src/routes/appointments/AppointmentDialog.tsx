@@ -9,6 +9,7 @@ import {
 import {
   appointmentGroup,
   formatDate,
+  formatDateRead,
   formatDayMonth,
   isRm,
   normalizeText,
@@ -20,6 +21,7 @@ import { MoneyField } from '../MoneyField';
 import { amountRead, formRefusal } from '../money-view';
 import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
+import { appLanguage } from '../../i18n/language';
 import { CustomerName, ReadDots, useMasked } from '../../shell/NameMask';
 import { rmOptions } from '../../shell/scope';
 import { routeToHash } from '../../shell/routes';
@@ -52,7 +54,10 @@ import { caseSizeText, readCaseSize } from './outcome-form';
 const CHIP = 'cursor-pointer rounded-control border border-border bg-surface-2 px-2 py-0.5 text-xs';
 const MATCHES = 6;
 
-/** How the day typed reads back: `Thứ Hai 28/09/2026 · 2 ngày nữa` (mockup `.read`). */
+/**
+ * How the day typed reads back: `Thứ Hai 28/09/2026 · 2 ngày nữa` (mockup `.read`), in English
+ * `Mon 28 Sep 2026 · in 2 days` (golden so-va-tien-te.md §7 Y02, `dateRead`).
+ */
 export function dateReading(date: Extract<ScheduleDate, { ok: true }>): string {
   const n = Math.abs(date.daysFromToday);
   const when =
@@ -63,7 +68,7 @@ export function dateReading(date: Extract<ScheduleDate, { ok: true }>): string {
         });
   return t('appointmentForm.dateRead', {
     weekday: t(`weekdayLong.${date.weekday}`),
-    date: formatDate(date.date),
+    date: formatDateRead(date.date, appLanguage()),
     when,
   });
 }

@@ -1,5 +1,5 @@
-import { expect, test, type Page } from './fixtures';
-import { asExe, gotoDemo, periodName, vietnameseTextOn } from './support';
+import { expect, test, type Locator, type Page } from './fixtures';
+import { asExe, gotoDemo, screenSub, vietnameseTextOn } from './support';
 
 // The app in English, on data in USD (ADR-0018 §1: data in another currency than VND always shows
 // English). The data opens through web mode's `?demo=` (gotoDemo). Each round of translation
@@ -11,6 +11,25 @@ const ENGLISH_TEAMS = ['Horizon', 'North Star', 'Sunrise'];
 
 /** The teams of the Vietnamese one. */
 const VIETNAMESE_TEAMS = ['Bình Minh', 'Hừng Đông', 'Sao Mai'];
+
+/** The period pill of the toolbar, in English (`periodPill` of support.ts finds the Vietnamese). */
+const englishPill = (page: Page) => page.getByRole('banner').getByRole('group', { name: 'Period' });
+
+/**
+ * What `vietnameseTextOn` finds that `area` shows: in its text, or in the names of what it holds.
+ * A text found elsewhere that `area` happens to hold counts too.
+ */
+async function vietnameseIn(page: Page, area: Locator) {
+  const shown = await area.evaluate((root) => {
+    const names = [root, ...root.querySelectorAll('[aria-label], [title], [placeholder]')].flatMap(
+      (element) =>
+        ['aria-label', 'title', 'placeholder'].map((name) => element.getAttribute(name) ?? ''),
+    );
+    // textContent, not innerText: a text drawn in capitals (`text-transform`) is matched as written.
+    return [root.textContent ?? '', ...names].join('\n').normalize('NFC').replace(/\s+/g, ' ');
+  });
+  return (await vietnameseTextOn(page)).filter(({ text }) => shown.includes(text));
+}
 
 /** Overview's comparison of the teams, a row per team. */
 const teamRows = (page: Page) => page.getByRole('main').getByRole('table').getByRole('row');
@@ -49,7 +68,7 @@ test('USD data opens in English: the page, the period picker, dollars and the En
   // The labels of the period picker are built as their module loads (`PERIOD_LABELS`): English
   // only when main.tsx takes the language from the data before it loads the screens. A static
   // import of a screen there would leave them in Vietnamese. G-07 translates the kinds.
-  await periodName(page).click();
+  await englishPill(page).getByRole('button').nth(1).click();
   const layer = page.getByRole('dialog', { name: 'Choose a period' });
   await expect(layer).toBeVisible();
   await expect(layer).toContainText('A choice updates the numbers at once');
@@ -57,6 +76,75 @@ test('USD data opens in English: the page, the period picker, dollars and the En
   await expect(layer).toBeHidden();
 
   await expectEnglishSetInUsd(page);
+});
+
+// G-07 (golden so-va-tien-te.md §7; ADR-0018 §6, mockup ngon-ngu-tien-te.html `#english`): where
+// there is room a day or a period names its month (the line under the name of the screen, the head
+// of "Lưu ý", the line under a date field); the period pill writes it short; a date field and a
+// table keep dd/mm/yyyy. The e2e day is Tuesday 15/09/2026. The dialog and the Appointments screen
+// keep their Vietnamese labels until G-13 translates them.
+test('dates in English: the month named where there is room, short in the pill, dd/mm/yyyy in fields and tables', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/overview');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+
+  const sub = screenSub(page);
+  await expect(sub).toHaveText('September 2026 · 1 – 15 Sep 2026 (MTD) · All');
+  const pill = englishPill(page);
+  await expect(pill.getByRole('button').nth(1)).toHaveText('Sep 2026');
+  expect(await vietnameseIn(page, sub)).toEqual([]);
+  expect(await vietnameseIn(page, pill)).toEqual([]);
+
+  // The layer of the pill: its kinds and its months, then the days of a month.
+  await pill.getByRole('button').nth(1).click();
+  const layer = page.getByRole('dialog', { name: 'Choose a period' });
+  expect(await vietnameseIn(page, layer)).toEqual([]);
+  await layer.getByRole('radio', { name: 'Day' }).click();
+  // The days of the month, under the month short (Y10) and the weekdays (Y12).
+  await expect(layer.getByRole('group', { name: 'Sep 2026' })).toBeVisible();
+  for (const weekday of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    await expect(layer.getByText(weekday, { exact: true })).toBeVisible();
+  }
+  expect(await vietnameseIn(page, layer)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(layer).toBeHidden();
+  await expect(sub).toHaveText('Tue 15 Sep 2026 · today · All');
+  await expect(pill.getByRole('button').nth(1)).toHaveText('15/09/2026');
+
+  // The head of "Lưu ý": today, by its weekday and its month.
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Heads-up: / })
+    .click();
+  const headsUp = page.getByRole('dialog', { name: 'Heads-up' });
+  const head = headsUp.getByText(/^Tue 15 Sep 2026 · All · \d+ appointments?$/);
+  await expect(head).toBeVisible();
+  expect(await vietnameseIn(page, head)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(headsUp).toBeHidden();
+
+  // The line under the date field of a new appointment; the field keeps what was typed.
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const booking = page.getByRole('dialog', { name: 'Lịch hẹn mới' });
+  const day = booking.getByRole('textbox', { name: /^Ngày/ });
+  await day.fill('12/11/2026');
+  const read = booking.getByText('Thu 12 Nov 2026 · in 58 days', { exact: true });
+  await expect(read).toBeVisible();
+  await expect(day).toHaveValue('12/11/2026');
+  expect(await vietnameseIn(page, read)).toEqual([]);
+  // The dialog around it is still in Vietnamese: what the check finds there, it would find above.
+  expect(await vietnameseIn(page, booking)).toContainEqual(
+    expect.objectContaining({ text: 'Lịch hẹn mới' }),
+  );
+  await booking.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(booking).toBeHidden();
+
+  // A table: the days of the Appointments list in dd/mm/yyyy.
+  const list = page.getByRole('table', { name: 'Danh sách lịch hẹn' });
+  await expect(list.getByRole('row').nth(1).getByRole('cell').first()).toHaveText(
+    /^\d\d\/09\/2026$/,
+  );
 });
 
 // ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it. Settings is

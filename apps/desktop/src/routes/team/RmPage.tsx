@@ -295,6 +295,7 @@ function RmPageBody({ id }: { id: string }) {
     today,
     data.people,
     data.teams,
+    'wide',
   );
   const counts = [
     t('rmPage.openCount', { count: open.length }),

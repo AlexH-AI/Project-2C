@@ -16,6 +16,7 @@ import {
 } from '@p2c/domain';
 import { t } from '../../i18n';
 import type { ToastSpec } from '../../shell/toast-queue';
+import { dateRead } from '../date-text';
 import { outcomeResolver, type AppointmentData, type Outcome } from './appointments-view';
 
 /** "Các lần hẹn trước" shows this many, newest first; the rest is behind "Xem tất cả". */
@@ -117,14 +118,10 @@ export const withTime = (day: string, time: string | null) => (time ? `${day} ${
 
 /**
  * The toast of an appointment just made, where the screen shows it (mockup components.html 08):
- * "Đã tạo lịch hẹn · Thứ Hai 28/09/2026 14:00".
+ * "Đã tạo lịch hẹn · Thứ Hai 28/09/2026 14:00"; in English the day as `dateRead` writes it.
  */
 export function createdToast(a: Pick<AppointmentRecord, 'date' | 'time'>): ToastSpec {
-  const day = t('date.read', {
-    weekday: t(`weekdayLong.${weekdayOf(a.date)}`),
-    date: formatDate(a.date),
-  });
-  return { text: t('toast.appointmentCreated'), detail: withTime(day, a.time) };
+  return { text: t('toast.appointmentCreated'), detail: withTime(dateRead(a.date), a.time) };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { formatDate, formatLocalTime, fromLocalDate, weekdayOf, type Scope } from '@p2c/domain';
+import { formatLocalTime, fromLocalDate, type Scope } from '@p2c/domain';
 import { Button, Mark, NavIcon, useLayer, type NavIconName } from '@p2c/ui';
 import { useDatabase, useTables, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
@@ -12,6 +12,7 @@ import {
 } from '../routes/appointments/appointments-view';
 import { OutcomeDialog } from '../routes/appointments/OutcomeDialog';
 import { BADGE } from '../routes/classes';
+import { dateRead } from '../routes/date-text';
 import { openForecastAt } from '../routes/forecast/forecast-view';
 import {
   jobPercent,
@@ -354,10 +355,8 @@ function TodayPanel({
     { kind: 'all' },
     'any',
   );
-  const date = t('date.read', {
-    weekday: t(`weekdayLong.${weekdayOf(today)}`),
-    date: formatDate(today),
-  });
+  // Where there is room: Thứ Ba 15/09/2026, Tue 15 Sep 2026 (mockup ngon-ngu-tien-te.html #english).
+  const date = dateRead(today);
   const heading = 'm-0 mb-1.5 flex items-baseline gap-2 text-sm font-semibold';
   const go = (screen: 'appointments' | 'forecast') => {
     onClose();

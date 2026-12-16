@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calendarDate, formatDate, type CalendarDate } from '@p2c/domain';
 import type { AppointmentRecord, CustomerRecord } from '@p2c/db';
 import type { StageTransition } from '@p2c/domain';
+import { setDataCurrency } from '../../i18n/language';
 import {
   dayText,
   isPastOrToday,
@@ -197,6 +198,18 @@ describe('createdToast', () => {
 
   it('writes the day alone of an appointment with no time', () => {
     expect(createdToast({ date: d(1, 10, 2026), time: null }).detail).toBe('Thứ Năm 01/10/2026');
+  });
+
+  // G-07: the day as a day is read back where there is room (golden so-va-tien-te.md §7 Y02).
+  it('keeps the weekday in English, and names the month', () => {
+    try {
+      setDataCurrency('VND', 'en');
+      expect(createdToast({ date: d(28, 9, 2026), time: '14:00' }).detail).toBe(
+        'Mon 28 Sep 2026 14:00',
+      );
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 

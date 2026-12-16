@@ -23,7 +23,6 @@ import {
   formatDate,
   isPipelineStage,
   normalizeText,
-  weekdayOf,
   type CalendarDate,
   type CustomerStage,
   type PipelineStage,
@@ -35,6 +34,7 @@ import { useMasked } from '../../shell/NameMask';
 import { rmOptions } from '../../shell/scope';
 import { useTrashUndo } from '../../shell/Toasts';
 import { ALERT } from '../classes';
+import { dateRead } from '../date-text';
 import { stageBadge } from '../stage-badge';
 import {
   ageOn,
@@ -61,10 +61,6 @@ export function Actions({ onClose, save }: { onClose: () => void; save: string }
   );
 }
 
-/** A day as read back under a date field, e.g. "Thứ Năm 24/09/2026" (mockups 5a, 8a). */
-export const dayRead = (date: CalendarDate) =>
-  t('date.read', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: formatDate(date) });
-
 /**
  * A quick date field defaulting to today (or `initial`), showing the day it understood (mockup
  * `.read`); a day after today is refused.
@@ -76,7 +72,7 @@ export function useDateField(today: CalendarDate, initial: CalendarDate = today)
     text,
     setText,
     parsed,
-    hint: parsed.ok ? dayRead(parsed.date) : undefined,
+    hint: parsed.ok ? dateRead(parsed.date) : undefined,
     error: parsed.ok ? undefined : t(`date.error.${parsed.error}`),
   };
 }
