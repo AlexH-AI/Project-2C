@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
-import { addKycNote, createKycCustomer, pastTheWindow, scrolls } from './support';
+import { addKycNote, createKycCustomer, markOs, pastTheWindow, scrolls } from './support';
 
 const section = (page: Page) => page.getByRole('region', { name: 'Xuất / nhập backup' });
 const nav = (page: Page, name: string) =>
@@ -179,8 +179,9 @@ test('the data file card shows what the simulated data holds, and that web mode 
 });
 
 // G-09a (mockup ngon-ngu-tien-te.html `.set`): the column of the sections is as wide as the
-// mockup's, which leaves Dữ liệu, AI and Thùng rác room still in the narrowest window.
-test('the sections column is 250 px wide; at 1 100 × 700 no section of Settings scrolls sideways', async ({
+// mockup's, narrower in a window under 1300 wide, which leaves Dữ liệu, AI and Thùng rác room
+// still in the narrowest window, with the tokens of either system.
+test('the sections column is 250 px wide, 210 at 1 100 × 700, where no section of Settings scrolls sideways', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -189,11 +190,15 @@ test('the sections column is 250 px wide; at 1 100 × 700 no section of Settings
   expect(await nav.evaluate((node) => node.getBoundingClientRect().width)).toBe(250);
 
   await page.setViewportSize({ width: 1100, height: 700 });
-  for (const name of ['Dữ liệu', 'AI', 'Thùng rác']) {
-    await nav.getByRole('button', { name }).click();
-    await expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
-    expect(await pastTheWindow(page), name).toEqual([]);
-    expect(await scrolls(page.getByRole('main')), name).toBe(false);
+  await expect.poll(() => nav.evaluate((node) => node.getBoundingClientRect().width)).toBe(210);
+  for (const os of ['win', 'mac'] as const) {
+    await markOs(page, os);
+    for (const name of ['Dữ liệu', 'AI', 'Thùng rác']) {
+      await nav.getByRole('button', { name }).click();
+      await expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+      expect(await pastTheWindow(page), `${os} ${name}`).toEqual([]);
+      expect(await scrolls(page.getByRole('main')), `${os} ${name}`).toBe(false);
+    }
   }
 });
 

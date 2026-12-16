@@ -101,8 +101,9 @@ export interface AppData {
   /** The open database; `reloadDemoData` replaces it, see `subscribe`. */
   db(): Database;
   /**
-   * The currency of the data (ADR-0018 §2), read once it opened: the same for the whole run, as
-   * Nạp lại keeps it and an import refuses a file in another one.
+   * The currency of the data (ADR-0018 §2), read once it opened. Nạp lại keeps it and an import
+   * refuses a file in another one; only Thiết lập lại từ đầu changes it (`startOver`), after which
+   * the exe opens its new file again.
    */
   readonly currency: CurrencyCode;
   /**

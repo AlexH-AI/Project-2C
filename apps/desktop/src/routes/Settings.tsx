@@ -42,22 +42,22 @@ const NAV_ITEM = `flex items-center gap-3 rounded-control-sm win:rounded-none px
 /**
  * Settings, with its sections side by side (mockup settings-data, ai.html 1a). Dữ liệu: the data
  * file (T-070), its currency (G-09a), backup files (T-052), then what replaces all the data: Nạp lại
- * (T-045), Thiết lập lại từ đầu (G-09a). AI: Settings → AI (T-167),
- * also `#/settings/ai`, where "Cài đặt → AI" of an AI error goes (mockup ai.html 2f). Thùng rác: the
- * deleted records (spec Phase 6 §4.2), also `#/settings/trash`. Each section is named by its words,
- * its icon on a tile of its colour beside them, the chosen one on a fill (app-shell.html `.set-i`,
- * F1).
+ * (T-045), Thiết lập lại từ đầu (G-09a). AI: Settings → AI (T-167), also `#/settings/ai`, where
+ * "Cài đặt → AI" of an AI error goes (mockup ai.html 2f). Thùng rác: the deleted records (spec
+ * Phase 6 §4.2), also `#/settings/trash`. Each section is named by its words, its icon on a tile of
+ * its colour beside them, the chosen one on a fill (app-shell.html `.set-i`, F1).
  */
 export function Settings({ section: linked }: { section?: SettingsSection }) {
   const [section, setSection] = useState<Section>(linked ?? 'data');
   // "Sao lưu ngay" of the command bar runs in Dữ liệu (`BackupSection`), shown for it.
   useCommand('backup', () => setSection('data'), true);
   return (
-    // The column of the mockup's `.set` (ngon-ngu-tien-te.html), room for a fourth section (G-16b).
+    // The columns of the mockup's `.set` (ngon-ngu-tien-te.html), room for a fourth section (G-16b):
+    // the sections narrower in a window under `xl`, as the mockup's under 1300 wide.
     <div className="flex max-w-245 items-start gap-5">
       <nav
         aria-label={t('settings.nav.label')}
-        className={`${CARD_SKIN} flex w-62.5 shrink-0 flex-col gap-0.5 p-2`}
+        className={`${CARD_SKIN} flex w-52.5 shrink-0 flex-col gap-0.5 p-2 xl:w-62.5`}
       >
         {SECTIONS.map((item) => (
           <button
@@ -138,14 +138,17 @@ interface ReplaceSectionProps extends DataNoticeProps<Outcome> {
 
 /**
  * "Thay toàn bộ dữ liệu" (mockup ngon-ngu-tien-te.html `#opt-place`, A): Nạp lại dữ liệu giả lập,
- * then Thiết lập lại từ đầu. The mockup's red edge is left out: `card` draws its own shadow.
+ * then Thiết lập lại từ đầu, on a red edge.
  */
 function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps) {
   const [confirming, setConfirming] = useState<'reload' | 'startOver' | null>(null);
   const { hasFile } = useAppData();
 
   return (
-    <section aria-labelledby="replace-data-title" className={SETTINGS_SECTION}>
+    <section
+      aria-labelledby="replace-data-title"
+      className={`${SETTINGS_SECTION} border border-danger/35`}
+    >
       <h2 id="replace-data-title" className={`${HEADING} mb-1`}>
         {t('settings.replace.title')}
       </h2>
