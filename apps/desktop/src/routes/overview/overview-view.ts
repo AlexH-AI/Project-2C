@@ -467,3 +467,26 @@ export function overviewViewing(
  */
 export const viewingLine = ({ period, mtd, range, scope }: ViewingText): string =>
   joinParts([period, ...(range ? [mtd ? t('overview.mtdRange', { range }) : range] : []), scope]);
+
+/** The live tables that tell whether the data holds anything (`isBlankData`). */
+export interface LiveRows {
+  readonly teams: readonly unknown[];
+  readonly people: readonly unknown[];
+  readonly customers: readonly unknown[];
+  readonly appointments: readonly unknown[];
+  readonly policies: readonly unknown[];
+}
+
+/**
+ * Blank data, as the setup's "Trắng" opens it: no record at all, live or in Thùng rác (`trashed`,
+ * the count of its rows, read only when nothing is live). A BD with no team, or a team just
+ * deleted, is data: Tổng quan then shows as usual, not "Chưa có dữ liệu" (review of PR 1885).
+ * Each table is read only while those before it are empty.
+ */
+export const isBlankData = (rows: LiveRows, trashed: () => number): boolean =>
+  rows.teams.length === 0 &&
+  rows.people.length === 0 &&
+  rows.customers.length === 0 &&
+  rows.appointments.length === 0 &&
+  rows.policies.length === 0 &&
+  trashed() === 0;

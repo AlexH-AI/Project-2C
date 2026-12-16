@@ -30,6 +30,7 @@ import {
   comparedText,
   dayParts,
   dayText,
+  isBlankData,
   kpiText,
   kpiTiles,
   overviewViewing,
@@ -739,5 +740,30 @@ describe('a tile opens Báo cáo at the period and scope viewed', () => {
     expect(reportPeriod(MTD_VIEWING_DATE)).toBe(august);
     reportOpened();
     expect(reportPeriod(MTD_VIEWING_DATE)).toEqual(period);
+  });
+});
+
+describe('isBlankData', () => {
+  const none = { teams: [], people: [], customers: [], appointments: [], policies: [] };
+  const support = PEOPLE.find((person) => person.teamId === null);
+
+  it('is blank with no record, live or in the trash', () => {
+    expect(isBlankData(none, () => 0)).toBe(true);
+  });
+
+  it('is not blank once a support person (IS / BD / BDM, in no team) is there', () => {
+    expect(support).toBeDefined();
+    expect(isBlankData({ ...none, people: [support!] }, () => 0)).toBe(false);
+  });
+
+  it('is not blank while the trash holds a record, a team just deleted say', () => {
+    expect(isBlankData(none, () => 1)).toBe(false);
+  });
+
+  it('reads the trash only when nothing is live', () => {
+    const trashed = () => {
+      throw new Error('the trash is read');
+    };
+    expect(isBlankData({ ...none, teams: TEAMS }, trashed)).toBe(false);
   });
 });

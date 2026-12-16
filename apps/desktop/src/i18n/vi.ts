@@ -1197,6 +1197,12 @@ export const vi = {
   'overview.noRmNext':
     'Chỉ số của một team cộng từ các RM của team. Thêm RM vào team ở Team & nhân sự, hoặc chọn góc nhìn khác.',
   'overview.noRm.all': 'Xem Toàn bộ',
+  // Blank data, as the setup's "Trắng" opens it (mockup ngon-ngu-tien-te.html #states).
+  'overview.empty.title': 'Chưa có dữ liệu',
+  'overview.empty.next':
+    'Bộ dữ liệu này đang trắng. Bắt đầu ở Team & nhân sự: tạo team và RM đầu tiên, rồi thêm khách hàng và lịch hẹn. Số ở Tổng quan hiện lên từ buổi hẹn đầu tiên.',
+  'overview.empty.team': 'Tạo team đầu tiên',
+  'overview.empty.demo': 'Nạp dữ liệu mẫu ở Cài đặt',
   // The screen failed to draw (mockup #states, "Lỗi đọc dữ liệu: cả màn"); under it, the sentence
   // of `screen.error.help`, the same for both screens.
   'overview.error.title': 'Không đọc được dữ liệu để tính Tổng quan',
@@ -1594,6 +1600,77 @@ export const vi = {
   'storage.tooNewHelp':
     'File dùng schema v{version}, app này chỉ đọc tới v{supported}. App không thay đổi gì trong file. Hãy đóng cửa sổ này rồi dùng bản app mới hơn.',
   'startup.loading': 'Đang mở dữ liệu…',
+  // G-08b: the setup of a new database (mockup ngon-ngu-tien-te.html #wizard, #states). Its first
+  // step speaks both languages; the others the one picked there, through `tIn`. The names of the
+  // currencies with cents are English in both, as the mockup writes them (`curName`).
+  'setup.steps': 'Các bước thiết lập',
+  'setup.step.language': 'Ngôn ngữ',
+  'setup.step.currency': 'Tiền tệ',
+  'setup.step.data': 'Dữ liệu',
+  'setup.language.title': 'Chọn ngôn ngữ',
+  'setup.language.help': 'đổi được bất kỳ lúc nào ở Cài đặt',
+  'setup.language.vi': 'Tiếng Việt',
+  'setup.language.viHelp': 'Giao diện tiếng Việt. Tiền tệ: VNĐ.',
+  'setup.language.en': 'English',
+  'setup.language.enHelp': 'Giao diện tiếng Anh. Bảy tiền tệ: {currencies}.',
+  'setup.currency.title': 'Tiền tệ của dữ liệu',
+  'setup.currency.help':
+    'Chọn một lần. Sau này không đổi được: muốn dùng tiền tệ khác thì Thiết lập lại từ đầu, với bộ dữ liệu mới hoàn toàn. App không quy đổi tỷ giá; tiền tệ chỉ quyết định cách hiện và cách nhập số.',
+  'setup.currency.off':
+    'Sáu tiền tệ còn lại chỉ đi với giao diện English. Muốn chọn: quay lại bước 1 và chọn English.',
+  'setup.currency.eur':
+    'Số tiền viết 1,500.00, không viết 1.500,00: dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ.',
+  'setup.currency.name.VND': 'Việt Nam Đồng',
+  'setup.currency.name.USD': 'US Dollar',
+  'setup.currency.name.EUR': 'Euro',
+  'setup.currency.name.GBP': 'Pound Sterling',
+  'setup.currency.name.AUD': 'Australian Dollar',
+  'setup.currency.name.CAD': 'Canadian Dollar',
+  'setup.currency.name.SGD': 'Singapore Dollar',
+  'setup.data.title': 'Bắt đầu với dữ liệu nào?',
+  'setup.data.help':
+    'Bước này đổi được về sau: Cài đặt → Dữ liệu có Nhập backup và Nạp lại dữ liệu giả lập.',
+  'setup.data.blank': 'Trắng',
+  'setup.data.blankHelp': 'Chưa có team, RM, khách hàng nào. Dành cho dữ liệu thật.',
+  'setup.data.demo': 'Dữ liệu mẫu',
+  'setup.data.demoHelp': '3 team, 30 RM, khoảng 12 tháng dữ liệu giả lập để xem thử mọi màn.',
+  'setup.data.backup': 'File backup',
+  'setup.data.backupHelp':
+    'Mở tiếp dữ liệu đã xuất từ máy khác. File phải cùng tiền tệ {currency}.',
+  'setup.file.pick': 'Chọn file…',
+  'setup.file.again': 'Chọn file khác',
+  'setup.file.reading': 'Đang đọc file…',
+  'setup.file.name': 'File',
+  'setup.file.exportedAt': 'Xuất lúc',
+  'setup.file.currency': 'Tiền tệ',
+  'setup.file.inFile': 'Trong file',
+  'setup.file.teams': '{teams} team',
+  'setup.file.people': '{people} nhân sự',
+  'setup.file.customers': '{customers} KH',
+  'setup.file.toCurrency': 'Quay lại bước Tiền tệ',
+  'setup.file.otherCurrency': 'File dùng tiền tệ {file}, khác tiền tệ đang chọn ({expected})',
+  'setup.file.otherCurrencyHelp':
+    'Một bộ dữ liệu chỉ có một tiền tệ và app không quy đổi tỷ giá. Chọn file khác, hoặc quay lại bước Tiền tệ để chọn {file}.',
+  'setup.file.otherCurrencyHelpEnglish':
+    'Một bộ dữ liệu chỉ có một tiền tệ và app không quy đổi tỷ giá. Chọn file khác, hoặc quay lại bước Tiền tệ để chọn {file} (cần giao diện English).',
+  'setup.file.invalid': 'File hỏng hoặc không phải backup của app',
+  'setup.file.invalidHelp': 'Chỉ nhận file .p2cbackup do Heritas L-CRM xuất. Chưa có gì thay đổi.',
+  'setup.file.tooNew': 'File tạo từ bản app mới hơn (schema v{version}, app này v{supported})',
+  'setup.file.tooNewHelp': 'Cập nhật app rồi chọn lại file. Chưa có gì thay đổi.',
+  'setup.file.tooLarge': 'File lớn hơn {limitMb} MB, app không đọc',
+  'setup.file.tooLargeHelp':
+    'Backup của app nhỏ hơn nhiều: kiểm tra lại file đã chọn. Chưa có gì thay đổi.',
+  'setup.file.readFailed': 'Chưa đọc được file',
+  'setup.file.readFailedHelp': 'Chọn lại file để thử lại. Chưa có gì thay đổi.',
+  'setup.back': 'Quay lại',
+  'setup.next': 'Tiếp tục',
+  'setup.start': 'Bắt đầu',
+  'setup.starting': 'Đang tạo dữ liệu…',
+  'setup.nothingWritten': 'Chưa có gì được ghi cho tới khi bấm Bắt đầu.',
+  'setup.failed': 'Chưa tạo được bộ dữ liệu',
+  'setup.failedHelp':
+    'Không ghi được vào thư mục dữ liệu (ổ đĩa đầy, hoặc thư mục chỉ đọc). Chưa có gì thay đổi; bấm Bắt đầu để thử lại.',
+  'setup.technicalDetail': 'Chi tiết kỹ thuật:',
   'screenError.title': 'Màn này gặp lỗi và không hiển thị được',
   'screenError.help':
     'Dữ liệu đã lưu không bị ảnh hưởng. Chọn một màn khác ở thanh bên để làm tiếp; nếu lỗi lặp lại, gửi chi tiết kỹ thuật dưới đây cho người hỗ trợ.',

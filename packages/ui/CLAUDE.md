@@ -31,7 +31,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 
 <!-- codemap:start -->
 - `src/`
-  - `index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPanel, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices
+  - `index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPanel, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices, ./components/PickCards
 - `src/components/`
   - `Button.tsx` — Button, IconButton; types ButtonVariant
   - `Chart.tsx` — encodeHtml, DRAW_LATE_MS, afterPaint, chartsAfterFirstFrame, Chart; types ChartOption
@@ -45,6 +45,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `PeriodPicker.label.ts` — periodLabel; types PeriodLabelTemplates
   - `PeriodPicker.tsx` — PeriodStep, CustomDates, PeriodKinds, PeriodPicker; types PeriodPickerLabels
   - `PeriodPill.tsx` — PeriodPill
+  - `PickCards.tsx` — PickCards; types PickCard
   - `PolicyBadge.tsx` — PolicyBadge
   - `Segmented.tsx` — Segmented; types SegmentedOption
   - `SelectField.tsx` — SelectField; types SelectOption

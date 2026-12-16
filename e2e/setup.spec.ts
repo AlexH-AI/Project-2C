@@ -1,0 +1,380 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from './fixtures';
+import { asExe, gotoDemo, gotoSetup, recordMoves, tabKey, vietnameseTextOn } from './support';
+
+// The setup of a new database (G-08b; mockup ngon-ngu-tien-te.html #wizard, #states): web mode's
+// `?setup`, as the exe's first start; with `asExe`, through the exe's storage, whose save can fail.
+// The browser's language is vi-VN (playwright.config.ts), so the first step picks Tiếng Việt.
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+const steps = (page: Page, name = 'Các bước thiết lập') => page.getByRole('list', { name });
+const radio = (page: Page, name: string | RegExp) => page.getByRole('radio', { name });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** A backup of the simulated data in `currency`, exported from Settings → Data. */
+async function backupIn(page: Page, currency: 'USD'): Promise<{ name: string; buffer: Buffer }> {
+  await gotoDemo(page, currency, '#/settings');
+  const download = page.waitForEvent('download');
+  await page
+    .getByRole('region', { name: 'Xuất / nhập backup' })
+    .getByRole('button', { name: 'Xuất backup' })
+    .click();
+  const file = await download;
+  return { name: file.suggestedFilename(), buffer: await readFile(await file.path()) };
+}
+
+/**
+ * The same backup with its team Horizon named `name`, in the row of `teams` alone (text elsewhere,
+ * a KYC note say, goes with a hash): another file of the same data.
+ */
+function renamed(file: { name: string; buffer: Buffer }, name: string) {
+  const backup = JSON.parse(file.buffer.toString('utf8')) as {
+    tables: { teams: { name: string }[] };
+  };
+  for (const team of backup.tables.teams) if (team.name === 'Horizon') team.name = name;
+  return { name: `${name}.p2cbackup`, buffer: Buffer.from(JSON.stringify(backup)) };
+}
+
+/** Holds every file read of the page (`Blob.text`) until `window.openRead()`. */
+const holdReads = (page: Page) =>
+  page.evaluate(() => {
+    const text = Blob.prototype.text;
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    Object.assign(window, { openRead: open });
+    Blob.prototype.text = async function (this: Blob) {
+      await gate;
+      return text.call(this);
+    };
+  });
+
+/** English, USD, and a backup source: the data step with the file box. */
+async function toUsdBackup(page: Page) {
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^USD/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^From a backup file/).click();
+}
+
+/** Presses a button that opens the file chooser, and answers it with `file`. */
+async function choose(page: Page, label: string, file: { name: string; buffer: Buffer }) {
+  const chooser = page.waitForEvent('filechooser');
+  await button(page, label).click();
+  await (await chooser).setFiles({ ...file, mimeType: 'application/json' });
+}
+
+test('three steps as they come, then Bắt đầu: Tổng quan in Vietnamese on the sample data in VND', async ({
+  page,
+}) => {
+  await gotoSetup(page);
+  await expect(heading(page)).toHaveText('Chọn ngôn ngữ');
+  await expect(page.getByText(/^Choose your language · đổi được/)).toBeVisible();
+  await expect(radio(page, /^Tiếng Việt/)).toBeChecked();
+  await expect(steps(page).locator('[aria-current=step]')).toContainText('Ngôn ngữ');
+  await button(page, 'Tiếp tục').click();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await expect(radio(page, /^VNĐ Việt Nam Đồng/)).toBeChecked();
+  await button(page, 'Tiếp tục').click();
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  await expect(radio(page, /^Dữ liệu mẫu/)).toBeChecked();
+  await expect(page.getByText('Chưa có gì được ghi cho tới khi bấm Bắt đầu.')).toBeVisible();
+  await button(page, 'Bắt đầu').click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/overview$/);
+  await expect(page.getByRole('main')).toContainText('Bình Minh');
+  await expect(page.getByRole('main')).toContainText('tỷ');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  expect(await page.evaluate(() => localStorage.getItem('p2c.language'))).toBe('vi');
+});
+
+test('English: seven currencies; EUR says once how to type amounts; blank data opens Overview empty, in English', async ({
+  page,
+}) => {
+  await gotoSetup(page);
+  await radio(page, /^English/).click();
+  // The first step speaks both languages; the rest that of the card picked, at once.
+  await expect(heading(page)).toHaveText('Chọn ngôn ngữ');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await button(page, 'Continue').click();
+  await expect(heading(page)).toHaveText('Currency of your data');
+  const cards = page.getByRole('radiogroup').getByRole('radio');
+  await expect(cards).toHaveCount(7);
+  for (const card of await cards.all()) await expect(card).toBeEnabled();
+  // English picks none beforehand; Continue waits for one.
+  for (const card of await cards.all()) await expect(card).not.toBeChecked();
+  await expect(button(page, 'Continue')).toHaveAttribute('aria-disabled', 'true');
+  await expect(radio(page, /^AUD Australian Dollar \$1,250\.50 AUD · \$250K$/)).toBeVisible();
+  await expect(page.getByText(/^Amounts are written 1,500\.00/)).toHaveCount(0);
+  await radio(page, /^EUR/).click();
+  await expect(page.getByText(/^Amounts are written 1,500\.00, not 1\.500,00/)).toBeVisible();
+  // VNĐ is the name of the currency in both languages (ADR-0018 §2): nothing else in Vietnamese.
+  const shown = (await vietnameseTextOn(page)).map(({ text }) => text).sort();
+  expect(shown).toEqual(['3,000,000 VNĐ · 1.9 Bil', 'VNĐ']);
+  await button(page, 'Continue').click();
+  await expect(heading(page)).toHaveText('Which data do you want to start with?');
+  await expect(radio(page, /^From a backup file .*must use EUR\.$/)).toBeVisible();
+  await radio(page, /^Start empty/).click();
+  expect(await vietnameseTextOn(page)).toEqual([]);
+  await button(page, 'Get started').click();
+
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'No data yet' })).toBeVisible();
+  await expect(main).toContainText('This database is empty.');
+  await main.getByRole('button', { name: 'Create the first team' }).click();
+  // The money field reads the currency of the data: EUR.
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /^Monthly target \(KPI\)/ }).fill('1,500.25');
+  await expect(dialog).toContainText('€1,500.25');
+});
+
+test('blank data stops being blank at its first record: a BD with no team, then that BD in Thùng rác', async ({
+  page,
+}) => {
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^Trắng/).click();
+  await button(page, 'Bắt đầu').click();
+  const main = page.getByRole('main');
+  const empty = main.getByRole('heading', { name: 'Chưa có dữ liệu' });
+  await expect(empty).toBeVisible();
+
+  // IS / BD / BDM belong to no team: one of them is data, though there is no team yet.
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
+  await page.getByRole('button', { name: '+ Nhân sự' }).click();
+  const person = page.getByRole('dialog', { name: 'Nhân sự mới' });
+  await person.getByRole('textbox', { name: 'Họ tên' }).fill('Lê Thu Hà');
+  await person.getByRole('radio', { name: 'BD', exact: true }).check();
+  await person.getByRole('button', { name: 'Thêm' }).click();
+  await expect(person).toBeHidden();
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expect(main.getByRole('region', { name: 'Doanh số' })).toBeVisible();
+  await expect(empty).toHaveCount(0);
+
+  // Deleted, the BD waits in Thùng rác, and is data still.
+  await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
+  await page
+    .getByRole('region', { name: 'Người hỗ trợ' })
+    .getByRole('button', { name: 'Sửa Lê Thu Hà' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Sửa nhân sự' })
+    .getByRole('button', { name: 'Xóa nhân sự' })
+    .click();
+  const remove = page.getByRole('dialog', { name: 'Xóa Lê Thu Hà?' });
+  await remove.getByRole('button', { name: 'Xóa', exact: true }).click();
+  await expect(remove).toBeHidden();
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expect(main.getByRole('region', { name: 'Doanh số' })).toBeVisible();
+  await expect(empty).toHaveCount(0);
+});
+
+test('Tiếng Việt: the six currencies with cents stay in place, faded, saying why; neither mouse nor keys pick one', async ({
+  page,
+}) => {
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  const group = page.getByRole('radiogroup', { name: 'Tiền tệ của dữ liệu' });
+  await expect(group).toHaveAccessibleDescription(
+    'Sáu tiền tệ còn lại chỉ đi với giao diện English. Muốn chọn: quay lại bước 1 và chọn English.',
+  );
+  for (const code of ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD']) {
+    await expect(radio(page, new RegExp(`^${code} `))).toBeDisabled();
+  }
+  await page.getByText('US Dollar').click({ force: true });
+  await expect(radio(page, /^VNĐ/)).toBeChecked();
+  await radio(page, /^VNĐ/).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(radio(page, /^VNĐ/)).toBeChecked();
+  await expect(radio(page, /^USD/)).not.toBeChecked();
+});
+
+test('a backup in another currency names both; Quay lại bước Tiền tệ keeps the choices; read again for USD it opens', async ({
+  page,
+}) => {
+  const usd = await backupIn(page, 'USD');
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^File backup/).click();
+  await expect(button(page, 'Bắt đầu')).toHaveAttribute('aria-disabled', 'true');
+  await choose(page, 'Chọn file…', usd);
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('File dùng tiền tệ USD, khác tiền tệ đang chọn (VNĐ)');
+  await expect(alert).toContainText('quay lại bước Tiền tệ để chọn USD (cần giao diện English).');
+  await expect(button(page, 'Bắt đầu')).toHaveAttribute('aria-disabled', 'true');
+  // "Chọn file khác" opens the chooser again.
+  await choose(page, 'Chọn file khác', usd);
+  await expect(alert).toContainText('File dùng tiền tệ USD');
+
+  await button(page, 'Quay lại bước Tiền tệ').click();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await expect(heading(page)).toBeFocused();
+  await expect(radio(page, /^VNĐ/)).toBeChecked();
+  await button(page, 'Quay lại').click();
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^USD/).click();
+  await button(page, 'Continue').click();
+  // The file kept, read again for USD: what it holds, then Get started.
+  await expect(radio(page, /^From a backup file/)).toBeChecked();
+  await expect(page.getByRole('definition').filter({ hasText: usd.name })).toBeVisible();
+  await expect(page.getByText(/^3 teams · \d+ staff · [\d,]+ customers$/)).toBeVisible();
+  await button(page, 'Get started').click();
+  await expect(page.getByRole('main')).toContainText('Horizon');
+  await expect(page.getByRole('main')).toContainText('$');
+});
+
+test('going back keeps each step’s choice, the step shown is marked, and the whole setup goes by keys', async ({
+  page,
+}) => {
+  await gotoSetup(page);
+  const tab = tabKey(page);
+  await page.keyboard.press(tab);
+  await expect(radio(page, /^Tiếng Việt/)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(radio(page, /^English/)).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(heading(page)).toHaveText('Currency of your data');
+  await expect(heading(page)).toBeFocused();
+  await expect(steps(page, 'Setup steps').locator('[aria-current=step]')).toContainText('Currency');
+  await page.keyboard.press(tab);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await expect(radio(page, /^USD/)).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(heading(page)).toHaveText('Which data do you want to start with?');
+  await expect(steps(page, 'Setup steps').locator('[aria-current=step]')).toContainText('Data');
+  await page.keyboard.press(tab);
+  await page.keyboard.press('ArrowLeft');
+  await expect(radio(page, /^Start empty/)).toBeChecked();
+
+  // Back, twice, then on again: every choice is still there.
+  await button(page, 'Back').focus();
+  await page.keyboard.press('Enter');
+  await expect(radio(page, /^USD/)).toBeChecked();
+  await button(page, 'Back').focus();
+  await page.keyboard.press('Enter');
+  await expect(radio(page, /^English/)).toBeChecked();
+  await expect(steps(page, 'Setup steps').locator('[aria-current=step]')).toContainText('Language');
+  await button(page, 'Continue').focus();
+  await page.keyboard.press('Enter');
+  await expect(radio(page, /^USD/)).toBeChecked();
+  await button(page, 'Continue').focus();
+  await page.keyboard.press('Enter');
+  await expect(radio(page, /^Start empty/)).toBeChecked();
+  await button(page, 'Get started').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main').getByRole('heading', { name: 'No data yet' })).toBeVisible();
+});
+
+test('the exe: nothing written before Bắt đầu; a save that fails stays on the data step, and pressing again opens', async ({
+  page,
+}) => {
+  await asExe(page);
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  // Leaving halfway writes nothing: the next start is the setup again.
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+  await page.reload();
+  await expect(heading(page)).toHaveText('Chọn ngôn ngữ');
+  await button(page, 'Tiếp tục').click();
+  await button(page, 'Tiếp tục').click();
+  await page.evaluate(() => (window.exe.failSaves = 'DISK_FULL'));
+  await button(page, 'Bắt đầu').click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Chưa tạo được bộ dữ liệu');
+  await expect(alert).toContainText('Chưa có gì thay đổi; bấm Bắt đầu để thử lại.');
+  // What the storage rejected with, to copy.
+  await expect(alert).toContainText('Chi tiết kỹ thuật: DISK_FULL');
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+
+  await page.evaluate(() => (window.exe.failSaves = false));
+  await button(page, 'Bắt đầu').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('Bình Minh');
+  // One save, the whole file; no backup, as there was no file to copy.
+  expect(await page.evaluate(() => window.exe.events)).toEqual(['save']);
+});
+
+test('Bắt đầu waits for the file being read, then sets up that file; while it runs, no file is chosen (review of PR 1885)', async ({
+  page,
+  context,
+}) => {
+  const usd = await backupIn(await context.newPage(), 'USD');
+  await asExe(page);
+  await gotoSetup(page);
+  await toUsdBackup(page);
+  await choose(page, 'Choose file…', usd);
+  await expect(page.getByRole('definition').filter({ hasText: usd.name })).toBeVisible();
+
+  // Another file, still being read: the screen shows the first, and Get started waits.
+  await holdReads(page);
+  await choose(page, 'Choose another file', renamed(usd, 'Zenith'));
+  await expect(button(page, 'Reading the file…')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button(page, 'Get started')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button(page, 'Back')).toBeDisabled();
+  await page.evaluate(() => (window as unknown as { openRead: () => void }).openRead());
+  await expect(page.getByRole('definition').filter({ hasText: 'Zenith.p2cbackup' })).toBeVisible();
+
+  // Get started, its save held: the file box waits, and opens no chooser.
+  await page.evaluate(() => window.exe.holdSaves());
+  await button(page, 'Get started').click();
+  await expect(button(page, 'Creating your data…')).toBeVisible();
+  const another = button(page, 'Choose another file');
+  await expect(another).toHaveAttribute('aria-disabled', 'true');
+  const chooser = page.waitForEvent('filechooser', { timeout: 1000 }).catch(() => null);
+  await another.click({ force: true });
+  expect(await chooser).toBeNull();
+  await page.evaluate(() => window.exe.releaseSaves());
+  await expect(page.getByRole('main')).toContainText('Zenith');
+  await expect(page.getByRole('main')).not.toContainText('Horizon');
+});
+
+test('each new step rises, going on and going back; the first is there at once (chuyen-dong.html #where)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await gotoSetup(page);
+  await expect(page.locator('[data-rise]')).toHaveCount(0);
+  const rise = (step: number) => [
+    {
+      name: 'rise',
+      from: { transform: 'translateY(8px)', opacity: '0' },
+      start: step * 28,
+      end: step * 28 + 400,
+    },
+  ];
+  // Step 2 in Vietnamese: its heading, its cards, the line under them.
+  const on = await recordMoves(page, 'main [data-rise]');
+  await button(page, 'Tiếp tục').click();
+  expect(await on()).toEqual([rise(0), rise(1), rise(2)]);
+  await expect(page.locator('[data-rise]')).toHaveCount(0);
+  const back = await recordMoves(page, 'main [data-rise]');
+  await button(page, 'Quay lại').click();
+  expect(await back()).toEqual([rise(0), rise(1)]);
+});
+
+test('a double click on Tiếp tục goes one step, never past the data step to Bắt đầu (review of PR 1885)', async ({
+  page,
+}) => {
+  await asExe(page);
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').dblclick();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await button(page, 'Tiếp tục').dblclick();
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  await expect(page.getByText('Chưa có gì được ghi cho tới khi bấm Bắt đầu.')).toBeVisible();
+  // Past a step's moves: a second click that came late has had its time to do anything.
+  await page.waitForTimeout(500);
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+  // Going back, too, one step a double click.
+  await button(page, 'Quay lại').dblclick();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+});

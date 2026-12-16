@@ -525,13 +525,16 @@ export async function gotoDemo(page: Page, currency: CurrencyCode, hash = '') {
 }
 
 /**
- * Opens the web build waiting for the setup of a new database (`?setup`, apps/desktop/CLAUDE.md),
- * as the exe's first start does (ADR-0018 §7); the data then opens in the page's memory. Until the
- * setup screens (G-08b), the page sets up the simulated data in VND at once. Always a new page
- * load, unlike `gotoScreen`: each starts the setup again.
+ * Opens the web build at the setup of a new database (`?setup`, apps/desktop/CLAUDE.md), as the
+ * exe's first start does (ADR-0018 §7): its three screens (setup.spec.ts). The data then opens in
+ * the page's memory; after `asExe`, in the stand-in's storage, which writes it once. Without
+ * `?setup` the stand-in opens the simulated data at once, as the exe did before the setup. Always
+ * a new page load, unlike `gotoScreen`: each starts the setup again.
  */
 export async function gotoSetup(page: Page) {
   await page.goto('/?setup');
+  // `goto` returns at the page's load, before the setup draws its first step (review of PR 1885).
+  await expect(page.getByRole('heading', { level: 1, name: 'Chọn ngôn ngữ' })).toBeVisible();
 }
 
 /** Text in Vietnamese still on a page, and where: what a screen in English has left to translate. */
@@ -788,8 +791,10 @@ export function trackConsoleErrors(page: Page): string[] {
 /**
  * Runs the web build as the exe: a stand-in for Tauri's IPC (`isTauri()`, `invoke`, events) whose
  * file and AI commands the test steers through `window.exe`. A new database opens the simulated
- * data seeded beforehand, as a web page load does (T-481), and saves it as a first start does. The
- * AI commands keep the key in memory, as Rust keeps it out of the webview.
+ * data seeded beforehand, as a web page load does (T-481), and saves it, as the exe's first start
+ * did before the setup (G-08b; e2e builds only, main.tsx); with `?setup` (`gotoSetup`) it waits for
+ * the setup, which saves the file once. The AI commands keep the key in memory, as Rust keeps it
+ * out of the webview.
  *
  * The page then marks itself `data-backdrop` as in the exe (VA5), and on macOS (WebKit) lets the
  * glass of the window through: a tab has none under its page, only white. The stand-in's window
