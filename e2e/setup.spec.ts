@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
-import { asExe, gotoDemo, gotoSetup, tabKey, vietnameseTextOn } from './support';
+import { asExe, gotoDemo, gotoSetup, recordMoves, tabKey, vietnameseTextOn } from './support';
 
 // The setup of a new database (G-08b; mockup ngon-ngu-tien-te.html #wizard, #states): web mode's
 // `?setup`, as the exe's first start; with `asExe`, through the exe's storage, whose save can fail.
@@ -21,6 +21,40 @@ async function backupIn(page: Page, currency: 'USD'): Promise<{ name: string; bu
     .click();
   const file = await download;
   return { name: file.suggestedFilename(), buffer: await readFile(await file.path()) };
+}
+
+/**
+ * The same backup with its team Horizon named `name`, in the row of `teams` alone (text elsewhere,
+ * a KYC note say, goes with a hash): another file of the same data.
+ */
+function renamed(file: { name: string; buffer: Buffer }, name: string) {
+  const backup = JSON.parse(file.buffer.toString('utf8')) as {
+    tables: { teams: { name: string }[] };
+  };
+  for (const team of backup.tables.teams) if (team.name === 'Horizon') team.name = name;
+  return { name: `${name}.p2cbackup`, buffer: Buffer.from(JSON.stringify(backup)) };
+}
+
+/** Holds every file read of the page (`Blob.text`) until `window.openRead()`. */
+const holdReads = (page: Page) =>
+  page.evaluate(() => {
+    const text = Blob.prototype.text;
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    Object.assign(window, { openRead: open });
+    Blob.prototype.text = async function (this: Blob) {
+      await gate;
+      return text.call(this);
+    };
+  });
+
+/** English, USD, and a backup source: the data step with the file box. */
+async function toUsdBackup(page: Page) {
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^USD/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^From a backup file/).click();
 }
 
 /** Presses a button that opens the file chooser, and answers it with `file`. */
@@ -202,6 +236,7 @@ test('the exe: nothing written before Bắt đầu; a save that fails stays on t
   await gotoSetup(page);
   await button(page, 'Tiếp tục').click();
   // Leaving halfway writes nothing: the next start is the setup again.
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
   await page.reload();
   await expect(heading(page)).toHaveText('Chọn ngôn ngữ');
   await button(page, 'Tiếp tục').click();
@@ -222,4 +257,62 @@ test('the exe: nothing written before Bắt đầu; a save that fails stays on t
   await expect(page.getByRole('main')).toContainText('Bình Minh');
   // One save, the whole file; no backup, as there was no file to copy.
   expect(await page.evaluate(() => window.exe.events)).toEqual(['save']);
+});
+
+test('Bắt đầu waits for the file being read, then sets up that file; while it runs, no file is chosen (review of PR 1885)', async ({
+  page,
+  context,
+}) => {
+  const usd = await backupIn(await context.newPage(), 'USD');
+  await asExe(page);
+  await gotoSetup(page);
+  await toUsdBackup(page);
+  await choose(page, 'Choose file…', usd);
+  await expect(page.getByRole('definition').filter({ hasText: usd.name })).toBeVisible();
+
+  // Another file, still being read: the screen shows the first, and Get started waits.
+  await holdReads(page);
+  await choose(page, 'Choose another file', renamed(usd, 'Zenith'));
+  await expect(button(page, 'Reading the file…')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button(page, 'Get started')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button(page, 'Back')).toBeDisabled();
+  await page.evaluate(() => (window as unknown as { openRead: () => void }).openRead());
+  await expect(page.getByRole('definition').filter({ hasText: 'Zenith.p2cbackup' })).toBeVisible();
+
+  // Get started, its save held: the file box waits, and opens no chooser.
+  await page.evaluate(() => window.exe.holdSaves());
+  await button(page, 'Get started').click();
+  await expect(button(page, 'Creating your data…')).toBeVisible();
+  const another = button(page, 'Choose another file');
+  await expect(another).toHaveAttribute('aria-disabled', 'true');
+  const chooser = page.waitForEvent('filechooser', { timeout: 1000 }).catch(() => null);
+  await another.click({ force: true });
+  expect(await chooser).toBeNull();
+  await page.evaluate(() => window.exe.releaseSaves());
+  await expect(page.getByRole('main')).toContainText('Zenith');
+  await expect(page.getByRole('main')).not.toContainText('Horizon');
+});
+
+test('each new step rises, going on and going back; the first is there at once (chuyen-dong.html #where)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await gotoSetup(page);
+  await expect(page.locator('[data-rise]')).toHaveCount(0);
+  const rise = (step: number) => [
+    {
+      name: 'rise',
+      from: { transform: 'translateY(8px)', opacity: '0' },
+      start: step * 28,
+      end: step * 28 + 400,
+    },
+  ];
+  // Step 2 in Vietnamese: its heading, its cards, the line under them.
+  const on = await recordMoves(page, 'main [data-rise]');
+  await button(page, 'Tiếp tục').click();
+  expect(await on()).toEqual([rise(0), rise(1), rise(2)]);
+  await expect(page.locator('[data-rise]')).toHaveCount(0);
+  const back = await recordMoves(page, 'main [data-rise]');
+  await button(page, 'Quay lại').click();
+  expect(await back()).toEqual([rise(0), rise(1)]);
 });

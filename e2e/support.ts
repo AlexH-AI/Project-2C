@@ -533,6 +533,8 @@ export async function gotoDemo(page: Page, currency: CurrencyCode, hash = '') {
  */
 export async function gotoSetup(page: Page) {
   await page.goto('/?setup');
+  // `goto` returns at the page's load, before the setup draws its first step (review of PR 1885).
+  await expect(page.getByRole('heading', { level: 1, name: 'Chọn ngôn ngữ' })).toBeVisible();
 }
 
 /** Text in Vietnamese still on a page, and where: what a screen in English has left to translate. */

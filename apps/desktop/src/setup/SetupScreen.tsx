@@ -1,7 +1,16 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { DbError, MAX_BACKUP_BYTES } from '@p2c/db';
-import { CURRENCY_CODES, formatLocalDateTime, type Language } from '@p2c/domain';
-import { Button, Mark, PickCards, type PickCard } from '@p2c/ui';
+import { CURRENCY_CODES, formatLocalDateTime, type CurrencyCode, type Language } from '@p2c/domain';
+import { Button, Mark, PickCards, RISE_MS, riseStep, type PickCard } from '@p2c/ui';
 import type { AppData, AppSetup } from '../data/app-data';
 import { tIn, type MessageKey, type MessageParams } from '../i18n';
 import { currencyName } from '../routes/money-view';
@@ -23,6 +32,7 @@ import {
   withFile,
   type SetupFile,
   type SetupState,
+  type SetupStep,
   type SourceKind,
 } from './setup-view';
 
@@ -31,7 +41,6 @@ const SOURCES: readonly SourceKind[] = ['blank', 'demo', 'backup'];
 
 /** An alert of the setup (ui2.css `.alert`): a mark, what happened, then what to do. */
 const ALERT = 'flex gap-2.5 rounded-field px-3.25 py-2.75 text-md';
-const DANGER = `${ALERT} bg-danger/12 inset-ring inset-ring-danger/35`;
 
 interface SetupScreenProps {
   readonly setup: AppSetup;
@@ -61,8 +70,13 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
   const [failed, setFailed] = useState<{ error: unknown } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const column = useRef<HTMLDivElement>(null);
   const id = useId();
   const { step, language, currency } = state;
+  // A file read and Bắt đầu each hold the screen: neither starts while the other runs, and no
+  // choice changes, so Bắt đầu sets up the file shown and read for the currency shown.
+  const busy = reading || starting;
+  useStepRise(column, step);
   const say = (key: MessageKey, params?: MessageParams) => tIn(language, key, params);
   const dot = ` ${say('sep.dot')} `;
 
@@ -76,13 +90,15 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
     shown.current = step;
   }, [step]);
 
-  // While Bắt đầu runs, the choices it took stay as they are; while a file is read, the currency
-  // it is read for stays too.
   const change = (to: (state: SetupState) => SetupState) => {
-    if (starting || reading) return;
+    if (busy) return;
     setFailed(null);
     setState(to);
   };
+
+  // A file the data step refuses, read or not (over the size cap, or its read failed).
+  const refuse = (name: string, checkedFor: CurrencyCode, error: unknown) =>
+    setState((now) => withFile(now, { name, checkedFor, result: { ok: false, error } }));
 
   const check = async (file: Omit<SetupFile, 'result'>) => {
     let result: SetupFile['result'];
@@ -105,22 +121,20 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
   };
 
   const readFile = async (file: File) => {
-    if (currency === null) return;
+    if (currency === null || busy) return;
+    // Another file: what a Bắt đầu before it failed with is no longer what the screen shows.
+    setFailed(null);
     // Refused unread, as Settings → Data does: reading a file this big would freeze the app.
     if (file.size > MAX_BACKUP_BYTES) {
-      const error = new DbError('BACKUP_TOO_LARGE', { limitMb: MAX_BACKUP_BYTES / 1024 / 1024 });
-      change((now) =>
-        withFile(now, { name: file.name, checkedFor: currency, result: { ok: false, error } }),
-      );
+      const limitMb = MAX_BACKUP_BYTES / 1024 / 1024;
+      refuse(file.name, currency, new DbError('BACKUP_TOO_LARGE', { limitMb }));
       return;
     }
     setReading(true);
     try {
       await check({ name: file.name, text: await file.text(), checkedFor: currency });
     } catch (error) {
-      change((now) =>
-        withFile(now, { name: file.name, checkedFor: currency, result: { ok: false, error } }),
-      );
+      refuse(file.name, currency, error);
     } finally {
       setReading(false);
     }
@@ -128,7 +142,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
 
   const start = async () => {
     const choice = choiceOf(state);
-    if (choice === undefined || starting) return;
+    if (choice === undefined || busy) return;
     setStarting(true);
     setFailed(null);
     try {
@@ -144,6 +158,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
   };
 
   const go = () => {
+    if (busy) return;
     if (step === 3) return void start();
     const after = next(state);
     change(() => after);
@@ -247,6 +262,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
           <FileBox
             state={state}
             reading={reading}
+            busy={busy}
             say={say}
             onPick={() => input.current?.click()}
             onCurrency={() => change((now) => toStep(now, 2))}
@@ -266,26 +282,21 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
           }}
         />
         {failed && (
-          <div role="alert" className={DANGER}>
-            <Mark of="alert" stroke={2} className="mt-0.5 size-4 shrink-0 text-danger" />
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <b className="font-semibold">{say('setup.failed')}</b>
-              <span className="text-fg-2">{say('setup.failedHelp')}</span>
-              {/* What it rejected with: a write the storage refused, or what failed before it. */}
-              <span className="mt-1.5 text-sm text-fg-2 select-text wrap-anywhere">
-                {say('setup.technicalDetail')}{' '}
-                <code>
-                  {failed.error instanceof Error ? failed.error.message : String(failed.error)}
-                </code>
-              </span>
-            </div>
-          </div>
+          <DangerNote title={say('setup.failed')} help={say('setup.failedHelp')}>
+            {/* What it rejected with: a write the storage refused, or what failed before it. */}
+            <span className="mt-1.5 text-sm text-fg-2 select-text wrap-anywhere">
+              {say('setup.technicalDetail')}{' '}
+              <code>
+                {failed.error instanceof Error ? failed.error.message : String(failed.error)}
+              </code>
+            </span>
+          </DangerNote>
         )}
       </>
     ),
   };
 
-  const off = !canGo(state) || starting;
+  const off = !canGo(state) || busy;
   return (
     <main className="flex h-screen flex-col bg-surface-0" onKeyDown={onKey}>
       {/* In the macOS exe the window's three buttons sit over the top, which moves the window, as
@@ -332,7 +343,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-7.5 pb-5">
-        <div className="mx-auto flex w-full max-w-215 flex-col gap-4">
+        <div ref={column} className="mx-auto flex w-full max-w-215 flex-col gap-4">
           {notice}
           {body[step]}
         </div>
@@ -347,7 +358,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
         )}
         <span className="flex-1" />
         {step > 1 && (
-          <Button disabled={starting || reading} onClick={() => change(back)}>
+          <Button disabled={busy} onClick={() => change(back)}>
             {say('setup.back')}
           </Button>
         )}
@@ -359,6 +370,56 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
   );
 }
 
+/**
+ * "Hiện" of a step (chuyen-dong.html `#where`: "Thiết lập ban đầu · Sang bước kế, quay lại bước
+ * trước · Hiện"; `#hien`): the blocks of the step just shown rise in their order, as the parts of
+ * a screen of the shell do (`useRise` of AppShell, `[data-rise]` of theme.css, which "Giảm chuyển
+ * động" stills). The first step is there at once, as the screen the app opens on.
+ */
+function useStepRise(column: RefObject<HTMLElement | null>, step: SetupStep) {
+  const shown = useRef(step);
+  useLayoutEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    const parts = [...(column.current?.children ?? [])].filter(
+      (part) => part instanceof HTMLElement,
+    );
+    parts.forEach((part, index) => {
+      part.style.setProperty('--rise-step', String(riseStep(index)));
+      // Taken off and put back, so that a block kept from the step before rises again.
+      part.removeAttribute('data-rise');
+      void part.offsetWidth;
+      part.setAttribute('data-rise', '');
+    });
+    const settled = setTimeout(() => {
+      for (const part of parts) part.removeAttribute('data-rise');
+    }, RISE_MS);
+    return () => clearTimeout(settled);
+  }, [column, step]);
+}
+
+/** A red note of the setup (ui2.css `.alert`): its mark, what went wrong, what to do, then more. */
+function DangerNote({
+  title,
+  help,
+  children,
+}: {
+  title: string;
+  help: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div role="alert" className={`${ALERT} bg-danger/12 inset-ring inset-ring-danger/35`}>
+      <Mark of="alert" stroke={2} className="mt-0.5 size-4 shrink-0 text-danger" />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <b className="font-semibold">{title}</b>
+        <span className="text-fg-2">{help}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 const HEADING = 'm-0 text-2xl leading-tight font-bold tracking-tight outline-none';
 const SUBTITLE = 'm-0 mt-1.75 text-md text-fg-2';
 const CHIP = 'rounded-chip bg-fill-2 px-2 py-0.5 text-fg';
@@ -366,6 +427,8 @@ const CHIP = 'rounded-chip bg-fill-2 px-2 py-0.5 text-fg';
 interface FileBoxProps {
   readonly state: SetupState;
   readonly reading: boolean;
+  /** A file is read or Bắt đầu runs: its buttons wait (`busy` of the screen). */
+  readonly busy: boolean;
   readonly say: (key: MessageKey, params?: MessageParams) => string;
   readonly onPick: () => void;
   readonly onCurrency: () => void;
@@ -376,11 +439,11 @@ interface FileBoxProps {
  * button to choose one; what it holds once read for the currency; or why it is refused, with the
  * way back to Currency for one in another currency.
  */
-function FileBox({ state, reading, say, onPick, onCurrency }: FileBoxProps) {
+function FileBox({ state, reading, busy, say, onPick, onCurrency }: FileBoxProps) {
   const { file, currency, language } = state;
   const read = file && file.checkedFor === currency ? file.result : null;
   const pick = (label: MessageKey, size?: 'sm') => (
-    <Button size={size} aria-disabled={reading || undefined} onClick={() => !reading && onPick()}>
+    <Button size={size} aria-disabled={busy || undefined} onClick={() => !busy && onPick()}>
       {say(reading ? 'setup.file.reading' : label)}
     </Button>
   );
@@ -388,21 +451,23 @@ function FileBox({ state, reading, say, onPick, onCurrency }: FileBoxProps) {
   if (!read.ok) {
     const refusal = refusalOf(read.error, language);
     return (
-      <div role="alert" className={DANGER}>
-        <Mark of="alert" stroke={2} className="mt-0.5 size-4 shrink-0 text-danger" />
-        <div className="flex flex-col gap-0.5">
-          <b className="font-semibold">{say(refusal.title.key, refusal.title.params)}</b>
-          <span className="text-fg-2">{say(refusal.help.key, refusal.help.params)}</span>
-          <span className="mt-2 flex gap-2">
-            {pick('setup.file.again', 'sm')}
-            {refusal.toCurrency && (
-              <Button size="sm" onClick={onCurrency}>
-                {say('setup.file.toCurrency')}
-              </Button>
-            )}
-          </span>
-        </div>
-      </div>
+      <DangerNote
+        title={say(refusal.title.key, refusal.title.params)}
+        help={say(refusal.help.key, refusal.help.params)}
+      >
+        <span className="mt-2 flex gap-2">
+          {pick('setup.file.again', 'sm')}
+          {refusal.toCurrency && (
+            <Button
+              size="sm"
+              aria-disabled={busy || undefined}
+              onClick={() => !busy && onCurrency()}
+            >
+              {say('setup.file.toCurrency')}
+            </Button>
+          )}
+        </span>
+      </DangerNote>
     );
   }
   const { preview } = read;
