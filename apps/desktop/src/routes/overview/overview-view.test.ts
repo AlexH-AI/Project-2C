@@ -22,6 +22,7 @@ import {
   STAGE_TRANSITIONS_B,
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { setDataCurrency } from '../../i18n/language';
 import { forecastToday } from '../reports/forecast-workbook';
 import { openReportAt, reportOpened, reportPeriod, reportRows } from '../reports/reports-view';
 import {
@@ -534,6 +535,45 @@ describe('overviewViewing (the line under the name of Tổng quan, mockup tong-q
       'Tuần 02/11 – 08/11/2026 · kỳ đã qua · Toàn bộ',
     );
     expect(line(periodOf('month', d(2026, 12, 1)))).toBe('Tháng 12/2026 · chưa bắt đầu · Toàn bộ');
+  });
+});
+
+// G-07: in English the line names the month where there is room (mockup ngon-ngu-tien-te.html
+// `#english`, golden so-va-tien-te.md §7); the Excel file keeps the days counted in numbers.
+describe('the line under the name of a screen, in English', () => {
+  const today = d(2026, 11, 10);
+  function inEnglish<T>(read: () => T): T {
+    try {
+      setDataCurrency('VND', 'en');
+      return read();
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  }
+  const line = (period: Period, scope: Scope = ALL) =>
+    inEnglish(() => viewingLine(overviewViewing({ period, scope }, today, PEOPLE, TEAMS)));
+
+  it('names the month and the days counted on Tổng quan', () => {
+    expect(line(periodOf('month', today))).toBe('November 2026 · 1 – 10 Nov 2026 (MTD) · All');
+    expect(line(periodOf('week', today))).toBe('Week 9 – 15 Nov 2026 · to today, 10 Nov · All');
+    expect(line(periodOf('year', today))).toBe('2026 · to today, 10 Nov · All');
+    expect(line(periodOf('day', today), { kind: 'rm', rmId: 're-an' })).toBe(
+      'Tue 10 Nov 2026 · today · RM An',
+    );
+    expect(line(periodOf('month', d(2026, 12, 1)))).toBe('December 2026 · not started · All');
+  });
+
+  it('as Báo cáo and the RM page say it; the Excel file writes the month short, the days in numbers', () => {
+    const month = { period: periodOf('month', today), scope: ALL };
+    expect(inEnglish(() => viewingLine(viewingText(month, today, PEOPLE, TEAMS, 'wide')))).toBe(
+      'November 2026 · 1 – 10 Nov 2026 (MTD) · All',
+    );
+    expect(inEnglish(() => viewingText(month, today, PEOPLE, TEAMS))).toEqual({
+      period: 'Nov 2026',
+      mtd: true,
+      range: '01/11 – 10/11/2026',
+      scope: 'All',
+    });
   });
 });
 

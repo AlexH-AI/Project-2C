@@ -173,6 +173,7 @@ export {
 } from './text';
 export { LANGUAGES } from './language';
 export type { Language } from './language';
+export { formatDateRead, formatDayMonthIn, formatPeriodIn } from './date-words';
 export {
   addMoney,
   compactMoneyParts,

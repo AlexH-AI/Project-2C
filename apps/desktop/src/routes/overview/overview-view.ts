@@ -10,7 +10,9 @@ import {
   formatSignedNumber,
   formatDate,
   formatDayMonth,
+  formatDayMonthIn,
   formatPercentage,
+  formatPeriodIn,
   formatPeriodValue,
   isInPeriod,
   metricDeltas,
@@ -28,7 +30,9 @@ import {
   type CountStep,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
+import { appLanguage } from '../../i18n/language';
 import { scopeName } from '../../shell/scope';
+import { dateRead } from '../date-text';
 import type { PeriodScope } from '../period-scope';
 import { amountCompactParts, formatAmountCompact } from '../money-view';
 
@@ -160,9 +164,19 @@ export const dayParts = (date: CalendarDate) => ({
   weekday: t(`weekdayLong.${weekdayOf(date)}`),
 });
 
-/** As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates. */
-export function periodName(period: Period): string {
-  const value = formatPeriodValue(period);
+/**
+ * Where a name of a period stands (golden so-va-tien-te.md §7): `wide`, the line under the name of
+ * a screen, names the month in English; `narrow` writes it short, the other kinds in numbers.
+ * Vietnamese is the same in both.
+ */
+export type Room = 'wide' | 'narrow';
+
+/**
+ * As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates; in English
+ * `January 2027` where there is room, `Jan 2027` where there is little (Y10).
+ */
+export function periodName(period: Period, room: Room = 'narrow'): string {
+  const value = formatPeriodIn(period, appLanguage(), room);
   if (period.kind === 'month') return t('period.monthLabel', { value });
   if (period.kind === 'year') return t('period.yearLabel', { value });
   return value;
@@ -170,12 +184,19 @@ export function periodName(period: Period): string {
 
 /**
  * A period by what it is (mockup tong-quan.html, `longName`): `Tuần 09/11 – 15/11/2026`,
- * `Thứ Hai 09/11/2026`; a month, a year and a range as the picker names them.
+ * `Thứ Hai 09/11/2026`; a month, a year and a range as the picker names them. Where there is room,
+ * English names the month: `Week 9 – 15 Nov 2026`, `Mon 9 Nov 2026` (`dateRead`).
  */
-export function periodLongName(period: Period): string {
-  if (period.kind === 'week') return t('highlights.weekName', { value: formatPeriodValue(period) });
-  if (period.kind === 'day') return dayText(period.start, formatDate(period.start));
-  return periodName(period);
+export function periodLongName(period: Period, room: Room = 'narrow'): string {
+  if (period.kind === 'week') {
+    return t('highlights.weekName', { value: formatPeriodIn(period, appLanguage(), room) });
+  }
+  if (period.kind === 'day') {
+    return room === 'wide'
+      ? dateRead(period.start)
+      : dayText(period.start, formatDate(period.start));
+  }
+  return periodName(period, room);
 }
 
 /**
@@ -391,20 +412,27 @@ export interface ViewingText {
   readonly scope: string;
 }
 
+/**
+ * The period and the scope viewed: `wide` for the line under the name of a screen, `narrow` (the
+ * Excel file) keeps the numbers of the days counted.
+ */
 export function viewingText(
   { period, scope }: PeriodScope,
   today: CalendarDate,
   people: readonly Person[],
   teams: readonly Team[],
+  room: Room = 'narrow',
 ): ViewingText {
   const inProgress =
     (period.kind === 'month' || period.kind === 'year') &&
     compareDates(period.start, today) <= 0 &&
     compareDates(today, period.end) <= 0;
   return {
-    period: periodName(period),
+    period: periodName(period, room),
     mtd: inProgress && period.kind === 'month',
-    range: inProgress ? formatPeriodValue(customPeriod(period.start, today)) : null,
+    range: inProgress
+      ? formatPeriodIn(customPeriod(period.start, today), appLanguage(), room)
+      : null,
     scope: scopeName(scope, teams, people),
   };
 }
@@ -420,15 +448,15 @@ export function overviewViewing(
   people: readonly Person[],
   teams: readonly Team[],
 ): ViewingText {
-  const viewing = viewingText(selection, today, people, teams);
+  const viewing = viewingText(selection, today, people, teams, 'wide');
   if (viewing.mtd) return viewing;
   const { period } = selection;
   const counting = period.kind !== 'day' && isInPeriod(today, period);
   return {
     ...viewing,
-    period: periodLongName(period),
+    period: periodLongName(period, 'wide'),
     range: counting
-      ? t('overview.toToday', { date: formatDayMonth(today) })
+      ? t('overview.toToday', { date: formatDayMonthIn(today, appLanguage()) })
       : periodFlag(period, today),
   };
 }

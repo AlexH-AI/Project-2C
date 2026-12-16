@@ -1,11 +1,12 @@
 /**
- * Golden numbers and currencies (`docs/golden/so-va-tien-te.md` §1–§6; ADR-0018 §3–§5), approved
- * by the Owner at G2 on 12/11/2026 (T-418, PR #1222); I41 and X35 at G2 on 14/11/2026 (T-439).
- * One element per golden row, under the row's code, written by hand from the golden file. Never
- * edit it to make a test green: a change goes through the Owner again (G2). Dates (§7) are G-07.
+ * Golden numbers, currencies and dates (`docs/golden/so-va-tien-te.md` §1–§7; ADR-0018 §3–§6),
+ * approved by the Owner at G2 on 12/11/2026 (T-418, PR #1222); I41 and X35 at G2 on 14/11/2026
+ * (T-439). One element per golden row, under the row's code, written by hand from the golden file.
+ * Never edit it to make a test green: a change goes through the Owner again (G2).
  */
 import type { Language } from '../language';
 import type { CurrencyCode, Money, MoneyParseError } from '../money';
+import type { CalendarDate, Period } from '../period';
 
 /** A row of §1, the currency table: one per currency, in the golden's order. */
 export interface CurrencyGoldenRow {
@@ -382,4 +383,137 @@ export const CAP_GOLDEN_ROWS: readonly CapGoldenRow[] = [
   cap('M05', '100 Bil', 'USD', 'en', 10000000000000, true),
   cap('M06', '100,000,000,000.01', 'USD', 'en', 10000000000001, false),
   cap('M07', '100.01 Bil', 'USD', 'en', 10001000000000, false),
+];
+
+/**
+ * A row of §7, the golden's two columns as it writes them: a day written (Y01–Y03), a day typed
+ * (Y04, Y05), a period (Y06–Y11), the names of the weekdays or the months (Y12, Y13). Where a cell
+ * writes a second form (Y03 "chỗ rộng", Y10 "chỗ hẹp"), it is a field of its own. A list "T2 … CN"
+ * is written out whole.
+ */
+export type DateGoldenRow =
+  | {
+      readonly id: string;
+      /** In a table or a field (Y01), read back where there is room (Y02), day–month (Y03). */
+      readonly kind: 'table' | 'read' | 'dayMonth';
+      readonly date: CalendarDate;
+      readonly vi: string;
+      readonly en: string;
+      /** English where there is room, when it differs (Y03). */
+      readonly enWide?: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: 'typed';
+      readonly text: string;
+      /** The day viewed: 12/11/2026, the golden's example day. */
+      readonly today: CalendarDate;
+      /** The day read. */
+      readonly date: CalendarDate;
+      readonly vi: string;
+      readonly en: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: 'period';
+      readonly period: Period;
+      readonly vi: string;
+      readonly en: string;
+      /** English where there is little room, when it differs (Y10). */
+      readonly enNarrow?: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: 'weekdays' | 'months';
+      /** Null where the golden writes "—". */
+      readonly vi: readonly string[] | null;
+      readonly en: readonly string[];
+    };
+
+const day = (year: number, month: number, date: number): CalendarDate => ({
+  year,
+  month,
+  day: date,
+});
+
+/** 12/11/2026, a Thursday: the golden's example day. */
+const THURSDAY = day(2026, 11, 12);
+
+export const DATE_GOLDEN_ROWS: readonly DateGoldenRow[] = [
+  { id: 'Y01', kind: 'table', date: THURSDAY, vi: '12/11/2026', en: '12/11/2026' },
+  { id: 'Y02', kind: 'read', date: THURSDAY, vi: 'Thứ Năm 12/11/2026', en: 'Thu 12 Nov 2026' },
+  { id: 'Y03', kind: 'dayMonth', date: THURSDAY, vi: '12/11', en: '12/11', enWide: '12 Nov' },
+  {
+    id: 'Y04',
+    kind: 'typed',
+    text: '3/4/2027',
+    today: THURSDAY,
+    date: day(2027, 4, 3),
+    vi: '03/04/2027 (3 tháng 4)',
+    en: '03/04/2027 (3 April)',
+  },
+  {
+    id: 'Y05',
+    kind: 'typed',
+    text: '11/12',
+    today: THURSDAY,
+    date: day(2026, 12, 11),
+    vi: '11/12/2026',
+    en: '11/12/2026 (11 December)',
+  },
+  {
+    id: 'Y06',
+    kind: 'period',
+    period: { kind: 'day', start: THURSDAY, end: THURSDAY },
+    vi: '12/11/2026',
+    en: '12 Nov 2026',
+  },
+  {
+    id: 'Y07',
+    kind: 'period',
+    period: { kind: 'week', start: day(2026, 11, 9), end: day(2026, 11, 15) },
+    vi: '09/11 – 15/11/2026',
+    en: '9 – 15 Nov 2026',
+  },
+  {
+    id: 'Y08',
+    kind: 'period',
+    period: { kind: 'week', start: day(2026, 11, 30), end: day(2026, 12, 6) },
+    vi: '30/11 – 06/12/2026',
+    en: '30 Nov – 6 Dec 2026',
+  },
+  {
+    id: 'Y09',
+    kind: 'period',
+    period: { kind: 'week', start: day(2026, 12, 28), end: day(2027, 1, 3) },
+    vi: '28/12/2026 – 03/01/2027',
+    en: '28 Dec 2026 – 3 Jan 2027',
+  },
+  {
+    id: 'Y10',
+    kind: 'period',
+    period: { kind: 'month', start: day(2026, 11, 1), end: day(2026, 11, 30) },
+    vi: 'Tháng 11/2026',
+    en: 'November 2026',
+    enNarrow: 'Nov 2026',
+  },
+  {
+    id: 'Y11',
+    kind: 'period',
+    period: { kind: 'year', start: day(2026, 1, 1), end: day(2026, 12, 31) },
+    vi: 'Năm 2026',
+    en: '2026',
+  },
+  {
+    id: 'Y12',
+    kind: 'weekdays',
+    vi: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+    en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  },
+  {
+    id: 'Y13',
+    kind: 'months',
+    vi: null,
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  },
 ];

@@ -24,6 +24,7 @@ import { rmOptions } from '../../shell/scope';
 import { useToast, useTrashUndo } from '../../shell/Toasts';
 import { dayText } from '../appointments/appointment-form';
 import { ALERT } from '../classes';
+import { dateRead } from '../date-text';
 import { MoneyField } from '../MoneyField';
 import {
   amountRead,
@@ -32,7 +33,7 @@ import {
   formatAmountDelta,
   formRefusal,
 } from '../money-view';
-import { Actions, dayRead, FailureAlert, InvalidAlert } from './CustomerDialogs';
+import { Actions, FailureAlert, InvalidAlert } from './CustomerDialogs';
 import {
   cancelChange,
   effectText,
@@ -240,7 +241,7 @@ export function PolicyDialog({
               value={draft.submittedDate}
               onChange={(submittedDate) => edit({ submittedDate })}
               error={submittedDateError}
-              hint={read.submittedDate.ok ? dayRead(read.submittedDate.date) : undefined}
+              hint={read.submittedDate.ok ? dateRead(read.submittedDate.date) : undefined}
               required
               autoFocus={mode.kind === 'new'}
             />
@@ -466,7 +467,7 @@ function cancelledDateMessage(read: CancelledDateResult) {
 }
 
 function cancelledDateRead(read: Extract<CancelledDateResult, { ok: true }>) {
-  const day = dayRead(read.date);
+  const day = dateRead(read.date);
   if (read.daysAfter === null) return day;
   return read.daysAfter === 0
     ? t('policyForm.cancelSameDay', { read: day })
@@ -493,7 +494,7 @@ function issuedDateMessage(read: IssuedDateResult, submitted: CalendarDate | nul
 }
 
 function issuedDateRead(read: Extract<IssuedDateResult, { ok: true }>) {
-  const day = dayRead(read.date);
+  const day = dateRead(read.date);
   if (read.daysAfter === null) return day;
   return read.daysAfter === 0
     ? t('policyForm.sameDay', { read: day })

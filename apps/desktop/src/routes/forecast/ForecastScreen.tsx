@@ -20,8 +20,9 @@ import { useToast } from '../../shell/Toasts';
 import { navigate } from '../../shell/useRoute';
 import { CARD_SKIN, CHANGE_PILL, FLAG, HEADING } from '../classes';
 import { dayRange } from '../date-range';
+import { dateRead } from '../date-text';
 import { formatAmountCompact } from '../money-view';
-import { dayText, KPI_STEP, kpiText } from '../overview/overview-view';
+import { KPI_STEP, kpiText } from '../overview/overview-view';
 import { ExportButton, useExport } from '../reports/ReportExport';
 import { Boundary } from '../team/Boundary';
 import { TeamDialog } from '../team/TeamDialogs';
@@ -456,7 +457,7 @@ function ForecastBody() {
       <ScreenBar
         sub={
           <span aria-live="polite">
-            {joinParts([t('forecast.today', { date: dayText(today, formatDate(today)) }), scope])}
+            {joinParts([t('forecast.today', { date: dateRead(today) }), scope])}
           </span>
         }
         // Xuất Excel, the main button (D-f; mockup forecast.html): the file of the góc nhìn, on

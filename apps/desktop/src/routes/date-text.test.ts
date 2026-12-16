@@ -1,0 +1,129 @@
+import {
+  formatDate,
+  formatDayMonthIn,
+  periodOf,
+  calendarDate,
+  addDays,
+  type Language,
+  type Weekday,
+} from '@p2c/domain';
+import { describe, expect, it } from 'vitest';
+import {
+  DATE_GOLDEN_ROWS,
+  type DateGoldenRow,
+} from '../../../../packages/domain/src/golden/so-va-tien-te.fixture';
+import { t } from '../i18n';
+import { appLanguage, setDataCurrency } from '../i18n/language';
+import { dateReading } from './appointments/AppointmentDialog';
+import { readScheduleDate } from './appointments/appointment-form';
+import { dateRead } from './date-text';
+import { periodName } from './overview/overview-view';
+
+/** Runs `check` with the interface in `language`, then back to Vietnamese. */
+function inLanguage(language: Language, check: () => void) {
+  try {
+    setDataCurrency('VND', language);
+    check();
+  } finally {
+    setDataCurrency('VND', 'vi');
+  }
+}
+
+const both = (row: { vi: string | null; en: string }) => [
+  ['vi', row.vi],
+  ['en', row.en],
+];
+
+// Golden §7 (ADR-0018 §6) as the app writes it, words of i18n and all, in both languages. The days
+// typed (Y04, Y05) read the same in both: `packages/domain/src/date-words.test.ts`.
+describe('golden dates as the app writes them (so-va-tien-te.md §7)', () => {
+  const check: {
+    [K in DateGoldenRow['kind']]: (row: DateGoldenRow & { readonly kind: K }) => void;
+  } = {
+    table: (row) => {
+      for (const [language, text] of both(row)) {
+        inLanguage(language as Language, () => expect(formatDate(row.date)).toBe(text));
+      }
+    },
+    read: (row) => {
+      for (const [language, text] of both(row)) {
+        inLanguage(language as Language, () => expect(dateRead(row.date)).toBe(text));
+      }
+    },
+    dayMonth: (row) => {
+      inLanguage('vi', () => expect(formatDayMonthIn(row.date, appLanguage())).toBe(row.vi));
+      inLanguage('en', () => expect(formatDayMonthIn(row.date, appLanguage())).toBe(row.enWide));
+    },
+    typed: () => {},
+    period: (row) => {
+      for (const [language, text] of both(row)) {
+        inLanguage(language as Language, () => expect(periodName(row.period, 'wide')).toBe(text));
+      }
+      inLanguage('vi', () => expect(periodName(row.period, 'narrow')).toBe(row.vi));
+      if (row.enNarrow) {
+        inLanguage('en', () => expect(periodName(row.period, 'narrow')).toBe(row.enNarrow));
+      }
+    },
+    weekdays: (row) => {
+      const names = (language: Language) => {
+        let found: string[] = [];
+        inLanguage(language, () => {
+          found = ([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((weekday) => t(`weekday.${weekday}`));
+        });
+        return found;
+      };
+      expect(names('vi')).toEqual(row.vi);
+      expect(names('en')).toEqual(row.en);
+      // The calendar's names (en.ts) are the ones the read line writes (domain).
+      inLanguage('en', () => {
+        const week = row.en.map((_, index) => addDays(calendarDate(2026, 11, 9), index));
+        expect(week.map((day) => dateRead(day).split(' ')[0])).toEqual(row.en);
+      });
+    },
+    months: (row) => {
+      inLanguage('en', () => {
+        const months = row.en.map((_, index) =>
+          periodOf('month', calendarDate(2026, index + 1, 1)),
+        );
+        expect(months.map((month) => periodName(month, 'narrow').split(' ')[0])).toEqual(row.en);
+      });
+    },
+  };
+
+  it.each(DATE_GOLDEN_ROWS)('$id ($kind)', (row) => {
+    (check[row.kind] as (row: DateGoldenRow) => void)(row);
+  });
+});
+
+// The line under a date field (mockup ngon-ngu-tien-te.html `#english`, "Dòng đọc dưới ô ngày"):
+// `dateReading` of an appointment's day, `dateRead` of a customer's and a policy's.
+describe('a day read back under a date field', () => {
+  const thursday = calendarDate(2026, 11, 12);
+
+  it('names the weekday and the month in English, as Vietnamese did before', () => {
+    const friday = readScheduleDate('13/11', thursday, 'any');
+    const monday = readScheduleDate('9/11', thursday, 'any');
+    if (!friday.ok || !monday.ok) throw new Error('not read');
+    inLanguage('vi', () => {
+      expect(dateReading(friday)).toBe('Thứ Sáu 13/11/2026 · 1 ngày nữa');
+      expect(dateReading(monday)).toBe('Thứ Hai 09/11/2026 · đã qua 3 ngày');
+      expect(dateRead(friday.date)).toBe('Thứ Sáu 13/11/2026');
+    });
+    inLanguage('en', () => {
+      expect(dateReading(friday)).toBe('Fri 13 Nov 2026 · in 1 day');
+      expect(dateReading(monday)).toBe('Mon 9 Nov 2026 · 3 days ago');
+      expect(dateRead(friday.date)).toBe('Fri 13 Nov 2026');
+    });
+  });
+
+  it('says today, and days ahead in the plural', () => {
+    const today = readScheduleDate('12/11', thursday, 'any');
+    const later = readScheduleDate('16/11', thursday, 'any');
+    if (!today.ok || !later.ok) throw new Error('not read');
+    inLanguage('vi', () => expect(dateReading(today)).toBe('Thứ Năm 12/11/2026 · hôm nay'));
+    inLanguage('en', () => {
+      expect(dateReading(today)).toBe('Thu 12 Nov 2026 · today');
+      expect(dateReading(later)).toBe('Mon 16 Nov 2026 · in 4 days');
+    });
+  });
+});

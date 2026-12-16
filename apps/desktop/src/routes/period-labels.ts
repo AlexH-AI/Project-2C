@@ -1,5 +1,7 @@
+import { formatPeriodIn } from '@p2c/domain';
 import type { PeriodPanelLabels } from '@p2c/ui';
 import { t } from '../i18n';
+import { appLanguage } from '../i18n/language';
 
 /** Labels of the shared period picker (Lịch hẹn) and period pill (Tổng quan, Báo cáo, trang RM). */
 export const PERIOD_LABELS: PeriodPanelLabels = {
@@ -25,6 +27,8 @@ export const PERIOD_LABELS: PeriodPanelLabels = {
   applies: t('period.applies'),
   monthLabel: t('period.monthLabel'),
   yearLabel: t('period.yearLabel'),
+  // Little room: English writes the month short, "Sep 2026" (golden so-va-tien-te.md §7 Y10).
+  value: (period) => formatPeriodIn(period, appLanguage(), 'narrow'),
   weekdays: ([1, 2, 3, 4, 5, 6, 7] as const).map((weekday) => t(`weekday.${weekday}`)),
   monthName: t('period.monthName'),
   range: t('sep.range'),
