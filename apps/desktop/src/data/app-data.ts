@@ -1,8 +1,8 @@
 /**
  * Opens the app database at startup (ADR-0016, spec §5). The exe passes a storage port backed by
- * the Rust file commands; web mode passes none and keeps the database in memory. The exe with no
- * file yet waits for the setup (ADR-0018 §7), which builds the new database and saves it as one
- * file; every start of web mode gets the simulated data (spec §7).
+ * the Rust file commands; web mode passes none and keeps the database in memory. A new database
+ * (no file yet) gets the simulated data (spec §7), or, through `startAppData`, waits for the setup
+ * (ADR-0018 §7), which builds it and saves it as one file.
  */
 import {
   countRecords,
@@ -334,16 +334,17 @@ export const seedDemo = (db: Database, anchorDate: CalendarDate, currency: Curre
   seedDemoData(db, { anchorDate, seed: DEMO_SEED, currency });
 
 /**
- * Starts the app (`main.tsx`): its data — the stored file, web mode's simulated data — or, on the
- * exe's first start and with `setup`, a new database waiting for the setup.
+ * Starts the app: its data — the stored file, web mode's simulated data — or, with no file yet or
+ * with `setup`, a new database waiting for the setup. `main.tsx` starts so only web mode's
+ * `?setup` until the setup screens (G-08b); the exe's first start opens through `openAppData`.
  */
 export const startAppData = (options: OpenAppDataOptions = {}): Promise<StartedApp> =>
   launch(options, true);
 
 /**
  * The data at once, never waiting for a setup: a new database gets the simulated data of
- * `demoCurrency`, saved as one file, as the exe's first start did before the setup. For tests and
- * screens' tests; the language stays as it is.
+ * `demoCurrency`, its first save queued (one that fails opens with the save warning). The exe's
+ * first start until the setup screens (G-08b), web mode, and tests; the language stays as it is.
  */
 export async function openAppData(options: OpenAppDataOptions = {}): Promise<AppData> {
   return ((await launch(options, false)) as Extract<StartedApp, { kind: 'data' }>).data;
@@ -663,7 +664,12 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     release();
     return withData(first);
   }
-  if (!waits || !(storage || options.setup)) return firstData(demoCurrency, { kind: 'demo' });
+  // The data at once, its first save queued as before: one that fails shows the save warning (Owner
+  // 16/12/2026, T-603: the exe's first start opens so until the setup screens, G-08b).
+  if (!waits || !(storage || options.setup)) {
+    const ready = await snapshot?.(today(), demoCurrency);
+    return withData(ready ? await openFrom(ready) : await openNew(today(), demoCurrency));
+  }
 
   // No backup: there is no file yet to copy. One finish at a time; once the app opened, none.
   let finishing = false;

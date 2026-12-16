@@ -5,7 +5,13 @@ import { createRoot } from 'react-dom/client';
 import { parseDate } from '@p2c/domain';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { tauriOpenCode } from './data/ai-tauri';
-import { startAppData, type AppData } from './data/app-data';
+import {
+  openAppData,
+  startAppData,
+  type AppData,
+  type OpenAppDataOptions,
+  type StartedApp,
+} from './data/app-data';
 import { demoCurrencyOf, fetchDemoSnapshot, setupAskedOf } from './data/demo-snapshot';
 import { tauriStorage } from './data/tauri-storage';
 import { t } from './i18n';
@@ -25,7 +31,7 @@ const pinnedDay = parseDate(String(import.meta.env.VITE_DEMO_ANCHOR ?? ''));
 // Web mode opens the simulated data of another currency on request, `?demo=USD` (e2e,
 // `pnpm dev:web`); the exe never does (ADR-0018 §7).
 const demoCurrency = demoCurrencyOf(window.location.search, isTauri());
-// Web mode starts at the setup on request, `?setup` (e2e of its screens); the exe does with no file.
+// Web mode starts at the setup on request, `?setup` (e2e of its screens); the exe ignores it.
 const setup = setupAskedOf(window.location.search, isTauri());
 
 // The machine's language until the data opens (ADR-0018 §1); `index.html` says `vi`.
@@ -53,28 +59,34 @@ const storage = isTauri() ? tauriStorage(invoke) : undefined;
 // Opened once, outside React: StrictMode would otherwise open (and back up) the file twice.
 // The exe backs the file up once it opened, then saves (DR-51).
 async function start(): Promise<ReactNode> {
-  const started = await startAppData({
+  const options: OpenAppDataOptions = {
     storage,
     locateFile: () => wasmUrl,
     today: pinnedDay ? () => pinnedDay : undefined,
     demoCurrency,
     // e2e serves the pinned day's data already seeded (DR-79), in VND, USD and EUR; without the
     // file the app seeds. The exe's stand-in opens it too (T-481): seeding in the page now and then
-    // fails on Playwright's WebKit (DS-10). Only e2e builds pin a day, so the exe itself seeds the
-    // simulated data its setup chose.
+    // fails on Playwright's WebKit (DS-10). Only e2e builds pin a day, so the exe itself seeds on
+    // its first start.
     snapshot: pinnedDay ? (day, currency) => fetchDemoSnapshot(day, currency) : undefined,
     // OpenCode needs Rust; web mode runs the Mock only (spec Phase 5 §4.1).
     ai: isTauri() ? { opencode: tauriOpenCode(invoke) } : undefined,
     setup,
-  });
+  };
+  // Until the setup screens (G-08b, T-604) only web mode's `?setup` waits for the setup: the exe's
+  // first start opens the simulated data at once, its first save queued as before, so one that
+  // fails shows the save warning (Owner 16/12/2026, T-603).
+  const started: StartedApp = setup
+    ? await startAppData(options)
+    : { kind: 'data', data: await openAppData(options) };
   let data: AppData;
   if (started.kind === 'data') {
     data = started.data;
     // The language goes with the currency of the data (ADR-0018 §1).
     setDataCurrency(data.currency);
   } else {
-    // Until the setup screens (G-08b, T-604), a new database is set up at once as the first start
-    // did before: the simulated data in VND, in the machine's language. `finish` sets the language.
+    // Until the setup screens, it is set up at once as the exe's first start opens: the simulated
+    // data in VND, in the machine's language. `finish` sets the language.
     data = await started.setup.finish({
       language: readStoredLanguage() ?? 'vi',
       currency: 'VND',

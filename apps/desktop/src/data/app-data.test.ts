@@ -443,6 +443,21 @@ describe('openAppData', () => {
     expect(events).toEqual(['save']);
   });
 
+  // Owner 16/12/2026, (a) of T-603: until the setup screens (G-08b) the exe's first start opens as
+  // before, its first save queued: one that fails shows the save warning, never the error page.
+  it('still opens a new database when its first save fails, the failure kept for the save warning', async () => {
+    const { storage, saves, failSave } = memoryStorage();
+    failSave();
+
+    const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
+    await app.saves.idle();
+
+    expect(app.saves.status()).toMatchObject({ failed: true, error: new Error('disk full') });
+    expect(saves).toEqual([]);
+    await app.saves.flush();
+    expect(teamNames(await openDatabase({ bytes: saves[0] }))).toEqual(['Seed 27/09/2026']);
+  });
+
   it('refuses a file made by a newer app: no seeding, no migrating, nothing saved', async () => {
     const newer = await openDatabase();
     newer.sqlite.run("INSERT INTO schema_migrations (id, applied_at) VALUES (99, 'x')");
