@@ -1707,7 +1707,9 @@ export const vi = {
   'settings.backup.exportTooLarge':
     'Chưa xuất backup: dữ liệu lớn hơn {limitMb} MB nên file sẽ không nhập lại được. Dùng bản .db trong thư mục backups của thư mục dữ liệu thay cho file này: chép bản đó thành project2c.db khi app đã đóng.',
   'settings.backup.import': 'Nhập backup',
-  'settings.backup.importHelp': 'Thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong file.',
+  // G-09a (mockup ngon-ngu-tien-te.html `paneHtml`): {currency} as `currencyName` writes it.
+  'settings.backup.importHelp':
+    'Thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong file. File phải cùng tiền tệ {currency}.',
   'settings.backup.importHelpBackup': 'App tự backup dữ liệu hiện tại trước.',
   'settings.backup.importOpen': 'Chọn file…',
   'settings.backup.reading': 'Đang đọc file…',
@@ -1782,8 +1784,7 @@ export const vi = {
   'settings.startOver.failedUnsaved':
     'Chưa thiết lập lại: lần lưu gần nhất bị lỗi, backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn, lưu được rồi thì thiết lập lại. Dữ liệu hiện tại không bị đổi.',
   'settings.demo.reload': 'Nạp lại dữ liệu giả lập',
-  'settings.demo.reloadHelp':
-    'Xóa dữ liệu hiện tại, tạo lại 3 team × 10 RM, ~12 tháng tính tới hôm nay.',
+  'settings.demo.reloadHelp': 'Xóa dữ liệu hiện tại, tạo lại bộ mẫu của tiền tệ {currency}.',
   'settings.demo.reloadHelpBackup': 'App tự backup trước.',
   'settings.demo.reloadOpen': 'Nạp lại…',
   'settings.demo.confirmTitle': 'Nạp lại dữ liệu giả lập?',

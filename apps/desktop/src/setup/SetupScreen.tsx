@@ -95,6 +95,16 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
     refocus.current = false;
     if (document.activeElement === document.body) document.getElementById(`${id}-pick`)?.focus();
   }, [state.file, reading, id]);
+  // Thiết lập lại opens over the app, the focus on its first heading; Quay về gives it to the title of
+  // the app's screen, as a screen opened does (T-584).
+  const layer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = layer.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    heading.current?.focus();
+    return () => document.querySelector<HTMLElement>('h1')?.focus();
+  }, []);
   // A new step takes the focus to its heading; the first one leaves it where the page put it.
   const shown = useRef(step);
   useEffect(() => {
@@ -318,7 +328,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
   };
 
   const off = !canGo(state) || busy;
-  return (
+  const screen = (
     <main className="flex h-screen flex-col bg-surface-0" onKeyDown={onKey}>
       {/* In the macOS exe the window's three buttons sit over the top, which moves the window, as
           the top of the sidebar does (VA5); the ground is solid, as the mockup's. */}
@@ -414,6 +424,19 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
         </Button>
       </div>
     </main>
+  );
+  if (!restart) return screen;
+  // Over the app, which stays as it was under it for Quay về: a modal dialog, so that neither the
+  // focus nor a key of the app (⌘K) reaches it. Escape leaves it open.
+  return (
+    <dialog
+      ref={layer}
+      aria-labelledby={`${id}-h`}
+      onCancel={(event) => event.preventDefault()}
+      className="m-0 h-screen max-h-none w-screen max-w-none border-0 bg-transparent p-0 text-fg"
+    >
+      {screen}
+    </dialog>
   );
 }
 

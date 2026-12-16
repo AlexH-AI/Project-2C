@@ -445,8 +445,9 @@ describe('openAppData', () => {
     expect(events).toEqual(['save']);
   });
 
-  // Owner 16/12/2026, (a) of T-603: until the setup screens (G-08b) the exe's first start opens as
-  // before, its first save queued: one that fails shows the save warning, never the error page.
+  // Owner 16/12/2026, (a) of T-603: `openAppData` (web mode, the exe's stand-in of an e2e build;
+  // the exe's first start waits for the setup, `startAppData`) opens a new database at once, its
+  // first save queued: one that fails shows the save warning, never the error page.
   it('still opens a new database when its first save fails, the failure kept for the save warning', async () => {
     const { storage, saves, failSave } = memoryStorage();
     failSave();

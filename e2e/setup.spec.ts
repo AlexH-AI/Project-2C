@@ -6,8 +6,10 @@ import {
   gotoDemo,
   gotoScreen,
   gotoSetup,
+  pickScope,
   pressButton,
   recordMoves,
+  scopePill,
   tabKey,
   vietnameseTextOn,
 } from './support';
@@ -439,12 +441,17 @@ test('Settings → Data shows the currency of the data, view only; Thiết lập
   await expect(dialog).toBeHidden();
 });
 
-test('the exe: Thiết lập lại backs the file up and writes nothing more; Quay về gives the data back as it was', async ({
+test('the exe: Thiết lập lại backs the file up and writes nothing more; Quay về gives the app back as it was', async ({
   page,
+  browserName,
 }) => {
   await asExe(page);
   await createKycCustomer(page, 'Lan Thiết Lập');
-  await page.getByRole('navigation').getByRole('link', { name: 'Cài đặt' }).click();
+  const go = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
+  await go('Tổng quan');
+  await pickScope(page, { team: 'Bình Minh' });
+  await go('Cài đặt');
   const content = page.getByRole('region', { name: 'File dữ liệu' }).getByRole('definition').last();
   const held = await content.textContent();
   await expect.poll(() => page.evaluate(() => window.exe.events.at(-1))).toBe('save');
@@ -461,10 +468,18 @@ test('the exe: Thiết lập lại backs the file up and writes nothing more; Qu
   await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
   await expect(restartNotice(page)).toBeVisible();
   expect(await page.evaluate(() => window.exe.events)).toEqual(['backup']);
+  // The app under the setup takes no key: its command bar stays shut.
+  await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+  await expect(page.getByRole('dialog', { name: 'Ô lệnh' })).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
 
   await button(page, 'Quay về dữ liệu đang dùng').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible();
+  const title = page.getByRole('heading', { level: 1, name: 'Cài đặt' });
+  await expect(title).toBeFocused();
   await expect(content).toHaveText(held!);
+  // The app as it was: its Góc nhìn kept.
+  await go('Tổng quan');
+  await expect(scopePill(page)).toHaveAccessibleName(/Bình Minh/);
   await gotoScreen(page, '/#/customers');
   await expect(page.getByRole('link', { name: /Lan Thiết Lập/ })).toBeVisible();
   expect(await page.evaluate(() => window.exe.events)).toEqual(['backup']);

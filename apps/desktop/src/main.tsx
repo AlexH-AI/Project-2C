@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { StrictMode, type ReactNode } from 'react';
+import { StrictMode, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseDate } from '@p2c/domain';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
@@ -109,16 +109,33 @@ async function start(): Promise<ReactNode> {
 /** The setup ends on Tổng quan (mockup #wizard), whatever screen this machine showed last. */
 const toOverview = () => history.replaceState(history.state, '', routeToHash(DEFAULT_ROUTE));
 
+/** The app on screen (`appOn`), and how many it opened: each new data gets an app of its own. */
+let shown: ReactElement | undefined;
+let opened = 0;
+
 /**
- * Thiết lập lại từ đầu (G-09a): its setup in place of the app, the language in use picked at its
- * first step. Quay về draws the app again on the data as it was. Bắt đầu saved the new file: the exe
- * opens it again, as Settings → Language reloads, since labels built as the screens' modules loaded
- * (`PERIOD_LABELS`) keep the language of the run (ADR-0018 §1); web mode, whose data lives in the
- * page, draws the app on it, those labels in the language before.
+ * The app, and over it the setup of Thiết lập lại while it shows: the app stays mounted under it,
+ * hidden, so Quay về finds it as it was, its Góc nhìn and its jobs in the background included.
  */
-async function startOverOn({ setup, backup, back, data }: StartOver): Promise<ReactNode> {
+const withApp = (cover?: ReactNode) => (
+  <>
+    <div key="app" className={cover ? 'hidden' : 'contents'}>
+      {shown}
+    </div>
+    {cover}
+  </>
+);
+
+/**
+ * Thiết lập lại từ đầu (G-09a): its setup over the app, the language in use picked at its first
+ * step. Quay về takes it away, the app as it was. Bắt đầu saved the new file: the exe opens it again,
+ * as Settings → Language reloads, since labels built as the screens' modules loaded
+ * (`PERIOD_LABELS`) keep the language of the run (ADR-0018 §1); web mode, whose data lives in the
+ * page, opens a new app on it, those labels in the language before.
+ */
+async function startOverOn({ setup, backup, back }: StartOver): Promise<ReactNode> {
   const { SetupScreen } = await import('./setup/SetupScreen');
-  return (
+  return withApp(
     <SetupScreen
       setup={setup}
       stored={appLanguage()}
@@ -127,15 +144,16 @@ async function startOverOn({ setup, backup, back, data }: StartOver): Promise<Re
         backup,
         onBack: () => {
           back();
-          void appOn(data).then(render, failed);
+          document.documentElement.lang = appLanguage();
+          render(withApp());
         },
       }}
-      onOpen={(opened) => {
+      onOpen={(data) => {
         toOverview();
-        if (opened.hasFile) window.location.reload();
-        else void appOn(opened).then(render, failed);
+        if (data.hasFile) window.location.reload();
+        else void appOn(data).then(render, failed);
       }}
-    />
+    />,
   );
 }
 
@@ -146,7 +164,8 @@ async function appOn(data: AppData): Promise<ReactNode> {
   // language set as the data opened (`setDataCurrency`, or the setup's `finish`).
   document.documentElement.lang = appLanguage();
   const { App } = await import('./App');
-  return <App data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;
+  shown = <App key={++opened} data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;
+  return withApp();
 }
 
 // The page names the data folder Rust chose, when it could choose one (review of PR 1348).

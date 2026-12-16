@@ -40,7 +40,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 | `forecast` | `src/routes/forecast/ForecastScreen.tsx` | `src/routes/money-view.ts`, `src/routes/overview/overview-view.ts`, `src/routes/team/team-view.ts`, `src/routes/forecast/forecast-view.ts` |
 | `reports` | `src/routes/reports/ReportsScreen.tsx` | `src/routes/overview/overview-view.ts`, `src/routes/reports/brief-view.ts`, `src/routes/reports/ledger-view.ts`, `src/routes/reports/reports-view.ts` |
 | `team` | `src/routes/team/TeamScreen.tsx` | `src/routes/money-view.ts`, `src/routes/team/team-view.ts` |
-| `settings` | `src/routes/Settings.tsx` | — |
+| `settings` | `src/routes/Settings.tsx` | `src/routes/money-view.ts` |
 | `customer` | `src/routes/customers/CustomerProfile.tsx` | `src/routes/customers/customers-view.ts`, `src/routes/customers/kyc-view.ts` |
 | `rm` | `src/routes/team/RmPage.tsx` | `src/routes/overview/overview-view.ts`, `src/routes/team/rm-view.ts` |
 

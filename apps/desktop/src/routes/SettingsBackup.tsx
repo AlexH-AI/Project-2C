@@ -11,6 +11,7 @@ import { useToast } from '../shell/Toasts';
 import { ALERT, HEADING, SETTINGS_SECTION } from './classes';
 import { oversized, refusedDialog } from './backup-file-view';
 import { ConfirmButton } from './ConfirmWordDialog';
+import { currencyName } from './money-view';
 import { countsText, OpenFolderButton, StartOverDialog } from './SettingsDataFile';
 
 export type BackupNotice =
@@ -173,7 +174,7 @@ export function BackupSection({
         <div className="flex-1">
           <b className="block text-md">{t('settings.backup.import')}</b>
           <span className="text-fg-2">
-            {t('settings.backup.importHelp')}{' '}
+            {t('settings.backup.importHelp', { currency: currencyName(data.currency) })}{' '}
             {data.hasFile && t('settings.backup.importHelpBackup')}
           </span>
         </div>

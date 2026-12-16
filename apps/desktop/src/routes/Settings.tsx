@@ -16,6 +16,7 @@ import {
   type DataNoticeProps,
 } from './SettingsBackup';
 import { CurrencySection, DataFileSection, StartOverDialog } from './SettingsDataFile';
+import { currencyName } from './money-view';
 import { TrashSection } from './SettingsTrash';
 
 /** What Nạp lại came to, or the sentence of a Nạp lại or Thiết lập lại refused. */
@@ -142,7 +143,7 @@ interface ReplaceSectionProps extends DataNoticeProps<Outcome> {
  */
 function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps) {
   const [confirming, setConfirming] = useState<'reload' | 'startOver' | null>(null);
-  const { hasFile } = useAppData();
+  const { hasFile, currency } = useAppData();
 
   return (
     <section
@@ -156,12 +157,18 @@ function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps
         <div className="flex-1">
           <b className="block text-md">{t('settings.demo.reload')}</b>
           <span className="text-fg-2">
-            {t('settings.demo.reloadHelp')} {hasFile && t('settings.demo.reloadHelpBackup')}
+            {t('settings.demo.reloadHelp', { currency: currencyName(currency) })}{' '}
+            {hasFile && t('settings.demo.reloadHelpBackup')}
           </span>
         </div>
         {/* Off by `aria-disabled` while a backup runs, as `BackupSection`: it keeps the focus
             (DR6-186). */}
-        <Button aria-disabled={busy || undefined} onClick={() => !busy && setConfirming('reload')}>
+        <Button
+          variant="danger"
+          size="sm"
+          aria-disabled={busy || undefined}
+          onClick={() => !busy && setConfirming('reload')}
+        >
           {t('settings.demo.reloadOpen')}
         </Button>
       </div>
@@ -173,6 +180,8 @@ function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps
           </span>
         </div>
         <Button
+          variant="danger"
+          size="sm"
           aria-disabled={busy || undefined}
           onClick={() => !busy && setConfirming('startOver')}
         >

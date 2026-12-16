@@ -146,9 +146,9 @@ export function CurrencySection() {
 
 /**
  * Thiết lập lại từ đầu (mockup ngon-ngu-tien-te.html, "Hộp xác nhận"; Q13): what it does and the
- * four things it keeps or drops, the word typed, then the backup. Once backed up the setup shows in
- * place of the app (`AppData.startOver`), which leaves with this dialog; `onClose` gets the sentence
- * of a start over refused. The backup's file name is not known before it is made: the dialog names
+ * four things it keeps or drops, the word typed, then the backup. Once backed up the setup shows over
+ * the app (`AppData.startOver`) and the dialog closes, the app kept as it is for Quay về;
+ * `onClose` gets the sentence of a start over refused. The backup's file name is not known before it is made: the dialog names
  * its folder, as 10c does.
  */
 export function StartOverDialog({ onClose }: { onClose: (failed?: string) => void }) {
@@ -157,6 +157,7 @@ export function StartOverDialog({ onClose }: { onClose: (failed?: string) => voi
   const run = async () => {
     try {
       await data.startOver();
+      onClose();
     } catch (error) {
       const unsaved = isUnsavedChangesError(error);
       onClose(t(unsaved ? 'settings.startOver.failedUnsaved' : 'settings.startOver.failed'));
