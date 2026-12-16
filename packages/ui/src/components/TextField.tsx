@@ -112,7 +112,7 @@ export function TextField({
       autoFocus={autoFocus}
       data-autofocus={autoFocus || undefined}
       autoComplete="off"
-      className={`field min-h-9 rounded-field py-1.5 ${end ? 'w-full pr-12 pl-2.75' : 'px-2.75'}`}
+      className={`field min-h-9 rounded-field py-1.5 ${end ? 'w-full pr-9.5 pl-2.75' : 'px-2.75'}`}
     />
   );
   return (
@@ -130,7 +130,7 @@ export function TextField({
           {input}
           <span
             id={end}
-            className="pointer-events-none absolute inset-y-0 right-2.75 flex items-center text-xs text-fg-3"
+            className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-fg-3"
           >
             {unit}
           </span>
