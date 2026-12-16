@@ -1160,6 +1160,9 @@ export const vi = {
   'money.mark': 'Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ.',
   'money.unit': 'Giao diện tiếng Việt dùng đơn vị K, tr, tỷ.',
   'money.didYouMean': 'Có phải là:',
+  // EUR goes with English alone (ADR-0018 §1): the Vietnamese is what the mockup gave for the Owner.
+  'money.guide.eur': 'Dấu "," ngăn hàng nghìn, dấu "." là dấu thập phân: 1,500.00',
+  'money.meant': 'Nếu ý là {amount}:',
   'money.pickOne': 'Chọn một cách viết:',
   // A way of writing offered, as a screen reader says its button: what it fills, what it reads as.
   'money.fill': 'Điền {text} = {amount}',
@@ -1176,7 +1179,7 @@ export const vi = {
   'error.AMOUNT_TOO_LARGE': 'Số tiền tối đa {max} đồng.',
   'error.AMOUNT_TOO_LARGE.cents': 'Số tiền tối đa {max}.',
   // KPI tháng (D1): ten times the cap of a fee, named in the currency of the data as the cap of a
-  // fee is (`targetCapMessage` of team-view.ts fills {max}; T-536).
+  // fee is (`errorMessage` fills {max}, `capMessage` of i18n/index.ts; T-536, T-605).
   'error.TARGET_TOO_LARGE': 'KPI tháng tối đa {max} đồng.',
   'error.TARGET_TOO_LARGE.cents': 'KPI tháng tối đa {max}.',
   'error.INVALID_MONTH': 'Tháng không hợp lệ.',

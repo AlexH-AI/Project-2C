@@ -1,10 +1,11 @@
 import { KYC_CATEGORY_LABELS, KYC_FIELD_LABELS } from '@p2c/ai';
 import { DB_ERROR_CODES, DbError } from '@p2c/db';
-import { KYC_CATEGORIES, KYC_FIELDS, type KycField } from '@p2c/domain';
+import { CURRENCY_CODES, KYC_CATEGORIES, KYC_FIELDS, type KycField } from '@p2c/domain';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   COUNT_SLOTS,
+  currencyKey,
   errorMessage,
   fillSlots,
   formatMessage,
@@ -269,6 +270,27 @@ describe('joinParts', () => {
   });
 });
 
+// One place picks the sentence of money with cents, by the decimals of the currency (review of
+// PR 1303).
+describe('currencyKey', () => {
+  it('picks the sentence of money with cents for every currency but VND', () => {
+    expect(CURRENCY_CODES.map((currency) => currencyKey('money.error.format', currency))).toEqual([
+      'money.error.format',
+      ...Array<string>(6).fill('money.error.format.cents'),
+    ]);
+  });
+
+  it('goes by the currency of the data when none is given', () => {
+    expect(currencyKey('money.placeholder')).toBe('money.placeholder');
+    try {
+      setDataCurrency('EUR', 'vi');
+      expect(currencyKey('money.placeholder')).toBe('money.placeholder.cents');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+});
+
 describe('errorMessage', () => {
   it('shows a command error by its code', () => {
     expect(errorMessage(new DbError('TEAM_HAS_MEMBERS'))).toBe(
@@ -286,6 +308,24 @@ describe('errorMessage', () => {
       expect(errorMessage(new DbError('AMOUNT_TOO_LARGE'))).toBe('The maximum is $100 Bil.');
       setDataCurrency('VND', 'en');
       expect(errorMessage(new DbError('AMOUNT_TOO_LARGE'))).toBe('The maximum is 100 Bil VNĐ.');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  // The cap of a KPI tháng, ten fees (`checkTargetAmount` of packages/db), named as the fee cap is
+  // (T-536); the dialog of a team shows it through here. A thousand Bil is 1T (golden C17).
+  it('names the cap of a KPI tháng in the currency of the data', () => {
+    expect(errorMessage(new DbError('TARGET_TOO_LARGE'))).toBe('KPI tháng tối đa 1,000 tỷ đồng.');
+    try {
+      setDataCurrency('USD', 'vi');
+      expect(errorMessage(new DbError('TARGET_TOO_LARGE'))).toBe(
+        'The monthly target (KPI) is at most $1T.',
+      );
+      setDataCurrency('VND', 'en');
+      expect(errorMessage(new DbError('TARGET_TOO_LARGE'))).toBe(
+        'The monthly target (KPI) is at most 1T VNĐ.',
+      );
     } finally {
       setDataCurrency('VND', 'vi');
     }

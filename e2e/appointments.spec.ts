@@ -1213,7 +1213,7 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await f.create.click();
   await expect(f.dialog).toContainText('Case size phải lớn hơn 0 (hoặc để trống).');
   await size.fill('45 tr');
-  await expect(size).toHaveAccessibleDescription(/^45,000,000 VNĐ \(45 tr\)/);
+  await expect(size).toHaveAccessibleDescription(/^VNĐ 45,000,000 VNĐ \(45 tr\)/);
   await f.create.click();
   await expect(f.dialog).toHaveCount(0);
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('30/09/2026');
@@ -1231,7 +1231,7 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await reschedule.click();
   await expect(moved).toHaveValue('45,000,000 VNĐ');
   await expect(moved).toHaveAccessibleDescription(
-    '45,000,000 VNĐ (45 tr) · mở sẵn số của lịch đang dời; giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ (15/09/2026)',
+    'VNĐ 45,000,000 VNĐ (45 tr) · mở sẵn số của lịch đang dời; giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ (15/09/2026)',
   );
   // A lịch of a customer in N1 (mockup forecast.html #dialogs): it leaves the Forecast, its number
   // moves to the new day, unless that is a Sunday, which the Forecast does not count.
@@ -1253,7 +1253,7 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await expect(moved).toHaveAccessibleDescription(/ngày nhập cũ \(15\/09\/2026\)$/);
   // Changed while rescheduling: a number entered then.
   await moved.fill('50 tr');
-  await expect(moved).toHaveAccessibleDescription('50,000,000 VNĐ (50 tr)');
+  await expect(moved).toHaveAccessibleDescription('VNĐ 50,000,000 VNĐ (50 tr)');
   await moveTo('5/10');
   await reschedule.click();
   await expect(moved).toHaveValue('50,000,000 VNĐ');
@@ -1268,10 +1268,12 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await f.dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
   await expect(size).toHaveValue('50,000,000 VNĐ');
   await expect(size).toHaveAccessibleDescription(
-    /^50,000,000 VNĐ \(50 tr\) · điền sẵn số gần nhất của KH \(nhập 16\/09\/2026\); sửa được/,
+    /^VNĐ 50,000,000 VNĐ \(50 tr\) · điền sẵn số gần nhất của KH \(nhập 16\/09\/2026\); sửa được/,
   );
   await size.fill('60 tr');
-  await expect(size).toHaveAccessibleDescription(/^60,000,000 VNĐ \(60 tr\) Số này vào Forecast/);
+  await expect(size).toHaveAccessibleDescription(
+    /^VNĐ 60,000,000 VNĐ \(60 tr\) Số này vào Forecast/,
+  );
 });
 
 // 6f opens the case size of a cancelled appointment too: made met without touching the field, it

@@ -190,6 +190,7 @@ export {
   majorUnits,
   maxFee,
   parseMoney,
+  thousandsMeant,
 } from './money';
 export {
   countFrame,

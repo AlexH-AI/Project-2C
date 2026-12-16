@@ -6,13 +6,14 @@ import {
   formatMoneyDelta,
   normalizeText,
   parseMoney,
+  thousandsMeant,
   type CurrencyCode,
   type Language,
   type Money,
   type MoneyParseError,
   type MoneyParseResult,
 } from '@p2c/domain';
-import { t, type MessageKey } from '../i18n';
+import { currencyKey, t, type MessageKey } from '../i18n';
 import { appLanguage, dataCurrency } from '../i18n/language';
 
 /*
@@ -70,11 +71,10 @@ export const readMoney = (text: string): MoneyParseResult =>
 export type OptionalAmountRead =
   | null
   | { readonly ok: true; readonly amount: Money }
-  | {
+  | (Omit<MoneyRefusalRead, 'error'> & {
       readonly ok: false;
       readonly error: MoneyParseError | 'notPositive';
-      readonly suggestions: readonly string[];
-    };
+    });
 
 export function readOptionalAmount(text: string): OptionalAmountRead {
   if (normalizeText(text) === '') return null;
@@ -106,19 +106,24 @@ export function optionalAmountChange(
 
 /** The example in an empty money field: `vd. 500 tr · 1.5 tỷ`, `e.g. 1,250.50 · 250K`. */
 export const moneyPlaceholder = (currency: CurrencyCode = dataCurrency()) =>
-  t(currency === 'VND' ? 'money.placeholder' : 'money.placeholder.cents');
-
-/** A refusal of the reading: its code and the ways of writing that read. */
-export interface MoneyRefusalRead {
-  readonly error: MoneyParseError;
-  readonly suggestions: readonly string[];
-}
+  t(currencyKey('money.placeholder', currency));
 
 /**
- * The letters of a text as the field reads it (`normalizeText`, NFC), its unit and currency mark,
- * so two ways of writing compare by unit.
+ * The line under every money field in EUR, empty or typed in (mockup #eur, "A · Luôn hiện dưới ô";
+ * Owner 12/11): how the app reads the two marks, which a European hand writes the other way round.
+ * None in another currency: their users write `1,500.00` already.
  */
-const lettersOf = (text: string) => normalizeText(text).replace(/\P{L}/gu, '').toLowerCase();
+export const moneyGuide = (currency: CurrencyCode = dataCurrency()) =>
+  currency === 'EUR' ? t('money.guide.eur') : undefined;
+
+/**
+ * A refusal of the reading: its code, the ways of writing that read, and what they change of the
+ * text typed (`rewrite` of `parseMoney`).
+ */
+export type MoneyRefusalRead = Pick<
+  Extract<MoneyParseResult, { ok: false }>,
+  'error' | 'suggestions' | 'rewrite'
+>;
 
 /**
  * The sentence under a refused field (mockup #money, table "Câu lỗi của ô tiền"): by the code,
@@ -126,17 +131,14 @@ const lettersOf = (text: string) => normalizeText(text).replace(/\P{L}/gu, '').t
  * the rule is: of the unit when the offer changes it (`500 Mil` → `500 tr`), else of the marks.
  */
 export function refusalKey(
-  { error, suggestions }: MoneyRefusalRead,
-  typed: string,
+  { error, suggestions, rewrite }: MoneyRefusalRead,
   currency: CurrencyCode = dataCurrency(),
 ): MessageKey {
-  const cents = currency === 'VND' ? '' : '.cents';
-  const [offered] = suggestions;
-  if (error === 'format' && offered !== undefined) {
-    return lettersOf(offered) === lettersOf(typed) ? 'money.mark' : 'money.unit';
+  if (error === 'format' && suggestions.length > 0) {
+    return rewrite === 'unit' ? 'money.unit' : 'money.mark';
   }
-  if (error === 'format' || error === 'fraction') return `money.error.${error}${cents}`;
-  return `money.error.${error}`;
+  if (error !== 'format' && error !== 'fraction') return `money.error.${error}`;
+  return currencyKey(`money.error.${error}`, currency);
 }
 
 /** A way of writing offered under a field: what a click fills it with, and what that reads as. */
@@ -147,11 +149,15 @@ export interface MoneySuggestion {
   readonly label: string;
 }
 
-/** What stands under a refused money field: its sentence, then the ways of writing after `lead`. */
-export interface FieldRefusal {
-  readonly message: string;
+/** Ways of writing offered under a money field, after `lead`: "Có phải là:". */
+export interface MoneyOffer {
   readonly lead: string;
   readonly suggestions: readonly MoneySuggestion[];
+}
+
+/** What stands under a refused money field: its sentence, then the ways of writing after `lead`. */
+export interface FieldRefusal extends MoneyOffer {
+  readonly message: string;
 }
 
 /** A refusal of the form's own, such as an FYP of 0: its sentence alone, nothing to offer. */
@@ -166,15 +172,20 @@ export const sentenceOnly = (message: string): FieldRefusal => ({
  * `own.code`, such as an FYP of 0 — as its sentence alone, any other as the field refuses it.
  */
 export function formRefusal<Own extends string>(
-  {
-    error,
-    suggestions,
-  }: { readonly error: MoneyParseError | Own; readonly suggestions: readonly string[] },
+  refusal: Omit<MoneyRefusalRead, 'error'> & { readonly error: MoneyParseError | Own },
   typed: string,
   own: { readonly code: Own; readonly message: string },
 ): FieldRefusal {
-  if (error === own.code) return sentenceOnly(own.message);
-  return moneyRefusal({ error: error as MoneyParseError, suggestions }, typed);
+  if (refusal.error === own.code) return sentenceOnly(own.message);
+  return moneyRefusal(refusal as MoneyRefusalRead, typed);
+}
+
+/** A way of writing offered, with what it reads as in full; none when it does not read. */
+function suggestionOf(text: string, currency: CurrencyCode, language: Language) {
+  const read = parseMoney(text, currency, language);
+  if (!read.ok) return [];
+  const amount = formatMoney(read.amount, currency);
+  return [{ text, read: amount, label: t('money.fill', { text, amount }) }];
 }
 
 /**
@@ -188,15 +199,26 @@ export function moneyRefusal(
   currency: CurrencyCode = dataCurrency(),
   language: Language = appLanguage(),
 ): FieldRefusal {
-  const suggestions = refusal.suggestions.flatMap((text) => {
-    const read = parseMoney(text, currency, language);
-    if (!read.ok) return [];
-    const amount = formatMoney(read.amount, currency);
-    return [{ text, read: amount, label: t('money.fill', { text, amount }) }];
-  });
+  const suggestions = refusal.suggestions.flatMap((text) => suggestionOf(text, currency, language));
   return {
-    message: t(refusalKey(refusal, typed, currency), { text: normalizeText(typed) }),
+    message: t(refusalKey(refusal, currency), { text: normalizeText(typed) }),
     lead: t(refusal.error === 'ambiguous' ? 'money.pickOne' : 'money.didYouMean'),
     suggestions,
   };
+}
+
+/**
+ * Beside a field in EUR that reads `1.500` as €1.50 (I40), the thousands a European hand may have
+ * meant, under what it reads (mockup #eur): "If you meant €1,500.00:" and `1,500` to fill in. None
+ * for any other text or currency (`moneyGuide`).
+ */
+export function meantOffer(
+  text: string,
+  currency: CurrencyCode = dataCurrency(),
+  language: Language = appLanguage(),
+): MoneyOffer | null {
+  const meant = currency === 'EUR' ? thousandsMeant(text, currency, language) : null;
+  const [suggestion] = meant === null ? [] : suggestionOf(meant, currency, language);
+  if (suggestion === undefined) return null;
+  return { lead: t('money.meant', { amount: suggestion.read }), suggestions: [suggestion] };
 }

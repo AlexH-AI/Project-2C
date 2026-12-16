@@ -24,6 +24,7 @@ import {
   majorUnits,
   maxFee,
   parseMoney,
+  thousandsMeant,
 } from './money';
 import { normalizeText } from './text';
 
@@ -48,11 +49,9 @@ describe('parseMoney reads back VND as the app shows it', () => {
 // The reading of today (`splitNumber`), kept for the suggestions only (ADR-0018 §5): a number it
 // reads is offered in the new marks; one it does not read is offered nothing.
 describe('parseMoney offers the reading of today, never applies it', () => {
-  const refused = (error: string, suggestions: readonly string[] = []) => ({
-    ok: false,
-    error,
-    suggestions,
-  });
+  // What the ways of writing change (`rewrite`) is checked on its own, below.
+  const refused = (error: string, suggestions: readonly string[] = []) =>
+    expect.objectContaining({ ok: false, error, suggestions });
 
   it.each([
     ['1,2 tỷ', ['1.2 tỷ']],
@@ -222,7 +221,7 @@ describe('parseMoney (golden §6)', () => {
   it.each(inLanguages(REFUSED_GOLDEN_ROWS))(
     '$id: $text, $currency in $language → $error',
     ({ text, currency, language, error, suggestions }) => {
-      expect(parseMoney(text, currency, language)).toEqual({ ok: false, error, suggestions });
+      expect(parseMoney(text, currency, language)).toMatchObject({ ok: false, error, suggestions });
     },
   );
 
@@ -252,11 +251,9 @@ describe('parseMoney (golden §6)', () => {
 });
 
 describe('parseMoney past the golden', () => {
-  const refused = (error: string, suggestions: readonly string[] = []) => ({
-    ok: false,
-    error,
-    suggestions,
-  });
+  // What the ways of writing change (`rewrite`) is checked on its own, below.
+  const refused = (error: string, suggestions: readonly string[] = []) =>
+    expect.objectContaining({ ok: false, error, suggestions });
 
   describe('`ambiguous`: only where the reading of today differs (G2 14/11)', () => {
     it.each([
@@ -346,6 +343,8 @@ describe('parseMoney past the golden', () => {
   describe('the currency marks (ADR-0018 §5)', () => {
     it.each([
       ['500 ĐỒNG', 'VND', 500],
+      ['500 DONG', 'VND', 500],
+      ['500 Mil Dong', 'VND', 500_000_000],
       ['500vnd', 'VND', 500],
       ['500 Mil VND', 'VND', 500_000_000],
       ['1,250.50usd', 'USD', 125_050],
@@ -361,6 +360,7 @@ describe('parseMoney past the golden', () => {
       ['VNĐ', 'VND'],
       ['₫500', 'VND'],
       ['500 VNĐ', 'USD'],
+      ['500 dong', 'USD'],
       ['100 USD', 'EUR'],
       ['$100', 'GBP'],
       ['500 $', 'USD'],
@@ -370,7 +370,12 @@ describe('parseMoney past the golden', () => {
   });
 
   it.each([
-    ['1500.0', 'fraction', []],
+    ['1500.0', 'fraction', ['1500']],
+    ['1,500,000.50', 'fraction', []],
+    ['0.00', 'fraction', ['0']],
+    ['1,500,000.00 VNĐ', 'fraction', ['1,500,000 VNĐ']],
+    ['1500,00', 'format', ['1500']],
+    ['1.500,00 tr', 'format', ['1,500.00 tr']],
     ['500.000', 'fraction', ['500,000']],
     ['0.500', 'fraction', []],
     ['1.500.000 tr', 'format', ['1,500,000 tr']],
@@ -385,6 +390,29 @@ describe('parseMoney past the golden', () => {
     ['99999999999 tỷ', 'too-large', []],
   ] as const)('%j, VND → %s, %j', (text, error, suggestions) => {
     expect(parseMoney(text, 'VND', 'vi')).toEqual(refused(error, suggestions));
+  });
+
+  // What the ways of writing offered change, for the sentence above them (mockup #money): the
+  // unit when it changes, whatever else does; else the marks, or decimals of 0 dropped from VND.
+  it.each([
+    ['500 Mil', 'unit'],
+    ['1,5 Mil', 'unit'],
+    ['1,5 tỷ', 'marks'],
+    ['500 000 000', 'marks'],
+    ['1.500', 'marks'],
+    ['1.500,00', 'marks'],
+    ['1,500,000.00', 'fraction'],
+    ['500.0', 'fraction'],
+    ['1.500 tr', 'ambiguous'],
+  ] as const)('%j, VND → the ways of writing change: %s', (text, rewrite) => {
+    expect(parseMoney(text, 'VND', 'vi')).toMatchObject({ ok: false, rewrite });
+  });
+
+  it('says no change with no way of writing to offer', () => {
+    for (const text of ['1,5', '1,500,000.50', '-1.500', '']) {
+      expect(parseMoney(text, 'VND', 'vi')).not.toHaveProperty('rewrite');
+    }
+    expect(parseMoney('12,34', 'USD', 'en')).toMatchObject({ rewrite: 'marks' });
   });
 
   it('takes the largest safe integer and refuses the next one', () => {
@@ -483,5 +511,41 @@ describe('formatMoneyCompact past the golden', () => {
       expect(() => formatMoneyCompact(amount, 'VND', 'vi')).toThrow(RangeError);
       expect(() => formatMoneyDelta(amount, 'USD', 'en')).toThrow(RangeError);
     }
+  });
+});
+
+// Mockup ngon-ngu-tien-te.html #eur (ADR-0018 §5, I40): "1.500" with cents reads €1.50, which a
+// European hand may write for 1,500; the field offers that way of writing beside what it reads.
+describe('thousandsMeant', () => {
+  it.each([
+    ['1.500', '1,500'],
+    ['€1.500', '€1,500'],
+    ['1.500 EUR', '1,500 EUR'],
+    ['1.000', '1,000'],
+    ['999.990', '999,990'],
+  ])('%j, EUR → %j', (text, meant) => {
+    expect(thousandsMeant(text, 'EUR', 'en')).toBe(meant);
+    expect(parseMoney(meant, 'EUR', 'en')).toMatchObject({ ok: true });
+  });
+
+  // Only one `.` and exactly three digits, no unit, a text the field reads.
+  it.each([
+    '1.5',
+    '1.50',
+    '1,500',
+    '0.500',
+    '1.500K',
+    '1.5000',
+    '1,234.567',
+    '1.505',
+    '-1.500',
+    '',
+  ])('%j, EUR → none', (text) => {
+    expect(thousandsMeant(text, 'EUR', 'en')).toBeNull();
+  });
+
+  it('is none for VND, which refuses such a text', () => {
+    expect(thousandsMeant('1.500', 'VND', 'vi')).toBeNull();
+    expect(thousandsMeant('1.500', 'USD', 'en')).toBe('1,500');
   });
 });

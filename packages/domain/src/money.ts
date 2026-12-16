@@ -322,6 +322,14 @@ export function formatMoneyDelta(
 export type MoneyParseError =
   'empty' | 'negative' | 'format' | 'fraction' | 'too-large' | 'ambiguous';
 
+/**
+ * What the ways of writing offered change of the text typed, for the sentence above them: its unit
+ * to the interface language (`unit`, whatever else changes), its number as read today in the new
+ * marks (`marks`), decimals of 0 dropped from VND (`fraction`); or the two readings of an
+ * `ambiguous` amount.
+ */
+type MoneyRewrite = 'unit' | 'marks' | 'fraction' | 'ambiguous';
+
 export type MoneyParseResult =
   | { readonly ok: true; readonly amount: Money }
   | {
@@ -329,6 +337,11 @@ export type MoneyParseResult =
       readonly error: MoneyParseError;
       /** Ways of writing what was typed that read, in the order to offer them: none, one or two. */
       readonly suggestions: readonly string[];
+      /**
+       * What they change, there being any. One reason serves them all: a refusal offers one way of
+       * writing, but for the two of an `ambiguous` amount.
+       */
+      readonly rewrite?: MoneyRewrite;
     };
 
 /** What the field reads, before any suggestion. */
@@ -352,11 +365,11 @@ const INPUT_UNITS: Readonly<Record<Language, ReadonlyMap<string, number>>> = {
 /**
  * The marks a currency is typed with (ADR-0018 §5), as typed before and after the number. Each
  * pattern matches, the empty text when there is no mark. VND: `VNĐ`, `VND`, `₫`, `đ`, `đồng` after
- * the number. The others: their symbol or ISO code before it, the ISO code after it; AUD, CAD, SGD
- * take `$` (Q1).
+ * the number, and `dong` (Owner 13/12/2026, ADR-0018 appendix of that day). The others: their
+ * symbol or ISO code before it, the ISO code after it; AUD, CAD, SGD take `$` (Q1).
  */
 const CURRENCY_MARKS: Readonly<Record<CurrencyCode, readonly [before: RegExp, after: RegExp]>> = {
-  VND: [/^/u, /(?: ?(?:vnđ|vnd|đồng|₫|đ))?$/iu],
+  VND: [/^/u, /(?: ?(?:vnđ|vnd|đồng|dong|₫|đ))?$/iu],
   USD: [/^(?:(?:\$|usd) ?)?/iu, /(?: ?usd)?$/iu],
   EUR: [/^(?:(?:€|eur) ?)?/iu, /(?: ?eur)?$/iu],
   GBP: [/^(?:(?:£|gbp) ?)?/iu, /(?: ?gbp)?$/iu],
@@ -376,8 +389,9 @@ const AMOUNT_PARTS = /^([\d.,]+(?: \d+)*)(?:( ?\p{L}+)( ?\d+)?)?$/u;
 const STRICT_NUMBER = /^((?:[1-9]\d{0,2}(?:,\d{3})+|\d+))(?:\.(\d+))?$/;
 
 /**
- * VND, a unit, and one `.` read today as grouping thousands (`splitNumber`): 1–3 digits, not from
- * `0`, then 3 (G2 14/11/2026). `1.500 tr` was 1,500 tr and is now 1.5 tr.
+ * One `.` read today as grouping thousands (`splitNumber`): 1–3 digits, not from `0`, then 3 (G2
+ * 14/11/2026). With VND and a unit it is `ambiguous`: `1.500 tr` was 1,500 tr and is now 1.5 tr.
+ * With cents and no unit it is the decimals a European hand writes for thousands (`thousandsMeant`).
  */
 const AMBIGUOUS_NUMBER = /^[1-9]\d{0,2}\.\d{3}$/;
 
@@ -428,11 +442,31 @@ export function parseMoney(
   if (parts === null) return { ok: false, error: 'format', suggestions: [] };
   const reading = read(parts, currency, language);
   if (reading.ok) return reading;
-  const suggestions =
-    reading.error === 'ambiguous'
-      ? bothWritings(parts, language)
-      : rewriting(parts, currency, language);
-  return { ok: false, error: reading.error, suggestions };
+  const { error } = reading;
+  if (error === 'ambiguous') {
+    return { ok: false, error, suggestions: bothWritings(parts, language), rewrite: error };
+  }
+  const offer = rewriting(parts, currency, language);
+  if (offer === null) return { ok: false, error, suggestions: [] };
+  return { ok: false, error, suggestions: [offer.text], rewrite: offer.rewrite };
+}
+
+/**
+ * For money with cents, the thousands a text read as decimals may mean (ADR-0018 §5; mockup #eur):
+ * one `.` then exactly three digits, no unit, as a European hand writes 1,500. `1.500` reads €1.50
+ * (I40); this gives `1,500`, the same text with `,` for that `.`, to offer beside what the field
+ * reads. Null for any other text, for one the field refuses, and for VND, which refuses `1.500`.
+ */
+export function thousandsMeant(
+  text: string,
+  currency: CurrencyCode,
+  language: Language,
+): string | null {
+  const parts = amountParts(normalizeText(text), currency);
+  const cents = CURRENCIES[currency].decimals > 0;
+  if (!cents || parts === null || parts.unit !== undefined) return null;
+  if (!AMBIGUOUS_NUMBER.test(parts.number) || !read(parts, currency, language).ok) return null;
+  return compose({ ...parts, number: parts.number.replace('.', ',') });
 }
 
 function amountParts(typed: string, currency: CurrencyCode): AmountParts | null {
@@ -506,20 +540,30 @@ function bothWritings(parts: AmountParts, language: Language): string[] {
 }
 
 /**
- * The one way of writing a refused text that reads: its unit changed to `language`, its number as
- * read today in the new marks, or both. None when the unit is of neither language, or when the
- * changed unit alone makes it ambiguous: neither reading is picked for the user.
+ * The one way of writing a refused text that reads, and what it changes: its unit changed to
+ * `language`, its number as read today in the new marks, or both. VND without a unit drops decimals
+ * of 0 from the reading of today: `1,500,000.00` → `1,500,000` (Owner 13/12/2026, X36). None when
+ * the unit is of neither language, or when the changed unit alone makes it ambiguous: neither
+ * reading is picked for the user.
  */
-function rewriting(parts: AmountParts, currency: CurrencyCode, language: Language): string[] {
+function rewriting(
+  parts: AmountParts,
+  currency: CurrencyCode,
+  language: Language,
+): { readonly text: string; readonly rewrite: MoneyRewrite } | null {
   const unit = unitIn(parts, language);
-  if (unit === null) return [];
+  if (unit === null) return null;
   const unitChanged = { ...parts, unit };
   const first = read(unitChanged, currency, language);
-  if (first.ok) return [compose(unitChanged)];
-  const number = first.error === 'ambiguous' ? null : readToday(parts.number);
-  if (number === null) return [];
-  const rewritten = { ...unitChanged, number };
-  return read(rewritten, currency, language).ok ? [compose(rewritten)] : [];
+  // The text itself was refused, so a change that reads changed the unit.
+  if (first.ok) return { text: compose(unitChanged), rewrite: 'unit' };
+  const today = first.error === 'ambiguous' ? null : readToday(parts.number);
+  if (today === null) return null;
+  const whole = currency === 'VND' && unit === undefined ? today.replace(/\.0+$/, '') : today;
+  const rewritten = { ...unitChanged, number: whole };
+  if (!read(rewritten, currency, language).ok) return null;
+  const rewrite = unit !== parts.unit ? 'unit' : today === parts.number ? 'fraction' : 'marks';
+  return { text: compose(rewritten), rewrite };
 }
 
 /**

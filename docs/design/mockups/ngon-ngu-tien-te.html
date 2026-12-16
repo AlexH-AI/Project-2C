@@ -566,66 +566,125 @@
         /* ---------- Reading a money field (ADR-0018 §5; golden §6) ---------- */
         // One rule for the two marks: "," groups thousands, "." is the decimal mark. A way of typing the rule
         // does not read is refused; when another reading gives a valid amount, that way of writing is offered
-        // (sugg), never applied. Returns { v, over } or { err, sugg, why }.
-        const UNITS = { vi: { nghìn: 1e3, nghin: 1e3, ngàn: 1e3, ngan: 1e3, k: 1e3, triệu: 1e6, trieu: 1e6, tr: 1e6, tỷ: 1e9, tỉ: 1e9, ty: 1e9, ti: 1e9 }, en: { k: 1e3, mil: 1e6, bil: 1e9 } };
-        const UNIT_NAME = { vi: { 1e3: 'K', 1e6: ' tr', 1e9: ' tỷ' }, en: { 1e3: 'K', 1e6: ' Mil', 1e9: ' Bil' } };
-        const STRICT = /^(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?$/;
+        // (sugg), never applied. Returns { v, over } or { err, sugg, why }. The same steps as parseMoney of
+        // packages/domain/src/money.ts (G-08c), which the golden checks; this copy only draws the page.
+        const EXP = { vi: { nghìn: 3, nghin: 3, ngàn: 3, ngan: 3, k: 3, triệu: 6, trieu: 6, tr: 6, tỷ: 9, tỉ: 9, ty: 9, ti: 9 }, en: { k: 3, mil: 6, bil: 9 } };
+        const UNIT_NAME = { vi: { 3: 'K', 6: ' tr', 9: ' tỷ' }, en: { 3: 'K', 6: ' Mil', 9: ' Bil' } };
+        const STRICT = /^((?:[1-9]\d{0,2}(?:,\d{3})+|\d+))(?:\.(\d+))?$/;
+        const ONE_GROUP = /^[1-9]\d{0,2}\.\d{3}$/; // read today as grouping: "1.500 tr" is ambiguous (Q17)
         const reEsc = (s) => s.replace(/[$.*+?^()[\]{}|\\]/g, '\\$&');
+        // The text as the app reads it (normalizeText): invisible characters dropped, white space one space, NFC
+        const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u{2800}]|(?![\0\p{White_Space}])\p{Cc}/gu;
+        const normalized = (raw) => String(raw).replace(INVISIBLE, '').replace(/\p{White_Space}+/gu, ' ').normalize('NFC').trim();
+        const expOf = (unit, lang) => { const u = unit.trimStart().toLowerCase(); return Object.hasOwn(EXP[lang], u) ? EXP[lang][u] : undefined; };
+        const compose = (p) => `${p.pre}${p.num}${p.unit ?? ''}${p.tail ?? ''}${p.post}`;
+        const whole = (digits) => { const v = Number(digits); return Number.isSafeInteger(v) ? { v } : { err: 'too-large' }; };
+        // The text in parts, each as typed: the mark of the currency (VNĐ after the number, "dong" too, Owner
+        // 13/12/2026; the others before it, or the ISO code on either side), the number, a unit with the space
+        // before it, the digits said after it ("1tr5")
+        function partsOf(s, cur) {
+          let pre = '', m;
+          if (cur === 'VND') m = / ?(?:vnđ|vnd|đồng|dong|₫|đ)$/iu.exec(s);
+          else {
+            m = new RegExp(`^(?:${reEsc(CUR[cur].sym)}|${cur}) ?`, 'i').exec(s);
+            if (m) { pre = m[0]; s = s.slice(pre.length); }
+            m = new RegExp(` ?${cur}$`, 'i').exec(s);
+          }
+          const post = m ? m[0] : '';
+          const p = /^([\d.,]+(?: \d+)*)(?:( ?\p{L}+)( ?\d+)?)?$/u.exec(s.slice(0, s.length - post.length));
+          return p ? { pre, num: p[1], unit: p[2], tail: p[3], post } : null;
+        }
+        // What the parts read by the rule, with no suggestion
+        function read({ num, unit, tail }, cur, lang) {
+          const dec = CUR[cur].dec, exp = unit === undefined ? 0 : expOf(unit, lang);
+          if (exp === undefined) return { err: 'format' };
+          if (tail !== undefined) {
+            // "1tr5", "1 tỷ 2": Vietnamese only, a whole number before the unit; one digit said is hundreds,
+            // two are tens, three the whole group (Q7): "1tr50" is 1,050,000
+            const t = tail.trimStart(), w = STRICT.exec(num);
+            if (lang !== 'vi' || t.length > 3 || !w || w[2] !== undefined) return { err: 'format' };
+            return whole(w[1].replace(/,/g, '') + (t.length === 1 ? `${t}00` : t.padStart(3, '0')) + '0'.repeat(exp - 3 + dec));
+          }
+          if (cur === 'VND' && unit !== undefined && ONE_GROUP.test(num)) return { err: 'ambiguous' };
+          const s = STRICT.exec(num);
+          if (!s) return { err: 'format' };
+          const fp = s[2] || '';
+          if (cur === 'VND' && unit === undefined && fp) return { err: 'fraction' };
+          const scale = exp + dec - fp.length;
+          let digits = s[1].replace(/,/g, '') + fp;
+          if (scale < 0) {
+            if (!/^0*$/.test(digits.slice(scale))) return { err: 'fraction' };
+            digits = digits.slice(0, scale);
+          }
+          return whole(digits + '0'.repeat(Math.max(scale, 0)));
+        }
+        // The reading of today (splitNumber), kept for the suggestions only: "." and "," alike, a mark before
+        // exactly 3 digits groups thousands, any other mark (or a lone one after 0) is the decimal mark
+        function splitNumber(t) {
+          const groups = t.split(/[.,]/);
+          if (groups.includes('')) return null;
+          const marks = t.replace(/\d/g, ''), head = groups[0], last = groups[groups.length - 1];
+          if (!marks) return { integer: head, fraction: '' };
+          const dec = last.length !== 3 || (marks.length === 1 && head === '0');
+          const fraction = dec ? last : '', ig = dec ? groups.slice(0, -1) : groups, seps = dec ? marks.slice(0, -1) : marks;
+          if (!seps) return { integer: head, fraction };
+          const sep = seps[0];
+          if ([...seps].some((x) => x !== sep) || (dec && marks[marks.length - 1] === sep)) return null;
+          if (!/^[1-9]\d{0,2}$/.test(head) || ig.slice(1).some((g) => g.length !== 3)) return null;
+          return { integer: ig.join(''), fraction };
+        }
+        // That reading in the new marks, the groups as typed ("1.234,5" → "1,234.5"); groups by spaces too
+        function readToday(num) {
+          if (num.includes(' ')) return /^[1-9]\d{0,2}(?: \d{3})+$/.test(num) ? num.replace(/ /g, ',') : null;
+          const r = splitNumber(num);
+          if (!r) return null;
+          if (!r.fraction) return num.replace(/[.,]/g, ',');
+          return `${num.slice(0, -r.fraction.length - 1).replace(/[.,]/g, ',')}.${r.fraction}`;
+        }
+        // The unit as this language writes it; null when no language has it, or the amount is said ("1 Mil 5")
+        function unitIn({ unit, tail }, lang) {
+          if (unit === undefined || expOf(unit, lang) !== undefined) return unit;
+          const exp = expOf(unit, lang === 'vi' ? 'en' : 'vi');
+          return exp === undefined || tail !== undefined ? null : UNIT_NAME[lang][exp];
+        }
+        // The one way of writing a refused text that reads: its unit changed, its number as read today, or
+        // both; VND without a unit drops decimals of 0 ("1,500,000.00" → "1,500,000", Owner 13/12/2026)
+        function rewriting(p, cur, lang) {
+          const unit = unitIn(p, lang);
+          if (unit === null) return null;
+          const changed = { ...p, unit };
+          const first = read(changed, cur, lang);
+          if (!first.err) return { text: compose(changed), why: 'unit' };
+          const today = first.err === 'ambiguous' ? null : readToday(p.num);
+          if (today === null) return null;
+          const next = { ...changed, num: cur === 'VND' && unit === undefined ? today.replace(/\.0+$/, '') : today };
+          return read(next, cur, lang).err ? null : { text: compose(next), why: unit !== p.unit ? 'unit' : 'mark' };
+        }
+        // "1.500 tr": today 1,500 tr, by the new rule 1.5 tr: both are offered, neither is taken. The first
+        // drops the 0s that end the three digits; with none to drop it is the whole number, no unit (G2 14/11)
+        function bothWritings(p, lang) {
+          const [ip, fp] = p.num.split('.'), short = fp.replace(/0+$/, '');
+          const first = fp.endsWith('0')
+            ? compose({ ...p, num: short ? `${ip}.${short}` : ip })
+            : compose({ ...p, num: grp(Number(`${ip}${fp}${'0'.repeat(expOf(p.unit, lang) - 3)}`)), unit: undefined });
+          return [first, compose({ ...p, num: `${ip},${fp}` })];
+        }
         function parse(raw, cur, lang) {
-          const c = CUR[cur];
-          let s = String(raw).trim().replace(/\s+/g, ' '), pre = '', post = '';
+          const s = normalized(raw);
           if (!s) return { err: 'empty' };
-          // the mark of the currency: VNĐ after the number; the others before it, or the ISO code on either side
-          if (cur === 'VND') {
-            const m = /\s?(vnđ|vnd|₫|đồng|đ)$/i.exec(s);
-            if (m) { post = m[0]; s = s.slice(0, m.index); }
-          } else {
-            let m = new RegExp(`^(?:${reEsc(c.sym)}|${cur})\\s?`, 'i').exec(s);
-            if (m) { pre = m[0]; s = s.slice(m[0].length); }
-            m = new RegExp(`\\s?${cur}$`, 'i').exec(s);
-            if (m) { post = m[0]; s = s.slice(0, m.index); }
+          // the sign, read once: negative when what follows reads (or reads two ways), else its own error
+          if (/^[-−]/.test(s)) {
+            const p = partsOf(s.slice(1).trimStart(), cur), r = p ? read(p, cur, lang) : { err: 'format' };
+            return { err: !r.err || r.err === 'ambiguous' ? 'negative' : r.err };
           }
-          if (/[$€£₫]/.test(s)) return { err: 'format' }; // the mark of another currency
-          if (s.startsWith('-')) return { err: 'negative' };
-          const ok = (t) => { const r = parse(t, cur, lang); return r.err ? [] : [t]; };
-          // "1tr5", "1 tỷ 2": the way it is said, Vietnamese only
-          const said = /^(\d+)\s*([a-zà-ỹ]+)\s*(\d+)$/i.exec(s);
-          const m = said ? [s, `${said[1]}.${said[3]}`, '', said[2]] : /^([\d.,\s]*\d)(\s*)([a-zà-ỹ]+)?$/i.exec(s);
-          if (!m) return { err: 'format' };
-          const num = m[1], gap = m[2], word = m[3] || '', u = word.toLowerCase();
-          let mult = 0;
-          if (word) {
-            mult = UNITS[lang][u];
-            if (said && lang !== 'vi') return { err: 'format' };
-            if (!mult) {
-              const other = UNITS[lang === 'vi' ? 'en' : 'vi'][u];
-              return other && !said ? { err: 'format', why: 'unit', sugg: ok(`${pre}${num}${UNIT_NAME[lang][other]}${post}`) } : { err: 'format' };
-            }
-          }
-          if (!STRICT.test(num)) {
-            // readings the app used to accept: groups by spaces or by dots, a comma before the decimals
-            let cand = '';
-            if (/^\d{1,3}(?: \d{3})+$/.test(num)) cand = num.replace(/ /g, ',');
-            else if (/^\d{1,3}(?:\.\d{3}){2,}$/.test(num)) cand = num.replace(/\./g, ',');
-            else if (/^\d{1,3}(?:\.\d{3})*,\d+$/.test(num)) cand = num.replace(/[.,]/g, (ch) => (ch === '.' ? ',' : '.'));
-            return { err: 'format', why: 'mark', sugg: cand ? ok(`${pre}${cand}${gap}${word}${post}`) : [] };
-          }
-          const [ip, fp = ''] = num.replace(/,/g, '').split('.');
-          const oneGroup = /^\d{1,3}\.\d{3}$/.test(num);
-          if (cur === 'VND' && !mult && num.includes('.')) return { err: 'fraction', sugg: oneGroup ? ok(`${pre}${num.replace('.', ',')}${post}`) : [] };
-          if (cur === 'VND' && mult && !said && /^[1-9]\d{0,2}\.\d{3}$/.test(num)) {
-            // "1.500 tr": today 1,500 tr, by the new rule 1.5 tr: both are offered, neither is taken. Only where
-            // today's reading groups by "." (G2 14/11): "1,234.567 tr" and "1234.567 tr" are read
-            const short = fp.replace(/0+$/, '');
-            // no 0 to drop ("1.234 tr"): the first way is the whole number, without the unit (G2 14/11)
-            const first = fp.endsWith('0') ? `${pre}${ip}${short ? `.${short}` : ''}${gap}${word}${post}` : `${pre}${grp((BigInt(ip + fp) * BigInt(mult)) / 1000n)}${post}`;
-            return { err: 'ambiguous', sugg: [first, `${pre}${num.replace('.', ',')}${gap}${word}${post}`] };
-          }
-          const scale = 10n ** BigInt(fp.length), minor = BigInt(ip + fp) * BigInt(mult || 1) * BigInt(minorOf(cur));
-          if (minor % scale) return { err: 'fraction', sugg: !mult && oneGroup ? ok(`${pre}${num.replace('.', ',')}${post}`) : [] };
-          const v = minor / scale;
-          if (v > BigInt(Number.MAX_SAFE_INTEGER)) return { err: 'too-large' };
-          return { v: Number(v), over: v > BigInt(CAP) * BigInt(minorOf(cur)) };
+          const p = partsOf(s, cur);
+          if (!p) return { err: 'format' };
+          const r = read(p, cur, lang);
+          if (!r.err) return { v: r.v, over: r.v > CAP * minorOf(cur) };
+          if (r.err === 'ambiguous') return { err: r.err, sugg: bothWritings(p, lang) };
+          const w = rewriting(p, cur, lang);
+          // the sentence says the rule of the marks or of the unit for a text not read that has an offer
+          return { err: r.err, sugg: w ? [w.text] : [], why: w && r.err === 'format' ? w.why : undefined };
         }
 
         /* ---------- Words: the ones this page shows, in the two languages (terms of spec §11.6) ---------- */

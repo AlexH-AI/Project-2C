@@ -30,7 +30,7 @@ test('submits "500tr", then issues it: the FYP defaults to the submitted one, ch
   const fyp = dialog.getByRole('textbox', { name: /^FYP nộp/ });
   // Under 1,000 the short form is the full one, said once (review of PR 838).
   await fyp.fill('950');
-  await expect(fyp).toHaveAccessibleDescription('950 VNĐ');
+  await expect(fyp).toHaveAccessibleDescription('VNĐ 950 VNĐ');
   await fyp.fill('500tr');
   await expect(dialog).toContainText('500,000,000 VNĐ (500 tr)');
   await dialog.getByRole('button', { name: 'Lưu HĐ' }).click();
@@ -108,7 +108,9 @@ test('refuses a zero, negative or unreadable FYP', async ({ page }) => {
   await expect(dialog).toContainText('Số tiền không được âm.');
   // ADR-0018 §5: the marks of today are refused, the way meant offered, never filled by the app.
   await fyp.fill('1,2 tỷ');
-  await expect(fyp).toHaveAccessibleDescription('Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ.');
+  await expect(fyp).toHaveAccessibleDescription(
+    'VNĐ Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ.',
+  );
   await dialog.getByRole('textbox', { name: /^Ngày nộp/ }).fill('14/9');
   await dialog.getByRole('button', { name: 'Lưu HĐ' }).click();
   await expect(dialog.getByRole('alert')).toHaveText(
@@ -140,7 +142,7 @@ test('offers the ways of writing an FYP refused, filled only when picked (G-03b)
   // X08: nothing reads, nothing to offer; the sentence says how to type it.
   await fyp.fill('1,5');
   await expect(fyp).toHaveAccessibleDescription(
-    'Chưa đọc được số tiền. Gõ như 1,500,000 hoặc 1.5 tr.',
+    'VNĐ Chưa đọc được số tiền. Gõ như 1,500,000 hoặc 1.5 tr.',
   );
   await expect(dialog.getByRole('button', { name: /^Điền / })).toHaveCount(0);
 
@@ -151,14 +153,14 @@ test('offers the ways of writing an FYP refused, filled only when picked (G-03b)
 
   // X26: read two ways, both offered; the field keeps what was typed until one is picked.
   await fyp.fill('1.500 tr');
-  await expect(fyp).toHaveAccessibleDescription('"1.500 tr" đọc được theo hai cách.');
+  await expect(fyp).toHaveAccessibleDescription('VNĐ "1.500 tr" đọc được theo hai cách.');
   const ways = dialog.getByRole('group', { name: 'Chọn một cách viết:' }).getByRole('button');
   await expect(ways).toHaveText(['1.5 tr = 1,500,000 VNĐ', '1,500 tr = 1,500,000,000 VNĐ']);
   await expect(fyp).toHaveValue('1.500 tr');
   await dialog.getByRole('button', { name: 'Điền 1.5 tr = 1,500,000 VNĐ' }).click();
   await expect(fyp).toHaveValue('1.5 tr');
   await expect(fyp).toBeFocused();
-  await expect(fyp).toHaveAccessibleDescription('1,500,000 VNĐ (1.5 tr)');
+  await expect(fyp).toHaveAccessibleDescription('VNĐ 1,500,000 VNĐ (1.5 tr)');
   await expect(ways).toHaveCount(0);
 
   await dialog.getByRole('textbox', { name: /^Ngày nộp/ }).fill('13/9');

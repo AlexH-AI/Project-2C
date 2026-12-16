@@ -25,8 +25,8 @@ describe('golden numbers and currencies fixture', () => {
     expect(COMPACT_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('C', 36));
     expect(DELTA_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('D', 7));
     expect(NUMBER_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('N', 17));
-    expect(INPUT_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('I', 41));
-    expect(REFUSED_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('X', 35));
+    expect(INPUT_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('I', 44));
+    expect(REFUSED_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('X', 38));
     expect(CAP_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('M', 7));
     expect(DATE_GOLDEN_ROWS.map((row) => row.id)).toEqual(codes('Y', 13));
   });

@@ -101,7 +101,7 @@ test('a meeting met N3 → N2 moves the customer, the timeline says after the me
   // (review of PR 838).
   await o.caseSize.fill('0.5 tr');
   await expect(o.caseSize).toHaveAccessibleDescription(
-    /^500,000 VNĐ \(500K\) Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ/,
+    /^VNĐ 500,000 VNĐ \(500K\) Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ/,
   );
   // Mockup 6d: how the marks read, under the field, by the rule of ADR-0018 §5.
   const help = o.dialog.getByText(/^Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ, có đơn vị/);
@@ -113,13 +113,25 @@ test('a meeting met N3 → N2 moves the customer, the timeline says after the me
   await expect(o.caseSize).toHaveAttribute('placeholder', 'vd. 500 tr · 1.5 tỷ');
   await o.caseSize.fill('0,5 tỷ');
   await expect(o.caseSize).toHaveAccessibleDescription(
-    /^Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ\./,
+    /^VNĐ Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ\./,
   );
   await expect(o.caseSize).toHaveValue('0,5 tỷ');
+  // Mockup #money: the way of writing offered right under the sentence, above the help of 6d.
+  const sentence = o.dialog.getByText('Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ.', {
+    exact: true,
+  });
+  const offered = o.dialog.getByRole('group', { name: 'Có phải là:' });
+  for (const [upper, lower] of [
+    [sentence, offered],
+    [offered, help],
+  ] as const) {
+    const above = (await upper.boundingBox())!;
+    expect((await lower.boundingBox())!.y).toBeGreaterThanOrEqual(above.y + above.height);
+  }
   await o.dialog.getByRole('button', { name: 'Điền 0.5 tỷ = 500,000,000 VNĐ' }).click();
   await expect(o.caseSize).toHaveValue('0.5 tỷ');
   await expect(o.caseSize).toBeFocused();
-  await expect(o.caseSize).toHaveAccessibleDescription(/^500,000,000 VNĐ \(500 tr\)/);
+  await expect(o.caseSize).toHaveAccessibleDescription(/^VNĐ 500,000,000 VNĐ \(500 tr\)/);
   await o.caseSize.fill('0');
   await expect(o.dialog).toContainText('Case size phải lớn hơn 0');
   await o.caseSize.fill('');
@@ -1133,6 +1145,6 @@ test('the outcome opens with the case size of the appointment, which keeps its d
   await booking.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
   await expect(size).toHaveValue('45,000,000 VNĐ');
   await expect(size).toHaveAccessibleDescription(
-    /^45,000,000 VNĐ \(45 tr\) · điền sẵn số gần nhất của KH \(nhập 15\/09\/2026\); sửa được/,
+    /^VNĐ 45,000,000 VNĐ \(45 tr\) · điền sẵn số gần nhất của KH \(nhập 15\/09\/2026\); sửa được/,
   );
 });
