@@ -94,7 +94,8 @@ function Row({
             {when}
           </small>
         </span>
-        <span className="w-43 flex-none">
+        {/* Wider than the mockup's 172 px: the longest example, in SF Pro too, and the currency. */}
+        <span className="w-48 flex-none">
           <MoneyField
             label={
               <span className="sr-only">

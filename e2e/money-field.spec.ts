@@ -142,15 +142,20 @@ test('a money field in USD ends with USD and says nothing of the marks', async (
   await expect(dialog.getByRole('group', { name: /^If you meant/ })).toHaveCount(0);
 });
 
-// The narrowest money field, "Lịch thiếu case size" of Forecast (forecast.html #table): the example
-// of an empty field still fits between its edge and the currency at its end.
-for (const [currency, example] of [
-  ['VND', 'vd. 500 tr · 1.5 tỷ'],
-  ['EUR', CENTS_EXAMPLE],
+// The narrowest money field, "Lịch thiếu case size" of Forecast (forecast.html #table): each
+// example of an empty field (ngon-ngu-tien-te.html #money) still fits between its edge and the
+// currency at its end, in the font of the system: SF Pro on macOS writes it wider than Segoe UI.
+for (const [currency, language, example] of [
+  ['VND', 'vi', 'vd. 500 tr · 1.5 tỷ'],
+  ['VND', 'en', 'e.g. 500 Mil · 1.5 Bil'],
+  ['EUR', 'en', CENTS_EXAMPLE],
 ] as const) {
-  test(`the example fits the narrow money field of the Forecast list in ${currency}`, async ({
+  test(`the example fits the narrow money field of the Forecast list in ${currency}, ${language}`, async ({
     page,
   }) => {
+    if (language === 'en') {
+      await page.addInitScript(() => localStorage.setItem('p2c.language', 'en'));
+    }
     await gotoDemo(page, currency, '#/forecast');
     await page
       .getByRole('button', { name: /thiếu case size|missing case size/ })
@@ -158,17 +163,39 @@ for (const [currency, example] of [
       .click();
     const field = page.getByPlaceholder(example).first();
     await expect(field).toBeVisible();
-    const room = await field.evaluate((input: HTMLInputElement) => {
+    const { inner, text } = await field.evaluate((input: HTMLInputElement) => {
       const style = getComputedStyle(input);
-      const pen = document.createElement('canvas').getContext('2d')!;
-      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const edges = ['borderLeftWidth', 'paddingLeft', 'paddingRight', 'borderRightWidth'] as const;
-      const inner = edges.reduce(
-        (width, edge) => width - parseFloat(style[edge]),
-        input.getBoundingClientRect().width,
-      );
-      return inner - pen.measureText(input.placeholder).width;
+      // The example written in the field's own font, its digits tabular as the field writes them.
+      const copy = document.createElement('span');
+      const fonts = [
+        'fontFamily',
+        'fontSize',
+        'fontWeight',
+        'fontStyle',
+        'fontStretch',
+        'fontVariantNumeric',
+        'fontFeatureSettings',
+        'letterSpacing',
+      ] as const;
+      for (const font of fonts) copy.style[font] = style[font];
+      copy.style.position = 'absolute';
+      copy.style.whiteSpace = 'pre';
+      copy.textContent = input.placeholder;
+      document.body.append(copy);
+      const written = copy.getBoundingClientRect().width;
+      copy.remove();
+      return {
+        inner: edges.reduce(
+          (width, edge) => width - parseFloat(style[edge]),
+          input.getBoundingClientRect().width,
+        ),
+        text: written,
+      };
     });
-    expect(room).toBeGreaterThanOrEqual(0);
+    expect(
+      inner - text,
+      `"${example}" is ${text}px wide, the field has ${inner}px`,
+    ).toBeGreaterThanOrEqual(0);
   });
 }
