@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { listTrash, type Database } from '@p2c/db';
 import { appointmentCounts, formatDate, highlights, periodOf, todayPeriod } from '@p2c/domain';
 import { Button, NavIcon, StateNote } from '@p2c/ui';
-import { useTables, useToday } from '../data/AppDataContext';
+import { useQuery, useTables, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { askCommand } from '../shell/palette-commands';
 import { routeToHash } from '../shell/routes';
@@ -17,7 +18,13 @@ import { AppointmentsTile, KpiCard, LeadNumber } from './overview/OverviewTiles'
 import { StageBlock } from './overview/StageBlock';
 import { TeamCompare } from './overview/TeamCompare';
 import { Boundary } from './team/Boundary';
-import { kpiTiles, overviewViewing, periodFlag, periodLongName } from './overview/overview-view';
+import {
+  isBlankData,
+  kpiTiles,
+  overviewViewing,
+  periodFlag,
+  periodLongName,
+} from './overview/overview-view';
 import { stageBlock } from './overview/stage-view';
 import { teamCompare } from './overview/team-compare-view';
 import { openReportAt } from './reports/reports-view';
@@ -96,6 +103,9 @@ function OverviewBody() {
     () => kpiTiles(data, period, picked, today),
     [data, period, picked, today],
   );
+  const blank = useQuery(
+    useCallback((db: Database) => isBlankData(data, () => listTrash(db).length), [data]),
+  );
   const notes = useMemo(
     () => highlights({ ...data, targets: data.teamTargets }, period, picked, today),
     [data, period, picked, today],
@@ -120,9 +130,10 @@ function OverviewBody() {
     />
   );
 
-  // Blank data, as the setup's "Trắng" opens it: the screen shows the way to the first thing to do
-  // (mockup ngon-ngu-tien-te.html `#states`), "Tạo team đầu tiên" opening Team mới.
-  if (data.teams.length === 0) {
+  // Blank data, as the setup's "Trắng" opens it (`isBlankData`): the screen shows the way to
+  // the first thing to do (mockup ngon-ngu-tien-te.html `#states`), "Tạo team đầu tiên"
+  // opening Team mới.
+  if (blank) {
     return (
       <section className={CARD_SKIN}>
         <StateNote

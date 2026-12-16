@@ -129,6 +129,49 @@ test('English: seven currencies; EUR says once how to type amounts; blank data o
   await expect(dialog).toContainText('€1,500.25');
 });
 
+test('blank data stops being blank at its first record: a BD with no team, then that BD in Thùng rác', async ({
+  page,
+}) => {
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^Trắng/).click();
+  await button(page, 'Bắt đầu').click();
+  const main = page.getByRole('main');
+  const empty = main.getByRole('heading', { name: 'Chưa có dữ liệu' });
+  await expect(empty).toBeVisible();
+
+  // IS / BD / BDM belong to no team: one of them is data, though there is no team yet.
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
+  await page.getByRole('button', { name: '+ Nhân sự' }).click();
+  const person = page.getByRole('dialog', { name: 'Nhân sự mới' });
+  await person.getByRole('textbox', { name: 'Họ tên' }).fill('Lê Thu Hà');
+  await person.getByRole('radio', { name: 'BD', exact: true }).check();
+  await person.getByRole('button', { name: 'Thêm' }).click();
+  await expect(person).toBeHidden();
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expect(main.getByRole('region', { name: 'Doanh số' })).toBeVisible();
+  await expect(empty).toHaveCount(0);
+
+  // Deleted, the BD waits in Thùng rác, and is data still.
+  await nav.getByRole('link', { name: 'Team & nhân sự' }).click();
+  await page
+    .getByRole('region', { name: 'Người hỗ trợ' })
+    .getByRole('button', { name: 'Sửa Lê Thu Hà' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Sửa nhân sự' })
+    .getByRole('button', { name: 'Xóa nhân sự' })
+    .click();
+  const remove = page.getByRole('dialog', { name: 'Xóa Lê Thu Hà?' });
+  await remove.getByRole('button', { name: 'Xóa', exact: true }).click();
+  await expect(remove).toBeHidden();
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expect(main.getByRole('region', { name: 'Doanh số' })).toBeVisible();
+  await expect(empty).toHaveCount(0);
+});
+
 test('Tiếng Việt: the six currencies with cents stay in place, faded, saying why; neither mouse nor keys pick one', async ({
   page,
 }) => {
