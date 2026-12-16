@@ -6,6 +6,7 @@ import type { AppData, AppSetup } from '../data/app-data';
 import { tIn, type MessageKey, type MessageParams } from '../i18n';
 import { currencyName } from '../routes/money-view';
 import { Brand } from '../shell/Brand';
+import { macDragRegion } from '../shell/platform';
 import {
   back,
   canGo,
@@ -40,6 +41,11 @@ interface SetupScreenProps {
   readonly machine: string;
   /** The data the setup opened: the app loads on it. */
   readonly onOpen: (data: AppData) => void;
+  /**
+   * A notice at the top of every step: "Thiết lập lại từ đầu" (G-09a) says there that the data in
+   * use stays as it is, with the way back to it (mockup `#wizard`, "Khi tới từ Thiết lập lại").
+   */
+  readonly notice?: ReactNode;
 }
 
 /**
@@ -47,11 +53,12 @@ interface SetupScreenProps {
  * screen, its number at the top right, Quay lại at the foot. It speaks the language its first step
  * picks, at once; nothing is written until Bắt đầu, which stays on the data step when it fails.
  */
-export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps) {
+export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScreenProps) {
   const [state, setState] = useState<SetupState>(() => firstSetup(stored, machine));
   const [reading, setReading] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // What a Bắt đầu that failed rejected with, shown as its technical detail.
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -69,10 +76,11 @@ export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps
     shown.current = step;
   }, [step]);
 
-  // While Bắt đầu runs, the choices it took stay as they are.
+  // While Bắt đầu runs, the choices it took stay as they are; while a file is read, the currency
+  // it is read for stays too.
   const change = (to: (state: SetupState) => SetupState) => {
-    if (starting) return;
-    setFailed(false);
+    if (starting || reading) return;
+    setFailed(null);
     setState(to);
   };
 
@@ -122,7 +130,7 @@ export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps
     const choice = choiceOf(state);
     if (choice === undefined || starting) return;
     setStarting(true);
-    setFailed(false);
+    setFailed(null);
     try {
       onOpen(await setup.finish(choice));
     } catch (error) {
@@ -131,7 +139,7 @@ export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps
       const { file } = state;
       if (error instanceof DbError && file && choice.source.kind === 'backup') {
         setState((now) => withFile(now, { ...file, result: { ok: false, error } }));
-      } else setFailed(true);
+      } else setFailed({ error });
     }
   };
 
@@ -260,9 +268,16 @@ export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps
         {failed && (
           <div role="alert" className={DANGER}>
             <Mark of="alert" stroke={2} className="mt-0.5 size-4 shrink-0 text-danger" />
-            <div className="flex flex-col gap-0.5">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <b className="font-semibold">{say('setup.failed')}</b>
               <span className="text-fg-2">{say('setup.failedHelp')}</span>
+              {/* What it rejected with: a write the storage refused, or what failed before it. */}
+              <span className="mt-1.5 text-sm text-fg-2 select-text wrap-anywhere">
+                {say('setup.technicalDetail')}{' '}
+                <code>
+                  {failed.error instanceof Error ? failed.error.message : String(failed.error)}
+                </code>
+              </span>
             </div>
           </div>
         )}
@@ -272,44 +287,55 @@ export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps
 
   const off = !canGo(state) || starting;
   return (
-    <main className="flex h-screen flex-col" onKeyDown={onKey}>
-      <div className="flex items-center gap-4.5 px-7 pt-4">
-        <Brand />
-        <ol
-          aria-label={say('setup.steps')}
-          className="m-0 ml-auto flex list-none items-center gap-2.5 p-0 text-sm whitespace-nowrap text-fg-2"
-        >
-          {STEPS.map((name, index) => {
-            const n = index + 1;
-            const tone =
-              n === step
-                ? 'bg-accent-fill text-on-accent'
-                : n < step
-                  ? 'bg-accent-soft text-accent'
-                  : 'inset-ring inset-ring-border-control';
-            return (
-              <li
-                key={name}
-                aria-current={n === step ? 'step' : undefined}
-                className={`inline-flex items-center gap-2 ${n === step ? 'font-semibold text-fg' : ''}`}
-              >
-                {index > 0 && (
-                  <span aria-hidden="true" className="mr-0.5 w-6.5 border-t border-border-strong" />
-                )}
-                <span
-                  aria-hidden="true"
-                  className={`grid size-5.5 place-items-center rounded-full text-xs font-bold tabular-nums ${tone}`}
+    <main className="flex h-screen flex-col bg-surface-0" onKeyDown={onKey}>
+      {/* In the macOS exe the window's three buttons sit over the top, which moves the window, as
+          the top of the sidebar does (VA5); the ground is solid, as the mockup's. */}
+      <div data-tauri-drag-region={macDragRegion('deep')} className="flex flex-col gap-3 px-7 pt-4">
+        <div aria-hidden="true" data-slot="window-controls" className="window-controls" />
+        <div className="flex items-center gap-4.5">
+          <Brand />
+          <ol
+            aria-label={say('setup.steps')}
+            className="m-0 ml-auto flex list-none items-center gap-2.5 p-0 text-sm whitespace-nowrap text-fg-2"
+          >
+            {STEPS.map((name, index) => {
+              const n = index + 1;
+              const tone =
+                n === step
+                  ? 'bg-accent-fill text-on-accent'
+                  : n < step
+                    ? 'bg-accent-soft text-accent'
+                    : 'inset-ring inset-ring-border-control';
+              return (
+                <li
+                  key={name}
+                  aria-current={n === step ? 'step' : undefined}
+                  className={`inline-flex items-center gap-2 ${n === step ? 'font-semibold text-fg' : ''}`}
                 >
-                  {n < step ? <Mark of="check" className="size-3" /> : n}
-                </span>
-                {say(`setup.step.${name}`)}
-              </li>
-            );
-          })}
-        </ol>
+                  {index > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="mr-0.5 w-6.5 border-t border-border-strong"
+                    />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-5.5 place-items-center rounded-full text-xs font-bold tabular-nums ${tone}`}
+                  >
+                    {n < step ? <Mark of="check" className="size-3" /> : n}
+                  </span>
+                  {say(`setup.step.${name}`)}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-7.5 pb-5">
-        <div className="mx-auto flex w-full max-w-215 flex-col gap-4">{body[step]}</div>
+        <div className="mx-auto flex w-full max-w-215 flex-col gap-4">
+          {notice}
+          {body[step]}
+        </div>
       </div>
       <div className="flex items-center gap-2.5 border-t border-hairline px-7 pt-3.5 pb-5 text-sm text-fg-2">
         {step === 3 && (
@@ -321,7 +347,7 @@ export function SetupScreen({ setup, stored, machine, onOpen }: SetupScreenProps
         )}
         <span className="flex-1" />
         {step > 1 && (
-          <Button disabled={starting} onClick={() => change(back)}>
+          <Button disabled={starting || reading} onClick={() => change(back)}>
             {say('setup.back')}
           </Button>
         )}

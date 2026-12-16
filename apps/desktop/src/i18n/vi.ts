@@ -1670,6 +1670,7 @@ export const vi = {
   'setup.failed': 'Chưa tạo được bộ dữ liệu',
   'setup.failedHelp':
     'Không ghi được vào thư mục dữ liệu (ổ đĩa đầy, hoặc thư mục chỉ đọc). Chưa có gì thay đổi; bấm Bắt đầu để thử lại.',
+  'setup.technicalDetail': 'Chi tiết kỹ thuật:',
   'screenError.title': 'Màn này gặp lỗi và không hiển thị được',
   'screenError.help':
     'Dữ liệu đã lưu không bị ảnh hưởng. Chọn một màn khác ở thanh bên để làm tiếp; nếu lỗi lặp lại, gửi chi tiết kỹ thuật dưới đây cho người hỗ trợ.',

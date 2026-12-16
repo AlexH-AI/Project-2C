@@ -211,6 +211,8 @@ test('the exe: nothing written before Bắt đầu; a save that fails stays on t
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Chưa tạo được bộ dữ liệu');
   await expect(alert).toContainText('Chưa có gì thay đổi; bấm Bắt đầu để thử lại.');
+  // What the storage rejected with, to copy.
+  await expect(alert).toContainText('Chi tiết kỹ thuật: DISK_FULL');
   await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
   expect(await page.evaluate(() => window.exe.events)).toEqual([]);
 

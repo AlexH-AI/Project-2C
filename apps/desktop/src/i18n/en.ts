@@ -1088,4 +1088,5 @@ export const en: EnglishMessages = {
   'setup.failed': 'Could not create the database',
   'setup.failedHelp':
     'The data folder could not be written (the disk is full, or the folder is read-only). Nothing has changed; choose Get started to try again.',
+  'setup.technicalDetail': 'Technical details:',
 };

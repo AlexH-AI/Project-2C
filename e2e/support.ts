@@ -789,8 +789,10 @@ export function trackConsoleErrors(page: Page): string[] {
 /**
  * Runs the web build as the exe: a stand-in for Tauri's IPC (`isTauri()`, `invoke`, events) whose
  * file and AI commands the test steers through `window.exe`. A new database opens the simulated
- * data seeded beforehand, as a web page load does (T-481), and saves it as a first start does. The
- * AI commands keep the key in memory, as Rust keeps it out of the webview.
+ * data seeded beforehand, as a web page load does (T-481), and saves it, as the exe's first start
+ * did before the setup (G-08b; e2e builds only, main.tsx); with `?setup` (`gotoSetup`) it waits for
+ * the setup, which saves the file once. The AI commands keep the key in memory, as Rust keeps it
+ * out of the webview.
  *
  * The page then marks itself `data-backdrop` as in the exe (VA5), and on macOS (WebKit) lets the
  * glass of the window through: a tab has none under its page, only white. The stand-in's window
