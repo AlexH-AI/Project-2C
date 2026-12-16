@@ -200,6 +200,32 @@ export interface AppData {
   openFolder(kind: DataFolder): Promise<void>;
   /** The AI of the app: one runner for every AI button (spec Phase 5 P5). */
   readonly ai: AppAi;
+  /**
+   * Settings → Data → Thiết lập lại từ đầu (G-09a, ADR-0018 §7): in turn with the replaces, saves
+   * what is pending and backs the file up as they do, then holds every write (`replacing`) and hands
+   * the setup of a new database to `onStartOver`. Until its `finish`, nothing on disk changes but
+   * the backup, and nothing remembers the setup: a run closed meanwhile opens the file as it was.
+   * Rejects with `RELOAD_UNSAVED_CHANGES` while the last save failed, and with `DATA_REPLACING`
+   * while the data is replaced or another setup waits.
+   */
+  startOver(): Promise<StartOver>;
+}
+
+/** The setup of Thiết lập lại từ đầu, waiting in place of the data (`AppData.startOver`). */
+export interface StartOver {
+  /**
+   * Its `finish` replaces the file with the new database in one write, then the data of the app
+   * with it: no Settings → AI but a backup's own (DR5-50 is Nạp lại's); the AI key stays in the
+   * machine's key store. Refused, the file, the data and their save state are as they were.
+   * Rejects with `START_OVER_ENDED` once `back` ran.
+   */
+  readonly setup: AppSetup;
+  /** The backup made first; `undefined` in web mode. */
+  readonly backup: string | undefined;
+  /** Quay về dữ liệu đang dùng: the data takes writes again, as it was. Not while `finish` writes. */
+  back(): void;
+  /** The data in use, which `back` returns to and `finish` replaces. */
+  readonly data: AppData;
 }
 
 export interface OpenAppDataOptions {
@@ -242,6 +268,8 @@ export interface OpenAppDataOptions {
   readonly setup?: boolean;
   /** Where the setup stores the language chosen: the webview's storage when left out. */
   readonly languageStorage?: () => LanguageStorage;
+  /** Shows the setup of Thiết lập lại từ đầu once the file is backed up (`AppData.startOver`). */
+  readonly onStartOver?: (startOver: StartOver) => void;
 }
 
 /** Where the data of a new database comes from (ADR-0018 §7). */
@@ -335,16 +363,16 @@ export const seedDemo = (db: Database, anchorDate: CalendarDate, currency: Curre
 
 /**
  * Starts the app: its data — the stored file, web mode's simulated data — or, with no file yet or
- * with `setup`, a new database waiting for the setup. `main.tsx` starts so only web mode's
- * `?setup` until the setup screens (G-08b); the exe's first start opens through `openAppData`.
+ * with `setup`, a new database waiting for the setup. `main.tsx` starts the exe so (G-08b), and web
+ * mode's `?setup`.
  */
 export const startAppData = (options: OpenAppDataOptions = {}): Promise<StartedApp> =>
   launch(options, true);
 
 /**
  * The data at once, never waiting for a setup: a new database gets the simulated data of
- * `demoCurrency`, its first save queued (one that fails opens with the save warning). The exe's
- * first start until the setup screens (G-08b), web mode, and tests; the language stays as it is.
+ * `demoCurrency`, its first save queued (one that fails opens with the save warning). Web mode, the
+ * exe's stand-in of an e2e build (a pinned day), and tests; the language stays as it is.
  */
 export async function openAppData(options: OpenAppDataOptions = {}): Promise<AppData> {
   return ((await launch(options, false)) as Extract<StartedApp, { kind: 'data' }>).data;
@@ -489,16 +517,17 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   };
 
   // The file of a new database: blank but for its currency, the simulated data of that currency
-  // (the day's snapshot when there is one, DR-79), or a backup file in it.
+  // (the day's snapshot when there is one, DR-79), or a backup file in it. The snapshot is opened
+  // apart as a backup is: migrated, refused when it cannot open, in the currency chosen, so the file
+  // saved is the database the app opens (review of PR 1883).
   const firstFile = async (currency: CurrencyCode, source: SetupSource): Promise<Uint8Array> => {
     if (source.kind === 'backup') return (await readFile(source.text, currency)).bytes;
-    if (source.kind === 'demo') {
-      const day = today();
-      return (await snapshot?.(day, currency)) ?? demoData(day, currency);
-    }
-    const db = await openDatabase({ locateFile, now });
+    const day = today();
+    const ready = source.kind === 'demo' ? await snapshot?.(day, currency) : undefined;
+    if (source.kind === 'demo' && !ready) return demoData(day, currency);
+    const db = await openDatabase({ bytes: ready, locateFile, now });
     try {
-      setCurrency(db, currency);
+      if (getCurrency(db) !== currency) setCurrency(db, currency);
       return db.export();
     } finally {
       db.sqlite.close();
@@ -508,14 +537,81 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   // Saved as one file before the app opens on it, the save awaited: a refusal writes nothing, and
   // a failed save rejects with the storage's own error (DR6-07). The file it lost is never written
   // later: only the app flushes, and its first save is the next try's file. Web mode saves nothing.
-  const firstData = async (currency: CurrencyCode, source: SetupSource): Promise<StartedApp> => {
-    const bytes = await firstFile(currency, source);
+  const firstData = async (bytes: Uint8Array): Promise<void> => {
     if (storage) {
       saves.persist(bytes);
       await saves.idle();
       if (saves.failed()) throw saves.status().error;
     }
-    return withData((await open(bytes)).db);
+    withData((await open(bytes)).db);
+  };
+
+  // A setup of a new database (ADR-0018 §7): one finish at a time, none once one opened the data.
+  // `write` saves the file `firstFile` built and opens the data on it; refused, it wrote nothing,
+  // and the setup still waits, to be finished again.
+  const setupWith = (write: (bytes: Uint8Array) => Promise<void>): AppSetup => {
+    let finishing = false;
+    return {
+      checkBackup: readFile,
+      async finish({ language, currency: chosen, source }) {
+        if (languageFor(chosen, language) !== language) {
+          throw new Error('LANGUAGE_NOT_FOR_CURRENCY');
+        }
+        if (finishing) throw new Error('SETUP_DONE');
+        finishing = true;
+        try {
+          await write(await firstFile(chosen, source));
+        } catch (error) {
+          finishing = false;
+          throw error;
+        }
+        // Stored once the file is saved: a machine that cannot store it still opens the app, in that
+        // language for this run, a later run in the currency's (ADR-0018 §1).
+        storeLanguage(language, languageStorage);
+        setDataCurrency(chosen, language);
+        return app;
+      },
+    };
+  };
+
+  // Thiết lập lại từ đầu: from its backup until the new file is saved, or until Quay về, the data
+  // in use holds every write, so the file stays the backup's. The new file is written straight,
+  // never through `saves`: a write failed there would stay as the snapshot that "Thử lại" and
+  // closing the window write again, over the file of the data shown after Quay về.
+  const startOver = async (): Promise<StartOver> => {
+    if (replacing > 0) throw new DbError('DATA_REPLACING');
+    const backup = await inTurn((made) => {
+      replacing++;
+      return made;
+    });
+    let waiting = true;
+    let writing = false;
+    const end = () => {
+      waiting = false;
+      replacing--;
+    };
+    const setup = setupWith(async (bytes) => {
+      if (!waiting) throw new Error('START_OVER_ENDED');
+      writing = true;
+      try {
+        await storage?.save(bytes);
+        const { db: next } = await open(bytes);
+        end();
+        await swapIn(next);
+      } finally {
+        writing = false;
+      }
+    });
+    const started: StartOver = {
+      setup,
+      backup,
+      data: app,
+      back: () => {
+        if (waiting && !writing) end();
+      },
+    };
+    options.onStartOver?.(started);
+    return started;
   };
 
   const stored = await storage?.load();
@@ -566,20 +662,25 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
 
   const replace = (next: () => Promise<Database>): Promise<string | undefined> =>
     inTurn(async (backup) => {
-      const previous = db;
-      db = await next();
-      generation++;
-      changed();
-      // Frees its WASM memory only after the subscribers heard of the new database (`changed()`
-      // above: the order the tests hold), and one task later so a render they scheduled has run.
-      // That task is a margin no test holds: a render reads `db()`, already the new one (J5,
-      // accepted). A write to the old database is never saved (`current`); once it is closed, one
-      // throws. So callers must not keep a `db` across an `await`: read it again through `db()` /
-      // `run` instead.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      previous.sqlite.close();
+      await swapIn(await next());
       return backup;
     });
+
+  // Puts a database just opened in place of the data and tells the screens.
+  const swapIn = async (next: Database) => {
+    const previous = db;
+    withData(next);
+    generation++;
+    changed();
+    // Frees its WASM memory only after the subscribers heard of the new database (`changed()`
+    // above: the order the tests hold), and one task later so a render they scheduled has run.
+    // That task is a margin no test holds: a render reads `db()`, already the new one (J5,
+    // accepted). A write to the old database is never saved (`current`); once it is closed, one
+    // throws. So callers must not keep a `db` across an `await`: read it again through `db()` /
+    // `run` instead.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    previous.sqlite.close();
+  };
 
   const run = <T>(command: (db: Database) => T): T => {
     if (replacing > 0) throw new DbError('DATA_REPLACING');
@@ -643,6 +744,7 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
       }),
     latestBackup: () => storage?.latestBackup() ?? Promise.resolve(undefined),
     openFolder: (kind) => storage?.openFolder(kind) ?? Promise.resolve(),
+    startOver,
     ai: createAppAi(
       {
         read: () => getSetting(db, AI_SETTINGS),
@@ -665,32 +767,12 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     return withData(first);
   }
   // The data at once, its first save queued as before: one that fails shows the save warning (Owner
-  // 16/12/2026, T-603: the exe's first start opens so until the setup screens, G-08b).
+  // 16/12/2026, T-603: web mode, and the exe's stand-in of an e2e build).
   if (!waits || !(storage || options.setup)) {
     const ready = await snapshot?.(today(), demoCurrency);
     return withData(ready ? await openFrom(ready) : await openNew(today(), demoCurrency));
   }
 
-  // No backup: there is no file yet to copy. One finish at a time; once the app opened, none.
-  let finishing = false;
-  const setup: AppSetup = {
-    checkBackup: readFile,
-    async finish({ language, currency: chosen, source }) {
-      if (languageFor(chosen, language) !== language) throw new Error('LANGUAGE_NOT_FOR_CURRENCY');
-      if (finishing) throw new Error('SETUP_DONE');
-      finishing = true;
-      try {
-        await firstData(chosen, source);
-      } catch (error) {
-        finishing = false;
-        throw error;
-      }
-      // Stored once the file is saved: a machine that cannot store it still opens the app, in that
-      // language for this run, a later run in the currency's (ADR-0018 §1).
-      storeLanguage(language, languageStorage);
-      setDataCurrency(chosen, language);
-      return app;
-    },
-  };
-  return { kind: 'setup', setup };
+  // No backup: there is no file yet to copy.
+  return { kind: 'setup', setup: setupWith(firstData) };
 }

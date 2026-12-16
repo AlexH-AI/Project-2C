@@ -39,7 +39,7 @@ async function addTeam(page: Page, name: string) {
 /** Settings → Nạp lại, confirmed; the exe backs the file up first. */
 async function reloadDemoData(page: Page) {
   await page
-    .getByRole('region', { name: 'Dữ liệu giả lập' })
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
     .getByRole('button', { name: 'Nạp lại…' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
@@ -120,7 +120,7 @@ test('"Thử lại" on the save warning saves at once; Nạp lại, refused befo
 
   await page.getByRole('link', { name: 'Cài đặt' }).click();
   await expect(await reloadDemoData(page)).toHaveCount(0);
-  const demo = page.getByRole('region', { name: 'Dữ liệu giả lập' });
+  const demo = page.getByRole('region', { name: 'Thay toàn bộ dữ liệu' });
   await expect(demo.getByRole('alert')).toHaveText(
     'Chưa nạp lại: lần lưu gần nhất bị lỗi, backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn, lưu được rồi thì nạp lại. Dữ liệu hiện tại không bị đổi.',
   );

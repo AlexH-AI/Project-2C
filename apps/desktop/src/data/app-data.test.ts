@@ -13,6 +13,7 @@ import {
   listTrash,
   MAX_BACKUP_BYTES,
   openDatabase,
+  putSetting,
   scheduleAppointment,
   setCurrency,
   softDeleteCustomer,
@@ -40,6 +41,7 @@ import {
   type BackupPreview,
   type ExportedBackup,
   type OpenAppDataOptions,
+  type StartOver,
   type StoragePort,
 } from './app-data';
 
@@ -1857,6 +1859,37 @@ describe('startAppData: the setup of a new database (G-08a)', () => {
     expect([teamNames(app.db()), app.currency]).toEqual([['Snapshot'], 'EUR']);
   });
 
+  it('opens the snapshot apart before saving it: migrated, saved once, in the currency chosen (review of PR 1883)', async () => {
+    const older = await openAtVersion(15);
+    setCurrency(older, 'VND');
+    const { saves, events, setup } = await firstStart({
+      snapshot: () => Promise.resolve(older.export()),
+    });
+
+    const app = await setup.finish({ language: 'en', currency: 'USD', source: { kind: 'demo' } });
+    await app.saves.idle();
+
+    expect(events).toEqual(['save']);
+    expect(await storedVersion(saves[0]!)).toBe(LATEST_SCHEMA_VERSION);
+    expect(getCurrency(await openDatabase({ bytes: saves[0] }))).toBe('USD');
+    expect(app.currency).toBe('USD');
+  });
+
+  it('refuses a snapshot it cannot open having written nothing, and still waits (review of PR 1883)', async () => {
+    const newer = await openDatabase();
+    newer.sqlite.run("INSERT INTO schema_migrations (id, applied_at) VALUES (99, 'x')");
+    const { events, setup } = await firstStart({
+      snapshot: () => Promise.resolve(newer.export()),
+    });
+
+    await expect(
+      setup.finish({ language: 'vi', currency: 'VND', source: { kind: 'demo' } }),
+    ).rejects.toMatchObject({ code: 'SCHEMA_TOO_NEW' });
+    expect(events).toEqual([]);
+    await setup.finish({ language: 'vi', currency: 'VND', source: { kind: 'blank' } });
+    expect(events).toEqual(['save']);
+  });
+
   it('writes the currency chosen when the seed leaves another one', async () => {
     const { saves, setup } = await firstStart({ seed: (db, day) => fakeSeed(db, day, 'VND') });
     const app = await setup.finish({ language: 'en', currency: 'CAD', source: { kind: 'demo' } });
@@ -1965,5 +1998,140 @@ describe('startAppData: the setup of a new database (G-08a)', () => {
       source: { kind: 'demo' },
     });
     expect([app.hasFile, teamNames(app.db())]).toEqual([false, ['Seed 27/09/2026']]);
+  });
+});
+
+describe('startOver: Thiết lập lại từ đầu (G-09a)', () => {
+  afterEach(() => setDataCurrency('VND', 'vi'));
+
+  /** The exe on its VND file, Settings → AI set, the setups of Thiết lập lại caught. */
+  async function onFile() {
+    const disk = memoryStorage(await fileIn('VND'));
+    const language = new Map<string, string>();
+    const shown: StartOver[] = [];
+    const app = await openAppData({
+      storage: disk.storage,
+      today: () => TODAY,
+      seed: fakeSeed,
+      onStartOver: (startOver) => shown.push(startOver),
+      languageStorage: () => ({
+        getItem: (key) => language.get(key) ?? null,
+        setItem: (key, value) => void language.set(key, value),
+      }),
+    });
+    app.run((db) => putSetting(db, 'ai', { provider: 'opencode' }));
+    await app.saves.idle();
+    disk.events.length = 0;
+    disk.saves.length = 0;
+    return { ...disk, app, shown, language };
+  }
+
+  it('backs the file up and writes nothing more until finish, which saves the new data in one write', async () => {
+    const { app, events, saves, shown, language } = await onFile();
+    const generation = app.generation();
+
+    const startOver = await app.startOver();
+    expect(shown).toEqual([startOver]);
+    expect(startOver.backup).toBe('project2c-20260927-101500.db');
+    expect(events).toEqual(['backup']);
+
+    const opened = await startOver.setup.finish({
+      language: 'en',
+      currency: 'USD',
+      source: { kind: 'demo' },
+    });
+    expect(events).toEqual(['backup', 'save']);
+    const saved = await openDatabase({ bytes: saves[0] });
+    expect([getCurrency(saved), teamNames(saved)]).toEqual(['USD', ['Seed 27/09/2026']]);
+    // Settings → AI stay with the data replaced; the key stays in the machine's key store.
+    expect(getSetting(saved, 'ai')).toBeUndefined();
+    expect(opened).toBe(app);
+    expect([app.currency, getSetting(app.db(), 'ai'), app.replacing()]).toEqual([
+      'USD',
+      undefined,
+      false,
+    ]);
+    expect(app.generation()).toBe(generation + 1);
+    expect([language.get('p2c.language'), dataCurrency(), appLanguage()]).toEqual([
+      'en',
+      'USD',
+      'en',
+    ]);
+
+    // The new database is the one that saves now.
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+    const next = await openDatabase({ bytes: saves.at(-1) });
+    expect([getCurrency(next), teamNames(next)]).toEqual(['USD', ['Sao Mai', 'Seed 27/09/2026']]);
+  });
+
+  it('refuses as Nạp lại does while the last save failed, backing nothing up', async () => {
+    const { app, events, failSave, shown } = await onFile();
+    failSave();
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+
+    await expect(app.startOver()).rejects.toSatisfy(isUnsavedChangesError);
+    expect(events).toEqual(['save']);
+    expect([shown, app.replacing()]).toEqual([[], false]);
+  });
+
+  it('refuses while the data is replaced, a start over waiting included', async () => {
+    const { app } = await onFile();
+    const first = app.startOver();
+    await expect(app.startOver()).rejects.toMatchObject({ code: 'DATA_REPLACING' });
+    await first;
+    await expect(app.startOver()).rejects.toMatchObject({ code: 'DATA_REPLACING' });
+  });
+
+  it('holds every write while the setup waits; Quay về gives the data back as it was', async () => {
+    const { app, events, saves } = await onFile();
+    const before = teamNames(app.db());
+    const startOver = await app.startOver();
+
+    expect(app.replacing()).toBe(true);
+    expect(thrownBy(() => app.run((db) => createTeam(db, { name: 'Sao Mai' })))).toMatchObject({
+      code: 'DATA_REPLACING',
+    });
+    startOver.back();
+    expect(app.replacing()).toBe(false);
+    expect([app.currency, teamNames(app.db())]).toEqual(['VND', before]);
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+    expect(events).toEqual(['backup', 'save']);
+
+    // Gone back, the setup writes nothing.
+    await expect(
+      startOver.setup.finish({ language: 'vi', currency: 'VND', source: { kind: 'blank' } }),
+    ).rejects.toThrow('START_OVER_ENDED');
+    expect(saves).toHaveLength(1);
+  });
+
+  it('keeps the data and the setup when the new file cannot be written; Quay về has nothing to save', async () => {
+    const { app, saves, failSave } = await onFile();
+    const startOver = await app.startOver();
+    failSave();
+
+    await expect(
+      startOver.setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } }),
+    ).rejects.toEqual(new Error('disk full'));
+    expect([app.currency, app.replacing(), app.saves.status().failed]).toEqual([
+      'VND',
+      true,
+      false,
+    ]);
+
+    startOver.back();
+    await app.saves.flush();
+    expect(saves).toEqual([]);
+  });
+
+  it('web mode: nothing to back up, the new data in the page', async () => {
+    const app = await openAppData({ today: () => TODAY, seed: fakeSeed });
+    const startOver = await app.startOver();
+    expect(startOver.backup).toBeUndefined();
+
+    await startOver.setup.finish({ language: 'en', currency: 'EUR', source: { kind: 'blank' } });
+    expect([app.currency, teamNames(app.db()), app.hasFile]).toEqual(['EUR', [], false]);
   });
 });

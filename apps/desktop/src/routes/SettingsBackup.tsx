@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { DbError, LATEST_SCHEMA_VERSION, MAX_BACKUP_BYTES } from '@p2c/db';
-import { formatBytes, formatLocalDateTime, type CurrencyCode } from '@p2c/domain';
+import { DbError, LATEST_SCHEMA_VERSION } from '@p2c/db';
+import { formatBytes, formatLocalDateTime } from '@p2c/domain';
 import { Button, Dialog } from '@p2c/ui';
 import { useAppData } from '../data/AppDataContext';
 import { isUnsavedChangesError, type BackupPreview, type RecordCounts } from '../data/app-data';
@@ -9,9 +9,9 @@ import { useJobs } from '../shell/background-jobs';
 import { useCommand } from '../shell/palette-commands';
 import { useToast } from '../shell/Toasts';
 import { ALERT, HEADING, SETTINGS_SECTION } from './classes';
+import { oversized, refusedDialog } from './backup-file-view';
 import { ConfirmButton } from './ConfirmWordDialog';
-import { currencyName } from './money-view';
-import { countsText, OpenFolderButton } from './SettingsDataFile';
+import { countsText, OpenFolderButton, StartOverDialog } from './SettingsDataFile';
 
 export type BackupNotice =
   | {
@@ -86,6 +86,8 @@ export function BackupSection({
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [refused, setRefused] = useState<Refused | null>(null);
+  // Thiết lập lại… of 10b, for a file in another currency.
+  const [startingOver, setStartingOver] = useState(false);
 
   const exportFile = async () => {
     setBusy('export');
@@ -132,12 +134,8 @@ export function BackupSection({
 
   const readFile = async (file: File) => {
     onNotice(null);
-    // Refused unread: reading a file this big would freeze the app (spec §6).
-    if (file.size > MAX_BACKUP_BYTES) {
-      const limitMb = MAX_BACKUP_BYTES / 1024 / 1024;
-      setRefused({ name: file.name, error: new DbError('BACKUP_TOO_LARGE', { limitMb }) });
-      return;
-    }
+    const tooLarge = oversized(file);
+    if (tooLarge) return setRefused({ name: file.name, error: tooLarge });
     setBusy('read');
     try {
       const preview = await data.readBackup(await file.text());
@@ -236,7 +234,24 @@ export function BackupSection({
           }}
         />
       )}
-      {refused && <RefusedDialog refused={refused} onClose={() => setRefused(null)} />}
+      {refused && (
+        <RefusedDialog
+          refused={refused}
+          onClose={() => setRefused(null)}
+          onStartOver={() => {
+            setRefused(null);
+            setStartingOver(true);
+          }}
+        />
+      )}
+      {startingOver && (
+        <StartOverDialog
+          onClose={(message) => {
+            setStartingOver(false);
+            if (message) onNotice({ kind: 'failed', message });
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -340,25 +355,20 @@ function ImportDialog({
   );
 }
 
-/** Mockup 10b: the file cannot be used; the current data is untouched. */
-function RefusedDialog({ refused, onClose }: { refused: Refused; onClose: () => void }) {
-  const { code, params } = refused.error;
-  const [message, help] =
-    code === 'SCHEMA_TOO_NEW'
-      ? (['settings.backup.tooNew', 'settings.backup.tooNewHelp'] as const)
-      : code === 'BACKUP_TOO_LARGE'
-        ? (['settings.backup.tooLarge', 'settings.backup.tooLargeHelp'] as const)
-        : code === 'BACKUP_CURRENCY_MISMATCH'
-          ? (['settings.backup.otherCurrency', 'settings.backup.otherCurrencyHelp'] as const)
-          : (['settings.backup.invalid', 'settings.backup.invalidHelp'] as const);
-  // A file of another currency names both as a sentence does: USD, VNĐ (ADR-0018 §7).
-  const named =
-    code === 'BACKUP_CURRENCY_MISMATCH'
-      ? {
-          file: currencyName(params?.file as CurrencyCode),
-          expected: currencyName(params?.expected as CurrencyCode),
-        }
-      : params;
+/**
+ * Mockup 10b: the file cannot be used; the current data is untouched. A file in another currency
+ * offers Thiết lập lại… (ngon-ngu-tien-te.html `mismatchHtml`).
+ */
+function RefusedDialog({
+  refused,
+  onClose,
+  onStartOver,
+}: {
+  refused: Refused;
+  onClose: () => void;
+  onStartOver: () => void;
+}) {
+  const { message, help, params, startOver } = refusedDialog(refused.error);
   return (
     <Dialog
       closeLabel={t('dialog.close')}
@@ -367,11 +377,16 @@ function RefusedDialog({ refused, onClose }: { refused: Refused; onClose: () => 
       subtitle={refused.name}
       onClose={onClose}
       onSubmit={onClose}
-      actions={<Button type="submit">{t('settings.backup.close')}</Button>}
+      actions={
+        <>
+          <Button type="submit">{t('settings.backup.close')}</Button>
+          {startOver && <Button onClick={onStartOver}>{t('settings.startOver.open')}</Button>}
+        </>
+      }
     >
       <div role="alert" className={`${ALERT} flex flex-col gap-1 border-danger`}>
-        <b className="text-danger">{t(message, named)}</b>
-        <span className="text-fg-2">{t(help, named)}</span>
+        <b className="text-danger">{t(message, params)}</b>
+        <span className="text-fg-2">{t(help, params)}</span>
       </div>
     </Dialog>
   );

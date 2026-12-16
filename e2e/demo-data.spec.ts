@@ -24,7 +24,7 @@ test('the reload dialog names how many customers, appointments and policies it r
   expect(open.customers).not.toBe(seeded.customers);
 
   await page
-    .getByRole('region', { name: 'Dữ liệu giả lập' })
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
     .getByRole('button', { name: 'Nạp lại…' })
     .click();
 
@@ -35,7 +35,7 @@ test('the reload dialog names how many customers, appointments and policies it r
 
 test('Settings reloads the simulated data after typing the confirmation word', async ({ page }) => {
   await page.goto('/#/settings');
-  const section = page.getByRole('region', { name: 'Dữ liệu giả lập' });
+  const section = page.getByRole('region', { name: 'Thay toàn bộ dữ liệu' });
   await section.getByRole('button', { name: 'Nạp lại…' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
@@ -94,7 +94,7 @@ test('the reload dialog follows the day past midnight and the data is anchored o
 }) => {
   await page.clock.install({ time: new Date(2026, 8, 15, 23, 59) });
   await page.goto('/#/settings');
-  const section = page.getByRole('region', { name: 'Dữ liệu giả lập' });
+  const section = page.getByRole('region', { name: 'Thay toàn bộ dữ liệu' });
   await section.getByRole('button', { name: 'Nạp lại…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
   await expect(dialog).toContainText(`neo ở ngày ${ANCHOR}`);

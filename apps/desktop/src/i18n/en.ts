@@ -609,6 +609,9 @@ export const en: EnglishMessages = {
     'Team {team} already has {name}: rename the other person first.',
   'trash.deletedAtMs': '{when} ({number} ms)',
   // A backup of another currency (G-04), the mockup's dialog.
+  'settings.backup.tooNew':
+    'The file comes from a newer version of the app (schema v{version}, this app v{supported})',
+  'settings.backup.tooLarge': 'The file is larger than {limitMb} MB; the app does not read it',
   'settings.backup.otherCurrency': 'The file uses {file}; the open data uses {expected}',
   'settings.backup.otherCurrencyHelp':
     'A database has one currency and the app does not convert. To use this file: Start over, choose {file} at the Currency step, then choose this file at the Data step. Your current data has not changed.',
@@ -1074,10 +1077,7 @@ export const en: EnglishMessages = {
   'setup.file.invalid': 'The file is damaged or is not a backup of this app',
   'setup.file.invalidHelp':
     'Only .p2cbackup files exported by Heritas L-CRM can be used. Nothing has changed.',
-  'setup.file.tooNew':
-    'The file comes from a newer version of the app (schema v{version}, this app v{supported})',
   'setup.file.tooNewHelp': 'Update the app, then choose the file again. Nothing has changed.',
-  'setup.file.tooLarge': 'The file is larger than {limitMb} MB; the app does not read it',
   'setup.file.tooLargeHelp':
     'A backup of the app is much smaller: check the file you chose. Nothing has changed.',
   'setup.file.readFailed': 'Could not read the file',
@@ -1090,5 +1090,44 @@ export const en: EnglishMessages = {
   'setup.failed': 'Could not create the database',
   'setup.failedHelp':
     'The data folder could not be written (the disk is full, or the folder is read-only). Nothing has changed; choose Get started to try again.',
-  'setup.technicalDetail': 'Technical details:',
+  'storage.technicalDetail': 'Technical details:',
+  // G-09a: the currency of the data, Start over, and the setup it opens.
+  'settings.currency.title': 'Currency of this data',
+  'settings.currency.writes': 'Written as: {amount}',
+  'settings.currency.help':
+    'Chosen once at setup. It cannot be changed, and the app does not convert between currencies. To use another currency: Start over.',
+  'settings.replace.title': 'Replace all data',
+  'settings.startOver.title': 'Start over',
+  'settings.startOver.help':
+    'A brand-new database; choose language and currency again. The app backs up first; your current data stays until setup is finished.',
+  'settings.startOver.helpWeb':
+    'A brand-new database; choose language and currency again. Your current data stays until setup is finished.',
+  'settings.startOver.open': 'Start over…',
+  'settings.startOver.confirmTitle': 'Start over?',
+  'settings.startOver.current': {
+    one: 'Current data: {customers} customer · {currency}',
+    other: 'Current data: {customers} customers · {currency}',
+  },
+  'settings.startOver.body':
+    'The app creates a brand-new database and opens Setup again, where you choose the language and the currency.',
+  'settings.startOver.backupTitle': 'Backed up first',
+  'settings.startOver.backup':
+    'The app finishes saving, then backs up your current data to the backups folder of the data folder.',
+  'settings.startOver.keeps':
+    'Your current data stays until setup is finished. If you quit halfway, the app opens this data next time.',
+  'settings.startOver.noAi': 'The new database does not keep the AI settings (provider, model).',
+  'settings.startOver.aiKey':
+    'The API key lives in this computer’s key store and is not deleted; remove it in Settings → AI.',
+  'settings.startOver.word': 'START OVER',
+  'settings.startOver.confirm': 'Start over',
+  'settings.startOver.confirmWithBackup': 'Back up and start over',
+  'settings.startOver.running': 'Backing up…',
+  'settings.startOver.failed': 'Could not start over. Your current data has not changed.',
+  'settings.startOver.failedUnsaved':
+    'Not started over: the last save failed, so the backup would miss those changes. Choose "Try again" on the warning at the top of the screen; once it saves, start over again. Your current data has not changed.',
+  'setup.restart.title': 'Starting over',
+  'setup.restart.help':
+    'Your current data stays as it is until you choose Get started; a backup, {file}, was saved in the backups folder.',
+  'setup.restart.helpWeb': 'Your current data stays as it is until you choose Get started.',
+  'setup.restart.back': 'Back to my current data',
 };

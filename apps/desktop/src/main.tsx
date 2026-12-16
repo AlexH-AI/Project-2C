@@ -11,6 +11,7 @@ import {
   type AppData,
   type OpenAppDataOptions,
   type StartedApp,
+  type StartOver,
 } from './data/app-data';
 import { demoCurrencyOf, fetchDemoSnapshot, setupAskedOf } from './data/demo-snapshot';
 import { tauriStorage } from './data/tauri-storage';
@@ -78,6 +79,7 @@ async function start(): Promise<ReactNode> {
     // OpenCode needs Rust; web mode runs the Mock only (spec Phase 5 §4.1).
     ai: isTauri() ? { opencode: tauriOpenCode(invoke) } : undefined,
     setup,
+    onStartOver: (startOver) => void startOverOn(startOver).then(render, failed),
   };
   const started: StartedApp =
     setup || exeSetup
@@ -97,9 +99,41 @@ async function start(): Promise<ReactNode> {
       stored={readStoredLanguage()}
       machine={navigator.language}
       onOpen={(data) => {
-        // The setup ends on Tổng quan (mockup #wizard), whatever screen this machine showed last.
-        history.replaceState(history.state, '', routeToHash(DEFAULT_ROUTE));
+        toOverview();
         void appOn(data).then(render, failed);
+      }}
+    />
+  );
+}
+
+/** The setup ends on Tổng quan (mockup #wizard), whatever screen this machine showed last. */
+const toOverview = () => history.replaceState(history.state, '', routeToHash(DEFAULT_ROUTE));
+
+/**
+ * Thiết lập lại từ đầu (G-09a): its setup in place of the app, the language in use picked at its
+ * first step. Quay về draws the app again on the data as it was. Bắt đầu saved the new file: the exe
+ * opens it again, as Settings → Language reloads, since labels built as the screens' modules loaded
+ * (`PERIOD_LABELS`) keep the language of the run (ADR-0018 §1); web mode, whose data lives in the
+ * page, draws the app on it, those labels in the language before.
+ */
+async function startOverOn({ setup, backup, back, data }: StartOver): Promise<ReactNode> {
+  const { SetupScreen } = await import('./setup/SetupScreen');
+  return (
+    <SetupScreen
+      setup={setup}
+      stored={appLanguage()}
+      machine={navigator.language}
+      restart={{
+        backup,
+        onBack: () => {
+          back();
+          void appOn(data).then(render, failed);
+        },
+      }}
+      onOpen={(opened) => {
+        toOverview();
+        if (opened.hasFile) window.location.reload();
+        else void appOn(opened).then(render, failed);
       }}
     />
   );

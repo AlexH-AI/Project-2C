@@ -1658,9 +1658,8 @@ export const vi = {
     'Một bộ dữ liệu chỉ có một tiền tệ và app không quy đổi tỷ giá. Chọn file khác, hoặc quay lại bước Tiền tệ để chọn {file} (cần giao diện English).',
   'setup.file.invalid': 'File hỏng hoặc không phải backup của app',
   'setup.file.invalidHelp': 'Chỉ nhận file .p2cbackup do Heritas L-CRM xuất. Chưa có gì thay đổi.',
-  'setup.file.tooNew': 'File tạo từ bản app mới hơn (schema v{version}, app này v{supported})',
+  // The title of a file too new or too large is that of Settings → Data (`settings.backup.*`).
   'setup.file.tooNewHelp': 'Cập nhật app rồi chọn lại file. Chưa có gì thay đổi.',
-  'setup.file.tooLarge': 'File lớn hơn {limitMb} MB, app không đọc',
   'setup.file.tooLargeHelp':
     'Backup của app nhỏ hơn nhiều: kiểm tra lại file đã chọn. Chưa có gì thay đổi.',
   'setup.file.readFailed': 'Chưa đọc được file',
@@ -1673,7 +1672,12 @@ export const vi = {
   'setup.failed': 'Chưa tạo được bộ dữ liệu',
   'setup.failedHelp':
     'Không ghi được vào thư mục dữ liệu (ổ đĩa đầy, hoặc thư mục chỉ đọc). Chưa có gì thay đổi; bấm Bắt đầu để thử lại.',
-  'setup.technicalDetail': 'Chi tiết kỹ thuật:',
+  // G-09a: the setup that Thiết lập lại từ đầu opens (mockup #wizard "Khi tới từ Thiết lập lại").
+  'setup.restart.title': 'Đang thiết lập lại từ đầu',
+  'setup.restart.help':
+    'Dữ liệu đang dùng còn nguyên cho tới khi bấm Bắt đầu, và đã có bản sao lưu {file} trong thư mục backups.',
+  'setup.restart.helpWeb': 'Dữ liệu đang dùng còn nguyên cho tới khi bấm Bắt đầu.',
+  'setup.restart.back': 'Quay về dữ liệu đang dùng',
   'screenError.title': 'Màn này gặp lỗi và không hiển thị được',
   'screenError.help':
     'Dữ liệu đã lưu không bị ảnh hưởng. Chọn một màn khác ở thanh bên để làm tiếp; nếu lỗi lặp lại, gửi chi tiết kỹ thuật dưới đây cho người hỗ trợ.',
@@ -1738,14 +1742,45 @@ export const vi = {
     'Backup của Project-2C nhỏ hơn nhiều: kiểm tra lại file đã chọn. Dữ liệu hiện tại không bị đổi.',
   'settings.backup.invalid': 'File hỏng hoặc không phải backup Project-2C',
   // ADR-0018 §7, mockup ngon-ngu-tien-te.html: a valid file of another currency; {file}, {expected}
-  // as `currencyName` writes them. The button "Thiết lập lại từ đầu…" comes with set-up (G-08).
+  // as `currencyName` writes them. The dialog offers "Thiết lập lại…" (G-09a, `refusedDialog`).
   'settings.backup.otherCurrency': 'File dùng tiền tệ {file}, dữ liệu đang mở dùng {expected}',
   'settings.backup.otherCurrencyHelp':
     'Một bộ dữ liệu chỉ có một tiền tệ và app không quy đổi tỷ giá. Muốn dùng file này: Thiết lập lại từ đầu, chọn {file} ở bước Tiền tệ, rồi chọn file này ở bước Dữ liệu. Dữ liệu hiện tại không bị đổi.',
   'settings.backup.invalidHelp':
     'Chỉ nhận file .p2cbackup do Project-2C xuất (không nhận .p2backup của Project-2). Dữ liệu hiện tại không bị đổi.',
   'settings.backup.close': 'Đóng',
-  'settings.demo.title': 'Dữ liệu giả lập',
+  // G-09a (mockup ngon-ngu-tien-te.html `#opt-place`, A): the currency of the data, view only, and
+  // Thiết lập lại từ đầu beside Nạp lại in "Thay toàn bộ dữ liệu".
+  'settings.currency.title': 'Tiền tệ của dữ liệu',
+  'settings.currency.writes': 'Cách viết: {amount}',
+  'settings.currency.help':
+    'Chọn một lần lúc thiết lập ban đầu, không đổi được, và app không quy đổi tỷ giá. Muốn dùng tiền tệ khác: Thiết lập lại từ đầu.',
+  'settings.replace.title': 'Thay toàn bộ dữ liệu',
+  'settings.startOver.title': 'Thiết lập lại từ đầu',
+  'settings.startOver.help':
+    'Bộ dữ liệu mới hoàn toàn; chọn lại ngôn ngữ và tiền tệ. App tự backup trước; dữ liệu đang dùng còn nguyên cho tới khi thiết lập xong.',
+  'settings.startOver.helpWeb':
+    'Bộ dữ liệu mới hoàn toàn; chọn lại ngôn ngữ và tiền tệ. Dữ liệu đang dùng còn nguyên cho tới khi thiết lập xong.',
+  'settings.startOver.open': 'Thiết lập lại…',
+  'settings.startOver.confirmTitle': 'Thiết lập lại từ đầu?',
+  'settings.startOver.current': 'Dữ liệu đang dùng: {customers} KH · {currency}',
+  'settings.startOver.body':
+    'App tạo một bộ dữ liệu mới hoàn toàn và mở lại thiết lập ban đầu, nơi chọn lại ngôn ngữ và tiền tệ.',
+  'settings.startOver.backupTitle': 'Sao lưu trước',
+  'settings.startOver.backup':
+    'App ghi xong các thay đổi đang chờ, rồi sao lưu dữ liệu đang dùng vào thư mục backups của thư mục dữ liệu.',
+  'settings.startOver.keeps':
+    'Dữ liệu đang dùng còn nguyên cho tới khi thiết lập xong. Thoát giữa chừng thì lần mở sau vẫn là dữ liệu này.',
+  'settings.startOver.noAi': 'Bộ dữ liệu mới không mang theo cài đặt AI (nhà cung cấp, model).',
+  'settings.startOver.aiKey':
+    'Key AI nằm trong kho key của máy nên không bị xóa; muốn xóa: Cài đặt → AI.',
+  'settings.startOver.word': 'THIẾT LẬP LẠI',
+  'settings.startOver.confirm': 'Thiết lập lại',
+  'settings.startOver.confirmWithBackup': 'Sao lưu rồi thiết lập lại',
+  'settings.startOver.running': 'Đang sao lưu…',
+  'settings.startOver.failed': 'Chưa thiết lập lại được. Dữ liệu hiện tại không bị đổi.',
+  'settings.startOver.failedUnsaved':
+    'Chưa thiết lập lại: lần lưu gần nhất bị lỗi, backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn, lưu được rồi thì thiết lập lại. Dữ liệu hiện tại không bị đổi.',
   'settings.demo.reload': 'Nạp lại dữ liệu giả lập',
   'settings.demo.reloadHelp':
     'Xóa dữ liệu hiện tại, tạo lại 3 team × 10 RM, ~12 tháng tính tới hôm nay.',

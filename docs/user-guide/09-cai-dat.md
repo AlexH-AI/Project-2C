@@ -22,6 +22,10 @@ Thẻ **File dữ liệu** (kèm phiên bản schema của app):
 
 Thư mục dữ liệu theo từng nền tảng và chế độ giải thích ở [1. Bắt đầu → Nơi để dữ liệu](01-bat-dau.md#nơi-để-dữ-liệu-bản-máy-tính).
 
+### Tiền tệ của dữ liệu
+
+Thẻ **Tiền tệ của dữ liệu** chỉ để xem: mã tiền tệ (vd. VNĐ), tên ("Việt Nam Đồng") và cách app viết số tiền ("Cách viết: 3,000,000 VNĐ · 1.9 tỷ"). Tiền tệ được chọn một lần ở thiết lập ban đầu, không đổi được, và app không quy đổi tỷ giá. Muốn dùng tiền tệ khác: [Thiết lập lại từ đầu](#thiết-lập-lại-từ-đầu).
+
 ### Xuất backup
 
 Bấm **Xuất backup**. App ghi toàn bộ dữ liệu, kể cả bản ghi đã xóa mềm (Thùng rác) và cài đặt AI, vào một file `.p2cbackup`:
@@ -53,12 +57,15 @@ App từ chối file không đúng, hộp **Không nhập được file** nêu l
 | File tạo từ bản app mới hơn | Cập nhật app rồi nhập lại |
 | File lớn hơn giới hạn app đọc | Kiểm tra lại file đã chọn: backup của Project-2C nhỏ hơn nhiều |
 | File hỏng hoặc không phải backup Project-2C | Chỉ nhận file `.p2cbackup` do Project-2C xuất |
+| File dùng tiền tệ khác dữ liệu đang mở (hộp nêu cả hai) | Một bộ dữ liệu chỉ có một tiền tệ. Bấm **Thiết lập lại…** ngay trong hộp ([Thiết lập lại từ đầu](#thiết-lập-lại-từ-đầu)), chọn tiền tệ của file ở bước Tiền tệ, rồi chọn file này ở bước Dữ liệu |
 
 Trong lúc đang nhập, app không nhận thay đổi khác (xem [10. Khi có lỗi](10-su-co.md#đang-thay-toàn-bộ-dữ-liệu)).
 
 *Làm trên hai máy:* xuất ở máy đang dùng trước khi rời máy, nhập ở máy kia. *Bản nhập sau thắng*: nhập đè mất các thay đổi chưa xuất của máy bị nhập (bản máy tính vẫn còn bản trước khi nhập trong thư mục `backups`). Xem [Làm trên hai máy](README.md#làm-trên-hai-máy).
 
 ### Nạp lại dữ liệu giả lập
+
+Thẻ **Thay toàn bộ dữ liệu** có hai dòng: **Nạp lại dữ liệu giả lập** và [Thiết lập lại từ đầu](#thiết-lập-lại-từ-đầu).
 
 ![Hộp Nạp lại dữ liệu giả lập?](img/09-nap-lai.png)
 
@@ -71,7 +78,19 @@ Xóa dữ liệu hiện tại và tạo lại dữ liệu giả lập: 3 team ×
 
 Muốn lấy lại dữ liệu trước khi nạp lại (bản máy tính): đóng app, chép bản backup trong thư mục `backups` thành `project2c.db` của thư mục dữ liệu (cách làm ở [10. Khi có lỗi → Mở lại từ backup](10-su-co.md#mở-lại-từ-backup)).
 
-Lần lưu gần nhất bị lỗi thì app không nhập backup, không nạp lại ("…backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn…"). Xử lý lỗi lưu, bấm **Thử lại** ở dải cảnh báo, lưu được rồi thì làm lại (xem [1. Bắt đầu](01-bat-dau.md#khi-app-chưa-lưu-được-bản-máy-tính)).
+### Thiết lập lại từ đầu
+
+Bắt đầu lại như người dùng mới, với một bộ dữ liệu mới hoàn toàn: chọn lại ngôn ngữ, tiền tệ và dữ liệu (trắng, dữ liệu mẫu hay một file backup). Đây là cách duy nhất để đổi tiền tệ.
+
+1. Bấm **Thiết lập lại…** (dòng **Thiết lập lại từ đầu** của thẻ **Thay toàn bộ dữ liệu**, hay nút trong hộp **Không nhập được file** của một backup khác tiền tệ).
+2. Hộp **Thiết lập lại từ đầu?** ghi số KH và tiền tệ của dữ liệu đang dùng, rồi bốn điều: (bản máy tính) app ghi xong các thay đổi đang chờ rồi sao lưu dữ liệu đang dùng vào thư mục `backups` trước; dữ liệu đang dùng còn nguyên cho tới khi thiết lập xong, thoát giữa chừng thì lần mở sau vẫn là dữ liệu này; bộ dữ liệu mới không mang theo cài đặt AI (nhà cung cấp, model); API key OpenCode nằm trong kho key của máy nên không bị xóa (muốn xóa: Cài đặt → AI).
+3. Gõ đúng `THIẾT LẬP LẠI` (giao diện English: `START OVER`), bấm **Sao lưu rồi thiết lập lại** (bản web: **Thiết lập lại**).
+4. App mở ba bước của [thiết lập ban đầu](01-bat-dau.md), bước 1 chọn sẵn ngôn ngữ đang dùng. Dải **Đang thiết lập lại từ đầu** ở đầu mọi bước nhắc dữ liệu đang dùng còn nguyên tới khi bấm **Bắt đầu**, kèm tên bản sao lưu vừa tạo.
+5. Bấm **Bắt đầu**: app thay file dữ liệu bằng bộ dữ liệu mới, rồi mở lại bằng ngôn ngữ đã chọn, ở Tổng quan.
+
+Đổi ý trước khi bấm **Bắt đầu**: bấm **Quay về dữ liệu đang dùng** ở dải nhắc, app trở lại như trước, không gì thay đổi (ngoài bản sao lưu đã tạo). Bản sao lưu ở lại trong thư mục `backups`; lấy lại dữ liệu cũ sau khi đã bấm **Bắt đầu**: như sau Nạp lại (đóng app, chép bản backup thành `project2c.db`).
+
+Lần lưu gần nhất bị lỗi thì app không nhập backup, không nạp lại, không thiết lập lại ("…backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn…"). Xử lý lỗi lưu, bấm **Thử lại** ở dải cảnh báo, lưu được rồi thì làm lại (xem [1. Bắt đầu](01-bat-dau.md#khi-app-chưa-lưu-được-bản-máy-tính)).
 
 ## Cài đặt → AI
 

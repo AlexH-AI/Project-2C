@@ -184,7 +184,7 @@ test('reloading the simulated data of USD data seeds the English set in USD agai
   page,
 }) => {
   await gotoDemo(page, 'USD', '#/settings');
-  const section = page.getByRole('region', { name: 'Dữ liệu giả lập' });
+  const section = page.getByRole('region', { name: 'Replace all data' });
   await section.getByRole('button', { name: 'Nạp lại…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
   await dialog.getByRole('textbox').fill('NẠP LẠI');

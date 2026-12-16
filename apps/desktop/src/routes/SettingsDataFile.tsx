@@ -3,11 +3,20 @@ import { LATEST_SCHEMA_VERSION } from '@p2c/db';
 import { formatBytes, formatLocalDateTime } from '@p2c/domain';
 import { Button } from '@p2c/ui';
 import { useAppData, useQuery, useSaveStatus } from '../data/AppDataContext';
-import { countRecords, type DataFolder, type RecordCounts } from '../data/app-data';
+import {
+  countRecords,
+  isUnsavedChangesError,
+  type DataFolder,
+  type RecordCounts,
+} from '../data/app-data';
 import { dataPaths } from '../data/tauri-storage';
 import { t } from '../i18n';
+import { appLanguage } from '../i18n/language';
 import { WEB_MODE } from '../shell/Sidebar';
-import { HEADING, SETTINGS_SECTION } from './classes';
+import { currencyCards } from '../setup/setup-view';
+import { ALERT, HEADING, SETTINGS_SECTION } from './classes';
+import { ConfirmWordDialog } from './ConfirmWordDialog';
+import { currencyName } from './money-view';
 
 /** `3 team · 36 nhân sự · 1,204 KH · …`, the same sentence in the card and in dialog 10a. */
 export const countsText = (counts: RecordCounts) =>
@@ -105,6 +114,84 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
       <dt className="w-28 shrink-0 text-fg-3">{term}</dt>
       <dd className="m-0">{children}</dd>
     </div>
+  );
+}
+
+/**
+ * Settings → Data, "Tiền tệ của dữ liệu" (mockup ngon-ngu-tien-te.html `#opt-place`, A): the currency
+ * the data was set up in and how the app writes an amount in it, as the setup's card says, view only
+ * (ADR-0018 §2, §7). The mockup's lock mark is not among the marks of `@p2c/ui`.
+ */
+export function CurrencySection() {
+  const { currency } = useAppData();
+  const card = currencyCards(appLanguage()).find((each) => each.code === currency)!;
+  return (
+    <section aria-labelledby="currency-title" className={SETTINGS_SECTION}>
+      <h2 id="currency-title" className={`${HEADING} mb-1`}>
+        {t('settings.currency.title')}
+      </h2>
+      <div className="flex items-center gap-3.5 py-2 text-sm">
+        <span className="text-xl font-semibold whitespace-nowrap">{card.chip}</span>
+        <div className="min-w-0 flex-1 text-fg-2">
+          <b className="block text-md font-semibold text-fg">{t(card.name)}</b>
+          <span className="tabular-nums">
+            {t('settings.currency.writes', { amount: card.example.join(` ${t('sep.dot')} `) })}
+          </span>
+        </div>
+      </div>
+      <p className="m-0 pt-1 text-sm text-fg-2">{t('settings.currency.help')}</p>
+    </section>
+  );
+}
+
+/**
+ * Thiết lập lại từ đầu (mockup ngon-ngu-tien-te.html, "Hộp xác nhận"; Q13): what it does and the
+ * four things it keeps or drops, the word typed, then the backup. Once backed up the setup shows in
+ * place of the app (`AppData.startOver`), which leaves with this dialog; `onClose` gets the sentence
+ * of a start over refused. The backup's file name is not known before it is made: the dialog names
+ * its folder, as 10c does.
+ */
+export function StartOverDialog({ onClose }: { onClose: (failed?: string) => void }) {
+  const data = useAppData();
+  const [customers] = useState(() => data.counts().customers);
+  const run = async () => {
+    try {
+      await data.startOver();
+    } catch (error) {
+      const unsaved = isUnsavedChangesError(error);
+      onClose(t(unsaved ? 'settings.startOver.failedUnsaved' : 'settings.startOver.failed'));
+    }
+  };
+  return (
+    <ConfirmWordDialog
+      title={t('settings.startOver.confirmTitle')}
+      subtitle={t('settings.startOver.current', {
+        customers,
+        currency: currencyName(data.currency),
+      })}
+      word={t('settings.startOver.word')}
+      confirmLabel={t(
+        data.hasFile ? 'settings.startOver.confirmWithBackup' : 'settings.startOver.confirm',
+      )}
+      runningLabel={t('settings.startOver.running')}
+      run={run}
+      onClose={() => onClose()}
+    >
+      <p className="m-0">{t('settings.startOver.body')}</p>
+      {data.hasFile ? (
+        <div role="note" className={`${ALERT} flex flex-col gap-1 border-info`}>
+          <b>{t('settings.startOver.backupTitle')}</b>
+          <span className="text-fg-2">{t('settings.startOver.backup')}</span>
+        </div>
+      ) : (
+        <p className="m-0 text-fg-2">{t('settings.demo.confirmWeb')}</p>
+      )}
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-4.5 text-fg-2">
+        {(['keeps', 'noAi', 'aiKey'] as const).map((point) => (
+          <li key={point}>{t(`settings.startOver.${point}`)}</li>
+        ))}
+      </ul>
+    </ConfirmWordDialog>
   );
 }
 

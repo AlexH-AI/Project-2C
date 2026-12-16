@@ -241,12 +241,12 @@ describe('a file the data step refuses says why, by its code', () => {
 
   it('too new, too large, or not a backup of the app: the sentences of Settings → Data', () => {
     expect(refusalOf(new DbError('SCHEMA_TOO_NEW', { version: 40, supported: 30 }), 'vi')).toEqual({
-      title: { key: 'setup.file.tooNew', params: { version: 40, supported: 30 } },
+      title: { key: 'settings.backup.tooNew', params: { version: 40, supported: 30 } },
       help: { key: 'setup.file.tooNewHelp', params: { version: 40, supported: 30 } },
       toCurrency: false,
     });
     expect(refusalOf(new DbError('BACKUP_TOO_LARGE', { limitMb: 100 }), 'en')).toMatchObject({
-      title: { key: 'setup.file.tooLarge', params: { limitMb: 100 } },
+      title: { key: 'settings.backup.tooLarge', params: { limitMb: 100 } },
       help: { key: 'setup.file.tooLargeHelp' },
     });
     expect(refusalOf(new DbError('BACKUP_INVALID', { rule: 15 }), 'vi')).toMatchObject({
