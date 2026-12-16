@@ -147,6 +147,37 @@ test('dates in English: the month named where there is room, short in the pill, 
   );
 });
 
+// G-10: the suggested questions of the hạng mục KYC still missing, the SYSTEM note the profile
+// writes in KYC and the head of its version, in English. The dialog keeps its Vietnamese labels
+// until G-13, the rest of the KYC card until G-14b.
+test('a new customer in English: the suggested questions of the missing KYC, the profile note', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/customers');
+  await page.getByRole('button', { name: '+ Khách hàng' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Khách hàng mới' });
+  await dialog.getByRole('textbox', { name: 'Họ tên' }).fill('Quinn Harlow');
+  await dialog.getByRole('combobox', { name: 'RM phụ trách' }).selectOption({ index: 1 });
+  await dialog.getByRole('textbox', { name: /^Ngày sinh/ }).fill('1984');
+  await dialog.getByRole('radio', { name: 'Nữ' }).check();
+  await dialog.getByRole('button', { name: 'Lưu KH' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('link', { name: /Quinn Harlow/ }).click();
+
+  // KYC_INSUFFICIENT: the questions are open, so what they show is read.
+  const kyc = page.getByRole('region', { name: 'Dữ kiện KYC' });
+  const questions = kyc.getByRole('group').filter({ hasText: 'Suggested questions' });
+  await expect(
+    questions.getByText('Would you share a little about your family — are you married at present?'),
+  ).toBeVisible();
+  await expect(questions.getByText('Goals & timeline')).toBeVisible();
+  expect(await vietnameseIn(page, questions)).toEqual([]);
+
+  const update = page.getByRole('region', { name: 'Dòng thời gian' }).getByRole('listitem').first();
+  await expect(update).toContainText('KYC update 15/09/2026');
+  await expect(update).toContainText('Customer profile: birth year 1984; gender Female');
+});
+
 // ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it. Settings is
 // translated at G-16a, which moves the labels here to English.
 test('reloading the simulated data of USD data seeds the English set in USD again', async ({

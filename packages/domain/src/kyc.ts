@@ -5,8 +5,7 @@
  */
 import { KYC_FIELDS } from './kyc-catalog';
 import type { KycField } from './kyc-catalog';
-import type { KycFact, KycValue } from './kyc-fact';
-import { formatDate } from './period';
+import { kycValueKey, type KycFact, type KycValue } from './kyc-fact';
 import type { CalendarDate } from './period';
 
 /** Raw KYC note, as the RM wrote it. Immutable: there is no edit or delete. */
@@ -33,8 +32,6 @@ export interface KycFactInput {
 export interface KycVersion {
   /** Hash of the facts in effect; equal hashes mean the facts did not change. */
   readonly hash: string;
-  /** `Cập nhật KYC dd/mm/yyyy`. */
-  readonly summary: string;
   readonly date: CalendarDate;
   /** Whether the change matters for the analysis (ADR-0008 7: rule, or switched on by the RM). */
   readonly material: boolean;
@@ -77,11 +74,13 @@ export function confirmFact(profile: KycProfile, input: KycFactInput): KycProfil
 
 /**
  * Records a confirmed fact that disagrees with the current value of its trường: all of them stay in
- * `conflict` until `resolveConflict` (or a new `confirmFact`) settles it (G2 6).
+ * `conflict` until `resolveConflict` (or a new `confirmFact`) settles it (G2 6). Values agree by
+ * `kycValueKey`: "Female" does not disagree with "Nữ".
  */
 export function markConflict(profile: KycProfile, input: KycFactInput): KycProfile {
   const current = currentFacts(profile, input.field);
-  if (current.length === 0 || current.some((fact) => fact.value === input.value)) {
+  const key = kycValueKey(input.field, input.value);
+  if (current.length === 0 || current.some((fact) => kycValueKey(fact.field, fact.value) === key)) {
     throw new Error(`KYC fact ${input.id} does not disagree with the current ${input.field}`);
   }
   const fact = toFact(profile, input, 'conflict');
@@ -160,5 +159,5 @@ export function nextKycVersion(
   const hash = kycHash(after);
   if (previous?.version.hash === hash) return null;
   const material = isMaterialChange(previous?.profile ?? null, after) || manualMaterial;
-  return { hash, summary: `Cập nhật KYC ${formatDate(date)}`, date, material };
+  return { hash, date, material };
 }

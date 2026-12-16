@@ -1,6 +1,11 @@
-import { evaluateKycGate } from '@p2c/domain';
+import { evaluateKycGate, LANGUAGES } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
-import { createCustomer, softDeleteCustomer, updateCustomerProfile } from './customers';
+import {
+  createCustomer,
+  previewCustomerProfile,
+  softDeleteCustomer,
+  updateCustomerProfile,
+} from './customers';
 import { openDatabase } from './database';
 import * as db from './index';
 import {
@@ -19,15 +24,22 @@ import { GENDERS } from './schema';
 import { createPerson, createTeam } from './team';
 import { codeOf, d, setup } from './test-support';
 
-async function withCustomer(profile: { birthDate?: { year: number }; gender?: 'MALE' } = {}) {
+async function withCustomer(
+  profile: { birthDate?: { year: number }; gender?: 'MALE' | 'FEMALE' } = {},
+  language: 'vi' | 'en' = 'vi',
+) {
   const ctx = await setup();
-  const customer = createCustomer(ctx.db, {
-    name: 'Lan',
-    rmId: ctx.rm.id,
-    stage: 'N4',
-    date: d(1, 9, 2026),
-    ...profile,
-  });
+  const customer = createCustomer(
+    ctx.db,
+    {
+      name: 'Lan',
+      rmId: ctx.rm.id,
+      stage: 'N4',
+      date: d(1, 9, 2026),
+      ...profile,
+    },
+    language,
+  );
   ctx.persist.mockClear();
   const note = addKycNote(ctx.db, customer.id, { text: 'Gặp lần đầu', date: d(2, 9, 2026) });
   return { ...ctx, customer, note };
@@ -392,9 +404,11 @@ describe('birth year and gender come from the customer profile (D2)', () => {
       undefined,
     ]);
     expect(['Khác', 'Nữ'].map(flag('gender'))).toEqual(['INVALID_KYC_VALUE', undefined]);
-    // The labels the profile writes are those the trường holds.
-    const labels = GENDERS.map((gender) =>
-      profileFactValue('gender', { birthDate: null, gender })!,
+    // The labels the profile writes, in every language, are those the trường holds.
+    const labels = GENDERS.flatMap((gender) =>
+      LANGUAGES.map((language) =>
+        profileFactValue('gender', { birthDate: null, gender }, language)!,
+      ),
     );
     expect(labels.map((label) => db.normalizeKycValue('gender', label))).toEqual(labels);
   });
@@ -445,6 +459,74 @@ describe('birth year and gender come from the customer profile (D2)', () => {
     expect(listKycVersions(database, customer.id)).toHaveLength(2);
   });
 
+  // G-10: the note and the gender label in the language the app saves the profile in.
+  it('writes the SYSTEM note and the gender in the language given, Vietnamese as before', async () => {
+    const written = (language: 'vi' | 'en') => {
+      const { db: database, rm } = ctx;
+      const input = { name: 'Lan', rmId: rm.id, stage: 'N4', date: d(1, 9, 2026) } as const;
+      const profile = { birthDate: { year: 1984 }, gender: 'FEMALE' } as const;
+      const { id } = createCustomer(database, { ...input, ...profile }, language);
+      const preview = previewCustomerProfile(database, id, { gender: 'MALE' }, language);
+      updateCustomerProfile(database, id, { birthDate: d(22, 4, 1986), gender: 'MALE' }, language);
+      const kyc = getKycProfile(database, id);
+      return [preview?.note, kyc.notes.map((n) => n.text), current(kyc.facts)];
+    };
+    const ctx = await setup();
+
+    expect(written('en')).toEqual([
+      'Customer profile: gender Male',
+      [
+        'Customer profile: birth year 1984; gender Female',
+        'Customer profile: date of birth 22/04/1986; gender Male',
+      ],
+      [
+        ['birthYear', 1986, 'active'],
+        ['gender', 'Male', 'active'],
+      ],
+    ]);
+    expect(written('vi')).toEqual([
+      'Hồ sơ KH: giới tính Nam',
+      ['Hồ sơ KH: năm sinh 1984; giới tính Nữ', 'Hồ sơ KH: ngày sinh 22/04/1986; giới tính Nam'],
+      [
+        ['birthYear', 1986, 'active'],
+        ['gender', 'Nam', 'active'],
+      ],
+    ]);
+  });
+
+  it('takes a gender written in Vietnamese as the same gender in English (G-10)', async () => {
+    const { db: database, customer, note } = await withCustomer({ gender: 'FEMALE' });
+    const kyc = () => getKycProfile(database, customer.id);
+    const flag = { field: 'gender', noteId: note.id, date: d(3, 9, 2026) } as const;
+
+    updateCustomerProfile(database, customer.id, { name: 'Lan Anh', gender: 'FEMALE' }, 'en');
+    expect(codeOf(() => markKycConflict(database, customer.id, { ...flag, value: 'Female' }))).toBe(
+      'KYC_NO_CONFLICT',
+    );
+    expect(kyc().notes).toHaveLength(2);
+    expect(listKycVersions(database, customer.id)).toHaveLength(1);
+
+    // Another gender is a change of the profile, as in Vietnamese.
+    updateCustomerProfile(database, customer.id, { gender: 'MALE' }, 'en');
+    expect(current(kyc().facts)).toEqual([['gender', 'Male', 'active']]);
+    expect(listKycVersions(database, customer.id)).toHaveLength(2);
+  });
+
+  it('settles a gender conflict by the profile value written in English (G-10)', async () => {
+    const { db: database, customer, note } = await withCustomer({ gender: 'FEMALE' }, 'en');
+    const system = getKycProfile(database, customer.id).facts[0]!;
+    const input = { field: 'gender', noteId: note.id, date: d(3, 9, 2026) } as const;
+    const flagged = markKycConflict(database, customer.id, { ...input, value: 'Nam' });
+    const resolve = (factId: string) => () =>
+      resolveKycConflict(database, customer.id, { factId, date: d(4, 9, 2026) });
+
+    expect(codeOf(resolve(flagged.fact.id))).toBe('KYC_FIELD_FROM_PROFILE');
+    resolve(system.id)();
+    expect(current(getKycProfile(database, customer.id).facts)).toEqual([
+      ['gender', 'Female', 'active'],
+    ]);
+  });
+
   it('settles a birth year conflict when the profile birth date is corrected', async () => {
     const { db: database, customer, note } = await withCustomer({ birthDate: { year: 1972 } });
     const input = { field: 'birthYear', noteId: note.id, date: d(3, 9, 2026) } as const;
@@ -471,7 +553,6 @@ describe('KYC versions', () => {
       {
         id: expect.stringMatching(/^[0-9A-Z]{26}$/),
         hash: expect.any(String),
-        summary: 'Cập nhật KYC 03/09/2026',
         date: d(3, 9, 2026),
         material: true,
         seq: 1,
@@ -648,7 +729,7 @@ describe('a note with its facts, recorded at once (mockup 7a)', () => {
       ['riskProfile', 'Cân bằng', 'conflict'],
     ]);
     expect(profile.facts.slice(1).every((fact) => fact.noteId === note.id)).toBe(true);
-    expect(version).toMatchObject({ summary: 'Cập nhật KYC 14/09/2026', material: true });
+    expect(version).toMatchObject({ date: d(14, 9, 2026), material: true });
     expect(listKycVersions(database, customer.id)).toHaveLength(2);
     expect(persist).toHaveBeenCalledTimes(1);
   });

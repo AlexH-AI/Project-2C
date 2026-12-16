@@ -4,12 +4,16 @@
  * version when the hash changes. "Latest" is by recording order (`seq`), never by date (review #36).
  * Birth year and gender come only from the customer profile, through `SYSTEM` notes (D2); the RM
  * may flag a disagreeing value as a conflict, but only the profile value can settle it (Owner, #62).
+ * A profile change writes its note and gender label in the language the app gives (G-10), and
+ * facts compare a gender by its meaning (`kycValueKey`), so either language is the same value.
  */
 import {
   addNote,
   confirmFact,
   formatDate,
+  GENDER_LABELS,
   KYC_FIELDS,
+  kycValueKey,
   markConflict,
   nextKycVersion,
   normalizeKycValue as normalizeDomainKycValue,
@@ -22,7 +26,9 @@ import {
   type KycProfile,
   type KycValue,
   type KycVersion,
+  type Language,
   fromIsoDate,
+  PROFILE_NOTE_WORDS,
 } from '@p2c/domain';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import {
@@ -82,10 +88,6 @@ export interface KycChange {
 const PROFILE_FIELDS: ReadonlySet<KycField> = new Set(
   (Object.keys(KYC_FIELDS) as KycField[]).filter((field) => KYC_FIELDS[field].fromProfile),
 );
-const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ' } as const satisfies Record<
-  (typeof GENDERS)[number],
-  string
->;
 
 // ---- reads ----------------------------------------------------------------
 
@@ -248,11 +250,13 @@ export function resolveKycConflict(
     if (!chosen) throw new DbError('KYC_FACT_NOT_FOUND');
     if (chosen.status !== 'conflict') throw new DbError('KYC_NOT_IN_CONFLICT');
     const source = before.notes.find((note) => note.id === chosen.noteId)?.source;
-    // Only the profile's own value settles a birth year or gender (D2).
+    // Only the profile's own value settles a birth year or gender (D2), in either language (G-10).
+    const expected = profileFactValue(chosen.field as 'birthYear' | 'gender', customer);
     if (
       PROFILE_FIELDS.has(chosen.field) &&
       (source !== 'SYSTEM' ||
-        chosen.value !== profileFactValue(chosen.field as 'birthYear' | 'gender', customer))
+        expected === null ||
+        kycValueKey(chosen.field, chosen.value) !== kycValueKey(chosen.field, expected))
     ) {
       throw new DbError('KYC_FIELD_FROM_PROFILE');
     }
@@ -270,7 +274,8 @@ export interface ProfileFields {
 
 /**
  * D2, in the caller's transaction: when the birth date or gender changed, records one `SYSTEM` note
- * and confirms the birth year / gender from it. Once set, neither can be cleared.
+ * and confirms the birth year / gender from it, both written in `language` (G-10). Once set,
+ * neither can be cleared.
  */
 export function recordProfileFacts(
   db: Database,
@@ -278,8 +283,9 @@ export function recordProfileFacts(
   previous: ProfileFields,
   next: ProfileFields,
   date: CalendarDate,
+  language: Language,
 ): void {
-  const change = profileChange(previous, next);
+  const change = profileChange(previous, next, language);
   if (!change) return;
   const before = loadProfile(db, customerId);
   const note = insertNote(db, customerId, change.note, date, 'SYSTEM');
@@ -306,8 +312,9 @@ export function previewProfileFacts(
   customerId: string,
   next: ProfileFields,
   date: CalendarDate,
+  language: Language,
 ): ProfileKycPreview | null {
-  const change = profileChange(liveCustomer(db, customerId), next);
+  const change = profileChange(liveCustomer(db, customerId), next, language);
   if (!change) return null;
   const before = loadProfile(db, customerId);
   const note = { id: 'preview', text: change.note, createdDate: date };
@@ -320,17 +327,19 @@ export function previewProfileFacts(
 }
 
 /**
- * The value of the birth year or gender fact that the profile writes (D2), null when the profile
- * has none; the backup import checks the facts in effect against it (spec §6).
+ * The value of the birth year or gender fact that the profile writes (D2) in `language`, null
+ * when the profile has none; the backup import checks the facts in effect against it (spec §6), by
+ * meaning (`kycValueKey`), so the language makes no difference there.
  */
 export function profileFactValue(
   field: 'birthYear' | 'gender',
   profile: ProfileFields,
+  language: Language = 'vi',
 ): KycValue | null {
   if (field === 'birthYear') {
     return profile.birthDate === null ? null : Number(profile.birthDate.slice(0, 4));
   }
-  return profile.gender === null ? null : GENDER_LABELS[profile.gender];
+  return profile.gender === null ? null : GENDER_LABELS[profile.gender][language];
 }
 
 // ---- helpers --------------------------------------------------------------
@@ -338,25 +347,27 @@ export function profileFactValue(
 function profileChange(
   previous: ProfileFields,
   next: ProfileFields,
+  language: Language,
 ): Omit<ProfileKycPreview, 'newVersion'> | null {
+  const words = PROFILE_NOTE_WORDS[language];
   const changes: { field: KycField; value: KycValue; text: string }[] = [];
   if (next.birthDate !== previous.birthDate) {
     if (next.birthDate === null) throw new DbError('KYC_PROFILE_FIELD_REQUIRED');
     const year = profileFactValue('birthYear', next) as number;
     const text =
       next.birthDate.length === 4
-        ? `năm sinh ${year}`
-        : `ngày sinh ${formatDate(fromIsoDate(next.birthDate))}`;
+        ? `${words.birthYear} ${year}`
+        : `${words.birthDate} ${formatDate(fromIsoDate(next.birthDate))}`;
     changes.push({ field: 'birthYear', value: year, text });
   }
   if (next.gender !== previous.gender) {
     if (next.gender === null) throw new DbError('KYC_PROFILE_FIELD_REQUIRED');
-    const label = profileFactValue('gender', next) as string;
-    changes.push({ field: 'gender', value: label, text: `giới tính ${label}` });
+    const label = profileFactValue('gender', next, language) as string;
+    changes.push({ field: 'gender', value: label, text: `${words.gender} ${label}` });
   }
   if (changes.length === 0) return null;
   return {
-    note: `Hồ sơ KH: ${changes.map((change) => change.text).join('; ')}`,
+    note: `${words.lead}: ${changes.map((change) => change.text).join('; ')}`,
     facts: changes.map(({ field, value }) => ({ field, value })),
   };
 }
@@ -590,12 +601,10 @@ function toNote(row: typeof kycNotes.$inferSelect): KycNoteRecord {
 }
 
 function toVersion(row: typeof kycVersions.$inferSelect): KycVersionRecord {
-  const date = fromIsoDate(row.date);
   return {
     id: row.id,
     hash: row.hash,
-    summary: `Cập nhật KYC ${formatDate(date)}`,
-    date,
+    date: fromIsoDate(row.date),
     material: row.material,
     seq: row.seq,
   };

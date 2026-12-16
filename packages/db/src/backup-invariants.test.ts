@@ -297,6 +297,23 @@ describe('importBackup — rules across tables', () => {
     ]);
   });
 
+  // G-10: the profile writes its gender in the language of the moment; facts compare it by meaning.
+  it('accepts the KYC of a profile saved in English, its gender in conflict with a Vietnamese one', async () => {
+    const { db, rm } = await setup();
+    const input = { name: 'Mai', rmId: rm.id, stage: 'N4', date: day(3) } as const;
+    const mai = createCustomer(db, { ...input, birthDate: { year: 1990 }, gender: 'FEMALE' }, 'en');
+    const note = addKycNote(db, mai.id, { text: 'Met', date: day(4) });
+    markKycConflict(db, mai.id, { field: 'gender', value: 'Nam', noteId: note.id, date: day(5) });
+
+    const { db: copy } = await importBackup(exportBackup(db), { now: db.now });
+
+    expect(getKycProfile(copy, mai.id).facts.map((f) => [f.field, f.value, f.status])).toEqual([
+      ['birthYear', 1990, 'active'],
+      ['gender', 'Female', 'conflict'],
+      ['gender', 'Nam', 'conflict'],
+    ]);
+  });
+
   it('accepts a deleted customer whose RM has since become a TL (spec §3.3)', async () => {
     const { db, ids } = await history();
     const backup = JSON.parse(exportBackup(db)) as BackupJson;
@@ -399,7 +416,11 @@ describe('importBackup — rules across tables', () => {
     ],
     [
       'a birth year in conflict between the profile and the RM’s note',
-      (b, ids) => birthYearConflict(b, ids, '1984'),
+      (b, ids) => profileConflict(b, ids, 'birthYear', ['1984', '1985']),
+    ],
+    [
+      'a gender in conflict between the profile and the RM’s note in the other language (G-10)',
+      (b, ids) => profileConflict(b, ids, 'gender', ['"Nữ"', '"Male"']),
     ],
     ['a conflict of three different values', (b, ids) => thirdChildrenCount(b, ids, '4')],
     [
@@ -720,6 +741,10 @@ describe('importBackup — rules across tables', () => {
       (b, ids) => (childrenCounts(b, ids)[1]!.value_json = '2.0'),
     ],
     [
+      '7: a gender in conflict with itself, written in both languages (G-10)',
+      (b, ids) => profileConflict(b, ids, 'gender', ['"Nữ"', '"Female"']),
+    ],
+    [
       '7: a conflict of three facts, two with the same value',
       (b, ids) => thirdChildrenCount(b, ids, '3'),
     ],
@@ -796,7 +821,7 @@ describe('importBackup — rules across tables', () => {
     ],
     [
       '8: a birth year in conflict from the profile, other than the profile’s (D2)',
-      (b, ids) => birthYearConflict(b, ids, '1983'),
+      (b, ids) => profileConflict(b, ids, 'birthYear', ['1983', '1985']),
     ],
     [
       '8: an occupation in effect from the profile’s note (D2)',
@@ -1609,11 +1634,16 @@ function person(backup: BackupJson, copyOf: string, changes: Row): Row {
 }
 
 /**
- * Lan's birth year from the profile turned to a conflict, with `systemValue`, against 1985 from
- * the RM's note.
+ * Lan's birth year or gender from the profile turned to a conflict: the profile's fact with the
+ * first value, against the second from the RM's note.
  */
-function birthYearConflict(backup: BackupJson, ids: Ids, systemValue: string): void {
-  const system = fact(backup, ids.lan, 'birthYear');
+function profileConflict(
+  backup: BackupJson,
+  ids: Ids,
+  field: 'birthYear' | 'gender',
+  [systemValue, flagged]: [string, string],
+): void {
+  const system = fact(backup, ids.lan, field);
   Object.assign(system, { status: 'conflict', value_json: systemValue });
   const note = row(backup, 'kyc_notes', (n) => n.customer_id === ids.lan && n.source === 'RM');
   const seq = Math.max(
@@ -1624,7 +1654,7 @@ function birthYearConflict(backup: BackupJson, ids: Ids, systemValue: string): v
     id: 'flagged',
     note_id: note.id,
     seq: seq + 1,
-    value_json: '1985',
+    value_json: flagged,
   });
   rehash(backup, ids.lan);
 }

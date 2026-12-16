@@ -11,6 +11,7 @@ import {
   type CalendarDate,
   type Customer,
   type CustomerStage,
+  type Language,
   type StageTransition,
   fromIsoDate,
 } from '@p2c/domain';
@@ -108,7 +109,15 @@ export function listStageTransitions(db: Database, customerId?: string): StageTr
 
 // ---- commands -------------------------------------------------------------
 
-export function createCustomer(db: Database, input: NewCustomer): CustomerRecord {
+/**
+ * `language`: the one the app shows, which the `SYSTEM` note of the birth date and gender is
+ * written in (G-10), as for `updateCustomerProfile` and `previewCustomerProfile`.
+ */
+export function createCustomer(
+  db: Database,
+  input: NewCustomer,
+  language: Language = 'vi',
+): CustomerRecord {
   return db.transaction(() => {
     const profile = validateProfile(db, input);
     const isoDate = storedPastDate(db, input.date);
@@ -130,7 +139,7 @@ export function createCustomer(db: Database, input: NewCustomer): CustomerRecord
       })
       .run();
     writeTransition(db, id, from, input.stage, isoDate, null);
-    recordProfileFacts(db, id, { birthDate: null, gender: null }, profile, input.date);
+    recordProfileFacts(db, id, { birthDate: null, gender: null }, profile, input.date, language);
     return toCustomer(liveCustomer(db, id));
   });
 }
@@ -139,6 +148,7 @@ export function updateCustomerProfile(
   db: Database,
   id: string,
   changes: Partial<CustomerProfile>,
+  language: Language = 'vi',
 ): CustomerRecord {
   return db.transaction(() => {
     const row = liveCustomer(db, id);
@@ -159,7 +169,7 @@ export function updateCustomerProfile(
         .where(plannedOff(db, id, profile.rmId))
         .run();
     }
-    recordProfileFacts(db, id, row, profile, today(db));
+    recordProfileFacts(db, id, row, profile, today(db), language);
     return toCustomer(liveCustomer(db, id));
   });
 }
@@ -185,6 +195,7 @@ export function previewCustomerProfile(
   db: Database,
   id: string,
   changes: Pick<Partial<CustomerProfile>, 'birthDate' | 'gender'>,
+  language: Language = 'vi',
 ): ProfileKycPreview | null {
   const current = toCustomer(liveCustomer(db, id));
   const birthDate = changes.birthDate === undefined ? current.birthDate : changes.birthDate;
@@ -193,7 +204,7 @@ export function previewCustomerProfile(
     birthDate: birthDate ? birthDateText(db, birthDate) : null,
     gender: gender ?? null,
   };
-  return previewProfileFacts(db, id, next, today(db));
+  return previewProfileFacts(db, id, next, today(db), language);
 }
 
 /** A manual change points to no appointment, so it never counts as an RF (#44). */

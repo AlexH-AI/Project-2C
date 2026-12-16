@@ -9,6 +9,7 @@ import type {
 import {
   formatDate,
   KYC_FIELDS,
+  kycQuestions,
   type CalendarDate,
   type KycField,
   type KycGateState,
@@ -19,6 +20,7 @@ import {
 import { Button, Segmented, StateNote } from '@p2c/ui';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { joinParts, t } from '../../i18n';
+import { appLanguage } from '../../i18n/language';
 import { ReadDots, useMasked, type Masked } from '../../shell/NameMask';
 import { withTime } from '../appointments/appointment-form';
 import { statusLabel } from '../appointments/appointments-view';
@@ -196,11 +198,11 @@ export function KycCard({
           className="rounded-control bg-surface-2 p-3"
         >
           <summary className="cursor-pointer font-medium">{t('kyc.questions')}</summary>
-          {gate.suggestedQuestions.map(({ category, questions }) => (
+          {gate.missingCategories.map((category) => (
             <div key={category} className="mt-2">
               <b className="text-xs text-fg-3">{t(`kycCategory.${category}`)}</b>
               <ul className="m-0 pl-5 text-fg-2">
-                {questions.map((question) => (
+                {kycQuestions(category, appLanguage()).map((question) => (
                   <li key={question}>{question}</li>
                 ))}
               </ul>
@@ -253,7 +255,7 @@ function meetingText(a: AppointmentRecord, masked: Masked): string {
 export function UpdateHead({ versions }: { versions: readonly TimelineVersion[] }) {
   return (
     <>
-      <b>{versions[0]!.version.summary}</b>
+      <b>{t('timeline.kycUpdate', { date: formatDate(versions[0]!.version.date) })}</b>
       {versions.some((line) => line.version.material) && (
         <span className={`${BADGE} whitespace-nowrap text-accent`}>{t('timeline.material')}</span>
       )}

@@ -40,8 +40,8 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `forecast.ts` — FORECAST_STAGES, forecast, forecastWeek, forecastMonth, scopeTarget, formatWeeksLeft, monthProgress; types ForecastStage, ForecastAppointment, ForecastData, ForecastRole, ForecastEntry, ForecastDay, ForecastFigures, TargetData, MonthProgressData, TargetGap, MonthProgress
   - `highlights.ts` — teamStanding, highlights; types HighlightRule, HighlightTone, HighlightTarget, HighlightParams, Highlight, HighlightsData, TeamStanding
   - `index.ts` — re-exports ./pipeline-stage, ./period, ./kyc-catalog, ./kyc-fact, ./evidence-level, ./kyc, ./kyc-gate, ./customer-lifecycle, ./appointment-lifecycle, ./stats, ./compare, ./appointment-counts, ./stage-snapshot, ./forecast, ./highlights, ./name-order, ./text, ./language, ./date-words, ./money, ./number, ./model
-  - `kyc-catalog.ts` — KYC_CATEGORIES, KYC_FIELDS, KYC_CATEGORY_SPECS, KYC_GATE_STATES, KYC_GATE_THRESHOLDS, KYC_INSUFFICIENT_MESSAGE; types KycCategory, KycField, KycCategorySpec, KycGateState
-  - `kyc-fact.ts` — KYC_FACT_STATUSES, kycFieldType, normalizeKycValue; types KycFactStatus, KycValue, KycFieldType, KycFact
+  - `kyc-catalog.ts` — KYC_CATEGORIES, KYC_FIELDS, KYC_CATEGORY_SPECS, kycQuestions, GENDER_LABELS, PROFILE_NOTE_WORDS, KYC_GATE_STATES, KYC_GATE_THRESHOLDS, KYC_INSUFFICIENT_MESSAGE; types KycCategory, KycField, KycCategorySpec, KycGateState
+  - `kyc-fact.ts` — KYC_FACT_STATUSES, kycFieldType, kycValueKey, normalizeKycValue; types KycFactStatus, KycValue, KycFieldType, KycFact
   - `kyc-gate.ts` — evaluateKycGate; types KycSuggestedQuestions, KycGateResult
   - `kyc.ts` — addNote, currentFacts, confirmFact, markConflict, resolveConflict, kycHash, isMaterialChange, nextKycVersion; types KycNote, KycProfile, KycFactInput, KycVersion
   - `language.ts` — LANGUAGES; types Language

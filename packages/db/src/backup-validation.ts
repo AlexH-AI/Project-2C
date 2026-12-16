@@ -12,6 +12,7 @@ import {
   isTime,
   KYC_FIELDS,
   kycHash,
+  kycValueKey,
   normalizeKycValue,
   PIPELINE_STAGES,
   REVIEWER_ROLES,
@@ -395,7 +396,7 @@ function kycRule(read: (sql: string) => Row[], customers: Row[]): Rule | null {
     'SELECT f.*, n.customer_id AS note_customer_id, n.source FROM kyc_facts f JOIN kyc_notes n ON n.id = f.note_id',
   );
   const byCustomer = new Map(customers.map((c) => [c.id, c]));
-  const counts = new Map<string, { active: number; conflict: unknown[] }>();
+  const counts = new Map<string, { active: number; conflict: KycValue[] }>();
   const fromProfile = new Set<string>();
   const inEffect = new Set<string>();
   for (const fact of facts) {
@@ -409,13 +410,15 @@ function kycRule(read: (sql: string) => Row[], customers: Row[]): Rule | null {
     if (system && !profileField) return 8;
     if (fact.status === 'superseded') continue;
     if (fact.status === 'active') count.active++;
-    // The value read, not its JSON text: `2.0` is 2 (the value checks found it normalised).
-    else count.conflict.push(JSON.parse(String(fact.value_json)));
+    // The value read, not its JSON text: `2.0` is 2 (the value checks found it normalised); a
+    // gender by its meaning, "Nữ" and "Female" one value (G-10).
+    const value = kycValueKey(fact.field as KycField, JSON.parse(String(fact.value_json)));
+    if (fact.status === 'conflict') count.conflict.push(value);
     if (profileField && (fact.status === 'active' || system)) {
       const customer = byCustomer.get(fact.customer_id)!;
       const field = fact.field as 'birthYear' | 'gender';
       const expected = profileFactValue(field, profileOf(customer));
-      if (!system || expected === null || fact.value_json !== JSON.stringify(expected)) return 8;
+      if (!system || expected === null || value !== kycValueKey(field, expected)) return 8;
       fromProfile.add(key);
     }
     if (profileField) inEffect.add(key);

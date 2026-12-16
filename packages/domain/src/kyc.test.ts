@@ -197,6 +197,17 @@ describe('KYC conflicts', () => {
     ).toThrow(/birthYear/);
   });
 
+  // G-10: a gender is the same value in either language, as the profile writes it.
+  it('compares a gender by its meaning: "Female" agrees with "Nữ"', () => {
+    const fact = { noteId: 'n1', confirmedDate: DAY } as const;
+    const nu = confirmFact(withNotes('n1'), { ...fact, id: 'f1', field: 'gender', value: 'Nữ' });
+    expect(() => markConflict(nu, { ...fact, id: 'f2', field: 'gender', value: 'Female' })).toThrow(
+      /gender/,
+    );
+    const male = markConflict(nu, { ...fact, id: 'f2', field: 'gender', value: 'Male' });
+    expect(male.facts.map((f) => f.status)).toEqual(['conflict', 'conflict']);
+  });
+
   it('keeps the conflict until it is resolved, then keeps the chosen fact', () => {
     const withGender = confirmFact(twoBirthYears(), {
       id: 'f3',
@@ -295,11 +306,11 @@ describe('KYC versions', () => {
     expect(kycHash({ notes: [], facts: [...golden.facts] })).toBe(hash);
   });
 
-  it('creates the first version with the dated summary', () => {
+  // G-10: no words of its own; the app writes "Cập nhật KYC {date}" in the language of the moment.
+  it('creates the first version, dated', () => {
     const profile = profileOf([['f1', 'birthYear', 1972]]);
     expect(nextKycVersion(null, profile, DAY, false)).toEqual({
       hash: kycHash(profile),
-      summary: 'Cập nhật KYC 01/12/2025',
       date: DAY,
       material: true,
     });
@@ -316,7 +327,7 @@ describe('KYC versions', () => {
       noteId: 'n1',
       confirmedDate: LATER,
     });
-    expect(nextKycVersion(first, changed, LATER, false)?.summary).toBe('Cập nhật KYC 05/01/2026');
+    expect(nextKycVersion(first, changed, LATER, false)?.date).toEqual(LATER);
   });
 });
 
