@@ -65,3 +65,10 @@ export function demoCurrencyOf(search: string, inExe: boolean): CurrencyCode | u
   const code = new URLSearchParams(search).get('demo');
   return isCurrencyCode(code) ? code : undefined;
 }
+
+/**
+ * Whether web mode starts at the setup (ADR-0018 §7): `?setup` before the `#` of the address, for
+ * the e2e of its screens (`gotoSetup`). Never in the exe (`inExe`), whose setup follows its file.
+ */
+export const setupAskedOf = (search: string, inExe: boolean): boolean =>
+  !inExe && new URLSearchParams(search).has('setup');

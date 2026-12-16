@@ -5,11 +5,11 @@ import { createRoot } from 'react-dom/client';
 import { parseDate } from '@p2c/domain';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import { tauriOpenCode } from './data/ai-tauri';
-import { openAppData } from './data/app-data';
-import { demoCurrencyOf, fetchDemoSnapshot } from './data/demo-snapshot';
+import { startAppData, type AppData } from './data/app-data';
+import { demoCurrencyOf, fetchDemoSnapshot, setupAskedOf } from './data/demo-snapshot';
 import { tauriStorage } from './data/tauri-storage';
 import { t } from './i18n';
-import { appLanguage, setDataCurrency } from './i18n/language';
+import { appLanguage, readStoredLanguage, setDataCurrency } from './i18n/language';
 import { blockReload } from './shell/block-reload';
 import { platformMark, windowBackdrop } from './shell/platform';
 import { startupErrorPage } from './shell/StartupError';
@@ -25,6 +25,8 @@ const pinnedDay = parseDate(String(import.meta.env.VITE_DEMO_ANCHOR ?? ''));
 // Web mode opens the simulated data of another currency on request, `?demo=USD` (e2e,
 // `pnpm dev:web`); the exe never does (ADR-0018 §7).
 const demoCurrency = demoCurrencyOf(window.location.search, isTauri());
+// Web mode starts at the setup on request, `?setup` (e2e of its screens); the exe does with no file.
+const setup = setupAskedOf(window.location.search, isTauri());
 
 // The machine's language until the data opens (ADR-0018 §1); `index.html` says `vi`.
 document.documentElement.lang = appLanguage();
@@ -51,24 +53,38 @@ const storage = isTauri() ? tauriStorage(invoke) : undefined;
 // Opened once, outside React: StrictMode would otherwise open (and back up) the file twice.
 // The exe backs the file up once it opened, then saves (DR-51).
 async function start(): Promise<ReactNode> {
-  const data = await openAppData({
+  const started = await startAppData({
     storage,
     locateFile: () => wasmUrl,
     today: pinnedDay ? () => pinnedDay : undefined,
     demoCurrency,
     // e2e serves the pinned day's data already seeded (DR-79), in VND, USD and EUR; without the
     // file the app seeds. The exe's stand-in opens it too (T-481): seeding in the page now and then
-    // fails on Playwright's WebKit (DS-10). Only e2e builds pin a day, so the exe itself seeds on
-    // its first start.
+    // fails on Playwright's WebKit (DS-10). Only e2e builds pin a day, so the exe itself seeds the
+    // simulated data its setup chose.
     snapshot: pinnedDay ? (day, currency) => fetchDemoSnapshot(day, currency) : undefined,
     // OpenCode needs Rust; web mode runs the Mock only (spec Phase 5 §4.1).
     ai: isTauri() ? { opencode: tauriOpenCode(invoke) } : undefined,
+    setup,
   });
+  let data: AppData;
+  if (started.kind === 'data') {
+    data = started.data;
+    // The language goes with the currency of the data (ADR-0018 §1).
+    setDataCurrency(data.currency);
+  } else {
+    // Until the setup screens (G-08b, T-604), a new database is set up at once as the first start
+    // did before: the simulated data in VND, in the machine's language. `finish` sets the language.
+    data = await started.setup.finish({
+      language: readStoredLanguage() ?? 'vi',
+      currency: 'VND',
+      source: { kind: 'demo' },
+    });
+  }
   // Read by the perf probe (e2e/perf): opening the app, from the page's start to its data.
   performance.mark('p2c:data-open');
-  // The language goes with the currency of the data (ADR-0018 §1). The screens load only now:
-  // their modules build labels as they load (`PERIOD_LABELS`), in the language set here.
-  setDataCurrency(data.currency);
+  // The screens load only now: their modules build labels as they load (`PERIOD_LABELS`), in the
+  // language set above.
   document.documentElement.lang = appLanguage();
   const { App } = await import('./App');
   return <App data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;

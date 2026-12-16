@@ -28,6 +28,19 @@ export function readStoredLanguage(
   }
 }
 
+/** Stores this machine's language; false when its storage refuses (private mode, blocked data). */
+export function storeLanguage(
+  language: Language,
+  storage: () => LanguageStorage = webStorage,
+): boolean {
+  try {
+    storage().setItem(LANGUAGE_KEY, language);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The language to show (ADR-0018 §1): Vietnamese only for VND data. Data in another currency
  * shows English, keeping what the machine stored; for VND data the stored language, else
@@ -82,10 +95,6 @@ export async function changeLanguage(
 ): Promise<void> {
   // Stored only once saved: a failed save leaves the language in use for this run and the next.
   await saves.flush();
-  try {
-    storage().setItem(LANGUAGE_KEY, language);
-  } catch {
-    throw new Error('LANGUAGE_NOT_STORED');
-  }
+  if (!storeLanguage(language, storage)) throw new Error('LANGUAGE_NOT_STORED');
   reload();
 }

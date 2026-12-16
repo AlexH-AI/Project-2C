@@ -4,6 +4,7 @@ import {
   createPerson,
   createTeam,
   DbError,
+  exportBackup,
   getCurrency,
   getSetting,
   importBackup,
@@ -26,16 +27,19 @@ import {
   type CalendarDate,
   type CurrencyCode,
 } from '@p2c/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { errorMessage, t } from '../i18n';
+import { appLanguage, dataCurrency, setDataCurrency } from '../i18n/language';
 import {
   isDamagedDataError,
   isStartupBackupError,
   isUnsavedChangesError,
   openAppData,
+  startAppData,
   type AppData,
   type BackupPreview,
   type ExportedBackup,
+  type OpenAppDataOptions,
   type StoragePort,
 } from './app-data';
 
@@ -1572,6 +1576,8 @@ describe('backup files', () => {
     const source = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
     const text = (await source.exportBackup()).text;
     const app = await openAppData({ today: () => TODAY, seed: fakeSeed });
+    const listener = vi.fn();
+    app.subscribe(listener);
 
     const error = await app.readBackup(text).catch((e: unknown) => e);
 
@@ -1579,6 +1585,8 @@ describe('backup files', () => {
       code: 'BACKUP_CURRENCY_MISMATCH',
       params: { file: 'USD', expected: 'VND' },
     });
+    expect(listener).not.toHaveBeenCalled();
+    expect(teamNames(app.db())).toEqual(['Seed 27/09/2026']);
     await expect(source.readBackup(text)).resolves.toBeDefined();
   });
 
@@ -1738,5 +1746,209 @@ describe('backup files', () => {
     expect(events).toEqual(['save']);
     expect(app.db()).toBe(before);
     expect(teamNames(before)).toContain('Hừng Đông');
+  });
+});
+
+// ADR-0018 §7: the exe with no file yet writes nothing until the setup ends, then saves one file.
+describe('startAppData: the setup of a new database (G-08a)', () => {
+  afterEach(() => setDataCurrency('VND', 'vi'));
+
+  /** The machine's language storage, kept in memory. */
+  function languageStorage() {
+    const items = new Map<string, string>();
+    const port = () => ({
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+    });
+    return { items, port };
+  }
+
+  /** The exe on its first start, waiting for the setup. */
+  async function firstStart(options: OpenAppDataOptions = {}) {
+    const disk = memoryStorage();
+    const language = languageStorage();
+    const started = await startAppData({
+      storage: disk.storage,
+      today: () => TODAY,
+      seed: fakeSeed,
+      languageStorage: language.port,
+      ...options,
+    });
+    if (started.kind !== 'setup') throw new Error('no setup');
+    return { ...disk, language, setup: started.setup };
+  }
+
+  /** A backup of a database in `currency` with one team, Sao Mai. */
+  async function backupIn(currency: CurrencyCode): Promise<string> {
+    const db = await openDatabase();
+    createTeam(db, { name: 'Sao Mai' });
+    setCurrency(db, currency);
+    return exportBackup(db);
+  }
+
+  it('waits for the setup when the storage has no file yet, writing nothing', async () => {
+    const seed = vi.fn(fakeSeed);
+    const { events } = await firstStart({ seed });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual([]);
+    expect(seed).not.toHaveBeenCalled();
+  });
+
+  it('sets up blank data in USD and English: one file saved, then the language stored', async () => {
+    const { saves, events, language, setup } = await firstStart();
+
+    const app = await setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } });
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+
+    expect(events).toEqual(['save', 'save']);
+    const first = await openDatabase({ bytes: saves[0] });
+    expect(getCurrency(first)).toBe('USD');
+    expect(listTeams(first)).toEqual([]);
+    expect(language.items.get('p2c.language')).toBe('en');
+    expect([app.currency, app.hasFile, dataCurrency(), appLanguage()]).toEqual([
+      'USD',
+      true,
+      'USD',
+      'en',
+    ]);
+  });
+
+  it('sets up the simulated data in VND and Vietnamese, as the first start opened it before', async () => {
+    const seed = vi.fn(fakeSeed);
+    const { saves, setup } = await firstStart({ seed });
+
+    const app = await setup.finish({ language: 'vi', currency: 'VND', source: { kind: 'demo' } });
+
+    expect(seed).toHaveBeenCalledExactlyOnceWith(expect.anything(), TODAY, 'VND');
+    const web = await openAppData({ today: () => TODAY, seed: fakeSeed });
+    expect(teamNames(app.db())).toEqual(teamNames(web.db()));
+    expect(teamNames(await openDatabase({ bytes: saves[0] }))).toEqual(['Seed 27/09/2026']);
+    expect(app.saves.status().lastSave?.size).toBe(saves[0]!.byteLength);
+  });
+
+  it('opens the snapshot of the day in the currency chosen instead of seeding (DR-79, T-481)', async () => {
+    const ready = await openDatabase();
+    createTeam(ready, { name: 'Snapshot' });
+    setCurrency(ready, 'EUR');
+    const snapshot = vi.fn(() => Promise.resolve(ready.export()));
+    const seed = vi.fn(fakeSeed);
+    const { setup } = await firstStart({ seed, snapshot });
+
+    const app = await setup.finish({ language: 'en', currency: 'EUR', source: { kind: 'demo' } });
+
+    expect(snapshot).toHaveBeenCalledWith(TODAY, 'EUR');
+    expect(seed).not.toHaveBeenCalled();
+    expect([teamNames(app.db()), app.currency]).toEqual([['Snapshot'], 'EUR']);
+  });
+
+  it('writes the currency chosen when the seed leaves another one', async () => {
+    const { saves, setup } = await firstStart({ seed: (db, day) => fakeSeed(db, day, 'VND') });
+    const app = await setup.finish({ language: 'en', currency: 'CAD', source: { kind: 'demo' } });
+    expect(app.currency).toBe('CAD');
+    expect(getCurrency(await openDatabase({ bytes: saves[0] }))).toBe('CAD');
+  });
+
+  it('sets up the data of a backup in its currency; refuses one in another, and can be tried again', async () => {
+    const { saves, events, setup } = await firstStart();
+    const text = await backupIn('USD');
+
+    const refused = await setup
+      .finish({ language: 'vi', currency: 'VND', source: { kind: 'backup', text } })
+      .catch((e: unknown) => e);
+    expect(refused).toMatchObject({
+      code: 'BACKUP_CURRENCY_MISMATCH',
+      params: { file: 'USD', expected: 'VND' },
+    });
+    expect(events).toEqual([]);
+
+    const app = await setup.finish({
+      language: 'en',
+      currency: 'USD',
+      source: { kind: 'backup', text },
+    });
+    expect(teamNames(app.db())).toEqual(['Sao Mai']);
+    expect(saves).toHaveLength(1);
+    expect(getCurrency(await openDatabase({ bytes: saves[0] }))).toBe('USD');
+  });
+
+  it('reads a backup against the currency chosen, writing nothing', async () => {
+    const { events, setup } = await firstStart();
+    const text = await backupIn('USD');
+
+    await expect(setup.checkBackup(text, 'USD')).resolves.toMatchObject({ counts: { teams: 1 } });
+    await expect(setup.checkBackup(text, 'EUR')).rejects.toMatchObject({
+      code: 'BACKUP_CURRENCY_MISMATCH',
+      params: { file: 'USD', expected: 'EUR' },
+    });
+    await expect(setup.checkBackup('{}', 'USD')).rejects.toMatchObject({ code: 'BACKUP_INVALID' });
+    expect(events).toEqual([]);
+  });
+
+  it("keeps waiting when the file cannot be written, with the storage's error; the next try opens the app", async () => {
+    const { saves, failSave, language, setup } = await firstStart();
+    failSave();
+
+    const error = await setup
+      .finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } })
+      .catch((e: unknown) => e);
+    expect(error).toEqual(new Error('disk full'));
+    expect(saves).toEqual([]);
+    expect(language.items.size).toBe(0);
+
+    const app = await setup.finish({ language: 'en', currency: 'GBP', source: { kind: 'blank' } });
+    expect(saves).toHaveLength(1);
+    expect(getCurrency(await openDatabase({ bytes: saves[0] }))).toBe('GBP');
+    expect(app.saves.status()).toMatchObject({ failed: false, error: undefined });
+  });
+
+  it('opens the app when the language cannot be stored: its file is saved already', async () => {
+    const { saves, setup } = await firstStart({
+      languageStorage: () => {
+        throw new Error('SecurityError');
+      },
+    });
+    await setup.finish({ language: 'en', currency: 'VND', source: { kind: 'blank' } });
+    expect(saves).toHaveLength(1);
+    expect(appLanguage()).toBe('en');
+  });
+
+  it('refuses Vietnamese with a currency other than VND before building anything (ADR-0018 §1)', async () => {
+    const seed = vi.fn(fakeSeed);
+    const { events, setup } = await firstStart({ seed });
+    await expect(
+      setup.finish({ language: 'vi', currency: 'USD', source: { kind: 'demo' } }),
+    ).rejects.toThrow('LANGUAGE_NOT_FOR_CURRENCY');
+    expect(seed).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
+  });
+
+  it('finishes once: a call while one runs, or after it opened the app, is refused', async () => {
+    const { saves, setup } = await firstStart();
+    const choice = { language: 'en', currency: 'USD', source: { kind: 'blank' } } as const;
+    const first = setup.finish(choice);
+    await expect(setup.finish(choice)).rejects.toThrow('SETUP_DONE');
+    await first;
+    await expect(setup.finish(choice)).rejects.toThrow('SETUP_DONE');
+    expect(saves).toHaveLength(1);
+  });
+
+  it('opens a stored file at once, and web mode its simulated data, never waiting', async () => {
+    const { storage } = memoryStorage(await fileIn('USD'));
+    const stored = await startAppData({ storage, today: () => TODAY, seed: fakeSeed });
+    expect(stored.kind === 'data' && stored.data.currency).toBe('USD');
+    const web = await startAppData({ today: () => TODAY, seed: fakeSeed });
+    expect(web.kind === 'data' && teamNames(web.data.db())).toEqual(['Seed 27/09/2026']);
+  });
+
+  it('waits for the setup in web mode when asked (`?setup`), then opens in memory', async () => {
+    const started = await startAppData({ today: () => TODAY, seed: fakeSeed, setup: true });
+    if (started.kind !== 'setup') throw new Error('no setup');
+    const app = await started.setup.finish({
+      language: 'vi',
+      currency: 'VND',
+      source: { kind: 'demo' },
+    });
+    expect([app.hasFile, teamNames(app.db())]).toEqual([false, ['Seed 27/09/2026']]);
   });
 });

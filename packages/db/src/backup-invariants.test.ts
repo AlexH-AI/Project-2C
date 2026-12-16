@@ -1301,6 +1301,11 @@ describe('importBackup — rules across tables', () => {
         // DR6-202: not text at all, which the load refuses before any rule runs.
         ['that is a number', 'lan', 1234],
         ['that is null, of a deleted customer', 'kien', null],
+        // Text the database would not read back as it is (`readsBackAsIs`): refused as it loads,
+        // with rule 15 still named.
+        ['with a NUL', 'lan', 'K-FD\u0000'],
+        ['with a lone surrogate half', 'lan', 'K-FDQ\uD800'],
+        ['starting with U+FEFF, of a deleted customer', 'kien', '﻿K-FDQ2'],
       ] as const
     ).map(([what, who, code]): [string, (b: BackupJson, ids: Ids) => void] => [
       `15: a customer code ${what}`,
@@ -1663,7 +1668,7 @@ function profileConflict(
 function conflictWithoutProfile(backup: BackupJson, ids: Ids, field: string, values: string[]) {
   const note = row(backup, 'kyc_notes', (n) => n.customer_id === ids.hoa);
   const hoa = { customer_id: ids.hoa, note_id: note.id, field };
-  const conflict = { ...fact(backup, ids.lan, 'childrenCount'), ...hoa };
+  const conflict = { ...fact(backup, ids.lan, 'childrenCount'), ...hoa, status: 'conflict' };
   for (const [i, value_json] of values.entries()) {
     backup.tables.kyc_facts!.push({ ...conflict, id: `f${i}`, seq: i + 1, value_json });
   }
