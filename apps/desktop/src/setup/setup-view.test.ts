@@ -173,6 +173,20 @@ describe('moving between the steps', () => {
     );
   });
 
+  // A file refused unread (over the size cap) is refused in every currency: it goes with another
+  // currency, rather than showing "Chọn file…" there and its refusal again back (review of PR 1885).
+  it('drops a file refused unread once the currency changes; a file read stays, to read again', () => {
+    const tooLarge: SetupFile = {
+      ...refused(new DbError('BACKUP_TOO_LARGE', { limitMb: 100 }), 'USD'),
+      text: undefined,
+    };
+    expect(pickCurrency({ ...english, file: tooLarge }, 'EUR').file).toBeNull();
+    expect(pickLanguage({ ...english, file: tooLarge }, 'vi').file).toBeNull();
+    expect(pickCurrency({ ...english, file: tooLarge }, 'USD').file).toBe(tooLarge);
+    expect(pickCurrency(english, 'EUR').file).toBe(english.file);
+    expect(pickLanguage(english, 'vi').file).toBe(english.file);
+  });
+
   it('drops the file once another source is picked', () => {
     expect(pickSource(english, 'demo')).toMatchObject({ source: 'demo', file: null });
     expect(pickSource(english, 'backup')).toBe(english);

@@ -65,11 +65,22 @@ const currencyWith = (language: Language): CurrencyCode | null =>
  * has none picked, as when the setup starts in English (the mockup's wizard).
  */
 export const pickLanguage = (state: SetupState, language: Language): SetupState =>
-  language === state.language ? state : { ...state, language, currency: currencyWith(language) };
+  language === state.language ? state : inCurrency({ ...state, language }, currencyWith(language));
 
 /** A currency the language goes with (ADR-0018 §1); another one changes nothing. */
 export const pickCurrency = (state: SetupState, currency: CurrencyCode): SetupState =>
-  goesWith(currency, state.language) ? { ...state, currency } : state;
+  goesWith(currency, state.language) ? inCurrency(state, currency) : state;
+
+/**
+ * Another currency. A file read stays, to be read again for it (`needsCheck`); one refused unread,
+ * over the size cap in every currency, goes, so the data step never shows it as not chosen yet
+ * (review of PR 1885).
+ */
+const inCurrency = (state: SetupState, currency: CurrencyCode | null): SetupState => ({
+  ...state,
+  currency,
+  file: currency !== state.currency && state.file?.text === undefined ? null : state.file,
+});
 
 const goesWith = (currency: CurrencyCode, language: Language) =>
   languageFor(currency, language) === language;

@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -164,8 +165,15 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
     change(() => after);
     if (needsCheck(after) && after.file && after.currency) void recheck(after.file, after.currency);
   };
-  // Enter on a card goes on, as on the main button.
+  // A press of the foot goes one step: the second click of a double click (`detail` 2; keys give
+  // 0) lands on the same place once the step changed, where Tiếp tục became Bắt đầu, or Quay lại
+  // the one of the step before (review of PR 1885).
+  const once = (act: () => void) => (event: MouseEvent) => {
+    if (event.detail <= 1) act();
+  };
+  // Enter on a card goes on, as on the main button; Enter held down goes one step too.
   const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Enter' && event.repeat) return event.preventDefault();
     if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
     if (event.target.type !== 'radio') return;
     event.preventDefault();
@@ -343,9 +351,11 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-7.5 pb-5">
-        <div ref={column} className="mx-auto flex w-full max-w-215 flex-col gap-4">
+        <div className="mx-auto flex w-full max-w-215 flex-col gap-4">
           {notice}
-          {body[step]}
+          <div ref={column} className="flex flex-col gap-4">
+            {body[step]}
+          </div>
         </div>
       </div>
       <div className="flex items-center gap-2.5 border-t border-hairline px-7 pt-3.5 pb-5 text-sm text-fg-2">
@@ -358,11 +368,15 @@ export function SetupScreen({ setup, stored, machine, onOpen, notice }: SetupScr
         )}
         <span className="flex-1" />
         {step > 1 && (
-          <Button disabled={busy} onClick={() => change(back)}>
+          <Button disabled={busy} onClick={once(() => change(back))}>
             {say('setup.back')}
           </Button>
         )}
-        <Button variant="primary" aria-disabled={off || undefined} onClick={() => !off && go()}>
+        <Button
+          variant="primary"
+          aria-disabled={off || undefined}
+          onClick={once(() => !off && go())}
+        >
           {step < 3 ? say('setup.next') : say(starting ? 'setup.starting' : 'setup.start')}
         </Button>
       </div>
@@ -381,8 +395,9 @@ function useStepRise(column: RefObject<HTMLElement | null>, step: SetupStep) {
   useLayoutEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
+    // The notice of G-09a stays from step to step, outside the column; the file field is hidden.
     const parts = [...(column.current?.children ?? [])].filter(
-      (part) => part instanceof HTMLElement,
+      (part): part is HTMLElement => part instanceof HTMLElement && !part.hidden,
     );
     parts.forEach((part, index) => {
       part.style.setProperty('--rise-step', String(riseStep(index)));

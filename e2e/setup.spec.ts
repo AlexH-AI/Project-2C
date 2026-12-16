@@ -316,3 +316,22 @@ test('each new step rises, going on and going back; the first is there at once (
   await button(page, 'Quay lại').click();
   expect(await back()).toEqual([rise(0), rise(1)]);
 });
+
+test('a double click on Tiếp tục goes one step, never past the data step to Bắt đầu (review of PR 1885)', async ({
+  page,
+}) => {
+  await asExe(page);
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').dblclick();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await button(page, 'Tiếp tục').dblclick();
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  await expect(page.getByText('Chưa có gì được ghi cho tới khi bấm Bắt đầu.')).toBeVisible();
+  // Past a step's moves: a second click that came late has had its time to do anything.
+  await page.waitForTimeout(500);
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+  // Going back, too, one step a double click.
+  await button(page, 'Quay lại').dblclick();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+});
