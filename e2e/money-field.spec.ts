@@ -52,6 +52,23 @@ const EUR_GUIDE = /^EUR "," separates thousands, "\." is the decimal point: 1,50
 /** What stands before the thousands offered beside 1.500 read as €1.50. */
 const MEANT = 'If you meant €1,500.00:';
 
+/** A money field in EUR emptied: the line of the marks stands first still, and no amount is read. */
+async function expectEmptyGuided(field: Locator) {
+  await field.fill('');
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAccessibleDescription(EUR_GUIDE);
+  await expect(field).not.toHaveAccessibleDescription(/€/);
+}
+
+/** `1.500` typed in a money field in EUR: the line still, €1.50 read, the thousands offered. */
+async function expectThousandsOffered(dialog: Locator, field: Locator) {
+  await field.fill('1.500');
+  await expect(field).toHaveAccessibleDescription(new RegExp(`${EUR_GUIDE.source} €1\\.50( |$)`));
+  const meant = dialog.getByRole('group', { name: MEANT });
+  await expect(meant.getByRole('button')).toHaveText(['1,500 = €1,500.00']);
+  await expect(field).toHaveValue('1.500');
+}
+
 // Mockup #eur, Owner 12/11 ("A · Luôn hiện dưới ô"): typed in or not, and €1.50 for 1.500 (I40)
 // with the thousands offered beside it, as a button like every way of writing.
 test('every money field in EUR says how the app reads the marks, and offers 1,500 for 1.500', async ({
@@ -65,13 +82,12 @@ test('every money field in EUR says how the app reads the marks, and offers 1,50
   await main.getByRole('button', { name: '+ Lịch hẹn' }).click();
   let dialog = page.getByRole('dialog');
   const size = dialog.getByPlaceholder(CENTS_EXAMPLE);
+  // It opens with the customer's last number: emptied first, then typed in.
   await expect(size).toHaveAccessibleDescription(EUR_GUIDE);
+  await expectEmptyGuided(size);
   await expectEndsWith(size, dialog.getByText('EUR', { exact: true }));
-  await size.fill('1.500');
-  await expect(size).toHaveAccessibleDescription(new RegExp(`${EUR_GUIDE.source} €1\\.50( |$)`));
+  await expectThousandsOffered(dialog, size);
   const meant = dialog.getByRole('group', { name: MEANT });
-  await expect(meant.getByRole('button')).toHaveText(['1,500 = €1,500.00']);
-  await expect(size).toHaveValue('1.500');
   await dialog.getByRole('button', { name: 'Fill in 1,500 = €1,500.00' }).click();
   await expect(size).toHaveValue('1,500');
   await expect(size).toHaveAccessibleDescription(
@@ -85,28 +101,32 @@ test('every money field in EUR says how the app reads the marks, and offers 1,50
   await main.getByRole('button', { name: '+ Hợp đồng' }).click();
   dialog = page.getByRole('dialog');
   const submitted = dialog.getByPlaceholder(CENTS_EXAMPLE);
-  await expect(submitted).toHaveAccessibleDescription(EUR_GUIDE);
+  await expectEmptyGuided(submitted);
+  await expectThousandsOffered(dialog, submitted);
   await dialog.getByRole('textbox', { name: /^Ngày nộp/ }).fill('10/9');
   await submitted.fill('1,500');
   await expect(submitted).toHaveAccessibleDescription(EUR_GUIDE);
   await dialog.getByRole('button', { name: 'Lưu HĐ' }).click();
   await expect(dialog).toHaveCount(0);
   await main.getByRole('button', { name: /^Phát hành HĐ nộp 10\/09\/2026/ }).click();
-  const issued = page.getByRole('dialog').getByPlaceholder(CENTS_EXAMPLE);
+  dialog = page.getByRole('dialog');
+  const issued = dialog.getByPlaceholder(CENTS_EXAMPLE);
   await expect(issued).toHaveValue('€1,500.00');
   await expect(issued).toHaveAccessibleDescription(EUR_GUIDE);
-  await issued.fill('');
-  await expect(issued).toHaveAccessibleDescription(EUR_GUIDE);
+  await expectEmptyGuided(issued);
+  await expectThousandsOffered(dialog, issued);
   await page.keyboard.press('Escape');
 
   // The KPI tháng of a team.
   await gotoDemo(page, 'EUR', '#/team');
   await main.getByRole('button', { name: 'Edit team' }).first().click();
-  const kpi = page.getByRole('dialog').getByPlaceholder(CENTS_EXAMPLE);
+  dialog = page.getByRole('dialog');
+  const kpi = dialog.getByPlaceholder(CENTS_EXAMPLE);
+  // It opens with the KPI of the month: emptied first, then typed in.
+  await expect(kpi).toHaveValue(/^€/);
   await expect(kpi).toHaveAccessibleDescription(EUR_GUIDE);
-  await kpi.fill('1.500');
-  await expect(kpi).toHaveAccessibleDescription(new RegExp(`${EUR_GUIDE.source} €1\\.50 `));
-  await expect(page.getByRole('dialog').getByRole('group', { name: MEANT })).toBeVisible();
+  await expectEmptyGuided(kpi);
+  await expectThousandsOffered(dialog, kpi);
 });
 
 // Only EUR has the line: the users of the other currencies with cents write 1,500.00 already.

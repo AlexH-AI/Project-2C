@@ -573,6 +573,9 @@
         const STRICT = /^((?:[1-9]\d{0,2}(?:,\d{3})+|\d+))(?:\.(\d+))?$/;
         const ONE_GROUP = /^[1-9]\d{0,2}\.\d{3}$/; // read today as grouping: "1.500 tr" is ambiguous (Q17)
         const reEsc = (s) => s.replace(/[$.*+?^()[\]{}|\\]/g, '\\$&');
+        // The text as the app reads it (normalizeText): invisible characters dropped, white space one space, NFC
+        const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u{2800}]|(?![\0\p{White_Space}])\p{Cc}/gu;
+        const normalized = (raw) => String(raw).replace(INVISIBLE, '').replace(/\p{White_Space}+/gu, ' ').normalize('NFC').trim();
         const expOf = (unit, lang) => { const u = unit.trimStart().toLowerCase(); return Object.hasOwn(EXP[lang], u) ? EXP[lang][u] : undefined; };
         const compose = (p) => `${p.pre}${p.num}${p.unit ?? ''}${p.tail ?? ''}${p.post}`;
         const whole = (digits) => { const v = Number(digits); return Number.isSafeInteger(v) ? { v } : { err: 'too-large' }; };
@@ -667,7 +670,7 @@
           return [first, compose({ ...p, num: `${ip},${fp}` })];
         }
         function parse(raw, cur, lang) {
-          const s = String(raw).trim().replace(/\s+/g, ' ');
+          const s = normalized(raw);
           if (!s) return { err: 'empty' };
           // the sign, read once: negative when what follows reads (or reads two ways), else its own error
           if (/^[-−]/.test(s)) {
