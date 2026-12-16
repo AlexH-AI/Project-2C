@@ -36,9 +36,11 @@ const both = (row: { vi: string | null; en: string }) => [
 
 // Golden §7 (ADR-0018 §6) as the app writes it, words of i18n and all, in both languages. The days
 // typed (Y04, Y05) read the same in both: `packages/domain/src/date-words.test.ts`.
+type WrittenRow = Exclude<DateGoldenRow, { kind: 'typed' }>;
+
 describe('golden dates as the app writes them (so-va-tien-te.md §7)', () => {
   const check: {
-    [K in DateGoldenRow['kind']]: (row: DateGoldenRow & { readonly kind: K }) => void;
+    [K in WrittenRow['kind']]: (row: WrittenRow & { readonly kind: K }) => void;
   } = {
     table: (row) => {
       for (const [language, text] of both(row)) {
@@ -54,7 +56,6 @@ describe('golden dates as the app writes them (so-va-tien-te.md §7)', () => {
       inLanguage('vi', () => expect(formatDayMonthIn(row.date, appLanguage())).toBe(row.vi));
       inLanguage('en', () => expect(formatDayMonthIn(row.date, appLanguage())).toBe(row.enWide));
     },
-    typed: () => {},
     period: (row) => {
       for (const [language, text] of both(row)) {
         inLanguage(language as Language, () => expect(periodName(row.period, 'wide')).toBe(text));
@@ -90,8 +91,10 @@ describe('golden dates as the app writes them (so-va-tien-te.md §7)', () => {
     },
   };
 
-  it.each(DATE_GOLDEN_ROWS)('$id ($kind)', (row) => {
-    (check[row.kind] as (row: DateGoldenRow) => void)(row);
+  const written = DATE_GOLDEN_ROWS.filter((row): row is WrittenRow => row.kind !== 'typed');
+
+  it.each(written)('$id ($kind)', (row) => {
+    (check[row.kind] as (row: WrittenRow) => void)(row);
   });
 });
 

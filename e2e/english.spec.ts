@@ -25,10 +25,8 @@ async function vietnameseIn(page: Page, area: Locator) {
       (element) =>
         ['aria-label', 'title', 'placeholder'].map((name) => element.getAttribute(name) ?? ''),
     );
-    return [(root as HTMLElement).innerText, ...names]
-      .join('\n')
-      .normalize('NFC')
-      .replace(/\s+/g, ' ');
+    // textContent, not innerText: a text drawn in capitals (`text-transform`) is matched as written.
+    return [root.textContent ?? '', ...names].join('\n').normalize('NFC').replace(/\s+/g, ' ');
   });
   return (await vietnameseTextOn(page)).filter(({ text }) => shown.includes(text));
 }
@@ -135,6 +133,10 @@ test('dates in English: the month named where there is room, short in the pill, 
   await expect(read).toBeVisible();
   await expect(day).toHaveValue('12/11/2026');
   expect(await vietnameseIn(page, read)).toEqual([]);
+  // The dialog around it is still in Vietnamese: what the check finds there, it would find above.
+  expect(await vietnameseIn(page, booking)).toContainEqual(
+    expect.objectContaining({ text: 'Lịch hẹn mới' }),
+  );
   await booking.getByRole('button', { name: 'Hủy', exact: true }).click();
   await expect(booking).toBeHidden();
 
