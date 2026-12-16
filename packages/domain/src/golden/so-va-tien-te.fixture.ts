@@ -1,7 +1,7 @@
 /**
  * Golden numbers, currencies and dates (`docs/golden/so-va-tien-te.md` §1–§7; ADR-0018 §3–§6),
  * approved by the Owner at G2 on 12/11/2026 (T-418, PR #1222); I41 and X35 at G2 on 14/11/2026
- * (T-439). One element per golden row, under the row's code, written by hand from the golden file.
+ * (T-439); I42–I44 and X36–X38 at G2 on 13/12/2026 (T-605). One element per golden row, under the row's code, written by hand from the golden file.
  * Never edit it to make a test green: a change goes through the Owner again (G2).
  */
 import type { Language } from '../language';
@@ -284,6 +284,9 @@ export const INPUT_GOLDEN_ROWS: readonly InputGoldenRow[] = [
   input('I39', '0.500 tr', 'VND', 'vi', 500000, '500,000 VNĐ'),
   input('I40', '1.500', 'EUR', 'en', 150, '€1.50'),
   input('I41', '1,234.567 tr', 'VND', 'vi', 1234567000, '1,234,567,000 VNĐ'),
+  input('I42', '500 trieu dong', 'VND', 'vi', 500000000, '500,000,000 VNĐ'),
+  input('I43', '500tr dong', 'VND', 'vi', 500000000, '500,000,000 VNĐ'),
+  input('I44', '3,000,000 dong', 'VND', 'en', 3000000, '3,000,000 VNĐ'),
 ];
 
 /**
@@ -350,6 +353,9 @@ export const REFUSED_GOLDEN_ROWS: readonly RefusedGoldenRow[] = [
   refused('X33', '1.5 tr', 'USD', 'en', 'format', ['1.5 Mil']),
   refused('X34', 'A$100', 'AUD', 'en', 'format'),
   refused('X35', '1.234 tr', 'VND', 'vi', 'ambiguous', ['1,234,000', '1,234 tr']),
+  refused('X36', '1,500,000.00', 'VND', 'vi', 'fraction', ['1,500,000']),
+  refused('X37', '500.0', 'VND', 'vi', 'fraction', ['500']),
+  refused('X38', '1.500,00', 'VND', 'vi', 'format', ['1,500']),
 ];
 
 /**

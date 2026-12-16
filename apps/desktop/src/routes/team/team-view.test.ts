@@ -8,7 +8,7 @@ import {
   POLICIES_D,
 } from '../../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE } from '../../../../../packages/domain/src/golden/metrics.fixture';
-import { setDataCurrency } from '../../i18n/language';
+import { moneyCap } from '../../i18n';
 import { maskName } from '../../shell/name-mask';
 import { readMoney } from '../money-view';
 import {
@@ -16,8 +16,6 @@ import {
   inUseHelp,
   retriesDelete,
   staffMetrics,
-  targetCap,
-  targetCapMessage,
   targetChange,
   targetField,
   targetRead,
@@ -533,25 +531,13 @@ describe('the KPI tháng of Tạo / Sửa team', () => {
     expect(targetRead(targetField([], 't1', TODAY), '1 tỷ')).toBe('1,000,000,000 VNĐ (1 tỷ)');
   });
 
-  // T-536: the cap in the currency of the data, as the sentence of the fee cap names its own; a
-  // thousand Bil is 1T in English (golden so-va-tien-te.md C17).
-  it('names the cap of the KPI in the currency of the data', () => {
-    expect(targetCapMessage()).toBe('KPI tháng tối đa 1,000 tỷ đồng.');
-    try {
-      setDataCurrency('USD', 'vi');
-      expect(targetCapMessage()).toBe('The monthly target (KPI) is at most $1T.');
-      setDataCurrency('VND', 'en');
-      expect(targetCapMessage()).toBe('The monthly target (KPI) is at most 1T VNĐ.');
-    } finally {
-      setDataCurrency('VND', 'vi');
-    }
-  });
-
+  // The sentence of a KPI past the cap is `errorMessage`'s (i18n/index.test.ts): it names this cap.
   it('names the very cap the command refuses past', async () => {
     const db = await openDatabase();
     const team = createTeam(db, { name: 'Sao Mai' });
-    expect(setTeamTarget(db, team.id, '2026-09', targetCap())?.amount).toBe(targetCap());
-    expect(() => setTeamTarget(db, team.id, '2026-09', targetCap() + 1)).toThrow(
+    const cap = moneyCap('TARGET_TOO_LARGE');
+    expect(setTeamTarget(db, team.id, '2026-09', cap)?.amount).toBe(cap);
+    expect(() => setTeamTarget(db, team.id, '2026-09', cap + 1)).toThrow(
       expect.objectContaining({ code: 'TARGET_TOO_LARGE' }),
     );
   });

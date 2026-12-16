@@ -435,11 +435,17 @@ describe('readCaseSize', () => {
 
   // ADR-0018 §5: the same rule as every money field, with the ways of writing to offer.
   it('refuses the marks of today, with the ways of writing to offer', () => {
-    expect(readCaseSize('0,5 tỷ')).toEqual({ ok: false, error: 'format', suggestions: ['0.5 tỷ'] });
+    expect(readCaseSize('0,5 tỷ')).toEqual({
+      ok: false,
+      error: 'format',
+      suggestions: ['0.5 tỷ'],
+      rewrite: 'marks',
+    });
     expect(readCaseSize('1.000 tr')).toEqual({
       ok: false,
       error: 'ambiguous',
       suggestions: ['1 tr', '1,000 tr'],
+      rewrite: 'ambiguous',
     });
   });
 });

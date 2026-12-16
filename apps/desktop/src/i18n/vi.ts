@@ -1160,6 +1160,9 @@ export const vi = {
   'money.mark': 'Dấu "," ngăn hàng nghìn, dấu "." cho phần lẻ.',
   'money.unit': 'Giao diện tiếng Việt dùng đơn vị K, tr, tỷ.',
   'money.didYouMean': 'Có phải là:',
+  // EUR goes with English alone (ADR-0018 §1): the Vietnamese is what the mockup gave for the Owner.
+  'money.guide.eur': 'Dấu "," ngăn hàng nghìn, dấu "." là dấu thập phân: 1,500.00',
+  'money.meant': 'Nếu ý là {amount}:',
   'money.pickOne': 'Chọn một cách viết:',
   // A way of writing offered, as a screen reader says its button: what it fills, what it reads as.
   'money.fill': 'Điền {text} = {amount}',

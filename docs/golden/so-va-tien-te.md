@@ -203,6 +203,9 @@ Cột **Ngôn ngữ**: "vi" / "en" là chỉ ngôn ngữ đó; "cả hai" là đ
 | I39 | `0.500 tr` | VND | vi | `500000` | 500,000 VNĐ | phần nguyên `0`: không nhập nhằng, hôm nay cũng đọc là 0.5 tr (Owner 12/11, sau review) |
 | I40 | `1.500` | EUR | en | `150` | €1.50 | một quy chuẩn như USD (I38), dù kiểu châu Âu viết "1.500" cho 1500; ô nhập EUR có câu hướng dẫn cách nhập (Owner 12/11, sau review `831ec95`) |
 | I41 | `1,234.567 tr` | VND | vi | `1234567000` | 1,234,567,000 VNĐ | phần nguyên có `,`: cách đọc hôm nay không ra số nào, nên không nhập nhằng (Owner 14/11, G2) |
+| I42 | `500 trieu dong` | VND | vi | `500000000` | 500,000,000 VNĐ | "dong" không dấu gõ sau số, ở cả hai ngôn ngữ (Owner 13/12/2026, G2: "Nhận thêm "dong" (khuyên)") |
+| I43 | `500tr dong` | VND | vi | `500000000` | 500,000,000 VNĐ | (Owner 13/12/2026, G2) |
+| I44 | `3,000,000 dong` | VND | en | `3000000` | 3,000,000 VNĐ | (Owner 13/12/2026, G2) |
 
 ### 6.2 Cách gõ bị từ chối
 
@@ -214,7 +217,7 @@ Mỗi cách gõ bị từ chối hiện một trong hai thứ dưới ô:
   - `fraction`: VND không có số lẻ; tiền có cent phải tròn cent ("1.50" hay "1.500" được, "1.505" thì không).
   - Câu chữ chốt ở mockup và i18n, không phải golden.
 
-`ambiguous` là mã lỗi mới (Q17). Nó áp cho VND, ở cả hai ngôn ngữ: một dấu `.` theo sau đúng 3 chữ số rồi tới đơn vị, khi phần nguyên khác `0`. Hôm nay app đọc "1.500 tr" là 1,500 tr; luật dấu mới đọc thành 1.5 tr. Cả hai đều là phí hợp lệ, nên nhận lặng lẽ là đổi số gấp 1000 lần. App từ chối và đưa cả hai cách viết. Phần nguyên `0` thì không nhập nhằng: hôm nay "0.500 tr" cũng là 0.5 tr, nên được nhận (I39).
+`ambiguous` là mã lỗi mới (Q17). Nó áp cho VND, ở cả hai ngôn ngữ: một dấu `.` theo sau đúng 3 chữ số rồi tới đơn vị, khi phần nguyên có 1–3 chữ số, không có `,` và không bắt đầu bằng `0` (Owner 14/11, G2). Hôm nay app đọc "1.500 tr" là 1,500 tr; luật dấu mới đọc thành 1.5 tr. Cả hai đều là phí hợp lệ, nên nhận lặng lẽ là đổi số gấp 1000 lần. App từ chối và đưa cả hai cách viết. Ngoài điều kiện đó cách đọc hôm nay không ra số nào khác, nên không nhập nhằng và được nhận: phần nguyên `0` (hôm nay "0.500 tr" cũng là 0.5 tr, I39), phần nguyên có `,` ("1,234.567 tr" là 1,234,567,000 VNĐ, I41).
 
 | Mã | Gõ | Tiền tệ | Ngôn ngữ | Lỗi | Gợi ý | Ghi chú |
 |---|---|---|---|---|---|---|
@@ -253,6 +256,9 @@ Mỗi cách gõ bị từ chối hiện một trong hai thứ dưới ô:
 | X33 | `1.5 tr` | USD | en | `format` | `1.5 Mil` | (Q6) |
 | X34 | `A$100` | AUD | en | `format` | — | AUD nhận "$" hay mã "AUD", không nhận "A$" (Q1) |
 | X35 | `1.234 tr` | VND | vi | `ambiguous` | `1,234,000` · `1,234 tr` | không bỏ được số 0 cuối: gợi ý thứ nhất là số đầy đủ, không đơn vị (Owner 14/11, G2) |
+| X36 | `1,500,000.00` | VND | vi | `fraction` | `1,500,000` | phần lẻ toàn số 0: vẫn từ chối, gợi ý bỏ phần lẻ (Owner 13/12/2026, G2: "Gợi ý bỏ .00 (khuyên)") |
+| X37 | `500.0` | VND | vi | `fraction` | `500` | (Owner 13/12/2026, G2) |
+| X38 | `1.500,00` | VND | vi | `format` | `1,500` | kiểu châu Âu, phần lẻ toàn số 0: cách đọc cũ là 1,500 (Owner 13/12/2026, G2) |
 
 ### 6.3 Trần phí (100 Billions)
 

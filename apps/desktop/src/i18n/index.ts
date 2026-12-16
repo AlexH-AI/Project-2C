@@ -1,5 +1,13 @@
 import { DbError } from '@p2c/db';
-import { formatMoneyCompact, formatNumber, maxFee, type Language } from '@p2c/domain';
+import {
+  CURRENCIES,
+  formatMoneyCompact,
+  formatNumber,
+  maxFee,
+  type CurrencyCode,
+  type Language,
+  type Money,
+} from '@p2c/domain';
 import type { DataTableMoreLabels } from '@p2c/ui';
 import { isMac, modPrefix } from '../shell/platform';
 import { en, type PluralMessage } from './en';
@@ -113,20 +121,43 @@ export function errorMessage(error: unknown, params?: MessageParams): string {
     // A met meeting after today, as once the machine clock was set back (T-399), has its own.
     const setBack = error.code === 'TRANSITION_BEFORE_MEETING' && error.params?.afterToday === 1;
     const key = setBack ? 'error.TRANSITION_BEFORE_MEETING.afterToday' : `error.${error.code}`;
-    if (error.code === 'AMOUNT_TOO_LARGE') return feeCapMessage();
+    if (Object.hasOwn(CAP_FEES, error.code)) return capMessage(error.code as CapCode);
     if (Object.hasOwn(vi, key)) return t(key as MessageKey, { ...params, ...error.params });
   }
   return t('error.unknown');
 }
 
+/** The keys whose sentence money with cents has its own, `<key>.cents`. */
+type CentsOf<Key> = Key extends `${infer Base}.cents` ? Base : never;
+export type CurrencyKey = CentsOf<MessageKey> & MessageKey;
+
 /**
- * A fee past the cap of the data's currency, which the sentence names in the compact form (ADR-0018
- * §3; mockup ngon-ngu-tien-te.html #money "Quá trần phí"): `100 tỷ` VNĐ, `$100 Bil`.
+ * The key of a sentence that money with cents says its own way (`money.placeholder.cents`), picked
+ * by the decimals of `currency`: the one place that does (review of PR 1303).
  */
-function feeCapMessage(): string {
-  const currency = dataCurrency();
-  const max = formatMoneyCompact(maxFee(currency), currency, appLanguage());
-  return t(currency === 'VND' ? 'error.AMOUNT_TOO_LARGE' : 'error.AMOUNT_TOO_LARGE.cents', { max });
+export function currencyKey(key: CurrencyKey, currency: CurrencyCode = dataCurrency()): MessageKey {
+  return CURRENCIES[currency].decimals === 0 ? key : (`${key}.cents` as MessageKey);
+}
+
+/**
+ * How many fees the cap of a command on an amount is (ADR-0018 §3): a fee's own (`maxFee`), and
+ * ten for a KPI tháng, as `checkTargetAmount` of packages/db.
+ */
+const CAP_FEES = { AMOUNT_TOO_LARGE: 1, TARGET_TOO_LARGE: 10 } as const;
+
+type CapCode = keyof typeof CAP_FEES;
+
+/** The cap past which a command refuses an amount with `code`, in the currency of the data. */
+export const moneyCap = (code: CapCode): Money => CAP_FEES[code] * maxFee(dataCurrency());
+
+/**
+ * An amount past the cap of the data's currency, which the sentence names in the compact form
+ * (ADR-0018 §3; mockup ngon-ngu-tien-te.html #money "Quá trần phí"): `100 tỷ` VNĐ, `$100 Bil`;
+ * ten times that for a KPI tháng, `1,000 tỷ` đồng, `$1T`.
+ */
+function capMessage(code: CapCode): string {
+  const max = formatMoneyCompact(moneyCap(code), dataCurrency(), appLanguage());
+  return t(currencyKey(`error.${code}`), { max });
 }
 
 export type { MessageKey };

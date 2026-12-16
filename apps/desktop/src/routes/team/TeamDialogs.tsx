@@ -14,13 +14,7 @@ import { errorMessage, t } from '../../i18n';
 import { useToast, useTrashUndo } from '../../shell/Toasts';
 import { MoneyField } from '../MoneyField';
 import { formatAmountCompact, formRefusal, sentenceOnly } from '../money-view';
-import {
-  retriesDelete,
-  targetCapMessage,
-  targetChange,
-  targetField,
-  targetRead,
-} from './team-view';
+import { retriesDelete, targetChange, targetField, targetRead } from './team-view';
 import { teamNameClass, TeamTop } from './TeamLook';
 
 /**
@@ -154,7 +148,7 @@ export function TeamDialog({
     } catch (failure) {
       // The one refusal of the KPI the field cannot tell beforehand: past the cap (T-536).
       if (failure instanceof DbError && failure.code === 'TARGET_TOO_LARGE') {
-        setTargetError(targetCapMessage());
+        setTargetError(errorMessage(failure));
       } else setError(errorMessage(failure, { name: normalizeText(name) }));
     }
   };

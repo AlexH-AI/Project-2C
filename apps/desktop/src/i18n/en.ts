@@ -617,6 +617,8 @@ export const en: EnglishMessages = {
   'money.mark': 'Use "," for thousands and "." for decimals.',
   'money.unit': 'The English interface uses K, Mil and Bil.',
   'money.didYouMean': 'Did you mean:',
+  'money.guide.eur': '"," separates thousands, "." is the decimal point: 1,500.00',
+  'money.meant': 'If you meant {amount}:',
   'money.pickOne': 'Pick one:',
   'money.fill': 'Fill in {text} = {amount}',
   'sep.equals': '=',

@@ -1485,7 +1485,7 @@ test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the ca
   await open();
   await expect(kpi).toHaveValue(/^[\d,]+ VNĐ$/);
   await expect(kpi).toHaveAccessibleDescription(
-    /^[\d,]+ VNĐ \(.+\) · tháng 08\/2026: .+ Mỗi tháng một KPI; .+ RM không có KPI\.$/,
+    /^VNĐ [\d,]+ VNĐ \(.+\) · tháng 08\/2026: .+ Mỗi tháng một KPI; .+ RM không có KPI\.$/,
   );
   await kpi.fill('0');
   await save();
@@ -1497,7 +1497,7 @@ test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the ca
   await expect(kpi).toHaveAttribute('aria-invalid', 'true');
   await kpi.fill('1.5 tỷ');
   await expect(kpi).toHaveAccessibleDescription(
-    /^1,500,000,000 VNĐ \(1\.5 tỷ\) · tháng 08\/2026: /,
+    /^VNĐ 1,500,000,000 VNĐ \(1\.5 tỷ\) · tháng 08\/2026: /,
   );
   await save();
   await expect(dialog).toBeHidden();
@@ -1507,7 +1507,7 @@ test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the ca
   // Emptied and saved, the month has no KPI: the dialog then opens with the one of the month
   // before, a suggestion that saving would set.
   await kpi.fill('');
-  await expect(kpi).toHaveAccessibleDescription(/^Để trống: chưa đặt KPI tháng 09\/2026\./);
+  await expect(kpi).toHaveAccessibleDescription(/^VNĐ Để trống: chưa đặt KPI tháng 09\/2026\./);
   await save();
   await expect(dialog).toBeHidden();
   await open();
@@ -1532,7 +1532,7 @@ test('Tạo team takes the KPI tháng of the new team with it', async ({ page })
   await members(page, 'Thiên Hà').getByRole('button', { name: 'Sửa team' }).click();
   const edit = page.getByRole('dialog', { name: 'Sửa team' });
   await expect(kpi(edit)).toHaveValue('900,000,000 VNĐ');
-  await expect(kpi(edit)).toHaveAccessibleDescription(/^900,000,000 VNĐ \(900 tr\) Mỗi tháng/);
+  await expect(kpi(edit)).toHaveAccessibleDescription(/^VNĐ 900,000,000 VNĐ \(900 tr\) Mỗi tháng/);
 });
 
 // T-536: the list that adds a coordinator is as wide as its longest choice; the fieldset around it

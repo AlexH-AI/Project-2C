@@ -10,6 +10,8 @@ import {
   formatAmountCompact,
   formatAmountDelta,
   formRefusal,
+  meantOffer,
+  moneyGuide,
   moneyPlaceholder,
   moneyRefusal,
   optionalAmountChange,
@@ -69,11 +71,17 @@ describe('readMoney', () => {
   });
 
   it('refuses the marks of today, offering them in the new ones', () => {
-    expect(readMoney('1,5 tỷ')).toEqual({ ok: false, error: 'format', suggestions: ['1.5 tỷ'] });
+    expect(readMoney('1,5 tỷ')).toEqual({
+      ok: false,
+      error: 'format',
+      suggestions: ['1.5 tỷ'],
+      rewrite: 'marks',
+    });
     expect(readMoney('1.500 tr')).toEqual({
       ok: false,
       error: 'ambiguous',
       suggestions: ['1.5 tr', '1,500 tr'],
+      rewrite: 'ambiguous',
     });
   });
 });
@@ -98,7 +106,7 @@ function refusalOf(text: string, currency: CurrencyCode = 'VND', language: Langu
 }
 
 const keyOf = (text: string, currency: CurrencyCode = 'VND', language: Language = 'vi') =>
-  refusalKey(refusalOf(text, currency, language), text, currency);
+  refusalKey(refusalOf(text, currency, language), currency);
 
 // Mockup #money, table "Câu lỗi của ô tiền": a sentence by the code; one about the marks or the
 // unit when a way of writing is offered for a text not read (golden §6.2).
@@ -120,6 +128,9 @@ describe('refusalKey', () => {
     ['1,5 Mil', 'money.unit'],
     // Typed as decomposed letters (a paste from a Mac): the unit is the same, as the field reads it.
     ['1,5 tỷ'.normalize('NFD'), 'money.mark'],
+    // The marks change, and decimals of 0 go (X38); decimals of 0 alone keep the code's (X36).
+    ['1.500,00', 'money.mark'],
+    ['1,500,000.00', 'money.error.fraction'],
   ])('%j, VND in Vietnamese → %s', (text, key) => {
     expect(keyOf(text)).toBe(key);
   });
@@ -134,6 +145,13 @@ describe('refusalKey', () => {
     ['12,34', 'USD', 'money.mark'],
   ] as const)('%j, %s in English → %s', (text, currency, key) => {
     expect(keyOf(text, currency, 'en')).toBe(key);
+  });
+
+  // What the way of writing changes is the domain's to say, not the letters it is written with.
+  it('says what the way of writing offered changes', () => {
+    const offered = { error: 'format', suggestions: ['500 tr'] } as const;
+    expect(refusalKey({ ...offered, rewrite: 'marks' })).toBe('money.mark');
+    expect(refusalKey({ ...offered, rewrite: 'unit' })).toBe('money.unit');
   });
 
   // Owner 14/11/2026 (review of PR 1251, "Whole cents (Recommended)").
@@ -213,6 +231,42 @@ describe('moneyRefusal', () => {
   });
 });
 
+// Mockup ngon-ngu-tien-te.html #eur, Owner 12/11 ("A · Luôn hiện dưới ô"): a money field in EUR
+// says how the app reads the two marks, and beside `1.500`, read €1.50, offers the thousands.
+describe('a money field in EUR', () => {
+  it('says how to type an amount under every money field in EUR, and in no other currency', () => {
+    try {
+      setDataCurrency('EUR', 'vi');
+      expect(moneyGuide()).toBe('"," separates thousands, "." is the decimal point: 1,500.00');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+    for (const currency of ['VND', 'USD', 'GBP', 'AUD'] as const) {
+      expect(moneyGuide(currency)).toBeUndefined();
+    }
+  });
+
+  it('offers the thousands beside 1.500, read €1.50', () => {
+    try {
+      setDataCurrency('EUR', 'vi');
+      expect(meantOffer('1.500')).toEqual({
+        lead: 'If you meant €1,500.00:',
+        suggestions: [{ text: '1,500', read: '€1,500.00', label: 'Fill in 1,500 = €1,500.00' }],
+      });
+      expect(meantOffer('€1.500')?.suggestions.map(({ text }) => text)).toEqual(['€1,500']);
+      for (const text of ['1,500', '1.5', '1.500K', '1.505', ''])
+        expect(meantOffer(text)).toBeNull();
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  it('offers nothing of the kind in another currency', () => {
+    expect(meantOffer('1.500')).toBeNull();
+    expect(meantOffer('1.500', 'USD', 'en')).toBeNull();
+  });
+});
+
 // G-04: the currency of the data that opened, and the language that goes with it (ADR-0018 §1).
 describe('money in the currency of a database not in VND', () => {
   it('writes, reads and offers in that currency, in English', () => {
@@ -273,6 +327,7 @@ describe('readOptionalAmount', () => {
       ok: false,
       error: 'format',
       suggestions: ['0.5 tỷ'],
+      rewrite: 'marks',
     });
   });
 });
@@ -315,6 +370,7 @@ describe('optionalAmountChange', () => {
       ok: false,
       error: 'ambiguous',
       suggestions: ['1 tr', '1,000 tr'],
+      rewrite: 'ambiguous',
     });
   });
 });

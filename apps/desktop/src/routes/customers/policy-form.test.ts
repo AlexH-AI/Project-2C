@@ -81,11 +81,17 @@ describe('readFyp', () => {
 
   // ADR-0018 §5: a way of typing the rule does not read is refused, with ways of writing to offer.
   it('refuses the marks of today, with the ways of writing to offer', () => {
-    expect(readFyp('1,2 tỷ')).toEqual({ ok: false, error: 'format', suggestions: ['1.2 tỷ'] });
+    expect(readFyp('1,2 tỷ')).toEqual({
+      ok: false,
+      error: 'format',
+      suggestions: ['1.2 tỷ'],
+      rewrite: 'marks',
+    });
     expect(readFyp('1.500 tr')).toEqual({
       ok: false,
       error: 'ambiguous',
       suggestions: ['1.5 tr', '1,500 tr'],
+      rewrite: 'ambiguous',
     });
   });
 });

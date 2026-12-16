@@ -10,7 +10,6 @@ import {
   isInPeriod,
   isPipelineStage,
   isRm,
-  maxFee,
   periodOf,
   policyMetrics,
   shift,
@@ -26,7 +25,6 @@ import {
   type TeamTarget,
 } from '@p2c/domain';
 import { t } from '../../i18n';
-import { dataCurrency } from '../../i18n/language';
 import { apartDepth } from '../../shell/name-mask';
 import { teamLeads } from '../../shell/scope';
 import {
@@ -255,7 +253,7 @@ export function targetField(
 /**
  * What saving the field does to the KPI of its month: nothing while it reads the KPI the month has,
  * else the amount to set, a suggestion left as it opened too, or null to clear it once emptied
- * (điểm 6). Read as a fee: above 0 or empty; the command checks the cap (`targetCap`).
+ * (điểm 6). Read as a fee: above 0 or empty; the command checks the cap (`moneyCap` of i18n).
  */
 export const targetChange = (field: Pick<TargetField, 'current'>, text: string) =>
   optionalAmountChange(text, field.current);
@@ -271,16 +269,4 @@ export function targetRead(field: TargetField, text: string): string | undefined
   return field.suggested && text === field.text
     ? t('team.targetSuggested', shown)
     : t('team.targetRead', { ...shown, amount: formatAmountCompact(previous.amount) });
-}
-
-/** The cap of a KPI tháng in the currency of the data: ten times that of a fee, as the command's. */
-export const targetCap = (): Money => 10 * maxFee(dataCurrency());
-
-/**
- * The sentence of a KPI past the cap (`TARGET_TOO_LARGE`), which names the cap in the currency of
- * the data, compact, as the sentence of the fee cap does (T-536): `1,000 tỷ` đồng, `$1,000 Bil`.
- */
-export function targetCapMessage(): string {
-  const key = dataCurrency() === 'VND' ? 'error.TARGET_TOO_LARGE' : 'error.TARGET_TOO_LARGE.cents';
-  return t(key, { max: formatAmountCompact(targetCap()) });
 }
