@@ -27,7 +27,16 @@ import {
 import type { Database as SqlJsDatabase, SqlValue } from 'sql.js';
 import * as z from 'zod/mini';
 import { analysisContentFits, analysisLabelsFit, type AnalysisFields } from './ai-analyses';
-import { cleanNote, isFee, optionalText, requireName, sqlTexts, storedDate, today } from './common';
+import {
+  cleanNote,
+  isFee,
+  optionalText,
+  readsBackAsIs,
+  requireName,
+  sqlTexts,
+  storedDate,
+  today,
+} from './common';
 import { stagesOfDay } from './customers';
 import type { Database } from './database';
 import { DbError } from './errors';
@@ -59,7 +68,7 @@ export function validateBackupValues(db: Database, currency: CurrencyCode): void
   for (const table of dataTables(db.sqlite)) {
     for (const row of rowsOf(db.sqlite, `SELECT * FROM "${table.replaceAll('"', '""')}"`)) {
       for (const [column, value] of Object.entries(row)) {
-        if (value !== null && !validValue(column, value, currency)) {
+        if (value !== null && !validValue(table, column, value, currency)) {
           throw new DbError('BACKUP_INVALID');
         }
       }
@@ -87,7 +96,12 @@ export function validateBackupValues(db: Database, currency: CurrencyCode): void
   }
 }
 
-function validValue(column: string, value: SqlValue, currency: CurrencyCode): boolean {
+function validValue(
+  table: string,
+  column: string,
+  value: SqlValue,
+  currency: CurrencyCode,
+): boolean {
   if (column === 'birth_date') return validYear(value) || validDate(value);
   if (column === 'date' || column.endsWith('_date')) return validDate(value);
   if (column === 'time') return typeof value === 'string' && isTime(value);
@@ -96,9 +110,11 @@ function validValue(column: string, value: SqlValue, currency: CurrencyCode): bo
   if (column === 'seq') return Number.isSafeInteger(value) && (value as number) >= 1;
   // A fee, as `requireAmount` takes it (DR-23).
   if (FEES.has(column)) return isFee(value, currency);
-  // A KPI tháng, the only `month` and `amount` (D1): as `setTeamTarget` takes it.
-  if (column === 'month') return isTargetMonth(value);
-  if (column === 'amount') return typeof checkTargetAmount(value, currency) === 'number';
+  // A KPI tháng (D1), by its table: as `setTeamTarget` takes it. Another table's `amount` is not one.
+  if (table === 'team_targets' && column === 'month') return isTargetMonth(value);
+  if (table === 'team_targets' && column === 'amount') {
+    return typeof checkTargetAmount(value, currency) === 'number';
+  }
   return true;
 }
 
@@ -227,12 +243,15 @@ function withdrawalRule(transitions: Row[]): Rule | null {
 }
 
 /**
- * Rule 15 for a code that is not text at all (null, a number), on the file's row as it loads: the
- * load and SQLite's NOT NULL refuse it before any check, with no rule (DR6-202). A code of text is
- * checked with the rules across tables, after rules 1–14 (`codeRule`, spec §6).
+ * Rule 15 for a code the load would refuse with no rule, on the file's row as it loads: not text
+ * at all (null, a number: SQLite's NOT NULL, DR6-202), or text the database would not read back
+ * as it is (`readsBackAsIs`: a NUL, a lone surrogate half, a U+FEFF to start it). A code the load
+ * takes is checked with the rules across tables, after rules 1–14 (`codeRule`, spec §6).
  */
 export function checkCodeIsText(customer: Readonly<Record<string, unknown>>): void {
-  if (typeof customer.code !== 'string') throw new DbError('BACKUP_INVALID', { rule: 15 });
+  if (typeof customer.code !== 'string' || !readsBackAsIs(customer.code)) {
+    throw new DbError('BACKUP_INVALID', { rule: 15 });
+  }
 }
 
 /** A customer's code as `freeCode` writes it: `K-` and four characters of Crockford base32. */

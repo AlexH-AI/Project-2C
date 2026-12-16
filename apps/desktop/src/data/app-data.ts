@@ -1,7 +1,8 @@
 /**
  * Opens the app database at startup (ADR-0016, spec §5). The exe passes a storage port backed by
  * the Rust file commands; web mode passes none and keeps the database in memory. A new database
- * (first start of the exe, every start of web mode) gets the simulated data (spec §7).
+ * (no file yet) gets the simulated data (spec §7), or, through `startAppData`, waits for the setup
+ * (ADR-0018 §7), which builds it and saves it as one file.
  */
 import {
   countRecords,
@@ -15,6 +16,7 @@ import {
   purgeTrash,
   putSetting,
   seedDemoData,
+  setCurrency,
   type Database,
   type PurgePlan,
   type RecordCounts,
@@ -23,10 +25,13 @@ import {
   addDays,
   daysBetween,
   fromLocalDate,
+  languageFor,
   localFileStamp,
   type CalendarDate,
   type CurrencyCode,
+  type Language,
 } from '@p2c/domain';
+import { setDataCurrency, storeLanguage, type LanguageStorage } from '../i18n/language';
 import { createAppAi, type AppAi, type AppAiOptions } from './ai-analysis';
 import { notify } from './listeners';
 import { createPersistQueue, type PersistQueue } from './persist-queue';
@@ -230,7 +235,44 @@ export interface OpenAppDataOptions {
   readonly clock?: () => Date;
   /** The AI: the exe passes Rust's OpenCode commands; left out, only the Mock runs. */
   readonly ai?: AppAiOptions;
+  /**
+   * Web mode's `?setup` (e2e of the setup screens): `startAppData` waits for the setup as on the
+   * exe's first start, and the data then opens in the page's memory, as web mode keeps it.
+   */
+  readonly setup?: boolean;
+  /** Where the setup stores the language chosen: the webview's storage when left out. */
+  readonly languageStorage?: () => LanguageStorage;
 }
+
+/** Where the data of a new database comes from (ADR-0018 §7). */
+export type SetupSource = { kind: 'blank' } | { kind: 'demo' } | { kind: 'backup'; text: string };
+
+/** What the setup chose; Vietnamese goes with VND only (ADR-0018 §1). */
+export interface SetupChoice {
+  readonly language: Language;
+  readonly currency: CurrencyCode;
+  readonly source: SetupSource;
+}
+
+/** A new database waiting for the setup: nothing is written until `finish` (ADR-0018 §7). */
+export interface AppSetup {
+  /**
+   * Reads and checks a backup file for data in `currency`, writing nothing; rejects as
+   * `readBackup` does (`BACKUP_CURRENCY_MISMATCH` for a file in another currency).
+   */
+  checkBackup(text: string, currency: CurrencyCode): Promise<BackupPreview>;
+  /**
+   * Builds the new database apart, saves it as one file, stores the language on this machine and
+   * opens the app. Refused (a `DbError` of the source, the storage's own error when the file cannot
+   * be written), it wrote nothing and still waits, to be called again. Throws at once, a bug of the
+   * caller, for Vietnamese with another currency than VND (`LANGUAGE_NOT_FOR_CURRENCY`) and while
+   * a call runs or after one opened the app (`SETUP_DONE`).
+   */
+  finish(choice: SetupChoice): Promise<AppData>;
+}
+
+/** What the app starts on: its data, or a new database waiting for the setup. */
+export type StartedApp = { kind: 'data'; data: AppData } | { kind: 'setup'; setup: AppSetup };
 
 const UNSAVED_CHANGES = 'RELOAD_UNSAVED_CHANGES';
 
@@ -291,7 +333,25 @@ const MAX_SAVE_MEASURES = 50;
 export const seedDemo = (db: Database, anchorDate: CalendarDate, currency: CurrencyCode): void =>
   seedDemoData(db, { anchorDate, seed: DEMO_SEED, currency });
 
+/**
+ * Starts the app: its data — the stored file, web mode's simulated data — or, with no file yet or
+ * with `setup`, a new database waiting for the setup. `main.tsx` starts so only web mode's
+ * `?setup` until the setup screens (G-08b); the exe's first start opens through `openAppData`.
+ */
+export const startAppData = (options: OpenAppDataOptions = {}): Promise<StartedApp> =>
+  launch(options, true);
+
+/**
+ * The data at once, never waiting for a setup: a new database gets the simulated data of
+ * `demoCurrency`, its first save queued (one that fails opens with the save warning). The exe's
+ * first start until the setup screens (G-08b), web mode, and tests; the language stays as it is.
+ */
 export async function openAppData(options: OpenAppDataOptions = {}): Promise<AppData> {
+  return ((await launch(options, false)) as Extract<StartedApp, { kind: 'data' }>).data;
+}
+
+/** @param waits A new database (no file yet, or web mode's `setup`) waits for the setup. */
+async function launch(options: OpenAppDataOptions, waits: boolean): Promise<StartedApp> {
   const {
     storage,
     locateFile,
@@ -299,6 +359,7 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
     demoCurrency = 'VND',
     snapshot,
     clock = () => new Date(),
+    languageStorage,
   } = options;
   // A pinned day is the day the app opened on; the clock moves it on from there, so an app left
   // open past midnight (e2e: `page.clock`) reaches the next day as an unpinned one does (T-126).
@@ -373,10 +434,11 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
 
   // Seeded apart and saved as one file: the saved file never holds a half-built database.
   // `currency` picks the sample set and is the currency of the data, which the seed writes
-  // (ADR-0018 §7, §8): web mode's own at startup, the one of the data it replaces on Nạp lại. Its
-  // key is not written again here: the data seeded at startup stays the very data of the e2e
-  // snapshot, its `settings` row included (seeded-snapshot.spec.ts). `aiSettings` is the stored
-  // JSON of Settings → AI, carried over as it is.
+  // (ADR-0018 §7, §8): the one chosen at the setup, web mode's own at startup, the one of the data
+  // it replaces on Nạp lại. Its key is written again only when the seed left another one: the data
+  // seeded at startup stays the very data of the e2e snapshot, its `settings` row included
+  // (seeded-snapshot.spec.ts). `aiSettings` is the stored JSON of Settings → AI, carried over as it
+  // is.
   const demoData = async (
     anchor: CalendarDate,
     currency: CurrencyCode,
@@ -386,6 +448,7 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
     try {
       const start = performance.now();
       seed(db, anchor, currency);
+      if (getCurrency(db) !== currency) setCurrency(db, currency);
       // Read by the e2e check of #64 (under 5 s in the browser).
       performance.measure('p2c:demo-seed', { start });
       const carried = parseJson(aiSettings);
@@ -409,24 +472,61 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
     aiSettings?: string,
   ): Promise<Database> => openFrom(await demoData(anchor, currency, aiSettings));
 
+  // A backup file read for data in `expected`, in a database closed once read: the app's day, as
+  // the commands check theirs (DR-86).
+  const readFile = async (text: string, expected: CurrencyCode): Promise<BackupPreview> => {
+    const imported = await importBackup(text, { locateFile, now, expectedCurrency: expected });
+    try {
+      return {
+        exportedAt: imported.exportedAt,
+        schemaVersion: imported.schemaVersion,
+        counts: countRecords(imported.db),
+        bytes: imported.db.export(),
+      };
+    } finally {
+      imported.db.sqlite.close();
+    }
+  };
+
+  // The file of a new database: blank but for its currency, the simulated data of that currency
+  // (the day's snapshot when there is one, DR-79), or a backup file in it.
+  const firstFile = async (currency: CurrencyCode, source: SetupSource): Promise<Uint8Array> => {
+    if (source.kind === 'backup') return (await readFile(source.text, currency)).bytes;
+    if (source.kind === 'demo') {
+      const day = today();
+      return (await snapshot?.(day, currency)) ?? demoData(day, currency);
+    }
+    const db = await openDatabase({ locateFile, now });
+    try {
+      setCurrency(db, currency);
+      return db.export();
+    } finally {
+      db.sqlite.close();
+    }
+  };
+
+  // Saved as one file before the app opens on it, the save awaited: a refusal writes nothing, and
+  // a failed save rejects with the storage's own error (DR6-07). The file it lost is never written
+  // later: only the app flushes, and its first save is the next try's file. Web mode saves nothing.
+  const firstData = async (currency: CurrencyCode, source: SetupSource): Promise<StartedApp> => {
+    const bytes = await firstFile(currency, source);
+    if (storage) {
+      saves.persist(bytes);
+      await saves.idle();
+      if (saves.failed()) throw saves.status().error;
+    }
+    return withData((await open(bytes)).db);
+  };
+
   const stored = await storage?.load();
   const folder = await storage?.dataFolder();
-  let db: Database;
-  if (stored && storage) {
-    let release!: () => void;
-    backedUp = new Promise<void>((resolve) => (release = resolve));
-    ({ db } = await open(stored, refuseDamaged));
-    try {
-      await storage.backup();
-    } catch (cause) {
-      throw new Error(STARTUP_BACKUP_FAILED, { cause });
-    }
-    release();
-  } else {
-    const ready = await snapshot?.(today(), demoCurrency);
-    db = ready ? await openFrom(ready) : await openNew(today(), demoCurrency);
-  }
-  const currency = getCurrency(db);
+  let db!: Database;
+  let currency!: CurrencyCode;
+  const withData = (first: Database): StartedApp => {
+    db = first;
+    currency = getCurrency(first);
+    return { kind: 'data', data: app };
+  };
   const listeners = new Set<() => void>();
   let revision = 0;
   let generation = 0;
@@ -488,9 +588,11 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
     return result;
   };
 
-  return {
+  const app: AppData = {
     db: () => db,
-    currency,
+    get currency() {
+      return currency;
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -529,20 +631,8 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
       return { name, text, size: bytes.byteLength, path };
     },
     exportFile: (name, bytes) => storage?.writeExport(name, bytes) ?? Promise.resolve(undefined),
-    async readBackup(text) {
-      // The app's day, as the commands check theirs (DR-86); the currency of the data (ADR-0018 §7).
-      const imported = await importBackup(text, { locateFile, now, expectedCurrency: currency });
-      try {
-        return {
-          exportedAt: imported.exportedAt,
-          schemaVersion: imported.schemaVersion,
-          counts: countRecords(imported.db),
-          bytes: imported.db.export(),
-        };
-      } finally {
-        imported.db.sqlite.close();
-      }
-    },
+    // The currency of the data (ADR-0018 §7).
+    readBackup: (text) => readFile(text, currency),
     importBackup: (backup) => replace(() => openFrom(backup.bytes)),
     // The same database, purged in one transaction: a refused purge throws having changed nothing.
     purgeTrash: () =>
@@ -561,4 +651,46 @@ export async function openAppData(options: OpenAppDataOptions = {}): Promise<App
       options.ai,
     ),
   };
+
+  if (stored && storage) {
+    let release!: () => void;
+    backedUp = new Promise<void>((resolve) => (release = resolve));
+    const { db: first } = await open(stored, refuseDamaged);
+    try {
+      await storage.backup();
+    } catch (cause) {
+      throw new Error(STARTUP_BACKUP_FAILED, { cause });
+    }
+    release();
+    return withData(first);
+  }
+  // The data at once, its first save queued as before: one that fails shows the save warning (Owner
+  // 16/12/2026, T-603: the exe's first start opens so until the setup screens, G-08b).
+  if (!waits || !(storage || options.setup)) {
+    const ready = await snapshot?.(today(), demoCurrency);
+    return withData(ready ? await openFrom(ready) : await openNew(today(), demoCurrency));
+  }
+
+  // No backup: there is no file yet to copy. One finish at a time; once the app opened, none.
+  let finishing = false;
+  const setup: AppSetup = {
+    checkBackup: readFile,
+    async finish({ language, currency: chosen, source }) {
+      if (languageFor(chosen, language) !== language) throw new Error('LANGUAGE_NOT_FOR_CURRENCY');
+      if (finishing) throw new Error('SETUP_DONE');
+      finishing = true;
+      try {
+        await firstData(chosen, source);
+      } catch (error) {
+        finishing = false;
+        throw error;
+      }
+      // Stored once the file is saved: a machine that cannot store it still opens the app, in that
+      // language for this run, a later run in the currency's (ADR-0018 §1).
+      storeLanguage(language, languageStorage);
+      setDataCurrency(chosen, language);
+      return app;
+    },
+  };
+  return { kind: 'setup', setup };
 }

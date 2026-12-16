@@ -6,6 +6,7 @@ import {
   demoCurrencyOf,
   demoSnapshotName,
   fetchDemoSnapshot,
+  setupAskedOf,
 } from './demo-snapshot';
 
 const DAY = calendarDate(2026, 9, 5);
@@ -75,5 +76,19 @@ describe('the currency web mode is asked to open (`?demo=`)', () => {
 
   it('is never one in the exe', () => {
     expect(demoCurrencyOf('?demo=USD', true)).toBeUndefined();
+  });
+});
+
+// ADR-0018 §7: web mode starts at the setup only when asked, for the e2e of its screens.
+describe('setupAskedOf', () => {
+  it('is asked by `?setup` in web mode, alone or with other options', () => {
+    expect(setupAskedOf('?setup', false)).toBe(true);
+    expect(setupAskedOf('?demo=USD&setup', false)).toBe(true);
+  });
+
+  it('is not asked without the option, nor ever in the exe, whose setup follows its file', () => {
+    expect(setupAskedOf('', false)).toBe(false);
+    expect(setupAskedOf('?demo=USD', false)).toBe(false);
+    expect(setupAskedOf('?setup', true)).toBe(false);
   });
 });

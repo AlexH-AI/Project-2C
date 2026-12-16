@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPersistQueue } from '../data/persist-queue';
-import { changeLanguage, readStoredLanguage, resolveLanguage } from './language';
+import { changeLanguage, readStoredLanguage, resolveLanguage, storeLanguage } from './language';
 
 /** A machine's storage holding `value` under `p2c.language` (or nothing). */
 const storageWith = (value: string | null) => () => ({
@@ -61,6 +61,15 @@ function memoryStorage(initial: Record<string, string> = {}) {
     }),
   };
 }
+
+describe('storeLanguage', () => {
+  it('stores the language under p2c.language, and says so; a storage that throws refuses', () => {
+    const storage = memoryStorage({ 'p2c.language': 'vi' });
+    expect(storeLanguage('en', storage.port)).toBe(true);
+    expect(storage.items.get('p2c.language')).toBe('en');
+    expect(storeLanguage('en', throwingStorage)).toBe(false);
+  });
+});
 
 /** A save queue whose writes wait until the test settles them, one by one. */
 function savingQueue() {
