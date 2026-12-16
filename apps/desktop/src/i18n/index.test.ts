@@ -3,7 +3,16 @@ import { DB_ERROR_CODES, DbError } from '@p2c/db';
 import { KYC_CATEGORIES, KYC_FIELDS, type KycField } from '@p2c/domain';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COUNT_SLOTS, errorMessage, fillSlots, formatMessage, joinParts, t, tableMore } from '.';
+import {
+  COUNT_SLOTS,
+  errorMessage,
+  fillSlots,
+  formatMessage,
+  joinParts,
+  t,
+  tableMore,
+  tIn,
+} from '.';
 import { en } from './en';
 import { setDataCurrency } from './language';
 import { vi, type MessageKey } from './vi';
@@ -19,6 +28,8 @@ const PLAIN_SLOTS: ReadonlySet<string> = new Set([
   'cancelled',
   'code',
   'compact',
+  // The currencies an interface goes with, named (`setup.language.enHelp`).
+  'currencies',
   'currency',
   'customer',
   'date',
@@ -149,6 +160,27 @@ describe('t', () => {
       (slot) => !COUNT_SLOTS.has(slot) && !PLAIN_SLOTS.has(slot),
     );
     expect(unclassified).toEqual([]);
+  });
+});
+
+// The setup of a new database speaks the language of its first step, before the data opens.
+describe('tIn', () => {
+  it('reads a key in the language given, not the one of this run; English lacking one, Vietnamese', () => {
+    const lacking = (Object.keys(vi) as MessageKey[]).find((key) => !Object.hasOwn(en, key));
+    expect(lacking).toBeDefined();
+    try {
+      setDataCurrency('VND', 'en');
+      expect(t('screen.reports')).toBe('Reports');
+      expect(tIn('vi', 'screen.reports')).toBe('Báo cáo');
+      setDataCurrency('VND', 'vi');
+      expect(tIn('en', 'screen.reports')).toBe('Reports');
+      expect(tIn('en', lacking!)).toBe(tIn('vi', lacking!));
+      expect(tIn('en', 'setup.file.otherCurrency', { file: 'USD', expected: 'VNĐ' })).toBe(
+        'The file uses USD, not the currency you chose (VNĐ)',
+      );
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 

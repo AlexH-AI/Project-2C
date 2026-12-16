@@ -455,6 +455,39 @@
   background-color: color-mix(in srgb, currentColor 16%, var(--bg-0));
 }
 
+/* A card to pick (ui2.css .pick, section 18; ngon-ngu-tien-te.html #wizard): a card holding a
+   radio. Under the pointer its edge shows; picked, a gold edge and a check in its corner; one that
+   cannot be picked has no fill, a hairline edge. `PickCards` sizes it. */
+@utility pick {
+  background: var(--mat-card);
+  box-shadow: var(--mat-card-edge), var(--shadow-1);
+  &:hover:not(:has(:checked, :disabled)) {
+    box-shadow:
+      inset 0 0 0 1px var(--border-control),
+      var(--shadow-1);
+  }
+  &:has(:checked) {
+    box-shadow:
+      inset 0 0 0 1.5px var(--accent),
+      var(--shadow-1);
+  }
+  &:has(:checked)::after {
+    content: '';
+    position: absolute;
+    right: 16px;
+    top: 15px;
+    width: 6px;
+    height: 11px;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(42deg);
+  }
+  &:has(:disabled) {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+}
+
 /* The tile of a section of Cài đặt (app-shell.html .sq, Kiểu A, G3 11/11/2026; ADR-0013 appendix
    11/11/2026 §4): its icon, 16 px, on a square of a colour of the theme (`tile-info`, `tile-n2`…),
    which only decorates. The icon is --bg-0, as in the mockup: 3:1 and more from the lighter top of

@@ -206,6 +206,11 @@ export const en: EnglishMessages = {
   'overview.noRmNext':
     'The metrics of a team add up those of its RMs. Add an RM to the team in Team management, or pick another view.',
   'overview.noRm.all': 'View All',
+  'overview.empty.title': 'No data yet',
+  'overview.empty.next':
+    'This database is empty. Start in Team management: create your first team and RM, then add customers and appointments. Overview fills in from the first appointment.',
+  'overview.empty.team': 'Create the first team',
+  'overview.empty.demo': 'Load sample data in Settings',
   'overview.error.title': 'The data of the Overview could not be read',
   // B3: the tiles of part B (mockup tong-quan.html #tiles) and the columns of Báo cáo, in the terms
   // of `CONTEXT.md` § Thuật ngữ tiếng Anh. The other tiles come with Tổng quan (G-12 … G-16).
@@ -1012,4 +1017,75 @@ export const en: EnglishMessages = {
   'timeline.kycUpdate': 'KYC update {date}',
   'outcome.invalidText':
     'The field "{field}" has a character that cannot be saved (a NUL, or one broken in pasting): delete it, then save again.',
+  // G-08b: the setup of a new database (mockup ngon-ngu-tien-te.html #wizard, #states).
+  'setup.steps': 'Setup steps',
+  'setup.step.language': 'Language',
+  'setup.step.currency': 'Currency',
+  'setup.step.data': 'Data',
+  'setup.language.title': 'Choose your language',
+  'setup.language.help': 'you can switch at any time in Settings',
+  'setup.language.vi': 'Vietnamese',
+  'setup.language.viHelp': 'Vietnamese interface. Currency: VNĐ.',
+  'setup.language.en': 'English',
+  'setup.language.enHelp': 'English interface. Seven currencies: {currencies}.',
+  'setup.currency.title': 'Currency of your data',
+  'setup.currency.help':
+    'Choose once. It cannot be changed later: to use another currency you start over, with a brand-new database. The app does not convert between currencies; the currency only decides how amounts are shown and typed.',
+  'setup.currency.off':
+    'The other six currencies go with the English interface only. To choose one, go back to step 1 and choose English.',
+  'setup.currency.eur':
+    'Amounts are written 1,500.00, not 1.500,00: "," separates thousands, "." is the decimal point.',
+  'setup.currency.name.VND': 'Vietnamese Dong',
+  'setup.currency.name.USD': 'US Dollar',
+  'setup.currency.name.EUR': 'Euro',
+  'setup.currency.name.GBP': 'Pound Sterling',
+  'setup.currency.name.AUD': 'Australian Dollar',
+  'setup.currency.name.CAD': 'Canadian Dollar',
+  'setup.currency.name.SGD': 'Singapore Dollar',
+  'setup.data.title': 'Which data do you want to start with?',
+  'setup.data.help':
+    'You can change this later: Settings → Data has Import backup and Reload sample data.',
+  'setup.data.blank': 'Start empty',
+  'setup.data.blankHelp': 'No teams, RMs or customers yet. For your real data.',
+  'setup.data.demo': 'Sample data',
+  'setup.data.demoHelp':
+    '3 teams, 30 RMs and about 12 months of made-up data to explore every screen.',
+  'setup.data.backup': 'From a backup file',
+  'setup.data.backupHelp':
+    'Continue with data exported from another computer. The file must use {currency}.',
+  'setup.file.pick': 'Choose file…',
+  'setup.file.again': 'Choose another file',
+  'setup.file.reading': 'Reading the file…',
+  'setup.file.name': 'File',
+  'setup.file.exportedAt': 'Exported',
+  'setup.file.currency': 'Currency',
+  'setup.file.inFile': 'In the file',
+  'setup.file.teams': { one: '{teams} team', other: '{teams} teams' },
+  'setup.file.people': '{people} staff',
+  'setup.file.customers': { one: '{customers} customer', other: '{customers} customers' },
+  'setup.file.toCurrency': 'Back to Currency',
+  'setup.file.otherCurrency': 'The file uses {file}, not the currency you chose ({expected})',
+  'setup.file.otherCurrencyHelp':
+    'A database has one currency and the app does not convert. Choose another file, or go back to Currency and choose {file}.',
+  'setup.file.otherCurrencyHelpEnglish':
+    'A database has one currency and the app does not convert. Choose another file, or go back to Currency and choose {file} (it needs the English interface).',
+  'setup.file.invalid': 'The file is damaged or is not a backup of this app',
+  'setup.file.invalidHelp':
+    'Only .p2cbackup files exported by Heritas L-CRM can be used. Nothing has changed.',
+  'setup.file.tooNew':
+    'The file comes from a newer version of the app (schema v{version}, this app v{supported})',
+  'setup.file.tooNewHelp': 'Update the app, then choose the file again. Nothing has changed.',
+  'setup.file.tooLarge': 'The file is larger than {limitMb} MB; the app does not read it',
+  'setup.file.tooLargeHelp':
+    'A backup of the app is much smaller: check the file you chose. Nothing has changed.',
+  'setup.file.readFailed': 'Could not read the file',
+  'setup.file.readFailedHelp': 'Choose the file again to try again. Nothing has changed.',
+  'setup.back': 'Back',
+  'setup.next': 'Continue',
+  'setup.start': 'Get started',
+  'setup.starting': 'Creating your data…',
+  'setup.nothingWritten': 'Nothing is written until you choose Get started.',
+  'setup.failed': 'Could not create the database',
+  'setup.failedHelp':
+    'The data folder could not be written (the disk is full, or the folder is read-only). Nothing has changed; choose Get started to try again.',
 };

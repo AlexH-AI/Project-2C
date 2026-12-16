@@ -65,8 +65,9 @@ export const dataCurrency = (): CurrencyCode => currency;
 export const appLanguage = (): Language => language;
 
 /**
- * Takes the currency of the data once it opened, and the language that goes with it. `main.tsx`
- * calls it once, before it loads the screens: their modules build labels as they load
+ * Takes the currency of the data once it opened, and the language that goes with it: once a run,
+ * as the data opens, before the screens load: by `main.tsx` for data that opened, by the setup's
+ * `finish` (data/app-data.ts) for a new database. The screens' modules build labels as they load
  * (`PERIOD_LABELS`), so a later call would leave those in the language before it.
  */
 export function setDataCurrency(next: CurrencyCode, stored = readStoredLanguage()): void {

@@ -84,9 +84,9 @@ Lần đầu một bản app mới đọc key đã lưu (mở Cài đặt → AI
 
 ## Mở app (bản máy tính)
 
-Lúc mở, app hiện "Đang mở dữ liệu…" rồi vào màn bạn dùng lần cuối. Lần mở đầu tiên trên một máy, app vào màn **Tổng quan**.
+Lúc mở, app hiện "Đang mở dữ liệu…" rồi vào màn bạn dùng lần cuối. Khi thư mục dữ liệu chưa có file dữ liệu, app vào [thiết lập ban đầu](#lần-mở-đầu-thiết-lập-ban-đầu), xong thì vào màn **Tổng quan**.
 
-App nhớ màn dùng lần cuối theo người dùng của máy, không theo thư mục dữ liệu. Trên Windows, bản cài và mọi exe chạy thẳng của cùng người dùng dùng chung: mở một exe ở thư mục khác (kể cả lần mở đầu của thư mục đó), app cũng vào màn dùng lần cuối của bản trước.
+App nhớ màn dùng lần cuối theo người dùng của máy, không theo thư mục dữ liệu. Trên Windows, bản cài và mọi exe chạy thẳng của cùng người dùng dùng chung: mở một exe ở thư mục khác, app cũng vào màn dùng lần cuối của bản trước (lần mở đầu của thư mục đó thì qua thiết lập ban đầu rồi vào Tổng quan).
 
 Mỗi thư mục dữ liệu chỉ mở được bằng một cửa sổ app tại một lúc. Một cửa sổ app thứ hai mở cùng thư mục dữ liệu (ví dụ bản cài đang chạy mà bạn mở thêm một exe chạy thẳng không có `Project2C-data\` cạnh nó) báo "Project-2C đang mở ở một cửa sổ khác" và không đọc, không ghi gì: hãy dùng cửa sổ đang mở và đóng cửa sổ mới.
 
@@ -119,13 +119,22 @@ API key OpenCode **không** nằm trong thư mục dữ liệu: key lưu trong k
 - Trên macOS, phím ⌘ (Command) thay Ctrl: chọn hết, copy, dán là ⌘A, ⌘C, ⌘V; trên Windows là Ctrl+A, Ctrl+C, Ctrl+V. Câu trong app ghi phím theo nền tảng đang chạy.
 - Bản máy tính không tải lại trang và không lùi / tiến màn như trình duyệt, để không mất việc đang làm dở. Các phím đó không làm gì: Windows F5, Ctrl+R, Alt+← / Alt+→; macOS ⌘R, ⌘[ / ⌘], và ⌘← / ⌘→ ngoài ô chữ (trong ô chữ, ⌘← / ⌘→ đưa con trỏ về đầu / cuối dòng).
 
-## Lần mở đầu: dữ liệu giả lập
+## Lần mở đầu: thiết lập ban đầu
 
-Khi chưa có file dữ liệu, app tự tạo **dữ liệu giả lập**: 3 team × 10 RM, KH, lịch hẹn và HĐ khoảng 12 tháng tính tới hôm nay. Dữ liệu này để làm quen và thử app; tên người, số liệu đều là giả.
+Khi thư mục dữ liệu chưa có file dữ liệu, app hỏi ba điều, mỗi điều một màn. Góc phải trên ghi bước đang làm; nút **Quay lại** về bước trước, các lựa chọn vẫn giữ.
+
+1. **Ngôn ngữ / Language**: **Tiếng Việt** hay **English**. Màn này viết bằng cả hai ngôn ngữ; app chọn sẵn ngôn ngữ đã lưu trên máy, chưa có thì ngôn ngữ của máy. Bấm một thẻ là chữ của các màn sau đổi ngay.
+2. **Tiền tệ của dữ liệu**: VNĐ, USD, EUR, GBP, AUD, CAD, SGD; mỗi thẻ ghi cách app viết số tiền (vd. `3,000,000 VNĐ · 1.9 tỷ`, `$1,250.50 · $250K`). Tiếng Việt chỉ đi với VNĐ: sáu tiền tệ kia nằm mờ, muốn chọn thì quay lại bước 1 và chọn English; English không chọn sẵn tiền tệ nào. Tiền tệ **chọn một lần**, sau này không đổi được; app không quy đổi tỷ giá. Chọn EUR thì màn nói cách nhập số: `1,500.00`, không phải `1.500,00`.
+3. **Dữ liệu**:
+   - **Trắng**: chưa có team, RM, KH nào; dành cho dữ liệu thật. Tổng quan khi đó ghi "Chưa có dữ liệu", với nút **Tạo team đầu tiên** (mở hộp Team mới ở Team & nhân sự) và **Nạp dữ liệu mẫu ở Cài đặt**.
+   - **Dữ liệu mẫu** (chọn sẵn): **dữ liệu giả lập** 3 team × 10 RM, KH, lịch hẹn và HĐ khoảng 12 tháng tính tới hôm nay, để làm quen và thử app; tên người, số liệu đều là giả. VNĐ dùng bộ mẫu tiếng Việt, tiền tệ có cent dùng bộ mẫu tiếng Anh.
+   - **File backup**: file `.p2cbackup` xuất từ máy khác, cùng tiền tệ vừa chọn. Bấm **Chọn file…**: app đọc file rồi ghi tên file, lúc xuất, tiền tệ và số team, nhân sự, KH trong file. File khác tiền tệ: app nêu cả hai tiền tệ, với nút **Chọn file khác** và **Quay lại bước Tiền tệ** (chọn tiền tệ của file, bấm Tiếp tục: app đọc lại file đã chọn). File hỏng, không phải backup của app, lớn hơn 100 MB hay do bản app mới hơn tạo: app nói lý do, chưa có gì thay đổi.
+
+Bấm **Bắt đầu**: app tạo bộ dữ liệu, ghi thành file dữ liệu trong một lần, nhớ ngôn ngữ cho máy này, rồi vào **Tổng quan**. Trước lúc đó app không ghi gì: đóng app giữa chừng thì lần mở sau vào lại bước 1. Không ghi được file (ổ đĩa đầy, thư mục chỉ đọc): app báo "Chưa tạo được bộ dữ liệu" và ở lại bước 3, chưa có gì thay đổi; sửa xong thì bấm Bắt đầu lại.
 
 Muốn bắt đầu lại từ dữ liệu giả lập mới: **Cài đặt → Dữ liệu → Nạp lại…** (xem [9. Cài đặt](09-cai-dat.md#nạp-lại-dữ-liệu-giả-lập)).
 
-Bản web không có thư mục dữ liệu: dữ liệu chỉ nằm trong trình duyệt, mỗi lần tải lại trang là một bộ dữ liệu giả lập mới.
+Bản web không có thư mục dữ liệu và không qua thiết lập ban đầu: dữ liệu chỉ nằm trong trình duyệt, mỗi lần tải lại trang là một bộ dữ liệu giả lập mới.
 
 ## App tự lưu
 

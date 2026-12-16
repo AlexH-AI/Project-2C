@@ -120,6 +120,39 @@ function OverviewBody() {
     />
   );
 
+  // Blank data, as the setup's "Trắng" opens it: the screen shows the way to the first thing to do
+  // (mockup ngon-ngu-tien-te.html `#states`), "Tạo team đầu tiên" opening Team mới.
+  if (data.teams.length === 0) {
+    return (
+      <section className={CARD_SKIN}>
+        <StateNote
+          size="screen"
+          icon="people"
+          heading={2}
+          title={t('overview.empty.title')}
+          next={t('overview.empty.next')}
+          action={
+            <>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  navigate(TEAM);
+                  askCommand('team');
+                }}
+              >
+                <NavIcon name="plus" className="size-4" />
+                {t('overview.empty.team')}
+              </Button>
+              <Button variant="quiet" onClick={() => navigate(routeToHash({ screen: 'settings' }))}>
+                {t('overview.empty.demo')}
+              </Button>
+            </>
+          }
+        />
+      </section>
+    );
+  }
+
   // A team with no RM has nothing to count: the screen gives way to saying so (mockup `#states`).
   if (picked.kind === 'team' && teamRms(data.people, picked.teamId).length === 0) {
     return (

@@ -525,10 +525,11 @@ export async function gotoDemo(page: Page, currency: CurrencyCode, hash = '') {
 }
 
 /**
- * Opens the web build waiting for the setup of a new database (`?setup`, apps/desktop/CLAUDE.md),
- * as the exe's first start does (ADR-0018 §7); the data then opens in the page's memory. Until the
- * setup screens (G-08b), the page sets up the simulated data in VND at once. Always a new page
- * load, unlike `gotoScreen`: each starts the setup again.
+ * Opens the web build at the setup of a new database (`?setup`, apps/desktop/CLAUDE.md), as the
+ * exe's first start does (ADR-0018 §7): its three screens (setup.spec.ts). The data then opens in
+ * the page's memory; after `asExe`, in the stand-in's storage, which writes it once. Without
+ * `?setup` the stand-in opens the simulated data at once, as the exe did before the setup. Always
+ * a new page load, unlike `gotoScreen`: each starts the setup again.
  */
 export async function gotoSetup(page: Page) {
   await page.goto('/?setup');

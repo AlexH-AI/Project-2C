@@ -1,5 +1,5 @@
 import { DbError } from '@p2c/db';
-import { formatMoneyCompact, formatNumber, maxFee } from '@p2c/domain';
+import { formatMoneyCompact, formatNumber, maxFee, type Language } from '@p2c/domain';
 import type { DataTableMoreLabels } from '@p2c/ui';
 import { isMac, modPrefix } from '../shell/platform';
 import { en, type PluralMessage } from './en';
@@ -68,9 +68,9 @@ const PLATFORM_SLOT = /\{(?:mod|store)\}/;
  * caller has to (VA8): `{mod}` written right before its key (`⌘A` on macOS, `Ctrl+A` on Windows),
  * `{store}` the system's store of the AI key (ADR-0019 §4). A caller's own params come first.
  */
-function withPlatform(message: string | PluralMessage, params?: MessageParams) {
+function withPlatform(language: Language, message: string | PluralMessage, params?: MessageParams) {
   if (!PLATFORM_SLOT.test(typeof message === 'string' ? message : message.other)) return params;
-  const store = t(isMac() ? 'settingsAi.keyStore.mac' : 'settingsAi.keyStore.windows');
+  const store = tIn(language, isMac() ? 'settingsAi.keyStore.mac' : 'settingsAi.keyStore.windows');
   return { mod: modPrefix(), store, ...params };
 }
 
@@ -79,8 +79,16 @@ function withPlatform(message: string | PluralMessage, params?: MessageParams) {
  * Vietnamese of a key it lacks. Keys are typed, so a missing key fails typecheck.
  */
 export function t(key: MessageKey, params?: MessageParams): string {
-  const message = (appLanguage() === 'en' ? en[key] : undefined) ?? vi[key];
-  return formatMessage(message, withPlatform(message, params));
+  return tIn(appLanguage(), key, params);
+}
+
+/**
+ * `t` in the language given, not the one of this run: the setup of a new database speaks the
+ * language its first step picks, and changes with it, before the data opens (ADR-0018 §7).
+ */
+export function tIn(language: Language, key: MessageKey, params?: MessageParams): string {
+  const message = (language === 'en' ? en[key] : undefined) ?? vi[key];
+  return formatMessage(message, withPlatform(language, message, params));
 }
 
 /** The known parts of one line, apart by the `sep.*` mark: `Nữ · 1991`, `N2 → N1`. */

@@ -18,6 +18,7 @@ import { t } from './i18n';
 import { appLanguage, readStoredLanguage, setDataCurrency } from './i18n/language';
 import { blockReload } from './shell/block-reload';
 import { platformMark, windowBackdrop } from './shell/platform';
+import { DEFAULT_ROUTE, routeToHash } from './shell/routes';
 import { startupErrorPage } from './shell/StartupError';
 import './index.css';
 
@@ -31,8 +32,13 @@ const pinnedDay = parseDate(String(import.meta.env.VITE_DEMO_ANCHOR ?? ''));
 // Web mode opens the simulated data of another currency on request, `?demo=USD` (e2e,
 // `pnpm dev:web`); the exe never does (ADR-0018 §7).
 const demoCurrency = demoCurrencyOf(window.location.search, isTauri());
-// Web mode starts at the setup on request, `?setup` (e2e of its screens); the exe ignores it.
-const setup = setupAskedOf(window.location.search, isTauri());
+// The exe's first start waits for the setup of a new database (ADR-0018 §7, G-08b). e2e builds pin
+// a day: there the exe's stand-in (`asExe` of e2e/support.ts) opens the simulated data at once, its
+// first save queued, as the exe did before the setup, so the cases written for that start keep it.
+const exeSetup = isTauri() && !pinnedDay;
+// Web mode, and the stand-in, start at the setup on request, `?setup` (e2e of its screens: the
+// stand-in's with its storage, whose save can fail); the exe ignores it.
+const setup = setupAskedOf(window.location.search, exeSetup);
 
 // The machine's language until the data opens (ADR-0018 §1); `index.html` says `vi`.
 document.documentElement.lang = appLanguage();
@@ -73,34 +79,42 @@ async function start(): Promise<ReactNode> {
     ai: isTauri() ? { opencode: tauriOpenCode(invoke) } : undefined,
     setup,
   };
-  // Until the setup screens (G-08b, T-604) only web mode's `?setup` waits for the setup: the exe's
-  // first start opens the simulated data at once, its first save queued as before, so one that
-  // fails shows the save warning (Owner 16/12/2026, T-603).
-  const started: StartedApp = setup
-    ? await startAppData(options)
-    : { kind: 'data', data: await openAppData(options) };
-  let data: AppData;
+  const started: StartedApp =
+    setup || exeSetup
+      ? await startAppData(options)
+      : { kind: 'data', data: await openAppData(options) };
   if (started.kind === 'data') {
-    data = started.data;
     // The language goes with the currency of the data (ADR-0018 §1).
-    setDataCurrency(data.currency);
-  } else {
-    // Until the setup screens, it is set up at once as the exe's first start opens: the simulated
-    // data in VND, in the machine's language. `finish` sets the language.
-    data = await started.setup.finish({
-      language: readStoredLanguage() ?? 'vi',
-      currency: 'VND',
-      source: { kind: 'demo' },
-    });
+    setDataCurrency(started.data.currency);
+    return appOn(started.data);
   }
+  // The setup's screens draw outside the app, as the startup error page does; `finish` sets the
+  // language, then the app loads on the data it opened. A setup that fails stays on its screen.
+  const { SetupScreen } = await import('./setup/SetupScreen');
+  return (
+    <SetupScreen
+      setup={started.setup}
+      stored={readStoredLanguage()}
+      machine={navigator.language}
+      onOpen={(data) => {
+        // The setup ends on Tổng quan (mockup #wizard), whatever screen this machine showed last.
+        history.replaceState(history.state, '', routeToHash(DEFAULT_ROUTE));
+        void appOn(data).then(render, failed);
+      }}
+    />
+  );
+}
+
+async function appOn(data: AppData): Promise<ReactNode> {
   // Read by the perf probe (e2e/perf): opening the app, from the page's start to its data.
   performance.mark('p2c:data-open');
   // The screens load only now: their modules build labels as they load (`PERIOD_LABELS`), in the
-  // language set above.
+  // language set as the data opened (`setDataCurrency`, or the setup's `finish`).
   document.documentElement.lang = appLanguage();
   const { App } = await import('./App');
   return <App data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;
 }
 
 // The page names the data folder Rust chose, when it could choose one (review of PR 1348).
-start().then(render, async (error: unknown) => render(await startupErrorPage(error, storage)));
+const failed = async (error: unknown) => render(await startupErrorPage(error, storage));
+start().then(render, failed);
