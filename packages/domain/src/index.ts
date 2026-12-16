@@ -54,15 +54,18 @@ export type {
   Weekday,
 } from './period';
 export {
+  GENDER_LABELS,
   KYC_CATEGORIES,
   KYC_CATEGORY_SPECS,
   KYC_FIELDS,
   KYC_GATE_STATES,
   KYC_GATE_THRESHOLDS,
   KYC_INSUFFICIENT_MESSAGE,
+  PROFILE_NOTE_WORDS,
+  kycQuestions,
 } from './kyc-catalog';
 export type { KycCategory, KycCategorySpec, KycField, KycGateState } from './kyc-catalog';
-export { KYC_FACT_STATUSES, kycFieldType, normalizeKycValue } from './kyc-fact';
+export { KYC_FACT_STATUSES, kycFieldType, kycValueKey, normalizeKycValue } from './kyc-fact';
 export { EVIDENCE_LEVELS, evidenceLevel } from './evidence-level';
 export type { Evidence, EvidenceFact, EvidenceLevel } from './evidence-level';
 export {

@@ -644,6 +644,8 @@ export const vi = {
   'timeline.emptyNext': 'Đang lọc: {label}. Bỏ lọc để xem cả dòng thời gian.',
   'timeline.note': 'Ghi chú KYC',
   'timeline.systemNote': 'Ghi chú hệ thống',
+  // G-10: the head of a KYC version, written in the language of the moment it is read.
+  'timeline.kycUpdate': 'Cập nhật KYC {date}',
   'timeline.material': 'thay đổi quan trọng',
   'timeline.added': '+ {value}',
   'timeline.version': 'kyc v{number}',

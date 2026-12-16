@@ -2,7 +2,7 @@
  * Confirmed KYC fact (ADR-0008). Notes, the operations that create and change facts, and versions
  * live in `kyc.ts`.
  */
-import type { KycCategory, KycField } from './kyc-catalog';
+import { GENDER_LABELS, type KycCategory, type KycField } from './kyc-catalog';
 import { MAX_YEAR, MIN_YEAR, type CalendarDate } from './period';
 import { isStorableText, normalizeText } from './text';
 
@@ -36,10 +36,23 @@ export function kycFieldType(field: KycField): KycFieldType {
 }
 
 /**
- * A birth year and a gender are only what the profile writes (D2): a year of the app's dates
- * (spec Phase 4 §3), one of these labels (`GENDER_LABELS` of `packages/db`).
+ * A gender label of any language, by its meaning (the profile's gender): a birth year and a gender
+ * are only what the profile writes (D2), a year of the app's dates (spec Phase 4 §3) and one of
+ * these labels.
  */
-const GENDERS: ReadonlySet<string> = new Set(['Nam', 'Nữ']);
+const GENDER_MEANINGS: ReadonlyMap<string, string> = new Map(
+  Object.entries(GENDER_LABELS).flatMap(([gender, labels]) =>
+    Object.values(labels).map((label) => [label, gender] as const),
+  ),
+);
+
+/**
+ * A value as facts are compared (G-10): a gender by its meaning, so "Nữ" written in Vietnamese and
+ * "Female" written in English are one value; every other value as it is.
+ */
+export function kycValueKey(field: KycField, value: KycValue): KycValue {
+  return (field === 'gender' && GENDER_MEANINGS.get(String(value))) || value;
+}
 
 /**
  * Review #36: values are compared only after taking the type of their trường; `"2"` for a number
@@ -64,7 +77,8 @@ export function normalizeKycValue(field: KycField, value: KycValue): KycValue {
     if (text === 'true' || text === 'false') return text === 'true';
   } else if (typeof value !== 'boolean') {
     const normalized = text ?? String(value);
-    if (normalized !== '' && (field !== 'gender' || GENDERS.has(normalized))) return normalized;
+    if (normalized !== '' && (field !== 'gender' || GENDER_MEANINGS.has(normalized)))
+      return normalized;
   }
   throw new RangeError(`Not a KYC value for ${field}: ${String(value)}`);
 }

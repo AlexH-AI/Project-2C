@@ -517,8 +517,7 @@ describe('the English sample data', () => {
     async () => {
       // Thùng rác has the team the load data closes and the deleted rows: raw SQL reads them all.
       const { db: trash } = await seeded(1, ANCHOR, { scale: SMALL, trash: true, currency: 'USD' });
-      // The notes of the profile and their facts (D2) are words of the app, not of the set: in the
-      // language of the app from G-10 (#1811).
+      // The notes of the profile and their facts (D2) too: the seed writes them in English (G-10).
       const words = (data: Database) =>
         data.sqlite
           .exec(
@@ -526,9 +525,7 @@ describe('the English sample data', () => {
              UNION ALL SELECT trigger_note FROM appointments WHERE trigger_note IS NOT NULL
              UNION ALL SELECT next_step FROM appointments WHERE next_step IS NOT NULL
              UNION ALL SELECT note FROM appointments
-             UNION ALL SELECT text FROM kyc_notes WHERE source <> 'SYSTEM'
-             UNION ALL SELECT f.value_json FROM kyc_facts f JOIN kyc_notes n ON n.id = f.note_id
-               WHERE n.source <> 'SYSTEM'`,
+             UNION ALL SELECT text FROM kyc_notes UNION ALL SELECT value_json FROM kyc_facts`,
           )[0]!
           .values.map(([text]) => String(text));
       const closed = trash.sqlite.exec('SELECT name FROM teams WHERE deleted_at IS NOT NULL');

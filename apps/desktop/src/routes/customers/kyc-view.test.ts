@@ -234,7 +234,6 @@ describe('kycTimeline', () => {
   ): KycVersionRecord => ({
     id,
     hash: id,
-    summary: `Cập nhật KYC ${id}`,
     date,
     material: false,
     seq,
@@ -522,9 +521,7 @@ describe('previewKycNote', () => {
     notes: [{ id: 'n1', text: 'năm sinh', createdDate: day(9, 1) }],
     facts: [fact('birthYear', 1984), fact('residence', 'Huế')],
   };
-  const versions = [
-    { id: 'v1', seq: 1, hash: kycHash(profile), summary: '', date: day(9, 1), material: true },
-  ];
+  const versions = [{ id: 'v1', seq: 1, hash: kycHash(profile), date: day(9, 1), material: true }];
   const preview = (facts: Parameters<typeof previewKycNote>[2], manual = false) =>
     previewKycNote(profile, versions, facts, day(9, 15), manual);
 

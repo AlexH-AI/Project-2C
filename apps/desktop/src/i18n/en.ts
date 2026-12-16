@@ -998,6 +998,18 @@ export const en: EnglishMessages = {
     "The policy no longer counts in the RM's submitted / issued / cancelled FYP: the period of its cancellation date no longer subtracts its cancelled FYP. The customer's stage does not change.",
   'trash.restore.policyBodyCancelled':
     'The policy returns to the customer profile and to the figures by its submission / issue / cancellation date: the period of its cancellation date subtracts its cancelled FYP again.',
+  // G-10: the suggested questions of the KYC card (the questions themselves in `kycQuestions`
+  // of `domain`) and the head of a KYC version, in the terms of `CONTEXT.md` § KYC.
+  'kyc.questions': 'Suggested questions',
+  'kycCategory.IDENTITY': 'Identity / age',
+  'kycCategory.FAMILY': 'Family',
+  'kycCategory.OCCUPATION_INCOME': 'Occupation / income',
+  'kycCategory.ASSETS': 'Assets / AUM',
+  'kycCategory.GOALS': 'Goals & timeline',
+  'kycCategory.RISK_APPETITE': 'Risk appetite',
+  'kycCategory.EXISTING_PROTECTION': 'Existing protection',
+  'kycCategory.CONCERNS': 'Concerns',
+  'timeline.kycUpdate': 'KYC update {date}',
   'outcome.invalidText':
     'The field "{field}" has a character that cannot be saved (a NUL, or one broken in pasting): delete it, then save again.',
 };

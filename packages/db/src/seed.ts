@@ -23,6 +23,7 @@ import {
   formatIsoMonth,
   isPipelineStage,
   KYC_FIELDS,
+  languageFor,
   MAX_YEAR,
   MIN_YEAR,
   periodOf,
@@ -34,6 +35,7 @@ import {
   type CurrencyCode,
   type CustomerStage,
   type KycValue,
+  type Language,
   type Money,
   type Period,
   type Person,
@@ -209,6 +211,8 @@ export function seedDemoData(db: Database, options: SeedOptions): void {
   assertScale(scale);
   const currency = options.currency ?? 'VND';
   const words = SAMPLES[CURRENCIES[currency].decimals];
+  // The words the app writes in KYC (G-10), in the language of the set: English but for VND.
+  const language = languageFor(currency, 'vi');
   const rng = createRng(options.seed);
   // Its own stream, so the AI analyses leave the rest of the data as it was before them.
   const aiRng = createRng(options.seed ^ AI_STREAM);
@@ -228,7 +232,7 @@ export function seedDemoData(db: Database, options: SeedOptions): void {
       if (listTeams(db).length > 0 || listPeople(db).length > 0) {
         throw new DbError('SEED_DATABASE_NOT_EMPTY');
       }
-      const simulate = simulation(db, { rng, aiRng, cancelRng }, anchor, scale, words);
+      const simulate = simulation(db, { rng, aiRng, cancelRng }, anchor, scale, words, language);
       for (; today <= end; today++) simulate.day(today);
       forecastData(db, createRng(options.seed ^ FORECAST_STREAM), anchor, words);
       // The clock is back on the anchor day.
@@ -277,6 +281,7 @@ function simulation(
   anchor: number,
   scale: SeedScale,
   words: SampleSet,
+  language: Language,
 ) {
   const { start, end } = simulatedDays(anchor);
   const coordinators = new Map<string, Person[]>();
@@ -288,7 +293,7 @@ function simulation(
     map.set(day, [...(map.get(day) ?? []), item]);
 
   const born = birthYears(rng, toDate(anchor).year);
-  const kyc = kycSimulation(db, rng, born, words);
+  const kyc = kycSimulation(db, rng, born, words, language);
   const ai = words.aiAnalyses ? aiSimulation(db, aiRng) : { afterMeeting: () => undefined };
   const cancelAfterIssue = cancelSimulation(db, cancelRng, anchor);
   // Each staff name once, accents and case aside: no two of one name in a team (C2b) at any scale.
@@ -322,13 +327,17 @@ function simulation(
 
   const arrive = (rm: Person, day: number) => {
     const given = profile(rng, born);
-    const record = createCustomer(db, {
-      name: personName(rng, words),
-      rmId: rm.id,
-      stage: rng.weighted(STARTING_STAGES),
-      date: toDate(day),
-      ...given,
-    });
+    const record = createCustomer(
+      db,
+      {
+        name: personName(rng, words),
+        rmId: rm.id,
+        stage: rng.weighted(STARTING_STAGES),
+        date: toDate(day),
+        ...given,
+      },
+      language,
+    );
     const customer: SimCustomer = {
       id: record.id,
       rmId: rm.id,
@@ -527,6 +536,7 @@ function kycSimulation(
   rng: Rng,
   born: () => number | null,
   { kycValues, kycWords }: SampleSet,
+  language: Language,
 ) {
   const line = (field: NoteField, value: KycValue) =>
     `${kycValues[field].label}: ${typeof value === 'boolean' ? (value ? kycWords.yes : kycWords.no) : value}`;
@@ -593,7 +603,7 @@ function kycSimulation(
     const year = !customer.kyc.hasBirthDate && rng.chance(BIRTH_DATE_CHANCE) ? born() : null;
     if (year !== null) {
       // Through the profile: a SYSTEM note and the birth year fact (D2).
-      updateCustomerProfile(db, customer.id, { birthDate: { year } });
+      updateCustomerProfile(db, customer.id, { birthDate: { year } }, language);
       customer.kyc.hasBirthDate = true;
     }
     for (const [field, facts] of current) {

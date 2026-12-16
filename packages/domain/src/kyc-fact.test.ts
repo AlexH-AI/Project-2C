@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { KYC_FIELDS, type KycField } from './kyc-catalog';
-import { kycFieldType, normalizeKycValue, type KycValue } from './kyc-fact';
+import { GENDER_LABELS, KYC_FIELDS, type KycField } from './kyc-catalog';
+import { kycFieldType, kycValueKey, normalizeKycValue, type KycValue } from './kyc-fact';
 
 // Moved from `db` (spec Phase 5 §6.4): the same cases as its command tests, same results.
 describe('normalizeKycValue', () => {
@@ -45,9 +45,31 @@ describe('normalizeKycValue', () => {
     expect(refuses('gender', 'Khác')).toThrow(RangeError);
   });
 
+  // G-10, review of PR 1871: the profile writes the label of the language of the moment.
+  it('takes the gender label of either language, and only those', () => {
+    expect(GENDER_LABELS).toEqual({
+      MALE: { vi: 'Nam', en: 'Male' },
+      FEMALE: { vi: 'Nữ', en: 'Female' },
+    });
+    const labels = Object.values(GENDER_LABELS).flatMap((label) => Object.values(label));
+    expect(labels.map((label) => normalizeKycValue('gender', ` ${label} `))).toEqual(labels);
+    expect(refuses('gender', 'female')).toThrow(RangeError);
+  });
+
   it('refuses a NUL, as stored text does', () => {
     expect(refuses('occupation', 'A\u0000B')).toThrow(RangeError);
     expect(refuses('childrenCount', '1\u0000')).toThrow(RangeError);
+  });
+});
+
+describe('kycValueKey', () => {
+  it('reads a gender by its meaning in any language, every other value as it is (G-10)', () => {
+    expect(kycValueKey('gender', 'Nữ')).toBe(kycValueKey('gender', 'Female'));
+    expect(kycValueKey('gender', 'Nam')).toBe(kycValueKey('gender', 'Male'));
+    expect(kycValueKey('gender', 'Nam')).not.toBe(kycValueKey('gender', 'Female'));
+    expect(kycValueKey('residence', 'Female')).toBe('Female');
+    expect(kycValueKey('birthYear', 1984)).toBe(1984);
+    expect(kycValueKey('hasProtection', false)).toBe(false);
   });
 });
 

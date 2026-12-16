@@ -30,6 +30,7 @@ import {
 import { Button, Choices, Dialog, SelectField, TextField } from '@p2c/ui';
 import { useAppData, useDatabase, useQuery } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
+import { appLanguage } from '../../i18n/language';
 import { useMasked } from '../../shell/NameMask';
 import { rmOptions } from '../../shell/scope';
 import { useTrashUndo } from '../../shell/Toasts';
@@ -143,7 +144,7 @@ function useKycPreview(
   const db = useDatabase();
   if (!customer || birthDate === undefined) return null;
   try {
-    return previewCustomerProfile(db, customer.id, { birthDate, gender });
+    return previewCustomerProfile(db, customer.id, { birthDate, gender }, appLanguage());
   } catch (error) {
     // Clearing a birth date or gender, or a date out of range: saving reports it.
     if (error instanceof DbError || error instanceof RangeError) return null;
@@ -257,10 +258,12 @@ export function CustomerFormDialog({
       gender: profileGender,
     };
     try {
-      if (customer) data.run((db) => updateCustomerProfile(db, customer.id, profile));
-      else {
+      // G-10: KYC writes the profile's note and gender in the language shown.
+      if (customer) {
+        data.run((db) => updateCustomerProfile(db, customer.id, profile, appLanguage()));
+      } else {
         const record = { ...profile, stage, date: date.parsed.ok ? date.parsed.date : today };
-        onCreated?.(data.run((db) => createCustomer(db, record)));
+        onCreated?.(data.run((db) => createCustomer(db, record, appLanguage())));
       }
       onClose();
     } catch (failure) {

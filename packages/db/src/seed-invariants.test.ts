@@ -9,9 +9,11 @@ import {
   formatIsoDate,
   fromIsoDate,
   fromLocalDate,
+  GENDER_LABELS,
   isPipelineStage,
   KYC_FIELDS,
   kycHash,
+  languageFor,
   weekdayOf,
   type KycField,
 } from '@p2c/domain';
@@ -31,7 +33,6 @@ const SLOW = 60_000;
 const ANCHOR = calendarDate(2026, 9, 15);
 const NUMBER_FIELDS: readonly KycField[] = ['birthYear', 'childrenCount'];
 const BOOLEAN_FIELDS: readonly KycField[] = ['hasProtection'];
-const GENDER_LABELS = { MALE: 'Nam', FEMALE: 'Nữ' } as const;
 
 const groupBy = <T>(items: readonly T[], key: (item: T) => string) => {
   const groups = new Map<string, T[]>();
@@ -270,8 +271,10 @@ describe.each(DATA_SETS)('on %s', (_, options) => {
           if (fact.status === 'active') expect(sourceOf.get(fact.noteId)).toBe('SYSTEM');
         }
         expect(active('birthYear')?.value).toBe(customer.birthDate?.year);
+        // G-10: in the language of the set, the one the app shows its currency in.
+        const language = languageFor(options.currency ?? 'VND', 'vi');
         expect(active('gender')?.value).toBe(
-          customer.gender === null ? undefined : GENDER_LABELS[customer.gender],
+          customer.gender === null ? undefined : GENDER_LABELS[customer.gender][language],
         );
       }
     });
