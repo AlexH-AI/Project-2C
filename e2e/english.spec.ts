@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from './fixtures';
-import { asExe, gotoDemo, gotoSetup, pressButton, screenSub, vietnameseTextOn } from './support';
+import {
+  asExe,
+  gotoDemo,
+  gotoSetup,
+  pressButton,
+  screenSub,
+  sticksOut,
+  vietnameseTextOn,
+} from './support';
 
 // The app in English, on data in USD (ADR-0018 §1: data in another currency than VND always shows
 // English). The data opens through web mode's `?demo=` (gotoDemo). Each round of translation
@@ -427,6 +435,33 @@ test('Appointments and the dialogs of an appointment in English: no Vietnamese l
   const block = main.locator('section[aria-labelledby="customer-appointments"]');
   await expect(block.getByText(/^[\d,]+ booked · [\d,]+ met$/)).toBeVisible();
   expect(await vietnameseIn(page, block)).toEqual([]);
+});
+
+// The smallest window of the app (tauri.conf.json, 1 100 × 700) leaves a quarter of the year 98 px:
+// the total of a quarter stays inside it, and the bar of a month with no appointment reads whole
+// (review of PR 1895).
+test('the year of Appointments in English at 1 100 × 700: each total inside its quarter, an empty month read whole', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await gotoDemo(page, 'USD', '#/appointments');
+  const main = page.getByRole('main');
+  await main
+    .getByRole('radiogroup', { name: 'Period type' })
+    .getByRole('radio', { name: 'Year' })
+    .click();
+  const year = main.getByRole('region', { name: '2026 calendar' });
+  await expect(year.getByRole('button', { name: /^December 2026: 0 appointments/ })).toBeVisible();
+  for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
+    expect(await sticksOut(year.getByRole('group', { name: quarter })), quarter).toEqual([]);
+  }
+  const cut = await year.evaluate((root) =>
+    [...root.querySelectorAll('button')].flatMap((month) => {
+      const bar = month.querySelector(':scope > span[aria-hidden="true"]');
+      return bar && bar.scrollHeight > bar.clientHeight ? [month.textContent] : [];
+    }),
+  );
+  expect(cut).toEqual([]);
 });
 
 // The other places of the shell: the foot of a long table and the page of a screen that failed.

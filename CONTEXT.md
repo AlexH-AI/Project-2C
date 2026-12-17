@@ -198,7 +198,8 @@ Lịch hẹn:
 | Nhập bù | Backfill | lịch hẹn quá khứ (G-13) |
 | Khi lưu | On saving | (G-13) |
 | Xóa mềm | Soft delete | (G-13) |
-| {n} lịch (số lịch, cạnh số đếm) | {n} booked | hai số đếm trong một câu không có dạng số nhiều (G-13) |
+| {n} lịch (số lịch, cạnh số đếm) | {n} booked | hai số đếm trong một câu không có dạng số nhiều; ô tháng và tổng quý của lịch năm, rộng 98 px ở cửa sổ nhỏ nhất (G-13) |
+| chưa có lịch (thanh trống) | none yet | thanh của tháng / kỳ không có lịch hẹn nào (G-13) |
 
 Hợp đồng và chỉ số:
 

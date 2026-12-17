@@ -1264,7 +1264,8 @@ export const en: EnglishMessages = {
   'appointments.legendPlanned': 'Scheduled',
   'appointments.legendMissed': 'Rescheduled / cancelled / no-show',
   'appointments.legendUnrecorded': 'Outcome not recorded',
-  'appointments.monthEmpty': 'no appointments',
+  // On one line of the bar of an empty month, 98 px wide in the smallest window (review of PR 1895).
+  'appointments.monthEmpty': 'none yet',
   'appointments.new': '+ Appointment',
   'appointments.date': 'Date',
   'appointments.time': 'Time',
@@ -1307,7 +1308,8 @@ export const en: EnglishMessages = {
   'appointments.year': '{year} calendar',
   'appointments.yearHint': 'click a month to open it as a Month period',
   'appointments.quarter': 'Q{quarter}',
-  'appointments.quarterTotal': { one: '{count} appointment', other: '{count} appointments' },
+  // "booked" as in the month cells: a quarter of the smallest window has 98 px for it, in capitals.
+  'appointments.quarterTotal': { one: '{count} booked', other: '{count} booked' },
   // `monthCellName` and `monthLabel` name the month: "Sep" in its cell, "September" read out.
   'appointments.monthCell': '{month}',
   'appointments.monthCount': {
