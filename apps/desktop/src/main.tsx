@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { StrictMode, type ReactNode } from 'react';
+import { StrictMode, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseDate } from '@p2c/domain';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
@@ -11,6 +11,7 @@ import {
   type AppData,
   type OpenAppDataOptions,
   type StartedApp,
+  type StartOver,
 } from './data/app-data';
 import { demoCurrencyOf, fetchDemoSnapshot, setupAskedOf } from './data/demo-snapshot';
 import { tauriStorage } from './data/tauri-storage';
@@ -78,6 +79,7 @@ async function start(): Promise<ReactNode> {
     // OpenCode needs Rust; web mode runs the Mock only (spec Phase 5 §4.1).
     ai: isTauri() ? { opencode: tauriOpenCode(invoke) } : undefined,
     setup,
+    onStartOver: (startOver) => void startOverOn(startOver).then(render, failed),
   };
   const started: StartedApp =
     setup || exeSetup
@@ -97,11 +99,61 @@ async function start(): Promise<ReactNode> {
       stored={readStoredLanguage()}
       machine={navigator.language}
       onOpen={(data) => {
-        // The setup ends on Tổng quan (mockup #wizard), whatever screen this machine showed last.
-        history.replaceState(history.state, '', routeToHash(DEFAULT_ROUTE));
+        toOverview();
         void appOn(data).then(render, failed);
       }}
     />
+  );
+}
+
+/** The setup ends on Tổng quan (mockup #wizard), whatever screen this machine showed last. */
+const toOverview = () => history.replaceState(history.state, '', routeToHash(DEFAULT_ROUTE));
+
+/** The app on screen (`appOn`), and how many it opened: each new data gets an app of its own. */
+let shown: ReactElement | undefined;
+let opened = 0;
+
+/**
+ * The app, and over it the setup of Thiết lập lại while it shows: the app stays mounted under it,
+ * hidden, so Quay về finds it as it was, its Góc nhìn and its jobs in the background included.
+ */
+const withApp = (cover?: ReactNode) => (
+  <>
+    <div key="app" className={cover ? 'hidden' : 'contents'}>
+      {shown}
+    </div>
+    {cover}
+  </>
+);
+
+/**
+ * Thiết lập lại từ đầu (G-09a): its setup over the app, the language in use picked at its first
+ * step. Quay về takes it away, the app as it was. Bắt đầu saved the new file: the exe opens it again,
+ * as Settings → Language reloads, since labels built as the screens' modules loaded
+ * (`PERIOD_LABELS`) keep the language of the run (ADR-0018 §1); web mode, whose data lives in the
+ * page, opens a new app on it, those labels in the language before.
+ */
+async function startOverOn({ setup, backup, back }: StartOver): Promise<ReactNode> {
+  const { SetupScreen } = await import('./setup/SetupScreen');
+  return withApp(
+    <SetupScreen
+      setup={setup}
+      stored={appLanguage()}
+      machine={navigator.language}
+      restart={{
+        backup,
+        onBack: () => {
+          back();
+          document.documentElement.lang = appLanguage();
+          render(withApp());
+        },
+      }}
+      onOpen={(data) => {
+        toOverview();
+        if (data.hasFile) window.location.reload();
+        else void appOn(data).then(render, failed);
+      }}
+    />,
   );
 }
 
@@ -112,7 +164,8 @@ async function appOn(data: AppData): Promise<ReactNode> {
   // language set as the data opened (`setDataCurrency`, or the setup's `finish`).
   document.documentElement.lang = appLanguage();
   const { App } = await import('./App');
-  return <App data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;
+  shown = <App key={++opened} data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;
+  return withApp();
 }
 
 // The page names the data folder Rust chose, when it could choose one (review of PR 1348).

@@ -40,7 +40,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 | `forecast` | `src/routes/forecast/ForecastScreen.tsx` | `src/routes/money-view.ts`, `src/routes/overview/overview-view.ts`, `src/routes/team/team-view.ts`, `src/routes/forecast/forecast-view.ts` |
 | `reports` | `src/routes/reports/ReportsScreen.tsx` | `src/routes/overview/overview-view.ts`, `src/routes/reports/brief-view.ts`, `src/routes/reports/ledger-view.ts`, `src/routes/reports/reports-view.ts` |
 | `team` | `src/routes/team/TeamScreen.tsx` | `src/routes/money-view.ts`, `src/routes/team/team-view.ts` |
-| `settings` | `src/routes/Settings.tsx` | — |
+| `settings` | `src/routes/Settings.tsx` | `src/routes/money-view.ts` |
 | `customer` | `src/routes/customers/CustomerProfile.tsx` | `src/routes/customers/customers-view.ts`, `src/routes/customers/kyc-view.ts` |
 | `rm` | `src/routes/team/RmPage.tsx` | `src/routes/overview/overview-view.ts`, `src/routes/team/rm-view.ts` |
 
@@ -49,7 +49,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
 - `src/` — App.tsx, main.tsx
 - `src/data/` — AppDataContext.tsx, ai-analysis.ts, ai-jobs.ts, ai-tauri.ts, app-data.ts, demo-snapshot.ts, listeners.ts, persist-queue.ts, tables.ts, tauri-storage.ts, today.ts
 - `src/i18n/` — en.ts, index.ts, language.ts, vi.ts
-- `src/routes/` — ConfirmWordDialog.tsx, KpiFigure.tsx, MoneyField.tsx, Overview.tsx, RestoreDialog.tsx, Screen.tsx, Settings.tsx, SettingsAi.tsx, SettingsBackup.tsx, SettingsDataFile.tsx, SettingsTrash.tsx, ViewingBar.tsx, ai-error-view.ts, classes.ts, date-range.ts, date-text.ts, i18n-node.ts, money-view.ts, period-labels.ts, period-scope.ts, search-list.tsx, search-rank.ts, settings-ai-view.ts, stage-badge.tsx, trash-view.ts
+- `src/routes/` — ConfirmWordDialog.tsx, KpiFigure.tsx, MoneyField.tsx, Overview.tsx, RestoreDialog.tsx, Screen.tsx, Settings.tsx, SettingsAi.tsx, SettingsBackup.tsx, SettingsDataFile.tsx, SettingsTrash.tsx, ViewingBar.tsx, ai-error-view.ts, backup-file-view.ts, classes.ts, date-range.ts, date-text.ts, i18n-node.ts, money-view.ts, period-labels.ts, period-scope.ts, search-list.tsx, search-rank.ts, settings-ai-view.ts, stage-badge.tsx, trash-view.ts
 - `src/routes/appointments/` — AppointmentAi.tsx, AppointmentDialog.tsx, AppointmentsScreen.tsx, DeleteAppointmentDialog.tsx, EditOutcomeDialog.tsx, MetFields.tsx, OutcomeDialog.tsx, RescheduleDialog.tsx, RescheduleFields.tsx, YearGrid.tsx, appointment-ai-view.ts, appointment-form.ts, appointments-view.ts, outcome-form.ts
 - `src/routes/customers/` — CustomerAppointments.tsx, CustomerDialogs.tsx, CustomerKyc.tsx, CustomerPolicies.tsx, CustomerProfile.tsx, CustomerSearch.tsx, CustomersScreen.tsx, KycDialogs.tsx, KycExtraction.tsx, KycHistory.tsx, KycIntelligence.tsx, KycWebSession.tsx, PolicyDialogs.tsx, ai-panel-view.ts, customer-search.ts, customers-view.ts, extraction-view.ts, kyc-view.ts, policy-form.ts, use-ai-job.ts
 - `src/routes/forecast/` — ForecastDays.tsx, ForecastMissing.tsx, ForecastScreen.tsx, ForecastTable.tsx, forecast-file.ts, forecast-view.ts

@@ -1,6 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
-import { asExe, gotoDemo, gotoSetup, recordMoves, tabKey, vietnameseTextOn } from './support';
+import {
+  asExe,
+  createKycCustomer,
+  gotoDemo,
+  gotoScreen,
+  gotoSetup,
+  pickScope,
+  pressButton,
+  recordMoves,
+  scopePill,
+  tabKey,
+  vietnameseTextOn,
+} from './support';
 
 // The setup of a new database (G-08b; mockup ngon-ngu-tien-te.html #wizard, #states): web mode's
 // `?setup`, as the exe's first start; with `asExe`, through the exe's storage, whose save can fail.
@@ -202,10 +214,14 @@ test('a backup in another currency names both; Quay lại bước Tiền tệ ke
   await button(page, 'Tiếp tục').click();
   await radio(page, /^File backup/).click();
   await expect(button(page, 'Bắt đầu')).toHaveAttribute('aria-disabled', 'true');
-  await choose(page, 'Chọn file…', usd);
+  // Chosen by keys: the box draws its button anew in the note, the focus on it (review of PR 1885).
+  const chooser = page.waitForEvent('filechooser');
+  await pressButton(button(page, 'Chọn file…'));
+  await (await chooser).setFiles({ ...usd, mimeType: 'application/json' });
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('File dùng tiền tệ USD, khác tiền tệ đang chọn (VNĐ)');
   await expect(alert).toContainText('quay lại bước Tiền tệ để chọn USD (cần giao diện English).');
+  await expect(button(page, 'Chọn file khác')).toBeFocused();
   await expect(button(page, 'Bắt đầu')).toHaveAttribute('aria-disabled', 'true');
   // "Chọn file khác" opens the chooser again.
   await choose(page, 'Chọn file khác', usd);
@@ -319,6 +335,9 @@ test('Bắt đầu waits for the file being read, then sets up that file; while 
   await expect(button(page, 'Reading the file…')).toHaveAttribute('aria-disabled', 'true');
   await expect(button(page, 'Get started')).toHaveAttribute('aria-disabled', 'true');
   await expect(button(page, 'Back')).toBeDisabled();
+  // The other sources wait too; the one chosen keeps the focus it may hold (review of PR 1885).
+  await expect(radio(page, /^Start empty/)).toBeDisabled();
+  await expect(radio(page, /^From a backup file/)).toBeEnabled();
   await page.evaluate(() => (window as unknown as { openRead: () => void }).openRead());
   await expect(page.getByRole('definition').filter({ hasText: 'Zenith.p2cbackup' })).toBeVisible();
 
@@ -377,4 +396,163 @@ test('a double click on Tiếp tục goes one step, never past the data step to 
   // Going back, too, one step a double click.
   await button(page, 'Quay lại').dblclick();
   await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+});
+
+// Thiết lập lại từ đầu (G-09a; mockup ngon-ngu-tien-te.html #settings, #wizard "Khi tới từ Thiết
+// lập lại"): Settings → Data, then the same three steps under a notice, with the way back.
+
+const replaceSection = (page: Page) => page.getByRole('region', { name: 'Thay toàn bộ dữ liệu' });
+const startOverDialog = (page: Page) => page.getByRole('dialog', { name: 'Thiết lập lại từ đầu?' });
+const restartNotice = (page: Page) => page.getByText('Đang thiết lập lại từ đầu', { exact: true });
+
+/** Thiết lập lại… of Settings → Data, the word typed and `confirm` pressed: the setup's first step. */
+async function startOver(page: Page, confirm: string) {
+  await replaceSection(page).getByRole('button', { name: 'Thiết lập lại…' }).click();
+  await startOverDialog(page).getByRole('textbox').fill('THIẾT LẬP LẠI');
+  await startOverDialog(page).getByRole('button', { name: confirm }).click();
+  await expect(heading(page)).toHaveText('Chọn ngôn ngữ');
+}
+
+test('Settings → Data shows the currency of the data, view only; Thiết lập lại… waits for its word', async ({
+  page,
+}) => {
+  await gotoScreen(page, '/#/settings');
+  const currency = page.getByRole('region', { name: 'Tiền tệ của dữ liệu' });
+  await expect(currency).toContainText('VNĐ');
+  await expect(currency).toContainText('Việt Nam Đồng');
+  await expect(currency).toContainText('Cách viết: 3,000,000 VNĐ · 1.9 tỷ');
+  for (const role of ['textbox', 'combobox', 'radio', 'button'] as const) {
+    await expect(currency.getByRole(role)).toHaveCount(0);
+  }
+
+  await replaceSection(page).getByRole('button', { name: 'Thiết lập lại…' }).click();
+  const dialog = startOverDialog(page);
+  await expect(dialog).toContainText(/Dữ liệu đang dùng: [\d,]+ KH · VNĐ/);
+  await expect(dialog).toContainText('còn nguyên cho tới khi thiết lập xong');
+  await expect(dialog).toContainText('không mang theo cài đặt AI');
+  await expect(dialog).toContainText('Key AI nằm trong kho key của máy');
+  const confirm = dialog.getByRole('button', { name: 'Thiết lập lại', exact: true });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill('THIET LAP LAI');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill('THIẾT LẬP LẠI');
+  await expect(confirm).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Hủy' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('the exe: Thiết lập lại backs the file up and writes nothing more; Quay về gives the app back as it was', async ({
+  page,
+  browserName,
+}) => {
+  await asExe(page);
+  await createKycCustomer(page, 'Lan Thiết Lập');
+  const go = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
+  await go('Tổng quan');
+  await pickScope(page, { team: 'Bình Minh' });
+  await go('Cài đặt');
+  const content = page.getByRole('region', { name: 'File dữ liệu' }).getByRole('definition').last();
+  const held = await content.textContent();
+  await expect.poll(() => page.evaluate(() => window.exe.events.at(-1))).toBe('save');
+  await page.evaluate(() => (window.exe.events = []));
+
+  await startOver(page, 'Sao lưu rồi thiết lập lại');
+  await expect(restartNotice(page)).toBeVisible();
+  await expect(
+    page.getByText(/bản sao lưu project2c-20260915-0930\.db trong thư mục backups/),
+  ).toBeVisible();
+  // The step picks the language in use; the notice stays from step to step.
+  await expect(radio(page, /^Tiếng Việt/)).toBeChecked();
+  await button(page, 'Tiếp tục').click();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await expect(restartNotice(page)).toBeVisible();
+  expect(await page.evaluate(() => window.exe.events)).toEqual(['backup']);
+  // The app under the setup takes no key: its command bar stays shut.
+  await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+  await expect(page.getByRole('dialog', { name: 'Ô lệnh' })).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+  // Escape again and again leaves the setup open, the focus where it was: Chromium closes a dialog
+  // anyway once the user has no activation left (DR-58), and nothing shows under this one.
+  for (let n = 0; n < 4; n++) await page.keyboard.press('Escape');
+  await expect(restartNotice(page)).toBeVisible();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await expect(heading(page)).toBeFocused();
+
+  await button(page, 'Quay về dữ liệu đang dùng').click();
+  const title = page.getByRole('heading', { level: 1, name: 'Cài đặt' });
+  await expect(title).toBeFocused();
+  await expect(content).toHaveText(held!);
+  // The app as it was: its Góc nhìn kept.
+  await go('Tổng quan');
+  await expect(scopePill(page)).toHaveAccessibleName(/Bình Minh/);
+  await gotoScreen(page, '/#/customers');
+  await expect(page.getByRole('link', { name: /Lan Thiết Lập/ })).toBeVisible();
+  expect(await page.evaluate(() => window.exe.events)).toEqual(['backup']);
+});
+
+test('the exe: Thiết lập lại to English, USD and the sample data opens that file in English, Settings → AI at their defaults', async ({
+  page,
+}) => {
+  await asExe(page, { keepFile: true });
+  await gotoScreen(page, '/#/settings');
+  const nav = page.getByRole('navigation', { name: 'Mục cài đặt' });
+  await nav.getByRole('button', { name: 'AI' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Provider' })
+    .getByRole('radio', { name: 'OpenCode' })
+    .check();
+  await nav.getByRole('button', { name: 'Dữ liệu' }).click();
+
+  await startOver(page, 'Sao lưu rồi thiết lập lại');
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^USD/).click();
+  await button(page, 'Continue').click();
+  await expect(radio(page, /^Sample data/)).toBeChecked();
+  await button(page, 'Get started').click();
+
+  // The exe opens its new file again: the labels built as the screens load are English too.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await expect(page).toHaveURL(/#\/overview$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page
+    .getByRole('banner')
+    .getByRole('group', { name: 'Period' })
+    .getByRole('button')
+    .nth(1)
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Choose a period' })).toContainText(
+    'A choice updates the numbers at once',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('main')).toContainText('Horizon');
+  await expect(page.getByRole('main')).not.toContainText('Bình Minh');
+
+  await gotoScreen(page, '/#/settings');
+  await expect(page.getByRole('region', { name: 'Currency of this data' })).toContainText('USD');
+  await nav.getByRole('button', { name: 'AI' }).click();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Provider' }).getByRole('radio', { name: 'Mock' }),
+  ).toBeChecked();
+});
+
+test('web mode: Thiết lập lại to blank EUR data draws the app on it in the page', async ({
+  page,
+}) => {
+  await gotoScreen(page, '/#/settings');
+  await startOver(page, 'Thiết lập lại');
+  await expect(
+    page.getByText('Dữ liệu đang dùng còn nguyên cho tới khi bấm Bắt đầu.'),
+  ).toBeVisible();
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^EUR/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^Start empty/).click();
+  await button(page, 'Get started').click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await gotoScreen(page, '/#/settings');
+  await expect(page.getByRole('region', { name: 'Currency of this data' })).toContainText('EUR');
 });

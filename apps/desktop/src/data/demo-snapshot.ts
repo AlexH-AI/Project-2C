@@ -68,7 +68,9 @@ export function demoCurrencyOf(search: string, inExe: boolean): CurrencyCode | u
 
 /**
  * Whether web mode starts at the setup (ADR-0018 §7): `?setup` before the `#` of the address, for
- * the e2e of its screens (`gotoSetup`). Never in the exe (`inExe`), whose setup follows its file.
+ * the e2e of its screens (`gotoSetup`). Never in the exe (`inExe`), whose setup follows its file;
+ * `main.tsx` passes the exe only when no day is pinned, so the exe's stand-in of an e2e build reads
+ * it too.
  */
 export const setupAskedOf = (search: string, inExe: boolean): boolean =>
   !inExe && new URLSearchParams(search).has('setup');

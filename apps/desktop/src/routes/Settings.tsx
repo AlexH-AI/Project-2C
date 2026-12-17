@@ -15,12 +15,14 @@ import {
   type DataBusy,
   type DataNoticeProps,
 } from './SettingsBackup';
-import { DataFileSection } from './SettingsDataFile';
+import { CurrencySection, DataFileSection, StartOverDialog } from './SettingsDataFile';
+import { currencyName } from './money-view';
 import { TrashSection } from './SettingsTrash';
 
+/** What Nạp lại came to, or the sentence of a Nạp lại or Thiết lập lại refused. */
 type Outcome =
   | { readonly ok: true; readonly anchor: string; readonly backup: string | undefined }
-  | { readonly ok: false; readonly unsaved: boolean };
+  | { readonly ok: false; readonly message: string };
 
 const SECTIONS = ['data', 'ai', 'trash'] as const;
 
@@ -33,25 +35,30 @@ const TILE = {
   trash: 'tile-n4',
 } as const satisfies Record<Section, string>;
 
-const NAV_ITEM = `flex items-center gap-3 rounded-control-sm px-2.25 py-2 text-left text-sm font-control transition-colors duration-(--t-1) ${FOCUS}`;
+// Rounded as the mockup's `.set-i`: concentric with the card, its radius less the card's padding,
+// times --r-k. That is `rounded-control-sm` on macOS, and square on Windows 11, whose card radius
+// is the padding.
+const NAV_ITEM = `flex items-center gap-3 rounded-control-sm win:rounded-none px-2.25 py-2 text-left text-sm font-control transition-colors duration-(--t-1) ${FOCUS}`;
 
 /**
  * Settings, with its sections side by side (mockup settings-data, ai.html 1a). Dữ liệu: the data
- * file (T-070), backup files (T-052), then the simulated data (T-045). AI: Settings → AI (T-167),
- * also `#/settings/ai`, where "Cài đặt → AI" of an AI error goes (mockup ai.html 2f). Thùng rác: the
- * deleted records (spec Phase 6 §4.2), also `#/settings/trash`. Each section is named by its words,
- * its icon on a tile of its colour beside them, the chosen one on a fill (app-shell.html `.set-i`,
- * F1).
+ * file (T-070), its currency (G-09a), backup files (T-052), then what replaces all the data: Nạp lại
+ * (T-045), Thiết lập lại từ đầu (G-09a). AI: Settings → AI (T-167), also `#/settings/ai`, where
+ * "Cài đặt → AI" of an AI error goes (mockup ai.html 2f). Thùng rác: the deleted records (spec
+ * Phase 6 §4.2), also `#/settings/trash`. Each section is named by its words, its icon on a tile of
+ * its colour beside them, the chosen one on a fill (app-shell.html `.set-i`, F1).
  */
 export function Settings({ section: linked }: { section?: SettingsSection }) {
   const [section, setSection] = useState<Section>(linked ?? 'data');
   // "Sao lưu ngay" of the command bar runs in Dữ liệu (`BackupSection`), shown for it.
   useCommand('backup', () => setSection('data'), true);
   return (
-    <div className="flex max-w-4xl items-start gap-4">
+    // The columns of the mockup's `.set` (ngon-ngu-tien-te.html), room for a fourth section (G-16b):
+    // the sections narrower in a window under `xl`, as the mockup's under 1300 wide.
+    <div className="flex max-w-245 items-start gap-5">
       <nav
         aria-label={t('settings.nav.label')}
-        className={`${CARD_SKIN} flex w-36 shrink-0 flex-col p-1.5`}
+        className={`${CARD_SKIN} flex w-52.5 shrink-0 flex-col gap-0.5 p-2 xl:w-62.5`}
       >
         {SECTIONS.map((item) => (
           <button
@@ -71,7 +78,7 @@ export function Settings({ section: linked }: { section?: SettingsSection }) {
           </button>
         ))}
       </nav>
-      <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         {section === 'data' ? (
           <DataSections />
         ) : section === 'ai' ? (
@@ -118,37 +125,67 @@ function DataSections() {
   return (
     <>
       <DataFileSection />
+      <CurrencySection />
       <BackupSection {...noticeOf('backup')} busy={busy} onBusy={setBusy} />
-      <DemoSection {...noticeOf('demo')} busy={busy !== null} />
+      <ReplaceSection {...noticeOf('demo')} busy={busy !== null} />
     </>
   );
 }
 
-interface DemoSectionProps extends DataNoticeProps<Outcome> {
+interface ReplaceSectionProps extends DataNoticeProps<Outcome> {
   /** Another section of Dữ liệu runs (DR6-200). */
   readonly busy: boolean;
 }
 
-function DemoSection({ notice: outcome, onNotice, busy }: DemoSectionProps) {
-  const [confirming, setConfirming] = useState(false);
-  const { hasFile } = useAppData();
+/**
+ * "Thay toàn bộ dữ liệu" (mockup ngon-ngu-tien-te.html `#opt-place`, A): Nạp lại dữ liệu giả lập,
+ * then Thiết lập lại từ đầu, on a red edge.
+ */
+function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps) {
+  const [confirming, setConfirming] = useState<'reload' | 'startOver' | null>(null);
+  const { hasFile, currency } = useAppData();
 
   return (
-    <section aria-labelledby="demo-data-title" className={SETTINGS_SECTION}>
-      <h2 id="demo-data-title" className={`${HEADING} mb-1`}>
-        {t('settings.demo.title')}
+    <section
+      aria-labelledby="replace-data-title"
+      className={`${SETTINGS_SECTION} border border-danger/35`}
+    >
+      <h2 id="replace-data-title" className={`${HEADING} mb-1`}>
+        {t('settings.replace.title')}
       </h2>
-      <div className="flex items-center gap-3 py-2 text-sm">
+      <div className="flex items-center gap-3 border-b border-border py-2 text-sm">
         <div className="flex-1">
           <b className="block text-md">{t('settings.demo.reload')}</b>
           <span className="text-fg-2">
-            {t('settings.demo.reloadHelp')} {hasFile && t('settings.demo.reloadHelpBackup')}
+            {t('settings.demo.reloadHelp', { currency: currencyName(currency) })}{' '}
+            {hasFile && t('settings.demo.reloadHelpBackup')}
           </span>
         </div>
         {/* Off by `aria-disabled` while a backup runs, as `BackupSection`: it keeps the focus
             (DR6-186). */}
-        <Button aria-disabled={busy || undefined} onClick={() => !busy && setConfirming(true)}>
+        <Button
+          variant="danger"
+          size="sm"
+          aria-disabled={busy || undefined}
+          onClick={() => !busy && setConfirming('reload')}
+        >
           {t('settings.demo.reloadOpen')}
+        </Button>
+      </div>
+      <div className="flex items-center gap-3 py-2 text-sm">
+        <div className="flex-1">
+          <b className="block text-md">{t('settings.startOver.title')}</b>
+          <span className="text-fg-2">
+            {t(hasFile ? 'settings.startOver.help' : 'settings.startOver.helpWeb')}
+          </span>
+        </div>
+        <Button
+          variant="danger"
+          size="sm"
+          aria-disabled={busy || undefined}
+          onClick={() => !busy && setConfirming('startOver')}
+        >
+          {t('settings.startOver.open')}
         </Button>
       </div>
       {outcome?.ok && (
@@ -159,14 +196,22 @@ function DemoSection({ notice: outcome, onNotice, busy }: DemoSectionProps) {
       )}
       {outcome?.ok === false && (
         <p role="alert" className="m-0 py-1 text-sm text-danger">
-          {t(outcome.unsaved ? 'settings.demo.failedUnsaved' : 'settings.demo.failed')}
+          {outcome.message}
         </p>
       )}
-      {confirming && (
+      {confirming === 'reload' && (
         <ReloadDialog
           onClose={(result) => {
-            setConfirming(false);
+            setConfirming(null);
             if (result) onNotice(result);
+          }}
+        />
+      )}
+      {confirming === 'startOver' && (
+        <StartOverDialog
+          onClose={(message) => {
+            setConfirming(null);
+            if (message) onNotice({ ok: false, message });
           }}
         />
       )}
@@ -192,7 +237,10 @@ function ReloadDialog({ onClose }: { onClose: (outcome?: Outcome) => void }) {
       onClose({ ok: true, anchor: formatDate(reloaded.anchor), backup: reloaded.backup });
     } catch (error) {
       const unsaved = isUnsavedChangesError(error);
-      onClose({ ok: false, unsaved });
+      onClose({
+        ok: false,
+        message: t(unsaved ? 'settings.demo.failedUnsaved' : 'settings.demo.failed'),
+      });
     }
   };
 

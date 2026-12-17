@@ -9,6 +9,7 @@ import {
 } from '@p2c/domain';
 import type { BackupPreview, SetupChoice, SetupSource } from '../data/app-data';
 import type { MessageKey, MessageParams } from '../i18n';
+import { fileRefusal } from '../routes/backup-file-view';
 import { currencyName } from '../routes/money-view';
 
 /*
@@ -180,9 +181,9 @@ export interface Refusal {
 }
 
 /**
- * Why the data step refuses a file (mockup `#wizard`, `#states`), by the code of its `DbError`, as
- * Settings → Data's 10b does: newer than the app, over the size cap, in another currency, or not a
- * backup of the app. A read that failed for another cause is not the file's fault.
+ * Why the data step refuses a file (mockup `#wizard`, `#states`), read as Settings → Data's 10b
+ * reads it (`fileRefusal`), which says a file too new or too large in the same words; the lines
+ * after are the setup's own. A read that failed for another cause is not the file's fault.
  */
 export function refusalOf(error: unknown, language: Language): Refusal {
   if (!(error instanceof DbError)) {
@@ -192,29 +193,22 @@ export function refusalOf(error: unknown, language: Language): Refusal {
       toCurrency: false,
     };
   }
-  const { code, params } = error;
-  if (code === 'BACKUP_CURRENCY_MISMATCH') {
-    const file = params?.file as CurrencyCode;
+  const { kind, params } = fileRefusal(error);
+  if (kind === 'otherCurrency') {
     // Vietnamese says the file's currency needs English, but for VND.
-    const english = !goesWith(file, language);
-    const named = {
-      file: currencyName(file),
-      expected: currencyName(params?.expected as CurrencyCode),
-    };
+    const english = !goesWith(error.params?.file as CurrencyCode, language);
     return {
-      title: { key: 'setup.file.otherCurrency', params: named },
+      title: { key: 'setup.file.otherCurrency', params },
       help: {
         key: english ? 'setup.file.otherCurrencyHelpEnglish' : 'setup.file.otherCurrencyHelp',
-        params: named,
+        params,
       },
       toCurrency: true,
     };
   }
-  const [title, help] =
-    code === 'SCHEMA_TOO_NEW'
-      ? (['setup.file.tooNew', 'setup.file.tooNewHelp'] as const)
-      : code === 'BACKUP_TOO_LARGE'
-        ? (['setup.file.tooLarge', 'setup.file.tooLargeHelp'] as const)
-        : (['setup.file.invalid', 'setup.file.invalidHelp'] as const);
-  return { title: { key: title, params }, help: { key: help, params }, toCurrency: false };
+  return {
+    title: { key: kind === 'invalid' ? 'setup.file.invalid' : `settings.backup.${kind}`, params },
+    help: { key: `setup.file.${kind}Help`, params },
+    toCurrency: false,
+  };
 }

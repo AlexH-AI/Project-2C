@@ -202,7 +202,7 @@ test("exe: Nạp lại keeps Settings → AI, which are the machine's (DR5-50)",
 
   const nav = page.getByRole('navigation', { name: 'Mục cài đặt' });
   await nav.getByRole('button', { name: 'Dữ liệu' }).click();
-  const section = page.getByRole('region', { name: 'Dữ liệu giả lập' });
+  const section = page.getByRole('region', { name: 'Thay toàn bộ dữ liệu' });
   await section.getByRole('button', { name: 'Nạp lại…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
   await dialog.getByRole('textbox').fill('NẠP LẠI');

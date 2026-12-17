@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
-import { addKycNote, createKycCustomer } from './support';
+import { addKycNote, createKycCustomer, markOs, pastTheWindow, scrolls } from './support';
 
 const section = (page: Page) => page.getByRole('region', { name: 'Xuất / nhập backup' });
 const nav = (page: Page, name: string) =>
@@ -62,7 +62,7 @@ test('a reload then an import leave only the notice of the import', async ({ pag
   const exported = await exportFile(page);
   const notices = page.getByRole('status');
   await page
-    .getByRole('region', { name: 'Dữ liệu giả lập' })
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
     .getByRole('button', { name: 'Nạp lại…' })
     .click();
   const reload = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
@@ -90,7 +90,7 @@ test('an export then a reload leave only the notice of the reload, which a cance
   const notices = page.getByRole('status');
   await expect(notices).toHaveText([/^Đã xuất backup: /]);
   await page
-    .getByRole('region', { name: 'Dữ liệu giả lập' })
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
     .getByRole('button', { name: 'Nạp lại…' })
     .click();
   const reload = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
@@ -126,7 +126,7 @@ test('"Nạp lại…" is off while a backup file is read, and on again once it 
   await page.goto('/#/settings');
   const exported = await exportFile(page);
   const reload = page
-    .getByRole('region', { name: 'Dữ liệu giả lập' })
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
     .getByRole('button', { name: 'Nạp lại…' });
   const reads = [
     { text: exported.text, fail: false, dialog: 'Thay toàn bộ dữ liệu?', close: 'Hủy' },
@@ -178,6 +178,30 @@ test('the data file card shows what the simulated data holds, and that web mode 
   await expect(card.getByRole('button')).toHaveCount(0);
 });
 
+// G-09a (mockup ngon-ngu-tien-te.html `.set`): the column of the sections is as wide as the
+// mockup's, narrower in a window under 1300 wide, which leaves Dữ liệu, AI and Thùng rác room
+// still in the narrowest window, with the tokens of either system.
+test('the sections column is 250 px wide, 210 at 1 100 × 700, where no section of Settings scrolls sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/settings');
+  const nav = page.getByRole('navigation', { name: 'Mục cài đặt' });
+  expect(await nav.evaluate((node) => node.getBoundingClientRect().width)).toBe(250);
+
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect.poll(() => nav.evaluate((node) => node.getBoundingClientRect().width)).toBe(210);
+  for (const os of ['win', 'mac'] as const) {
+    await markOs(page, os);
+    for (const name of ['Dữ liệu', 'AI', 'Thùng rác']) {
+      await nav.getByRole('button', { name }).click();
+      await expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+      expect(await pastTheWindow(page), `${os} ${name}`).toEqual([]);
+      expect(await scrolls(page.getByRole('main')), `${os} ${name}`).toBe(false);
+    }
+  }
+});
+
 test('the export notice gives the file name and size, with no folder to open in web mode', async ({
   page,
 }) => {
@@ -212,6 +236,7 @@ test('refuses a file that is not a Project-2C backup', async ({ page }) => {
   await expect(dialog.getByRole('alert')).toContainText(
     'File hỏng hoặc không phải backup Project-2C',
   );
+  await expect(dialog.getByRole('button', { name: 'Thiết lập lại…' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(dialog).toBeHidden();
 });
@@ -234,7 +259,9 @@ test('refuses a backup made by a newer app, naming both schema versions (10b)', 
 });
 
 // ADR-0018 §7: one currency per data set, never converted; the message names both (mockup #wizard).
-test('refuses a backup in another currency than the open data, naming both', async ({ page }) => {
+test('refuses a backup in another currency than the open data, naming both; Thiết lập lại… is the way', async ({
+  page,
+}) => {
   await page.goto('/#/settings');
   const exported = await exportFile(page);
   const usd = exported.text.replace(
@@ -245,9 +272,18 @@ test('refuses a backup in another currency than the open data, naming both', asy
 
   await chooseFile(page, exported.name, usd);
 
-  const alert = page.getByRole('dialog', { name: 'Không nhập được file' }).getByRole('alert');
+  const refused = page.getByRole('dialog', { name: 'Không nhập được file' });
+  const alert = refused.getByRole('alert');
   await expect(alert).toContainText('File dùng tiền tệ USD, dữ liệu đang mở dùng VNĐ');
   await expect(alert).toContainText('chọn USD ở bước Tiền tệ');
+
+  // G-09a (mockup ngon-ngu-tien-te.html `mismatchHtml`): the dialog opens Thiết lập lại từ đầu.
+  await refused.getByRole('button', { name: 'Thiết lập lại…' }).click();
+  await expect(refused).toBeHidden();
+  const startOver = page.getByRole('dialog', { name: 'Thiết lập lại từ đầu?' });
+  await expect(startOver).toContainText('Dữ liệu đang dùng:');
+  await startOver.getByRole('button', { name: 'Hủy' }).click();
+  await expect(startOver).toBeHidden();
 });
 
 test('refuses a backup with a date that does not exist, keeping the current data', async ({

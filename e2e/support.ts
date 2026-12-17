@@ -794,7 +794,8 @@ export function trackConsoleErrors(page: Page): string[] {
  * data seeded beforehand, as a web page load does (T-481), and saves it, as the exe's first start
  * did before the setup (G-08b; e2e builds only, main.tsx); with `?setup` (`gotoSetup`) it waits for
  * the setup, which saves the file once. The AI commands keep the key in memory, as Rust keeps it
- * out of the webview.
+ * out of the webview. The file is dropped once saved, so each load opens new data; with `keepFile`
+ * the next load opens the file saved last, as the exe opens its own.
  *
  * The page then marks itself `data-backdrop` as in the exe (VA5), and on macOS (WebKit) lets the
  * glass of the window through: a tab has none under its page, only white. The stand-in's window
@@ -803,7 +804,14 @@ export function trackConsoleErrors(page: Page): string[] {
  * is the start of a gradient into --bg-0, which `lowestContrast` reads against what is under it:
  * --bg-0 there, the colour it fades into. The glass itself is checked by hand (NT-MAC-26, NT-CH-18).
  */
-export async function asExe(page: Page) {
+export async function asExe(page: Page, { keepFile = false }: { keepFile?: boolean } = {}) {
+  if (keepFile) {
+    // The file the stand-in saved last, kept by the test as the exe's disk keeps it, across the
+    // page's loads (Thiết lập lại từ đầu opens its new file so): base64, through the page's binding.
+    let file: string | null = null;
+    await page.exposeFunction('exeKeepFile', (base64: string) => void (file = base64));
+    await page.exposeFunction('exeKeptFile', () => file);
+  }
   await page.addInitScript(() => {
     addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style');
@@ -813,7 +821,12 @@ export async function asExe(page: Page) {
       document.head.append(style);
     });
   });
-  await page.addInitScript(() => {
+  await page.addInitScript((keepFile: boolean) => {
+    // `keepFile`: the bindings asExe exposed.
+    const disk = window as unknown as {
+      exeKeepFile(base64: string): Promise<void>;
+      exeKeptFile(): Promise<string | null>;
+    };
     const callbacks = new Map<number, (event: unknown) => unknown>();
     let nextId = 1;
     let closeHandler: number | undefined;
@@ -861,12 +874,25 @@ export async function asExe(page: Page) {
       string,
       (args: Record<string, unknown>, options?: Record<string, unknown>) => unknown
     > = {
-      db_open: () => new ArrayBuffer(0),
-      db_save: async () => {
+      db_open: async () => {
+        const kept = keepFile ? await disk.exeKeptFile() : null;
+        return kept
+          ? Uint8Array.from(atob(kept), (c) => c.charCodeAt(0)).buffer
+          : new ArrayBuffer(0);
+      },
+      db_save: async (args) => {
         await saveGate;
         // Rust rejects with the message of the error: a code it tells apart, or Windows' own.
         if (exe.failSaves === true) throw 'Access is denied. (os error 5)';
         if (exe.failSaves) throw exe.failSaves;
+        if (keepFile) {
+          const bytes = args as unknown as Uint8Array;
+          let text = '';
+          for (let at = 0; at < bytes.length; at += 0x8000) {
+            text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+          }
+          await disk.exeKeepFile(btoa(text));
+        }
         exe.events.push('save');
         return null;
       },
@@ -955,7 +981,7 @@ export async function asExe(page: Page) {
         },
       },
     });
-  });
+  }, keepFile);
 }
 
 interface Exe {
