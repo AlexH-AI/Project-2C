@@ -44,11 +44,10 @@ interface Refused {
 }
 
 /**
- * A section of Settings → Data with a notice, which Data shows one of (DR6-45) and keeps while it
- * is gone: `notice` is this section's while it is the one shown. `onNotice` shows a new one in
- * place of any other section's; `null` drops this section's own. `told`: the notice was there as
- * Data was drawn, read out then, so a failure in it is not an alert again (as the line of Báo cáo,
- * review of PR 1766).
+ * A section of Settings → Data with a notice, which Data shows one of (DR6-45): `notice` is this
+ * section's while it is the one shown. `onNotice` shows a new one in place of any other section's;
+ * `null` drops this section's own. `told`: the notice was there as Data was drawn, read out then,
+ * so a failure in it is no alert again (as the line of Báo cáo, review of PR 1766).
  */
 export interface DataNoticeProps<N> {
   readonly notice: N | null;
@@ -57,10 +56,10 @@ export interface DataNoticeProps<N> {
 }
 
 /**
- * What Settings → Data is busy with: a backup file read, or a backup exported. "Nạp lại…" waits
- * for it, so 10c never opens under the 10a / 10b a read opens (DR6-200). A new task of Data that
- * goes on past an `await` and opens a dialog or replaces the data adds to it; the replaces
- * themselves run inside modal dialogs (10a, 10c).
+ * What Settings → Data is busy with: a backup export or read, which `useDataBusy` reads. Data
+ * drawn again finds it, and "Nạp lại…" waits for it, so 10c never opens under the 10a / 10b a read
+ * opens (DR6-200). A new task of Data that goes on past an `await` and opens a dialog or replaces
+ * the data sets it too; the replaces themselves run inside modal dialogs (10a, 10c).
  */
 export type DataBusy = 'export' | 'read' | null;
 
