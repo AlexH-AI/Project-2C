@@ -298,7 +298,9 @@ test('the exe in English: saving, a save that failed, and closing over it', asyn
   await page.evaluate(() => (window.exe.failSaves = true));
   await addTeam('Meridian 2');
   await expect(state).toHaveText('Not saved to the file');
+  // The warning is the shell's, shown already on Team management: the screen is waited for first.
   await page.getByRole('link', { name: 'Overview' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   const warning = page.getByRole('alert').filter({ hasText: 'The data was not saved to the file' });
   await expect(warning).toBeVisible();
   await expectEnglishPage(page, 'Overview over a save that failed');
@@ -398,7 +400,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
   // Marks of other languages and the signs of English text are not Vietnamese; text hidden is not
   // read, nor the labels of a hidden control, nor what a hidden one names. A closed `<details>`
   // past its summary and a part whose content is skipped draw nothing, even through an element
-  // with no box; a select drawn as a list does not draw a choice hidden.
+  // with no box; a select drawn as a list does not draw a choice hidden; a choice with a `label`
+  // draws it, not its text.
   await page.setContent(`
     <main>
       <h1>Overview</h1>
@@ -416,14 +419,15 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <details><summary>More</summary>Chữ ẩn<div style="display: contents">Chưa mở</div></details>
       <div style="content-visibility: hidden">Bỏ qua<div style="display: contents">Không vẽ</div></div>
       <select size="3"><option hidden>Ẩn</option><option style="display: none">Ẩn nữa</option><option>One</option></select>
+      <select><option label="English">Tiếng Việt</option></select>
     </main>`);
   expect(await vietnameseTextOn(page)).toEqual([]);
 
   // Text, the three attributes, a word typed decomposed (NFD), one for a screen reader only, text
   // straight in an element with no box (`display: contents`), even in a parent `visibility` hides
   // when its own shows it, the choice a closed select shows (not its other choices), every choice
-  // of a select drawn as a list and the label of their group, and a hidden text a control shown
-  // names as its name or its description.
+  // of a select drawn as a list and the label of their group, the `label` a choice draws instead
+  // of its text, and a hidden text a control shown names as its name or its description.
   await page.setContent(`
     <main>
       <button aria-label="Đóng hộp" title="Đóng">x</button>
@@ -435,6 +439,7 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <select id="rm"><option value="">Tất cả RM</option><option>Lê Thu Hà</option></select>
       <select id="kind" size="3"><option>Một lần</option><option>Hằng tháng</option></select>
       <select id="grouped" size="3"><optgroup label="Nhóm một"><option>One</option></optgroup></select>
+      <select id="labelled"><option label="Tiếng Việt">English</option></select>
       <button id="chart" aria-describedby="said">Chart</button>
       <span id="said" hidden>Số liệu ở bảng</span>
       <button id="named" aria-labelledby="name">x</button>
@@ -454,9 +459,10 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       { text: 'Một lần', where: 'main > select#kind' },
       { text: 'Hằng tháng', where: 'main > select#kind' },
       { text: 'Nhóm một', where: 'main > select#grouped' },
+      { text: 'Tiếng Việt', where: 'main > select#labelled' },
       { text: 'Số liệu ở bảng', where: 'main > button#chart @aria-describedby' },
       { text: 'Biểu đồ', where: 'main > button#named @aria-labelledby' },
     ]),
   );
-  expect(found).toHaveLength(13);
+  expect(found).toHaveLength(14);
 });

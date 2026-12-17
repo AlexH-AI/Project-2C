@@ -646,12 +646,12 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
     }
     // A select draws its choices itself, none of them with a box of its own: closed, the one
     // chosen; drawn as a list (`multiple`, `size` over 1), every one it lists, under the label of
-    // its group.
+    // its group. A choice reads its `label`, which is its text when it has none.
     const listed = (item: HTMLElement) => !item.hidden && getComputedStyle(item).display !== 'none';
     for (const select of document.body.querySelectorAll('select')) {
       if (!shown(select)) continue;
       if (!select.multiple && select.size <= 1) {
-        for (const choice of select.selectedOptions) add(choice.text, describe(select));
+        for (const choice of select.selectedOptions) add(choice.label, describe(select));
         continue;
       }
       for (const group of select.querySelectorAll('optgroup')) {
@@ -660,7 +660,7 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
       for (const choice of select.options) {
         const group = choice.parentElement;
         if (listed(choice) && !(group instanceof HTMLOptGroupElement && !listed(group))) {
-          add(choice.text, describe(select));
+          add(choice.label, describe(select));
         }
       }
     }
