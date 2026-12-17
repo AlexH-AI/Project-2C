@@ -5,6 +5,7 @@
  * (ADR-0018 §7), which builds it and saves it as one file.
  */
 import {
+  backupTooLarge,
   countRecords,
   DbError,
   exportBackup,
@@ -723,9 +724,7 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
       const text = exportBackup(db);
       const bytes = new TextEncoder().encode(text);
       // In bytes, as the import measures the chosen file (10b): no machine would read a bigger one.
-      if (bytes.byteLength > MAX_BACKUP_BYTES) {
-        throw new DbError('BACKUP_TOO_LARGE', { limitMb: MAX_BACKUP_BYTES / 1024 / 1024 });
-      }
+      if (bytes.byteLength > MAX_BACKUP_BYTES) throw backupTooLarge();
       const path = await storage?.writeExport(name, bytes);
       return { name, text, size: bytes.byteLength, path };
     },

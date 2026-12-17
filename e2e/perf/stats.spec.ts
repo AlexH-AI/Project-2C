@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '../fixtures';
 import {
   aiCustomer,
@@ -224,8 +225,17 @@ test('aiCustomer picks a live customer with the most AI analyses', () => {
   expect(aiCustomer({ tables: { customers, ai_analyses: [] } })).toBeUndefined();
 });
 
+// Review #1147: the probe keeps the limit of the app, so a change of it in @p2c/db fails here. The
+// probe cannot import backup.ts, whose migrations only Vite loads (`?raw`): read as text.
+test('BACKUP_LIMIT_BYTES is MAX_BACKUP_BYTES of @p2c/db', () => {
+  const source = readFileSync(new URL('../../packages/db/src/backup.ts', import.meta.url), 'utf8');
+  const product = /^export const MAX_BACKUP_BYTES = (\d+(?: \* \d+)*);$/m.exec(source)?.[1];
+  expect(product, 'MAX_BACKUP_BYTES as a product of whole numbers').toBeDefined();
+  const limit = product!.split(' * ').reduce((all, factor) => all * Number(factor), 1);
+  expect(BACKUP_LIMIT_BYTES).toBe(limit);
+});
+
 test('backupSkipped lets a file up to the app limit through and names one over it', () => {
-  expect(BACKUP_LIMIT_BYTES).toBe(100 * 1024 * 1024);
   expect(backupSkipped(16_034_517)).toBeNull();
   expect(backupSkipped(BACKUP_LIMIT_BYTES)).toBeNull();
   expect(backupSkipped(160_675_566)).toBe(

@@ -8,12 +8,16 @@ import {
   discoveryFacts,
   discoveryOutput,
   holdClock,
+  holdSlowReads,
+  paletteKey,
   panelOf,
   pickPeriodKind,
   pickScope,
   pressButton,
+  releaseRead,
   scopePill,
   screenSub,
+  tabKey,
   useOpenCode,
   workbookOf,
 } from './support';
@@ -574,7 +578,7 @@ test('the command bar closed over a pointer kept still, the pill and the scope p
     const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
     await page.mouse.move(...at);
     await expect(button).toHaveAttribute('title', title);
-    await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+    await page.keyboard.press(paletteKey(page));
     await expect(bar).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(bar).toBeHidden();
@@ -875,7 +879,6 @@ test('Xuất Excel twice in a day: the pill and "Việc chạy nền" name the f
 
 test('"Xuất Excel Forecast" of the command bar exports the file of the góc nhìn; run again meanwhile it says so (review #1766)', async ({
   page,
-  browserName,
 }) => {
   await asExeWithFiles(page);
   await page.goto('/#/forecast');
@@ -883,7 +886,7 @@ test('"Xuất Excel Forecast" of the command bar exports the file of the góc nh
   await hold(page);
   const bar = page.getByRole('dialog', { name: 'Ô lệnh' });
   const run = async () => {
-    await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+    await page.keyboard.press(paletteKey(page));
     await bar.getByRole('combobox', { name: 'Ô lệnh' }).fill('xuat excel');
     await bar.getByRole('option', { name: /^Xuất Excel Forecast/ }).click();
   };
@@ -965,7 +968,6 @@ test('a failed export of a team gone since by Nạp lại, pressed, exports the 
 
 test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cáo kept on its period (review #1491)', async ({
   page,
-  browserName,
 }) => {
   await asExeWithFiles(page);
   await page.goto('/#/reports');
@@ -974,7 +976,7 @@ test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cá
   await exportButton(page).click();
   await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đang xuất Excel Báo cáo');
 
-  await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+  await page.keyboard.press(paletteKey(page));
   const bar = page.getByRole('dialog', { name: 'Ô lệnh' });
   await bar.getByRole('combobox', { name: 'Ô lệnh' }).fill('xuat file');
   await bar.getByRole('option', { name: /^Xuất Excel Báo cáo tháng 09\/2026/ }).click();
@@ -1084,4 +1086,179 @@ test('an AI analysis and a backup show on the pill and in "Việc chạy nền",
   );
   await jobRows(page).last().scrollIntoViewIfNeeded();
   await expect(jobRows(page).last()).toBeInViewport({ ratio: 1 });
+});
+
+// Review #1852: the row of a failure in "Việc chạy nền" says why, as its `title` does.
+test('a failed export under a later one: its row in "Việc chạy nền" says why, a hover too, Thử lại beside it', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/reports');
+  await page.evaluate(() => (window.files.fail = true));
+  await exportButton(page).click();
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Xuất Excel Báo cáo không xong · /);
+  // Forecast's export takes the pill, done; the clock held, it stays there as the panel opens.
+  await page.evaluate(() => (window.files.fail = false));
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Forecast' })
+    .click();
+  await holdClock(page);
+  await pressButton(toolbar(page).getByRole('button', { name: 'Xuất Excel', exact: true }));
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đã xuất forecast_toan-bo_2026-09-15.xlsx');
+  await pill(page).click();
+  const why = 'Xuất Excel Báo cáo không xong · không ghi được file';
+  await expect(jobRows(page)).toHaveText([
+    /^Đã xuất forecast_toan-bo_2026-09-15\.xlsx\d\d:\d\d$/,
+    `${why}Thử lại`,
+  ]);
+  await expect(jobRows(page).last().getByTitle(why, { exact: true })).toHaveText(why);
+});
+
+// ---- A backup of Cài đặt → Dữ liệu, Dữ liệu left or drawn anew meanwhile (review #1457, #1507) ----
+
+const settingsNav = (page: Page, name: 'Dữ liệu' | 'AI') =>
+  page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button', { name, exact: true });
+const backupSection = (page: Page) => page.getByRole('region', { name: 'Xuất / nhập backup' });
+const backupButton = (page: Page) =>
+  backupSection(page).getByRole('button', { name: /^(Xuất backup|Đang xuất…)$/ });
+const reloadButton = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
+    .getByRole('button', { name: 'Nạp lại…' });
+const BACKUP_FAILED = 'Lưu ý: Sao lưu không xong · bấm để thử lại';
+const BACKED_UP = /^Lưu ý: Đã sao lưu lúc \d\d:\d\d$/;
+/** The notice in Dữ liệu of a backup the exe wrote into `exports\`. */
+const backupExported = (page: Page) =>
+  backupSection(page)
+    .getByRole('status')
+    .filter({
+      hasText: /^Đã xuất backup: C:\\Project2C-data\\exports\\project2c-\d{8}-\d{4}\.p2cbackup · /,
+    });
+const writes = (page: Page) => page.evaluate(() => window.files.written.length);
+
+test('a backup exported while Dữ liệu is left stays busy there, "Nạp lại…" off, and says how it ended once back', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/settings');
+  await hold(page);
+  await pressButton(backupButton(page));
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đang sao lưu');
+  await settingsNav(page, 'AI').click();
+  await settingsNav(page, 'Dữ liệu').click();
+  // Dữ liệu drawn anew while the backup runs: nothing else of it runs meanwhile (DR6-200).
+  await expect(backupButton(page)).toHaveText('Đang xuất…');
+  await expect(backupButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(backupSection(page).getByRole('button', { name: 'Chọn file…' })).toBeDisabled();
+  await expect(reloadButton(page)).toBeDisabled();
+
+  await release(page);
+  await expect(backupExported(page)).toBeVisible();
+  await expect(backupSection(page).getByRole('button', { name: 'Mở thư mục' })).toBeVisible();
+  await expect(backupButton(page)).toHaveText('Xuất backup');
+  await expect(reloadButton(page)).toBeEnabled();
+  expect(await writes(page)).toBe(1);
+});
+
+test('a failed backup, Dữ liệu drawn anew, pressed on the pill runs again and says so in Dữ liệu', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/settings');
+  await page.evaluate(() => (window.files.fail = true));
+  await pressButton(backupButton(page));
+  await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
+  const failure = backupSection(page).getByText(/^Chưa xuất được backup\. Kiểm tra ổ đĩa/);
+  await expect(backupSection(page).getByRole('alert')).toHaveText(/^Chưa xuất được backup\. /);
+  await settingsNav(page, 'AI').click();
+  await settingsNav(page, 'Dữ liệu').click();
+  // Kept while Dữ liệu was gone; read out then, it is no alert again.
+  await expect(failure).toBeVisible();
+  await expect(backupSection(page).getByRole('alert')).toHaveCount(0);
+
+  await page.evaluate(() => (window.files.fail = false));
+  await pressButton(pill(page));
+  await expect(pill(page)).toHaveAccessibleName(BACKED_UP);
+  await expect(backupExported(page)).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(await writes(page)).toBe(2);
+});
+
+test('Bỏ qua by a failed backup: the pill is back on the next appointment, whose press opens the panel of today', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await page.goto('/#/settings');
+  await page.evaluate(() => (window.files.fail = true));
+  await pressButton(backupButton(page));
+  await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
+  // A button of its own after the pill, whose press still runs the backup again.
+  const dismiss = toolbar(page).getByRole('button', { name: 'Bỏ qua', exact: true });
+  await pill(page).focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(dismiss).toBeFocused();
+  // Kept by a narrow window, the buttons of the toolbar all in it.
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(dismiss).toBeInViewport({ ratio: 1 });
+  const last = (await toolbar(page).getByRole('button').last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(1100);
+
+  await pressButton(dismiss);
+  await expect(pill(page)).toHaveAccessibleName(ON_APPOINTMENTS);
+  await expect(pill(page)).toBeFocused();
+  await expect(dismiss).toHaveCount(0);
+  expect(await writes(page)).toBe(1);
+  await pill(page).click();
+  await expect(panel(page)).toContainText('Không có việc nào đang chạy.');
+});
+
+test('"Sao lưu ngay" while a backup runs says so; Thử lại while a backup file is read says so and runs nothing', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  await holdSlowReads(page);
+  await page.goto('/#/settings');
+  const bar = page.getByRole('dialog', { name: 'Ô lệnh' });
+  const backupNow = async () => {
+    await page.keyboard.press(paletteKey(page));
+    await bar.getByRole('combobox', { name: 'Ô lệnh' }).fill('sao luu');
+    await bar.getByRole('option', { name: /^Sao lưu ngay/ }).click();
+  };
+  await expect(backupButton(page)).toBeVisible();
+  await hold(page);
+  await backupNow();
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đang sao lưu');
+  await backupNow();
+  await expect(
+    page.getByText('Một lần sao lưu đang chạy: chạy lại lệnh khi lần đó xong.'),
+  ).toBeVisible();
+  await release(page);
+  await expect(backupExported(page)).toBeVisible();
+  expect(await writes(page)).toBe(1);
+
+  // A failure pressed while a backup file is read: a toast says why, and nothing is written.
+  await page.evaluate(() => (window.files.fail = true));
+  await pressButton(backupButton(page));
+  await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
+  await backupSection(page)
+    .getByLabel('Nhập backup')
+    .setInputFiles({
+      name: 'slow.p2cbackup',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{}'),
+    });
+  await expect(backupSection(page).getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
+  await page.evaluate(() => (window.files.fail = false));
+  await pressButton(pill(page));
+  await expect(page.getByText('Đang đọc file backup: chạy lại lệnh khi đọc xong.')).toBeVisible();
+  await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
+  expect(await writes(page)).toBe(2);
+  // The file read is refused (10b): closed, the failure pressed again runs.
+  await releaseRead(page);
+  const refused = page.getByRole('dialog', { name: 'Không nhập được file' });
+  await refused.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await pressButton(pill(page));
+  await expect(pill(page)).toHaveAccessibleName(BACKED_UP);
+  expect(await writes(page)).toBe(3);
 });

@@ -6,6 +6,7 @@ import {
   holdClock,
   lowestContrast,
   markOs,
+  paletteKey,
   pickFirstRm,
   pickScope,
   right,
@@ -1146,14 +1147,13 @@ test('"no result" of the command bar is said beside its list, not inside it (rev
 
 test('closed when what opened it is gone, the command bar gives the focus to the name of the screen (review #1491)', async ({
   page,
-  browserName,
 }) => {
   await page.goto('/#/appointments');
   const scope = page.getByRole('banner').getByRole('button', { name: /^Góc nhìn: / });
   await scope.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitemradio', { name: 'Toàn bộ' })).toBeFocused();
-  await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+  await page.keyboard.press(paletteKey(page));
   await expect(palette(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();

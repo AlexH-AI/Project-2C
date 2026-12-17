@@ -6,6 +6,7 @@ import {
   gotoDemo,
   gotoScreen,
   gotoSetup,
+  paletteKey,
   pickScope,
   pressButton,
   recordMoves,
@@ -443,7 +444,6 @@ test('Settings → Data shows the currency of the data, view only; Thiết lập
 
 test('the exe: Thiết lập lại backs the file up and writes nothing more; Quay về gives the app back as it was', async ({
   page,
-  browserName,
 }) => {
   await asExe(page);
   await createKycCustomer(page, 'Lan Thiết Lập');
@@ -469,7 +469,7 @@ test('the exe: Thiết lập lại backs the file up and writes nothing more; Qu
   await expect(restartNotice(page)).toBeVisible();
   expect(await page.evaluate(() => window.exe.events)).toEqual(['backup']);
   // The app under the setup takes no key: its command bar stays shut.
-  await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
+  await page.keyboard.press(paletteKey(page));
   await expect(page.getByRole('dialog', { name: 'Ô lệnh' })).toHaveCount(0);
   await expect(heading(page)).toBeFocused();
   // Escape again and again leaves the setup open, the focus where it was: Chromium closes a dialog

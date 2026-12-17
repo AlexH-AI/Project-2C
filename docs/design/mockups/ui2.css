@@ -645,7 +645,7 @@ tr.open .tw .ic { transform: rotate(90deg); }
 /* ============ 14. Round b (T-417): palette, "Lưu ý", search that lights, rhythm, team identity ============ */
 /* Built only from the tokens of section 0; approved by the Owner at G3 on 12/11/2026. Rounded rectangles of this
    round take the rule of section 5: */
-.pal, .pal-o, .now-pill, .now-pop, .now-pop .ag, .job-row, .tmark, .icon-pick button, .cad i { border-radius: calc(var(--r) * var(--r-k)); corner-shape: var(--r-curve); }
+.pal, .pal-o, .now-pill, .now-x, .now-pop, .now-pop .ag, .job-row, .tmark, .icon-pick button, .cad i { border-radius: calc(var(--r) * var(--r-k)); corner-shape: var(--r-curve); }
 
 /* Command palette (ý 09). The focus level, like a dialog: on macOS it drops near the top of the window
    like Spotlight; on Windows 11 it opens from the search box of the title bar. Four groups: Khách hàng,
@@ -697,6 +697,12 @@ tr.open .tw .ic { transform: rotate(90deg); }
 .now-pill.done .ic { color: var(--ok); }
 .now-pill.fail { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent); }
 .now-pill.fail .ic { color: var(--danger); }
+/* Bỏ qua of a failure (anh chọn 13/12): a small button of its own right after the pill, a click on the pill still a retry; a narrow window
+   keeps it. */
+.now-x { flex: none; width: 34px; height: 34px; margin-left: 6px; display: inline-grid; place-items: center; --r: var(--r-control); background: var(--fill-1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px var(--hairline); color: var(--text-2); transition: background var(--t-1), transform var(--t-3) var(--spring-snappy); }
+.now-x:hover { background: var(--fill-2); color: var(--text); }
+.now-x:active { transform: scale(0.97); }
+.now-x .ic { width: 14px; height: 14px; }
 .now-bar { position: relative; width: 84px; height: 4px; flex: none; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
 .now-bar i { position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 400ms linear; }
 /* A narrow window keeps the time and what is left; the name goes first. A job keeps its bar and its

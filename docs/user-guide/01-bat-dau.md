@@ -189,6 +189,8 @@ Góc trên sidebar là logo Heritas L-CRM; chân sidebar có dòng trạng thái
 
 Phía trên mỗi màn là thanh công cụ: bên trái là tên màn, ở vài màn có thêm một dòng nhỏ dưới tên (Tổng quan và Báo cáo: kỳ, khoảng ngày được tính và góc nhìn đang xem; Lịch hẹn: đang xem team và RM nào; Khách hàng: số KH đang mở và đã đóng; Team & nhân sự: số team, TL, RM và người hỗ trợ); bên phải là nút con mắt [che tên KH](#che-tên-kh-khi-chiếu-màn-hình) (mọi màn), viên góc nhìn, viên kỳ (Tổng quan và Báo cáo) và nút chính của màn (**+ Lịch hẹn**, **+ Khách hàng**, **Xuất Excel**, **+ Nhân sự** và **+ Team**). Dòng dưới tên quá dài thì bị cắt bằng "…"; rê chuột lên để đọc đủ.
 
+Giữa tên màn và cụm nút là viên **Lưu ý**, ở mọi màn: giờ, tên KH của lịch hẹn kế tiếp theo góc nhìn đang chọn và thời gian còn lại ("còn 25 phút"); hết lịch hôm nay thì "Hết lịch hôm nay · kế tiếp …". Bấm viên để mở bảng hôm nay: mọi lịch của hôm nay, mục **Cần làm** và mục **Việc chạy nền**. Khi app xuất Excel, sao lưu hay phân tích AI, viên hiện việc đó và tiến độ, màn vẫn dùng được; xong thì viên ghi "Đã …" khoảng 3 giây. Việc không xong thì viên viền đỏ, ghi lý do và "bấm để thử lại", ở lại tới khi bạn bấm viên (chạy lại việc đó) hay bấm nút nhỏ × **Bỏ qua** ngay sau viên (việc không chạy lại, viên trở lại lịch kế tiếp). Việc còn phải chờ việc khác (đang đọc file backup, đang có một yêu cầu AI khác) thì bấm viên chỉ hiện thông báo nổi nói lý do.
+
 Trên thanh công cụ của các màn Tổng quan, Lịch hẹn, Khách hàng và Báo cáo có viên **góc nhìn**, ghi góc nhìn đang xem (lúc mở app là **Toàn bộ**). Bấm vào viên để mở menu **Góc nhìn**:
 
 | Chọn trong menu | Xem gì |

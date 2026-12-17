@@ -526,10 +526,14 @@ export function KycIntelligence({
     const ended = analysis.start((signal, call) => analyseCustomer(app, customerId, signal, call));
     // A job on "Lưu ý" too (VA9b-a): an analysis the validator refused is no analysis to use, so
     // it fails as an error does; Hủy, or nothing run (the gate, the data replaced), goes unsaid.
-    // Its Thử lại waits, as the buttons do, while the runner or this customer's web session is busy.
+    // Its Thử lại waits, as the buttons do, while the runner or this customer's web session is busy,
+    // and says which: both are of the app (`webOpenFor`), read as they are once this panel is gone.
     const job = background.start(`ai:${customerId}`, 'ai', customerId);
     const again = () => {
-      if (!runner.busy && !webOpenFor.has(customerId)) analyse();
+      if (runner.busy) return 'ai';
+      if (webOpenFor.has(customerId)) return 'web';
+      analyse();
+      return undefined;
     };
     void ended.then(
       (outcome) => {

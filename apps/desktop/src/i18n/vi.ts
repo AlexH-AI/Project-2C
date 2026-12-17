@@ -132,12 +132,15 @@ export const vi = {
   'jobs.reason.write': 'không ghi được file',
   'jobs.retryHint': 'bấm để thử lại',
   'jobs.retry': 'Thử lại',
+  'jobs.dismiss': 'Bỏ qua',
   'jobs.percent': '{value}%',
   'jobs.progress': 'Tiến độ',
   'jobs.busy.export': 'Một lần xuất Excel Báo cáo đang chạy: chạy lại lệnh khi lần đó xong.',
   'jobs.busy.forecast': 'Một lần xuất Excel Forecast đang chạy: chạy lại lệnh khi lần đó xong.',
   'jobs.busy.backup': 'Một lần sao lưu đang chạy: chạy lại lệnh khi lần đó xong.',
   'jobs.busy.read': 'Đang đọc file backup: chạy lại lệnh khi đọc xong.',
+  'jobs.busy.ai': 'Một yêu cầu AI khác đang chạy: thử lại khi yêu cầu đó xong.',
+  'jobs.busy.web': 'Đang phân tích KH này bằng ChatGPT web: thử lại khi lần đó xong.',
   'rmPicker.label': 'RM của team {team}',
   'rmPicker.title': 'Team {team} · {count} RM',
   'rmPicker.all': 'Cả team',
@@ -1705,7 +1708,7 @@ export const vi = {
   'settings.backup.exportFailed':
     'Chưa xuất được backup. Kiểm tra ổ đĩa và quyền ghi thư mục exports của thư mục dữ liệu rồi thử lại.',
   'settings.backup.exportTooLarge':
-    'Chưa xuất backup: dữ liệu lớn hơn {limitMb} MB nên file sẽ không nhập lại được. Dùng bản .db trong thư mục backups của thư mục dữ liệu thay cho file này: chép bản đó thành project2c.db khi app đã đóng.',
+    'Chưa xuất backup: dữ liệu lớn hơn {limitMb} MB nên file sẽ không nhập lại được. Dùng bản .db trong thư mục backups của thư mục dữ liệu thay cho file này: bản mới nhất là dữ liệu lúc mở app (đóng rồi mở lại app để có bản của dữ liệu hiện tại); chép bản đó thành project2c.db của thư mục dữ liệu khi app đã đóng.',
   'settings.backup.import': 'Nhập backup',
   // G-09a (mockup ngon-ngu-tien-te.html `paneHtml`): {currency} as `currencyName` writes it.
   'settings.backup.importHelp':

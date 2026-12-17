@@ -489,6 +489,9 @@ export const tabKey = (page: Page) => (onWebKit(page) ? 'Alt+Tab' : 'Tab');
 /** The keys that put the caret at the end of a text field: Ctrl+End on Windows, ⌘↓ on macOS. */
 export const endKey = (page: Page) => (onWebKit(page) ? 'Meta+ArrowDown' : 'Control+End');
 
+/** The keys that open the command bar (VA8): Ctrl+K on Windows, ⌘K on macOS. */
+export const paletteKey = (page: Page) => (onWebKit(page) ? 'Meta+k' : 'Control+k');
+
 /**
  * Presses `button` as a person who goes on from it with the keyboard. A click on Windows, which
  * gives the button the focus. On macOS a click gives a button no focus (WebKit, as Safari), so
@@ -502,6 +505,31 @@ export async function pressButton(button: Locator) {
 /** Stops the page's clock: a toast shown from now on stays until the test moves the clock on. */
 export const holdClock = async (page: Page) =>
   page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
+
+/** The window of a page whose read of a `slow…` file waits for `releaseRead`. */
+interface HeldRead {
+  releaseRead: (fail: boolean) => void;
+}
+
+/**
+ * Before `goto`: the read of a backup file named `slow…`, as a big one on a slow disk, waits until
+ * `releaseRead` lets it go on or fail (DR6-200).
+ */
+export const holdSlowReads = (page: Page) =>
+  page.addInitScript(() => {
+    const text = Blob.prototype.text;
+    Blob.prototype.text = function (this: Blob) {
+      if (!(this instanceof File && this.name.startsWith('slow'))) return text.call(this);
+      return new Promise<string>((resolve, reject) => {
+        (window as unknown as HeldRead).releaseRead = (fail) =>
+          fail ? reject(new Error('read failed')) : resolve(text.call(this));
+      });
+    };
+  });
+
+/** Lets the read `holdSlowReads` holds go on, or fail. */
+export const releaseRead = (page: Page, fail = false) =>
+  page.evaluate((failed) => (window as unknown as HeldRead).releaseRead(failed), fail);
 
 /**
  * Opens the screen at `path` (`/#/…`) as `page.goto` does on Chromium: a page already at that

@@ -2,7 +2,13 @@ export { openDatabase } from './database';
 export type { Database, OpenDatabaseOptions, Sources } from './database';
 export { LATEST_SCHEMA_VERSION } from './migrations';
 export type { Migration } from './migrations';
-export { exportBackup, importBackup, MAX_BACKUP_BYTES } from './backup';
+export {
+  backupTooLarge,
+  exportBackup,
+  importBackup,
+  MAX_BACKUP_BYTES,
+  MAX_BACKUP_MB,
+} from './backup';
 export type { ImportedBackup } from './backup';
 export { countCustomerRecords, countRecords } from './counts';
 export type { CustomerRecordCounts, RecordCounts } from './counts';

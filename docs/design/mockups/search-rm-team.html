@@ -425,7 +425,7 @@
             <div class="row"><span class="lbl">Cửa sổ hẹp (dưới 1240 px)</span><button class="now-pill narrow"><span class="now-face"><span class="live"></span><b class="num">14:00</b><span class="who"><span class="kh" data-kh="T. M. H.">Trần Minh Huệ</span></span><span class="sep muted">·</span><span class="left num">còn 25 phút</span></span></button></div>
             <div class="row"><span class="lbl">Đang chạy nền</span><button class="now-pill busy"><span class="now-face"><svg class="ic"><use href="#i-export" /></svg><span class="who">Đang xuất Excel Báo cáo</span><span class="now-bar"><i style="--p: 0.6"></i></span><span class="num left">60%</span></span></button></div>
             <div class="row"><span class="lbl">Xong (tự trở lại sau khoảng 3 giây)</span><button class="now-pill done"><span class="now-face"><svg class="ic"><use href="#i-check" /></svg><b class="who">Đã xuất Bao-cao_2026-11.xlsx</b></span></button></div>
-            <div class="row"><span class="lbl">Lỗi (ở lại tới khi bấm)</span><button class="now-pill fail"><span class="now-face"><svg class="ic"><use href="#i-alert" /></svg><b class="who">Xuất Excel Báo cáo không xong · bấm để thử lại</b></span></button></div>
+            <div class="row"><span class="lbl">Lỗi (ở lại tới khi bấm thử lại, hay bấm × Bỏ qua)</span><button class="now-pill fail"><span class="now-face"><svg class="ic"><use href="#i-alert" /></svg><b class="who">Xuất Excel Báo cáo không xong · bấm để thử lại</b></span></button><button class="now-x" aria-label="Bỏ qua" title="Bỏ qua"><svg class="ic"><use href="#i-x" /></svg></button></div>
             <div class="row"><span class="lbl">Hết lịch hôm nay</span><button class="now-pill"><span class="now-face"><svg class="ic"><use href="#i-clock" /></svg><span class="who">Hết lịch hôm nay</span><span class="sep muted">·</span><span class="left num">kế tiếp T4 11/11 09:00</span></span></button></div>
           </div>
         </div>
@@ -449,6 +449,7 @@
               <li><b>Theo góc nhìn đang chọn</b> trên thanh công cụ: Toàn bộ thì lịch kế tiếp của mọi RM; một team thì của team đó.</li>
               <li><b>Bảng hôm nay:</b> mọi lịch của hôm nay theo giờ, lịch kế tiếp nền vàng nhạt; buổi đã qua chưa ghi kết quả có nút <b>Ghi kết quả</b>; "Cần làm" dẫn tới Lịch hẹn và Forecast; "Việc chạy nền" ghi việc đang chạy và việc vừa xong.</li>
               <li><b>Việc chạy nền:</b> tên việc, thanh tiến độ, phần trăm; xong thì ghi "Đã xuất …" khoảng 3 giây rồi trở lại; lỗi thì viền đỏ và ở lại tới khi bấm để thử lại. Không chặn thao tác.</li>
+              <li><b>Việc lỗi có nút nhỏ × Bỏ qua</b> ngay sau viên (anh chọn 13/12/2026, G-09b): bấm × thì việc lỗi rời viên và danh sách, không chạy lại, viên trở lại lịch kế tiếp; bấm thân viên vẫn là thử lại. Thử lại phải chờ việc khác (đang đọc file backup, bộ chạy AI bận, đang phân tích KH bằng ChatGPT web) thì một thông báo nổi nói lý do. Cửa sổ hẹp vẫn giữ nút ×; phím Tab tới thân viên rồi tới ×.</li>
               <li><b>Cửa sổ hẹp:</b> bỏ tên KH, giữ giờ và thời gian còn lại; khi có việc chạy nền thì còn icon, thanh tiến độ và phần trăm. Ở 1100 × 700 thanh công cụ vẫn đủ chỗ cho mọi nút.</li>
               <li><b>Che tên KH</b> áp dụng cả ở viên này và bảng hôm nay.</li>
             </ul>

@@ -136,7 +136,8 @@ function JobFace({ job, name, narrow }: { job: BackgroundJob; name: string; narr
  * leaves out the name. A press opens the panel of today under it (`TodayPanel`); Esc, a press
  * outside or the focus going elsewhere closes it, the focus back on the pill (`useLayer`). A job
  * in the background takes the pill while it runs, a few seconds once done, and once failed until
- * a press runs it again (VA9b-a), whatever the screen; an ended analysis of a customer no longer
+ * a press runs it again (VA9b-a), whatever the screen, or Bỏ qua beside it drops it; Thử lại that
+ * waits for another job says so in a toast. An ended analysis of a customer no longer
  * there shows neither on the pill nor in the panel, one still running shows with no name
  * (`shownJobs`).
  */
@@ -165,6 +166,11 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
   const panel = useRef<HTMLDivElement>(null);
   const [recording, setRecording] = useState<AppointmentRow | null>(null);
   const toast = useToast();
+  // Thử lại of a failure, from the pill or its row: one that waits for another job says so.
+  const retry = (failure: BackgroundJob) => {
+    const block = failure.retry?.();
+    if (block) toast.show({ text: t(`jobs.busy.${block}`), tone: 'info' });
+  };
   // The focus in the panel once open.
   useEffect(() => {
     if (open) panel.current?.focus();
@@ -224,7 +230,7 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
         onClick={() => {
           if (!failed) return open ? close() : setOpen(true);
           setOpen(false);
-          job.retry?.();
+          retry(job);
         }}
         // A failure says what failed, why, and that a press runs it again: wider from 1440 px,
         // which reads it whole; a narrower window keeps the room of the name (review of PR 1766).
@@ -260,6 +266,22 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
           </>
         )}
       </button>
+      {/* Bỏ qua of a failure (Owner 13/12/2026): the pill is back on the next appointment, and the
+          focus with it. Its own button after the pill, kept by a narrow window too. */}
+      {failed && (
+        <button
+          type="button"
+          aria-label={t('jobs.dismiss')}
+          title={t('jobs.dismiss')}
+          onClick={() => {
+            background.dismiss(job.id);
+            pill.current?.focus();
+          }}
+          className="press btn-default ml-1.5 grid size-8.5 flex-none cursor-pointer place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <Mark of="close" stroke={2} className="size-3.5" />
+        </button>
+      )}
       {/* Gives up the part of a pixel the toolbar takes from the pill while it cuts the line
           under the name of the screen (`shrink-1000` of ScreenBar.tsx): taken from the words, it
           would end them in an ellipsis (Khách hàng at 1 100 px, review of PR 1507). */}
@@ -287,7 +309,7 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
             }}
             onRetry={(failure) => {
               close();
-              failure.retry?.();
+              retry(failure);
             }}
             onClose={close}
           />

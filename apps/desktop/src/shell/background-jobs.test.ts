@@ -48,14 +48,45 @@ describe('background jobs', () => {
   });
 
   it('keeps a failure on the pill until it is run again, which runs the same job', () => {
-    const run = vi.fn(() => jobs.start('backup', 'backup'));
+    const run = vi.fn(() => {
+      jobs.start('backup', 'backup');
+      return undefined;
+    });
     jobs.start('backup', 'backup').fail(run);
     vi.advanceTimersByTime(60_000);
     expect(jobPillText(onPill()!)).toBe('Sao lưu không xong · bấm để thử lại');
-    onPill()!.retry!();
+    expect(onPill()!.retry!()).toBeUndefined();
     expect(run).toHaveBeenCalledOnce();
     // The new run of the backup takes the place of the failure.
     expect(jobs.list()).toMatchObject([{ kind: 'backup', state: 'running' }]);
+  });
+
+  it('gives why a retry ran nothing, the failure kept on the pill', () => {
+    jobs.start('backup', 'backup').fail(() => 'read');
+    expect(onPill()!.retry!()).toBe('read');
+    expect(jobs.list()).toMatchObject([{ kind: 'backup', state: 'failed', shown: true }]);
+  });
+
+  it('drops a failure dismissed, not run again: the pill and the list are empty', () => {
+    const run = vi.fn(() => undefined);
+    jobs.start('backup', 'backup').fail(run);
+    const heard = vi.fn();
+    jobs.subscribe(heard);
+    jobs.dismiss(onPill()!.id);
+    expect(jobs.list()).toEqual([]);
+    expect(onPill()).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it('dismisses only a failure: a job running or done stays', () => {
+    const running = jobs.start('export', 'export');
+    jobs.start('backup', 'backup').done();
+    for (const job of jobs.list()) jobs.dismiss(job.id);
+    expect(jobs.list().map((job) => job.state)).toEqual(['done', 'running']);
+    running.fail(() => undefined);
+    jobs.dismiss(jobs.list().find((job) => job.kind === 'export')!.id);
+    expect(jobs.list()).toMatchObject([{ kind: 'backup', state: 'done' }]);
   });
 
   it('puts the latest change on the pill: a failure comes back once a later job is done', () => {

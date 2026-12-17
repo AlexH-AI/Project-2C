@@ -1,6 +1,7 @@
-import { DbError, MAX_BACKUP_BYTES } from '@p2c/db';
+import { backupTooLarge, DbError, MAX_BACKUP_BYTES, MAX_BACKUP_MB } from '@p2c/db';
 import { describe, expect, it } from 'vitest';
-import { fileRefusal, oversized, refusedDialog } from './backup-file-view';
+import { t } from '../i18n';
+import { exportFailedText, fileRefusal, oversized, refusedDialog } from './backup-file-view';
 
 describe('fileRefusal', () => {
   it('names the two currencies of a file in another one as a sentence does', () => {
@@ -19,12 +20,27 @@ describe('fileRefusal', () => {
   });
 });
 
+describe('exportFailedText', () => {
+  it('says data over the limit cannot be imported back, with the .db copy that can', () => {
+    const text = exportFailedText(backupTooLarge());
+    expect(text).toBe(t('settings.backup.exportTooLarge', { limitMb: MAX_BACKUP_MB }));
+    expect(text).toContain(`lớn hơn ${MAX_BACKUP_MB} MB`);
+  });
+
+  it('asks to check the disk for any other failure, another DbError too', () => {
+    const general = t('settings.backup.exportFailed');
+    expect(exportFailedText(new Error('disk full'))).toBe(general);
+    expect(exportFailedText('There is not enough space on the disk.')).toBe(general);
+    expect(exportFailedText(new DbError('BACKUP_INVALID', { rule: 1 }))).toBe(general);
+  });
+});
+
 describe('oversized', () => {
   it('refuses unread a file over the size an import reads, and only such a file', () => {
     expect(oversized({ size: MAX_BACKUP_BYTES })).toBeUndefined();
     expect(oversized({ size: MAX_BACKUP_BYTES + 1 })).toMatchObject({
       code: 'BACKUP_TOO_LARGE',
-      params: { limitMb: MAX_BACKUP_BYTES / 1024 / 1024 },
+      params: { limitMb: MAX_BACKUP_MB },
     });
   });
 });

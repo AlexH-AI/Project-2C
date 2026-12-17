@@ -1,13 +1,10 @@
 import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Page } from './fixtures';
-import { pickPeriodKind, pressButton } from './support';
+import { paletteKey, pickPeriodKind, pressButton } from './support';
 
 // VA8 (mockup search-rm-team.html #palette): the command bar, on every screen by ⌘K on macOS and
 // Ctrl K on Windows, or the magnifier of the toolbar on both. Four groups: customers, RMs, screens
 // and commands; ↑ ↓ pick, Enter opens, Esc or a press on what is dimmed closes.
-
-/** ⌘K on macOS (the WebKit project runs on a Mac), Ctrl K on Windows. */
-const paletteKey = (browserName: string) => (browserName === 'webkit' ? 'Meta+k' : 'Control+k');
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Ô lệnh' });
 const field = (page: Page) => palette(page).getByRole('combobox', { name: 'Ô lệnh' });
@@ -44,7 +41,6 @@ async function aCustomer(page: Page) {
 
 test('⌘K / Ctrl K opens the bar on every screen, a field being typed in too; again closes it', async ({
   page,
-  browserName,
 }) => {
   await page.goto('/#/overview');
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
@@ -59,11 +55,11 @@ test('⌘K / Ctrl K opens the bar on every screen, a field being typed in too; a
   ]) {
     await nav.getByRole('link', { name: screen }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(screen);
-    await page.keyboard.press(paletteKey(browserName));
+    await page.keyboard.press(paletteKey(page));
     await expect(field(page)).toBeFocused();
     // Nothing typed: the screens and the first commands.
     await expect(palette(page).getByRole('group')).toHaveText([/^Đi tới/, /^Lệnh/]);
-    await page.keyboard.press(paletteKey(browserName));
+    await page.keyboard.press(paletteKey(page));
     await expect(palette(page)).toBeHidden();
   }
 
@@ -72,7 +68,7 @@ test('⌘K / Ctrl K opens the bar on every screen, a field being typed in too; a
   await nav.getByRole('link', { name: 'Khách hàng' }).click();
   const search = page.getByRole('combobox', { name: 'Tìm khách hàng' });
   await search.fill('abc');
-  await search.press(paletteKey(browserName));
+  await search.press(paletteKey(page));
   await expect(field(page)).toBeFocused();
   await field(page).press('Escape');
   await expect(palette(page)).toBeHidden();
@@ -106,25 +102,25 @@ test('the eye and the magnifier are the same icon button of packages/ui', async 
   expect((await look(eye)).slice(0, 2)).toEqual([34, 34]);
 });
 
-test('↓ Enter opens a customer, an RM, a screen; a command runs', async ({ page, browserName }) => {
+test('↓ Enter opens a customer, an RM, a screen; a command runs', async ({ page }) => {
   const name = await aCustomer(page);
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   await open(page, plain(name), name);
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 
   // An RM: the first of the group for a syllable many names have.
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   await field(page).fill('nguyen');
   const rm = palette(page).getByRole('group', { name: 'RM' }).getByRole('option').first();
   const rmName = (await rm.locator('b').textContent())!;
   await open(page, 'nguyen', new RegExp(`^RM ${rmName}`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(rmName);
 
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   await open(page, 'bao cao', /^Báo cáoMàn/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
 
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   await open(page, 'che', 'Che / hiện tên khách hàng');
   const eye = page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' });
   await expect(eye).toHaveAttribute('aria-pressed', 'true');
@@ -132,10 +128,10 @@ test('↓ Enter opens a customer, an RM, a screen; a command runs', async ({ pag
 
 // The list is 470 px at most: ↑ ↓ bring the option picked into view of it, as `move()` of the
 // mockup does (ui2.js), ↑ from the first going round to the last.
-test('↑ ↓ keep the option picked in view of the list', async ({ page, browserName }) => {
+test('↑ ↓ keep the option picked in view of the list', async ({ page }) => {
   await page.goto('/#/overview');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   await field(page).fill('n');
   const list = palette(page).getByRole('listbox');
   expect(
@@ -159,7 +155,6 @@ test('↑ ↓ keep the option picked in view of the list', async ({ page, browse
 
 test('a command opens its dialog on its screen, from another screen or its own', async ({
   page,
-  browserName,
 }) => {
   await page.goto('/#/overview');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
@@ -170,7 +165,7 @@ test('a command opens its dialog on its screen, from another screen or its own',
   ] as const) {
     // Twice: from the screen before, then from its own screen.
     for (let again = 0; again < 2; again += 1) {
-      await page.keyboard.press(paletteKey(browserName));
+      await page.keyboard.press(paletteKey(page));
       await open(page, text, command);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(screen);
       const box = page.getByRole('dialog', { name: dialog });
@@ -183,14 +178,13 @@ test('a command opens its dialog on its screen, from another screen or its own',
 
 test('Sao lưu ngay exports a backup in Dữ liệu, from AI of Cài đặt too; Xuất Excel exports this month', async ({
   page,
-  browserName,
 }) => {
   await page.goto('/#/settings');
   await page
     .getByRole('navigation', { name: 'Mục cài đặt' })
     .getByRole('button', { name: 'AI' })
     .click();
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   const backup = page.waitForEvent('download');
   await open(page, 'backup', 'Sao lưu ngay');
   const file = await backup;
@@ -203,7 +197,7 @@ test('Sao lưu ngay exports a backup in Dữ liệu, from AI of Cài đặt too;
   // From Báo cáo on another period: the month of today comes back, then its file.
   await page.goto('/#/reports');
   await pickPeriodKind(page, 'Năm');
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   const report = page.waitForEvent('download');
   await open(page, 'xuat file', /^Xuất Excel Báo cáo tháng 09\/2026/);
   expect((await report).suggestedFilename()).toBe('bao-cao_2026-09_toan-bo_2026-09-15.xlsx');
@@ -214,10 +208,9 @@ test('Sao lưu ngay exports a backup in Dữ liệu, from AI of Cài đặt too;
 
 test('"xyz" finds nothing; masked, a customer is found by the real name and shown masked', async ({
   page,
-  browserName,
 }) => {
   const name = await aCustomer(page);
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   // DS-36: the words of the row of a customer and of an RM end in an ellipsis once too long for
   // the bar, so they are their own `title`, what a hover reads.
   const group = palette(page).getByRole('group', { name: 'Khách hàng' });
@@ -241,7 +234,7 @@ test('"xyz" finds nothing; masked, a customer is found by the real name and show
   await field(page).press('Escape');
 
   await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
-  await page.keyboard.press(paletteKey(browserName));
+  await page.keyboard.press(paletteKey(page));
   await field(page).fill(plain(name));
   await expect(group.getByRole('option').first()).toContainText(maskName(name));
   await expect(group).not.toContainText(name);
