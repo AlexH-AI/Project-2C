@@ -1554,7 +1554,8 @@ export const en: EnglishMessages = {
     'Customer {name} created for {rm}. This RM is outside the current view, so the customer does not show here; change the view to see them.',
   'customers.createdProfile': 'Customer profile →',
   'customer.notFound': 'This customer was not found (they may have been deleted).',
-  'customer.birth': '{date} ({age} years old)',
+  // `{age}` is not a count: no noun after it.
+  'customer.birth': '{date} (age {age})',
   'customer.team': 'Team {name}',
   // "Has policy", the customer's label, then the count of policies not cancelled.
   'customer.hasPolicies': { one: 'Has policy ({count})', other: 'Has policy ({count})' },
@@ -1580,7 +1581,8 @@ export const en: EnglishMessages = {
   'timeline.rf': 'counts as referral',
   'timeline.noRf': 'not a referral',
   'timeline.meetingWhen': '{when} · {status}',
-  'timeline.meeting': 'Appointment {number}',
+  // Only the meetings held are numbered (`kycTimeline`): "Meeting {n}" of `CONTEXT.md`.
+  'timeline.meeting': 'Meeting {number}',
   'timeline.meetingPlain': 'Appointment',
   'timeline.coordinators': '+ {roles}',
   'timeline.trigger': 'Trigger: {trigger}',
@@ -1593,8 +1595,8 @@ export const en: EnglishMessages = {
   'customerForm.name': 'Full name',
   'customerForm.rm': 'Assigned RM',
   'customerForm.birth': 'Date of birth (year or full date)',
-  'customerForm.birthYear': 'Birth year only, {year} · {age} years old in {now}',
-  'customerForm.birthFull': '{date} · {age} years old',
+  'customerForm.birthYear': 'Birth year only, {year} · age {age} in {now}',
+  'customerForm.birthFull': '{date} · age {age}',
   'customerForm.gender': 'Gender',
   'customerForm.genderUnknown': 'Unknown',
   'customerForm.stage': 'Starting stage',
@@ -1713,4 +1715,5 @@ export const en: EnglishMessages = {
   'kycNote.open': '+ KYC note',
   'extraction.button': 'AI extraction',
   'extraction.tooShort': 'Note too short',
+  'error.NAME_REQUIRED': 'Enter a name.',
 };

@@ -503,19 +503,23 @@ test('Customers, a new customer and its profile, its stage and its policies in E
   await menu.getByRole('menuitemradio', { name: 'All', exact: true }).click();
   await expect(menu).toBeHidden();
 
-  // A new customer: a date of birth refused, then the line under it and what KYC records.
+  // A new customer: saved with no name, no RM and a date of birth that does not exist, then the
+  // line under the date and what KYC records.
   await page.getByRole('button', { name: '+ Customer' }).click();
   const creating = page.getByRole('dialog', { name: 'New customer' });
   await expectEnglishPage(page, 'New customer');
-  await creating.getByRole('textbox', { name: 'Full name' }).fill('Quinn Harlow');
-  await creating.getByRole('combobox', { name: 'Assigned RM' }).selectOption({ index: 1 });
   const birth = creating.getByRole('textbox', { name: /^Date of birth/ });
   await birth.fill('31/02/1984');
   await creating.getByRole('button', { name: 'Save customer' }).click();
-  await expect(creating.getByText('This date does not exist.')).toBeVisible();
-  await expectEnglishPage(page, 'New customer, a date of birth refused');
+  await expect(creating.getByText('Not saved — 3 fields need fixing')).toBeVisible();
+  for (const refusal of ['Enter a name.', 'Choose the assigned RM.', 'This date does not exist.']) {
+    await expect(creating.getByText(refusal, { exact: true })).toBeVisible();
+  }
+  await expectEnglishPage(page, 'New customer, refused');
+  await creating.getByRole('textbox', { name: /^Full name/ }).fill('Quinn Harlow');
+  await creating.getByRole('combobox', { name: /^Assigned RM/ }).selectOption({ index: 1 });
   await birth.fill('3/4/1984');
-  await expect(creating.getByText('3 Apr 1984 · 42 years old', { exact: true })).toBeVisible();
+  await expect(creating.getByText('3 Apr 1984 · age 42', { exact: true })).toBeVisible();
   await creating.getByRole('radio', { name: 'Female' }).check();
   await expect(creating.getByText(/^The date of birth and gender are also written/)).toBeVisible();
   await expectEnglishPage(page, 'New customer, filled in');
@@ -526,7 +530,7 @@ test('Customers, a new customer and its profile, its stage and its policies in E
   // The profile: its head, its timeline, its policies.
   await main.getByRole('link', { name: /Quinn Harlow/ }).click();
   const head = main.locator('section[aria-labelledby="customer-name"]');
-  await expect(head).toContainText('Female · 03/04/1984 (42 years old)');
+  await expect(head).toContainText('Female · 03/04/1984 (age 42)');
   await expect(head).toContainText('No policy yet');
   await expectEnglishIn(page, head, 'the head of a profile');
   const timeline = main.getByRole('region', { name: 'Timeline' });
@@ -547,7 +551,7 @@ test('Customers, a new customer and its profile, its stage and its policies in E
   await head.getByRole('button', { name: 'Edit profile' }).click();
   const editing = page.getByRole('dialog', { name: 'Edit profile · Quinn Harlow' });
   await editing.getByRole('textbox', { name: /^Date of birth/ }).fill('1985');
-  await expect(editing.getByText('Birth year only, 1985 · 41 years old in 2026')).toBeVisible();
+  await expect(editing.getByText('Birth year only, 1985 · age 41 in 2026')).toBeVisible();
   await expect(editing.getByText(/\(the facts change → a new KYC version\)\.$/)).toBeVisible();
   await expectEnglishIn(page, editing, 'Edit profile');
   await editing.getByRole('button', { name: 'Delete customer…' }).click();
@@ -658,7 +662,7 @@ test("a sample customer's timeline of meetings and policies in English", async (
   await expectEnglishIn(page, timeline, 'the timeline of a sample profile');
   const filter = timeline.getByRole('radiogroup', { name: 'Filter the timeline' });
   await filter.getByRole('radio', { name: 'Appointments' }).click();
-  await expect(timeline.getByText(/^Appointment \d+/).first()).toBeVisible();
+  await expect(timeline.getByText(/^Meeting \d+/).first()).toBeVisible();
   await expectEnglishIn(page, timeline, 'the appointments of the timeline');
 });
 

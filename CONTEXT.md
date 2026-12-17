@@ -166,6 +166,7 @@ Khách hàng:
 | lên nhóm / hạ nhóm | up a stage / down a stage | (G-14a) |
 | Ngày ghi nhận KH | Date added | hộp KH mới (G-14a) |
 | Chưa rõ (giới tính) | Unknown | (G-14a) |
+| {n} tuổi | age {n} | tuổi không là số đếm: không danh từ sau số, "(age 42)" (G-14a) |
 | Dòng thời gian | Timeline | khối của hồ sơ KH (G-14a) |
 | Ghi chú hệ thống | System note | ghi chú KYC nguồn "Hệ thống" ("System") (G-14a) |
 | tạo KH / sau cuộc gặp | customer created / after a meeting | lý do chuyển nhóm ở dòng thời gian (G-14a) |
