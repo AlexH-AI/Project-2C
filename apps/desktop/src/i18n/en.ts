@@ -1969,9 +1969,11 @@ export const en: EnglishMessages = {
   'aiError.httpBare': 'OpenCode reported an error (HTTP {status}).',
   'aiError.status': '{message} (HTTP {status})',
   'aiError.settingsLink': 'Settings → AI',
-  // G-14b, by the Owner's choice for Issues 1817 and 1818: the errors of later rounds that the
-  // KYC note dialog says itself, so that it reads in English whole.
+  // G-14b, by the Owner's choice for Issues 1817 and 1818: keys of later rounds that its parts show,
+  // so that those read in English whole: the errors the KYC note dialog says itself, and the plan
+  // KYC Intelligence names before a first analysis on OpenCode.
   'error.KYC_NOTE_EMPTY': 'Each fact must go with a note that has text: enter the note.',
   'error.INVALID_KYC_VALUE':
     'This value is not valid for this field (e.g. the number of children is a whole number).',
+  'settingsAi.plan.GO': 'Go plan',
 };
