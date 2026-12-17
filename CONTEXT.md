@@ -159,6 +159,16 @@ Khách hàng:
 | Tìm KH | Find customer | phần C |
 | Khách hàng theo nhóm | Customers by stage | khối của Tổng quan (G-12) |
 | Ảnh chụp cuối ngày {ngày} | Snapshot at the end of {date} | số KH theo nhóm của một ngày (G-12) |
+| Sửa hồ sơ | Edit profile | nút của hồ sơ KH (G-14a) |
+| Chuyển nhóm (nút lưu của hộp) | Change stage | nút mở hộp và tiêu đề hộp: "Stage change" (G-14a) |
+| Nhóm ban đầu / Nhóm mới | Starting stage / New stage | hộp KH mới, hộp Chuyển nhóm (G-14a) |
+| hiện tại / mở lại | current / reopen | chữ cạnh nhóm trong hộp Chuyển nhóm (G-14a) |
+| lên nhóm / hạ nhóm | up a stage / down a stage | (G-14a) |
+| Ngày ghi nhận KH | Date added | hộp KH mới (G-14a) |
+| Chưa rõ (giới tính) | Unknown | (G-14a) |
+| Dòng thời gian | Timeline | khối của hồ sơ KH (G-14a) |
+| Ghi chú hệ thống | System note | ghi chú KYC nguồn "Hệ thống" ("System") (G-14a) |
+| tạo KH / sau cuộc gặp | customer created / after a meeting | lý do chuyển nhóm ở dòng thời gian (G-14a) |
 
 Lịch hẹn:
 
@@ -220,6 +230,9 @@ Hợp đồng và chỉ số:
 | Tỷ lệ hủy | Cancellation rate | phần B |
 | Chỉ số của kỳ | Period metrics | |
 | {n} điểm % | {n} points | mức đổi của một tỷ lệ (G-12) |
+| Chưa có HĐ | No policy yet | nhãn KH, cạnh "Has policy" (G-14a) |
+| Phát hành (nút) / Lưu HĐ | Issue / Save policy | (G-14a) |
+| Ảnh hưởng chỉ số | Effect on metrics | hộp Sửa HĐ (G-14a) |
 
 Forecast và mục tiêu (phần D):
 
