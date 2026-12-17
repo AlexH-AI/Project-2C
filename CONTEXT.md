@@ -134,6 +134,8 @@ Người và team:
 | Tìm RM | Find RM | phần C |
 | KH của RM | RM's customers | phần C |
 | So sánh team | Team comparison | khối của Tổng quan (G-12) |
+| Người hỗ trợ | Support staff | IS / BD / BDM dùng chung mọi team, không có chỉ số (G-15) |
+| Nhân sự mới / Sửa nhân sự / Xóa nhân sự | New staff member / Edit staff member / Delete staff member | một người là "staff member" (G-15) |
 
 Khách hàng:
 
@@ -230,7 +232,7 @@ Hợp đồng và chỉ số:
 | Tỷ lệ chốt | Close rate | |
 | Tỷ lệ hủy | Cancellation rate | phần B |
 | Chỉ số của kỳ | Period metrics | |
-| {n} điểm % | {n} points | mức đổi của một tỷ lệ (G-12) |
+| {n} điểm % | {n} pp | mức đổi của một tỷ lệ (percentage points); không đổi theo số, nên không đọc "1 points" (G-12; G-15) |
 | Chưa có HĐ | No policy yet | nhãn KH, cạnh "Has policy" (G-14a) |
 | Phát hành (nút) / Lưu HĐ | Issue / Save policy | (G-14a) |
 | Ảnh hưởng chỉ số | Effect on metrics | hộp Sửa HĐ (G-14a) |
@@ -247,6 +249,7 @@ Forecast và mục tiêu (phần D):
 | Còn thiếu | Remaining | |
 | Nhịp cần mỗi tuần | Needed per week | |
 | Thiếu case size | Missing case size | |
+| KPI tháng · đạt | KPI · achieved | cột của Sổ số: tiêu đề một dòng, bảng vừa cửa sổ 1 100 px (G-15) |
 
 Báo cáo (phần E):
 
@@ -261,6 +264,7 @@ Báo cáo (phần E):
 | Tổng | Total | |
 | Xuất Excel | Export to Excel | |
 | In | Print | |
+| Sổ số | Ledger | công tắc của màn Báo cáo, cạnh Bản tin (G-15) |
 
 KYC:
 

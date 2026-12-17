@@ -225,7 +225,9 @@ export const en: EnglishMessages = {
   // E1a: the new columns of Sổ số (mockup bao-cao.html #ledger).
   'reports.ledger.appointments': 'Total appointments',
   'reports.ledger.open': 'Open customers',
-  'reports.ledger.target': 'Monthly target (KPI) · achieved',
+  // A heading of one line (review of PR 1402) in a table that fits the window of 1 100 px: KPI alone,
+  // as the Excel file's "KPI achieved".
+  'reports.ledger.target': 'KPI · achieved',
   // E5a, E5b: the sheets of the Excel file (mockup bao-cao.html `#excel`).
   'reports.excel.sheet.summary': 'Summary',
   'reports.excel.sheet.ledger': 'Team – RM',
@@ -302,6 +304,8 @@ export const en: EnglishMessages = {
   'reports.brief.same': 'Total FYP {amount}, level with {range}.',
   'reports.brief.up': 'up {value}',
   'reports.brief.down': 'down {value}',
+  // "the Ledger" is Sổ số, as the switch of the screen names it (`CONTEXT.md`, row Sổ số; review of
+  // PR 1720).
   'reports.brief.lead.notStarted':
     '{period} starts on {date}. Total FYP and the result metrics are not there yet; the appointments booked in the period still count in the Ledger.',
   'reports.brief.netBelow': 'Total policies {number}: {issued} issued, {cancelled} cancelled.',
@@ -317,8 +321,7 @@ export const en: EnglishMessages = {
   'reports.brief.cancelRate.changed': 'Cancellation rate {value}, {diff}.',
   'reports.brief.cancelRate.none': 'No cancellation rate ("—"): no policies issued in the period.',
   'reports.brief.closeRate': 'Close rate {value}.',
-  // E2a: page 1 of the Briefing. Sổ số has no row in the glossary yet: "Ledger", in the lead as in
-  // the switch of the screen (review of PR 1720).
+  // E2a: page 1 of the Briefing.
   'reports.brief.when': '{range} ({note})',
   'reports.brief.goal.left': '{amount} to go',
   'reports.brief.goal.exact': 'on target',
@@ -488,8 +491,8 @@ export const en: EnglishMessages = {
   'highlights.noneNext':
     'The sentences here are written by the app from the numbers of the period, by fixed rules.',
   'highlights.notStartedNext': 'Highlights are written from the numbers the period already has.',
-  'highlights.cancelRate.up': 'Cancellation rate {value}, up {diff} points',
-  'highlights.cancelRate.down': 'Cancellation rate {value}, down {diff} points',
+  'highlights.cancelRate.up': 'Cancellation rate {value}, up {diff} pp',
+  'highlights.cancelRate.down': 'Cancellation rate {value}, down {diff} pp',
   'highlights.cancelRate.before': '{range} was {value}',
   'highlights.weekName': 'Week {value}',
   'highlights.cancelledOnly': {
@@ -1222,7 +1225,7 @@ export const en: EnglishMessages = {
   'overview.up': '▲ {value}',
   'overview.down': '▼ {value}',
   'overview.same': '=',
-  'overview.points': '{value} points',
+  'overview.points': '{value} pp',
   'overview.comparedWith': 'vs. {value}',
   // As the formulas of Tỷ lệ hủy and Tổng số HĐ: "issued" with no noun, so that one policy issued
   // never reads "1 policies" (the mockup's "policies issued ÷ referrals").
@@ -1776,7 +1779,7 @@ export const en: EnglishMessages = {
   'kycNote.update': 'Update',
   'kycNote.conflict': 'Mark as conflict',
   'kycNote.modeHelp':
-    'Update: the current value is superseded. Conflict: it is unclear which value is right; both are kept until resolved.',
+    'Update: the current value is superseded. Conflict: it is unclear which value is right; all values are kept until resolved.',
   'kycNote.add': 'Add fact',
   'kycNote.remove': 'Remove',
   'kycNote.removeLabel': 'Remove the fact {field}',
@@ -1799,7 +1802,7 @@ export const en: EnglishMessages = {
   'kycResolve.openLabel': 'Resolve · {field}',
   'kycResolve.title': 'Resolve · {field}',
   'kycResolve.body':
-    'Choose the right value; the other is superseded. The notes it came from stay as they are.',
+    'Choose the right value; the others are superseded. The notes they came from stay as they are.',
   'kycResolve.values': 'Right value',
   'kycResolve.pick': 'Choose the right value.',
   'kycResolve.value': '"{value}"',
@@ -1807,7 +1810,7 @@ export const en: EnglishMessages = {
   'kycResolve.systemSource': '{code} · customer profile {date}',
   'kycResolve.profileOnly': 'Birth year / gender can only keep the value of the customer profile.',
   'kycResolve.hint':
-    'Neither value right? Add a new KYC note with the right value — confirming the new value resolves the conflict too.',
+    'None of these values right? Add a new KYC note with the right value — confirming the new value resolves the conflict too.',
   'kycResolve.after': 'After saving: KYC v{number} · KYC gate {gate}',
   'kycResolve.save': 'Resolve',
   'kycConfirm.title': '+ Fact · {field}',
@@ -1976,4 +1979,132 @@ export const en: EnglishMessages = {
   'error.INVALID_KYC_VALUE':
     'This value is not valid for this field (e.g. the number of children is a whole number).',
   'settingsAi.plan.GO': 'Go plan',
+  // G-15: Báo cáo (the rows of Sổ số, the export) and Team management (the teams, the staff and
+  // their dialogs), in the terms of `CONTEXT.md` § Ngôn ngữ và thuật ngữ tiếng Anh. Mốc is
+  // "Interval"; a month mark has its number as the other month labels do ("Month 10").
+  'reports.total': 'Total',
+  'reports.summaryMeta': { one: '{name} · {rm} RM', other: '{name} · {rm} RMs' },
+  'reports.tables': 'Report tables',
+  'reports.byTeam': 'By team',
+  'reports.byMark': 'By interval',
+  'reports.mark.day': '{weekday} {date}',
+  'reports.mark.month': 'Month {month}',
+  'reports.mark.range': '{from}–{to}',
+  'reports.mark.weekdays': '{from}–{to}',
+  'reports.mark.until': 'up to {date}',
+  'reports.mark.today': 'today',
+  'reports.mark.noted': '{name} ({note})',
+  'reports.col.team': 'Team',
+  'reports.col.rm': 'RM',
+  'reports.col.mark': 'Interval',
+  'reports.col.met': 'Met',
+  'reports.col.missed': 'Rescheduled – cancelled – no-show',
+  'reports.col.unrecorded': 'Outcome not recorded',
+  'reports.col.planned': 'Scheduled',
+  'reports.col.total': 'Total',
+  'reports.exporting': 'Exporting…',
+  'reports.exported': {
+    one: 'Report exported · {sheets} sheet: {where}',
+    other: 'Report exported · {sheets} sheets: {where}',
+  },
+  'reports.exportFailed': 'Could not export the report',
+  'reports.exportFailedHelpWeb': 'The file could not be made. The data in the app is not affected.',
+  'reports.exportBuildFailedHelp':
+    'The Excel file could not be made. Try again; if it still fails, open the app again. The data in the app is not affected.',
+  'reports.excel.period': '{period} ({range})',
+  'reports.excel.mtd': 'MTD {range}',
+  // The file name stays ASCII letters, digits, `-` and `_`, as the exe's export command takes it.
+  'reports.excel.file': 'report',
+  'reports.excel.fileRange': '{from}-to-{to}',
+  // Four counts: a label before each, as the line of Customers ("Open customers: 884 · closed: 65"),
+  // so one team never reads "1 teams".
+  'team.summary': 'Teams: {teams} · TL: {tl} · RM: {rm} · support staff: {shared}',
+  'team.add': '+ Team',
+  'team.list': 'Teams',
+  'team.count': { one: 'TL · {rm} RM', other: 'TL · {rm} RMs' },
+  'team.countNoLead': { one: 'no TL yet · {rm} RM', other: 'no TL yet · {rm} RMs' },
+  'team.none': 'No teams yet.',
+  'team.shared': 'Support staff',
+  'team.sharedHelp': 'IS / BD / BDM only coordinate appointments; they have no metrics.',
+  'team.sharedNone': 'No support staff yet.',
+  'team.members': 'Members of team {name}',
+  'team.noLead': 'no TL yet',
+  'team.addLead': '+ Add TL',
+  'team.leadOf': 'TL',
+  'team.empty': 'The team has no RM yet.',
+  'team.colName': 'Full name',
+  'team.colRole': 'Role',
+  'team.delete': 'Delete team',
+  'team.new': 'New team',
+  'team.nameLabel': 'Team name',
+  'team.create': 'Create team',
+  'team.save': 'Save',
+  'team.cancel': 'Cancel',
+  'team.close': 'Close',
+  'team.deleteTitle': 'Delete team {name}?',
+  'team.deleteBody':
+    'A soft delete: the team leaves the lists and its past data stays; restore it in Settings → Trash.',
+  'team.deleteConfirm': 'Delete',
+  'team.colOpen': 'Open customers',
+  'team.colAppointments': 'Appointments, 30 days',
+  'team.colIssued': 'Policies issued {year}',
+  'team.colActions': 'Actions',
+  'person.add': '+ Staff',
+  'person.new': 'New staff member',
+  'person.editShort': 'Edit',
+  'person.editOf': 'Edit {name}',
+  'person.name': 'Full name',
+  'person.role': 'Role',
+  'person.team': 'Team',
+  'person.pickTeam': 'Choose a team',
+  'person.noTeam': 'No team',
+  'person.help':
+    'An RM or a TL needs a team; leave it empty for IS, BD, BDM. Moving an RM to another team: past metrics follow the current team (v1 keeps no history of team moves).',
+  'person.create': 'Add',
+  'person.delete': 'Delete staff member',
+  'person.deleteUnsaved':
+    'There are unsaved changes: Save to keep them, or discard them to delete the staff member.',
+  'person.deleteDiscard': 'Discard changes and delete the staff member',
+  'person.deleteTitle': 'Delete {name}?',
+  'person.deleteSub': '{role} · {team}',
+  'person.deleteBody':
+    'A soft delete: the staff member leaves the lists and past data stays; restore them in Settings → Trash.',
+  'person.inUse': 'Cannot delete yet — this {role} still has data',
+  'person.inUseCustomers': {
+    one: '{count} assigned customer',
+    other: '{count} assigned customers',
+  },
+  // Two counts: a label before each, so that one never reads "1 appointments".
+  'person.inUseRecords':
+    'Recorded for this RM — appointments: {appointments}, policies: {policies}',
+  'person.inUseCoordinating': {
+    one: 'Coordinator of {count} appointment',
+    other: 'Coordinator of {count} appointments',
+  },
+  'person.inUseReviewing': {
+    one: 'Outcome reviewer of {count} appointment',
+    other: 'Outcome reviewer of {count} appointments',
+  },
+  'person.inUseHelp':
+    'Move the customers to another RM first (Edit profile). Past appointments and policies stay with the RM they were recorded for, so the RM stays in the data — consider keeping them instead of deleting.',
+  'person.inUseReviewerHelp':
+    'First take this staff member off as outcome reviewer of those appointments (in Edit outcome), or keep them instead of deleting.',
+  'person.inUseCoordinatorHelp':
+    'The coordinator of a Rescheduled or Scheduled appointment cannot be changed — keep them instead of deleting.',
+  'person.inUseSupportHelp':
+    'Take this staff member off as outcome reviewer of those appointments (in Edit outcome); the coordinator of a Rescheduled or Scheduled appointment cannot be changed — keep them instead of deleting.',
+  'person.inUseTrash':
+    'Deleted customers have data of theirs too: {customer}. Empty Trash (Settings → Trash) deletes that data for good; restoring a customer and moving them to another RM moves only Scheduled appointments.',
+  'person.inUseSupportTrash':
+    'Deleted customers have appointments of theirs too: {customer}. Empty Trash (Settings → Trash) deletes those appointments for good; restoring a customer lets you edit an appointment with an outcome (Edit outcome), while Scheduled and Rescheduled ones go only when Trash is emptied.',
+  'person.inUseTrashMore': {
+    one: '{customer} and {count} other customer',
+    other: '{customer} and {count} other customers',
+  },
+  // G-15, by the Owner's choice for Issues 1817 and 1818: keys of later rounds that the dialogs of
+  // Team management say themselves, so that those read in English whole.
+  'error.TEAM_NAME_TAKEN': 'There is already a team "{name}".',
+  'error.TEAM_HAS_MEMBERS':
+    'The team still has staff: move or delete all of them before deleting the team.',
+  'error.TEAM_REQUIRED': 'Every {role} must belong to a team.',
 };

@@ -87,6 +87,9 @@ const JSZip = createRequire(createRequire(import.meta.url).resolve('exceljs'))('
   }>;
 };
 
+/** A letter only Vietnamese writes, as `isVietnamese` of e2e/support.ts reads a page. */
+const VIETNAMESE = /[ăâêôơưđàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/iu;
+
 const META: ReportWorkbookMeta = {
   period: 'Tháng 10/2026 (MTD 01/10 – 15/10/2026)',
   scope: 'Toàn bộ',
@@ -1392,6 +1395,63 @@ describe('exportReport', () => {
       expect(write).not.toHaveBeenCalled();
     } finally {
       vi.doUnmock('exceljs');
+      vi.resetModules();
+    }
+  });
+
+  // G-15: the file of data in USD is in English whole. The labels a module builds as it loads
+  // (`REPORT_COLUMNS`) take the language of the run then, as the app loads its screens once the
+  // language is set: so the modules are loaded again after the data is in USD.
+  it('writes every sheet in English, its name and file name too, for a Month, a Week and a Year', async () => {
+    vi.resetModules();
+    const language = await import('../../i18n/language');
+    language.setDataCurrency('USD', 'vi');
+    try {
+      const { exportReport: exportInEnglish } = await import('./report-workbook');
+      const { viewingText: viewingInEnglish } = await import('../overview/overview-view');
+      /** The words of the data, not the app's: the names of its people. */
+      const names = data.people.map((person) => person.name);
+      const sheets = new Set<string>();
+      const files: string[] = [];
+      const left: string[] = [];
+      for (const kind of ['month', 'week', 'year'] as const) {
+        const period = kind === 'month' ? report.period : periodOf(kind, today);
+        const viewing = viewingInEnglish({ period, scope: ALL }, today, data.people, data.teams);
+        const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<undefined>>(
+          async () => undefined,
+        );
+        await exportInEnglish({ ...report, period, viewing }, write);
+        const [name, bytes] = write.mock.calls[0]!;
+        files.push(name);
+        const workbook = new ExcelJS.Workbook();
+        await workbook.xlsx.load(bytes.buffer);
+        for (const sheet of workbook.worksheets) {
+          sheets.add(sheet.name);
+          sheet.eachRow((row) =>
+            row.eachCell((cell) => {
+              const words = names.reduce((text, person) => text.replaceAll(person, ''), cell.text);
+              if (VIETNAMESE.test(words))
+                left.push(`${kind} ${sheet.name}!${cell.address}: ${words}`);
+            }),
+          );
+        }
+      }
+      expect(left).toEqual([]);
+      expect([...sheets]).toEqual([
+        'Summary',
+        'Team – RM',
+        'By interval',
+        'Policies cancelled',
+        'Trends',
+        'Definitions',
+        'Forecast',
+      ]);
+      expect(files).toEqual([
+        'report_2027-01_all_2027-03-10.xlsx',
+        'report_2027-03-08-to-2027-03-14_all_2027-03-10.xlsx',
+        'report_2027_all_2027-03-10.xlsx',
+      ]);
+    } finally {
       vi.resetModules();
     }
   });
