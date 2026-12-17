@@ -1508,6 +1508,9 @@ export const en: EnglishMessages = {
   'customerForm.cancel': 'Cancel',
   'customerForm.rmPick': 'Choose an RM',
   'error.RM_REQUIRED': 'Choose the assigned RM.',
+  // Shown under the date of Edit meeting outcome as it is typed, not only on a refused command.
+  'error.OUTCOME_IN_FUTURE':
+    'The appointment is not due yet: Met and No-show can be recorded only once its date is today or past.',
   'stage.ON_HOLD': 'On hold',
   'stage.LOST': 'Lost opportunity',
   'customer.appointments': 'Appointments',

@@ -358,8 +358,14 @@ test('Appointments and the dialogs of an appointment in English: no Vietnamese l
   // Editing the outcome, and deleting the appointment, which takes back the stage change.
   await detail.getByRole('button', { name: 'Edit outcome' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit meeting outcome' });
-  await expect(edit.getByRole('textbox', { name: /^Appointment date/ })).toBeVisible();
+  const meetingDay = edit.getByRole('textbox', { name: /^Appointment date/ });
+  await expect(meetingDay).toBeVisible();
   await expectEnglishPage(page, 'Edit meeting outcome');
+  // A Met meeting moved after today: the field says so as it is typed.
+  await meetingDay.fill('16/09/2026');
+  await expect(edit.getByText(/^The appointment is not due yet: Met and No-show/)).toBeVisible();
+  await expectEnglishPage(page, 'Edit meeting outcome, a day after today');
+  await meetingDay.fill('15/09/2026');
   await edit.getByRole('button', { name: 'Delete appointment' }).click();
   const deleting = page.getByRole('dialog', { name: /^Delete the appointment of 15\/09\/2026/ });
   await expect(
