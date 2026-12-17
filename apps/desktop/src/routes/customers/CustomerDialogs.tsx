@@ -41,6 +41,7 @@ import {
   ageOn,
   allowedStages,
   birthLabel,
+  birthRead,
   parseBirthDate,
   parseRecordDate,
   stageDirection,
@@ -231,7 +232,7 @@ export function CustomerFormDialog({
     birth.ok && birth.birth
       ? 'month' in birth.birth
         ? t('customerForm.birthFull', {
-            date: birthLabel(birth.birth),
+            date: birthRead(birth.birth, appLanguage()),
             age: ageOn(birth.birth, today),
           })
         : t('customerForm.birthYear', {

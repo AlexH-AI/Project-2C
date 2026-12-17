@@ -16,6 +16,7 @@ import {
   ageOn,
   allowedStages,
   birthLabel,
+  birthRead,
   birthSortKey,
   customerBoard,
   isLivePolicy,
@@ -311,6 +312,16 @@ describe('birthLabel', () => {
   it('shows the year alone, or the full date', () => {
     expect(birthLabel({ year: 1984 })).toBe('1984');
     expect(birthLabel({ year: 1984, month: 3, day: 12 })).toBe('12/03/1984');
+  });
+});
+
+// The line under the birth field of the customer dialog: the month named in English, as the
+// other lines under a date field (golden so-va-tien-te.md §7); the field keeps dd/mm/yyyy.
+describe('birthRead', () => {
+  it('names the month in English, and writes the date in numbers in Vietnamese', () => {
+    expect(birthRead({ year: 1984, month: 4, day: 3 }, 'en')).toBe('3 Apr 1984');
+    expect(birthRead({ year: 1984, month: 4, day: 3 }, 'vi')).toBe('03/04/1984');
+    expect(birthRead({ year: 1900, month: 12, day: 31 }, 'en')).toBe('31 Dec 1900');
   });
 });
 

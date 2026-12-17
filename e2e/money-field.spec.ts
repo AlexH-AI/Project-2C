@@ -98,17 +98,17 @@ test('every money field in EUR says how the app reads the marks, and offers 1,50
   await expect(dialog).toHaveCount(0);
 
   // The FYP of a policy submitted, then issued.
-  await main.getByRole('button', { name: '+ Hợp đồng' }).click();
+  await main.getByRole('button', { name: '+ Policy' }).click();
   dialog = page.getByRole('dialog');
   const submitted = dialog.getByPlaceholder(CENTS_EXAMPLE);
   await expectEmptyGuided(submitted);
   await expectThousandsOffered(dialog, submitted);
-  await dialog.getByRole('textbox', { name: /^Ngày nộp/ }).fill('10/9');
+  await dialog.getByRole('textbox', { name: /^Submission date/ }).fill('10/9');
   await submitted.fill('1,500');
   await expect(submitted).toHaveAccessibleDescription(EUR_GUIDE);
-  await dialog.getByRole('button', { name: 'Lưu HĐ' }).click();
+  await dialog.getByRole('button', { name: 'Save policy' }).click();
   await expect(dialog).toHaveCount(0);
-  await main.getByRole('button', { name: /^Phát hành HĐ nộp 10\/09\/2026/ }).click();
+  await main.getByRole('button', { name: /^Issue the policy submitted 10\/09\/2026/ }).click();
   dialog = page.getByRole('dialog');
   const issued = dialog.getByPlaceholder(CENTS_EXAMPLE);
   await expect(issued).toHaveValue('€1,500.00');

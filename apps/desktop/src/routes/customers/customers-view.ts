@@ -7,13 +7,16 @@ import {
   compareDates,
   formatDate,
   formatIsoDate,
+  formatPeriodIn,
   isPipelineStage,
   normalizeText,
   parseQuickDate,
+  periodOf,
   scopeMatcher,
   type CalendarDate,
   type ClosedStage,
   type CustomerStage,
+  type Language,
   type QuickDateError,
   type Person,
   type PipelineStage,
@@ -216,6 +219,13 @@ export function allowedStages(current: CustomerStage): CustomerStage[] {
 export function birthLabel(birth: BirthDate): string {
   return 'month' in birth ? formatDate(birth) : String(birth.year);
 }
+
+/**
+ * A full date of birth read back under its field, where there is room (golden so-va-tien-te.md
+ * §7): "3 Apr 1984" in English, "03/04/1984" in Vietnamese. The field keeps dd/mm/yyyy.
+ */
+export const birthRead = (birth: CalendarDate, language: Language): string =>
+  formatPeriodIn(periodOf('day', birth), language);
 
 /**
  * What the "Ngày sinh" column sorts by: "1984" or "1984-03-12", so the days of birth come in

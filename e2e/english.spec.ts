@@ -438,6 +438,234 @@ test('Appointments and the dialogs of an appointment in English: no Vietnamese l
   expect(await vietnameseIn(page, block)).toEqual([]);
 });
 
+/**
+ * A part of a customer's profile, or a dialog over it, read in English (G-14a, Issue 1819): the
+ * rest of the profile, its KYC card and KYC Intelligence, is G-14b's (Issue 1820).
+ */
+async function expectEnglishIn(page: Page, area: Locator, place: string) {
+  expect(await vietnameseIn(page, area), place).toEqual([]);
+}
+
+// G-14a (Issue 1819): Khách hàng, its dialogs and a new customer's profile read in English. The
+// screen and the New customer dialog over it are read whole; over a profile, the head, the
+// timeline, the policies and each dialog, as the rest of a profile is KYC (G-14b).
+test('Customers, a new customer and its profile, its stage and its policies in English: no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/customers');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customers');
+  const main = page.getByRole('main');
+  for (const stage of ['N4', 'N3', 'N2', 'N1', 'On hold', 'Lost opportunity']) {
+    await expect(main.getByRole('region', { name: stage, exact: true })).toBeVisible();
+  }
+  await expect(screenSub(page)).toHaveText(/^Open customers: [\d,]+ · closed: [\d,]+$/);
+  await expectEnglishPage(page, 'Customers, Kanban');
+
+  // The search: customers found, then none.
+  const search = main.getByRole('combobox', { name: 'Find customer' });
+  await search.fill('K-');
+  await expect(main.getByRole('listbox', { name: 'Matching customers' })).toBeVisible();
+  await expectEnglishPage(page, 'Customers, a search');
+  await search.fill('zzqx');
+  await expect(main.getByText('No customer matches "zzqx"')).toBeVisible();
+  await expectEnglishPage(page, 'Customers, a search with no match');
+  await main.getByRole('button', { name: 'Clear search' }).click();
+
+  // The table, then a team in view with its RMs to filter by.
+  const views = main.getByRole('radiogroup', { name: 'View as' });
+  await views.getByRole('radio', { name: 'Table' }).click();
+  const table = main.getByRole('table');
+  for (const column of [
+    'Customer ID',
+    'Full name',
+    'Stage',
+    'Date of birth',
+    'Policies',
+    'Since',
+  ]) {
+    await expect(table.getByRole('columnheader', { name: column })).toBeVisible();
+  }
+  await expectEnglishPage(page, 'Customers, the table');
+  await views.getByRole('radio', { name: 'Kanban' }).click();
+  await page.getByRole('button', { name: /^View: / }).click();
+  const menu = page.getByRole('menu', { name: 'View' });
+  await menu
+    .getByRole('menuitem')
+    .filter({ has: page.getByText('Team Horizon', { exact: true }) })
+    .click();
+  await menu.getByRole('menuitemradio', { name: 'All of the team', exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(screenSub(page)).toHaveText(/^All of Horizon · Open customers: /);
+  const rms = main.getByRole('region', { name: 'RMs of team Horizon' });
+  await rms.getByRole('button').nth(1).click();
+  await expectEnglishPage(page, 'Customers, an RM of a team picked');
+  await page.getByRole('button', { name: /^View: / }).click();
+  await menu.getByRole('menuitemradio', { name: 'All', exact: true }).click();
+  await expect(menu).toBeHidden();
+
+  // A new customer: saved with no name, no RM and a date of birth that does not exist, then the
+  // line under the date and what KYC records.
+  await page.getByRole('button', { name: '+ Customer' }).click();
+  const creating = page.getByRole('dialog', { name: 'New customer' });
+  await expectEnglishPage(page, 'New customer');
+  const birth = creating.getByRole('textbox', { name: /^Date of birth/ });
+  await birth.fill('31/02/1984');
+  await creating.getByRole('button', { name: 'Save customer' }).click();
+  await expect(creating.getByText('Not saved — 3 fields need fixing')).toBeVisible();
+  for (const refusal of ['Enter a name.', 'Choose the assigned RM.', 'This date does not exist.']) {
+    await expect(creating.getByText(refusal, { exact: true })).toBeVisible();
+  }
+  await expectEnglishPage(page, 'New customer, refused');
+  await creating.getByRole('textbox', { name: /^Full name/ }).fill('Quinn Harlow');
+  await creating.getByRole('combobox', { name: /^Assigned RM/ }).selectOption({ index: 1 });
+  await birth.fill('3/4/1984');
+  await expect(creating.getByText('3 Apr 1984 · age 42', { exact: true })).toBeVisible();
+  await creating.getByRole('radio', { name: 'Female' }).check();
+  await expect(creating.getByText(/^The date of birth and gender are also written/)).toBeVisible();
+  await expectEnglishPage(page, 'New customer, filled in');
+  await creating.getByRole('button', { name: 'Save customer' }).click();
+  await expect(creating).toHaveCount(0);
+  await expectEnglishPage(page, 'Customers, the customer created');
+
+  // The profile: its head, its timeline, its policies.
+  await main.getByRole('link', { name: /Quinn Harlow/ }).click();
+  const head = main.locator('section[aria-labelledby="customer-name"]');
+  await expect(head).toContainText('Female · 03/04/1984 (age 42)');
+  await expect(head).toContainText('No policy yet');
+  await expectEnglishIn(page, head, 'the head of a profile');
+  const timeline = main.getByRole('region', { name: 'Timeline' });
+  await expect(timeline).toContainText('customer created');
+  await expectEnglishIn(page, timeline, 'the timeline of a new customer');
+  await timeline
+    .getByRole('radiogroup', { name: 'Filter the timeline' })
+    .getByRole('radio', { name: 'Appointments' })
+    .click();
+  await expect(timeline.getByText('No entries.')).toBeVisible();
+  await expectEnglishIn(page, timeline, 'the timeline filtered to nothing');
+  await timeline.getByRole('button', { name: 'Clear filter' }).click();
+  const policies = main.getByRole('region', { name: 'Policies', exact: true });
+  await expect(policies).toContainText('No policies yet.');
+  await expectEnglishIn(page, policies, 'no policies yet');
+
+  // Edit profile, which says what saving writes in KYC, and Delete customer from it.
+  await head.getByRole('button', { name: 'Edit profile' }).click();
+  const editing = page.getByRole('dialog', { name: 'Edit profile · Quinn Harlow' });
+  await editing.getByRole('textbox', { name: /^Date of birth/ }).fill('1985');
+  await expect(editing.getByText('Birth year only, 1985 · age 41 in 2026')).toBeVisible();
+  await expect(editing.getByText(/\(the facts change → a new KYC version\)\.$/)).toBeVisible();
+  await expectEnglishIn(page, editing, 'Edit profile');
+  await editing.getByRole('button', { name: 'Delete customer…' }).click();
+  const deleting = page.getByRole('dialog', { name: 'Delete Quinn Harlow?' });
+  await expect(deleting.getByText('KYC notes', { exact: true })).toBeVisible();
+  await expectEnglishIn(page, deleting, 'Delete customer');
+  await page.keyboard.press('Escape');
+  await expect(deleting).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(editing).toHaveCount(0);
+
+  // Stage change: up to N3 by hand, then to On hold, whose dialog offers to reopen.
+  for (const [to, after] of [
+    ['N3', 'up a stage'],
+    ['On hold', ''],
+  ] as const) {
+    await head.getByRole('button', { name: 'Stage change' }).click();
+    const changing = page.getByRole('dialog', { name: 'Stage change · Quinn Harlow' });
+    await changing
+      .getByRole('radiogroup', { name: 'New stage' })
+      .getByRole('radio', { name: new RegExp(`^${to}`) })
+      .check();
+    await expect(changing.getByText(/^After saving:/)).toContainText(after);
+    await expectEnglishIn(page, changing, `Stage change to ${to}`);
+    await changing.getByRole('button', { name: 'Change stage' }).click();
+    await expect(changing).toHaveCount(0);
+  }
+  await expect(timeline).toContainText('manual change · not a referral');
+  await expectEnglishIn(page, timeline, 'the timeline of manual stage changes');
+  await head.getByRole('button', { name: 'Stage change' }).click();
+  const reopening = page.getByRole('dialog', { name: 'Stage change · Quinn Harlow' });
+  await expect(reopening.getByText(/^A closed customer reopens only to N3/)).toBeVisible();
+  await expect(reopening.getByRole('radio', { name: 'N3 reopen' })).toBeVisible();
+  await expectEnglishIn(page, reopening, 'Stage change of a closed customer');
+  await page.keyboard.press('Escape');
+  await expect(reopening).toHaveCount(0);
+
+  // A policy submitted in August, issued in September, cancelled, edited, then deleted.
+  await policies.getByRole('button', { name: '+ Policy' }).click();
+  const submitting = page.getByRole('dialog', { name: 'New policy · submitted' });
+  await submitting.getByRole('textbox', { name: /^Submission date/ }).fill('20/8');
+  await submitting.getByRole('textbox', { name: /^Submitted FYP/ }).fill('1,500');
+  await expectEnglishIn(page, submitting, 'New policy');
+  await submitting.getByRole('button', { name: 'Save policy' }).click();
+  await expect(submitting).toHaveCount(0);
+  await expect(policies.getByRole('listitem')).toContainText('Submitted 20/08 · $1.5K');
+  await expectEnglishIn(page, policies, 'a policy submitted');
+  await expect(head).toContainText('Has policy (1)');
+  await expectEnglishIn(page, head, 'the head of a profile with a policy');
+
+  await policies.getByRole('button', { name: /^Issue the policy submitted 20\/08\/2026/ }).click();
+  const issuing = page.getByRole('dialog', { name: 'Issue policy' });
+  await issuing.getByRole('textbox', { name: /^Issue date/ }).fill('3/9');
+  await expect(issuing.getByText(/ · 14 days after the submission$/)).toBeVisible();
+  await expect(issuing.getByText(/^A policy submitted in 08\/2026 still counts/)).toBeVisible();
+  await expectEnglishIn(page, issuing, 'Issue policy');
+  await issuing.getByRole('button', { name: 'Issue', exact: true }).click();
+  await expect(issuing).toHaveCount(0);
+  await expectEnglishIn(page, policies, 'a policy issued');
+
+  await policies.getByRole('button', { name: /^Cancel the policy submitted 20\/08\/2026/ }).click();
+  const cancelling = page.getByRole('dialog', { name: 'Cancel policy' });
+  await expectEnglishIn(page, cancelling, 'Cancel policy');
+  await cancelling.getByRole('button', { name: 'Cancel policy' }).click();
+  await expect(cancelling).toHaveCount(0);
+  await expectEnglishIn(page, policies, 'a policy cancelled');
+
+  await policies.getByRole('button', { name: /^Edit the policy submitted 20\/08\/2026/ }).click();
+  const changingPolicy = page.getByRole('dialog', { name: 'Edit policy · Quinn Harlow' });
+  await changingPolicy.getByRole('textbox', { name: /^Issued FYP/ }).fill('1,200');
+  await expect(
+    changingPolicy.getByText(/^Issued FYP of 09\/2026 for RM .+: down \$300\.00$/),
+  ).toBeVisible();
+  await changingPolicy.getByRole('button', { name: 'Undo cancellation' }).click();
+  await expectEnglishIn(page, changingPolicy, 'Edit policy');
+  await changingPolicy.getByRole('button', { name: 'Delete policy…' }).click();
+  const deletingPolicy = page.getByRole('dialog', {
+    name: 'Delete the policy submitted 20/08/2026',
+  });
+  await expectEnglishIn(page, deletingPolicy, 'Delete policy');
+  await deletingPolicy.getByRole('button', { name: 'Delete policy' }).click();
+  await expect(deletingPolicy).toHaveCount(0);
+  await expect(policies).toContainText('No policies yet.');
+});
+
+// G-14a: a customer of the English sample set with meetings and policies, its profile read in
+// English where it is G-14a's: the timeline of notes, meetings and stage changes after them, and
+// the policies.
+test("a sample customer's timeline of meetings and policies in English", async ({ page }) => {
+  await gotoDemo(page, 'USD', '#/customers');
+  const main = page.getByRole('main');
+  await main
+    .getByRole('region', { name: 'N1', exact: true })
+    .getByRole('link')
+    .filter({ hasText: /\d+ polic(y|ies)/ })
+    .first()
+    .click();
+  const head = main.locator('section[aria-labelledby="customer-name"]');
+  await expect(head).toContainText(/Has policy \(\d+\)/);
+  await expectEnglishIn(page, head, 'the head of a sample profile');
+  const policies = main.getByRole('region', { name: 'Policies', exact: true });
+  await expect(policies.getByRole('listitem').first()).toBeVisible();
+  await expectEnglishIn(page, policies, 'the policies of a sample profile');
+
+  const timeline = main.getByRole('region', { name: 'Timeline' });
+  await expect(timeline).toContainText('after a meeting');
+  await expect(timeline.getByRole('button', { name: /^AI extraction/ }).first()).toBeVisible();
+  await expectEnglishIn(page, timeline, 'the timeline of a sample profile');
+  const filter = timeline.getByRole('radiogroup', { name: 'Filter the timeline' });
+  await filter.getByRole('radio', { name: 'Appointments' }).click();
+  await expect(timeline.getByText(/^Meeting \d+/).first()).toBeVisible();
+  await expectEnglishIn(page, timeline, 'the appointments of the timeline');
+});
+
 // The smallest window of the app (tauri.conf.json, 1 100 × 700) leaves a quarter of the year 98 px
 // with the tokens of Windows, 96.5 with those of macOS: the total of a quarter stays inside it, and
 // the bar of a month with no appointment reads whole (review of PR 1895). Every quarter and bar of
@@ -455,26 +683,33 @@ test('the year of Appointments in English at 1 100 × 700, either system: each t
   const year = main.getByRole('region', { name: '2026 calendar' });
   await expect(year.getByRole('button', { name: /^December 2026: 0 appointments/ })).toBeVisible();
   const found: Record<string, string[]> = {};
+  // The bars measured, one per month: a cell built otherwise finds none, and is not read as fine.
+  const bars: Record<string, number> = {};
   for (const os of ['win', 'mac'] as const) {
     await markOs(page, os);
     for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
       found[`${os} ${quarter}`] = await sticksOut(year.getByRole('group', { name: quarter }));
     }
-    found[`${os} bars cut`] = await year.evaluate((root) =>
+    const measured = await year.evaluate((root) =>
       [...root.querySelectorAll('button')].flatMap((month) => {
         const bar = month.querySelector(':scope > span[aria-hidden="true"]');
-        return bar && bar.scrollHeight > bar.clientHeight ? [month.textContent ?? ''] : [];
+        return bar ? [{ cut: bar.scrollHeight > bar.clientHeight, month: month.textContent }] : [];
       }),
     );
+    bars[os] = measured.length;
+    found[`${os} bars cut`] = measured.flatMap(({ cut, month }) => (cut ? [month ?? ''] : []));
   }
-  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
+  expect({ found, bars }).toEqual({
+    found: Object.fromEntries(Object.keys(found).map((key) => [key, []])),
+    bars: { win: 12, mac: 12 },
+  });
 });
 
-// The other places of the shell: the foot of a long table and the page of a screen that failed.
-// The screens around them are translated by later rounds (G-13, G-14a), so only the place is read.
+// The other places of the shell: the foot of a long table and the page of a screen that failed,
+// on Khách hàng. Only the place is read here: the screen itself is G-14a's, read whole in its case.
 test('the foot of a long table and the page of a failed screen in English', async ({ page }) => {
   await gotoDemo(page, 'USD', '#/customers');
-  await page.getByRole('radio', { name: 'Bảng' }).click();
+  await page.getByRole('radio', { name: 'Table' }).click();
   const shown = page.getByText(/^Showing 100 of [\d,]+ customers$/);
   await expect(shown).toBeVisible();
   expect(await vietnameseIn(page, shown)).toEqual([]);
@@ -557,19 +792,19 @@ test('the exe in English: saving, a save that failed, and closing over it', asyn
 });
 
 // G-10: the suggested questions of the hạng mục KYC still missing, the SYSTEM note the profile
-// writes in KYC and the head of its version, in English. The dialog keeps its Vietnamese labels
-// until G-13, the rest of the KYC card until G-14b.
+// writes in KYC and the head of its version, in English. The rest of the KYC card keeps its
+// Vietnamese labels until G-14b.
 test('a new customer in English: the suggested questions of the missing KYC, the profile note', async ({
   page,
 }) => {
   await gotoDemo(page, 'USD', '#/customers');
-  await page.getByRole('button', { name: '+ Khách hàng' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Khách hàng mới' });
-  await dialog.getByRole('textbox', { name: 'Họ tên' }).fill('Quinn Harlow');
-  await dialog.getByRole('combobox', { name: 'RM phụ trách' }).selectOption({ index: 1 });
-  await dialog.getByRole('textbox', { name: /^Ngày sinh/ }).fill('1984');
-  await dialog.getByRole('radio', { name: 'Nữ' }).check();
-  await dialog.getByRole('button', { name: 'Lưu KH' }).click();
+  await page.getByRole('button', { name: '+ Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New customer' });
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Quinn Harlow');
+  await dialog.getByRole('combobox', { name: 'Assigned RM' }).selectOption({ index: 1 });
+  await dialog.getByRole('textbox', { name: /^Date of birth/ }).fill('1984');
+  await dialog.getByRole('radio', { name: 'Female' }).check();
+  await dialog.getByRole('button', { name: 'Save customer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('link', { name: /Quinn Harlow/ }).click();
 
@@ -582,7 +817,7 @@ test('a new customer in English: the suggested questions of the missing KYC, the
   await expect(questions.getByText('Goals & timeline')).toBeVisible();
   expect(await vietnameseIn(page, questions)).toEqual([]);
 
-  const update = page.getByRole('region', { name: 'Dòng thời gian' }).getByRole('listitem').first();
+  const update = page.getByRole('region', { name: 'Timeline' }).getByRole('listitem').first();
   await expect(update).toContainText('KYC update 15/09/2026');
   await expect(update).toContainText('Customer profile: birth year 1984; gender Female');
 });
@@ -658,6 +893,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <div style="content-visibility: hidden">Bỏ qua<div style="display: contents">Không vẽ</div></div>
       <select size="3"><option hidden>Ẩn</option><option style="display: none">Ẩn nữa</option><option>One</option></select>
       <select><option label="English">Tiếng Việt</option></select>
+      <button aria-labelledby="heard-as">X</button>
+      <span id="heard-as" hidden aria-label="Close">Đóng</span>
     </main>`);
   expect(await vietnameseTextOn(page)).toEqual([]);
 
@@ -666,7 +903,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
   // when its own shows it, the choice a closed select shows (not its other choices), every choice
   // of a select drawn as a list and the label of their group, the `label` a choice draws instead
   // of its text, and a hidden text a control shown names as its name or its description, or the
-  // `aria-label` of that hidden element, which is what is heard of it.
+  // `aria-label` of that hidden element, which is what is heard of it, or else the `aria-label` of a
+  // part of it.
   await page.setContent(`
     <main>
       <button aria-label="Đóng hộp" title="Đóng">x</button>
@@ -685,6 +923,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <span id="name" hidden>Biểu đồ</span>
       <button id="close" aria-labelledby="said-as">X</button>
       <span id="said-as" hidden aria-label="Đóng">Close</span>
+      <button id="pictured" aria-labelledby="icon">x</button>
+      <span id="icon" hidden><span role="img" aria-label="Biểu tượng"></span></span>
     </main>`);
   const found = await vietnameseTextOn(page);
   expect(found).toEqual(
@@ -704,7 +944,15 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       { text: 'Số liệu ở bảng', where: 'main > button#chart @aria-describedby' },
       { text: 'Biểu đồ', where: 'main > button#named @aria-labelledby' },
       { text: 'Đóng', where: 'main > button#close @aria-labelledby' },
+      { text: 'Biểu tượng', where: 'main > button#pictured @aria-labelledby' },
     ]),
   );
-  expect(found).toHaveLength(15);
+  expect(found).toHaveLength(16);
+  // `vietnameseIn` keeps what an area shows, a word typed decomposed too, and nothing else.
+  expect(await vietnameseIn(page, page.locator('#cancel'))).toEqual([
+    { text: 'Hủy', where: 'main > p#cancel' },
+  ]);
+  expect(await vietnameseIn(page, page.locator('#rm'))).toEqual([
+    { text: 'Tất cả RM', where: 'main > select#rm' },
+  ]);
 });
