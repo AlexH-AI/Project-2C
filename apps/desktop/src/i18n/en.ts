@@ -1502,4 +1502,19 @@ export const en: EnglishMessages = {
   'outcomeEdit.delete': 'Delete appointment',
   'outcomeEdit.deleteBlocked': 'Deleting is blocked too',
   'outcomeEdit.save': 'Save',
+  // G-13, by the Owner's choice of 17/12/2026 (Issue 1818): keys of later rounds that the dialogs
+  // of an appointment and the block of appointments of a customer's profile show, so that those
+  // read in English whole.
+  'customerForm.cancel': 'Cancel',
+  'customerForm.rmPick': 'Choose an RM',
+  'error.RM_REQUIRED': 'Choose the assigned RM.',
+  'stage.ON_HOLD': 'On hold',
+  'stage.LOST': 'Lost opportunity',
+  'customer.appointments': 'Appointments',
+  'customer.next': 'Book next',
+  'customer.nextLabel': 'Book next after the appointment of {date}',
+  'customer.colActions': 'Actions',
+  'customer.appointmentsHelp':
+    '"Book next" = Book next appointment (on every past appointment) · a long note shows its first line · coordinators are in the timeline',
+  'customer.noAppointments': 'No appointments for this customer yet.',
 };

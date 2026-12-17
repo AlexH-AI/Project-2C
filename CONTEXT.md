@@ -189,6 +189,7 @@ Lịch hẹn:
 | Tính RF / Không tính RF | Counts as referral / Not a referral | Owner 12/11: "RF: referal" |
 | Ghi kết quả / Sửa kết quả | Record outcome / Edit outcome | nút (G-13) |
 | Lịch hẹn tiếp theo / Tạo lịch hẹn tiếp theo | Next appointment / Book next appointment | (G-13) |
+| Hẹn tiếp | Book next | nút ở dòng lịch hẹn của hồ sơ KH (G-13) |
 | Phối hợp | Coordinator | ô lọc của Lịch hẹn (G-13) |
 | Lịch tháng {tháng} / Lịch năm {năm} | {month} calendar / {year} calendar | (G-13) |
 | Quý {n} | Q{n} | lịch năm (G-13) |
