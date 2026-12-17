@@ -225,8 +225,6 @@ export interface StartOver {
   readonly backup: string | undefined;
   /** Quay về dữ liệu đang dùng: the data takes writes again, as it was. Not while `finish` writes. */
   back(): void;
-  /** The data in use, which `back` returns to and `finish` replaces. */
-  readonly data: AppData;
 }
 
 export interface OpenAppDataOptions {
@@ -606,7 +604,6 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     const started: StartOver = {
       setup,
       backup,
-      data: app,
       back: () => {
         if (waiting && !writing) end();
       },

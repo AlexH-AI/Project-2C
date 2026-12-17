@@ -98,6 +98,8 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
   // Thiết lập lại opens over the app, the focus on its first heading; Quay về gives it to the title of
   // the app's screen, as a screen opened does (T-584).
   const layer = useRef<HTMLDialogElement>(null);
+  // What had the focus when Escape was pressed on that layer.
+  const escaped = useRef<Element | null>(null);
   useEffect(() => {
     const dialog = layer.current;
     if (!dialog) return;
@@ -427,12 +429,24 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
   );
   if (!restart) return screen;
   // Over the app, which stays as it was under it for Quay về: a modal dialog, so that neither the
-  // focus nor a key of the app (⌘K) reaches it. Escape leaves it open.
+  // focus nor a key of the app (⌘K) reaches it. Escape leaves it open: Chromium lets a page refuse
+  // it only while the user has activation left, then closes the dialog anyway (DR-58, as `Dialog`
+  // of @p2c/ui), so it opens again at once, the focus where it was.
   return (
     <dialog
       ref={layer}
       aria-labelledby={`${id}-h`}
-      onCancel={(event) => event.preventDefault()}
+      onCancel={(event) => {
+        escaped.current = document.activeElement;
+        event.preventDefault();
+      }}
+      onClose={(event) => {
+        const dialog = event.currentTarget;
+        if (!dialog.isConnected) return;
+        dialog.showModal();
+        const back = escaped.current;
+        (back instanceof HTMLElement && dialog.contains(back) ? back : heading.current)?.focus();
+      }}
       className="m-0 h-screen max-h-none w-screen max-w-none border-0 bg-transparent p-0 text-fg"
     >
       {screen}

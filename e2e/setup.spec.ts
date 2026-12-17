@@ -472,6 +472,12 @@ test('the exe: Thiết lập lại backs the file up and writes nothing more; Qu
   await page.keyboard.press(browserName === 'webkit' ? 'Meta+k' : 'Control+k');
   await expect(page.getByRole('dialog', { name: 'Ô lệnh' })).toHaveCount(0);
   await expect(heading(page)).toBeFocused();
+  // Escape again and again leaves the setup open, the focus where it was: Chromium closes a dialog
+  // anyway once the user has no activation left (DR-58), and nothing shows under this one.
+  for (let n = 0; n < 4; n++) await page.keyboard.press('Escape');
+  await expect(restartNotice(page)).toBeVisible();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await expect(heading(page)).toBeFocused();
 
   await button(page, 'Quay về dữ liệu đang dùng').click();
   const title = page.getByRole('heading', { level: 1, name: 'Cài đặt' });
