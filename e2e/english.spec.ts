@@ -1190,10 +1190,30 @@ function vietnameseCells(workbook: Awaited<ReturnType<typeof readWorkbook>>) {
   });
 }
 
-// G-15 (Issue 1821): Báo cáo read in English whole: every page of Bản tin, in print preview too, for
-// All, a team and an RM; the export line and the file it downloads; Sổ số, its five tables either
-// way of grouping the rows, over a Month, a Year and a Week, and a period not started.
-test('Reports in English: the Briefing, the export, the five tables of the Ledger: no Vietnamese left', async ({
+/** The scope of the toolbar set to team Horizon from All, as the Overview case does. */
+async function pickEnglishTeam(page: Page) {
+  const menu = page.getByRole('menu', { name: 'View' });
+  await page.getByRole('button', { name: /^View: / }).click();
+  await menu
+    .getByRole('menuitem')
+    .filter({ has: page.getByText('Team Horizon', { exact: true }) })
+    .click();
+  await menu.getByRole('menuitemradio', { name: 'All of the team', exact: true }).click();
+  await expect(menu).toBeHidden();
+}
+
+/** Then one of its RMs: the menu opens on the team in view. */
+async function pickEnglishRm(page: Page) {
+  const menu = page.getByRole('menu', { name: 'View' });
+  await page.getByRole('button', { name: /^View: / }).click();
+  await menu.getByRole('menuitemradio').filter({ hasNotText: /^All/ }).first().click();
+  await expect(menu).toBeHidden();
+}
+
+// G-15 (Issue 1821): Báo cáo read in English whole, Bản tin first: every page, in print preview
+// too, for All, a team and an RM, and for a period not started; the export line and the file it
+// downloads.
+test('Reports in English: every page of the Briefing and the export: no Vietnamese left', async ({
   page,
 }) => {
   await gotoDemo(page, 'USD', '#/reports');
@@ -1220,29 +1240,34 @@ test('Reports in English: the Briefing, the export, the five tables of the Ledge
   await expectEnglishPage(page, 'the export line');
   expect(vietnameseCells(await readWorkbook(file))).toEqual([]);
 
-  // A team, then one of its RMs: the Briefing of each.
-  await page.getByRole('button', { name: /^View: / }).click();
-  const menu = page.getByRole('menu', { name: 'View' });
-  await menu
-    .getByRole('menuitem')
-    .filter({ has: page.getByText('Team Horizon', { exact: true }) })
-    .click();
-  await menu.getByRole('menuitemradio', { name: 'All of the team', exact: true }).click();
-  await expect(menu).toBeHidden();
+  // A team, then one of its RMs: the Briefing of each; then a period not started.
+  await pickEnglishTeam(page);
   await expect(main.getByRole('article', { name: /^Page \d of 4$/ })).toHaveCount(4);
   await expectEnglishPage(page, 'the Briefing, team Horizon');
-  await page.getByRole('button', { name: /^View: / }).click();
-  await menu.getByRole('menuitemradio').filter({ hasNotText: /^All/ }).first().click();
-  await expect(menu).toBeHidden();
+  await pickEnglishRm(page);
   await expect(main.getByRole('article', { name: /^Page \d of 3$/ })).toHaveCount(3);
   await expectEnglishPage(page, 'the Briefing, an RM');
+  await englishPill(page).getByRole('button', { name: 'Next period' }).click();
+  await expect(main.getByRole('article', { name: 'Page 1 of 1' })).toBeVisible();
+  await expectEnglishPage(page, 'the Briefing of a period not started');
+});
 
-  // Sổ số of an RM: by interval alone; then of All, both ways of grouping the rows, a team open.
+// G-15 (Issue 1821): Sổ số read in English whole: of an RM, then of All, its five tables either way
+// of grouping the rows, over a Month, a Year and a Week, the marks of a Month, and a period not
+// started with its empty list of cancelled policies.
+test('Reports in English: the five tables of the Ledger, by team and by interval: no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/reports');
+  const main = page.getByRole('main');
   await englishFaces(page).getByRole('radio', { name: 'Ledger' }).click();
   const tabs = main.getByRole('radiogroup', { name: 'Ledger tables' });
+  await pickEnglishTeam(page);
+  await pickEnglishRm(page);
   await expect(main.getByText('By interval · single-RM view')).toBeVisible();
   await expectEnglishPage(page, 'the Ledger, an RM');
   await page.getByRole('button', { name: /^View: / }).click();
+  const menu = page.getByRole('menu', { name: 'View' });
   await menu.getByRole('menuitemradio', { name: 'All', exact: true }).click();
   await expect(menu).toBeHidden();
   const rows = main.getByRole('radiogroup', { name: 'Row grouping' });
@@ -1277,16 +1302,13 @@ test('Reports in English: the Briefing, the export, the five tables of the Ledge
     'Total',
   ]);
 
-  // A period not started: the Ledger and its empty list of cancelled policies, then the Briefing.
+  // A period not started, and its empty list of cancelled policies.
   await englishPill(page).getByRole('button', { name: 'Next period' }).click();
   await expect(main.getByText('Period has not started').first()).toBeVisible();
   await expectEnglishPage(page, 'the Ledger of a period not started');
   await tabs.getByRole('radio', { name: 'Policies cancelled' }).click();
   await expect(main.getByText('No policies cancelled in this period')).toBeVisible();
   await expectEnglishPage(page, 'the Ledger, no policies cancelled');
-  await englishFaces(page).getByRole('radio', { name: 'Briefing' }).click();
-  await expect(main.getByRole('article', { name: 'Page 1 of 1' })).toBeVisible();
-  await expectEnglishPage(page, 'the Briefing of a period not started');
 });
 
 /** The list of teams in English (`teamList` of team.spec.ts finds the Vietnamese). */
@@ -1320,7 +1342,7 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   for (const column of ['Full name', 'Role', 'Open customers', 'Appointments, 30 days']) {
     await expect(horizon.getByRole('columnheader', { name: column })).toBeVisible();
   }
-  await expect(horizon.getByRole('columnheader', { name: 'Policies issued 2026' })).toBeVisible();
+  await expect(horizon.getByRole('columnheader', { name: 'Policies in 2026' })).toBeVisible();
   await expect(main.getByRole('region', { name: 'Support staff' })).toContainText(
     'IS / BD / BDM only coordinate appointments',
   );
@@ -1429,7 +1451,7 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   );
   await expectEnglishPage(page, 'Delete an RM who still has data');
   await keptRm.getByRole('button', { name: 'Close', exact: true }).click();
-  const is = support.getByRole('listitem').filter({ hasText: 'IS' });
+  const is = support.getByRole('listitem').filter({ has: page.getByText('IS', { exact: true }) });
   const isName = (await is
     .getByRole('button', { name: /^Edit / })
     .getAttribute('aria-label'))!.slice('Edit '.length);

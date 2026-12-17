@@ -2047,7 +2047,7 @@ export const en: EnglishMessages = {
   'team.deleteConfirm': 'Delete',
   'team.colOpen': 'Open customers',
   'team.colAppointments': 'Appointments, 30 days',
-  'team.colIssued': 'Policies issued {year}',
+  'team.colIssued': 'Policies in {year}',
   'team.colActions': 'Actions',
   'person.add': '+ Staff',
   'person.new': 'New staff member',
