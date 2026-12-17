@@ -59,7 +59,8 @@ export interface DataNoticeProps<N> {
  * What Settings → Data is busy with: a backup export or read, which `useDataBusy` reads. Data
  * drawn again finds it, and "Nạp lại…" waits for it, so 10c never opens under the 10a / 10b a read
  * opens (DR6-200). A new task of Data that goes on past an `await` and opens a dialog or replaces
- * the data sets it too; the replaces themselves run inside modal dialogs (10a, 10c).
+ * the data adds a flag of the app to `useDataBusy`, as `reading`; the replaces themselves run
+ * inside modal dialogs (10a, 10c).
  */
 export type DataBusy = 'export' | 'read' | null;
 

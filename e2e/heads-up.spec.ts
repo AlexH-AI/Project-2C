@@ -636,6 +636,8 @@ const release = (page: Page) =>
     window.files.release();
   });
 const exportButton = (page: Page) => page.getByRole('button', { name: 'Xuất Excel', exact: true });
+/** How many files `export_write` was given, failed or not. */
+const writes = (page: Page) => page.evaluate(() => window.files.written.length);
 const jobRows = (page: Page) =>
   panel(page).getByRole('list', { name: 'Việc chạy nền' }).getByRole('listitem');
 /** The pill on the next appointment, no job on it. */
@@ -1152,14 +1154,18 @@ test('a failed export under a later one: its row in "Việc chạy nền" says w
   await page.evaluate(() => (window.files.fail = true));
   await exportButton(page).click();
   await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Xuất Excel Báo cáo không xong · /);
-  // Forecast's export takes the pill, done; the clock held, it stays there as the panel opens.
+  // Forecast's export takes the pill, done. The clock is held once its file is made, as the write
+  // waits: "Đã xuất …" then stays on the pill as the panel opens.
   await page.evaluate(() => (window.files.fail = false));
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })
     .getByRole('link', { name: 'Forecast' })
     .click();
-  await holdClock(page);
+  await hold(page);
   await pressButton(toolbar(page).getByRole('button', { name: 'Xuất Excel', exact: true }));
+  await expect.poll(() => writes(page)).toBe(2);
+  await holdClock(page);
+  await release(page);
   await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đã xuất forecast_toan-bo_2026-09-15.xlsx');
   await pill(page).click();
   const why = 'Xuất Excel Báo cáo không xong · không ghi được file';
@@ -1190,7 +1196,6 @@ const backupExported = (page: Page) =>
     .filter({
       hasText: /^Đã xuất backup: C:\\Project2C-data\\exports\\project2c-\d{8}-\d{4}\.p2cbackup · /,
     });
-const writes = (page: Page) => page.evaluate(() => window.files.written.length);
 
 test('a backup exported while Dữ liệu is left stays busy there, "Nạp lại…" off, and says how it ended once back', async ({
   page,

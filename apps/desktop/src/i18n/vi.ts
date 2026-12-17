@@ -1708,7 +1708,7 @@ export const vi = {
   'settings.backup.exportFailed':
     'Chưa xuất được backup. Kiểm tra ổ đĩa và quyền ghi thư mục exports của thư mục dữ liệu rồi thử lại.',
   'settings.backup.exportTooLarge':
-    'Chưa xuất backup: dữ liệu lớn hơn {limitMb} MB nên file sẽ không nhập lại được. Dùng bản .db trong thư mục backups của thư mục dữ liệu thay cho file này: bản mới nhất là dữ liệu lúc mở app (đóng rồi mở lại app để có bản của dữ liệu hiện tại); chép bản đó thành project2c.db của thư mục dữ liệu khi app đã đóng.',
+    'Chưa xuất backup: dữ liệu lớn hơn {limitMb} MB nên file sẽ không nhập lại được. Dùng bản .db trong thư mục backups của thư mục dữ liệu thay cho file này: bản mới nhất là dữ liệu lúc mở app, hay ngay trước lần thay dữ liệu gần nhất (đóng rồi mở lại app để có bản của dữ liệu hiện tại); chép bản đó thành project2c.db của thư mục dữ liệu khi app đã đóng.',
   'settings.backup.import': 'Nhập backup',
   // G-09a (mockup ngon-ngu-tien-te.html `paneHtml`): {currency} as `currencyName` writes it.
   'settings.backup.importHelp':
