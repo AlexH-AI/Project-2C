@@ -17,6 +17,7 @@ import {
   releaseRead,
   scopePill,
   screenSub,
+  stubChatGptWeb,
   tabKey,
   useOpenCode,
   workbookOf,
@@ -739,6 +740,10 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   // window's `resize`.
   await page.setViewportSize({ width: 1100, height: 700 });
   await expect.poll(isCut).toBe(true);
+  // Bỏ qua stays whole beside it, Xuất Excel, the last button of the toolbar, in the window too.
+  const dismiss = toolbar(page).getByRole('button', { name: 'Bỏ qua', exact: true });
+  await expect(dismiss).toBeInViewport({ ratio: 1 });
+  await expect(exportButton(page)).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 1440, height: 900 });
   const [edge, danger] = await pill(page).evaluate((button) => {
     const probe = document.createElement('i');
@@ -1086,6 +1091,56 @@ test('an AI analysis and a backup show on the pill and in "Việc chạy nền",
   );
   await jobRows(page).last().scrollIntoViewIfNeeded();
   await expect(jobRows(page).last()).toBeInViewport({ ratio: 1 });
+});
+
+// Review #1507: Thử lại of an analysis waits, as the AI buttons do, and says why.
+test('Thử lại of a failed analysis says why it waits: its ChatGPT web session open, another AI request running', async ({
+  page,
+}) => {
+  await stubChatGptWeb(page);
+  await asExe(page);
+  const name = 'Tú Thử Lại';
+  await createKycCustomer(page, name);
+  await addKycNote(page, name, discoveryFacts);
+  await useOpenCode(page);
+  await page.evaluate(() => {
+    window.exe.aiError = { code: 'AI_HTTP', httpStatus: 500, message: 'Server error' };
+  });
+  await panelOf(page).getByRole('button', { name: 'Phân tích', exact: true }).click();
+  const failed = new RegExp(`^Lưu ý: Phân tích AI ${name} không xong`);
+  await expect(pill(page)).toHaveAccessibleName(failed);
+  await panelOf(page).getByRole('button', { name: 'Phân tích bằng ChatGPT web' }).click();
+  await expect(panelOf(page)).toContainText('Đã copy tin nhắn và mở ChatGPT');
+  await pressButton(pill(page));
+  await expect(
+    page.getByText('Đang phân tích KH này bằng ChatGPT web: thử lại khi lần đó xong.'),
+  ).toBeVisible();
+  await expect(pill(page)).toHaveAccessibleName(failed);
+
+  // Another customer's analysis holds the runner: Thử lại of its row in the panel says so.
+  const other = 'Tú Chờ Lượt';
+  await createKycCustomer(page, other);
+  await addKycNote(page, other, discoveryFacts);
+  await page.evaluate((good) => {
+    window.exe.aiError = null;
+    window.exe.aiContent = good;
+    window.exe.holdAi();
+  }, discoveryOutput());
+  await panelOf(page).getByRole('button', { name: 'Phân tích', exact: true }).click();
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đang phân tích AI ${other}`);
+  await pill(page).click();
+  await jobRows(page)
+    .filter({ hasText: `Phân tích AI ${name} không xong` })
+    .getByRole('button', { name: 'Thử lại' })
+    .click();
+  await expect(
+    page.getByText('Một yêu cầu AI khác đang chạy: thử lại khi yêu cầu đó xong.'),
+  ).toBeVisible();
+  // The failed request and the one held: neither Thử lại asked anything of the AI.
+  expect(await page.evaluate(() => window.exe.aiCalls.length)).toBe(2);
+  await holdClock(page);
+  await page.evaluate(() => window.exe.releaseAi());
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã phân tích AI ${other}`);
 });
 
 // Review #1852: the row of a failure in "Việc chạy nền" says why, as its `title` does.

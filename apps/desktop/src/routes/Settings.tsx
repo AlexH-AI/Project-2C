@@ -124,10 +124,10 @@ function showNotice<From extends keyof DataNotices>(from: From, notice: DataNoti
 }
 
 /**
- * Dữ liệu has one notice, that of the last backup or reload: a notice about data replaced since
- * never stays beside it (DR6-45). It is busy as one page too: "Nạp lại…" waits while a backup is
- * exported or read, so 10c never opens under the 10a / 10b the read opens (DR6-200). Both are the
- * app's (`shown`, `useDataBusy`), so Dữ liệu drawn again finds them.
+ * Dữ liệu has one notice, that of the last backup, reload or Thiết lập lại refused: a notice about
+ * data replaced since never stays beside it (DR6-45). It is busy as one page too: "Nạp lại…" waits
+ * while a backup is exported or read, so 10c never opens under the 10a / 10b the read opens
+ * (DR6-200). Both are the app's (`shown`, `useDataBusy`), so Dữ liệu drawn again finds them.
  */
 function DataSections() {
   const now = useSyncExternalStore(watchShown, () => shown);
