@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
-import { addKycNote, createKycCustomer, markOs, pastTheWindow, scrolls } from './support';
+import {
+  addKycNote,
+  createKycCustomer,
+  holdSlowReads,
+  markOs,
+  pastTheWindow,
+  releaseRead,
+  scrolls,
+} from './support';
 
 const section = (page: Page) => page.getByRole('region', { name: 'Xuất / nhập backup' });
 const nav = (page: Page, name: string) =>
@@ -112,17 +120,7 @@ test('an export then a reload leave only the notice of the reload, which a cance
 test('"Nạp lại…" is off while a backup file is read, and on again once it is read, refused or failed', async ({
   page,
 }) => {
-  // The read of the files named `slow…` waits until the test lets it go on, or fail.
-  await page.addInitScript(() => {
-    const text = Blob.prototype.text;
-    Blob.prototype.text = function (this: Blob) {
-      if (!(this instanceof File && this.name.startsWith('slow'))) return text.call(this);
-      return new Promise<string>((resolve, reject) => {
-        (window as unknown as Held).release = (fail) =>
-          fail ? reject(new Error('read failed')) : resolve(text.call(this));
-      });
-    };
-  });
+  await holdSlowReads(page);
   await page.goto('/#/settings');
   const exported = await exportFile(page);
   const reload = page
@@ -144,7 +142,7 @@ test('"Nạp lại…" is off while a backup file is read, and on again once it 
     await expect(section(page).getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
     await expect(reload).toBeDisabled();
 
-    await page.evaluate((fail) => (window as unknown as Held).release(fail), read.fail);
+    await releaseRead(page, read.fail);
     if (read.dialog) {
       const dialog = page.getByRole('dialog', { name: read.dialog });
       await dialog.getByRole('button', { name: read.close, exact: true }).click();
@@ -157,11 +155,6 @@ test('"Nạp lại…" is off while a backup file is read, and on again once it 
     await expect(reload).toBeEnabled();
   }
 });
-
-/** The window of a page whose read of a `slow…` file waits for `release`. */
-interface Held {
-  release: (fail: boolean) => void;
-}
 
 test('the data file card shows what the simulated data holds, and that web mode keeps no file', async ({
   page,

@@ -1,6 +1,6 @@
-import { DbError, MAX_BACKUP_BYTES } from '@p2c/db';
+import { backupTooLarge, DbError, MAX_BACKUP_BYTES } from '@p2c/db';
 import type { CurrencyCode } from '@p2c/domain';
-import type { MessageKey, MessageParams } from '../i18n';
+import { t, type MessageKey, type MessageParams } from '../i18n';
 import { currencyName } from './money-view';
 
 /*
@@ -40,9 +40,17 @@ export function fileRefusal({ code, params }: DbError): RefusedFile {
  * would freeze the app (spec §6). `undefined` for a file within it.
  */
 export const oversized = (file: { readonly size: number }): DbError | undefined =>
-  file.size > MAX_BACKUP_BYTES
-    ? new DbError('BACKUP_TOO_LARGE', { limitMb: MAX_BACKUP_BYTES / 1024 / 1024 })
-    : undefined;
+  file.size > MAX_BACKUP_BYTES ? backupTooLarge() : undefined;
+
+/**
+ * The notice of a "Xuất backup" that failed. Data over the limit is never written, as no import
+ * would read the file back (DR6-179): the sentence leads to the `.db` copies of `backups\`. Any
+ * other failure asks to check the disk.
+ */
+export const exportFailedText = (error: unknown): string =>
+  error instanceof DbError && error.code === 'BACKUP_TOO_LARGE'
+    ? t('settings.backup.exportTooLarge', error.params)
+    : t('settings.backup.exportFailed');
 
 export interface RefusedDialogText {
   readonly message: MessageKey;

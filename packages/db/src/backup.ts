@@ -27,8 +27,19 @@ import { getCurrency } from './settings';
 /** Tells our files apart from any other JSON, including Project-2's `.p2backup`. */
 export const BACKUP_FORMAT = 'project2c-backup';
 
-/** The largest file an import reads (Owner, 30/09/2026): a bigger one would freeze the app. */
+/**
+ * The largest file an import reads (Owner, 30/09/2026): a bigger one would freeze the app. An export
+ * writes none bigger either, and the perf probe (`BACKUP_LIMIT_BYTES` of e2e/perf/stats.ts) skips
+ * a backup of load data over it: its test reads the number here.
+ */
 export const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
+
+/** `MAX_BACKUP_BYTES` in MB of 1 024 × 1 024 bytes, as the sentences of the app write it. */
+export const MAX_BACKUP_MB = MAX_BACKUP_BYTES / 1024 / 1024;
+
+/** The refusal of a backup over `MAX_BACKUP_BYTES`: read, exported or picked to import. */
+export const backupTooLarge = (): DbError =>
+  new DbError('BACKUP_TOO_LARGE', { limitMb: MAX_BACKUP_MB });
 
 export interface ImportedBackup {
   /** The new database, migrated to the app's schema version. */
@@ -95,9 +106,7 @@ export async function importBackup(
   { expectedCurrency, ...options }: ImportBackupOptions = {},
 ): Promise<ImportedBackup> {
   // Characters, not bytes: a file of at most the limit in bytes never has more characters.
-  if (text.length > MAX_BACKUP_BYTES) {
-    throw new DbError('BACKUP_TOO_LARGE', { limitMb: MAX_BACKUP_BYTES / 1024 / 1024 });
-  }
+  if (text.length > MAX_BACKUP_BYTES) throw backupTooLarge();
   const file = parse(text);
   const migrations = options.migrations ?? MIGRATIONS;
   assertSupported(file.schemaVersion, migrations);

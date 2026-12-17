@@ -129,6 +129,7 @@ export const en: EnglishMessages = {
   'jobs.reason.write': 'could not write the file',
   'jobs.retryHint': 'click to retry',
   'jobs.retry': 'Try again',
+  'jobs.dismiss': 'Dismiss',
   'jobs.percent': '{value}%',
   'jobs.progress': 'Progress',
   'jobs.busy.export':
@@ -137,6 +138,8 @@ export const en: EnglishMessages = {
     'An export of Forecast to Excel is running: run the command again once it is done.',
   'jobs.busy.backup': 'A backup is running: run the command again once it is done.',
   'jobs.busy.read': 'A backup file is being read: run the command again once it is read.',
+  'jobs.busy.ai': 'Another AI request is running: try again once it is done.',
+  'jobs.busy.web': 'This customer is being analyzed with ChatGPT web: try again once that is done.',
   'dialog.close': 'Close dialog',
   // G-07: the period picker and the period pill, in the terms of `CONTEXT.md` § Thuật ngữ tiếng Anh.
   // A month and a year are named by their value alone (golden so-va-tien-te.md §7 Y10, Y11):
@@ -663,7 +666,7 @@ export const en: EnglishMessages = {
   'settings.backup.exportFailed':
     'The backup was not exported. Check the disk and the right to write to the exports folder of the data folder, then try again.',
   'settings.backup.exportTooLarge':
-    'The backup was not exported: the data is over {limitMb} MB, so the file could not be imported again. Use a .db copy in the backups folder of the data folder instead: copy it over project2c.db while the app is closed.',
+    'The backup was not exported: the data is over {limitMb} MB, so the file could not be imported again. Use a .db copy in the backups folder of the data folder instead: the newest one is the data as the app opened, or just before the data was last replaced (close and open the app again for a copy of the data of now); copy it over project2c.db in the data folder while the app is closed.',
   'settings.backup.confirmBackup':
     'The current data is backed up first to the backups folder of the data folder. Importing does not merge data.',
   'settings.demo.confirmBackup':

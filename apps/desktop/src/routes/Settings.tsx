@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { formatDate } from '@p2c/domain';
 import { Button, NavIcon } from '@p2c/ui';
 import { useAppData, useToday } from '../data/AppDataContext';
 import { isUnsavedChangesError } from '../data/app-data';
+import { notify } from '../data/listeners';
 import { t } from '../i18n';
 import { CARD_SKIN, FOCUS, HEADING, SETTINGS_SECTION } from './classes';
 import { useCommand } from '../shell/palette-commands';
@@ -11,8 +12,8 @@ import { ConfirmWordDialog } from './ConfirmWordDialog';
 import { AiSection } from './SettingsAi';
 import {
   BackupSection,
+  useDataBusy,
   type BackupNotice,
-  type DataBusy,
   type DataNoticeProps,
 } from './SettingsBackup';
 import { CurrencySection, DataFileSection, StartOverDialog } from './SettingsDataFile';
@@ -94,7 +95,7 @@ export function Settings({ section: linked }: { section?: SettingsSection }) {
 /** The notice of each section of Dữ liệu that has one. */
 interface DataNotices {
   readonly backup: BackupNotice;
-  readonly demo: Outcome;
+  readonly replace: Outcome;
 }
 
 /** The one notice of Dữ liệu, and the section it belongs to. */
@@ -103,31 +104,51 @@ type Shown = {
 }[keyof DataNotices];
 
 /**
- * Dữ liệu has one notice, that of the last backup or reload: a notice about data replaced since
- * never stays beside it (DR6-45). It is busy as one page too: "Nạp lại…" waits while a backup is
- * exported or read, so 10c never opens under the 10a / 10b the read opens (DR6-200).
+ * The notice of Dữ liệu, kept by the app while Dữ liệu is gone (another section, another screen):
+ * shown again, it finds it, with that of a backup that ended meanwhile, which Thử lại of "Lưu ý"
+ * may have run from anywhere.
+ */
+let shown: Shown | null = null;
+const watchers = new Set<() => void>();
+const watchShown = (listener: () => void) => {
+  watchers.add(listener);
+  return () => {
+    watchers.delete(listener);
+  };
+};
+
+/** Shows `notice` of section `from` in place of any other one; `null` drops that section's own. */
+function showNotice<From extends keyof DataNotices>(from: From, notice: DataNotices[From] | null) {
+  shown = notice !== null ? ({ from, notice } as Shown) : shown?.from === from ? null : shown;
+  notify(watchers, console.error);
+}
+
+/**
+ * Dữ liệu has one notice, that of the last backup, reload or Thiết lập lại refused: a notice about
+ * data replaced since never stays beside it (DR6-45). It is busy as one page too: "Nạp lại…" waits
+ * while a backup is exported or read, so 10c never opens under the 10a / 10b the read opens
+ * (DR6-200). Both are the app's (`shown`, `useDataBusy`), so Dữ liệu drawn again finds them.
  */
 function DataSections() {
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [busy, setBusy] = useState<DataBusy>(null);
+  const now = useSyncExternalStore(watchShown, () => shown);
+  const [opened] = useState(() => shown);
+  const busy = useDataBusy();
   // Typed by the section it is for (review of PR 825). Only section `from` sets a notice under
   // `from`, so its notice is of that section's type, which the compiler cannot follow through
   // `shown`: the casts say so here and nowhere else.
   const noticeOf = <From extends keyof DataNotices>(
     from: From,
   ): DataNoticeProps<DataNotices[From]> => ({
-    notice: shown?.from === from ? (shown.notice as DataNotices[From]) : null,
-    onNotice: (notice) =>
-      setShown((now) =>
-        notice !== null ? ({ from, notice } as Shown) : now?.from === from ? null : now,
-      ),
+    notice: now?.from === from ? (now.notice as DataNotices[From]) : null,
+    told: now !== null && now === opened,
+    onNotice: (notice) => showNotice(from, notice),
   });
   return (
     <>
       <DataFileSection />
       <CurrencySection />
-      <BackupSection {...noticeOf('backup')} busy={busy} onBusy={setBusy} />
-      <ReplaceSection {...noticeOf('demo')} busy={busy !== null} />
+      <BackupSection {...noticeOf('backup')} />
+      <ReplaceSection {...noticeOf('replace')} busy={busy !== null} />
     </>
   );
 }
@@ -141,7 +162,7 @@ interface ReplaceSectionProps extends DataNoticeProps<Outcome> {
  * "Thay toàn bộ dữ liệu" (mockup ngon-ngu-tien-te.html `#opt-place`, A): Nạp lại dữ liệu giả lập,
  * then Thiết lập lại từ đầu, on a red edge.
  */
-function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps) {
+function ReplaceSection({ notice: outcome, told, onNotice, busy }: ReplaceSectionProps) {
   const [confirming, setConfirming] = useState<'reload' | 'startOver' | null>(null);
   const { hasFile, currency } = useAppData();
 
@@ -195,7 +216,7 @@ function ReplaceSection({ notice: outcome, onNotice, busy }: ReplaceSectionProps
         </p>
       )}
       {outcome?.ok === false && (
-        <p role="alert" className="m-0 py-1 text-sm text-danger">
+        <p role={told ? 'status' : 'alert'} className="m-0 py-1 text-sm text-danger">
           {outcome.message}
         </p>
       )}

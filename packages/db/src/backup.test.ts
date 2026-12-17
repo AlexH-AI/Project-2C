@@ -1,7 +1,14 @@
 import { calendarDate, normalizeNote, normalizeText } from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { listAppointments, recordMeetingOutcome, scheduleAppointment } from './appointments';
-import { BACKUP_FORMAT, exportBackup, importBackup, MAX_BACKUP_BYTES } from './backup';
+import {
+  BACKUP_FORMAT,
+  backupTooLarge,
+  exportBackup,
+  importBackup,
+  MAX_BACKUP_BYTES,
+  MAX_BACKUP_MB,
+} from './backup';
 import {
   createCustomer,
   listCustomers,
@@ -955,6 +962,13 @@ describe('importBackup', () => {
     expect(error).toMatchObject({ code: 'BACKUP_TOO_LARGE', params: { limitMb: 100 } });
     expect(parse).not.toHaveBeenCalled();
     parse.mockRestore();
+  });
+
+  it('names the limit in MB, the one refusal every place over it throws', () => {
+    expect(MAX_BACKUP_MB).toBe(MAX_BACKUP_BYTES / 1024 / 1024);
+    const error = backupTooLarge();
+    expect(error).toBeInstanceOf(DbError);
+    expect(error).toMatchObject({ code: 'BACKUP_TOO_LARGE', params: { limitMb: MAX_BACKUP_MB } });
   });
 
   it('refuses text that is not JSON, or JSON that is not a backup', async () => {

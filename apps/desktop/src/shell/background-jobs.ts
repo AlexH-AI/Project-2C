@@ -8,11 +8,21 @@ export const DONE_MS = 3_000;
 
 /**
  * How many of the jobs done and off the pill the panel of today keeps, the latest. One still on
- * the pill stays whatever the count: a failure until it is run again.
+ * the pill stays whatever the count: a failure until it is run again or dismissed.
  */
 const KEPT = 5;
 
 export type JobKind = 'export' | 'forecast' | 'backup' | 'ai';
+
+/**
+ * Why Thử lại of a failure ran nothing, what it waits for: the key of its sentence under
+ * `jobs.busy`, which a toast shows. A backup file read, a backup running; the AI runner busy, or
+ * the ChatGPT web session of the customer open.
+ */
+export type RetryBlock = 'backup' | 'read' | 'ai' | 'web';
+
+/** Runs a failure again; `undefined` once it runs, else why it did not. */
+export type Retry = () => RetryBlock | undefined;
 
 /**
  * A job the app runs in the background, the screen still in use (VA9b-a, mockup
@@ -38,8 +48,8 @@ export interface BackgroundJob {
   readonly shown: boolean;
   /** When its state last changed, in order: the latest change is the one on the pill. */
   readonly changed: number;
-  /** Runs it again; a failure's. */
-  readonly retry?: () => void;
+  /** Runs it again, from the state of then; a failure's. */
+  readonly retry?: Retry;
   /** Why a failure failed, when its caller can say (an export): on the pill, before the press. */
   readonly reason?: string;
 }
@@ -48,7 +58,7 @@ export interface BackgroundJob {
 export interface JobHandle {
   progress(share: number): void;
   done(file?: string): void;
-  fail(retry: () => void, reason?: string): void;
+  fail(retry: Retry, reason?: string): void;
   /** Gone with no word: cancelled, or nothing ran. */
   drop(): void;
 }
@@ -59,6 +69,8 @@ export interface BackgroundJobs {
   list(): readonly BackgroundJob[];
   /** Whether a job of `key` is running: Báo cáo and Dữ liệu read it, also shown again meanwhile. */
   busy(key: string): boolean;
+  /** Bỏ qua of a failure: gone from the pill and the list, not run again; nothing for any other. */
+  dismiss(id: number): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -104,6 +116,10 @@ export function createBackgroundJobs(now: () => Date): BackgroundJobs {
     },
     list: () => jobs,
     busy: (key) => jobs.some((job) => job.key === key && job.state === 'running'),
+    dismiss(id) {
+      if (jobs.some((job) => job.id === id && job.state === 'failed'))
+        set(jobs.filter((job) => job.id !== id));
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

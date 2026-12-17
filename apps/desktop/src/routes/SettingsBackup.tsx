@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { DbError, LATEST_SCHEMA_VERSION } from '@p2c/db';
 import { formatBytes, formatLocalDateTime } from '@p2c/domain';
 import { Button, Dialog } from '@p2c/ui';
 import { useAppData } from '../data/AppDataContext';
-import { isUnsavedChangesError, type BackupPreview, type RecordCounts } from '../data/app-data';
+import {
+  isUnsavedChangesError,
+  type AppData,
+  type BackupPreview,
+  type RecordCounts,
+} from '../data/app-data';
+import { notify } from '../data/listeners';
 import { t } from '../i18n';
-import { useJobs } from '../shell/background-jobs';
+import { useJobs, type BackgroundJobs, type RetryBlock } from '../shell/background-jobs';
 import { useCommand } from '../shell/palette-commands';
 import { useToast } from '../shell/Toasts';
 import { ALERT, HEADING, SETTINGS_SECTION } from './classes';
-import { oversized, refusedDialog } from './backup-file-view';
+import { exportFailedText, oversized, refusedDialog } from './backup-file-view';
 import { ConfirmButton } from './ConfirmWordDialog';
 import { currencyName } from './money-view';
 import { countsText, OpenFolderButton, StartOverDialog } from './SettingsDataFile';
@@ -40,104 +46,116 @@ interface Refused {
 /**
  * A section of Settings → Data with a notice, which Data shows one of (DR6-45): `notice` is this
  * section's while it is the one shown. `onNotice` shows a new one in place of any other section's;
- * `null` drops this section's own.
+ * `null` drops this section's own. `told`: the notice was there as Data was drawn, read out then,
+ * so a failure in it is no alert again (as the line of Báo cáo, review of PR 1766).
  */
 export interface DataNoticeProps<N> {
   readonly notice: N | null;
+  readonly told: boolean;
   readonly onNotice: (notice: N | null) => void;
 }
 
 /**
- * What Settings → Data is busy with: a backup export or read, which `BackupSection` sets. Data holds
- * it, as its one notice, and "Nạp lại…" waits for it, so 10c never opens under the 10a / 10b a read
+ * What Settings → Data is busy with: a backup export or read, which `useDataBusy` reads. Data
+ * drawn again finds it, and "Nạp lại…" waits for it, so 10c never opens under the 10a / 10b a read
  * opens (DR6-200). A new task of Data that goes on past an `await` and opens a dialog or replaces
- * the data sets it too; the replaces themselves run inside modal dialogs (10a, 10c).
+ * the data adds a flag of the app to `useDataBusy`, as `reading`; the replaces themselves run
+ * inside modal dialogs (10a, 10c).
  */
 export type DataBusy = 'export' | 'read' | null;
 
-interface BackupSectionProps extends DataNoticeProps<BackupNotice> {
-  readonly busy: DataBusy;
-  readonly onBusy: (busy: DataBusy) => void;
+/**
+ * Whether a backup file is read: the app's, not a render's, so that Data drawn again after another
+ * section and Thử lại of "Lưu ý" see the read as it is (review of PR 1507).
+ */
+let reading = false;
+const readers = new Set<() => void>();
+const watchReading = (listener: () => void) => {
+  readers.add(listener);
+  return () => {
+    readers.delete(listener);
+  };
+};
+const setReading = (now: boolean) => {
+  reading = now;
+  notify(readers, console.error);
+};
+
+/**
+ * What Data is busy with now: a file read, or the backup job of "Lưu ý", which Xuất backup, "Sao
+ * lưu ngay" or Thử lại runs and which goes on while Data is gone.
+ */
+export function useDataBusy(): DataBusy {
+  const jobs = useJobs();
+  const read = useSyncExternalStore(watchReading, () => reading);
+  const exporting = useSyncExternalStore(jobs.subscribe, () => jobs.busy('backup'));
+  return read ? 'read' : exporting ? 'export' : null;
+}
+
+type BackupNoticeOf = DataNoticeProps<BackupNotice>['onNotice'];
+
+/**
+ * Xuất backup, unless Data is busy: then what it waits for, which "Sao lưu ngay" and Thử lại say in
+ * a toast. It reads the state of now, never a render's, since Thử lại of "Lưu ý" may run once Data
+ * is gone or drawn anew; its notice goes to `onNotice`, which Data keeps meanwhile.
+ */
+function backupNow(
+  data: AppData,
+  jobs: BackgroundJobs,
+  onNotice: BackupNoticeOf,
+): RetryBlock | undefined {
+  if (reading) return 'read';
+  if (jobs.busy('backup')) return 'backup';
+  void runBackup(data, jobs, onNotice);
+  return undefined;
+}
+
+/** A backup export, a job of "Lưu ý" (VA9b-a). Its time is not measured: the bar has no percent. */
+async function runBackup(data: AppData, jobs: BackgroundJobs, onNotice: BackupNoticeOf) {
+  onNotice(null);
+  const job = jobs.start('backup', 'backup');
+  try {
+    const exported = await data.exportBackup();
+    if (exported.path === undefined) download(exported.name, exported.text);
+    job.done();
+    onNotice({
+      kind: 'exported',
+      where: exported.path ?? exported.name,
+      size: exported.size,
+      inFolder: exported.path !== undefined,
+    });
+  } catch (error) {
+    job.fail(() => backupNow(data, jobs, onNotice));
+    onNotice({ kind: 'failed', message: exportFailedText(error) });
+  }
 }
 
 /**
  * Settings → Data, "Xuất / nhập backup" (mockup settings-data, 10a, 10b; spec §6). An export is
  * a job in the background on "Lưu ý" (VA9b-a), busy also once Data is left and shown again.
  */
-export function BackupSection({
-  notice,
-  onNotice,
-  busy: held,
-  onBusy: setBusy,
-}: BackupSectionProps) {
+export function BackupSection({ notice, told, onNotice }: DataNoticeProps<BackupNotice>) {
   const data = useAppData();
   const jobs = useJobs();
   const toast = useToast();
-  const exporting = useSyncExternalStore(jobs.subscribe, () => jobs.busy('backup'));
-  const busy: DataBusy = held ?? (exporting ? 'export' : null);
-  // What Data is busy with now, for Thử lại of "Lưu ý", which may run once Data is left: it waits
-  // for a read, so "Nạp lại…" stays off until the read is over (DR6-200).
-  const heldNow = useRef<DataBusy>(null);
-  useEffect(() => {
-    heldNow.current = held;
-    return () => {
-      heldNow.current = null;
-    };
-  }, [held]);
+  const busy = useDataBusy();
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [refused, setRefused] = useState<Refused | null>(null);
   // Thiết lập lại… of 10b, for a file in another currency.
   const [startingOver, setStartingOver] = useState(false);
 
-  const exportFile = async () => {
-    setBusy('export');
-    onNotice(null);
-    // Its time is not measured: the bar of "Lưu ý" has no percent.
-    const job = jobs.start('backup', 'backup');
-    try {
-      const exported = await data.exportBackup();
-      if (exported.path === undefined) download(exported.name, exported.text);
-      job.done();
-      onNotice({
-        kind: 'exported',
-        where: exported.path ?? exported.name,
-        size: exported.size,
-        inFolder: exported.path !== undefined,
-      });
-    } catch (error) {
-      job.fail(() => {
-        if (heldNow.current === null && !jobs.busy('backup')) void exportFile();
-      });
-      // A file over the limit is never written: no import would read it back (DR6-179).
-      const tooLarge = error instanceof DbError && error.code === 'BACKUP_TOO_LARGE';
-      const message = tooLarge
-        ? t('settings.backup.exportTooLarge', error.params)
-        : t('settings.backup.exportFailed');
-      onNotice({ kind: 'failed', message });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const exportNow = () => {
-    if (busy === null) void exportFile();
-  };
   // "Sao lưu ngay" of the command bar: Xuất backup; while Data is busy, it says so (review of PR 1491).
-  useCommand('backup', () =>
-    busy === null
-      ? exportNow()
-      : toast.show({
-          text: t(busy === 'read' ? 'jobs.busy.read' : 'jobs.busy.backup'),
-          tone: 'info',
-        }),
-  );
+  useCommand('backup', () => {
+    const block = backupNow(data, jobs, onNotice);
+    if (block) toast.show({ text: t(`jobs.busy.${block}`), tone: 'info' });
+  });
 
   const readFile = async (file: File) => {
     onNotice(null);
     const tooLarge = oversized(file);
     if (tooLarge) return setRefused({ name: file.name, error: tooLarge });
-    setBusy('read');
+    setReading(true);
     try {
       const preview = await data.readBackup(await file.text());
       setChosen({ name: file.name, preview, current: data.counts() });
@@ -146,7 +164,7 @@ export function BackupSection({
       if (error instanceof DbError) setRefused({ name: file.name, error });
       else onNotice({ kind: 'failed', message: t('settings.backup.failed') });
     } finally {
-      setBusy(null);
+      setReading(false);
     }
   };
 
@@ -166,7 +184,10 @@ export function BackupSection({
           </span>
         </div>
         {/* Off by `aria-disabled` while Data is busy, which keeps the focus on it (DR6-186). */}
-        <Button aria-disabled={busy !== null || undefined} onClick={exportNow}>
+        <Button
+          aria-disabled={busy !== null || undefined}
+          onClick={() => backupNow(data, jobs, onNotice)}
+        >
           {busy === 'export' ? t('settings.backup.exporting') : t('settings.backup.export')}
         </Button>
       </div>
@@ -222,7 +243,7 @@ export function BackupSection({
         </p>
       )}
       {notice?.kind === 'failed' && (
-        <p role="alert" className="m-0 py-1 text-sm text-danger">
+        <p role={told ? 'status' : 'alert'} className="m-0 py-1 text-sm text-danger">
           {notice.message}
         </p>
       )}

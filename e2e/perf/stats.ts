@@ -219,7 +219,8 @@ export function loadDataError(content: string): string | null {
 
 /**
  * The most a backup file may weigh, to import or to export: `MAX_BACKUP_BYTES` of @p2c/db
- * (packages/db/src/backup.ts). The probe does not load @p2c/db, so the number is kept here too.
+ * (packages/db/src/backup.ts). The probe does not load @p2c/db, so the number is kept here too;
+ * stats.spec.ts reads it in backup.ts, so the two cannot part.
  */
 export const BACKUP_LIMIT_BYTES = 100 * 1024 * 1024;
 
