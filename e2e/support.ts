@@ -673,14 +673,17 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
     }
     // A hidden element is still heard as the name or the description of one shown that names it,
     // as the line that describes a chart of Tổng quan (StageBlock.tsx); one shown is read above.
+    // Its own `aria-label` is what is heard of it then, ahead of its text.
     const named = document.body.querySelectorAll('[aria-labelledby], [aria-describedby]');
     for (const element of named) {
       if (!shown(element)) continue;
       for (const name of ['aria-labelledby', 'aria-describedby']) {
         for (const id of (element.getAttribute(name) ?? '').split(/\s+/).filter(Boolean)) {
           const target = document.getElementById(id);
-          if (target && !shown(target))
-            add(target.textContent ?? '', `${describe(element)} @${name}`);
+          if (!target || shown(target)) continue;
+          const where = `${describe(element)} @${name}`;
+          add(target.getAttribute('aria-label') ?? '', where);
+          add(target.textContent ?? '', where);
         }
       }
     }

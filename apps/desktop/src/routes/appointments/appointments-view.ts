@@ -3,10 +3,12 @@ import {
   byName,
   addDays,
   appointmentGroup,
+  calendarDate,
   compareDates,
   daysBetween,
   formatDate,
   formatDayMonth,
+  formatPeriodIn,
   forecast,
   inScope,
   isInPeriod,
@@ -27,6 +29,7 @@ import {
   type Team,
 } from '@p2c/domain';
 import { joinParts, t, type MessageKey } from '../../i18n';
+import { appLanguage } from '../../i18n/language';
 import { BADGE } from '../classes';
 
 export interface AppointmentData {
@@ -469,13 +472,32 @@ export function dayLabel(cell: Pick<DayCell, 'date' | AppointmentGroup>): string
     : t('appointments.dayCountParts', { ...values, parts: groupParts(cell, DOT_ORDER) });
 }
 
+/**
+ * A month of `year` as the year grid writes it (golden so-va-tien-te.md §7 Y10, Y13): Vietnamese
+ * its number, the words around it from i18n ("Tháng 9"); English its name, short in a cell ("Sep"),
+ * whole where it is read out ("September").
+ */
+function monthWord(month: number, year: number, room: 'wide' | 'narrow'): string | number {
+  if (appLanguage() === 'vi') return month;
+  const named = formatPeriodIn(periodOf('month', calendarDate(year, month, 1)), 'en', room);
+  return named.slice(0, named.lastIndexOf(' '));
+}
+
+/** The name of a month in its cell of the year grid: `Tháng 9`, `Sep`. */
+export const monthCellName = (month: number, year: number): string =>
+  t('appointments.monthCell', { month: monthWord(month, year, 'narrow') });
+
+/** The heading of the month calendar: `Lịch tháng 09/2026`, `September 2026 calendar`. */
+export const calendarTitle = (day: CalendarDate): string =>
+  t('appointments.calendar', { month: formatPeriodIn(periodOf('month', day), appLanguage()) });
+
 /** The accessible name of a month of the year grid, its bar's counts after the total (DR-16). */
 export function monthLabel(
   cell: Pick<MonthCell, 'month' | AppointmentGroup>,
   year: number,
 ): string {
   const count = groupTotal(cell);
-  const values = { month: cell.month, year, count };
+  const values = { month: monthWord(cell.month, year, 'wide'), year, count };
   return count === 0
     ? t('appointments.monthCount', values)
     : t('appointments.monthCountParts', {

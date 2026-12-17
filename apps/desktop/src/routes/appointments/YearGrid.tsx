@@ -4,6 +4,7 @@ import { CARD, FOCUS, HEADING } from '../classes';
 import {
   APPOINTMENT_GROUPS as GROUPS,
   groupTotal as total,
+  monthCellName,
   monthLabel,
   type MonthCell,
 } from './appointments-view';
@@ -96,9 +97,7 @@ function MonthButton({
       className={`flex cursor-pointer flex-col gap-2 rounded-control border px-2.75 pt-2.25 pb-2.5 text-left tabular-nums focus-visible:outline-offset-2 ${FOCUS} ${CELL[cell.state]}`}
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap">
-        <span className={`text-md ${NAME[cell.state]}`}>
-          {t('appointments.monthCell', { month: cell.month })}
-        </span>
+        <span className={`text-md ${NAME[cell.state]}`}>{monthCellName(cell.month, year)}</span>
         {/* On the gold tint of the month of today `chosen-tint` writes it in --text (review of PR 1418). */}
         <span className="text-xs text-fg-3">
           <b className="mr-0.75 text-lg text-fg">{formatNumber(count)}</b>

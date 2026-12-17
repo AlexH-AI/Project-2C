@@ -19,7 +19,7 @@ Từ điển thuật ngữ dùng thống nhất trong issue, tài liệu và cod
   - **N1** — KH chấp nhận giải pháp, chưa chốt HĐ chỉ vì một số yếu tố: cân nhắc tài chính, thời gian, lý do khác.
   - Sau khi HĐ đã nộp, KH vẫn giữ nhóm và có thêm nhãn **"Đã có HĐ"** (số HĐ). Nhãn và số chỉ đếm HĐ chưa hủy: KH mà mọi HĐ đều đã hủy thì không còn nhãn. Hủy HĐ không đổi nhóm KH (ADR-0007, phụ lục HĐ hủy).
 - **Chuyển nhóm** (`StageTransition`) — mỗi lần đổi nhóm là một sự kiện, có ngày và (nếu có) cuộc hẹn gây ra.
-- **Cuộc hẹn** (`Appointment`) — trạng thái: Đã lên lịch (`SCHEDULED`) / Đã gặp (`MET`) / Dời lịch (`RESCHEDULED`) / KH hủy (`CANCELLED`) / Không gặp được (`NO_SHOW`). Kết quả có trường **nhóm sau cuộc gặp** (`stageAfter`), chỉ cuộc hẹn Đã gặp mới được ghi.
+- **Cuộc hẹn** (`Appointment`) — trạng thái: Đã lên lịch (`SCHEDULED`; giao diện "Dự kiến") / Đã gặp (`MET`) / Dời lịch (`RESCHEDULED`) / KH hủy (`CANCELLED`; giao diện "Hủy") / Không gặp được (`NO_SHOW`; giao diện "Không đến"). Chữ English của giao diện ở bảng "Lịch hẹn" dưới. Kết quả có trường **nhóm sau cuộc gặp** (`stageAfter`), chỉ cuộc hẹn Đã gặp mới được ghi.
 - **Sửa tay** — đổi nhóm ngoài cuộc gặp (vd. KH được gửi giải pháp, chuyển hóa qua điện thoại); không bao giờ tính RF.
 - **Chuyển RF** (Refer) — cuộc hẹn Đã gặp mà nhóm sau cuộc gặp đưa KH từ N4/N3 lên N2/N1. Tính vào ngày gặp, tối đa 1 lần mỗi cuộc gặp, cho RM ghi trên cuộc hẹn (ADR-0007). RF chỉ đo hiệu quả cuộc gặp.
 
@@ -187,6 +187,17 @@ Lịch hẹn:
 | Lần gặp thứ {n} | Meeting {n} | |
 | Chưa ghi kết quả | Outcome not recorded | |
 | Tính RF / Không tính RF | Counts as referral / Not a referral | Owner 12/11: "RF: referal" |
+| Ghi kết quả / Sửa kết quả | Record outcome / Edit outcome | nút (G-13) |
+| Lịch hẹn tiếp theo / Tạo lịch hẹn tiếp theo | Next appointment / Book next appointment | (G-13) |
+| Phối hợp | Coordinator | ô lọc của Lịch hẹn (G-13) |
+| Lịch tháng {tháng} / Lịch năm {năm} | {month} calendar / {year} calendar | (G-13) |
+| Quý {n} | Q{n} | lịch năm (G-13) |
+| Danh sách lịch hẹn / Chi tiết lịch hẹn | Appointment list / Appointment details | (G-13) |
+| Ngày cuộc hẹn | Appointment date | (G-13) |
+| Nhập bù | Backfill | lịch hẹn quá khứ (G-13) |
+| Khi lưu | On saving | (G-13) |
+| Xóa mềm | Soft delete | (G-13) |
+| {n} lịch (số lịch, cạnh số đếm) | {n} booked | hai số đếm trong một câu không có dạng số nhiều (G-13) |
 
 Hợp đồng và chỉ số:
 
