@@ -1,5 +1,5 @@
 import type { AiAnalysisView, KycFactRecord, KycVersionRecord } from '@p2c/db';
-import { evaluateKycGate, formatDate, formatDayMonth, KYC_INSUFFICIENT_MESSAGE } from '@p2c/domain';
+import { evaluateKycGate, formatDate, formatDayMonth } from '@p2c/domain';
 import { Button, StateNote } from '@p2c/ui';
 import {
   useEffect,
@@ -83,7 +83,7 @@ function BlockedNote({ blocked }: { blocked: AiPanelBlocked }) {
     <p className={`${ALERT} text-sm ${conflict ? 'border-danger' : 'border-warn'}`}>
       {/* The gate's own sentence (ADR-0008 Q9), as the KYC facts card shows it. */}
       {withNames(
-        t(`aiPanel.blocked.${blocked.state}`, { message: KYC_INSUFFICIENT_MESSAGE }),
+        t(`aiPanel.blocked.${blocked.state}`, { message: t('kyc.gateHelp.KYC_INSUFFICIENT') }),
         names,
       )}
       {conflict && (

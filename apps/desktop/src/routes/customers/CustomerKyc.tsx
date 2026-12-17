@@ -177,7 +177,12 @@ export function KycCard({
           <span className={`${BADGE} ${GATE_COLORS[gate.state]}`}>{gate.state}</span>
         </p>
         <p className="m-0 text-fg-2">
-          {gate.message ? <b>{gate.message}</b> : t(`kyc.gateHelp.${gate.state}`)}
+          {/* The gate's own sentence (ADR-0008 Q9) in bold, in the language of the run. */}
+          {gate.state === 'KYC_INSUFFICIENT' ? (
+            <b>{t('kyc.gateHelp.KYC_INSUFFICIENT')}</b>
+          ) : (
+            t(`kyc.gateHelp.${gate.state}`)
+          )}
         </p>
         {gate.coreConflictFields.length > 0 && (
           <p className="m-0 text-danger">

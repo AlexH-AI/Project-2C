@@ -577,17 +577,29 @@ export interface VietnameseText {
 }
 
 /**
- * The Vietnamese text a person sees or hears on the page now: the text of every element shown, its
- * `aria-label`, `title` and `placeholder`, and the text of a hidden element that one shown names as
- * its name or description (`aria-labelledby`, `aria-describedby`). Vietnamese is a letter of its
- * alphabet with a mark (`ă`, `ế`, `ợ`…), composed or not, or đ / Đ: `·`, `–`, `…`, `€` and the like
- * in English text are not.
+ * Vietnamese is a letter of its alphabet with a mark (`ă`, `ế`, `ợ`…), composed or not, or đ / Đ:
+ * `·`, `–`, `…`, `€` and the like in English text are not.
+ */
+const VIETNAMESE_LETTER = /[ăâêôơưđàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/iu;
+/** A tone or letter mark NFC leaves apart, on a letter it does not compose with, still counts. */
+const VIETNAMESE_MARK = /[\u0300-\u0303\u0306\u0309\u031b\u0323]/u;
+
+/** Whether `text` has Vietnamese in it, as `vietnameseTextOn` reads the page. */
+export const isVietnamese = (text: string) =>
+  VIETNAMESE_LETTER.test(text) || VIETNAMESE_MARK.test(text);
+
+/** Both, for the page: `page.evaluate` sends no regular expression. */
+const VIETNAMESE_SOURCES = { letter: VIETNAMESE_LETTER.source, mark: VIETNAMESE_MARK.source };
+
+/**
+ * The Vietnamese text a person sees or hears on the page now (`isVietnamese`): the text of every
+ * element shown, its `aria-label`, `title` and `placeholder`, and the text of a hidden element that
+ * one shown names as its name or description (`aria-labelledby`, `aria-describedby`).
  */
 export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
-  page.evaluate(() => {
-    const VIETNAMESE = /[ăâêôơưđàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/iu;
-    // A tone or letter mark NFC leaves apart, on a letter it does not compose with, still counts.
-    const MARK = /[\u0300-\u0303\u0306\u0309\u031b\u0323]/u;
+  page.evaluate(({ letter, mark }) => {
+    const VIETNAMESE = new RegExp(letter, 'iu');
+    const MARK = new RegExp(mark, 'u');
     const isVietnamese = (text: string) => VIETNAMESE.test(text) || MARK.test(text);
     // Whether `parent` draws `node`, a text or an element with no box (`display: contents`), where
     // it lays out its children: a box of its own drawn, its content not skipped (`content-visibility:
@@ -697,7 +709,7 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
       }
     }
     return found;
-  });
+  }, VIETNAMESE_SOURCES);
 
 /** The transform and the opacity of a frame of a move. */
 interface Frame {

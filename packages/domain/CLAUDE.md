@@ -42,7 +42,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `index.ts` — re-exports ./pipeline-stage, ./period, ./kyc-catalog, ./kyc-fact, ./evidence-level, ./kyc, ./kyc-gate, ./customer-lifecycle, ./appointment-lifecycle, ./stats, ./compare, ./appointment-counts, ./stage-snapshot, ./forecast, ./highlights, ./name-order, ./text, ./language, ./date-words, ./money, ./number, ./model
   - `kyc-catalog.ts` — KYC_CATEGORIES, KYC_FIELDS, KYC_CATEGORY_SPECS, kycQuestions, GENDER_LABELS, PROFILE_NOTE_WORDS, KYC_GATE_STATES, KYC_GATE_THRESHOLDS, KYC_INSUFFICIENT_MESSAGE; types KycCategory, KycField, KycCategorySpec, KycGateState
   - `kyc-fact.ts` — KYC_FACT_STATUSES, kycFieldType, kycValueKey, normalizeKycValue; types KycFactStatus, KycValue, KycFieldType, KycFact
-  - `kyc-gate.ts` — evaluateKycGate; types KycSuggestedQuestions, KycGateResult
+  - `kyc-gate.ts` — evaluateKycGate; types KycGateResult
   - `kyc.ts` — addNote, currentFacts, confirmFact, markConflict, resolveConflict, kycHash, isMaterialChange, nextKycVersion; types KycNote, KycProfile, KycFactInput, KycVersion
   - `language.ts` — LANGUAGES; types Language
   - `model.ts` — TEAM_COLORS, TEAM_ICONS, PERSON_ROLES, REVIEWER_ROLES, ROLES_WITH_TEAM, RM_ROLE, isRm, CLOSED_STAGES, APPOINTMENT_STATUSES; types TeamColor, TeamIcon, Team, PersonRole, Person, ClosedStage, CustomerStage, Customer, StageTransition, AppointmentStatus, Appointment, TeamTarget, Policy, Scope

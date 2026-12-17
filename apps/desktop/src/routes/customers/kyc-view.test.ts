@@ -744,4 +744,21 @@ describe('fact codes F{seq} (spec Phase 5 §6.1, mockup ai.html 3a)', () => {
       ),
     ).toBeNull();
   });
+
+  // A gender saved in Vietnamese, changed, then set back in English: the same gender, as every
+  // compare of `db` and `domain` reads it (`kycValueKey`, PR 1881).
+  it('leads a code to the fact in effect with the same gender in the other language', () => {
+    const gender = (seq: number, value: string, status: KycFact['status']): KycFactRecord => ({
+      ...fact('gender', value, status),
+      seq,
+      id: `g${seq}`,
+    });
+    const back = [
+      gender(1, 'Nữ', 'superseded'),
+      gender(2, 'Nam', 'superseded'),
+      gender(3, 'Female', 'active'),
+    ];
+    expect(factCodeTarget(back, 'F1')).toEqual({ kind: 'shown', code: 'F3' });
+    expect(factCodeTarget(back, 'F2')).toEqual({ kind: 'gone', code: 'F2' });
+  });
 });
