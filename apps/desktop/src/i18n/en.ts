@@ -1161,7 +1161,7 @@ export const en: EnglishMessages = {
   'tableMore.all.people': 'All {total} people shown',
   'rmPicker.label': 'RMs of team {team}',
   'rmPicker.title': { one: 'Team {team} · {count} RM', other: 'Team {team} · {count} RMs' },
-  'rmPicker.all': 'Whole team',
+  'rmPicker.all': 'All of the team',
   'rmPicker.hint': 'Click an RM to filter · click again to clear',
   'saveState.saving': 'Saving…',
   'saveState.failed': 'Not saved to the file',

@@ -194,7 +194,7 @@ test('Overview in English at every scope and kind of period, then Forecast and a
     .filter({ has: page.getByText('Team Horizon', { exact: true }) })
     .click();
   await expectEnglishPage(page, 'the menu of the scope, a team open');
-  await menu.getByRole('menuitemradio', { name: 'Whole team', exact: true }).click();
+  await menu.getByRole('menuitemradio', { name: 'All of the team', exact: true }).click();
   await expect(menu).toBeHidden();
   await expect(main.getByRole('region', { name: 'RMs of team Horizon' })).toBeVisible();
   await expectEnglishPage(page, 'Overview, team Horizon');
