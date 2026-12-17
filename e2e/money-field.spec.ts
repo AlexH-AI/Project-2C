@@ -79,7 +79,7 @@ test('every money field in EUR says how the app reads the marks, and offers 1,50
   const main = page.getByRole('main');
 
   // The case size of a new appointment.
-  await main.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  await main.getByRole('button', { name: '+ Appointment' }).click();
   let dialog = page.getByRole('dialog');
   const size = dialog.getByPlaceholder(CENTS_EXAMPLE);
   // It opens with the customer's last number: emptied first, then typed in.

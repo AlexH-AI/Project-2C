@@ -573,10 +573,11 @@ export interface VietnameseText {
 }
 
 /**
- * The Vietnamese text a person sees or hears on the page now: the text of every element shown, and
- * its `aria-label`, `title` and `placeholder`. Vietnamese is a letter of its alphabet with a mark
- * (`ă`, `ế`, `ợ`…), composed or not, or đ / Đ: `·`, `–`, `…`, `€` and the like in English text are
- * not.
+ * The Vietnamese text a person sees or hears on the page now: the text of every element shown, its
+ * `aria-label`, `title` and `placeholder`, and the text of a hidden element that one shown names as
+ * its name or description (`aria-labelledby`, `aria-describedby`). Vietnamese is a letter of its
+ * alphabet with a mark (`ă`, `ế`, `ợ`…), composed or not, or đ / Đ: `·`, `–`, `…`, `€` and the like
+ * in English text are not.
  */
 export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
   page.evaluate(() => {
@@ -584,19 +585,33 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
     // A tone or letter mark NFC leaves apart, on a letter it does not compose with, still counts.
     const MARK = /[\u0300-\u0303\u0306\u0309\u031b\u0323]/u;
     const isVietnamese = (text: string) => VIETNAMESE.test(text) || MARK.test(text);
+    // Whether `parent` draws `node`, a text or an element with no box (`display: contents`), where
+    // it lays out its children: a box of its own drawn, its content not skipped (`content-visibility:
+    // hidden`, a closed `<details>` past its `<summary>`). Only the box counts: a child's own
+    // `visibility` may show it in a parent that `visibility` hides.
+    const laidOut = (node: Node, parent: Element | null): boolean => {
+      if (!parent) return false;
+      const style = getComputedStyle(parent);
+      if (style.display === 'contents') return laidOut(parent, parent.parentElement);
+      if (!parent.checkVisibility() || style.contentVisibility === 'hidden') return false;
+      return (
+        !(parent instanceof HTMLDetailsElement) ||
+        parent.open ||
+        node === parent.querySelector(':scope > summary')
+      );
+    };
     // Text clipped for a screen reader only (`sr-only`) is shown: it is heard. An element with no
-    // box (`display: contents`) shows its text where its parent shows it.
+    // box shows its text where its parent lays it out, in its own `visibility`.
     const shown = (element: Element): boolean => {
       const style = getComputedStyle(element);
       if (style.display !== 'contents') {
         return element.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
       }
-      return (
-        style.visibility === 'visible' &&
-        element.parentElement !== null &&
-        shown(element.parentElement)
-      );
+      return style.visibility === 'visible' && laidOut(element, element.parentElement);
     };
+    // A text has the `visibility` of its element.
+    const textShown = (node: Text, parent: Element) =>
+      getComputedStyle(parent).visibility === 'visible' && laidOut(node, parent);
     const describe = (element: Element) => {
       const parts: string[] = [];
       for (
@@ -621,23 +636,52 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
-      if (!parent || parent.closest('script, style, noscript, template, select') || !shown(parent))
+      if (
+        !parent ||
+        parent.closest('script, style, noscript, template, select') ||
+        !textShown(node as Text, parent)
+      )
         continue;
       add(node.textContent ?? '', describe(parent));
     }
     // A select draws its choices itself, none of them with a box of its own: closed, the one
-    // chosen; drawn as a list (`multiple`, `size` over 1), every one.
+    // chosen; drawn as a list (`multiple`, `size` over 1), every one it lists, under the label of
+    // its group. A choice reads its `label`, which is its text when it has none.
+    const listed = (item: HTMLElement) => !item.hidden && getComputedStyle(item).display !== 'none';
     for (const select of document.body.querySelectorAll('select')) {
       if (!shown(select)) continue;
-      const choices =
-        select.multiple || select.size > 1 ? [...select.options] : [...select.selectedOptions];
-      for (const choice of choices) add(choice.text, describe(select));
+      if (!select.multiple && select.size <= 1) {
+        for (const choice of select.selectedOptions) add(choice.label, describe(select));
+        continue;
+      }
+      for (const group of select.querySelectorAll('optgroup')) {
+        if (listed(group)) add(group.label, describe(select));
+      }
+      for (const choice of select.options) {
+        const group = choice.parentElement;
+        if (listed(choice) && !(group instanceof HTMLOptGroupElement && !listed(group))) {
+          add(choice.label, describe(select));
+        }
+      }
     }
     for (const element of document.body.querySelectorAll('[aria-label], [title], [placeholder]')) {
       if (!shown(element)) continue;
       for (const name of ['aria-label', 'title', 'placeholder']) {
         const value = element.getAttribute(name);
         if (value) add(value, `${describe(element)} @${name}`);
+      }
+    }
+    // A hidden element is still heard as the name or the description of one shown that names it,
+    // as the line that describes a chart of Tổng quan (StageBlock.tsx); one shown is read above.
+    const named = document.body.querySelectorAll('[aria-labelledby], [aria-describedby]');
+    for (const element of named) {
+      if (!shown(element)) continue;
+      for (const name of ['aria-labelledby', 'aria-describedby']) {
+        for (const id of (element.getAttribute(name) ?? '').split(/\s+/).filter(Boolean)) {
+          const target = document.getElementById(id);
+          if (target && !shown(target))
+            add(target.textContent ?? '', `${describe(element)} @${name}`);
+        }
       }
     }
     return found;

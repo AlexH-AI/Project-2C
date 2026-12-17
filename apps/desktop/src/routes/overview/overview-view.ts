@@ -17,6 +17,7 @@ import {
   isInPeriod,
   metricDeltas,
   periodMetrics,
+  periodOf,
   weekdayOf,
   type CalendarDate,
   type MetricDeltas,
@@ -163,6 +164,19 @@ export const dayParts = (date: CalendarDate) => ({
   words: t('forecast.day', { date: formatDayMonth(date) }),
   weekday: t(`weekdayLong.${weekdayOf(date)}`),
 });
+
+/**
+ * The month of `date` under a year chart, where there is little room: `T11`; English names it
+ * short, `Nov` (golden so-va-tien-te.md §7 Y13), as the period pill writes a month.
+ */
+export function monthMark(date: CalendarDate): string {
+  const language = appLanguage();
+  const month =
+    language === 'vi'
+      ? date.month
+      : formatPeriodIn(periodOf('month', date), language, 'narrow').split(' ')[0]!;
+  return t('overview.stages.yearMark', { month });
+}
 
 /**
  * Where a name of a period stands (golden so-va-tien-te.md §7): `wide`, the line under the name of
