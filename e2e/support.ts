@@ -218,7 +218,10 @@ export const right = (box: Locator) => box.evaluate((node) => node.getBoundingCl
  * A text field or a list keeps what it holds inside its box, a value longer than it scrolled out of
  * sight: it counts by its box, whatever its `overflow` reads (`clip` on Chromium, `visible` on
  * WebKit, where its `scrollWidth` is the width of the whole value). So do the boxes that hold a
- * list: WebKit counts its cut choice in their scrolling width too (Mac-7b).
+ * list: WebKit counts its cut choice in their scrolling width too (Mac-7b). A part counts by its
+ * scrolling width only when that is wider than the part: both are whole pixels, so a part 96.5 px
+ * wide holding nothing past it reads 97 for both, and its left plus 97 ended half a pixel past it
+ * (a quarter of the year with the tokens of macOS, review of PR 1895).
  */
 export const sticksOut = (box: Locator) =>
   box.evaluate((node) => {
@@ -226,6 +229,7 @@ export const sticksOut = (box: Locator) =>
     return [...node.querySelectorAll('*')].flatMap((part) => {
       const rect = part.getBoundingClientRect();
       const shows =
+        part.scrollWidth > part.clientWidth &&
         getComputedStyle(part).overflowX === 'visible' &&
         !part.matches('input, textarea, select') &&
         !part.querySelector('select');

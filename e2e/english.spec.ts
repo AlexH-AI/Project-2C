@@ -3,6 +3,7 @@ import {
   asExe,
   gotoDemo,
   gotoSetup,
+  markOs,
   pressButton,
   screenSub,
   sticksOut,
@@ -437,10 +438,11 @@ test('Appointments and the dialogs of an appointment in English: no Vietnamese l
   expect(await vietnameseIn(page, block)).toEqual([]);
 });
 
-// The smallest window of the app (tauri.conf.json, 1 100 × 700) leaves a quarter of the year 98 px:
-// the total of a quarter stays inside it, and the bar of a month with no appointment reads whole
-// (review of PR 1895).
-test('the year of Appointments in English at 1 100 × 700: each total inside its quarter, an empty month read whole', async ({
+// The smallest window of the app (tauri.conf.json, 1 100 × 700) leaves a quarter of the year 98 px
+// with the tokens of Windows, 96.5 with those of macOS: the total of a quarter stays inside it, and
+// the bar of a month with no appointment reads whole (review of PR 1895). Every quarter and bar of
+// both systems is read before one check, so a run names all that fail.
+test('the year of Appointments in English at 1 100 × 700, either system: each total inside its quarter, an empty month read whole', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1100, height: 700 });
@@ -452,16 +454,20 @@ test('the year of Appointments in English at 1 100 × 700: each total inside its
     .click();
   const year = main.getByRole('region', { name: '2026 calendar' });
   await expect(year.getByRole('button', { name: /^December 2026: 0 appointments/ })).toBeVisible();
-  for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
-    expect(await sticksOut(year.getByRole('group', { name: quarter })), quarter).toEqual([]);
+  const found: Record<string, string[]> = {};
+  for (const os of ['win', 'mac'] as const) {
+    await markOs(page, os);
+    for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
+      found[`${os} ${quarter}`] = await sticksOut(year.getByRole('group', { name: quarter }));
+    }
+    found[`${os} bars cut`] = await year.evaluate((root) =>
+      [...root.querySelectorAll('button')].flatMap((month) => {
+        const bar = month.querySelector(':scope > span[aria-hidden="true"]');
+        return bar && bar.scrollHeight > bar.clientHeight ? [month.textContent ?? ''] : [];
+      }),
+    );
   }
-  const cut = await year.evaluate((root) =>
-    [...root.querySelectorAll('button')].flatMap((month) => {
-      const bar = month.querySelector(':scope > span[aria-hidden="true"]');
-      return bar && bar.scrollHeight > bar.clientHeight ? [month.textContent] : [];
-    }),
-  );
-  expect(cut).toEqual([]);
+  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
 });
 
 // The other places of the shell: the foot of a long table and the page of a screen that failed.
