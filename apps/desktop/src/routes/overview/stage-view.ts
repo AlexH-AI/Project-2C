@@ -18,6 +18,7 @@ import {
   type StageTransition,
 } from '@p2c/domain';
 import { t } from '../../i18n';
+import { monthMark } from './overview-view';
 
 /** The four open stages Tổng quan shows, top of the stack first (spec Phase 4 §2.7). */
 export const CHART_STAGES = ['N4', 'N3', 'N2', 'N1'] as const;
@@ -88,7 +89,7 @@ function markLabel(mark: Period, period: Period): string {
     case 'month':
       return formatDayOfMonth(mark.start);
     case 'year':
-      return t('overview.stages.yearMark', { month: mark.start.month });
+      return monthMark(mark.start);
     case 'custom':
       // A day mark is always a whole day; a month mark cut to the range (even to one day) is custom.
       return mark.kind === 'day'

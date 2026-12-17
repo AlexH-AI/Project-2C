@@ -932,7 +932,7 @@ test('at 1 100 × 700 the headers of So sánh team break over lines and the tabl
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.addInitScript(() => localStorage.setItem('p2c.language', 'en'));
   await page.goto('/#/overview');
-  const table = page.getByRole('table', { name: 'So sánh team' });
+  const table = page.getByRole('table', { name: 'Team comparison' });
   // The headers of English are there: the case does not measure the Vietnamese ones.
   await expect(table.getByRole('columnheader', { name: 'Policies cancelled' })).toBeVisible();
   await table.getByRole('button').first().click();

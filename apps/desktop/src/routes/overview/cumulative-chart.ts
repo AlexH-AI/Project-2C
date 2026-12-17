@@ -12,7 +12,7 @@ import { encodeHtml, type ChartOption } from '@p2c/ui';
 import { t } from '../../i18n';
 import { formatAmountCompact } from '../money-view';
 import type { CumulativeView } from './cumulative-view';
-import { dayText } from './overview-view';
+import { dayText, monthMark } from './overview-view';
 
 /**
  * Colours of the series of `cumulativeChartOption`, as tokens: the period before, this one, what
@@ -34,7 +34,7 @@ function tick(date: CalendarDate, period: Period): string {
     case 'month':
       return MONTH_DAYS.includes(date.day) ? formatDayOfMonth(date) : '';
     case 'year':
-      return date.day === 15 ? t('overview.stages.yearMark', { month: date.month }) : '';
+      return date.day === 15 ? monthMark(date) : '';
     default: {
       const all = daysBetween(period.start, period.end) < ALL_LABELS_MAX;
       return all || RANGE_DAYS.includes(date.day) ? formatDayMonth(date) : '';

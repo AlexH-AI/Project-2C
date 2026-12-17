@@ -33,6 +33,7 @@ import {
   isBlankData,
   kpiText,
   kpiTiles,
+  monthMark,
   overviewViewing,
   periodFlag,
   periodLongName,
@@ -575,6 +576,13 @@ describe('the line under the name of a screen, in English', () => {
       range: '01/11 – 10/11/2026',
       scope: 'All',
     });
+  });
+
+  // G-12: where Vietnamese writes `T11` under a month of a year chart, English its short name (Y13).
+  it('names a month of a year chart short', () => {
+    expect(monthMark(d(2026, 11, 15))).toBe('T11');
+    expect(inEnglish(() => monthMark(d(2026, 11, 15)))).toBe('Nov');
+    expect(inEnglish(() => monthMark(d(2027, 1, 1)))).toBe('Jan');
   });
 });
 

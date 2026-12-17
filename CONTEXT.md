@@ -99,6 +99,7 @@ Từ điển thuật ngữ dùng thống nhất trong issue, tài liệu và cod
 | Lưu ý | Heads-up | đợt b, ý 11; Owner đổi tên từ "Lúc này" ở G3 đợt b (§8, điểm 3) |
 | Che tên KH | Hide names | đợt a |
 | Đã lưu / Đang lưu | Saved / Saving | trạng thái lưu ở chân thanh bên |
+| Bản web | Web version | chân thanh bên của bản web, thay trạng thái lưu (G-12) |
 
 Góc nhìn và kỳ:
 
@@ -132,6 +133,7 @@ Người và team:
 | Thao tác | Actions | cột bảng |
 | Tìm RM | Find RM | phần C |
 | KH của RM | RM's customers | phần C |
+| So sánh team | Team comparison | khối của Tổng quan (G-12) |
 
 Khách hàng:
 
@@ -155,6 +157,8 @@ Khách hàng:
 | Lần gặp gần nhất | Last met | |
 | Lịch hẹn sắp tới | Upcoming appointments | |
 | Tìm KH | Find customer | phần C |
+| Khách hàng theo nhóm | Customers by stage | khối của Tổng quan (G-12) |
+| Ảnh chụp cuối ngày {ngày} | Snapshot at the end of {date} | số KH theo nhóm của một ngày (G-12) |
 
 Lịch hẹn:
 
@@ -202,6 +206,7 @@ Hợp đồng và chỉ số:
 | Tỷ lệ chốt | Close rate | |
 | Tỷ lệ hủy | Cancellation rate | phần B |
 | Chỉ số của kỳ | Period metrics | |
+| {n} điểm % | {n} points | mức đổi của một tỷ lệ (G-12) |
 
 Forecast và mục tiêu (phần D):
 
@@ -314,3 +319,4 @@ Nút và chữ chung:
 | Thêm | Add | |
 | Không bắt buộc | Optional | |
 | Hiện thêm / Đã hiện hết | Show more / All shown | chân bảng dài |
+| Thử lại | Try again | (G-12) |
