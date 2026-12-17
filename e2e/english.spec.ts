@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from './fixtures';
-import { asExe, gotoDemo, gotoSetup, pressButton, screenSub, vietnameseTextOn } from './support';
+import {
+  asExe,
+  gotoDemo,
+  gotoSetup,
+  markOs,
+  pressButton,
+  screenSub,
+  sticksOut,
+  vietnameseTextOn,
+} from './support';
 
 // The app in English, on data in USD (ADR-0018 §1: data in another currency than VND always shows
 // English). The data opens through web mode's `?demo=` (gotoDemo). Each round of translation
@@ -81,8 +90,7 @@ test('USD data opens in English: the page, the period picker, dollars and the En
 // G-07 (golden so-va-tien-te.md §7; ADR-0018 §6, mockup ngon-ngu-tien-te.html `#english`): where
 // there is room a day or a period names its month (the line under the name of the screen, the head
 // of "Lưu ý", the line under a date field); the period pill writes it short; a date field and a
-// table keep dd/mm/yyyy. The e2e day is Tuesday 15/09/2026. The dialog and the Appointments screen
-// keep their Vietnamese labels until G-13 translates them.
+// table keep dd/mm/yyyy. The e2e day is Tuesday 15/09/2026.
 test('dates in English: the month named where there is room, short in the pill, dd/mm/yyyy in fields and tables', async ({
   page,
 }) => {
@@ -126,22 +134,18 @@ test('dates in English: the month named where there is room, short in the pill, 
 
   // The line under the date field of a new appointment; the field keeps what was typed.
   await page.getByRole('button', { name: '+ Appointment' }).click();
-  const booking = page.getByRole('dialog', { name: 'Lịch hẹn mới' });
-  const day = booking.getByRole('textbox', { name: /^Ngày/ });
+  const booking = page.getByRole('dialog', { name: 'New appointment' });
+  const day = booking.getByRole('textbox', { name: /^Date/ });
   await day.fill('12/11/2026');
   const read = booking.getByText('Thu 12 Nov 2026 · in 58 days', { exact: true });
   await expect(read).toBeVisible();
   await expect(day).toHaveValue('12/11/2026');
   expect(await vietnameseIn(page, read)).toEqual([]);
-  // The dialog around it is still in Vietnamese: what the check finds there, it would find above.
-  expect(await vietnameseIn(page, booking)).toContainEqual(
-    expect.objectContaining({ text: 'Lịch hẹn mới' }),
-  );
-  await booking.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(booking).toBeHidden();
 
   // A table: the days of the Appointments list in dd/mm/yyyy.
-  const list = page.getByRole('table', { name: 'Danh sách lịch hẹn' });
+  const list = page.getByRole('table', { name: 'Appointment list' });
   await expect(list.getByRole('row').nth(1).getByRole('cell').first()).toHaveText(
     /^\d\d\/09\/2026$/,
   );
@@ -199,8 +203,12 @@ test('Overview in English at every scope and kind of period, then Forecast and a
   await expect(main.getByRole('region', { name: 'RMs of team Horizon' })).toBeVisible();
   await expectEnglishPage(page, 'Overview, team Horizon');
   await page.getByRole('button', { name: /^View: / }).click();
-  await menu.getByRole('menuitemradio').nth(2).click();
+  await menu.getByRole('menuitemradio').filter({ hasNotText: /^All/ }).first().click();
   await expect(menu).toBeHidden();
+  // The scope of one RM, whatever the order of the menu: the pill names the RM, not a team nor all.
+  await expect(page.getByRole('button', { name: /^View: / })).not.toHaveAccessibleName(
+    /^View: (All|Team .+)$/,
+  );
   await expect(main.getByRole('region', { name: 'RMs of team Horizon' })).toHaveCount(0);
   await expectEnglishPage(page, 'Overview, an RM');
 
@@ -220,6 +228,21 @@ test('Overview in English at every scope and kind of period, then Forecast and a
   await pill.getByRole('button', { name: 'Next period' }).click();
   await expect(main.getByText('The period has not started').first()).toBeVisible();
   await expectEnglishPage(page, 'Overview, a period not started');
+  // A Custom period: its block of appointments, and no comparison with the previous period.
+  await pill.getByRole('button').nth(1).click();
+  const layer = page.getByRole('dialog', { name: 'Choose a period' });
+  await layer.getByRole('radio', { name: 'Custom', exact: true }).click();
+  await layer.getByRole('textbox', { name: 'From' }).fill('01/09/2026');
+  const end = layer.getByRole('textbox', { name: 'To' });
+  await end.fill('10/09/2026');
+  await end.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(layer).toBeHidden();
+  await expect(main.getByRole('region', { name: 'Appointments · whole period' })).toBeVisible();
+  await expect(
+    main.getByText('A Custom period is not compared with the previous period').first(),
+  ).toBeVisible();
+  await expectEnglishPage(page, 'Overview, a Custom period');
 
   await page.getByRole('link', { name: 'Forecast' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Forecast');
@@ -227,9 +250,224 @@ test('Overview in English at every scope and kind of period, then Forecast and a
   await expectEnglishPage(page, 'Forecast');
 
   await page.getByRole('link', { name: 'Team management' }).click();
+  // The table of Forecast has links too: the link clicked is one of Team management.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team management');
   await main.getByRole('table').getByRole('link').first().click();
   await expect(main.getByRole('button', { name: 'Edit staff member' })).toBeVisible();
   await expectEnglishPage(page, 'an RM page');
+});
+
+// G-13 (Issue 1818): Lịch hẹn and the dialogs of an appointment read in English whole, and so does
+// "Lưu ý" opened from Tổng quan, today's appointments in it. The rest of a customer's profile is
+// translated by G-14a and G-14b, so only its block of appointments is read.
+test('Appointments and the dialogs of an appointment in English: no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/overview');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Heads-up: / })
+    .click();
+  const headsUp = page.getByRole('dialog', { name: 'Heads-up' });
+  await expect(headsUp.getByRole('button', { name: 'Record outcome' }).first()).toBeVisible();
+  await expect(headsUp.getByText('Outcome not recorded').first()).toBeVisible();
+  await expectEnglishPage(page, 'Heads-up, today');
+  await page.keyboard.press('Escape');
+  await expect(headsUp).toBeHidden();
+
+  // The screen: the month calendar, the day, the list, the filter of the coordinators, a detail.
+  await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Appointments');
+  const main = page.getByRole('main');
+  const list = main.getByRole('table', { name: 'Appointment list' });
+  await expect(main.getByRole('region', { name: 'September 2026 calendar' })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'On 15/09/2026' })).toBeVisible();
+  await expect(list.getByRole('columnheader', { name: 'Outcome' })).toBeVisible();
+  await expectEnglishPage(page, 'Appointments, a month');
+  const coordinator = main.getByRole('combobox', { name: 'Coordinator' });
+  await coordinator.selectOption({ label: 'No coordinator' });
+  await expectEnglishPage(page, 'Appointments, no coordinator');
+  await coordinator.selectOption({ label: 'Any' });
+  await list.getByRole('row').nth(1).getByRole('button').first().click();
+  const detail = page.getByRole('complementary', { name: 'Appointment details' });
+  await expect(detail.getByText('Trigger', { exact: true })).toBeVisible();
+  await expectEnglishPage(page, 'Appointments, a detail');
+
+  // A new appointment today for a customer of N3: the customer's search and history, a day long
+  // past (the same day next year offered), a coordinator.
+  await page.getByRole('button', { name: '+ Appointment' }).click();
+  const booking = page.getByRole('dialog', { name: 'New appointment' });
+  await booking.getByRole('textbox', { name: /^Customer/ }).fill('K-');
+  const matches = booking.getByRole('list', { name: 'Matching customers' });
+  await expect(matches).toBeVisible();
+  await expectEnglishPage(page, 'New appointment, the customer searched');
+  await matches.getByRole('button').filter({ hasText: /N3$/ }).first().click();
+  const name = (await booking.locator('b').first().textContent()) ?? '';
+  const day = booking.getByRole('textbox', { name: /^Date/ });
+  await day.fill('1/1');
+  await expect(booking.getByText(/Did you mean 01\/01\/2027\?/)).toBeVisible();
+  await expectEnglishPage(page, 'New appointment, a day long past');
+  await day.fill('15/9');
+  await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Other' });
+  await booking.getByRole('combobox', { name: 'Add a coordinator' }).selectOption({ index: 1 });
+  await booking.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(booking.getByRole('button', { name: /^Remove / })).toBeVisible();
+  await expectEnglishPage(page, 'New appointment, filled in');
+  await booking.getByRole('button', { name: 'Create appointment' }).click();
+  await expect(booking).toHaveCount(0);
+  await expectEnglishPage(page, 'Appointments, the appointment created');
+
+  // Its outcome: each status, then Met with a stage after the meeting and the next one booked.
+  await detail.getByRole('button', { name: 'Record outcome' }).click();
+  const outcome = page.getByRole('dialog', { name: 'Meeting outcome' });
+  const status = outcome.getByRole('radiogroup', { name: 'Status' });
+  await status.getByRole('radio', { name: 'No-show' }).check();
+  await expect(outcome.getByText(/^No-show \/ Cancelled: /)).toBeVisible();
+  await expectEnglishPage(page, 'Meeting outcome, no-show');
+  await status.getByRole('radio', { name: 'Rescheduled' }).check();
+  await expect(outcome.getByRole('textbox', { name: /^New date/ })).toBeVisible();
+  await expectEnglishPage(page, 'Meeting outcome, rescheduled');
+  await status.getByRole('radio', { name: 'Met' }).check();
+  await outcome.getByRole('button', { name: 'Save outcome' }).click();
+  await expect(outcome.getByText('Met needs a stage after meeting and a next step')).toBeVisible();
+  await expectEnglishPage(page, 'Meeting outcome, met, fields missing');
+  await outcome
+    .getByRole('radiogroup', { name: 'Stage after meeting' })
+    .getByRole('radio', { name: /N2/ })
+    .check();
+  await expect(outcome.getByText('counts as referral')).toBeVisible();
+  await outcome.getByRole('textbox', { name: /^Next step/ }).fill('Send the proposal');
+  await outcome
+    .getByRole('textbox', { name: /^Meeting note/ })
+    .fill('Keen on a plan for the children');
+  const booked = outcome.getByRole('checkbox', { name: 'Book next appointment' });
+  await booked.check();
+  await outcome.getByRole('textbox', { name: /^Next date/ }).fill('22/9');
+  await expect(outcome.getByText('On saving (one click)')).toBeVisible();
+  await expectEnglishPage(page, 'Meeting outcome, met, the next one booked');
+  await booked.uncheck();
+  await outcome.getByRole('button', { name: 'Save outcome' }).click();
+  await expect(outcome).toHaveCount(0);
+  await expect(detail.getByText('N3 → N2 · Referral')).toBeVisible();
+  await expectEnglishPage(page, 'Appointments, the outcome recorded');
+
+  // A new appointment of the same customer: the meeting just held among the past ones.
+  await page.getByRole('button', { name: '+ Appointment' }).click();
+  await booking.getByRole('textbox', { name: /^Customer/ }).fill(name);
+  await matches.getByRole('button').filter({ hasText: name }).first().click();
+  await expect(booking.getByText('Meeting 2 · last met 15/09/2026')).toBeVisible();
+  await expect(booking.getByRole('region', { name: 'Past appointments' })).toContainText(
+    'Note: Keen on a plan for the children',
+  );
+  await expectEnglishPage(page, 'New appointment, the past appointments');
+  await page.keyboard.press('Escape');
+  await expect(booking).toHaveCount(0);
+
+  // Editing the outcome, and deleting the appointment, which takes back the stage change.
+  await detail.getByRole('button', { name: 'Edit outcome' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit meeting outcome' });
+  const meetingDay = edit.getByRole('textbox', { name: /^Appointment date/ });
+  await expect(meetingDay).toBeVisible();
+  await expectEnglishPage(page, 'Edit meeting outcome');
+  // A Met meeting moved after today: the field says so as it is typed.
+  await meetingDay.fill('16/09/2026');
+  await expect(edit.getByText(/^The appointment is not due yet: Met and No-show/)).toBeVisible();
+  await expectEnglishPage(page, 'Edit meeting outcome, a day after today');
+  await meetingDay.fill('15/09/2026');
+  await edit.getByRole('button', { name: 'Delete appointment' }).click();
+  const deleting = page.getByRole('dialog', { name: /^Delete the appointment of 15\/09\/2026/ });
+  await expect(
+    deleting.getByText("This meeting changed the customer's stage.", { exact: false }),
+  ).toBeVisible();
+  await expectEnglishPage(page, 'Delete appointment, a stage changed');
+  // Escape goes back to the outcome being edited, then closes it.
+  await page.keyboard.press('Escape');
+  await expect(deleting).toHaveCount(0);
+  await expect(edit).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(edit).toHaveCount(0);
+
+  // The next appointment from it: a day past refused; then moving it, and deleting it.
+  await detail.getByRole('button', { name: 'Book next appointment' }).click();
+  const next = page.getByRole('dialog', { name: 'Next appointment' });
+  const nextDay = next.getByRole('textbox', { name: /^Date/ });
+  await nextDay.fill('1/9');
+  await expect(next.getByText(/^01\/09\/2026 has passed\./)).toBeVisible();
+  await expectEnglishPage(page, 'Next appointment, a day past');
+  await nextDay.fill('30/9');
+  await next.getByRole('button', { name: 'Create appointment' }).click();
+  await expect(next).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Reschedule' }).click();
+  const moving = page.getByRole('dialog', { name: 'Reschedule' });
+  await moving.getByRole('textbox', { name: /^New date/ }).fill('1/10');
+  await expect(moving.getByText('On saving', { exact: true })).toBeVisible();
+  await expectEnglishPage(page, 'Reschedule');
+  await page.keyboard.press('Escape');
+  await expect(moving).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Delete', exact: true }).click();
+  const plain = page.getByRole('dialog', { name: /^Delete the appointment of 30\/09\/2026/ });
+  await expect(
+    plain.getByText("This appointment did not change the customer's stage.", { exact: false }),
+  ).toBeVisible();
+  await expectEnglishPage(page, 'Delete appointment, no stage changed');
+  await page.keyboard.press('Escape');
+  await expect(plain).toHaveCount(0);
+
+  // The year: four quarters of three months, each named.
+  await main
+    .getByRole('radiogroup', { name: 'Period type' })
+    .getByRole('radio', { name: 'Year' })
+    .click();
+  const year = main.getByRole('region', { name: '2026 calendar' });
+  await expect(year.getByRole('group', { name: 'Q3' })).toBeVisible();
+  await expect(
+    year.getByRole('button', { name: /^September 2026: [\d,]+ appointments — / }),
+  ).toBeVisible();
+  await expectEnglishPage(page, 'Appointments, a year');
+
+  // The block of appointments of the customer's profile.
+  await main
+    .getByRole('radiogroup', { name: 'Period type' })
+    .getByRole('radio', { name: 'Month' })
+    .click();
+  await list.getByRole('row').nth(1).getByRole('button').first().click();
+  await detail.getByRole('link', { name: 'Customer profile →' }).click();
+  const block = main.locator('section[aria-labelledby="customer-appointments"]');
+  await expect(block.getByText(/^[\d,]+ booked · [\d,]+ met$/)).toBeVisible();
+  expect(await vietnameseIn(page, block)).toEqual([]);
+});
+
+// The smallest window of the app (tauri.conf.json, 1 100 × 700) leaves a quarter of the year 98 px
+// with the tokens of Windows, 96.5 with those of macOS: the total of a quarter stays inside it, and
+// the bar of a month with no appointment reads whole (review of PR 1895). Every quarter and bar of
+// both systems is read before one check, so a run names all that fail.
+test('the year of Appointments in English at 1 100 × 700, either system: each total inside its quarter, an empty month read whole', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await gotoDemo(page, 'USD', '#/appointments');
+  const main = page.getByRole('main');
+  await main
+    .getByRole('radiogroup', { name: 'Period type' })
+    .getByRole('radio', { name: 'Year' })
+    .click();
+  const year = main.getByRole('region', { name: '2026 calendar' });
+  await expect(year.getByRole('button', { name: /^December 2026: 0 appointments/ })).toBeVisible();
+  const found: Record<string, string[]> = {};
+  for (const os of ['win', 'mac'] as const) {
+    await markOs(page, os);
+    for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
+      found[`${os} ${quarter}`] = await sticksOut(year.getByRole('group', { name: quarter }));
+    }
+    found[`${os} bars cut`] = await year.evaluate((root) =>
+      [...root.querySelectorAll('button')].flatMap((month) => {
+        const bar = month.querySelector(':scope > span[aria-hidden="true"]');
+        return bar && bar.scrollHeight > bar.clientHeight ? [month.textContent ?? ''] : [];
+      }),
+    );
+  }
+  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
 });
 
 // The other places of the shell: the foot of a long table and the page of a screen that failed.
@@ -427,7 +665,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
   // straight in an element with no box (`display: contents`), even in a parent `visibility` hides
   // when its own shows it, the choice a closed select shows (not its other choices), every choice
   // of a select drawn as a list and the label of their group, the `label` a choice draws instead
-  // of its text, and a hidden text a control shown names as its name or its description.
+  // of its text, and a hidden text a control shown names as its name or its description, or the
+  // `aria-label` of that hidden element, which is what is heard of it.
   await page.setContent(`
     <main>
       <button aria-label="Đóng hộp" title="Đóng">x</button>
@@ -444,6 +683,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <span id="said" hidden>Số liệu ở bảng</span>
       <button id="named" aria-labelledby="name">x</button>
       <span id="name" hidden>Biểu đồ</span>
+      <button id="close" aria-labelledby="said-as">X</button>
+      <span id="said-as" hidden aria-label="Đóng">Close</span>
     </main>`);
   const found = await vietnameseTextOn(page);
   expect(found).toEqual(
@@ -462,7 +703,8 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       { text: 'Tiếng Việt', where: 'main > select#labelled' },
       { text: 'Số liệu ở bảng', where: 'main > button#chart @aria-describedby' },
       { text: 'Biểu đồ', where: 'main > button#named @aria-labelledby' },
+      { text: 'Đóng', where: 'main > button#close @aria-labelledby' },
     ]),
   );
-  expect(found).toHaveLength(14);
+  expect(found).toHaveLength(15);
 });

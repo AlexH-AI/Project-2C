@@ -8,7 +8,6 @@ import {
   formatDayMonth,
   formatNumber,
   formatDayOfMonth,
-  formatPeriodValue,
   isInPeriod,
   isRm,
   periodOf,
@@ -55,6 +54,7 @@ import {
   appointmentsByRm,
   appointmentsOpened,
   appointmentsOpening,
+  calendarTitle,
   dateTone,
   dayBoard,
   dayLabel,
@@ -519,14 +519,13 @@ function MonthCalendar({
   onPick: (date: CalendarDate) => void;
 }) {
   const weeks = useMemo(() => monthGrid(day, rows, period, today), [day, rows, period, today]);
-  const month = formatPeriodValue(periodOf('month', day));
   const days = weeks.flat().filter((cell): cell is DayCell => cell?.inMonth === true);
   const sum = (count: (cell: DayCell) => number) => days.reduce((n, cell) => n + count(cell), 0);
   return (
     <section ref={ref} aria-labelledby="appointments-calendar" className={CARD}>
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 id="appointments-calendar" className={HEADING}>
-          {t('appointments.calendar', { month })}
+          {calendarTitle(day)}
         </h2>
         <span className="text-xs text-fg-3 tabular-nums">
           {summaryText({

@@ -218,7 +218,10 @@ export const right = (box: Locator) => box.evaluate((node) => node.getBoundingCl
  * A text field or a list keeps what it holds inside its box, a value longer than it scrolled out of
  * sight: it counts by its box, whatever its `overflow` reads (`clip` on Chromium, `visible` on
  * WebKit, where its `scrollWidth` is the width of the whole value). So do the boxes that hold a
- * list: WebKit counts its cut choice in their scrolling width too (Mac-7b).
+ * list: WebKit counts its cut choice in their scrolling width too (Mac-7b). A part counts by its
+ * scrolling width only when that is wider than the part: both are whole pixels, so a part 96.5 px
+ * wide holding nothing past it reads 97 for both, and its left plus 97 ended half a pixel past it
+ * (a quarter of the year with the tokens of macOS, review of PR 1895).
  */
 export const sticksOut = (box: Locator) =>
   box.evaluate((node) => {
@@ -226,6 +229,7 @@ export const sticksOut = (box: Locator) =>
     return [...node.querySelectorAll('*')].flatMap((part) => {
       const rect = part.getBoundingClientRect();
       const shows =
+        part.scrollWidth > part.clientWidth &&
         getComputedStyle(part).overflowX === 'visible' &&
         !part.matches('input, textarea, select') &&
         !part.querySelector('select');
@@ -673,14 +677,17 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
     }
     // A hidden element is still heard as the name or the description of one shown that names it,
     // as the line that describes a chart of Tổng quan (StageBlock.tsx); one shown is read above.
+    // Its own `aria-label` is what is heard of it then, ahead of its text.
     const named = document.body.querySelectorAll('[aria-labelledby], [aria-describedby]');
     for (const element of named) {
       if (!shown(element)) continue;
       for (const name of ['aria-labelledby', 'aria-describedby']) {
         for (const id of (element.getAttribute(name) ?? '').split(/\s+/).filter(Boolean)) {
           const target = document.getElementById(id);
-          if (target && !shown(target))
-            add(target.textContent ?? '', `${describe(element)} @${name}`);
+          if (!target || shown(target)) continue;
+          const where = `${describe(element)} @${name}`;
+          add(target.getAttribute('aria-label') ?? '', where);
+          add(target.textContent ?? '', where);
         }
       }
     }

@@ -8,6 +8,7 @@ import {
   type Team,
 } from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
+import { setDataCurrency } from '../../i18n/language';
 import {
   addedNote,
   APPOINTMENT_GROUPS,
@@ -15,10 +16,12 @@ import {
   appointmentsByRm,
   appointmentsOpened,
   appointmentsOpening,
+  calendarTitle,
   dateTone,
   dayBoard,
   dayLabel,
   groupTotal,
+  monthCellName,
   monthGrid,
   monthLabel,
   openAppointmentsAt,
@@ -785,6 +788,73 @@ describe('dayLabel / monthLabel', () => {
     expect(monthLabel({ month: 12, met: 0, missed: 0, unrecorded: 0, planned: 0 }, 2026)).toBe(
       'Tháng 12/2026: 0 lịch',
     );
+  });
+
+  it('names a month by its number in Vietnamese, the calendar by the month and the year', () => {
+    expect(monthCellName(9, 2026)).toBe('Tháng 9');
+    expect(calendarTitle(day(9, 15))).toBe('Lịch tháng 09/2026');
+  });
+});
+
+// G-13: English names a month where Vietnamese writes its number (golden so-va-tien-te.md §7 Y10,
+// Y13), and a count takes its plural form (ADR-0018 §9).
+describe('the words of Lịch hẹn in English', () => {
+  const inEnglish = (check: () => void) => {
+    try {
+      setDataCurrency('VND', 'en');
+      check();
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  };
+
+  it('names a month short in its cell, whole in its name and in the calendar', () => {
+    inEnglish(() => {
+      expect(monthCellName(9, 2026)).toBe('Sep');
+      expect(calendarTitle(day(9, 15))).toBe('September 2026 calendar');
+      const cell = { month: 9, met: 1566, missed: 151, unrecorded: 0, planned: 3 };
+      expect(monthLabel(cell, 2026)).toBe(
+        'September 2026: 1,720 appointments — Met 1,566, Rescheduled / cancelled / no-show 151, Scheduled 3',
+      );
+      expect(monthLabel({ month: 12, met: 1, missed: 0, unrecorded: 0, planned: 0 }, 2026)).toBe(
+        'December 2026: 1 appointment — Met 1',
+      );
+    });
+  });
+
+  it('names a day by its count, one or more', () => {
+    inEnglish(() => {
+      const cell = { date: day(10, 4), met: 2, missed: 0, unrecorded: 1, planned: 0 };
+      expect(dayLabel(cell)).toBe('04/10/2026: 3 appointments — Outcome not recorded 1, Met 2');
+      expect(dayLabel({ ...cell, met: 0 })).toBe(
+        '04/10/2026: 1 appointment — Outcome not recorded 1',
+      );
+    });
+  });
+
+  it('counts with no noun after each count, as two counts take no plural form', () => {
+    inEnglish(() => {
+      expect(summaryText({ total: 1, met: 1, unrecorded: 0 })).toBe('1 booked · 1 met');
+      expect(summaryText({ total: 172, met: 64, unrecorded: 5 })).toBe(
+        '172 booked · 64 met · 5 with no outcome',
+      );
+    });
+  });
+
+  it('writes an outcome in the terms of the glossary', () => {
+    inEnglish(() => {
+      expect(outcomeText({ kind: 'move', from: 'N3', to: 'N2', rf: true })).toBe(
+        'N3 → N2 · Referral',
+      );
+      expect(outcomeText({ kind: 'keep', stage: 'N3' })).toBe('Kept N3');
+      expect(outcomeText({ kind: 'rescheduled', from: day(9, 28), to: day(10, 2) })).toBe(
+        'Rescheduled to 02/10',
+      );
+      expect(statusLabel({ status: 'SCHEDULED', date: day(9, 1) }, day(9, 15)).text).toBe(
+        'Outcome not recorded',
+      );
+      expect(statusLabel({ status: 'NO_SHOW', date: day(9, 1) }, day(9, 15)).text).toBe('No-show');
+    });
   });
 });
 
