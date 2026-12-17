@@ -1,12 +1,17 @@
+import { mockAnalysisOutput, mockDiscoveryOutput } from '../packages/ai/src/schema';
+import { KYC_CATEGORIES } from '../packages/domain/src/kyc-catalog';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
   asExe,
   gotoDemo,
   gotoSetup,
+  isVietnamese,
   markOs,
+  panelOf,
   pressButton,
   screenSub,
   sticksOut,
+  stubChatGptWeb,
   vietnameseTextOn,
 } from './support';
 
@@ -25,8 +30,9 @@ const VIETNAMESE_TEAMS = ['Bình Minh', 'Hừng Đông', 'Sao Mai'];
 const englishPill = (page: Page) => page.getByRole('banner').getByRole('group', { name: 'Period' });
 
 /**
- * What `vietnameseTextOn` finds that `area` shows: in its text, or in the names of what it holds.
- * A text found elsewhere that `area` happens to hold counts too.
+ * What `vietnameseTextOn` finds that `area` shows: in its text, in the names of what it holds, or
+ * in what one of them is named or described by from a hidden element, there or elsewhere. A text
+ * found elsewhere that `area` happens to hold counts too.
  */
 async function vietnameseIn(page: Page, area: Locator) {
   const shown = await area.evaluate((root) => {
@@ -34,11 +40,57 @@ async function vietnameseIn(page: Page, area: Locator) {
       (element) =>
         ['aria-label', 'title', 'placeholder'].map((name) => element.getAttribute(name) ?? ''),
     );
+    // What is heard of an element named: as `vietnameseTextOn` reads it (accname).
+    const heard = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+      if (!(node instanceof Element)) return '';
+      const label = node.getAttribute('aria-label')?.trim();
+      return label ? ` ${label} ` : [...node.childNodes].map(heard).join('');
+    };
+    const named = [root, ...root.querySelectorAll('[aria-labelledby], [aria-describedby]')]
+      .flatMap((element) =>
+        ['aria-labelledby', 'aria-describedby'].flatMap((name) =>
+          (element.getAttribute(name) ?? '').split(/\s+/).filter(Boolean),
+        ),
+      )
+      .flatMap((id) => {
+        const target = document.getElementById(id);
+        return target ? [heard(target)] : [];
+      });
     // textContent, not innerText: a text drawn in capitals (`text-transform`) is matched as written.
-    return [root.textContent ?? '', ...names].join('\n').normalize('NFC').replace(/\s+/g, ' ');
+    return [root.textContent ?? '', ...names, ...named]
+      .join('\n')
+      .normalize('NFC')
+      .replace(/\s+/g, ' ');
   });
   return (await vietnameseTextOn(page)).filter(({ text }) => shown.includes(text));
 }
+
+/**
+ * The page in English but for the words of `data`, which are not the app's: what the RM typed or
+ * pasted, and those of `packages/ai`, in Vietnamese until A8 (spec Phase 6 §3.6). A text found
+ * fails once they are taken out of it and Vietnamese is still left, as a label around them would be.
+ */
+async function expectEnglishPageBut(page: Page, place: string, data: readonly string[]) {
+  // Composed, and in one line, as `vietnameseTextOn` gives what it finds.
+  const longest = data
+    .map((words) => words.normalize('NFC').replace(/\s+/g, ' ').trim())
+    .sort((a, b) => b.length - a.length);
+  const left = (await vietnameseTextOn(page)).filter(({ text }) =>
+    isVietnamese(longest.reduce((rest, words) => rest.replaceAll(words, ''), text)),
+  );
+  expect(left, place).toEqual([]);
+}
+
+/**
+ * The fixed sentences of the Mock's analyses (`packages/ai`), in Vietnamese until A8: every one,
+ * with facts known and one hạng mục missing (a list of strategies keeps its first six).
+ */
+const MOCK_SENTENCES = [mockAnalysisOutput, mockDiscoveryOutput].flatMap((output) =>
+  Object.values(output(['F1', 'F2', 'F3'], KYC_CATEGORIES.slice(0, 1))).flatMap((items) =>
+    (items as readonly { text: string }[]).map(({ text }) => text),
+  ),
+);
 
 /** Overview's comparison of the teams, a row per team. */
 const teamRows = (page: Page) => page.getByRole('main').getByRole('table').getByRole('row');
@@ -792,8 +844,8 @@ test('the exe in English: saving, a save that failed, and closing over it', asyn
 });
 
 // G-10: the suggested questions of the hạng mục KYC still missing, the SYSTEM note the profile
-// writes in KYC and the head of its version, in English. The rest of the KYC card keeps its
-// Vietnamese labels until G-14b.
+// writes in KYC and the head of its version, in English. The rest of the KYC card is G-14b's, read
+// in its cases below.
 test('a new customer in English: the suggested questions of the missing KYC, the profile note', async ({
   page,
 }) => {
@@ -809,7 +861,7 @@ test('a new customer in English: the suggested questions of the missing KYC, the
   await page.getByRole('link', { name: /Quinn Harlow/ }).click();
 
   // KYC_INSUFFICIENT: the questions are open, so what they show is read.
-  const kyc = page.getByRole('region', { name: 'Dữ kiện KYC' });
+  const kyc = page.getByRole('region', { name: 'KYC facts' });
   const questions = kyc.getByRole('group').filter({ hasText: 'Suggested questions' });
   await expect(
     questions.getByText('Would you share a little about your family — are you married at present?'),
@@ -820,6 +872,278 @@ test('a new customer in English: the suggested questions of the missing KYC, the
   const update = page.getByRole('region', { name: 'Timeline' }).getByRole('listitem').first();
   await expect(update).toContainText('KYC update 15/09/2026');
   await expect(update).toContainText('Customer profile: birth year 1984; gender Female');
+});
+
+/** A new customer born in 1984, a woman, opened on its profile: `createKycCustomer` in English. */
+async function createEnglishCustomer(page: Page, name: string) {
+  await gotoDemo(page, 'USD', '#/customers');
+  await page.getByRole('button', { name: '+ Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New customer' });
+  await dialog.getByRole('textbox', { name: /^Full name/ }).fill(name);
+  await dialog.getByRole('combobox', { name: /^Assigned RM/ }).selectOption({ index: 1 });
+  await dialog.getByRole('textbox', { name: /^Date of birth/ }).fill('1984');
+  await dialog.getByRole('radio', { name: 'Female' }).check();
+  await dialog.getByRole('button', { name: 'Save customer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('link', { name: new RegExp(name) }).click();
+}
+
+/** The KYC note dialog of the profile of `name`, its controls. */
+function noteDialog(page: Page, name: string) {
+  const dialog = page.getByRole('dialog', { name: `KYC note · ${name}` });
+  return {
+    dialog,
+    text: dialog.getByRole('textbox', { name: /^Note/ }),
+    field: dialog.getByRole('combobox', { name: /^Field/ }),
+    value: dialog.getByRole('textbox', { name: /^Value/ }),
+    add: dialog.getByRole('button', { name: 'Add fact' }),
+    save: dialog.getByRole('button', { name: 'Save note' }),
+  };
+}
+
+/** One KYC note confirming `facts` (field label, value): `addKycNote` in English. */
+async function addEnglishNote(
+  page: Page,
+  name: string,
+  facts: readonly (readonly [string, string])[],
+  note = 'Met the customer',
+) {
+  await page.getByRole('button', { name: '+ KYC note' }).click();
+  const { dialog, text, field, value, add, save } = noteDialog(page, name);
+  await text.fill(note);
+  for (const [label, typed] of facts) {
+    await field.selectOption({ label });
+    await value.fill(typed);
+    await add.click();
+  }
+  await save.click();
+  await expect(dialog).toBeHidden();
+}
+
+/** A note the Mock proposes from (it reads Vietnamese only, until A8), and what it proposes. */
+const NOTE_FOR_MOCK = 'Hai vợ chồng đã kết hôn, có 2 con đang học cấp 1.';
+const FROM_MOCK = [NOTE_FOR_MOCK, 'Đã kết hôn', 'kết hôn'];
+
+// G-14b (Issue 1820): the KYC card, the KYC note dialog and its refusals, a cốt lõi conflict and
+// its resolving, the KYC of the timeline and AI extraction with the Mock, on a new customer: the
+// whole page read each time.
+test('the KYC card, its notes, a conflict and AI extraction in English: no Vietnamese left', async ({
+  page,
+}) => {
+  const name = 'Robin Ashby';
+  await createEnglishCustomer(page, name);
+  const kyc = page.getByRole('region', { name: 'KYC facts' });
+  const panel = panelOf(page);
+  await expect(kyc).toContainText('1/8 categories · v1');
+  await expect(kyc).toContainText('Needs care: gather more KYC');
+  await expect(kyc).toContainText('Birth year: 1984 · edit in the customer profile');
+  await expect(panel).toContainText(
+    'Needs care: gather more KYC. Still missing: Family, Occupation / income — suggested questions in the KYC facts card.',
+  );
+  await expectEnglishPage(page, 'a profile at KYC_INSUFFICIENT');
+
+  // A note refused: no text, a field picked and not added, a value the field cannot hold.
+  await page.getByRole('button', { name: '+ KYC note' }).click();
+  const { dialog, text, field, value, add, save } = noteDialog(page, name);
+  await field.selectOption({ label: 'Marital status' });
+  await save.click();
+  await expect(dialog.getByText(/^Each fact must go with a note that has text/)).toBeVisible();
+  await expect(dialog.getByText(/^The fact being entered has not been added/)).toBeVisible();
+  await expectEnglishPage(page, 'a KYC note refused');
+  await text.fill('Met at the branch');
+  await value.fill('Married');
+  await add.click();
+  await field.selectOption({ label: 'Number of children' });
+  await value.fill('two');
+  await add.click();
+  await expect(dialog.getByRole('alert')).toHaveText(/^This value is not valid for this field/);
+  await expectEnglishPage(page, 'a value its field cannot hold');
+  await value.fill('2');
+  await add.click();
+  await field.selectOption({ label: 'Occupation' });
+  await value.fill('Doctor');
+  await add.click();
+  await expect(dialog.getByText(/^After saving: KYC v2/)).toBeVisible();
+  await expectEnglishPage(page, 'a KYC note with three facts');
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(kyc).toContainText('3/8 categories · v2');
+  await expectEnglishPage(page, 'the KYC card at PROFILE_DISCOVERY');
+
+  // A cốt lõi conflict: refused on the value held, then marked, then resolved.
+  await page.getByRole('button', { name: '+ KYC note' }).click();
+  await text.fill('Says three children now');
+  await field.selectOption({ label: 'Number of children' });
+  await expect(dialog.getByText(/^Current: 2 · F\d+ \(15\/09\/2026\)$/)).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Mark as conflict' }).check();
+  await value.fill('2');
+  await add.click();
+  await expect(dialog.getByRole('alert')).toHaveText(/^Cannot mark as conflict: "Number of/);
+  await expectEnglishPage(page, 'a conflict refused');
+  await value.fill('3');
+  await add.click();
+  await expect(dialog.getByRole('listitem')).toContainText(['conflict']);
+  await expectEnglishPage(page, 'a KYC note with a conflict');
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(kyc).toContainText('Fields in conflict: Number of children');
+  await expect(panel).toContainText('Resolve the conflict in Number of children before analyzing.');
+  await expectEnglishPage(page, 'a cốt lõi conflict');
+  await kyc.getByRole('button', { name: 'Resolve · Number of children' }).click();
+  const resolving = page.getByRole('dialog', { name: 'Resolve · Number of children' });
+  const resolve = resolving.getByRole('button', { name: 'Resolve', exact: true });
+  await resolve.click();
+  await expect(resolving.getByText('Choose the right value.')).toBeVisible();
+  await expectEnglishPage(page, 'Resolve, no value chosen');
+  await resolving.getByRole('radio', { name: /^"2"/ }).check();
+  await expect(
+    resolving.getByText('After saving: KYC v4 · KYC gate PROFILE_DISCOVERY'),
+  ).toBeVisible();
+  await expectEnglishPage(page, 'Resolve, a value chosen');
+  await resolve.click();
+  await expect(resolving).toBeHidden();
+  await expectEnglishPage(page, 'a conflict resolved');
+
+  // AI extraction with the Mock: a proposal (the other one matches a fact held), confirmed.
+  await addEnglishNote(page, name, [], NOTE_FOR_MOCK);
+  const timeline = page.getByRole('region', { name: 'Timeline' });
+  const noted = timeline.getByRole('listitem').filter({ hasText: NOTE_FOR_MOCK });
+  await noted.getByRole('button', { name: /^AI extraction/ }).click();
+  await expect(noted.getByRole('status')).toHaveText(
+    'AI extraction done: suggestions to confirm below.',
+  );
+  const proposals = noted.getByRole('list', { name: 'AI suggestions' }).getByRole('listitem');
+  await expect(proposals).toHaveText([/^AI suggests: Marital status: Đã kết hôn \("kết hôn"\)/]);
+  await expect(noted).toContainText('1 suggestion matching a fact held is hidden.');
+  await expectEnglishPageBut(page, 'AI extraction, a proposal', FROM_MOCK);
+  await proposals.getByRole('button', { name: 'Confirm' }).click();
+  const confirming = page.getByRole('dialog', { name: '+ Fact · Marital status' });
+  await expect(confirming).toContainText('From the note of 15/09/2026 · suggested by AI');
+  await expectEnglishPageBut(page, 'Confirm fact', FROM_MOCK);
+  await confirming.getByRole('button', { name: 'Confirm fact' }).click();
+  await expect(confirming).toBeHidden();
+  await expect(kyc).toContainText('Marital status: Đã kết hôn');
+  await expectEnglishPageBut(page, 'a fact confirmed from a proposal', FROM_MOCK);
+
+  // Nothing found in a note in English.
+  const plain = 'Wants a plan for an early retirement.';
+  await addEnglishNote(page, name, [], plain);
+  const plainNote = timeline.getByRole('listitem').filter({ hasText: plain });
+  await plainNote.getByRole('button', { name: /^AI extraction/ }).click();
+  await expect(plainNote.getByRole('status')).toHaveText('The AI found no new facts in this note.');
+  await expectEnglishPageBut(page, 'AI extraction, nothing found', FROM_MOCK);
+});
+
+// G-14b (Issue 1820): KYC Intelligence before an analysis, after a discovery and an analysis by the
+// Mock, an older one viewed from its history, a ChatGPT web session refused then rejected, and the
+// AI of the customer in the details of an appointment (AppointmentAi): the whole page read each
+// time. What the Mock writes stays Vietnamese until A8.
+test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and an appointment in English', async ({
+  page,
+}) => {
+  await stubChatGptWeb(page);
+  const name = 'Avery Lane';
+  await createEnglishCustomer(page, name);
+  await addEnglishNote(page, name, [
+    ['Marital status', 'Married'],
+    ['Number of children', '2'],
+    ['Occupation', 'Doctor'],
+  ]);
+  const panel = panelOf(page);
+  await expect(panel).toContainText('No AI analysis for this customer yet.');
+  await expect(panel).toContainText(
+    'Analyze: the Mock returns fixed sample sentences from 5 facts, without calling the AI (change in Settings → AI). ChatGPT web: the app copies the message and opens chatgpt.com — you paste it, then paste the answer back here. No names, customer IDs or notes are sent.',
+  );
+  await expectEnglishPage(page, 'KYC Intelligence before an analysis');
+
+  await panel.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await expect(panel.getByRole('status')).toHaveText('Analysis done: the result is saved.');
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
+    'Behavioral Hypotheses first hypotheses',
+    'Discovery Strategy',
+    'Next Best Actions',
+    'Analysis history click a row to view',
+  ]);
+  await expect(
+    panel.getByRole('region', { name: 'Behavioral Hypotheses' }).getByRole('listitem'),
+  ).toContainText(['Evidence: F1, F2Evidence level: medium · 2 facts, latest 15/09/2026']);
+  await expect(panel).toContainText('Missing category: Assets / AUM');
+  await expectEnglishPageBut(page, 'a discovery by the Mock', MOCK_SENTENCES);
+
+  // Six categories, among them goals and assets: an analysis, once the discovery is STALE.
+  await addEnglishNote(page, name, [
+    ['Total assets', '2,000,000'],
+    ['Primary goal', 'Retirement'],
+    ['Risk appetite', 'Moderate'],
+  ]);
+  await expect(panel).toContainText(
+    'KYC changed in a core field since 15/09 — consider re-analyzing.',
+  );
+  await expectEnglishPageBut(page, 'a discovery gone STALE', MOCK_SENTENCES);
+  await panel.getByRole('button', { name: 'Re-analyze' }).click();
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
+    'Behavioral Hypotheses hypotheses, to be checked',
+    'Needs · Pain points · Opportunity Themes',
+    'Discovery Strategy',
+    'Next Best Actions',
+    'For reference — not a conclusion',
+    'Analysis history click a row to view',
+  ]);
+  await expect(panel).toContainText('Psychology:');
+  await expectEnglishPageBut(page, 'an analysis by the Mock', MOCK_SENTENCES);
+  const rows = panel.getByRole('table', { name: 'Analysis history' }).getByRole('row');
+  await rows.nth(2).getByRole('button').click();
+  await expect(panel).toContainText(/Viewing the analysis of 15\/09 \d\d:\d\d · kyc v2/);
+  await expectEnglishPageBut(page, 'an older analysis viewed', MOCK_SENTENCES);
+  await panel.getByRole('button', { name: '← Back to the latest' }).click();
+
+  // ChatGPT web: the app's own message pasted back, then two answers with no JSON.
+  await panel.getByRole('button', { name: 'Analyze with ChatGPT web' }).click();
+  await expect(panel).toContainText('Message copied and ChatGPT opened');
+  await expectEnglishPageBut(page, 'a ChatGPT web session', MOCK_SENTENCES);
+  const check = panel.getByRole('button', { name: 'Check and save' });
+  // The message of the app, its prompt (G5) in Vietnamese until A8, pasted back into the box.
+  const message = await page.evaluate(() => window.web.copied.at(-1) ?? '');
+  await panel.getByRole('textbox', { name: 'Paste answer' }).fill(message);
+  await check.click();
+  await expect(panel).toContainText("This is the app's message — copy ChatGPT's answer.");
+  await expectEnglishPageBut(page, "the app's message pasted back", [...MOCK_SENTENCES, message]);
+  await panel.getByRole('textbox', { name: 'Paste answer' }).fill('Sorry, I am not sure.');
+  await check.click();
+  await expect(panel).toContainText('The answer did not pass — 1 attempt left');
+  await expect(panel.getByText('V1 · No valid JSON block', { exact: true })).toBeVisible();
+  await expectEnglishPageBut(page, 'a ChatGPT web answer refused once', MOCK_SENTENCES);
+  await panel.getByRole('textbox', { name: 'Paste answer (attempt 2 / 2)' }).fill('Still unsure.');
+  await check.click();
+  await expect(panel).toContainText(
+    'The analysis of 15/09 was rejected: No valid JSON block (V1).',
+  );
+  await expectEnglishPageBut(page, 'a ChatGPT web analysis rejected', MOCK_SENTENCES);
+  await panel.getByRole('button', { name: 'See details' }).click();
+  const report = page.getByRole('dialog', { name: /^Rejected analysis of 15\/09 \d\d:\d\d$/ });
+  await expect(report).toContainText('2 attempts');
+  await expectEnglishPageBut(page, 'the report of a rejected analysis', MOCK_SENTENCES);
+  await report.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(report).toBeHidden();
+
+  // The customer's latest analysis in the details of a new appointment (review of PR 1895).
+  await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+  await page.getByRole('button', { name: '+ Appointment' }).click();
+  const booking = page.getByRole('dialog', { name: 'New appointment' });
+  await booking.getByRole('textbox', { name: /^Customer/ }).fill(name);
+  await booking
+    .getByRole('list', { name: 'Matching customers' })
+    .getByRole('button')
+    .first()
+    .click();
+  await booking.getByRole('textbox', { name: /^Date/ }).fill('15/9');
+  await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Other' });
+  await booking.getByRole('button', { name: 'Create appointment' }).click();
+  await expect(booking).toHaveCount(0);
+  const detail = page.getByRole('complementary', { name: 'Appointment details' });
+  await expect(detail.getByRole('heading', { name: 'KYC Intelligence' })).toBeVisible();
+  await expect(detail).toContainText(/Evidence level: \w+ · \d+ facts?, latest 15\/09\/2026/);
+  await expectEnglishPageBut(page, 'the AI of an appointment', MOCK_SENTENCES);
 });
 
 // ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it. Settings is
@@ -925,6 +1249,9 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       <span id="said-as" hidden aria-label="Đóng">Close</span>
       <button id="pictured" aria-labelledby="icon">x</button>
       <span id="icon" hidden><span role="img" aria-label="Biểu tượng"></span></span>
+      <section id="area"><button aria-labelledby="away">X</button><button aria-describedby="far">Y</button></section>
+      <span id="away" hidden>Tên ở ngoài</span>
+      <span id="far" hidden>Mô tả ở ngoài</span>
     </main>`);
   const found = await vietnameseTextOn(page);
   expect(found).toEqual(
@@ -945,14 +1272,21 @@ test('vietnameseTextOn finds the Vietnamese shown, and where, and nothing on a p
       { text: 'Biểu đồ', where: 'main > button#named @aria-labelledby' },
       { text: 'Đóng', where: 'main > button#close @aria-labelledby' },
       { text: 'Biểu tượng', where: 'main > button#pictured @aria-labelledby' },
+      { text: 'Tên ở ngoài', where: 'main > section#area > button @aria-labelledby' },
+      { text: 'Mô tả ở ngoài', where: 'main > section#area > button @aria-describedby' },
     ]),
   );
-  expect(found).toHaveLength(16);
+  expect(found).toHaveLength(18);
   // `vietnameseIn` keeps what an area shows, a word typed decomposed too, and nothing else.
   expect(await vietnameseIn(page, page.locator('#cancel'))).toEqual([
     { text: 'Hủy', where: 'main > p#cancel' },
   ]);
   expect(await vietnameseIn(page, page.locator('#rm'))).toEqual([
     { text: 'Tất cả RM', where: 'main > select#rm' },
+  ]);
+  // A control in the area named or described from a hidden element outside it.
+  expect(await vietnameseIn(page, page.locator('#area'))).toEqual([
+    { text: 'Tên ở ngoài', where: 'main > section#area > button @aria-labelledby' },
+    { text: 'Mô tả ở ngoài', where: 'main > section#area > button @aria-describedby' },
   ]);
 });

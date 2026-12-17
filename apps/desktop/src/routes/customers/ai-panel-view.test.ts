@@ -49,7 +49,6 @@ const gateOf = (state: KycGateState, extra: Partial<KycGateResult> = {}): KycGat
   missingCategories: [],
   coreConflictFields: [],
   warningFields: [],
-  suggestedQuestions: [],
   aiAllowed: state === 'PROFILE_DISCOVERY' || state === 'PAIN_POINT_ANALYSIS',
   message: null,
   ...extra,

@@ -19,7 +19,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'packages/db/src/seed-data.ts': 'the Vietnamese sample set: data, not words of the app (§9)',
   'packages/domain/src/money.ts': 'the units and sign of VND: words of formatting (§9)',
   'packages/domain/src/kyc-catalog.ts':
-    'the words of KYC in both languages (G-10); KYC_INSUFFICIENT_MESSAGE in Vietnamese only (G-14b)',
+    'the words of KYC in both languages (G-10); KYC_INSUFFICIENT_MESSAGE, shown as kyc.gateHelp (G-14b)',
   'packages/domain/src/golden/': 'golden fixtures: data the Owner approved (G2)',
 };
 
@@ -61,7 +61,9 @@ const sources = SOURCES.flatMap((folder) =>
 );
 
 const allowedBy = (path: string) =>
-  Object.keys(ALLOWED).find((allowed) => path.startsWith(allowed));
+  Object.keys(ALLOWED).find((allowed) =>
+    allowed.endsWith('/') ? path.startsWith(allowed) : path === allowed,
+  );
 
 describe('Vietnamese written in the code', () => {
   it('is found in a string, a template, an attribute and JSX text, not in a comment', () => {
@@ -84,6 +86,15 @@ describe('Vietnamese written in the code', () => {
       allowedBy(path) ? [] : lines.map((line) => `${path}:${line}`),
     );
     expect(found).toEqual([]);
+  });
+
+  it('is allowed in a file by its whole path, in a folder by what starts with it', () => {
+    expect(allowedBy('packages/domain/src/money.ts')).toBe('packages/domain/src/money.ts');
+    expect(allowedBy('packages/domain/src/money.tsx')).toBeUndefined();
+    expect(allowedBy('apps/desktop/src/i18n/vi.ts.bak')).toBeUndefined();
+    expect(allowedBy('packages/domain/src/golden/kyc.fixture.ts')).toBe(
+      'packages/domain/src/golden/',
+    );
   });
 
   it('is in every allowed path still, so the list allows nothing more than it must', () => {

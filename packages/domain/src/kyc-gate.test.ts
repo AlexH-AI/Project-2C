@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  KYC_CATEGORIES,
-  KYC_CATEGORY_SPECS,
-  KYC_FIELDS,
-  KYC_INSUFFICIENT_MESSAGE,
-} from './kyc-catalog';
+import { KYC_CATEGORIES, KYC_FIELDS, KYC_INSUFFICIENT_MESSAGE } from './kyc-catalog';
 import type { KycField } from './kyc-catalog';
 import type { KycFact, KycFactStatus, KycValue } from './kyc-fact';
 import { evaluateKycGate } from './kyc-gate';
@@ -57,15 +52,10 @@ describe('KYC gate', () => {
     expect(result.presentCategories).toEqual([]);
   });
 
-  it('shows the exact message and the template questions for missing hạng mục when insufficient', () => {
+  it('shows the exact message when insufficient', () => {
     const result = evaluateKycGate([fact('birthYear', 1980)]);
     expect(result.state).toBe('KYC_INSUFFICIENT');
     expect(result.message).toBe(KYC_INSUFFICIENT_MESSAGE);
-    expect(result.suggestedQuestions.map((q) => q.category)).toEqual(result.missingCategories);
-    expect(result.suggestedQuestions[0]).toEqual({
-      category: 'FAMILY',
-      questions: KYC_CATEGORY_SPECS.FAMILY.questions,
-    });
   });
 
   it('has no message outside KYC_INSUFFICIENT', () => {
@@ -129,8 +119,8 @@ describe('KYC gate', () => {
     expect(result.coreConflictFields).toEqual(['birthYear', 'primaryGoal']);
   });
 
-  it('suggests no questions when nothing is missing', () => {
+  it('has no hạng mục missing when every one is there', () => {
     const full = KYC_GOLDEN_PROFILES.find((p) => p.id === 'K10')!;
-    expect(evaluateKycGate(full.facts).suggestedQuestions).toEqual([]);
+    expect(evaluateKycGate(full.facts).missingCategories).toEqual([]);
   });
 });

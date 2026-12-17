@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calendarDate, periodOf, policyMetrics, type Appointment, type Policy } from '@p2c/domain';
+import { setDataCurrency } from '../../i18n/language';
 import {
   cancelChange,
   effectText,
@@ -45,6 +46,20 @@ describe('effectText', () => {
     expect(effectText({ ...moved, metric: 'issued', from: d(31, 12, 2025) }, undefined)).toBe(
       'tháng 12/2025: −1 HĐ phát hành · tháng 09/2026: +1 HĐ phát hành',
     );
+  });
+
+  // English names the metric first, never a plural noun after "1" (review of PR 1897).
+  it('names the metric before the months in English', () => {
+    try {
+      setDataCurrency('VND', 'en');
+      const moved: Effect = { kind: 'count', metric: 'submitted', from: d(20, 8), to: d(1, 9) };
+      expect(effectText(moved, undefined)).toBe('Policies submitted: 08/2026 −1 · 09/2026 +1');
+      const tally: Effect = { kind: 'tally', metric: 'cancelled', date: d(1, 9), diff: 1 };
+      expect(effectText(tally, undefined)).toBe('Policies cancelled: 09/2026 +1');
+      expect(effectText({ ...tally, diff: -1 }, undefined)).toBe('Policies cancelled: 09/2026 −1');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 

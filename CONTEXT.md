@@ -305,6 +305,13 @@ KYC:
 | Chi tiết bảo vệ | Protection details | trường |
 | Mối quan tâm chính | Main concern | trường |
 | Mối quan tâm khác | Other concerns | trường |
+| Dữ kiện / Thêm dữ kiện | Fact / Add fact | (G-14b) |
+| đã có / thiếu | present / missing | hạng mục ở thẻ Dữ kiện KYC (G-14b) |
+| Mâu thuẫn cốt lõi / Mâu thuẫn phụ | Core conflict / Minor conflict | (G-14b) |
+| Giải quyết | Resolve | mâu thuẫn (G-14b) |
+| Cập nhật | Update | giá trị mới của trường đã có giá trị (G-14b) |
+| Ngày ghi nhận | Date recorded | ngày của ghi chú KYC (G-14b) |
+| sửa ở hồ sơ KH | edit in the customer profile | năm sinh, giới tính (G-14b) |
 
 AI:
 
@@ -319,6 +326,17 @@ AI:
 | Mức suy luận: Mặc định / Thấp / Vừa / Cao | Reasoning: Default / Low / Medium / High | |
 | Key AI | API key | |
 | Chép prompt / Dán câu trả lời | Copy prompt / Paste answer | ChatGPT web, WorkBuddy |
+| Đang phân tích… / Đang hủy… | Analyzing… / Cancelling… | (G-14b) |
+| Phân tích bằng ChatGPT web | Analyze with ChatGPT web | (G-14b) |
+| Dán kết quả / Kiểm tra và lưu | Paste answer / Check and save | ChatGPT web (G-14b) |
+| Lần thử | Attempt | (G-14b) |
+| AI đề xuất / Xác nhận / Bỏ | AI suggests / Confirm / Dismiss | đề xuất của AI trích xuất (G-14b) |
+| Xác nhận dữ kiện | Confirm fact | (G-14b) |
+| Bằng chứng / Mức bằng chứng: thấp / trung bình / cao | Evidence / Evidence level: low / medium / high | (G-14b) |
+| Hạng mục còn thiếu | Missing category | (G-14b) |
+| giả thuyết ban đầu / giả thuyết, cần kiểm chứng | first hypotheses / hypotheses, to be checked | discovery / analysis (G-14b) |
+| Thông tin tham khảo | For reference | (G-14b) |
+| Tâm lý học / Tử vi / huyền học | Psychology / Astrology / esoteric | (G-14b) |
 
 Cài đặt, dữ liệu, Thùng rác:
 

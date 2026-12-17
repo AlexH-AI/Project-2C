@@ -1,6 +1,7 @@
 /**
  * Cổng KYC (ADR-0008 4–6): a pure function over the confirmed facts that decides which of the four
- * states the profile is in, without calling the AI. Thresholds and questions come from the catalog.
+ * states the profile is in, without calling the AI. Its thresholds come from the catalog; the
+ * questions of a missing hạng mục are `kycQuestions`, in the language of the run (G-14b).
  */
 import {
   KYC_CATEGORIES,
@@ -12,11 +13,6 @@ import {
 import type { KycCategory, KycField, KycGateState } from './kyc-catalog';
 import type { KycFact } from './kyc-fact';
 
-export interface KycSuggestedQuestions {
-  readonly category: KycCategory;
-  readonly questions: readonly string[];
-}
-
 export interface KycGateResult {
   readonly state: KycGateState;
   /** Hạng mục "đã có", in catalog order. */
@@ -27,8 +23,6 @@ export interface KycGateResult {
   readonly coreConflictFields: readonly KycField[];
   /** Other trường in conflict, in catalog order: the AI still runs, with a warning. */
   readonly warningFields: readonly KycField[];
-  /** Template questions for each missing hạng mục, in the same order. */
-  readonly suggestedQuestions: readonly KycSuggestedQuestions[];
   /** Whether the AI may be called: only in `PROFILE_DISCOVERY` and `PAIN_POINT_ANALYSIS`. */
   readonly aiAllowed: boolean;
   /** `KYC_INSUFFICIENT_MESSAGE` in `KYC_INSUFFICIENT`, otherwise null. */
@@ -75,10 +69,6 @@ export function evaluateKycGate(facts: readonly KycFact[]): KycGateResult {
     missingCategories,
     coreConflictFields,
     warningFields,
-    suggestedQuestions: missingCategories.map((category) => ({
-      category,
-      questions: KYC_CATEGORY_SPECS[category].questions,
-    })),
     aiAllowed: state === 'PROFILE_DISCOVERY' || state === 'PAIN_POINT_ANALYSIS',
     message: state === 'KYC_INSUFFICIENT' ? KYC_INSUFFICIENT_MESSAGE : null,
   };

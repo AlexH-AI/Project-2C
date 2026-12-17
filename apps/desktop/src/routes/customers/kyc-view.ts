@@ -21,6 +21,7 @@ import {
   KYC_CATEGORIES,
   KYC_FIELDS,
   kycFieldType,
+  kycValueKey,
   LINE_BREAK,
   markConflict,
   nextKycVersion,
@@ -79,14 +80,20 @@ export const factAnchor = (code: string) => `fact-${code}`;
  * The fact in effect that a code cited by an analysis stands for: its own fact while in effect, else
  * the one in effect with the same trường and value. Confirming a value again (or a birth date in the
  * same year) replaces the fact without a new KYC version, so the analysis stays CURRENT while its
- * codes name replaced facts (DR5-15). `null` when the value really changed or the code is unknown.
+ * codes name replaced facts (DR5-15). A value compares by its meaning, as `db` compares it
+ * (`kycValueKey`: a gender in either language). `null` when the value really changed or the code
+ * is unknown.
  */
 export function factInEffect(facts: readonly KycFactRecord[], code: string): KycFactRecord | null {
   const cited = facts.find((f) => factCode(f.seq) === code);
   if (!cited || cited.status !== 'superseded') return cited ?? null;
+  const value = kycValueKey(cited.field, cited.value);
   return (
     facts.findLast(
-      (f) => f.status !== 'superseded' && f.field === cited.field && f.value === cited.value,
+      (f) =>
+        f.status !== 'superseded' &&
+        f.field === cited.field &&
+        kycValueKey(f.field, f.value) === value,
     ) ?? null
   );
 }

@@ -8,7 +8,7 @@ import { vi, type MessageKey } from './vi';
  * its English, and a translation round (G-12 … G-16) lowers this to what is left; G-16 brings it
  * to 0.
  */
-const MISSING_EN = 610;
+const MISSING_EN = 394;
 
 const slotsOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => String(m[1]));
 
@@ -38,6 +38,13 @@ describe('en.ts', () => {
         .map((slot) => `${key}: {${slot}}`);
     });
     expect(strange).toEqual([]);
+  });
+
+  // `errorParts` of ai-error-view.ts finds the link to Settings → AI by its words in the message.
+  it('writes the link of AI_NO_KEY into its message, as the Vietnamese does', () => {
+    for (const messages of [vi, en]) {
+      expect(messages['aiError.AI_NO_KEY']).toContain(messages['aiError.settingsLink']);
+    }
   });
 
   // ADR-0018 §9: the form goes by the count; with two counts there is no telling which.
