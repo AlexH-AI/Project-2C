@@ -29,8 +29,8 @@ async function backupIn(page: Page, currency: 'USD'): Promise<{ name: string; bu
   await gotoDemo(page, currency, '#/settings');
   const download = page.waitForEvent('download');
   await page
-    .getByRole('region', { name: 'Xuất / nhập backup' })
-    .getByRole('button', { name: 'Xuất backup' })
+    .getByRole('region', { name: 'Export / import backup' })
+    .getByRole('button', { name: 'Export backup' })
     .click();
   const file = await download;
   return { name: file.suggestedFilename(), buffer: await readFile(await file.path()) };
@@ -531,7 +531,10 @@ test('the exe: Thiết lập lại to English, USD and the sample data opens tha
 
   await gotoScreen(page, '/#/settings');
   await expect(page.getByRole('region', { name: 'Currency of this data' })).toContainText('USD');
-  await nav.getByRole('button', { name: 'AI' }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: 'AI' })
+    .click();
   await expect(
     page.getByRole('radiogroup', { name: 'Provider' }).getByRole('radio', { name: 'Mock' }),
   ).toBeChecked();

@@ -71,7 +71,7 @@ describe('CloseDialog', () => {
   it('tells to free some room when the disk is full, not to close a program (DR6-07)', () => {
     const html = body('DISK_FULL');
     expect(html).toContain(
-      'Các thay đổi gần nhất chưa ghi được vào file vì ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports của thư mục dữ liệu, đường dẫn ở Cài đặt → Dữ liệu) rồi chọn Thử lại, hoặc đóng app và bỏ các thay đổi chưa lưu.',
+      'Các thay đổi gần nhất chưa ghi được vào file vì ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports, nằm trong thư mục chứa file ở Cài đặt → Dữ liệu → Vị trí) rồi chọn Thử lại, hoặc đóng app và bỏ các thay đổi chưa lưu.',
     );
     expect(html).not.toContain('chương trình khác');
   });

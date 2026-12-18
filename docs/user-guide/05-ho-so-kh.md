@@ -50,7 +50,7 @@ KYC của KH gồm **ghi chú** (RM viết, chỉ thêm, không sửa / xóa; ch
 4. **Dữ kiện từ ghi chú này** (không bắt buộc): chọn **Trường** (thay cho "Chọn trường"), điền **Giá trị**, bấm **Thêm dữ kiện**. Thêm được nhiều dữ kiện; **Bỏ** để gỡ một dữ kiện chưa lưu.
 5. Nếu trường đã có giá trị, chọn ở **Trường đã có giá trị**:
    - **Cập nhật**: giá trị mới thay giá trị đang có (giá trị cũ thành cũ).
-   - **Đánh dấu mâu thuẫn**: chưa rõ giá trị nào đúng, giữ cả hai tới khi [giải quyết](#mâu-thuẫn).
+   - **Đánh dấu mâu thuẫn**: chưa rõ giá trị nào đúng, giữ mọi giá trị tới khi [giải quyết](#mâu-thuẫn).
 6. Cuối hộp cho biết kết quả: "Sau khi lưu: KYC v…" (dữ kiện đổi → phiên bản KYC mới) hoặc "Chỉ thêm ghi chú, không tạo phiên bản KYC." Đổi trường cốt lõi (năm sinh, tình trạng hôn nhân, số con, tổng tài sản, mục tiêu chính) tự đánh dấu "thay đổi quan trọng"; trường khác thì bạn tự chọn **Đánh dấu là thay đổi quan trọng — nên phân tích AI lại** khi cần.
 7. Bấm **Lưu ghi chú**.
 

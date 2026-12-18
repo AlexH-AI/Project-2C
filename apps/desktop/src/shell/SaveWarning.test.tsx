@@ -16,7 +16,7 @@ describe('SaveFailed', () => {
     const html = warning('DISK_FULL');
     expect(html).toContain('role="alert"');
     expect(html).toContain(
-      'Chưa lưu được dữ liệu vào file: ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports của thư mục dữ liệu, đường dẫn ở Cài đặt → Dữ liệu). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.',
+      'Chưa lưu được dữ liệu vào file: ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports, nằm trong thư mục chứa file ở Cài đặt → Dữ liệu → Vị trí). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.',
     );
     expect(html).not.toContain('chương trình khác');
   });

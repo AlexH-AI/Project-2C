@@ -2,7 +2,7 @@
 
 Heritas L-CRM là app quản lý khách hàng (KH), lịch hẹn, hợp đồng (HĐ) và chỉ số cho đội tư vấn bảo hiểm: RM ghi lịch hẹn và kết quả cuộc gặp, ghi KYC của KH, ghi HĐ nộp / phát hành; TL và Owner xem chỉ số theo team, theo RM, theo kỳ. App có phần AI (KYC Intelligence) gợi ý hướng khám phá nhu cầu KH từ dữ kiện KYC đã xác nhận.
 
-Tên mã của app là Project-2C, nên vài tên file và câu báo vẫn dùng tên này: file chạy `project2c.exe` của bản Windows, thư mục dữ liệu `Project2C-data\` của chế độ portable, file dữ liệu `project2c.db`, file backup `.p2cbackup`, câu báo như "Project-2C đang mở ở một cửa sổ khác".
+Tên mã của app là Project-2C, nên vài tên file vẫn dùng tên này: file chạy `project2c.exe` của bản Windows, thư mục dữ liệu `Project2C-data\` của chế độ portable, file dữ liệu `project2c.db`, file backup `.p2cbackup`.
 
 Tên file theo nền tảng:
 

@@ -220,14 +220,14 @@ test('cancelling the import changes nothing', async ({ page }) => {
   await expect(section(page).getByRole('status')).toHaveCount(0);
 });
 
-test('refuses a file that is not a Project-2C backup', async ({ page }) => {
+test('refuses a file that is not a Heritas L-CRM backup', async ({ page }) => {
   await page.goto('/#/settings');
 
   await chooseFile(page, 'old.p2backup', '{"format":"project2-backup","tables":{}}');
 
   const dialog = page.getByRole('dialog', { name: 'Không nhập được file' });
   await expect(dialog.getByRole('alert')).toContainText(
-    'File hỏng hoặc không phải backup Project-2C',
+    'File hỏng hoặc không phải backup Heritas L-CRM',
   );
   await expect(dialog.getByRole('button', { name: 'Thiết lập lại…' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
@@ -298,7 +298,7 @@ test('refuses a backup with a date that does not exist, keeping the current data
 
   const dialog = page.getByRole('dialog', { name: 'Không nhập được file' });
   await expect(dialog.getByRole('alert')).toContainText(
-    'File hỏng hoặc không phải backup Project-2C',
+    'File hỏng hoặc không phải backup Heritas L-CRM',
   );
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await nav(page, 'Team & nhân sự');

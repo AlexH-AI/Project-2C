@@ -166,16 +166,15 @@ describe('t', () => {
 
 // The setup of a new database speaks the language of its first step, before the data opens.
 describe('tIn', () => {
-  it('reads a key in the language given, not the one of this run; English lacking one, Vietnamese', () => {
-    const lacking = (Object.keys(vi) as MessageKey[]).find((key) => !Object.hasOwn(en, key));
-    expect(lacking).toBeDefined();
+  // English lacks no key since G-16a (`MISSING_EN` of en.test.ts): a key it lacks reads in
+  // Vietnamese through a catalogue of three keys (startup.test.ts), not through the real one.
+  it('reads a key in the language given, not the one of this run', () => {
     try {
       setDataCurrency('VND', 'en');
       expect(t('screen.reports')).toBe('Reports');
       expect(tIn('vi', 'screen.reports')).toBe('Báo cáo');
       setDataCurrency('VND', 'vi');
       expect(tIn('en', 'screen.reports')).toBe('Reports');
-      expect(tIn('en', lacking!)).toBe(tIn('vi', lacking!));
       expect(tIn('en', 'setup.file.otherCurrency', { file: 'USD', expected: 'VNĐ' })).toBe(
         'The file uses USD, not the currency you chose (VNĐ)',
       );

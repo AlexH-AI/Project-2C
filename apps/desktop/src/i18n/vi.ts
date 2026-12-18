@@ -689,7 +689,7 @@ export const vi = {
   'kycNote.update': 'Cập nhật',
   'kycNote.conflict': 'Đánh dấu mâu thuẫn',
   'kycNote.modeHelp':
-    'Cập nhật: giá trị đang có thành cũ. Mâu thuẫn: chưa rõ giá trị nào đúng, giữ cả hai tới khi giải quyết.',
+    'Cập nhật: giá trị đang có thành cũ. Mâu thuẫn: chưa rõ giá trị nào đúng, giữ mọi giá trị tới khi giải quyết.',
   'kycNote.add': 'Thêm dữ kiện',
   'kycNote.remove': 'Bỏ',
   'kycNote.removeLabel': 'Bỏ dữ kiện {field}',
@@ -1603,7 +1603,7 @@ export const vi = {
   'storage.dataDirUnreachableHelp':
     'File dữ liệu không hỏng, không cần khôi phục. Thư mục Project2C-data cạnh exe là một link (junction) tới một thư mục không còn ở đó: ổ chứa thư mục đó (USB, ổ mạng) đã rút ra hay ngắt kết nối, hoặc thư mục đó đã bị xóa hay đổi tên. Hãy cắm hay nối lại ổ đó, hoặc sửa link cho trỏ tới đúng thư mục dữ liệu, rồi đóng cửa sổ này và mở lại app.',
   'storage.technicalDetail': 'Chi tiết kỹ thuật:',
-  'storage.alreadyOpen': 'Project-2C đang mở ở một cửa sổ khác',
+  'storage.alreadyOpen': 'Heritas L-CRM đang mở ở một cửa sổ khác',
   'storage.alreadyOpenHelp':
     'Hãy dùng cửa sổ đó. App không đọc hay ghi gì ở cửa sổ này; đóng cửa sổ này đi. Nếu cửa sổ đó đang báo lỗi mở dữ liệu, hãy đóng cả hai cửa sổ rồi mở lại app.',
   'storage.tooNew': 'File dữ liệu do bản app mới hơn tạo',
@@ -1748,15 +1748,15 @@ export const vi = {
   'settings.backup.tooNewHelp': 'Cập nhật app rồi nhập lại. Dữ liệu hiện tại không bị đổi.',
   'settings.backup.tooLarge': 'File lớn hơn {limitMb} MB, app không đọc',
   'settings.backup.tooLargeHelp':
-    'Backup của Project-2C nhỏ hơn nhiều: kiểm tra lại file đã chọn. Dữ liệu hiện tại không bị đổi.',
-  'settings.backup.invalid': 'File hỏng hoặc không phải backup Project-2C',
+    'Backup của Heritas L-CRM nhỏ hơn nhiều: kiểm tra lại file đã chọn. Dữ liệu hiện tại không bị đổi.',
+  'settings.backup.invalid': 'File hỏng hoặc không phải backup Heritas L-CRM',
   // ADR-0018 §7, mockup ngon-ngu-tien-te.html: a valid file of another currency; {file}, {expected}
   // as `currencyName` writes them. The dialog offers "Thiết lập lại…" (G-09a, `refusedDialog`).
   'settings.backup.otherCurrency': 'File dùng tiền tệ {file}, dữ liệu đang mở dùng {expected}',
   'settings.backup.otherCurrencyHelp':
     'Một bộ dữ liệu chỉ có một tiền tệ và app không quy đổi tỷ giá. Muốn dùng file này: Thiết lập lại từ đầu, chọn {file} ở bước Tiền tệ, rồi chọn file này ở bước Dữ liệu. Dữ liệu hiện tại không bị đổi.',
   'settings.backup.invalidHelp':
-    'Chỉ nhận file .p2cbackup do Project-2C xuất (không nhận .p2backup của Project-2). Dữ liệu hiện tại không bị đổi.',
+    'Chỉ nhận file .p2cbackup do Heritas L-CRM xuất (không nhận .p2backup của Project-2). Dữ liệu hiện tại không bị đổi.',
   'settings.backup.close': 'Đóng',
   // G-09a (mockup ngon-ngu-tien-te.html `#opt-place`, A): the currency of the data, view only, and
   // Thiết lập lại từ đầu beside Nạp lại in "Thay toàn bộ dữ liệu".
@@ -1814,7 +1814,7 @@ export const vi = {
   'storage.saveFailed':
     'Chưa lưu được dữ liệu vào file (file có thể đang mở trong chương trình khác). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.',
   'storage.saveDiskFull':
-    'Chưa lưu được dữ liệu vào file: ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports của thư mục dữ liệu, đường dẫn ở Cài đặt → Dữ liệu). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.',
+    'Chưa lưu được dữ liệu vào file: ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports, nằm trong thư mục chứa file ở Cài đặt → Dữ liệu → Vị trí). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.',
   'storage.saveReadOnly':
     'Chưa lưu được dữ liệu vào file: file dữ liệu (Cài đặt → Dữ liệu → Vị trí) đang ở chế độ chỉ đọc hay bị khóa, hoặc tài khoản người dùng của máy đang dùng không có quyền ghi / xóa file đó. Hãy bỏ chế độ chỉ đọc (Windows: chuột phải file → Properties → bỏ chọn Read-only; macOS: chọn file trong Finder → Get Info → bỏ chọn Locked, cho quyền Read & Write) hoặc nhờ người quản trị máy cấp lại quyền. Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.',
   'storage.saveFolderReadOnly':
@@ -1830,7 +1830,7 @@ export const vi = {
   'close.unsavedBody':
     'Các thay đổi gần nhất chưa ghi được vào file (file có thể đang bị chương trình khác mở). Đóng chương trình đó rồi chọn Thử lại, hoặc đóng app và bỏ các thay đổi chưa lưu.',
   'close.unsavedBodyDiskFull':
-    'Các thay đổi gần nhất chưa ghi được vào file vì ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports của thư mục dữ liệu, đường dẫn ở Cài đặt → Dữ liệu) rồi chọn Thử lại, hoặc đóng app và bỏ các thay đổi chưa lưu.',
+    'Các thay đổi gần nhất chưa ghi được vào file vì ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports, nằm trong thư mục chứa file ở Cài đặt → Dữ liệu → Vị trí) rồi chọn Thử lại, hoặc đóng app và bỏ các thay đổi chưa lưu.',
   'close.unsavedBodyReadOnly':
     'Các thay đổi gần nhất chưa ghi được vào file vì file dữ liệu (Cài đặt → Dữ liệu → Vị trí) đang ở chế độ chỉ đọc hay bị khóa, hoặc tài khoản người dùng của máy đang dùng không có quyền ghi / xóa file đó. Hãy bỏ chế độ chỉ đọc (Windows: chuột phải file → Properties → bỏ chọn Read-only; macOS: chọn file trong Finder → Get Info → bỏ chọn Locked, cho quyền Read & Write) hoặc nhờ người quản trị máy cấp lại quyền, rồi chọn Thử lại. Hoặc đóng app và bỏ các thay đổi chưa lưu.',
   'close.unsavedBodyFolderReadOnly':

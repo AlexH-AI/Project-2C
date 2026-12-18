@@ -57,8 +57,8 @@ App từ chối file không đúng, hộp **Không nhập được file** nêu l
 | Lý do | Làm gì |
 |---|---|
 | File tạo từ bản app mới hơn | Cập nhật app rồi nhập lại |
-| File lớn hơn giới hạn app đọc | Kiểm tra lại file đã chọn: backup của Project-2C nhỏ hơn nhiều |
-| File hỏng hoặc không phải backup Project-2C | Chỉ nhận file `.p2cbackup` do Project-2C xuất |
+| File lớn hơn giới hạn app đọc | Kiểm tra lại file đã chọn: backup của Heritas L-CRM nhỏ hơn nhiều |
+| File hỏng hoặc không phải backup Heritas L-CRM | Chỉ nhận file `.p2cbackup` do Heritas L-CRM xuất |
 | File dùng tiền tệ khác dữ liệu đang mở (hộp nêu cả hai) | Một bộ dữ liệu chỉ có một tiền tệ. Bấm **Thiết lập lại…** ngay trong hộp ([Thiết lập lại từ đầu](#thiết-lập-lại-từ-đầu)), chọn tiền tệ của file ở bước Tiền tệ, rồi chọn file này ở bước Dữ liệu |
 
 Trong lúc đang nhập, app không nhận thay đổi khác (xem [10. Khi có lỗi](10-su-co.md#đang-thay-toàn-bộ-dữ-liệu)).

@@ -9,7 +9,7 @@ const FOLDER = 'E:\\Heritas L-CRM\\Project2C-data';
 describe('startupMessage', () => {
   it('tells the user to use the window already open, without technical detail', () => {
     expect(startupMessage('ALREADY_OPEN', FOLDER)).toEqual({
-      title: 'Project-2C đang mở ở một cửa sổ khác',
+      title: 'Heritas L-CRM đang mở ở một cửa sổ khác',
       help: 'Hãy dùng cửa sổ đó. App không đọc hay ghi gì ở cửa sổ này; đóng cửa sổ này đi. Nếu cửa sổ đó đang báo lỗi mở dữ liệu, hãy đóng cả hai cửa sổ rồi mở lại app.',
     });
   });

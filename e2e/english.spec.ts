@@ -1,6 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { mockAnalysisOutput, mockDiscoveryOutput } from '../packages/ai/src/schema';
 import { KYC_CATEGORIES } from '../packages/domain/src/kyc-catalog';
-import { expect, test, type Locator, type Page } from './fixtures';
+import { expect, pasteAsIs, test, type Locator, type Page } from './fixtures';
 import {
   asExe,
   gotoDemo,
@@ -12,6 +13,7 @@ import {
   pressButton,
   readWorkbook,
   screenSub,
+  scrolls,
   sticksOut,
   stubChatGptWeb,
   vietnameseTextOn,
@@ -457,6 +459,13 @@ test('Appointments and the dialogs of an appointment in English: no Vietnamese l
   await moving.getByRole('textbox', { name: /^New date/ }).fill('1/10');
   await expect(moving.getByText('On saving', { exact: true })).toBeVisible();
   await expectEnglishPage(page, 'Reschedule');
+  // G-16a: a NUL pasted into the reason, which only the command refuses (`error.INVALID_TEXT`).
+  await pasteAsIs(moving.getByRole('textbox', { name: /^Reason/ }), 'Busy\u0000 week');
+  await moving.getByRole('button', { name: 'Reschedule', exact: true }).click();
+  await expect(moving.getByRole('alert')).toHaveText(
+    'The text has a character that cannot be saved (a NUL character, or one broken when pasting): delete it, then save again.',
+  );
+  await expectEnglishPage(page, 'Reschedule, refused');
   await page.keyboard.press('Escape');
   await expect(moving).toHaveCount(0);
   await detail.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -616,6 +625,19 @@ test('Customers, a new customer and its profile, its stage and its policies in E
   await expect(deleting).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(editing).toHaveCount(0);
+
+  // G-16a: a change dated before the customer was created, which the command refuses.
+  await head.getByRole('button', { name: 'Stage change' }).click();
+  const early = page.getByRole('dialog', { name: 'Stage change · Quinn Harlow' });
+  await early.getByRole('radio', { name: /^N3/ }).check();
+  await early.getByRole('textbox', { name: /^Date of change/ }).fill('10/9');
+  await early.getByRole('button', { name: 'Change stage' }).click();
+  await expect(early.getByRole('alert')).toHaveText(
+    'The change date is before the day the customer entered the current stage (15/09/2026).',
+  );
+  await expectEnglishPage(page, 'Stage change, refused');
+  await page.keyboard.press('Escape');
+  await expect(early).toHaveCount(0);
 
   // Stage change: up to N3 by hand, then to On hold, whose dialog offers to reopen.
   for (const [to, after] of [
@@ -963,6 +985,13 @@ test('the KYC card, its notes, a conflict and AI extraction in English: no Vietn
   await value.fill('2');
   await add.click();
   await field.selectOption({ label: 'Occupation' });
+  // G-16a: a NUL pasted, which only the command refuses (`error.INVALID_TEXT`).
+  await pasteAsIs(value, 'Doc\u0000tor');
+  await add.click();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'The text has a character that cannot be saved (a NUL character, or one broken when pasting): delete it, then save again.',
+  );
+  await expectEnglishPage(page, 'a value with a NUL');
   await value.fill('Doctor');
   await add.click();
   await expect(dialog.getByText(/^After saving: KYC v2/)).toBeVisible();
@@ -1409,7 +1438,20 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   await expect(team).toHaveAttribute('aria-invalid', 'true');
   await expect(team).toHaveAccessibleDescription('Every RM must belong to a team.');
   await expectEnglishPage(page, 'New staff member, an RM without a team');
+  // G-16a: a second TL of a team, then an IS given a team, both refused by the command.
+  await adding.getByRole('radio', { name: 'TL', exact: true }).check();
+  await team.selectOption({ label: 'Horizon' });
+  await adding.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(adding.getByRole('alert')).toHaveText(/^This team already has a TL: .+\.$/);
+  await expectEnglishPage(page, 'New staff member, a second TL');
   await adding.getByRole('radio', { name: 'IS', exact: true }).check();
+  await team.selectOption({ label: 'Horizon' });
+  await adding.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(team).toHaveAccessibleDescription(
+    'IS, BD and BDM belong to no team: clear the team.',
+  );
+  await expectEnglishPage(page, 'New staff member, an IS given a team');
+  await team.selectOption('');
   await adding.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(adding).toBeHidden();
   const support = main.getByRole('region', { name: 'Support staff' });
@@ -1443,7 +1485,7 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   await edit.getByRole('button', { name: 'Delete staff member', exact: true }).click();
   const keptRm = page.getByRole('dialog', { name: `Delete ${rmName}?` });
   await expect(keptRm.getByRole('alert')).toContainText(
-    'Cannot delete yet — this RM still has data',
+    'Cannot delete yet — this staff member (RM) still has data',
   );
   await expect(keptRm.getByRole('alert')).toContainText(/\d+ assigned customers?/);
   await expect(keptRm.getByRole('alert')).toContainText(
@@ -1451,6 +1493,15 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   );
   await expectEnglishPage(page, 'Delete an RM who still has data');
   await keptRm.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(keptRm).toBeHidden();
+  // G-16a: that RM made an IS, refused while they have data (`error.PERSON_IN_USE`).
+  await rm.getByRole('button', { name: /^Edit / }).click();
+  await edit.getByRole('radio', { name: 'IS', exact: true }).check();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(edit.getByRole('alert')).toHaveText(/^Data still points to this staff member/);
+  await expectEnglishPage(page, 'Edit staff member, an RM with data made an IS');
+  await edit.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(edit).toBeHidden();
   const is = support.getByRole('listitem').filter({ has: page.getByText('IS', { exact: true }) });
   const isName = (await is
     .getByRole('button', { name: /^Edit / })
@@ -1544,19 +1595,359 @@ test('the Ledger and Team management in English at 1 100 × 700, either system: 
   expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
 });
 
-// ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it. Settings is
-// translated at G-16a, which moves the labels here to English.
+/** The card of the backups of Settings → Data, in English. */
+const backupCard = (page: Page) => page.getByRole('region', { name: 'Export / import backup' });
+
+/** A backup file chosen at Import backup. */
+async function chooseBackup(page: Page, name: string, text: string) {
+  await backupCard(page)
+    .getByLabel('Import backup')
+    .setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
+}
+
+// G-16a (Issue 1822): Settings in English in web mode, in the smallest window: Data, a backup
+// exported, four files refused, one imported with its AI settings no longer valid, Reload asked; AI
+// with the Mock alone; Trash with a customer, a team and its RM deleted, a filter, a restore blocked
+// and one made, then Empty Trash. Each place is read with the tokens of Windows, then of macOS,
+// whose system font is wider than Segoe UI (only WebKit on the Mac measures it), and every place is
+// read before one check, so a run names all that fail.
+test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, their dialogs and refusals', async ({
+  page,
+}) => {
+  // A file over the limit by its size alone, as backup.spec.ts makes one.
+  await page.addInitScript(() => {
+    const size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size')!.get!;
+    Object.defineProperty(Blob.prototype, 'size', {
+      configurable: true,
+      get(this: Blob) {
+        return this instanceof File && this.name === 'big.p2cbackup'
+          ? 100 * 1024 * 1024 + 1
+          : (size.call(this) as number);
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await gotoDemo(page, 'USD', '#/settings');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+  const main = page.getByRole('main');
+  const nav = page.getByRole('navigation', { name: 'Settings sections' });
+  const found: Record<string, string[]> = {};
+  const fits = async (place: string, box: Locator = main) => {
+    const own = (await page.locator('html').getAttribute('data-os')) as 'mac' | 'win';
+    for (const os of ['win', 'mac'] as const) {
+      await markOs(page, os);
+      found[`${os} ${place}`] = [
+        ...(await pastTheWindow(page)),
+        ...(await sticksOut(box)),
+        ...((await scrolls(box)) ? ['scrolls sideways'] : []),
+      ];
+    }
+    await markOs(page, own);
+  };
+
+  await expect(main.getByRole('region', { name: 'Data file' })).toContainText(
+    /Contents\s*Teams: 3 · staff: \d+ · customers: [\d,]+ · appointments: [\d,]+ · policies: [\d,]+/,
+  );
+  await expectEnglishPage(page, 'Settings → Data');
+  await fits('Settings → Data');
+  const download = page.waitForEvent('download');
+  await backupCard(page).getByRole('button', { name: 'Export backup' }).click();
+  const exported = await download;
+  const name = exported.suggestedFilename();
+  const text = await readFile(await exported.path(), 'utf8');
+  await expect(backupCard(page).getByRole('status')).toHaveText(
+    new RegExp(`^Backup exported: ${name.replaceAll('.', '\\.')} · [\\d,.]+ (KB|MB)$`),
+  );
+  await expectEnglishPage(page, 'a backup exported');
+
+  const refused = page.getByRole('dialog', { name: 'Cannot import the file' });
+  const backup = JSON.parse(text) as { schemaVersion: number; tables: { settings: object[] } };
+  const euro = text.replace(
+    '"key":"currency","value_json":"\\"USD\\""',
+    '"key":"currency","value_json":"\\"EUR\\""',
+  );
+  expect(euro).not.toBe(text);
+  for (const [file, body, reason] of [
+    ['old.p2backup', '{"format":"project2-backup","tables":{}}', 'exported by Heritas L-CRM'],
+    [
+      'newer.p2cbackup',
+      JSON.stringify({ ...backup, schemaVersion: backup.schemaVersion + 1 }),
+      'Update the app, then import again.',
+    ],
+    ['euro.p2cbackup', euro, 'The file uses EUR; the open data uses USD'],
+    ['big.p2cbackup', '{}', 'A Heritas L-CRM backup is much smaller'],
+  ] as const) {
+    await chooseBackup(page, file, body);
+    await expect(refused.getByRole('alert')).toContainText(reason);
+    await expectEnglishPage(page, `a file refused: ${file}`);
+    await fits(`a file refused: ${file}`, refused);
+    await refused.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(refused).toBeHidden();
+  }
+
+  // Imported back, Settings → AI in it as no app writes them (settings-ai.spec.ts).
+  const ai = { provider: 'OPENCODE_GO', opencodePlan: 'CREDIT', model: 'deepseek-v4-pro' };
+  backup.tables.settings = [
+    ...backup.tables.settings.filter((row) => (row as { key: string }).key !== 'ai'),
+    {
+      key: 'ai',
+      value_json: JSON.stringify({ ...ai, reasoning: 'DEFAULT' }),
+      updated_at: '2026-10-09T08:00:00.000Z',
+    },
+  ];
+  await chooseBackup(page, name, JSON.stringify(backup));
+  const replace = page.getByRole('dialog', { name: 'Replace all data?' });
+  await expect(replace).toContainText(/schema v\d+ \(same as the app\)/);
+  await expect(replace).toContainText(/In the file\s*Teams: 3 · staff: \d+/);
+  await expectEnglishPage(page, 'Replace all data?');
+  await fits('Replace all data?', replace);
+  await replace.getByRole('button', { name: 'Replace data', exact: true }).click();
+  await expect(replace).toBeHidden();
+  await expect(backupCard(page).getByRole('status')).toHaveText(
+    /^Imported the backup exported at /,
+  );
+  await expectEnglishPage(page, 'a backup imported');
+  await main
+    .getByRole('region', { name: 'Replace all data' })
+    .getByRole('button', { name: 'Reload…' })
+    .click();
+  const reload = page.getByRole('dialog', { name: 'Reload sample data?' });
+  await expect(reload).toContainText(
+    /\(customers: [\d,]+, appointments: [\d,]+, policies: [\d,]+\) is replaced with new sample data, anchored on 15\/09\/2026\./,
+  );
+  await expect(reload.getByRole('textbox', { name: 'Type RELOAD to confirm' })).toBeVisible();
+  await expectEnglishPage(page, 'Reload sample data?');
+  await fits('Reload sample data?', reload);
+  await page.keyboard.press('Escape');
+  await expect(reload).toBeHidden();
+
+  // AI: the Mock alone in web mode, the settings imported no longer valid until chosen again.
+  await nav.getByRole('button', { name: 'AI' }).click();
+  await expect(page.getByRole('note')).toHaveText(
+    'The saved AI settings are not valid (the model "deepseek-v4-pro" is no longer in the list) — using the defaults: Mock · DeepSeek V4.1 Flash · Default. Choose again to save.',
+  );
+  const provider = page.getByRole('radiogroup', { name: 'Provider' });
+  await expect(provider).toContainText('OpenCode is only in the desktop app.');
+  await expect(main.getByRole('region', { name: 'Check connection' })).toContainText(
+    'Mock runs in the app and needs no connection.',
+  );
+  await expectEnglishPage(page, 'Settings → AI');
+  await fits('Settings → AI');
+  await provider.getByRole('radio', { name: 'Mock' }).click();
+  await expect(page.getByRole('note')).toHaveCount(0);
+
+  // Into Trash: a customer with its records, an RM of a new team, then that team.
+  await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+  const row = main.getByRole('table', { name: 'Appointment list' }).getByRole('row').nth(1);
+  const customer = ((await row.getByRole('button').first().textContent()) ?? '').trim();
+  await row.getByRole('button').first().click();
+  await page
+    .getByRole('complementary', { name: 'Appointment details' })
+    .getByRole('link', { name: 'Customer profile →' })
+    .click();
+  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page
+    .getByRole('dialog', { name: `Edit profile · ${customer}` })
+    .getByRole('button', { name: 'Delete customer…' })
+    .click();
+  await page
+    .getByRole('dialog', { name: `Delete ${customer}?` })
+    .getByRole('button', { name: 'Delete customer' })
+    .click();
+  await expect(page.getByText('Customer moved to Trash')).toBeVisible();
+  await page.getByRole('link', { name: 'Team management' }).click();
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const creating = page.getByRole('dialog', { name: 'New team' });
+  await creating.getByRole('textbox', { name: 'Team name' }).fill('Pioneer');
+  await creating.getByRole('button', { name: 'Create team' }).click();
+  await expect(creating).toBeHidden();
+  await page.getByRole('button', { name: '+ Staff' }).click();
+  const adding = page.getByRole('dialog', { name: 'New staff member' });
+  await adding.getByRole('textbox', { name: 'Full name' }).fill('Jordan Blake');
+  await adding.getByRole('radio', { name: 'RM', exact: true }).check();
+  await adding.getByRole('combobox', { name: 'Team' }).selectOption({ label: 'Pioneer' });
+  await adding.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(adding).toBeHidden();
+  const pioneer = englishMembers(page, 'Pioneer');
+  await pioneer.getByRole('button', { name: 'Edit Jordan Blake' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit staff member' })
+    .getByRole('button', { name: 'Delete staff member', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Delete Jordan Blake?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
+  await pioneer.getByRole('button', { name: 'Delete team' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete team Pioneer?' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
+  await expect(englishTeamList(page).getByRole('button')).toHaveCount(3);
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await nav.getByRole('button', { name: 'Trash' }).click();
+  const trash = main.getByRole('region', { name: 'Trash', exact: true });
+  const records = trash.getByRole('table', { name: 'Deleted records' });
+  await expect(trash).toContainText('3 records');
+  await expect(records.getByRole('row').filter({ hasText: 'Jordan Blake' })).toContainText(
+    'Restore team Pioneer first.',
+  );
+  await expect(records.getByRole('row').filter({ hasText: customer })).toContainText(
+    /restored with appointments: [\d,]+ · policies: [\d,]+ · KYC notes: [\d,]+/,
+  );
+  await expectEnglishPage(page, 'Trash, three records');
+  await fits('Trash, three records', trash);
+  await trash
+    .getByRole('radiogroup', { name: 'Record kind' })
+    .getByRole('radio', { name: 'Team 1' })
+    .click();
+  await trash.getByLabel('Search by name').fill('zzz');
+  await expect(trash).toContainText('No deleted record matches.');
+  await expect(trash).toContainText('Filtering by: Kind Team · Name contains "zzz".');
+  await expectEnglishPage(page, 'Trash, filtered to nothing');
+  await trash.getByLabel('Search by name').fill('');
+  await trash
+    .getByRole('radiogroup', { name: 'Record kind' })
+    .getByRole('radio', { name: 'All 3' })
+    .click();
+
+  await records.getByRole('button', { name: new RegExp(`^Restore customer ${customer} `) }).click();
+  const restoring = page.getByRole('dialog', { name: `Restore ${customer}?` });
+  await expect(restoring).toContainText(
+    /Appointments: [\d,]+ \(met: [\d,]+ · counted as referral: [\d,]+\)/,
+  );
+  await expectEnglishPage(page, 'Restore a customer');
+  await fits('Restore a customer', restoring);
+  await restoring.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(restoring).toBeHidden();
+  await expect(trash.getByRole('status')).toContainText(`Customer ${customer} restored`);
+  await expectEnglishPage(page, 'a customer restored');
+
+  await trash.getByRole('button', { name: 'Empty Trash…' }).click();
+  const purge = page.getByRole('dialog', { name: 'Empty Trash?' });
+  await expect(purge).toContainText('2 records · every kind, whatever the filter');
+  await expectEnglishPage(page, 'Empty Trash?');
+  await fits('Empty Trash?', purge);
+  await purge.getByRole('textbox', { name: 'Type EMPTY TRASH to confirm' }).fill('EMPTY TRASH');
+  await purge.getByRole('button', { name: 'Empty Trash', exact: true }).click();
+  await expect(purge).toBeHidden();
+  await expect(trash.getByRole('status')).toContainText('Trash emptied');
+  await expect(trash.getByRole('status')).toContainText(
+    'Deleted for good: 1 staff member · 1 team.',
+  );
+  await expect(trash).toContainText('Trash is empty');
+  await expectEnglishPage(page, 'Trash emptied');
+  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
+});
+
+// G-16a: Settings of the exe in English, on USD data set up as the exe's first start does (`?demo=`
+// is web mode's): the data file and a folder that did not open, a backup exported and imported with
+// a backup first, Reload asked with one; Trash; AI on OpenCode: the plan, the key refused, saved and
+// Delete key asked; Check connection, then refused.
+test('Settings of the exe in English: the data file, backups first, the API key and Check connection', async ({
+  page,
+}) => {
+  await asExe(page);
+  await gotoSetup(page);
+  await page.getByRole('radio', { name: /^English/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('radio', { name: /^USD/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('radio', { name: /^Sample data/ }).click();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const main = page.getByRole('main');
+  const file = main.getByRole('region', { name: 'Data file' });
+  await expect(file).toContainText(/Location\s*C:\\Project2C-data/);
+  await expect(file).toContainText('Last saved');
+  await expect(file).toContainText('Each time the app opens · the 10 newest kept in');
+  await expectEnglishPage(page, 'Settings → Data, the exe');
+  await page.evaluate(() => (window.exe.failFolders = true));
+  await file.getByRole('button', { name: 'Open folder' }).click();
+  await expect(file).toContainText('Could not open the folder.');
+  await expectEnglishPage(page, 'a folder that did not open');
+
+  await backupCard(page).getByRole('button', { name: 'Export backup' }).click();
+  await expect(backupCard(page).getByRole('status')).toContainText(
+    'Backup exported: C:\\Project2C-data\\exports\\',
+  );
+  await chooseBackup(page, 'mine.p2cbackup', await page.evaluate(() => window.exe.exports[0]!));
+  const replace = page.getByRole('dialog', { name: 'Replace all data?' });
+  await expect(replace).toContainText('The current data is backed up first');
+  await expectEnglishPage(page, 'Replace all data?, the exe');
+  await replace.getByRole('button', { name: 'Back up and replace data' }).click();
+  await expect(replace).toBeHidden();
+  await expect(backupCard(page).getByRole('status')).toHaveText(
+    /^Imported the backup exported at .+ Backup: project2c-20260915-0930\.db \(backups folder\)$/,
+  );
+  await expectEnglishPage(page, 'a backup imported, the exe');
+  await main
+    .getByRole('region', { name: 'Replace all data' })
+    .getByRole('button', { name: 'Reload…' })
+    .click();
+  const reload = page.getByRole('dialog', { name: 'Reload sample data?' });
+  await expect(reload.getByRole('button', { name: 'Back up and reload' })).toBeVisible();
+  await expectEnglishPage(page, 'Reload sample data?, the exe');
+  await page.keyboard.press('Escape');
+  await expect(reload).toBeHidden();
+  const nav = page.getByRole('navigation', { name: 'Settings sections' });
+  await nav.getByRole('button', { name: 'Trash' }).click();
+  await expect(main.getByRole('region', { name: 'Trash', exact: true })).toContainText(
+    'Trash is empty',
+  );
+  await expect(main).toContainText('for good, after the app backs up.');
+  await expectEnglishPage(page, 'Trash, the exe');
+
+  await nav.getByRole('button', { name: 'AI' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Provider' })
+    .getByRole('radio', { name: 'OpenCode' })
+    .check();
+  const plan = page.getByRole('radiogroup', { name: 'OpenCode plan' });
+  await plan.getByRole('radio', { name: 'Credit' }).check();
+  await page.getByRole('combobox', { name: 'Model' }).selectOption({ label: 'GLM-5.3' });
+  await expect(main).toContainText('This model has not been checked with a reasoning level');
+  await expectEnglishPage(page, 'Settings → AI on OpenCode');
+  const key = main.getByRole('region', { name: 'OpenCode API key' });
+  await expect(key).toContainText('No key yet');
+  await key.getByRole('button', { name: 'Save key' }).click();
+  await expect(key).toContainText('Enter a key.');
+  await expectEnglishPage(page, 'a key not entered');
+  await key.getByLabel('Key', { exact: true }).fill('sk-e2e-0123456789abcdef');
+  await key.getByRole('button', { name: 'Save key' }).click();
+  await expect(key.getByRole('status')).toHaveText('Key saved.');
+  await expect(key).toContainText('Key stored');
+  await expectEnglishPage(page, 'a key saved');
+  await key.getByRole('button', { name: 'Delete key…' }).click();
+  const deleting = page.getByRole('dialog', { name: 'Delete the OpenCode API key?' });
+  await expect(deleting).toContainText('"No OpenCode API key yet"');
+  await expectEnglishPage(page, 'Delete the OpenCode API key?');
+  await deleting.getByRole('button', { name: 'Cancel' }).click();
+  await expect(deleting).toBeHidden();
+  const check = main.getByRole('region', { name: 'Check connection' });
+  await check.getByRole('button', { name: 'Check connection' }).click();
+  await expect(check.getByRole('status')).toHaveText('Connected · Credit · GLM-5.3');
+  await expectEnglishPage(page, 'a connection checked');
+  await page.evaluate(() => (window.exe.aiError = { code: 'AI_UNAUTHORIZED', httpStatus: 401 }));
+  await check.getByRole('button', { name: 'Check connection' }).click();
+  await expect(check.getByRole('alert')).toContainText('(HTTP 401)');
+  await expectEnglishPage(page, 'a connection refused');
+});
+
+// ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it.
 test('reloading the simulated data of USD data seeds the English set in USD again', async ({
   page,
 }) => {
   await gotoDemo(page, 'USD', '#/settings');
   const section = page.getByRole('region', { name: 'Replace all data' });
-  await section.getByRole('button', { name: 'Nạp lại…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
-  await dialog.getByRole('textbox').fill('NẠP LẠI');
-  await dialog.getByRole('button', { name: 'Nạp lại', exact: true }).click();
+  await section.getByRole('button', { name: 'Reload…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reload sample data?' });
+  await dialog.getByRole('textbox').fill('RELOAD');
+  await dialog.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(section.getByRole('status')).toHaveText(
-    'Đã nạp lại dữ liệu giả lập, neo ở ngày 15/09/2026.',
+    'Sample data reloaded, anchored on 15/09/2026.',
   );
 
   // Through the app's link, which keeps `?demo=`: the same page, on the new data.
