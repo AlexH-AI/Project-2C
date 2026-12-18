@@ -1724,6 +1724,7 @@ export const en: EnglishMessages = {
   // profile and the dialogs of this round show, so that those read in English whole.
   'kycNote.open': '+ KYC note',
   'extraction.button': 'AI extraction',
+  'extraction.order': 'note {number}',
   'extraction.tooShort': 'Note too short',
   'error.NAME_REQUIRED': 'Enter a name.',
   // G-14b: the KYC card, the KYC notes and their dialogs, AI extraction and KYC Intelligence, in the

@@ -31,12 +31,12 @@ import {
   type KycFact,
   type KycField,
   type KycGateResult,
-  type KycNote,
   type KycProfile,
   type KycValue,
   type StageTransition,
 } from '@p2c/domain';
 import { errorMessage, joinParts, t } from '../../i18n';
+import { namesApart } from '../../shell/name-mask';
 import { amountRead, readMoney } from '../money-view';
 
 export interface KycCategoryRow<F extends KycFact = KycFact> {
@@ -226,9 +226,33 @@ export function shownLines(text: string): string {
   return text.split(LINE_BREAK).join('\n');
 }
 
-/** AI trích xuất of a note of the timeline, one per note: named by its day (DR6-184, CLR6-D5). */
-export const extractionLabel = (note: Pick<KycNote, 'createdDate'>) =>
-  joinParts([t('extraction.button'), formatDate(note.createdDate)]);
+/**
+ * AI trích xuất of each note the RM wrote (`extractionButton`), one per note of the timeline: named by
+ * its day, then, among notes of one day, by the order they were saved (DR6-184, CLR6-D5), which
+ * `recordingOrder` of `TimelineKyc` gives.
+ */
+export function extractionLabels(
+  notes: readonly KycNoteRecord[],
+  recordingOrder: readonly string[],
+): (note: KycNoteRecord) => string {
+  const saved = new Map(recordingOrder.map((id, index) => [id, index]));
+  const written = notes
+    .filter((note) => note.source !== 'SYSTEM')
+    .toSorted((one, other) => (saved.get(one.id) ?? 0) - (saved.get(other.id) ?? 0));
+  const dayOf = (note: KycNoteRecord) => formatDate(note.createdDate);
+  const counted = new Map<string, number>();
+  const order = new Map(
+    written.map((note) => {
+      const n = (counted.get(dayOf(note)) ?? 0) + 1;
+      counted.set(dayOf(note), n);
+      return [note.id, n];
+    }),
+  );
+  const apart = namesApart(written, dayOf, [
+    (note) => t('extraction.order', { number: order.get(note.id) ?? 0 }),
+  ]);
+  return (note) => joinParts([t('extraction.button'), dayOf(note), ...apart(note)]);
+}
 
 /**
  * Records carry a day, not a time: on one day KYC comes after a stage change (a new customer's

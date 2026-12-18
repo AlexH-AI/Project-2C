@@ -38,7 +38,7 @@ import { ConfirmFactDialog, KycNoteDialog, ResolveKycDialog } from './KycDialogs
 import { NoteEvent } from './KycExtraction';
 import { CancelPolicyDialog, PolicyDialog, type PolicyMode } from './PolicyDialogs';
 import { ageOn, birthLabel, isLivePolicy, profileSince } from './customers-view';
-import { factAnchor } from './kyc-view';
+import { extractionLabels, factAnchor } from './kyc-view';
 import { expectedCaseSize } from './policy-form';
 
 function readProfile(db: Database, id: string) {
@@ -163,6 +163,7 @@ export function CustomerProfile({ id }: { id: string }) {
   const caseSize = expectedCaseSize(appointmentData.appointments);
   // "Đã có HĐ" counts the policies not cancelled (golden mục 4.4 point 10).
   const live = policies.filter(isLivePolicy).length;
+  const extraction = extractionLabels(kyc.notes, recordingOrder);
   const facts = [
     customer.code,
     customer.gender && t(`gender.${customer.gender}`),
@@ -228,6 +229,7 @@ export function CustomerProfile({ id }: { id: string }) {
             renderNote={(note, noteVersions) => (
               <NoteEvent
                 note={note}
+                label={extraction(note)}
                 versions={noteVersions}
                 facts={kyc.facts}
                 webOpen={webOpen}

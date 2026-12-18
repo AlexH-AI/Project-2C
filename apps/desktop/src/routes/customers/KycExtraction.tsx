@@ -11,7 +11,7 @@ import { withNode } from '../i18n-node';
 import { factWords, UpdateHead, VersionLines } from './CustomerKyc';
 import { busyElsewhere, extractionButton, extractionView } from './extraction-view';
 import { AiErrorText, AiRunStatus, OFF } from './KycIntelligence';
-import { extractionLabel, type TimelineVersion } from './kyc-view';
+import type { TimelineVersion } from './kyc-view';
 import { useAiJob } from './use-ai-job';
 
 /** Xác nhận of a proposal: the fact dialog, filled in; `onSaved` once the fact is saved. */
@@ -41,12 +41,15 @@ function Proposed({ fact }: { fact: ExtractedFact }) {
  */
 export function NoteEvent({
   note,
+  label,
   versions,
   facts,
   webOpen,
   onConfirm,
 }: {
   note: KycNoteRecord;
+  /** The name of its AI trích xuất, apart from those of the other notes (`extractionLabels`). */
+  label: string;
   /** The versions its facts recorded on its day: then it reads "Cập nhật KYC dd/mm/yyyy". */
   versions: readonly TimelineVersion[];
   facts: readonly KycFact[];
@@ -121,7 +124,7 @@ export function NoteEvent({
             disabled={button.tooShort}
             aria-disabled={(busy && !button.tooShort) || undefined}
             title={button.tooShort ? t('extraction.tooShort') : undefined}
-            aria-label={extractionLabel(note)}
+            aria-label={label}
             onClick={extract}
           >
             {t('extraction.button')}
