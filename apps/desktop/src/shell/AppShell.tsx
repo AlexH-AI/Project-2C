@@ -21,6 +21,7 @@ import { CommandPalette } from './CommandPalette';
 import { ErrorBoundary } from './ErrorBoundary';
 import { HeadsUp } from './HeadsUp';
 import { NameMaskButton } from './NameMask';
+import { openedLink, pickOpened, type OpenedLink } from './open-link';
 import { SaveWarning } from './SaveWarning';
 import {
   isPlainPress,
@@ -40,38 +41,29 @@ import { Sidebar } from './Sidebar';
 import { ToastProvider, ToastRegion } from './Toasts';
 import { forgetWays, navigate, openWay, returnTo, useRoute, wayBack } from './useRoute';
 
-/** The links on the screen shown to the page `href`, and those of them of "Mở" (`data-open`). */
+/**
+ * The links on the screen shown to the page `href`, those of them of "Mở" (`data-open`), and the
+ * keys these carry (`data-open-key`).
+ */
 function linksTo(main: HTMLElement | null, href: string) {
   const links = [...(main?.querySelectorAll<HTMLElement>('a[href]') ?? [])].filter(
     (link) => link.getAttribute('href') === href,
   );
-  return { links, opens: links.filter((link) => link.hasAttribute('data-open')) };
+  const opens = links.filter((link) => link.hasAttribute('data-open'));
+  return { links, opens, keys: opens.map((link) => link.dataset.openKey) };
 }
 
-/**
- * Which link of "Mở" opened a page from a screen: its own key (`data-open-key`, a lịch, a policy),
- * and its place among those to that page; a customer may have two cards in a week (T-584), and a
- * lịch booked on the profile moves the card after it (NEON-1829-7). By the screen and the page, as
- * a page opened so may open another.
- */
-interface OpenedLink {
-  readonly key: string | undefined;
-  readonly at: number;
-}
+/** The link of "Mở" that opened a page from a screen, by the screen and the page (`OpenedLink`). */
 type Opened = Map<string, OpenedLink>;
 const openedKey = (screen: string, page: string) => `${screen} ${page}`;
 
 /**
- * The link on the screen shown to the page `href`: the one of "Mở" (`data-open`) that opened it,
- * which the page shrinks back to: by its key, at its place first; else the one at its place; else
- * the first of them; else any. The focus and the way back of "Mở" find the same one.
+ * The link on the screen shown to the page `href`: the one of "Mở" that opened it (`pickOpened`),
+ * which the page shrinks back to; else any. The focus and the way back of "Mở" find the same one.
  */
 function linkTo(main: HTMLElement | null, href: string, opened?: OpenedLink) {
-  const { links, opens } = linksTo(main, href);
-  const here = opens[opened?.at ?? 0];
-  const key = opened?.key;
-  const keyed = key === undefined ? [] : opens.filter((link) => link.dataset.openKey === key);
-  return (here && keyed.includes(here) ? here : keyed[0]) ?? here ?? opens[0] ?? links[0];
+  const { links, opens, keys } = linksTo(main, href);
+  return opens[pickOpened(keys, opened)] ?? links[0];
 }
 
 /**
@@ -191,10 +183,8 @@ function useOpen(main: RefObject<HTMLElement | null>, hash: string, opened: Open
     if (link.hasAttribute('data-open')) {
       event.preventDefault();
       openWay({ from: hash, scroll: window.scrollY, to });
-      opened.set(openedKey(hash, to), {
-        key: link.dataset.openKey,
-        at: linksTo(main.current, to).opens.indexOf(link),
-      });
+      const { opens, keys } = linksTo(main.current, to);
+      opened.set(openedKey(hash, to), openedLink(keys, opens.indexOf(link)));
       openFrom(grower(link), (moving) => go(to, moving), { to: () => main.current });
     } else if (back && to === back.from) {
       event.preventDefault();
