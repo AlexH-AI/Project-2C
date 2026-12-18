@@ -10,7 +10,7 @@ import { dayRange } from '../date-range';
 import { formatAmountCompact as money } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
-import { TEAM_RM_CELLS, TOTAL, TeamRmTable, TeamToggle, useOpenTeams } from '../TeamRmTable';
+import { TEAM_RM_CELLS, TOTAL, useOpenTeams } from '../team-rm-table';
 import { CARD_HEAD } from './ForecastDays';
 import { MissingCount } from './ForecastMissing';
 import {
@@ -26,7 +26,7 @@ import {
   type ForecastView,
 } from './forecast-view';
 
-const { figure: FIGURE, name: NAME } = TEAM_RM_CELLS.forecast;
+const { head: HEAD, figure: FIGURE, name: NAME } = TEAM_RM_CELLS.forecast;
 const CARD = `${CARD_SKIN} px-5.5 py-4.5`;
 const TOP = `${CARD_HEAD} mb-3`;
 const META = 'text-xs text-fg-3 tabular-nums';
@@ -172,53 +172,72 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
             : t('forecast.table.hintTeam', { count: only?.rms.length ?? 0 })}
         </span>
       </div>
-      <TeamRmTable label={{ 'aria-labelledby': 'forecast-table' }} headers={headers} of="forecast">
-        {whole
-          ? table.teams.map((team) => {
-              const look = teams.find((one) => one.id === team.id);
-              const shown = isOpen(team.id);
-              return (
-                <Fragment key={team.id}>
-                  {/* Under the pointer --text-3 is a step lighter, a "—" at 4.5:1 (`row-hover`). */}
-                  <tr onClick={() => toggle(team.id)} className="row-hover cursor-pointer">
-                    <Row row={team} kpi={teamKpi(team)}>
-                      <TeamToggle
-                        open={shown}
-                        onToggle={() => toggle(team.id)}
-                        className="items-center gap-1.5"
-                      >
-                        <Mark
-                          of="next"
-                          className={`size-3.5 flex-none text-fg-3 ${shown ? 'rotate-90' : ''}`}
-                        />
-                        {look && <TeamMark team={look} />}
-                        {team.name}
-                      </TeamToggle>
-                    </Row>
-                  </tr>
-                  {shown && rmRows(team.rms, 'pl-8.5')}
-                </Fragment>
-              );
-            })
-          : rmRows(only?.rms ?? [], '')}
-        <tr>
-          <Row
-            row={table.total}
-            cells={TOTAL}
-            kpi={
-              !whole && only ? (
-                teamKpi(only)
-              ) : view.kpi.kind === 'set' ? (
-                kpiCell(table.total)
-              ) : view.kpi.kind !== 'rm' ? (
-                <span title={kpiMissingNote(view.kpi, today.month)}>
-                  {t(`forecast.kpi.${view.kpi.kind}`)}
-                </span>
-              ) : undefined
-            }
-          />
-        </tr>
-      </TeamRmTable>
+      <table aria-labelledby="forecast-table" className="w-full border-collapse text-sm">
+        <thead>
+          <tr>
+            {headers.map((header, index) => (
+              <th
+                key={header}
+                scope="col"
+                className={`${HEAD} ${index ? 'text-right' : 'text-left'}`}
+              >
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {whole
+            ? table.teams.map((team) => {
+                const look = teams.find((one) => one.id === team.id);
+                const shown = isOpen(team.id);
+                return (
+                  <Fragment key={team.id}>
+                    {/* Under the pointer --text-3 is a step lighter, a "—" at 4.5:1 (`row-hover`). */}
+                    <tr onClick={() => toggle(team.id)} className="row-hover cursor-pointer">
+                      <Row row={team} kpi={teamKpi(team)}>
+                        <button
+                          type="button"
+                          aria-expanded={shown}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggle(team.id);
+                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-control-sm text-left font-semibold ${FOCUS}`}
+                        >
+                          <Mark
+                            of="next"
+                            className={`size-3.5 flex-none text-fg-3 ${shown ? 'rotate-90' : ''}`}
+                          />
+                          {look && <TeamMark team={look} />}
+                          {team.name}
+                        </button>
+                      </Row>
+                    </tr>
+                    {shown && rmRows(team.rms, 'pl-8.5')}
+                  </Fragment>
+                );
+              })
+            : rmRows(only?.rms ?? [], '')}
+          <tr>
+            <Row
+              row={table.total}
+              cells={TOTAL}
+              kpi={
+                !whole && only ? (
+                  teamKpi(only)
+                ) : view.kpi.kind === 'set' ? (
+                  kpiCell(table.total)
+                ) : view.kpi.kind !== 'rm' ? (
+                  <span title={kpiMissingNote(view.kpi, today.month)}>
+                    {t(`forecast.kpi.${view.kpi.kind}`)}
+                  </span>
+                ) : undefined
+              }
+            />
+          </tr>
+        </tbody>
+      </table>
     </section>
   );
 }

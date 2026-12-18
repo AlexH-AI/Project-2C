@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { t } from '../../i18n';
-import { BELOW_ZERO, HEADING, PANEL } from '../classes';
-import { TEAM_RM_CELLS, TOTAL, TeamRmTable, TeamToggle, useOpenTeams } from '../TeamRmTable';
+import { BELOW_ZERO, FOCUS, HEADING, PANEL } from '../classes';
+import { TEAM_RM_CELLS, TOTAL, useOpenTeams } from '../team-rm-table';
 import type { CompareCell, CompareRow, TeamCompareView } from './team-compare-view';
 
 const HEADERS = [
@@ -16,9 +16,10 @@ const HEADERS = [
   t('overview.kpi.cancelRate'),
 ];
 
-// The table of numbers of mockup components.html 05 (`TeamRmTable`), a 0 fainter. Its headers break
-// over lines, and under 1 280 px each cell keeps 7 px at its sides (`TEAM_RM_CELLS.compare`).
-const { figure: FIGURE, name: NAME } = TEAM_RM_CELLS.compare;
+// The table of numbers of mockup components.html 05 (`TEAM_RM_CELLS`), a 0 fainter, Tổng under a
+// rule of its own. A figure holds the bar of Doanh số (`relative`).
+const { head: HEAD, name: NAME } = TEAM_RM_CELLS.compare;
+const FIGURE = `${TEAM_RM_CELLS.compare.figure} relative`;
 /** An RM under its team steps in 38 px, in a narrow window too (ui2.css `.tbl tr.rm td:first-child`). */
 const STEP_IN = 'pl-9.5 max-xl:pl-9.5';
 /** A 0 fainter; a Doanh số below 0 red, in its pill (`BELOW_ZERO`), as on Forecast and Sổ số. */
@@ -32,8 +33,7 @@ const LIT = { ...LOOK, zero: 'text-fg-2' } as const;
 function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; lit?: boolean }) {
   const rest = 1 - (cell.bar ?? 0);
   return (
-    // `relative`: the bar of Doanh số lies inside the cell.
-    <td className={`${FIGURE} relative ${cell.look ? (lit ? LIT : LOOK)[cell.look] : ''} ${look}`}>
+    <td className={`${FIGURE} ${cell.look ? (lit ? LIT : LOOK)[cell.look] : ''} ${look}`}>
       {/* Behind Doanh số of a team, its share of the best team's (mockup `.bar`). */}
       {cell.bar !== undefined && (
         <span aria-hidden="true" className="absolute inset-x-2 inset-y-1.5 flex">
@@ -79,49 +79,64 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
         )}
         <span className="ml-auto text-xs text-fg-3 tabular-nums">{view.hint}</span>
       </div>
-      <TeamRmTable
-        label={{ 'aria-label': view.title }}
-        headers={[view.head, ...HEADERS]}
-        of="compare"
-      >
-        {view.teams.map((team) => {
-          const expanded = isOpen(team.key);
-          return (
-            <Fragment key={team.key}>
-              <tr
-                onClick={() => toggle(team.key)}
-                className={`cursor-pointer font-semibold ${expanded ? 'bg-fill-1' : 'row-hover'}`}
+      <table aria-label={view.title} className="w-full border-collapse text-sm">
+        <thead>
+          <tr>
+            {[view.head, ...HEADERS].map((header, index) => (
+              <th
+                key={header}
+                scope="col"
+                className={`${HEAD} ${index ? 'text-right' : 'text-left'}`}
               >
-                <th scope="row" className={`${NAME} font-semibold`}>
-                  {/* The arrow by the first line of a name that breaks (DR6-148). */}
-                  <TeamToggle
-                    open={expanded}
-                    onToggle={() => toggle(team.key)}
-                    className="items-baseline"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`inline-block w-3.5 shrink-0 text-center ${expanded ? 'text-accent' : 'text-fg-3'}`}
+                {header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {view.teams.map((team) => {
+            const expanded = isOpen(team.key);
+            return (
+              <Fragment key={team.key}>
+                <tr
+                  onClick={() => toggle(team.key)}
+                  className={`cursor-pointer font-semibold ${expanded ? 'bg-fill-1' : 'row-hover'}`}
+                >
+                  <th scope="row" className={`${NAME} font-semibold`}>
+                    {/* The arrow by the first line of a name that breaks (DR6-148). */}
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggle(team.key);
+                      }}
+                      className={`inline-flex cursor-pointer items-baseline rounded-control-sm text-left font-semibold ${FOCUS}`}
                     >
-                      {t(expanded ? 'overview.compare.expanded' : 'overview.compare.collapsed')}
-                    </span>
-                    {team.name}
-                  </TeamToggle>
-                </th>
-                <Figures row={team} lit={expanded} />
-              </tr>
-              {expanded && team.rms.map((rm) => rmRow(rm, STEP_IN))}
-            </Fragment>
-          );
-        })}
-        {view.rms.map((rm) => rmRow(rm))}
-        <tr>
-          <th scope="row" className={`${NAME} ${TOTAL}`}>
-            {view.total.name}
-          </th>
-          <Figures row={view.total} look={TOTAL} />
-        </tr>
-      </TeamRmTable>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-block w-3.5 shrink-0 text-center ${expanded ? 'text-accent' : 'text-fg-3'}`}
+                      >
+                        {t(expanded ? 'overview.compare.expanded' : 'overview.compare.collapsed')}
+                      </span>
+                      {team.name}
+                    </button>
+                  </th>
+                  <Figures row={team} lit={expanded} />
+                </tr>
+                {expanded && team.rms.map((rm) => rmRow(rm, STEP_IN))}
+              </Fragment>
+            );
+          })}
+          {view.rms.map((rm) => rmRow(rm))}
+          <tr>
+            <th scope="row" className={`${NAME} ${TOTAL}`}>
+              {view.total.name}
+            </th>
+            <Figures row={view.total} look={TOTAL} />
+          </tr>
+        </tbody>
+      </table>
     </section>
   );
 }
