@@ -10,11 +10,13 @@ import {
   readsBackAsIs,
   requireAmount,
   requireName,
+  requireRm,
   today,
 } from './common';
 import { openDatabase } from './database';
 import { cryptoFill } from './ids';
-import { codeOf, d } from './test-support';
+import { softDeletePerson } from './team';
+import { codeOf, d, errorOf, setup } from './test-support';
 
 // Golden so-va-tien-te §6.3: the cap is 100 Billions of the currency's major unit (ADR-0018 §3).
 describe('isFee, requireAmount', () => {
@@ -34,6 +36,18 @@ describe('isFee, requireAmount', () => {
       expect(codeOf(() => requireAmount(0, currency))).toBe('INVALID_AMOUNT');
       expect(codeOf(() => requireAmount(0.5, currency))).toBe('INVALID_AMOUNT');
     }
+  });
+});
+
+describe('requireRm', () => {
+  // CLR6-F1: the trash tells apart two deleted RMs of one name by the id of the one in the way.
+  it('names a deleted RM with their id', async () => {
+    const { db, rm } = await setup();
+    softDeletePerson(db, rm.id);
+    expect(errorOf(() => requireRm(db, rm.id))).toMatchObject({
+      code: 'PERSON_NOT_FOUND',
+      params: { name: 'An', as: 'rm', id: rm.id },
+    });
   });
 });
 

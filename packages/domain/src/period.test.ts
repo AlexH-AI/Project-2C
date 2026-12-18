@@ -31,6 +31,7 @@ import {
   MAX_YEAR,
   MIN_YEAR,
   isTime,
+  millisecondOf,
   minuteOfDay,
   parseDate,
   parseQuickDate,
@@ -103,6 +104,13 @@ describe('local date and time', () => {
 
   it('adds :SS when asked for seconds', () => {
     expect(formatLocalDateTime(at, { seconds: true })).toBe('05/09/2026 07:04:59');
+  });
+
+  // What tells apart two moments of one second, as the trash says it (DR6-184).
+  it('reads the millisecond the formats leave out, of a moment stored as an instant', () => {
+    expect(millisecondOf(at)).toBe(0);
+    expect(millisecondOf(new Date(2026, 8, 5, 7, 4, 59, 10))).toBe(10);
+    expect(millisecondOf(new Date('2026-09-05T00:04:59.999Z'))).toBe(999);
   });
 
   it('formats as dd/mm HH:MM when the year is clear from context', () => {

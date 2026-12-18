@@ -551,7 +551,7 @@ function requirePeople(db: Database, rmId: string, coordinatorIds: readonly stri
 
 /**
  * A live person of any role, the appointment's coordinator or reviewer (`as`); the error names a
- * deleted one (spec Phase 6 TR-1).
+ * deleted one, with their id (spec Phase 6 TR-1).
  */
 function requirePerson(
   db: Database,
@@ -564,7 +564,9 @@ function requirePerson(
     .where(eq(people.id, personId))
     .get();
   if (!person) throw new DbError('PERSON_NOT_FOUND');
-  if (person.deletedAt) throw new DbError('PERSON_NOT_FOUND', { name: person.name, as });
+  if (person.deletedAt) {
+    throw new DbError('PERSON_NOT_FOUND', { name: person.name, as, id: personId });
+  }
   return person;
 }
 

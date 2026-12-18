@@ -495,7 +495,11 @@ describe('outcome reviewer', () => {
     softDeleteAppointment(db, id);
     softDeletePerson(db, tl.id);
 
-    expect(codeOf(() => restoreAppointment(db, id))).toBe('PERSON_NOT_FOUND');
+    // With the reviewer's id, which tells apart two deleted people of one name (CLR6-F1).
+    expect(errorOf(() => restoreAppointment(db, id))).toMatchObject({
+      code: 'PERSON_NOT_FOUND',
+      params: { name: 'Hà', as: 'reviewer', id: tl.id },
+    });
   });
 });
 
@@ -1693,7 +1697,11 @@ describe('deleting appointments', () => {
     expect(codeOf(() => softDeletePerson(db, tl.id))).toBe('PERSON_IN_USE');
     softDeleteAppointment(db, id);
     softDeletePerson(db, tl.id);
-    expect(codeOf(() => restoreAppointment(db, id))).toBe('PERSON_NOT_FOUND');
+    // With the coordinator's id, which tells apart two deleted people of one name (CLR6-F1).
+    expect(errorOf(() => restoreAppointment(db, id))).toMatchObject({
+      code: 'PERSON_NOT_FOUND',
+      params: { name: 'Hà', as: 'coordinator', id: tl.id },
+    });
   });
 
   it('restores no appointment whose coordinator became an RM while it was deleted', async () => {

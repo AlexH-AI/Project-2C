@@ -179,7 +179,7 @@ export function requireAmount(amount: Money, currency: CurrencyCode): Money {
 
 /**
  * The id of a live person with the RM role — the only role that owns records (G2 G). The error
- * names a deleted RM, or the person and the role they hold now (spec Phase 6 TR-1).
+ * names a deleted RM, with their id, or the person and the role they hold now (spec Phase 6 TR-1).
  */
 export function requireRm(db: Database, id: string): string {
   const row = db.orm
@@ -188,7 +188,7 @@ export function requireRm(db: Database, id: string): string {
     .where(eq(people.id, id))
     .get();
   if (!row) throw new DbError('PERSON_NOT_FOUND');
-  if (row.deletedAt) throw new DbError('PERSON_NOT_FOUND', { name: row.name, as: 'rm' });
+  if (row.deletedAt) throw new DbError('PERSON_NOT_FOUND', { name: row.name, as: 'rm', id });
   if (!isRm(row)) throw new DbError('RM_REQUIRED', { name: row.name, role: row.role });
   return id;
 }

@@ -31,9 +31,14 @@ export function useMasked(): Masked {
   };
 }
 
-/** A row's button or link: its text then what tells it apart (DR6-184), the text first (WCAG 2.5.3). */
-export const apartLabel = (text: string, words: readonly string[]): string | undefined =>
-  words.length === 0 ? undefined : joinParts([text, ...words]);
+/**
+ * A row's button or link: its text then what tells it apart (DR6-184), the text first (WCAG 2.5.3);
+ * none when no word does, an empty one telling nothing (NEON-1790-8).
+ */
+export function apartLabel(text: string, words: readonly string[]): string | undefined {
+  const told = words.filter((word) => word !== '');
+  return told.length === 0 ? undefined : joinParts([text, ...told]);
+}
 
 /** `apartLabel` of `rows` named by a customer as the mask shows it; `name`, `tells` fixed. */
 export function useApartLabels<R>(

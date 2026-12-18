@@ -21,8 +21,8 @@ export const DB_ERROR_CODES = [
   /** An IS, BD or BDM given a team: only RM and TL belong to one. */
   'TEAM_NOT_ALLOWED',
   /**
-   * Params when the person is deleted: `name`, and `as` — what the record needs them as: `rm`,
-   * `coordinator` or `reviewer` (spec Phase 6 TR-1).
+   * Params when the person is deleted: `name`, `as` — what the record needs them as: `rm`,
+   * `coordinator` or `reviewer` (spec Phase 6 TR-1) — and `id`, which tells two of one name apart.
    */
   'PERSON_NOT_FOUND',
   'PERSON_IN_USE',

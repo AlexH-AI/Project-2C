@@ -451,6 +451,7 @@ export function TrashSection() {
         {restoring && (
           <RestoreDialog
             row={restoring}
+            names={names}
             onClose={() => setRestoring(null)}
             onRestored={() => {
               setNotice({ kind: 'restored', row: restoring });

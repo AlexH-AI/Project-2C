@@ -442,6 +442,11 @@ export const vi = {
   'trash.blocked.rm': 'RM {name} đã xóa — khôi phục RM trước.',
   'trash.blocked.coordinator': 'Người phối hợp {name} đã xóa — khôi phục trước.',
   'trash.blocked.reviewer': 'Người đánh giá {name} đã xóa — khôi phục trước.',
+  // The same, of a person the trash has a namesake of: when they were deleted (DR6-184).
+  'trash.blocked.rmDeletedAt': 'RM {name} đã xóa lúc {when} — khôi phục RM trước.',
+  'trash.blocked.coordinatorDeletedAt':
+    'Người phối hợp {name} đã xóa lúc {when} — khôi phục trước.',
+  'trash.blocked.reviewerDeletedAt': 'Người đánh giá {name} đã xóa lúc {when} — khôi phục trước.',
   'trash.blocked.RM_REQUIRED':
     '{name} nay là {role}, không phụ trách KH được — đổi lại vai trò RM trước.',
   'trash.blocked.CUSTOMER_NOT_FOUND': 'Khôi phục KH {name} trước.',

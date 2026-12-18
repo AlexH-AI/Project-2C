@@ -17,6 +17,7 @@ import {
   formatNumber,
   formatDate,
   formatLocalDateTime,
+  millisecondOf,
   searchText,
   type CalendarDate,
   type CustomerStage,
@@ -213,34 +214,44 @@ export interface OwnerPart {
   readonly text: string;
   /** Deleted too: "(đã xóa)" follows it (`goneText`). */
   readonly deleted: boolean;
-  /** When a deleted team a namesake is in the trash with was deleted (`trashNames`). */
+  /** When a deleted RM or team a namesake is in the trash with was deleted (`Told.gone`). */
   readonly deletedAt?: string;
 }
 
-const part = (ref: TrashRef, text: string): OwnerPart => ({ text, deleted: ref.deleted });
+/** A part of "Thuộc", with when it was deleted when `names` tells it apart by that. */
+function part(ref: TrashRef, text: string, deletedAt?: string): OwnerPart {
+  const named = { text, deleted: ref.deleted };
+  return deletedAt === undefined ? named : { ...named, deletedAt };
+}
 
 /**
- * "Thuộc": customer and RM of an appointment or a policy, RM and team of a customer, a team. A team
- * `names` tells apart by its deletion with when that was, its text still the name the column sorts
- * and filters by.
+ * "Thuộc": customer and RM of an appointment or a policy, RM and team of a customer, a team. Told
+ * apart from a namesake by `names` (DR6-184): a customer with their code, an RM or a team by when
+ * they were deleted. Without `names`, the names alone the column sorts and filters by.
  */
 export function ownerParts(row: TrashRow, names?: TrashNames): OwnerPart[] {
   const { customer, rm, team } = row.owner;
   const parts: OwnerPart[] = [];
-  if (customer) parts.push(part(customer, t('trash.owner.customer', { name: customer.name })));
-  if (rm) parts.push(part(rm, t('trash.owner.rm', { name: rm.name })));
+  if (customer) {
+    const name = names?.get(rowKey(row))?.code ? withCode(customer) : customer.name;
+    parts.push(part(customer, t('trash.owner.customer', { name })));
+  }
+  if (rm) parts.push(part(rm, t('trash.owner.rm', { name: rm.name }), goneAt('person', rm, names)));
   if (team) {
     // After an RM it is the RM's team (mockup 11a "RM Đỗ Khánh Linh · Sao Mai").
-    const named = part(team, rm ? team.name : t('trash.owner.team', { name: team.name }));
-    const deletedAt = teamDeletedAt(team, names);
-    parts.push(deletedAt === undefined ? named : { ...named, deletedAt });
+    const text = rm ? team.name : t('trash.owner.team', { name: team.name });
+    parts.push(part(team, text, goneAt('team', team, names)));
   }
   return parts;
 }
 
+/** "Name (K-7QX2)", as mockup 9b names two customers of one name. */
+const withCode = (customer: { readonly name: string; readonly code: string }) =>
+  t('customer.withCode', { name: customer.name, code: customer.code });
+
 /**
- * What follows a deleted part: "(đã xóa)", or "(đã xóa lúc …)" for a team a namesake is in the trash
- * with (review of PR 1088).
+ * What follows a deleted part: "(đã xóa)", or "(đã xóa lúc …)" for an RM or a team a namesake is in
+ * the trash with (review of PR 1088, DR6-184).
  */
 export const goneText = (part: OwnerPart): string =>
   part.deletedAt === undefined ? t('trash.gone') : t('trash.goneAt', { when: part.deletedAt });
@@ -263,11 +274,13 @@ function alike<R>(rows: readonly R[], key: (row: R) => string): R[] {
 /**
  * What tells a row apart from one alike in all the rest (`trashNames`): `code`, the customer's code;
  * `when`, when the row was deleted, as the column "Xóa lúc" shows it, to the second for rows that
- * column shows alike too.
+ * column shows alike too. `gone`, of a person or a team: `when` among those of its name alone, for
+ * the lines that name it without its role or team (a row it keeps blocked, "Thuộc"; CLR6-F1).
  */
 export interface Told {
   readonly code?: true;
   readonly when?: string;
+  readonly gone?: string;
 }
 
 /** When a row was deleted: to the minute, the second, then the millisecond (DR6-184). */
@@ -277,7 +290,7 @@ const DELETION = [
   (row: TrashRow) =>
     t('trash.deletedAtMs', {
       when: deletedAtText(row, { seconds: true }),
-      number: new Date(row.deletedAt).getMilliseconds(),
+      number: millisecondOf(deletionOf(row)),
     }),
 ];
 
@@ -296,8 +309,9 @@ function byDeletion<R extends TrashRow>(rows: readonly R[], key: (row: R) => str
 /**
  * The one place the trash names its rows from (CLR6-G1): what tells a row apart from a namesake,
  * all the rest being alike (`Told`), by `rowKey`, of every row whatever the filter. The restore
- * button of the row says it (`restoreLabel`); a team's deletion, also the line of a row the team
- * keeps blocked (`blockedReason`, review of PR 1088) and "Thuộc" (`ownerParts`).
+ * button of the row says it (`restoreLabel`), and the dialog it opens (`restoreView`); a customer's
+ * code and a deletion, also the line of a row the record keeps blocked (`blockedReason`, review of
+ * PR 1088) and "Thuộc" (`ownerParts`).
  */
 export type TrashNames = ReadonlyMap<string, Told>;
 
@@ -327,15 +341,19 @@ export function trashNames(rows: readonly TrashRow[]): TrashNames {
     ...records.filter((row) => row.owner.customer && namesakes.has(row.owner.customer.id)),
   ];
   const names = new Map<string, Told>(coded.map((row) => [rowKey(row), { code: true }]));
+  const teamsApart = byDeletion(teams, (row) => row.name);
   for (const [key, told] of [
     ...byDeletion(people, (row) =>
       JSON.stringify([row.name, row.role, row.owner.team?.name ?? null]),
     ),
-    ...byDeletion(teams, (row) => row.name),
+    ...teamsApart,
     // Two records of a customer alike in all their button says (DR6-184).
     ...byDeletion(records, recordKey),
   ])
     names.set(key, { ...names.get(key), ...told });
+  // A person or a team where only its name is said, apart from those of the name (CLR6-F1).
+  for (const [key, { when }] of [...byDeletion(people, (row) => row.name), ...teamsApart])
+    names.set(key, { ...names.get(key), gone: when });
   return names;
 }
 
@@ -353,9 +371,9 @@ const recordKey = (row: RecordRow) =>
         ],
   );
 
-/** When a deleted team `names` tells apart by its deletion was deleted, as its button says it. */
-const teamDeletedAt = (team: TrashRef, names: TrashNames | undefined) =>
-  names?.get(rowKey({ kind: 'team', id: team.id }))?.when;
+/** When a deleted person or team `names` tells apart from a namesake was deleted (`Told.gone`). */
+const goneAt = (kind: 'person' | 'team', ref: { readonly id: string }, names?: TrashNames) =>
+  names?.get(rowKey({ kind, id: ref.id }))?.gone;
 
 /**
  * The name of a row's restore button, every "Khôi phục…" alike on screen (DR6-43): the record as
@@ -400,15 +418,18 @@ function ofCustomer(row: RecordRow, label: string, coded: boolean): string {
 
 /** "Xóa lúc": when the row was deleted, in local time, to the minute; to the second with `seconds`. */
 export function deletedAtText(row: TrashRow, options: { seconds?: boolean } = {}): string {
-  return formatLocalDateTime(new Date(row.deletedAt), options);
+  return formatLocalDateTime(deletionOf(row), options);
 }
+
+/** The moment of the deletion: the instant `deleted_at` stores. */
+const deletionOf = (row: TrashRow) => new Date(row.deletedAt);
 
 /**
  * Why the record cannot be restored, one line naming the record in the way (mockup 11d), from the
  * error its `restore…` command throws; the restore dialog (T-211) shows the same line when the
- * command refuses. A reason without a sentence of its own reads as the command's message. A deleted
- * team in the way that `names` tells apart by its deletion with when that was, as its restore button
- * says it (review of PR 1088).
+ * command refuses. A reason without a sentence of its own, or lacking a slot of it, reads as the
+ * command's message. What `names` tells apart from a namesake in the way says so (CLR6-F1): a
+ * customer with their code, a person or a team with when they were deleted (review of PR 1088).
  */
 export function blockedReason(row: TrashRow, block: TrashBlock, names?: TrashNames): string {
   return reasonSentence(row, block, names) ?? errorMessage(new DbError(block.code, block.params));
@@ -419,17 +440,27 @@ function reasonSentence(
   { code, params = {} }: TrashBlock,
   names: TrashNames | undefined,
 ): string | null {
-  const { as, field, from, to } = params;
+  const { as, field, from, to, id } = params;
   // The team of the row is the one its restore is refused for (`restorePerson`).
-  const when = code === 'TEAM_NOT_FOUND' && row.owner.team && teamDeletedAt(row.owner.team, names);
+  const when = code === 'TEAM_NOT_FOUND' && row.owner.team && goneAt('team', row.owner.team, names);
   if (when && 'name' in params) return t('trash.blocked.teamDeletedAt', { ...params, when });
   if (code === 'PERSON_NOT_FOUND') {
-    return as === 'rm' || as === 'coordinator' || as === 'reviewer'
-      ? t(`trash.blocked.${as}`, params)
-      : null;
+    if ((as !== 'rm' && as !== 'coordinator' && as !== 'reviewer') || !('name' in params)) {
+      return null;
+    }
+    const gone = typeof id === 'string' && goneAt('person', { id }, names);
+    return gone
+      ? t(`trash.blocked.${as}DeletedAt`, { ...params, when: gone })
+      : t(`trash.blocked.${as}`, params);
+  }
+  // A record waits for its own customer (`restoreAppointment`, `restorePolicy`).
+  const customer = row.owner.customer;
+  if (code === 'CUSTOMER_NOT_FOUND' && customer && names?.get(rowKey(row))?.code) {
+    return t('trash.blocked.CUSTOMER_NOT_FOUND', { name: withCode(customer) });
   }
   if (code === 'DATE_IN_FUTURE') {
-    return field === 'submitted' || field === 'issued' || field === 'cancelled'
+    return (field === 'submitted' || field === 'issued' || field === 'cancelled') &&
+      'date' in params
       ? t(`trash.blocked.${field}`, params)
       : null;
   }
@@ -462,14 +493,11 @@ function reasonSentence(
   if (code === 'TRANSITION_BEFORE_LATEST' || code === 'OUTCOME_IN_FUTURE') {
     return 'date' in params ? t(`trash.blocked.${code}`, params) : null;
   }
-  if (
-    code === 'RM_REQUIRED' ||
-    code === 'CUSTOMER_NOT_FOUND' ||
-    code === 'INVALID_REVIEWER' ||
-    code === 'INVALID_COORDINATOR' ||
-    code === 'TEAM_NOT_FOUND' ||
-    code === 'TEAM_NAME_TAKEN'
-  ) {
+  // The person and the role they hold now (review of PR 1792: never "{role}" bare).
+  if (code === 'RM_REQUIRED' || code === 'INVALID_REVIEWER' || code === 'INVALID_COORDINATOR') {
+    return 'name' in params && 'role' in params ? t(`trash.blocked.${code}`, params) : null;
+  }
+  if (code === 'CUSTOMER_NOT_FOUND' || code === 'TEAM_NOT_FOUND' || code === 'TEAM_NAME_TAKEN') {
     return 'name' in params ? t(`trash.blocked.${code}`, params) : null;
   }
   return null;
@@ -491,18 +519,34 @@ export interface RestoreView {
   readonly effect: { readonly title?: string; readonly body: string };
 }
 
-const deletedSubtitle = (row: TrashRow) =>
-  t('trash.restore.deleted', { label: t(`trash.kind.${row.kind}`), when: deletedAtText(row) });
+/** "KH · xóa lúc …": to the minute, or as far as the restore button says it (`Told.when`). */
+const deletedSubtitle = (row: TrashRow, told: Told | undefined) =>
+  t('trash.restore.deleted', {
+    label: t(`trash.kind.${row.kind}`),
+    when: told?.when ?? deletedAtText(row),
+  });
 
-const ownerLine = (row: TrashRow) => joinParts(ownerParts(row).map((owner) => owner.text));
+/** "KH … · RM …" of a record, then when it was deleted where its restore button says that. */
+const ownerLine = (row: TrashRow, names: TrashNames | undefined) => {
+  const when = names?.get(rowKey(row))?.when;
+  return joinParts([
+    ...ownerParts(row, names).map((owner) => owner.text),
+    when !== undefined && t('trash.restoreLabel.deletedAt', { when }),
+  ]);
+};
 
-/** Mockup 11b (a customer), 11c (a met appointment); the other kinds say what comes back. */
-export function restoreView(row: TrashRow, today: CalendarDate): RestoreView {
+/**
+ * Mockup 11b (a customer), 11c (a met appointment); the other kinds say what comes back. With the
+ * names of the trash, it says what the restore button that opened it says of the record (DR6-184):
+ * a customer's code, a customer's code of a record, when the record was deleted.
+ */
+export function restoreView(row: TrashRow, today: CalendarDate, names?: TrashNames): RestoreView {
+  const told = names?.get(rowKey(row));
   switch (row.kind) {
     case 'customer':
       return {
-        title: t('trash.restore.title', { name: row.name }),
-        subtitle: deletedSubtitle(row),
+        title: t('trash.restore.title', { name: told?.code ? withCode(row) : row.name }),
+        subtitle: deletedSubtitle(row, told),
         facts: [
           { term: t('trash.restore.stage'), stage: row.stage },
           {
@@ -518,13 +562,13 @@ export function restoreView(row: TrashRow, today: CalendarDate): RestoreView {
     case 'appointment':
       return {
         title: t('trash.restore.titleAppointment', { when: appointmentWhen(row) }),
-        subtitle: ownerLine(row),
+        subtitle: ownerLine(row, names),
         ...appointmentRestore(row, today),
       };
     case 'policy':
       return {
         title: t('trash.restore.titlePolicy', { date: formatDate(row.submittedDate) }),
-        subtitle: ownerLine(row),
+        subtitle: ownerLine(row, names),
         facts: [
           { term: t('trash.restore.fyp'), text: formatAmount(row.submittedFyp) },
           {
@@ -549,7 +593,7 @@ export function restoreView(row: TrashRow, today: CalendarDate): RestoreView {
     case 'person':
       return {
         title: t('trash.restore.title', { name: row.name }),
-        subtitle: deletedSubtitle(row),
+        subtitle: deletedSubtitle(row, told),
         facts: [
           { term: t('trash.restore.role'), text: row.role },
           ...(row.owner.team ? [{ term: t('trash.restore.team'), text: row.owner.team.name }] : []),
@@ -559,7 +603,7 @@ export function restoreView(row: TrashRow, today: CalendarDate): RestoreView {
     case 'team':
       return {
         title: t('trash.restore.title', { name: row.name }),
-        subtitle: deletedSubtitle(row),
+        subtitle: deletedSubtitle(row, told),
         facts: [],
         effect: { body: t('trash.restore.teamBody') },
       };
@@ -715,12 +759,14 @@ const RESTORE: Record<TrashRow['kind'], (db: Database, id: string) => void> = {
 /**
  * Restores the record with the command of its kind, which checks again (the data may have changed
  * since the dialog opened) and is refused while the data is replaced (S2-2, E17). Null once done,
- * else the line the dialog shows: the sentence of the reason the row would now be blocked by.
+ * else the line the dialog shows: the sentence of the reason the row would now be blocked by, the
+ * record in the way told from a namesake by the `names` of the trash, as on the row (DR6-184).
  */
 export function restoreRow(
   app: Pick<AppData, 'run'>,
   row: TrashRow,
   masked = false,
+  names?: TrashNames,
 ): string | null {
   try {
     app.run((db) => RESTORE[row.kind](db, row.id));
@@ -729,7 +775,7 @@ export function restoreRow(
     if (!(error instanceof DbError)) return errorMessage(error);
     // The customer it waits for, as the mask shows names (VA6b).
     const shown = shownRow({ ...row, blocked: error }, masked);
-    return blockedReason(shown, shown.blocked!);
+    return blockedReason(shown, shown.blocked!, names);
   }
 }
 
