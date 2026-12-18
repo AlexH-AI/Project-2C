@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures';
+import { expect, pasteAsIs, test, type Page } from './fixtures';
 import { asExe, openProfile, pressButton, tabKey } from './support';
 
 // Keyboard paths of the shared dialog and segmented control (DR-58, 59, 02, 76). The e2e build pins
@@ -432,4 +432,93 @@ test('the save warning and the close question name the cause of a failed save th
     await expect(warning, String(error)).toContainText(cause);
   }
   expect(await page.evaluate(() => window.exe.destroyed)).toBe(false);
+});
+
+/** Opens the first planned appointment of Lịch hẹn in its detail. */
+async function openPlanned(page: Page) {
+  await page.goto('/#/appointments');
+  await page
+    .getByRole('table', { name: 'Danh sách lịch hẹn' })
+    .locator('tbody tr')
+    .filter({ hasText: 'Dự kiến' })
+    .first()
+    .getByRole('button')
+    .click();
+  return page.getByRole('complementary', { name: 'Chi tiết lịch hẹn' });
+}
+
+// T-622 (review of PR 1829): on macOS a click gives a button no focus, so a dialog the mouse opens
+// finds it on the page, or on the table around the button. Khôi phục takes the row and its button
+// away: the focus goes to the line saying what came back (11e, DR6-83), as by the keyboard. Hủy
+// leaves the row: the focus stays where the click left it, the line not taking it.
+test('Khôi phục opened by the mouse leaves the focus on the line of what came back; Hủy does not', async ({
+  page,
+  browserName,
+}) => {
+  for (let deleted = 0; deleted < 2; deleted++) {
+    await (await openPlanned(page)).getByRole('button', { name: 'Xóa', exact: true }).click();
+    const remove = page.getByRole('dialog', { name: /^Xóa lịch hẹn / });
+    await remove.getByRole('button', { name: 'Xóa lịch hẹn' }).click();
+    await expect(remove).toHaveCount(0);
+  }
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Cài đặt' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Mục cài đặt' })
+    .getByRole('button', { name: 'Thùng rác' })
+    .click();
+  const trash = page.getByRole('region', { name: 'Thùng rác' });
+  const table = trash.getByRole('table', { name: 'Bản ghi đã xóa' });
+  const restore = table.getByRole('button', { name: /^Khôi phục lịch hẹn / }).first();
+  const dialog = page.getByRole('dialog', { name: /^Khôi phục lịch hẹn / });
+  // A click of macOS: on WebKit itself; Chromium focuses the button it clicks, so there the focus
+  // stays on the table and the click moves none.
+  const clickAsMac = async () => {
+    if (browserName === 'webkit') return restore.click();
+    await table.focus();
+    await restore.dispatchEvent('click');
+  };
+
+  await clickAsMac();
+  await dialog.getByRole('button', { name: 'Khôi phục', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const notice = trash.getByRole('status');
+  await expect(notice).toContainText('Đã khôi phục lịch hẹn');
+  await expect(notice).toBeFocused();
+
+  await clickAsMac();
+  await dialog.getByRole('button', { name: 'Hủy' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(restore).toBeVisible();
+  await expect(notice).not.toBeFocused();
+});
+
+// T-622 (review of PR 1829): Dời lịch keeps its refusal as words. Saved again, nothing changed,
+// the same refusal comes into view and takes the focus again, as 6c's does (T-584).
+test('a refusal of Dời lịch saved again comes into view and takes the focus again', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await (await openPlanned(page)).getByRole('button', { name: 'Dời lịch' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Dời lịch' });
+  const reason = dialog.getByRole('textbox', { name: /^Lý do dời/ });
+  await dialog.getByRole('textbox', { name: /^Ngày mới/ }).fill('1/10');
+  await pasteAsIs(reason, 'Bận\u0000 tuần này');
+  const save = dialog.getByRole('button', { name: 'Dời lịch', exact: true });
+  await save.press('Enter');
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveText(
+    'Chữ có ký tự không lưu được (ký tự NUL hoặc ký tự hỏng khi dán): xóa ký tự đó rồi lưu lại.',
+  );
+  await expect(alert).toBeInViewport();
+  await expect(alert).toBeFocused();
+
+  await reason.hover();
+  await page.mouse.wheel(0, 2_000);
+  await expect(alert).not.toBeInViewport();
+  await save.press('Enter');
+  await expect(alert).toBeInViewport();
+  await expect(alert).toBeFocused();
 });

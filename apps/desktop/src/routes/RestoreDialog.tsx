@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import type { TrashRow } from '@p2c/db';
 import { Button, Dialog } from '@p2c/ui';
 import { useAppData, useToday } from '../data/AppDataContext';
 import { t } from '../i18n';
 import { useNameMask } from '../shell/NameMask';
 import { ALERT } from './classes';
-import { FailureAlert } from './customers/CustomerDialogs';
+import { FailureAlert, useSaveFailure } from './customers/CustomerDialogs';
 import { stageBadge } from './stage-badge';
 import { restoreRow, restoreView, shownRow, type TrashNames } from './trash-view';
 
@@ -27,7 +26,7 @@ export function RestoreDialog({
   onRestored: () => void;
 }) {
   const app = useAppData();
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   // An appointment's status as "Bản ghi" writes it, by the same day (NT-TR-07).
   const today = useToday();
   const { masked } = useNameMask();

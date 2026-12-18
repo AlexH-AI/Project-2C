@@ -2,11 +2,16 @@
 interface Focusable {
   readonly isConnected: boolean;
   matches(selector: string): boolean;
+  closest(selector: string): unknown;
   focus(options?: FocusOptions): void;
 }
 
 const takesFocus = (node: unknown): node is Focusable =>
   typeof (node as Partial<Focusable> | null)?.focus === 'function';
+
+/** Still on the page and on: not off itself, nor in a button or a set of fields that is. */
+const stays = (node: unknown): node is Focusable =>
+  takesFocus(node) && node.isConnected && !node.closest(':disabled');
 
 /**
  * What a dialog may open on: a link, a control that is on, an element Tab reaches. Not only what
@@ -38,12 +43,20 @@ export function openingFocus(dialog: ParentNode): HTMLElement | null {
  * page, e.g. a button the save took away, or is off, which takes no focus (a button the save turned
  * off, DR6-186), to the fallback its screen chose, scrolled to when off screen, rather than to the
  * page (DR6-83). With no fallback, or one finding nothing, the focus is left alone.
+ *
+ * On macOS a click gives a button no focus, so a dialog the mouse opened finds it on no control:
+ * the page itself, or a table taking the focus by script around the button. There `pressed`, what
+ * that click pressed, tells whether the opener went: Hủy leaves it, and the focus where it was,
+ * the page not scrolled; a save that took it away, or turned it off, gives the fallback the focus
+ * (T-622, review of PR 1829).
  */
 export function focusBack(
   opener: Element | null,
   fallback: (() => Focusable | null) | undefined,
+  pressed: Element | null = null,
 ): void {
-  if (takesFocus(opener) && opener.isConnected && !opener.matches(':disabled')) {
-    opener.focus({ preventScroll: true });
-  } else fallback?.()?.focus();
+  const opened = stays(opener) && !opener.matches(FOCUSABLE) && pressed ? pressed : opener;
+  const target = stays(opened) ? null : fallback?.();
+  if (target) target.focus();
+  else if (stays(opener)) opener.focus({ preventScroll: true });
 }

@@ -81,7 +81,7 @@ export function OutcomeDialog({
   const [errors, setErrors] = useState<readonly OutcomeError[]>([]);
   const { failure, setFailure, edit } = useSaveFailure();
   // Saved before a status was picked (F-13); picking one clears it.
-  const [noStatus, setNoStatus] = useState(false);
+  const { failure: noStatus, setFailure: setNoStatus } = useSaveFailure();
   const [kycNote, setKycNote] = useState(false);
   const moving = useRescheduleForm(a, today);
 
@@ -106,7 +106,7 @@ export function OutcomeDialog({
 
   const save = () => {
     if (status === null) {
-      setNoStatus(true);
+      setNoStatus(t('outcome.statusRequired'));
       return;
     }
     try {
@@ -154,7 +154,7 @@ export function OutcomeDialog({
         actions={<Actions onClose={onClose} save={saveLabel} />}
       >
         {failure && <FailureAlert>{failure}</FailureAlert>}
-        {noStatus && status === null && <FailureAlert>{t('outcome.statusRequired')}</FailureAlert>}
+        {noStatus && status === null && <FailureAlert>{noStatus}</FailureAlert>}
         {met && (has('stageAfter') || has('nextStep')) && (
           <p role="alert" className={`${ALERT} flex flex-col border-danger`}>
             <b>{t('outcome.missing')}</b>

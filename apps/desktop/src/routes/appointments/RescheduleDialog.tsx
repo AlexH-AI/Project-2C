@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import { rescheduleAppointment, type AppointmentRecord } from '@p2c/db';
 import { weekdayOf } from '@p2c/domain';
 import { Dialog } from '@p2c/ui';
 import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
 import { useMasked } from '../../shell/NameMask';
-import { Actions, FailureAlert } from '../customers/CustomerDialogs';
+import { Actions, FailureAlert, useSaveFailure } from '../customers/CustomerDialogs';
 import { RescheduleFields, useRescheduleForm, whenText } from './RescheduleFields';
 import { statusLabel, type AppointmentRow } from './appointments-view';
 
@@ -28,7 +27,7 @@ export function RescheduleDialog({
   const old = row.appointment;
   const today = app.today();
   const form = useRescheduleForm(old, today);
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
 
   const save = () => {
     const when = form.submit();
