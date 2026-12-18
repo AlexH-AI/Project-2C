@@ -42,6 +42,7 @@ interface DialogProps {
 /**
  * What the latest click outside a dialog pressed, while the task of that click runs: a dialog it
  * opens reads it as it opens, for `focusBack`, since on macOS a click gives a button no focus.
+ * A dialog that goes hands its own on to one taking its place (`Dialog`).
  */
 let pressed: Element | null = null;
 if (typeof document !== 'undefined') {
@@ -50,7 +51,9 @@ if (typeof document !== 'undefined') {
     ({ target }) => {
       if (!(target instanceof Element) || target.closest('dialog')) return;
       pressed = target;
-      setTimeout(() => (pressed = null));
+      setTimeout(() => {
+        pressed = null;
+      });
     },
     true,
   );
@@ -180,8 +183,16 @@ export function Dialog({
     opener.current ??= document.activeElement;
     press.current ??= pressed;
     open(node);
-    // Unmounting skips the browser's own focus return, which only close() does.
-    return () => focusBack(opener.current, fallback.current, press.current);
+    return () => {
+      // Unmounting skips the browser's own focus return, which only close() does.
+      focusBack(opener.current, fallback.current, press.current);
+      // A dialog taking this one's place in the same commit (8d: Xóa HĐ… gives way to the
+      // delete dialog) opens on what the click that opened this one pressed.
+      pressed = press.current;
+      queueMicrotask(() => {
+        pressed = null;
+      });
+    };
   }, []);
 
   useLeaveBehind(dialog);

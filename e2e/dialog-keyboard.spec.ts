@@ -1,5 +1,5 @@
 import { expect, pasteAsIs, test, type Page } from './fixtures';
-import { asExe, openProfile, pressButton, tabKey } from './support';
+import { asExe, createKycCustomer, gotoScreen, openProfile, pressButton, tabKey } from './support';
 
 // Keyboard paths of the shared dialog and segmented control (DR-58, 59, 02, 76). The e2e build pins
 // today to the demo anchor, Tuesday 15/09/2026 (playwright.config.ts).
@@ -434,9 +434,12 @@ test('the save warning and the close question name the cause of a failed save th
   expect(await page.evaluate(() => window.exe.destroyed)).toBe(false);
 });
 
+/** Lets the page draw a frame: the focus a dialog gives back is read after it. */
+const nextFrame = (page: Page) => page.evaluate(() => new Promise(requestAnimationFrame));
+
 /** Opens the first planned appointment of Lịch hẹn in its detail. */
 async function openPlanned(page: Page) {
-  await page.goto('/#/appointments');
+  await gotoScreen(page, '/#/appointments');
   await page
     .getByRole('table', { name: 'Danh sách lịch hẹn' })
     .locator('tbody tr')
@@ -486,13 +489,47 @@ test('Khôi phục opened by the mouse leaves the focus on the line of what came
   await expect(dialog).toHaveCount(0);
   const notice = trash.getByRole('status');
   await expect(notice).toContainText('Đã khôi phục lịch hẹn');
+  await nextFrame(page);
   await expect(notice).toBeFocused();
 
   await clickAsMac();
   await dialog.getByRole('button', { name: 'Hủy' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(restore).toBeVisible();
+  await nextFrame(page);
   await expect(notice).not.toBeFocused();
+});
+
+// T-622: 8d's edit dialog, opened by the mouse, gives way to the delete one, whose policy leaves the
+// card with the button that opened the first: the focus goes to the card's heading (DR6-83), as by
+// the keyboard.
+test('Xóa HĐ from 8d opened by the mouse leaves the focus on the card', async ({
+  page,
+  browserName,
+}) => {
+  await createKycCustomer(page, 'Hà Chuột Mac');
+  const card = page.getByRole('region', { name: 'Hợp đồng', exact: true });
+  await card.getByRole('button', { name: '+ Hợp đồng' }).first().click();
+  const create = page.getByRole('dialog', { name: 'Hợp đồng mới · đã nộp' });
+  await create.getByRole('textbox', { name: /^Ngày nộp/ }).fill('10/9');
+  await create.getByRole('textbox', { name: /^FYP nộp/ }).fill('500tr');
+  await create.getByRole('button', { name: 'Lưu HĐ' }).click();
+  await expect(create).toBeHidden();
+
+  const edit = card.getByRole('button', { name: 'Sửa HĐ nộp 10/09/2026' });
+  // A click of macOS, as in the case above.
+  if (browserName === 'webkit') await edit.click();
+  else {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await edit.dispatchEvent('click');
+  }
+  await page.getByRole('button', { name: 'Xóa HĐ…' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Xóa HĐ nộp 10/09/2026' });
+  await confirm.getByRole('button', { name: 'Xóa HĐ' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(card).toContainText('Chưa có HĐ.');
+  await nextFrame(page);
+  await expect(card.getByRole('heading', { name: 'Hợp đồng', exact: true })).toBeFocused();
 });
 
 // T-622 (review of PR 1829): Dời lịch keeps its refusal as words. Saved again, nothing changed,
@@ -509,6 +546,7 @@ test('a refusal of Dời lịch saved again comes into view and takes the focus 
   const save = dialog.getByRole('button', { name: 'Dời lịch', exact: true });
   await save.press('Enter');
   const alert = dialog.getByRole('alert');
+  await nextFrame(page);
   await expect(alert).toHaveText(
     'Chữ có ký tự không lưu được (ký tự NUL hoặc ký tự hỏng khi dán): xóa ký tự đó rồi lưu lại.',
   );
@@ -519,6 +557,7 @@ test('a refusal of Dời lịch saved again comes into view and takes the focus 
   await page.mouse.wheel(0, 2_000);
   await expect(alert).not.toBeInViewport();
   await save.press('Enter');
+  await nextFrame(page);
   await expect(alert).toBeInViewport();
   await expect(alert).toBeFocused();
 });
