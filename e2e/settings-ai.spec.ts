@@ -516,7 +516,9 @@ test('exe: Xóa key… and Xóa key pressed while they are off run nothing', asy
     const keyDeletes: unknown[] = [];
     Object.assign(window, {
       keyDeletes,
-      holdKey: () => (held = new Promise<void>((resolve) => (release = resolve))),
+      holdKey: () => {
+        held = new Promise<void>((resolve) => (release = resolve));
+      },
       releaseKey: () => release(),
     });
     internals.invoke = async (command: string, args: unknown) => {
