@@ -7,6 +7,7 @@ import {
   periodPill,
   pickCustomPeriod,
   pickFirstRm,
+  pickPeriodKind,
   pickScope,
   reportFaces,
   scopeMenu,
@@ -511,8 +512,20 @@ test('the four stage tiles hold their number at the narrowest window and at 1 28
   await held('N4 hidden with four digits');
 });
 
-/** An amount in the compact form: `1.2 tỷ`, `950 tr`, `0 VNĐ`. */
-const AMOUNT = '−?[\\d.]+ (tr|tỷ|VNĐ)';
+/**
+ * An amount in the compact form (`formatAmountCompact`): `1.2 tỷ`, `950 tr`, `0 VNĐ`, `-1,2 tr`,
+ * `500K`. A loss has the minus `-`, not the `−` of a change; a unit of one letter has no space.
+ */
+const AMOUNT = '-?[\\d,.]+(?:K| (?:tr|tỷ|VNĐ))';
+
+// Review notes, T-625: what the cases of the cumulative line read its numbers by.
+test('an amount in the compact form is read with its minus and its unit', () => {
+  const whole = new RegExp(`^${AMOUNT}$`);
+  for (const amount of ['1.2 tỷ', '950 tr', '0 VNĐ', '-1,2 tr', '500K']) {
+    expect(amount).toMatch(whole);
+  }
+  expect('−1,2 tr').not.toMatch(whole);
+});
 
 // D8b (mockup #hero; spec Phase 6 §8, ý 14 and G3 đợt c điểm 2, 3).
 test('the cumulative line of Doanh số: three lines for the month in progress, none expected once over, no line for a day', async ({
@@ -667,6 +680,108 @@ for (const motion of ['reduce', 'no-preference'] as const) {
             },
           ],
     );
+  });
+}
+
+/**
+ * Before the app opens: hears each fade a script starts on the cumulative line (`Element.animate`).
+ * What it returns reads the state of each, in order: `running`, `finished`, `idle` once ended early.
+ */
+async function hearLineFades(page: Page) {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    const fades: Animation[] = [];
+    (window as { p2cFades?: Animation[] }).p2cFades = fades;
+    Element.prototype.animate = function (this: Element, keyframes, options) {
+      const move = animate.call(this, keyframes, options);
+      if (this.getAttribute('aria-label')?.startsWith('Doanh số cộng dồn')) fades.push(move);
+      return move;
+    };
+  });
+  return () =>
+    page.evaluate(() =>
+      (window as { p2cFades?: Animation[] }).p2cFades!.map((fade) => fade.playState),
+    );
+}
+
+// Review notes, T-625: mockup chuyen-dong.html `#where` fades the line in when the period or the
+// scope changes ("Đổi góc nhìn, đổi kỳ"); the app opens on a screen there whole ("Luật của Hiện"),
+// and a screen entered has its cards rise, the line with its card. Ngày → Tháng draws the line anew:
+// a change all the same.
+test('the cumulative line fades in for another period or scope, not as the app opens or the screen is entered', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const fades = await hearLineFades(page);
+  await openOverview(page);
+  const line = page
+    .getByRole('region', { name: 'Doanh số' })
+    .getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+  await expect(line.locator('svg')).toHaveCount(1);
+  expect(await fades()).toEqual([]);
+
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Khách hàng' }).click();
+  await expect(line).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await expect(line.locator('svg')).toHaveCount(1);
+  expect(await fades()).toEqual([]);
+
+  await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+  await expect(line).toHaveAccessibleName(/Tháng 08\/2026/);
+  await expect.poll(fades).toHaveLength(1);
+  await pickPeriodKind(page, 'Ngày');
+  await expect(line).toHaveCount(0);
+  await pickPeriodKind(page, 'Tháng');
+  await expect(line).toHaveAccessibleName(/Tháng 08\/2026/);
+  await expect.poll(fades).toHaveLength(2);
+  await pickScope(page, { team: 'Bình Minh' });
+  await expect.poll(fades).toHaveLength(3);
+});
+
+// Review notes, T-625: changed again while it fades in, the line ends the fade under way.
+test('the cumulative line changed again as it fades in runs its last fade only', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const fades = await hearLineFades(page);
+  await openOverview(page);
+  const line = page
+    .getByRole('region', { name: 'Doanh số' })
+    .getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+  await expect(line.locator('svg')).toHaveCount(1);
+  // A fade that lasts: the first still runs when the second starts, however slow the machine.
+  await page.addStyleTag({ content: '[role="img"] { --t-3: 60s; }' });
+
+  const previous = periodPill(page).getByRole('button', { name: 'Kỳ trước' });
+  await previous.click();
+  await expect(line).toHaveAccessibleName(/Tháng 08\/2026/);
+  await previous.click();
+  await expect(line).toHaveAccessibleName(/Tháng 07\/2026/);
+  expect(await fades()).toEqual(['idle', 'running']);
+});
+
+// Review notes, T-625: the number of the day follows the pointer with no delay (mockup `#where`,
+// "Rê chuột"; ADR-0013 appendix 14/11/2026 §7). ECharts slides a tooltip shown again to its new
+// place over 0.4 s unless told not to, a CSS transition "Giảm chuyển động" does not stop.
+for (const motion of ['reduce', 'no-preference'] as const) {
+  test(`the number of the day of the cumulative line moves with the pointer at once (${motion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await openOverview(page);
+    const line = page
+      .getByRole('region', { name: 'Doanh số' })
+      .getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+    await expect(line.locator('svg')).toHaveCount(1);
+    // The tooltip of ECharts, beside the box that draws the svg.
+    const tip = line.locator(':scope > div:not(:has(svg))');
+    const box = (await line.boundingBox())!;
+    for (const at of [0.3, 0.6]) {
+      await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
+      await expect(tip).toBeVisible();
+    }
+    await expect(tip).toHaveCSS('transition-duration', '0s');
   });
 }
 

@@ -10,6 +10,7 @@ import { teamRms } from '../shell/scope';
 import { useScopeState } from '../shell/ScopeContext';
 import { navigate } from '../shell/useRoute';
 import { CARD_SKIN } from './classes';
+import { samePeriodScope, type PeriodScope } from './period-scope';
 import { ViewingBar } from './ViewingBar';
 import { cumulativeView } from './overview/cumulative-view';
 import { KPI_REPORT_TARGET } from './overview/highlight-links';
@@ -65,6 +66,19 @@ export function Overview() {
   );
 }
 
+/**
+ * How many times the period or the scope viewed changed since the screen opened, 0 as it opens:
+ * the cumulative line fades in for each (mockup chuyen-dong.html `#where`, "Đổi góc nhìn, đổi
+ * kỳ"), not as the screen opens nor for a write.
+ */
+function useChanges(viewed: PeriodScope): number {
+  const [seen, setSeen] = useState({ viewed, changes: 0 });
+  if (samePeriodScope(seen.viewed, viewed)) return seen.changes;
+  const changed = { viewed, changes: seen.changes + 1 };
+  setSeen(changed);
+  return changed.changes;
+}
+
 function OverviewBody() {
   const today = useToday();
   const { picked, showAll } = useScopeState();
@@ -83,6 +97,7 @@ function OverviewBody() {
   };
 
   const viewing = overviewViewing({ period, scope: picked }, today, data.people, data.teams);
+  const changes = useChanges({ period, scope: picked });
   const counts = useMemo(
     () => appointmentCounts(data.appointments, period, picked, data.people, today),
     [data, period, picked, today],
@@ -205,6 +220,7 @@ function OverviewBody() {
           flag={periodFlag(period, today)}
           lines={lines}
           period={period}
+          changes={changes}
           notStarted={
             <StateNote
               size="card"

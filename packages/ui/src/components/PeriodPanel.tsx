@@ -22,6 +22,8 @@ export interface PeriodPanelLabels extends PeriodPickerLabels {
   weekdays: readonly string[];
   /** A month of the grid, with a `{value}` slot for its number: `Tháng {value}`. */
   monthName: string;
+  /** A month of the grid named, not numbered: English writes it short, `Sep` (Y13). */
+  monthCell?: (month: Period) => string;
   /** A week of the list, with `{from}` and `{to}` slots for dd/mm. */
   range: string;
   previousYear: string;
@@ -63,6 +65,12 @@ export function PeriodPanel({
 }) {
   const headId = useId();
   const grid = useRef<HTMLDivElement>(null);
+  // A period picked closes the layer: what moves out stays as it was.
+  const leaving = useRef(false);
+  const leave = () => {
+    leaving.current = true;
+    onClose();
+  };
   const on = keyOf(value);
   const [turned, setTurned] = useState<{ on: string; at: CalendarDate } | null>(null);
   if (turned && turned.on !== on) setTurned(null);
@@ -71,8 +79,9 @@ export function PeriodPanel({
   const { kind } = value;
 
   // The years are a long list: it shows the one in the Tab order, the year viewed, as it opens
-  // and as ‹ › of the pill move it.
+  // and as ‹ › of the pill move it; not the year picked from it, as the layer goes.
   useEffect(() => {
+    if (leaving.current) return;
     const box = grid.current;
     const stop = box?.querySelector<HTMLElement>('[tabindex="0"]');
     if (box && stop) box.scrollTop = stop.offsetTop - (box.clientHeight - stop.offsetHeight) / 2;
@@ -80,7 +89,10 @@ export function PeriodPanel({
 
   const text = ({ period }: PanelCell) => {
     if (kind === 'month')
-      return labels.monthName.replace('{value}', formatDatePart(period.start, 'month'));
+      return (
+        labels.monthCell?.(period) ??
+        labels.monthName.replace('{value}', formatDatePart(period.start, 'month'))
+      );
     if (kind === 'week')
       return labels.range
         .replace('{from}', formatDayMonth(period.start))
@@ -119,6 +131,8 @@ export function PeriodPanel({
       <PeriodKinds
         value={value}
         onChange={(next) => {
+          // The kind viewed, pressed again, changes nothing: not even the page turned (T-625).
+          if (next.kind === kind) return;
           // The first week of a month may start in the month before: the page stays.
           setTurned({ on: keyOf(next), at: panelAnchor(value, today) });
           onChange(next);
@@ -168,7 +182,7 @@ export function PeriodPanel({
               tabIndex={index === stop ? 0 : -1}
               onClick={() => {
                 onChange(cell.period);
-                onClose();
+                leave();
               }}
               className={`cursor-pointer rounded-control-sm text-sm tabular-nums ${kind === 'day' ? 'h-8' : 'h-8.5'} ${
                 cell.chosen
@@ -191,7 +205,7 @@ export function PeriodPanel({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             // Closing takes the dates typed as the focus leaves them; today's period comes after.
-            onClose();
+            leave();
             const target = todayPeriod(value, today);
             if (target !== value) onChange(target);
           }}

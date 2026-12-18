@@ -42,6 +42,13 @@ describe('chartTheme', () => {
     expect(tooltip.extraCssText).toContain('overflow-wrap: anywhere');
   });
 
+  // Mockup chuyen-dong.html `#where`: the label of the day follows the pointer with no delay. ECharts
+  // slides a tooltip shown again to its new place over 0.4 s by default, a CSS transition that
+  // neither `animation: false` nor "Giảm chuyển động" stops (review notes, T-625).
+  it('moves a tooltip to its new place at once, with no slide', () => {
+    expect(chartTheme(read).tooltip.transitionDuration).toBe(0);
+  });
+
   it('offers a `today` style for category labels: the date-today colour, bold', () => {
     expect(chartTheme(read).categoryAxis.axisLabel.rich.today).toEqual({
       color: 'value--date-today',

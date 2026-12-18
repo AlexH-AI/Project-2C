@@ -86,6 +86,18 @@ const MOCKUP: ReadonlyArray<[NavIconName, string, string]> = [
     '#i-anchor',
     '<circle cx="12" cy="5.5" r="2" /><path d="M12 7.5V21M5 13c0 4 3 7 7 8 4-1 7-4 7-8M8.5 11h7" />',
   ],
+  // The marks of luật 2, 3 and 4 of Điểm nhấn, those of tong-quan.html `#highlights` (G3 đợt c).
+  ['clock', '#i-clock', '<circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" />'],
+  [
+    'coin',
+    '#i-coin',
+    '<circle cx="12" cy="12" r="8.5" /><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.7 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.3 0-2.2-.5-2.6-1.4M12 6.5v11" />',
+  ],
+  [
+    'target',
+    '#i-target',
+    '<circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12v.01" />',
+  ],
 ];
 
 describe('NavIcon (mockup app-shell.html)', () => {

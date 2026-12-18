@@ -11,6 +11,7 @@ import {
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { SERIES_TOKENS, chartTheme } from './chart-theme';
+import { cssTimeMs } from './css-time';
 import { calmMotion } from './motion';
 
 // Register only the ECharts modules in use (ADR-0014); add a chart type here when a screen needs it.
@@ -97,18 +98,21 @@ interface ChartProps {
   /** Size classes; the chart fills the box. */
   className?: string;
   /**
-   * Fades the chart in as it is drawn (mockup chuyen-dong.html `#where`: the cumulative line, 400
-   * ms), at once under "Giảm chuyển động" (`calmMotion`).
+   * How many times what the chart shows changed on the screen open (its period, its scope), 0 as
+   * the screen opens. Drawn for another count than its draw before, the chart fades in (mockup
+   * chuyen-dong.html `#where`, "Đổi góc nhìn, đổi kỳ": the cumulative line, 400 ms), at once under
+   * "Giảm chuyển động" (`calmMotion`). A chart counts from 0: one drawn anew for a change (Ngày →
+   * Tháng) fades in, one drawn as its screen opens, or again for the same count (a write), does
+   * not. Left out, the chart never fades.
    */
-  fade?: boolean;
+  fadeKey?: number;
 }
 
-/** Fades `box` in over --t-3, --ease-out, as `style` has them (a built page writes `.4s`). */
-function fadeIn(box: HTMLElement, style: CSSStyleDeclaration) {
-  const time = style.getPropertyValue('--t-3').trim();
-  const ms = parseFloat(time) * (time.endsWith('ms') ? 1 : 1_000);
-  if (calmMotion() || !(ms > 0)) return;
-  box.animate(
+/** Fades `box` in over --t-3, --ease-out, as `style` has them: the fade, to end it early. */
+function fadeIn(box: HTMLElement, style: CSSStyleDeclaration): Animation | undefined {
+  const ms = cssTimeMs(style.getPropertyValue('--t-3'));
+  if (calmMotion() || ms <= 0) return undefined;
+  return box.animate(
     { opacity: [0, 1] },
     { duration: ms, easing: style.getPropertyValue('--ease-out').trim() || 'ease-out' },
   );
@@ -117,7 +121,8 @@ function fadeIn(box: HTMLElement, style: CSSStyleDeclaration) {
 /**
  * ECharts wrapper (ADR-0014): themed from the tokens, resizes with its box, disposed on unmount.
  * It runs no move of ECharts' own: every mark and label stands where it stays from the first frame,
- * none comes late, with "Giảm chuyển động" on or off (`#where` has the box move, `fade`).
+ * none comes late, and its tooltip follows the pointer with no slide, with "Giảm chuyển động" on
+ * or off (`#where` has the box move, `fadeKey`).
  * The box clips at its sides: a tooltip stays between them (`confine` of the theme), and on WebKit
  * the box counted a width past the window while its tooltip sat inside it, which let the page
  * scroll sideways (DR6-183; CI run 44214901028). Not at its bottom: a tooltip whose title takes
@@ -129,17 +134,24 @@ export function Chart({
   option,
   palette = SERIES_TOKENS,
   className = 'h-64 w-full',
-  fade = false,
+  fadeKey,
 }: ChartProps) {
   const box = useRef<HTMLDivElement>(null);
+  // The `fadeKey` of the draw before: a draw for another fades in.
+  const drawnFor = useRef(0);
   const [, fail] = useState<unknown>();
 
   useEffect(() => {
     const element = box.current;
     if (!element) return;
+    const before = drawnFor.current;
+    const fade = fadeKey !== undefined && fadeKey !== before;
+    drawnFor.current = fadeKey ?? 0;
     let chart: ReturnType<typeof init> | undefined;
     let observer: ResizeObserver | undefined;
+    let fading: Animation | undefined;
     const leave = () => {
+      fading?.cancel();
       observer?.disconnect();
       chart?.dispose();
       chart = undefined;
@@ -159,7 +171,7 @@ export function Chart({
         chart.setOption({ ...option, animation: false });
         observer = new ResizeObserver(() => chart?.resize());
         observer.observe(element);
-        if (fade) fadeIn(element, style);
+        if (fade) fading = fadeIn(element, style);
       } catch (error) {
         leave();
         fail(() => {
@@ -172,10 +184,13 @@ export function Chart({
     const cancel = opening ? afterPaint(draw) : undefined;
     if (!cancel) draw();
     return () => {
+      // A fade ended early (drawn again within 400 ms; StrictMode's second run) is owed to the
+      // draw that follows.
+      if (fading?.playState === 'running') drawnFor.current = before;
       cancel?.();
       leave();
     };
-  }, [option, palette, fade]);
+  }, [option, palette, fadeKey]);
 
   return (
     <div
