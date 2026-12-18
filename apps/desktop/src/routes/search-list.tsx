@@ -54,7 +54,8 @@ export function SearchOption(props: {
  * found. ↑ ↓ pick, Enter `pick`s the one picked, Esc `clear`s what is typed; the focus stays in the
  * field (`field`, its props). `restart` picks the first again, for a new text. A list that scrolls
  * gives the id of each option (`idOf`): the one picked stays in view, as `move()` of the mockup
- * keeps it (ui2.js).
+ * keeps it (ui2.js). A list drawn whether the field has the focus or not (`alwaysShown`, the
+ * command bar) is open while something is found, the option picked kept when the focus leaves.
  */
 export function useSearchList<T>(
   hits: readonly T[],
@@ -62,10 +63,11 @@ export function useSearchList<T>(
   clear: () => void,
   pick: (hit: T) => void,
   idOf?: (hit: T) => string,
+  { alwaysShown = false }: { alwaysShown?: boolean } = {},
 ) {
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
-  const open = focused && hits.length > 0;
+  const open = (alwaysShown || focused) && hits.length > 0;
   const at = Math.min(active, hits.length - 1);
   const shown = open && idOf ? idOf(hits[at]!) : undefined;
   useEffect(() => {

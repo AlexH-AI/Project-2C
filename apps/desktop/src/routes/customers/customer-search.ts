@@ -63,8 +63,8 @@ export function customerMatches(
   const needle = searchText(query);
   if (needle === '') return null;
   const ranked = index.hits.flatMap((hit) => {
-    const byName = nameRank(hit.name, needle);
-    const rank = byName > 0 ? byName + 1 : Number(hit.code.includes(needle));
+    const nameScore = nameRank(hit.name, needle);
+    const rank = nameScore > 0 ? nameScore + 1 : Number(hit.code.includes(needle));
     return rank > 0 ? [{ hit, rank }] : [];
   });
   const best = [...ranked].sort((a, b) => b.rank - a.rank).slice(0, LISTED);

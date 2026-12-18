@@ -16,4 +16,10 @@ describe('nameRank', () => {
     expect(nameRank('nguyen van hung', 'tran')).toBe(0);
     expect(nameRank('nguyen van hung', 'hung nguyen')).toBe(0);
   });
+
+  // Every name starts with the empty text: nothing typed finds no one, not everyone first (T-624).
+  it('gives 0 when nothing is typed', () => {
+    expect(nameRank('nguyen van hung', '')).toBe(0);
+    expect(nameRank('', '')).toBe(0);
+  });
 });

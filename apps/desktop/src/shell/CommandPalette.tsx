@@ -196,7 +196,8 @@ export function CommandPalette({
   };
   // Esc with something typed closes too: the bar has no text of its own to clear.
   const optionId = (option: Option) => `${id}-${option.key}`;
-  const list = useSearchList(options, query, onClose, pick, optionId);
+  // The list is drawn in the box whatever has the focus: open by it, not by the field (T-624).
+  const list = useSearchList(options, query, onClose, pick, optionId, { alwaysShown: true });
 
   return (
     <dialog
