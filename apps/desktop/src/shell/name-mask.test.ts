@@ -111,6 +111,13 @@ describe('apartLabel', () => {
     expect(apartLabel('T. T. H.', [])).toBeUndefined();
     expect(apartLabel('T. T. H.', ['K-1'])).toBe('T. T. H. · K-1');
   });
+
+  // An empty word tells nothing apart: no label that only repeats the text (NEON-1790-8).
+  it('leaves out empty words, and names by the text alone when only they are left', () => {
+    expect(apartLabel('X', [''])).toBeUndefined();
+    expect(apartLabel('X', ['', ''])).toBeUndefined();
+    expect(apartLabel('X', ['', 'K-1'])).toBe('X · K-1');
+  });
 });
 
 describe('createNameMask', () => {

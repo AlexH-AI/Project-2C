@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DbError,
   changeStageManually,
   createCustomer,
   createPerson,
@@ -52,7 +53,8 @@ import {
   type TrashNames,
 } from './trash-view';
 import { openAppData } from '../data/app-data';
-import { t } from '../i18n';
+import { errorMessage, t } from '../i18n';
+import { setDataCurrency } from '../i18n/language';
 
 const ref = (name: string, deleted = false) => ({ id: `id-${name}`, name, deleted });
 
@@ -496,6 +498,157 @@ describe('trashNames: teams of one name (review of PR 1072, PR 1088)', () => {
     const named = { ...binhMinh, id: 't5', name: 'Vương Thị Mai' } as TrashRow;
     expect(restoreLabel(named, trashNames([...ROWS, named]), TODAY)).toBe(
       'Khôi phục team Vương Thị Mai',
+    );
+  });
+});
+
+// DR6-184 (CLR6-F1): the line of a row blocked by a deleted customer or person, and "Thuộc", name
+// them by name alone, no stage, role or team: among the namesakes of the trash, by name alone as the
+// search reads it, a customer takes their code and a person when they were deleted, as a team does.
+describe('trashNames: the customer or person in the way, told from a namesake (DR6-184)', () => {
+  /** An appointment of the deleted customer `name` with the code `code`, waiting for them. */
+  const waiting = (n: number, name: string, code: string) =>
+    ({
+      ...planned,
+      id: `a-wait-${n}`,
+      owner: {
+        customer: { id: `c-wait-${n}`, name, code, deleted: true },
+        rm: ref('Đỗ Khánh Linh'),
+      },
+      blocked: { code: 'CUSTOMER_NOT_FOUND', params: { name } },
+    }) as TrashRow;
+  const diep = [waiting(1, 'Hà Thị Ngọc Diệp', 'K-6YJ0'), waiting(2, 'Hà Thị Ngọc Diệp', 'K-DQQK')];
+  /** Two names of one set of first letters, "N. V. A.", while names are masked. */
+  const an = [waiting(3, 'Nguyễn Văn An', 'K-1NVA'), waiting(4, 'Ngô Văn Anh', 'K-2NVA')];
+  /** "Thuộc" as its cell shows it: each part's text, then what follows a deleted one. */
+  const owner = (row: TrashRow, names?: TrashNames) =>
+    ownerParts(row, names).map((part) => [part.text, part.deleted && goneText(part)]);
+  /** The line of `row` as the trash shows it while names are `masked`, of a trash of `rows`. */
+  const line = (row: TrashRow, rows: readonly TrashRow[], masked = false) => {
+    const shown = shownRow(row, masked);
+    return blockedReason(shown, shown.blocked!, trashNames(rows.map((r) => shownRow(r, masked))));
+  };
+
+  it('a record waiting for its customer: the code of a customer of a name another one has', () => {
+    const rows = [...ROWS, ...diep];
+    expect(diep.map((row) => line(row, rows))).toEqual([
+      'Khôi phục KH Hà Thị Ngọc Diệp (K-6YJ0) trước.',
+      'Khôi phục KH Hà Thị Ngọc Diệp (K-DQQK) trước.',
+    ]);
+    const names = trashNames(rows);
+    expect(diep.map((row) => owner(row, names))).toEqual([
+      [
+        ['KH Hà Thị Ngọc Diệp (K-6YJ0)', '(đã xóa)'],
+        ['RM Đỗ Khánh Linh', false],
+      ],
+      [
+        ['KH Hà Thị Ngọc Diệp (K-DQQK)', '(đã xóa)'],
+        ['RM Đỗ Khánh Linh', false],
+      ],
+    ]);
+    // A customer of a name of their own, in the trash too, keeps the name alone.
+    expect(line(planned, rows)).toBe('Khôi phục KH Trịnh Minh Anh trước.');
+    expect(owner(planned, names)[0]).toEqual(['KH Trịnh Minh Anh', '(đã xóa)']);
+    // The column sorts and filters by the name: without `names`, the name alone.
+    expect(owner(diep[0]!)[0]).toEqual(['KH Hà Thị Ngọc Diệp', '(đã xóa)']);
+  });
+
+  it('two names of one set of first letters take their code while names are masked', () => {
+    const rows = [...ROWS, ...an];
+    expect(an.map((row) => line(row, rows, true))).toEqual([
+      'Khôi phục KH N. V. A. (K-1NVA) trước.',
+      'Khôi phục KH N. V. A. (K-2NVA) trước.',
+    ]);
+    const masked = trashNames(rows.map((row) => shownRow(row, true)));
+    expect(an.map((row) => owner(shownRow(row, true), masked)[0])).toEqual([
+      ['KH N. V. A. (K-1NVA)', '(đã xóa)'],
+      ['KH N. V. A. (K-2NVA)', '(đã xóa)'],
+    ]);
+    // Shown, the names tell them apart.
+    expect(an.map((row) => line(row, rows))).toEqual([
+      'Khôi phục KH Nguyễn Văn An trước.',
+      'Khôi phục KH Ngô Văn Anh trước.',
+    ]);
+  });
+
+  /** Two RMs "Đinh Quang Vũ" of two teams, deleted at 08:31 on 05/10 and at 17:05 on 04/10. */
+  const vu = [
+    { ...mai, id: 'vu-1', name: 'Đinh Quang Vũ', blocked: undefined },
+    {
+      ...maiTwin,
+      id: 'vu-2',
+      name: 'Đinh Quang Vũ',
+      owner: { team: ref('Sao Mai') },
+      blocked: undefined,
+    },
+  ] as TrashRow[];
+  /** A customer of the deleted RM `vu[i]`, waiting for them. */
+  const customerOf = (i: number) =>
+    ({
+      ...minhAnh,
+      id: `c-vu-${i}`,
+      name: `Khách ${i} Thử`,
+      code: `K-000${i}`,
+      owner: { rm: { id: vu[i]!.id, name: 'Đinh Quang Vũ', deleted: true }, team: ref('Sao Mai') },
+      blocked: {
+        code: 'PERSON_NOT_FOUND',
+        params: { name: 'Đinh Quang Vũ', as: 'rm', id: vu[i]!.id },
+      },
+    }) as TrashRow;
+  const vuRows = [...ROWS, ...vu, customerOf(0), customerOf(1)];
+
+  it('a row waiting for its RM: when a deleted RM of a name another one has went', () => {
+    // Their teams tell their own rows apart, which the line and "Thuộc" do not name.
+    expect([0, 1].map((i) => line(customerOf(i), vuRows))).toEqual([
+      'RM Đinh Quang Vũ đã xóa lúc 05/10/2026 08:31 — khôi phục RM trước.',
+      'RM Đinh Quang Vũ đã xóa lúc 04/10/2026 17:05 — khôi phục RM trước.',
+    ]);
+    const names = trashNames(vuRows);
+    expect(owner(customerOf(0), names)).toEqual([
+      ['RM Đinh Quang Vũ', '(đã xóa lúc 05/10/2026 08:31)'],
+      ['Sao Mai', false],
+    ]);
+    // In the same minute, to the second.
+    const late = { ...vu[1]!, deletedAt: at(5, 8, 31, 40) } as TrashRow;
+    expect(line(customerOf(1), [...ROWS, vu[0]!, late])).toBe(
+      'RM Đinh Quang Vũ đã xóa lúc 05/10/2026 08:31:40 — khôi phục RM trước.',
+    );
+    // An RM of a name of their own, or a refusal without the id, as before.
+    const linh = { code: 'PERSON_NOT_FOUND', params: { name: 'Đỗ Khánh Linh', as: 'rm' } } as const;
+    expect(blockedReason(minhAnh, { ...linh, params: { ...linh.params, id: 'x' } }, names)).toBe(
+      'RM Đỗ Khánh Linh đã xóa — khôi phục RM trước.',
+    );
+    expect(
+      blockedReason(
+        customerOf(0),
+        { ...linh, params: { ...linh.params, name: 'Đinh Quang Vũ' } },
+        names,
+      ),
+    ).toBe('RM Đinh Quang Vũ đã xóa — khôi phục RM trước.');
+  });
+
+  it('a meeting waiting for its coordinator or its reviewer, of a name another person has', () => {
+    const khoi = [at(5, 8, 31), at(4, 17, 5)].map(
+      (deletedAt, i) =>
+        ({
+          ...mai,
+          id: `khoi-${i}`,
+          name: 'Tạ Minh Khôi',
+          role: 'IS',
+          owner: {},
+          deletedAt,
+        }) as TrashRow,
+    );
+    const names = trashNames([...ROWS, ...khoi]);
+    const block = (as: string, id: string): TrashBlock => ({
+      code: 'PERSON_NOT_FOUND',
+      params: { name: 'Tạ Minh Khôi', as, id },
+    });
+    expect(blockedReason(met, block('coordinator', 'khoi-0'), names)).toBe(
+      'Người phối hợp Tạ Minh Khôi đã xóa lúc 05/10/2026 08:31 — khôi phục trước.',
+    );
+    expect(blockedReason(met, block('reviewer', 'khoi-1'), names)).toBe(
+      'Người đánh giá Tạ Minh Khôi đã xóa lúc 04/10/2026 17:05 — khôi phục trước.',
     );
   });
 });
@@ -947,6 +1100,37 @@ describe('blockedReason (mockup 11d)', () => {
     );
     expect(reason({ ...bao, owner: {} }, bao.blocked!)).toBe('Team này đã có TL: Nguyễn Thu Hà.');
   });
+
+  // Never a slot bare, as "{role}" (review of PR 1792): a refusal lacking a slot of its sentence
+  // reads as the command's own message. The command always gives them; a file need not.
+  it.each([
+    { code: 'RM_REQUIRED', params: { name: 'Đỗ Khánh Linh' } },
+    { code: 'INVALID_REVIEWER', params: { name: 'Vũ Thanh Tâm' } },
+    { code: 'INVALID_COORDINATOR', params: { name: 'Phó Đức Huy' } },
+    { code: 'PERSON_NOT_FOUND', params: { as: 'rm', id: 'x' } },
+    { code: 'DATE_IN_FUTURE', params: { field: 'issued' } },
+  ] as TrashBlock[])('$code without a slot of its sentence', (block) => {
+    const text = reason(met, block);
+    expect(text).not.toContain('{');
+    expect(text).toBe(errorMessage(new DbError(block.code, block.params)));
+  });
+});
+
+// In English "stage after N2" reads as the stage that comes after N2 (GPT-1903-2).
+describe('the stage after the meeting, in English', () => {
+  it('names the stage after the meeting in full, in the row and in the restore dialog', () => {
+    try {
+      setDataCurrency('VND', 'en');
+      expect(recordDetail(blockedMet)).toBe('stage after meeting N2');
+      expect(restoreView(met, TODAY).facts[0]).toEqual({
+        term: 'Outcome',
+        text: 'Met · stage after meeting',
+        stage: 'N2',
+      });
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
 });
 
 const keptMet = {
@@ -1134,6 +1318,49 @@ describe('restoreView (mockup 11b, 11c; TR-8)', () => {
         body: 'Team vào lại Team & nhân sự. Thành viên đã xóa chưa về kèm — khôi phục từng người sau.',
       },
     });
+  });
+
+  // DR6-184 (CLR6-F1): the dialog says what the button that opened it says of the record, so the
+  // dialogs of two namesakes differ as their buttons do (`trashNames`).
+  it('names a record as its restore button does, apart from a namesake', () => {
+    const twin = { ...minhAnh, id: 'c2', code: 'K-3MD8' } as TrashRow;
+    const metTwin = { ...met, id: 'a8', deletedAt: at(9, 11, 5, 40) } as TrashRow;
+    const giaBao = { ...minhAnh, id: 'c5', name: 'Phạm Gia Bảo', code: 'K-W3RT' } as TrashRow;
+    const early = { ...mai, deletedAt: at(5, 8, 31, 5) } as TrashRow;
+    const late = { ...mai, id: 'r9', deletedAt: at(5, 8, 31, 40) } as TrashRow;
+    const third = { ...remade, id: 't3', deletedAt: at(9, 14, 20, 30) } as TrashRow;
+    const rows = [...ROWS.filter((row) => row !== mai), twin, metTwin, giaBao, early, late];
+    const names = trashNames([...rows, remade, third]);
+    const view = (row: TrashRow) => restoreView(row, TODAY, names);
+    expect([minhAnh, twin].map((row) => view(row).title)).toEqual([
+      'Khôi phục Trịnh Minh Anh (K-7QX2)?',
+      'Khôi phục Trịnh Minh Anh (K-3MD8)?',
+    ]);
+    expect([met, metTwin].map((row) => view(row).subtitle)).toEqual([
+      'KH Phạm Gia Bảo (K-4PGB) · RM Bùi Anh Tuấn · xóa lúc 09/10/2026 11:05:00',
+      'KH Phạm Gia Bảo (K-4PGB) · RM Bùi Anh Tuấn · xóa lúc 09/10/2026 11:05:40',
+    ]);
+    expect([early, late, remade].map((row) => view(row).subtitle)).toEqual([
+      'Nhân sự · xóa lúc 05/10/2026 08:31:05',
+      'Nhân sự · xóa lúc 05/10/2026 08:31:40',
+      'Team · xóa lúc 09/10/2026 14:20:00',
+    ]);
+    // A record of a name and a deletion of its own reads as before.
+    expect(view(policy)).toEqual(restoreView(policy, TODAY));
+    expect(view(giaBao).title).toBe('Khôi phục Phạm Gia Bảo?');
+  });
+
+  it('names two customers of one set of first letters by their code while names are masked', () => {
+    const an = { ...minhAnh, name: 'Nguyễn Văn An' } as TrashRow;
+    const anh = { ...minhAnh, id: 'c2', name: 'Ngô Văn Anh', code: 'K-3MD8' } as TrashRow;
+    const shown = [...ROWS.filter((row) => row !== minhAnh), an, anh].map((row) =>
+      shownRow(row, true),
+    );
+    const names = trashNames(shown);
+    expect([an, anh].map((row) => restoreView(shownRow(row, true), TODAY, names).title)).toEqual([
+      'Khôi phục N. V. A. (K-7QX2)?',
+      'Khôi phục N. V. A. (K-3MD8)?',
+    ]);
   });
 });
 
@@ -1342,6 +1569,37 @@ describe('restoreRow', () => {
         .map((r) => r.kind)
         .sort(),
     ).toEqual(['appointment', 'customer']);
+  });
+
+  // DR6-184 (CLR6-F1): the dialog's refusal names the customer as the line of the row does.
+  it('refuses naming the code of a customer whose name another deleted customer has', async () => {
+    const app = await openAppData({
+      today: () => TODAY,
+      seed: (db) => {
+        const team = createTeam(db, { name: 'Sao Mai' });
+        const rmId = createPerson(db, { name: 'Đỗ Khánh Linh', role: 'RM', teamId: team.id }).id;
+        for (const stage of ['N3', 'N2'] as const) {
+          const customer = createCustomer(db, { name: 'Lâm Thị Trùng', rmId, stage, date: TODAY });
+          const meeting = scheduleAppointment(db, {
+            customerId: customer.id,
+            rmId,
+            date: TODAY,
+            triggerType: 'REFERRAL',
+          });
+          softDeleteAppointment(db, meeting.id);
+          softDeleteCustomer(db, customer.id);
+        }
+      },
+    });
+    const rows = listTrash(app.db());
+    const names = trashNames(rows);
+    const meetings = rows.filter((r) => r.kind === 'appointment');
+    expect(meetings).toHaveLength(2);
+    for (const row of meetings) {
+      const refused = restoreRow(app, row, false, names);
+      expect(refused).toBe(`Khôi phục KH Lâm Thị Trùng (${row.owner.customer!.code}) trước.`);
+      expect(refused).toBe(blockedReason(row, row.blocked!, names));
+    }
   });
 
   it('E17: refuses with the sentence of S2-2 while the data is replaced, changing nothing', async () => {

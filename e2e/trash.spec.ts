@@ -691,8 +691,9 @@ test('reminds from 1 000 records, and keeps a record still pointed to, saying wh
 });
 
 // DR6-151 (Q3 (a), Owner 31/10/2026): two customers of one name and stage in the trash name their
-// code on their buttons, as mockup 9b names two of one name.
-test('two customers of one name and one stage have restore buttons named with their codes', async ({
+// code on their buttons, as mockup 9b names two of one name; the restore dialog each button opens
+// names it the same way (DR6-184, CLR6-F1).
+test('two customers of one name and one stage have restore buttons and dialogs named with their codes', async ({
   page,
 }) => {
   const name = 'Lâm Thị Trùng';
@@ -713,6 +714,14 @@ test('two customers of one name and one stage have restore buttons named with th
     (await buttons.all()).map((button) => button.getAttribute('aria-label')),
   );
   expect(new Set(labels).size).toBe(2);
+  for (const [index, label] of labels.entries()) {
+    const code = /\((K-[0-9A-Z]{4})\)/.exec(label!)![1];
+    await buttons.nth(index).click();
+    const dialog = page.getByRole('dialog', { name: `Khôi phục ${name} (${code})?` });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
 });
 
 // T-380, DR6-206: two deleted teams of one name are told apart by when each was deleted on the

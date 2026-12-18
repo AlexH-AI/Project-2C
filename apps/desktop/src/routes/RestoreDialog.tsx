@@ -7,18 +7,22 @@ import { useNameMask } from '../shell/NameMask';
 import { ALERT } from './classes';
 import { FailureAlert } from './customers/CustomerDialogs';
 import { stageBadge } from './stage-badge';
-import { restoreRow, restoreView, shownRow } from './trash-view';
+import { restoreRow, restoreView, shownRow, type TrashNames } from './trash-view';
 
 /**
  * Mockup 11b, 11c: restoring always asks first and says what it does (TR-8). The command checks
  * again; a refusal (the data changed, or is being replaced: E17) shows here and the dialog stays.
+ * `names` are the trash's as shown, so the dialog says what the button that opened it says, and a
+ * refusal what the line of the row says (DR6-184).
  */
 export function RestoreDialog({
   row,
+  names,
   onClose,
   onRestored,
 }: {
   row: TrashRow;
+  names: TrashNames;
   onClose: () => void;
   onRestored: () => void;
 }) {
@@ -27,9 +31,9 @@ export function RestoreDialog({
   // An appointment's status as "Bản ghi" writes it, by the same day (NT-TR-07).
   const today = useToday();
   const { masked } = useNameMask();
-  const view = restoreView(shownRow(row, masked), today);
+  const view = restoreView(shownRow(row, masked), today, names);
   const restore = () => {
-    const refused = restoreRow(app, row, masked);
+    const refused = restoreRow(app, row, masked, names);
     if (refused === null) onRestored();
     else setFailure(refused);
   };

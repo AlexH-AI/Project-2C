@@ -100,6 +100,11 @@ export function formatLocalDateTime(at: Date, options: { seconds?: boolean } = {
   return `${formatDate(fromLocalDate(at))} ${localTime(at, options.seconds)}`;
 }
 
+/** The millisecond of a moment, 0–999, which the formats leave out: it tells two of a second apart. */
+export function millisecondOf(at: Date): number {
+  return at.getMilliseconds();
+}
+
 /** `dd/mm HH:MM` of a moment in the local time zone whose year is clear from context. */
 export function formatLocalDayMonthTime(at: Date): string {
   return `${formatDayMonth(fromLocalDate(at))} ${localTime(at)}`;

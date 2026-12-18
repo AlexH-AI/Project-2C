@@ -2309,7 +2309,8 @@ export const en: EnglishMessages = {
   'trash.appointment.when': '{date} {time}',
   'trash.appointment.rf': 'counts as referral',
   'trash.appointment.kept': 'Customer keeps {stage}',
-  'trash.appointment.stageAfter': 'stage after {stage}',
+  // The stage after the meeting, not a stage after another one (GPT-1903-2).
+  'trash.appointment.stageAfter': 'stage after meeting {stage}',
   'trash.appointment.noChange': 'customer stage unchanged',
   'trash.policy.title': 'Submitted {date} · {fyp}',
   'trash.team.members': 'restored without its members — restore each one afterwards',
@@ -2324,6 +2325,11 @@ export const en: EnglishMessages = {
   'trash.blocked.rm': 'RM {name} is deleted — restore the RM first.',
   'trash.blocked.coordinator': 'Coordinator {name} is deleted — restore them first.',
   'trash.blocked.reviewer': 'Outcome reviewer {name} is deleted — restore them first.',
+  'trash.blocked.rmDeletedAt': 'RM {name} was deleted {when} — restore the RM first.',
+  'trash.blocked.coordinatorDeletedAt':
+    'Coordinator {name} was deleted {when} — restore them first.',
+  'trash.blocked.reviewerDeletedAt':
+    'Outcome reviewer {name} was deleted {when} — restore them first.',
   'trash.blocked.RM_REQUIRED':
     '{name} now has the role {role}, which cannot have customers — change the role back to RM first.',
   'trash.blocked.CUSTOMER_NOT_FOUND': 'Restore customer {name} first.',
@@ -2405,7 +2411,7 @@ export const en: EnglishMessages = {
     'Appointments and policies deleted on their own before stay in Trash ({parts}); restore them separately afterwards.',
   'trash.restore.result': 'Outcome',
   'trash.restore.status': 'Status',
-  'trash.restore.after': 'stage after',
+  'trash.restore.after': 'stage after meeting',
   'trash.restore.stageNow': 'Current stage',
   'trash.restore.change': 'Customer stage: {from} → {to} from {date}',
   'trash.restore.changeRf':

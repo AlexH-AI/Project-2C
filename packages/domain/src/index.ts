@@ -33,6 +33,7 @@ export {
   isIsoDate,
   isIsoMonth,
   isTime,
+  millisecondOf,
   minuteOfDay,
   parseDate,
   parseQuickDate,

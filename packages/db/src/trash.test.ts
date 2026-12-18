@@ -151,7 +151,7 @@ describe('listTrash: customers (TR-2, TR-4)', () => {
     const r = row(anh.id);
     expect(r.blocked).toEqual({
       code: 'PERSON_NOT_FOUND',
-      params: { name: 'Đỗ Khánh Linh', as: 'rm' },
+      params: { name: 'Đỗ Khánh Linh', as: 'rm', id: linh.id },
     });
     expect(r.owner.rm).toMatchObject({ name: 'Đỗ Khánh Linh', deleted: true });
     expect(restored(r)).toEqual(r.blocked);
@@ -540,7 +540,7 @@ describe('listTrash: appointments (TR-2, TR-3, TR-5)', () => {
     const r = row(planned.id);
     expect(r.blocked).toEqual({
       code: 'PERSON_NOT_FOUND',
-      params: { name: 'Phó Đức Huy', as: 'coordinator' },
+      params: { name: 'Phó Đức Huy', as: 'coordinator', id: huy.id },
     });
     expect(restored(r)).toEqual(r.blocked);
   });
