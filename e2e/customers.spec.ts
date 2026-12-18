@@ -393,12 +393,19 @@ test('a closed row dims and lights in --t-2', async ({ page }) => {
     probe.remove();
     const names = style.transitionProperty.split(', ');
     const times = style.transitionDuration.split(', ');
-    const of = (name: string) => times[names.indexOf(name) % times.length];
-    return { t2, opacity: of('opacity'), filter: of('filter') };
+    // The duration of a property moved by name or by `all`, the later one ruling as in CSS; none
+    // for a property not moved (T-624: a name absent read `times[-1 % 1]`, the first duration).
+    const of = (name: string) => {
+      const at = Math.max(names.lastIndexOf(name), names.lastIndexOf('all'));
+      return at < 0 ? `not moved (${style.transitionProperty})` : times[at % times.length];
+    };
+    return { t2, opacity: of('opacity'), filter: of('filter'), boxShadow: of('box-shadow') };
   });
   expect(parseFloat(moves.t2)).toBeGreaterThan(0);
+  // Mockup `.finding [data-find]` moves all three.
   expect(moves.opacity).toBe(moves.t2);
   expect(moves.filter).toBe(moves.t2);
+  expect(moves.boxShadow).toBe(moves.t2);
 });
 
 // Review #1790 (T-583): what is typed shows as dots while names are masked, which a screen reader reads "đã ẩn".

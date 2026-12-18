@@ -153,6 +153,36 @@ test('↑ ↓ keep the option picked in view of the list', async ({ page }) => {
   }
 });
 
+// The list of the bar is drawn in its box whether the field has the focus or not: a press there
+// that takes the focus nowhere (the magnifier) leaves it open to a screen reader, the option picked
+// kept (T-624; the lists of Khách hàng and Tìm RM hide with the focus).
+test('a press on the magnifier of the bar leaves its list open, the option picked kept', async ({
+  page,
+}) => {
+  await page.goto('/#/overview');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tổng quan');
+  await page.keyboard.press(paletteKey(page));
+  await field(page).fill('bao cao');
+  const first = options(page).first();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  const picked = (await first.getAttribute('id'))!;
+  await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(field(page)).toHaveAttribute('aria-activedescendant', picked);
+
+  // The magnifier, before the field in the head of the bar.
+  const at = await field(page).evaluate((node) => {
+    const { x, y, width, height } = node.previousElementSibling!.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect(field(page)).not.toBeFocused();
+  await expect(palette(page)).toBeVisible();
+  await expect(first).toBeVisible();
+  await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(field(page)).toHaveAttribute('aria-activedescendant', picked);
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+});
+
 test('a command opens its dialog on its screen, from another screen or its own', async ({
   page,
 }) => {
