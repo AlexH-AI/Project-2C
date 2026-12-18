@@ -42,7 +42,6 @@ interface DialogProps {
 /**
  * What the latest click outside a dialog pressed, while the task of that click runs: a dialog it
  * opens reads it as it opens, for `focusBack`, since on macOS a click gives a button no focus.
- * A dialog that goes hands its own on to one taking its place (`Dialog`).
  */
 let pressed: Element | null = null;
 if (typeof document !== 'undefined') {
@@ -170,6 +169,8 @@ export function Dialog({
   // Kept from the first run: StrictMode runs the effect again once focus is inside the dialog.
   const opener = useRef<Element | null>(null);
   const press = useRef<Element | null>(null);
+  // Its form sent since its last click or Escape: the save done, not Hủy, Escape or ×.
+  const done = useRef(false);
   // The latest, for the effect below, which runs once.
   const fallbackFocus = useContext(DialogFocusFallback);
   const fallback = useRef(fallbackFocus);
@@ -183,16 +184,8 @@ export function Dialog({
     opener.current ??= document.activeElement;
     press.current ??= pressed;
     open(node);
-    return () => {
-      // Unmounting skips the browser's own focus return, which only close() does.
-      focusBack(opener.current, fallback.current, press.current);
-      // A dialog taking this one's place in the same commit (8d: Xóa HĐ… gives way to the
-      // delete dialog) opens on what the click that opened this one pressed.
-      pressed = press.current;
-      queueMicrotask(() => {
-        pressed = null;
-      });
-    };
+    // Unmounting skips the browser's own focus return, which only close() does.
+    return () => focusBack(opener.current, fallback.current, press.current, done.current);
   }, []);
 
   useLeaveBehind(dialog);
@@ -202,7 +195,12 @@ export function Dialog({
       ref={dialog}
       aria-labelledby={titleId}
       className={`pop motion-dialog dialog-place ${WIDTH[size]} flex-col rounded-pop p-0 text-fg open:flex`}
+      // A click comes before the send of the button it presses: Hủy, ×, a button doing its own work.
+      onClickCapture={() => {
+        done.current = false;
+      }}
       onCancel={(event) => {
+        done.current = false;
         // The browser would close the dialog behind React's back; the caller decides instead.
         // A cancel it will not let us refuse ends in `close` instead.
         if (!event.cancelable) return;
@@ -220,6 +218,7 @@ export function Dialog({
         className="flex min-h-0 flex-col text-md"
         onSubmit={(event) => {
           event.preventDefault();
+          done.current = true;
           onSubmit?.();
         }}
       >

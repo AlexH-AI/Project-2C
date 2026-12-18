@@ -47,7 +47,7 @@ import {
   stageDirection,
 } from './customers-view';
 
-type Field = 'name' | 'rm' | 'birth' | 'date' | 'stage' | 'gender';
+type Field = 'name' | 'rm' | 'birth' | 'date' | 'gender';
 type Errors = Partial<Record<Field, string>>;
 
 const readRms = (db: Database) => rmOptions(listPeople(db), listTeams(db));

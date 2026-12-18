@@ -45,18 +45,21 @@ export function openingFocus(dialog: ParentNode): HTMLElement | null {
  * page (DR6-83). With no fallback, or one finding nothing, the focus is left alone.
  *
  * On macOS a click gives a button no focus, so a dialog the mouse opened finds it on no control:
- * the page itself, or a table taking the focus by script around the button. There `pressed`, what
- * that click pressed, tells whether the opener went: Hủy leaves it, and the focus where it was,
- * the page not scrolled; a save that took it away, or turned it off, gives the fallback the focus
- * (T-622, review of PR 1829).
+ * the page itself, or a table taking the focus by script around the button. That is no opener: the
+ * fallback takes the focus once the dialog's work is `done` (its form sent, not Hủy, Escape or ×),
+ * or once what that click `pressed` went or is off, as a button that deletes without sending the
+ * form; else, as on Hủy, the focus stays where it was, the page not scrolled (T-622, review of PR
+ * 1829).
  */
 export function focusBack(
   opener: Element | null,
   fallback: (() => Focusable | null) | undefined,
   pressed: Element | null = null,
+  done = false,
 ): void {
-  const opened = stays(opener) && !opener.matches(FOCUSABLE) && pressed ? pressed : opener;
-  const target = stays(opened) ? null : fallback?.();
+  const noOpener = stays(opener) && !opener.matches(FOCUSABLE);
+  const went = noOpener ? done || (pressed !== null && !stays(pressed)) : !stays(opener);
+  const target = went ? fallback?.() : null;
   if (target) target.focus();
   else if (stays(opener)) opener.focus({ preventScroll: true });
 }

@@ -84,7 +84,24 @@ describe('focusBack', () => {
 
   // T-622 (review of PR 1829): on macOS a click gives a button no focus, so a dialog opened by the
   // mouse opens on the page itself, or on a table that takes the focus by script around the button.
-  // What the click pressed stands for the opener there: the save took it away, or turned it off.
+  // That is no opener: the fallback takes the focus once the work is done (the form sent), the
+  // button still there or not.
+  it('gives it to the fallback once the work is done, the opener no control', () => {
+    for (const pressed of [element(true), null]) {
+      const opener = element(true, { control: false });
+      const target = element(true);
+      focusBack(
+        asElement(opener),
+        () => target as unknown as HTMLElement,
+        pressed && asElement(pressed),
+        true,
+      );
+      expect(opener.focus).not.toHaveBeenCalled();
+      expect(target.focus).toHaveBeenCalledWith();
+    }
+  });
+
+  // Xóa key deletes without sending the form, and takes its opener away.
   it('gives it to the fallback once what the click pressed went, the opener no control', () => {
     for (const pressed of [element(false), element(true, { disabled: true })]) {
       const opener = element(true, { control: false });
@@ -95,8 +112,9 @@ describe('focusBack', () => {
     }
   });
 
-  // Hủy, Escape, ×: what the click pressed stays; the page keeps the focus, nothing scrolls.
-  it('gives it back to an opener that is no control while what the click pressed stays', () => {
+  // Hủy, Escape, ×: nothing sent, what the click pressed stays; the page keeps the focus, nothing
+  // scrolls.
+  it('gives it back to an opener that is no control on Hủy, what the click pressed there still', () => {
     const opener = element(true, { control: false });
     const fallback = vi.fn(() => element(true));
     focusBack(asElement(opener), fallback, asElement(element(true)));
@@ -104,10 +122,10 @@ describe('focusBack', () => {
     expect(fallback).not.toHaveBeenCalled();
   });
 
-  it('heeds no click once a control had the focus', () => {
+  it('heeds no click, nor the work done, once a control had the focus', () => {
     const opener = element(true);
     const fallback = vi.fn(() => element(true));
-    focusBack(asElement(opener), fallback, asElement(element(false)));
+    focusBack(asElement(opener), fallback, asElement(element(false)), true);
     expect(opener.focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(fallback).not.toHaveBeenCalled();
   });
@@ -115,7 +133,7 @@ describe('focusBack', () => {
   it('gives it back to an opener that is no control when the fallback finds nothing', () => {
     const opener = element(true, { control: false });
     focusBack(asElement(opener), () => null, asElement(element(false)));
-    focusBack(asElement(opener), undefined, asElement(element(false)));
+    focusBack(asElement(opener), undefined, null, true);
     expect(opener.focus).toHaveBeenNthCalledWith(2, { preventScroll: true });
   });
 });
