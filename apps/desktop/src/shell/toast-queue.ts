@@ -1,18 +1,44 @@
 import { notify } from '../data/listeners';
+import { fillSlots, type MessageParams } from '../i18n';
 
 /** How long a toast stays before it leaves by itself (ADR-0013, appendix 14/11/2026, point 4). */
 export const TOAST_MS = 4_200;
 
+/** Words of the line of a toast as written, or `strong`, in bold: a figure (mockup `<b class="num">`). */
+export type ToastPart = string | { readonly strong: string };
+
 /**
  * A toast (mockup components.html 08): one line saying what just happened, with one button at
- * most. `detail` is a few lighter words after the text ("· Thứ Hai 28/09/2026 14:00"). An `error`
- * stays until it is closed; any other leaves after `TOAST_MS`.
+ * most, its `text` written as one string or in parts, some in bold. `detail` is a few lighter words
+ * after the text ("· Thứ Hai 28/09/2026 14:00"). An `error` stays until it is closed; any other
+ * leaves after `TOAST_MS`.
  */
 export interface ToastSpec {
-  readonly text: string;
+  readonly text: string | readonly ToastPart[];
   readonly detail?: string;
   readonly tone?: 'done' | 'info' | 'error';
   readonly action?: { readonly label: string; readonly run: () => void };
+}
+
+/**
+ * The words `text` of `t()` as the line of a toast, its `{slot}` in bold as `strong`, its other slots
+ * filled from `params`. Split before anything is put in, so a value holding "{slot}" reads as given
+ * (as `withNode`), and all after the first `{slot}` is kept.
+ */
+export function boldSlot(
+  text: string,
+  slot: string,
+  strong: string,
+  params: MessageParams,
+): ToastPart[] {
+  const mark = `{${slot}}`;
+  const at = text.indexOf(mark);
+  if (at < 0) return [fillSlots(text, params)];
+  return [
+    fillSlots(text.slice(0, at), params),
+    { strong },
+    fillSlots(text.slice(at + mark.length), params),
+  ];
 }
 
 /** What a screen shows a toast through (`useToast`). */

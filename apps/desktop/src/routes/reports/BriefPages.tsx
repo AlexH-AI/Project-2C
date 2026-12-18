@@ -18,9 +18,10 @@ import type { Tables } from '../../data/tables';
 import { joinParts, t } from '../../i18n';
 import { Brand } from '../../shell/Brand';
 import { useMasked } from '../../shell/NameMask';
+import { CHANGE_PILL } from '../classes';
 import { formatAmountCompact } from '../money-view';
 import { highlightText, noHighlightText } from '../overview/highlight-text';
-import { CHANGE_PILL, CHANGE_TONE, Strong } from '../overview/OverviewTiles';
+import { CHANGE_TONE, Strong } from '../overview/OverviewTiles';
 import { kpiText, periodLongName } from '../overview/overview-view';
 import {
   briefBars,
@@ -60,7 +61,10 @@ import { trendColumns } from './trend-view';
 const LABEL = 'm-0 mb-2.5 text-xs font-bold tracking-widest text-accent uppercase';
 const NONE = 'm-0 text-sm text-fg-2';
 const TH = 'border-b border-fg-3 px-2 py-1.25 text-xs font-medium text-fg-2';
-const TD = 'border-b border-hairline px-2 py-0.75 text-right whitespace-nowrap';
+const CELL = 'border-b border-hairline px-2 py-0.75 whitespace-nowrap';
+const TD = `${CELL} text-right`;
+/** The first column of a table of numbers, at the left, a date too (mockup `.tbl td:first-child`). */
+const FIRST = `${CELL} text-left`;
 const NAME = 'border-b border-hairline py-0.75 pr-2 text-left';
 /** The mark of each sentence of Nhận xét, in the colour of its rule (mockup `.p-says`). */
 const DOT: Record<HighlightTone, string> = {
@@ -574,20 +578,21 @@ function PageTable({
 
 /**
  * The logo of the letterhead (mockup `#print`): outlined on the dark page (`Brand`); bare on light
- * paper and in print, by `@media print` alone, as the navy needs no outline on white.
+ * paper and in print, by `@media print` alone, as the navy needs no outline on white. Both stand at
+ * the edge of the words of the page, with no room of their own (ui2.css `.paper .brand`).
  */
 function Letterhead({ paperLight }: { paperLight: boolean }) {
   return (
     <>
       {!paperLight && (
         <div className="print:hidden">
-          <Brand />
+          <Brand flush />
         </div>
       )}
       <div
         role="img"
         aria-label={t('app.title')}
-        className={`${paperLight ? 'flex' : 'hidden print:flex'} items-center gap-2.5 px-2 pt-0.5 pb-2`}
+        className={`${paperLight ? 'flex' : 'hidden print:flex'} items-center gap-2.5`}
       >
         <img src={tree} alt="" width={264} height={247} className="h-auto w-10.5" />
         <div>
@@ -640,11 +645,12 @@ function Cancelled({ list, paperLight }: { list: readonly CancelledRow[]; paperL
           <table aria-label={title} className="w-full border-collapse text-sm tabular-nums">
             <thead>
               <tr>
-                {cancelledHeads().map(({ label, words }) => (
+                {/* Ngày hủy first, at the left as every first column (mockup `cutTable`). */}
+                {cancelledHeads().map(({ label, words }, index) => (
                   <th
                     key={label}
                     scope="col"
-                    className={`${TH} ${words ? 'text-left' : 'text-right'}`}
+                    className={`${TH} ${words || index === 0 ? 'text-left' : 'text-right'}`}
                   >
                     {label}
                   </th>
@@ -654,7 +660,7 @@ function Cancelled({ list, paperLight }: { list: readonly CancelledRow[]; paperL
             <tbody>
               {list.slice(0, CANCELLED_ON_PAGE).map((one) => (
                 <tr key={one.id}>
-                  <td className={TD}>{formatDate(one.cancelledDate)}</td>
+                  <td className={FIRST}>{formatDate(one.cancelledDate)}</td>
                   <td className={`${NAME} pl-2`}>
                     <PaperCustomerName name={one.customer} paperLight={paperLight} />
                   </td>

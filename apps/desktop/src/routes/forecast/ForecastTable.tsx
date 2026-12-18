@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { FORECAST_STAGES, forecastMonth, forecastWeek, type Money } from '@p2c/domain';
 import { DataTable, Mark, StateNote, type DataTableColumn } from '@p2c/ui';
 import { useTables, useToday } from '../../data/AppDataContext';
@@ -10,6 +10,7 @@ import { dayRange } from '../date-range';
 import { formatAmountCompact as money } from '../money-view';
 import { stageBadge } from '../stage-badge';
 import { TeamMark } from '../team/TeamLook';
+import { TEAM_RM_CELLS, TOTAL, useOpenTeams } from '../team-rm-table';
 import { CARD_HEAD } from './ForecastDays';
 import { MissingCount } from './ForecastMissing';
 import {
@@ -25,12 +26,7 @@ import {
   type ForecastView,
 } from './forecast-view';
 
-const CELL = 'border-b border-hairline px-2.5 py-2';
-const FIGURE = `${CELL} text-right whitespace-nowrap`;
-const NAME = `${CELL} text-left wrap-anywhere`;
-const HEAD = `${CELL} align-bottom text-xs font-semibold text-fg-3`;
-/** Tổng under a rule of its own, all of it of one weight (mockup `.tbl tr.total td`). */
-const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
+const { head: HEAD, figure: FIGURE, name: NAME } = TEAM_RM_CELLS.forecast;
 const CARD = `${CARD_SKIN} px-5.5 py-4.5`;
 const TOP = `${CARD_HEAD} mb-3`;
 const META = 'text-xs text-fg-3 tabular-nums';
@@ -38,10 +34,10 @@ const META = 'text-xs text-fg-3 tabular-nums';
 const KPI = `-mx-1.5 cursor-pointer rounded-control-sm px-1.5 py-0.5 whitespace-nowrap hover:bg-fill-2 ${FOCUS}`;
 
 /** An amount of a row: nothing is "—", fainter; below 0 red in its pill (mockup `.zero`, `.neg`). */
-function Figure({ amount, look }: { amount: Money; look: string }) {
+function Figure({ amount, cells }: { amount: Money; cells: string }) {
   return (
     <td
-      className={`${FIGURE} ${amount === 0 ? 'text-fg-3' : amount < 0 ? 'text-danger' : ''} ${look}`}
+      className={`${FIGURE} ${amount === 0 ? 'text-fg-3' : amount < 0 ? 'text-danger' : ''} ${cells}`}
     >
       {amount === 0 ? (
         t('forecast.day.none')
@@ -84,12 +80,12 @@ function Row({
           )}
         </span>
       </th>
-      <Figure amount={row.week} look={cells} />
+      <Figure amount={row.week} cells={cells} />
       {FORECAST_STAGES.map((stage) => (
-        <Figure key={stage} amount={row.byStage[stage]} look={cells} />
+        <Figure key={stage} amount={row.byStage[stage]} cells={cells} />
       ))}
-      <Figure amount={row.month} look={cells} />
-      <Figure amount={row.achieved} look={cells} />
+      <Figure amount={row.month} cells={cells} />
+      <Figure amount={row.achieved} cells={cells} />
       <td className={`${FIGURE} ${kpi ? '' : 'text-fg-3'} ${cells}`}>
         {kpi ?? t('forecast.day.none')}
       </td>
@@ -127,13 +123,7 @@ interface TeamTableProps {
 function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
   const { teams } = useTables();
   const today = useToday();
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (id: string) =>
-    setOpen((before) => {
-      const after = new Set(before);
-      if (!after.delete(id)) after.add(id);
-      return after;
-    });
+  const { isOpen, toggle } = useOpenTeams();
   const teamKpi = (row: ForecastTableRow) => (
     <button
       type="button"
@@ -200,7 +190,7 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
           {whole
             ? table.teams.map((team) => {
                 const look = teams.find((one) => one.id === team.id);
-                const shown = open.has(team.id);
+                const shown = isOpen(team.id);
                 return (
                   <Fragment key={team.id}>
                     {/* Under the pointer --text-3 is a step lighter, a "—" at 4.5:1 (`row-hover`). */}

@@ -37,7 +37,7 @@ import {
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
 import { teamRms } from '../../shell/scope';
-import type { ToastSpec } from '../../shell/toast-queue';
+import { boldSlot, type ToastSpec } from '../../shell/toast-queue';
 import { formatAmountCompact } from '../money-view';
 import { dayText } from '../overview/overview-view';
 
@@ -318,7 +318,7 @@ export function forecastView(
     lead,
     monthEnd: monthRange.end,
     empty: [month, lead].every((one) => one.carrying + one.missing + one.other === 0),
-    weeks: weekRows(shownOf, scheduleOf(data, shownOf), weekRange.start, range.end, today, sunday),
+    weeks: weekRows(shownOf, scheduleOf(shownOf, named), weekRange.start, range.end, today, sunday),
     monthCarrying: month.carrying,
     inWeek: inWeek.byStage,
     rest: addMoney(month.expected, -inWeek.expected),
@@ -330,7 +330,7 @@ export function forecastView(
       canAppointment(entry.appointment.status, 'caseSize'),
     ),
     table: scope.kind === 'rm' ? null : tableOf(data, scope, today, figures, progressOf),
-    schedule: scope.kind === 'rm' ? scheduleOf(data, monthOf) : [],
+    schedule: scope.kind === 'rm' ? scheduleOf(monthOf, named) : [],
   };
 }
 
@@ -392,7 +392,8 @@ export const forecastTable = (data: ForecastViewData, scope: Scope, today: Calen
 /** The lịch given with the name of their customer, in the order of `inOrder`. */
 type Named = (entries: readonly ForecastEntry<ForecastAppointment>[]) => DayEntry[];
 
-function namedBy({ customers }: Pick<ForecastViewData, 'customers'>): Named {
+/** The names of the customers of `data` read into a map once, for every list a run of the view gives. */
+export function namedBy({ customers }: Pick<ForecastViewData, 'customers'>): Named {
   const names = new Map(customers.map((customer) => [customer.id, customer.name]));
   return (entries) =>
     entries
@@ -401,17 +402,18 @@ function namedBy({ customers }: Pick<ForecastViewData, 'customers'>): Named {
 }
 
 /**
- * The lịch of `figures` by day and hour, with the name of their customer: the one list of the days
- * of the screen, the table of an RM and Lịch hẹn of the file, so none lists them otherwise.
+ * The lịch of `figures` by day and hour, with the name of their customer (`named`, `namedBy`): the
+ * one list of the days of the screen, the table of an RM and Lịch hẹn of the file, so none lists
+ * them otherwise.
  */
 export const scheduleOf = (
-  data: Pick<ForecastViewData, 'customers'>,
   { carrying, missing, other }: ForecastFigures<ForecastAppointment>,
-): DayEntry[] => namedBy(data)([...carrying, ...missing, ...other]);
+  named: Named,
+): DayEntry[] => named([...carrying, ...missing, ...other]);
 
 /** The lịch of Forecast tháng of a góc nhìn, by day and hour: Lịch hẹn of the file (E6b). */
 export const forecastSchedule = (data: ForecastViewData, scope: Scope, today: CalendarDate) =>
-  scheduleOf(data, forecast(data, today)(forecastMonth(today), scope));
+  scheduleOf(forecast(data, today)(forecastMonth(today), scope), namedBy(data));
 
 /** A lịch before another: the earlier day, then hour (one with none first), then by name. */
 const inOrder = (a: DayEntry, b: DayEntry): number =>
@@ -491,8 +493,8 @@ export function scheduleTells(
 }
 
 /**
- * The toast of a case size filled in place (mockup forecast.html `#states`): what was added and to
- * whom, then dự kiến of the side shown, read again from `data` once saved: the customer may have
+ * The toast of a case size filled in place (mockup forecast.html `#states`): what was added, in
+ * bold, and to whom, then dự kiến of the side shown, read again from `data` once saved: the customer may have
  * another number, which the one just filled in takes the place of.
  */
 export function filledToast(
@@ -504,8 +506,7 @@ export function filledToast(
 ): ToastSpec {
   const side = mode === 'month' ? 'month' : sunday ? 'nextWeek' : 'week';
   return {
-    text: t('forecast.missing.saved', {
-      amount: formatAmountCompact(filled.amount),
+    text: boldSlot(t('forecast.missing.saved'), 'amount', formatAmountCompact(filled.amount), {
       name: filled.name,
     }),
     detail: t(`forecast.missing.saved.${side}`, {

@@ -304,6 +304,15 @@ test('page 2: each RM under its team, the latest five cancelled, the customer ma
   );
   const customer = cancelled.getByRole('table').getByRole('row').nth(1).getByRole('cell').nth(1);
   await expect(cancelled.getByRole('table').getByRole('row')).toHaveCount(1 + 5);
+  // Ngày hủy at the left, its heading and its cells, as the first column of a table of numbers
+  // (mockup `cutTable`, ui2.css `.tbl td:first-child`; review notes, T-620).
+  const list = cancelled.getByRole('table');
+  await expect(list.getByRole('columnheader').first()).toHaveText('Ngày hủy');
+  await expect(list.getByRole('columnheader').first()).toHaveCSS('text-align', 'left');
+  await expect(list.getByRole('row').nth(1).getByRole('cell').first()).toHaveCSS(
+    'text-align',
+    'left',
+  );
   const name = (await customer.innerText()).trim();
   await page.getByRole('button', { name: 'Che tên khách hàng' }).click();
   await expect(customer).toHaveText(/^(\p{Lu}\. )*\p{Lu}\.$/u, { useInnerText: true });
@@ -1519,10 +1528,25 @@ test('customer mask on: Bản tin stays masked on screen, shows full name in Xem
 // the logo needs no outline on white, so light paper and print show its bare pieces. The images of
 // the tree and of "Heritas": the outlined ones 44 and 112 px wide a scale (`Brand`), the bare ones
 // 264 and 450; the line "L-CRM" is one image, 395, in both (review of PR 1846: every image read).
-test('the letterhead shows the outlined logo on the dark page, the bare one on light paper and in print', async ({
+// Review notes, T-620 (ui2.css `.paper .brand { padding: 0; }`): the logo stands at the edge of the
+// words of the page, with none of the room of the sidebar's; the line "L-CRM", one image in each,
+// 52 px in (the tree, 42 px, then 10 px), so turning Xem bản in moves nothing.
+test('the letterhead shows the outlined logo on the dark page, the bare one on light paper and in print, flush with the page each time', async ({
   page,
 }) => {
   await page.goto('/#/reports');
+  const place = () =>
+    firstPage(page)
+      .getByRole('img', { name: 'Heritas L-CRM' })
+      .evaluate((logo) => {
+        const edge = logo.closest('header')!.getBoundingClientRect();
+        const line = [...logo.querySelectorAll('img')].at(-1)!.getBoundingClientRect();
+        return {
+          padding: getComputedStyle(logo).padding,
+          line: [line.left - edge.left, line.top - edge.top].map(Math.round),
+        };
+      });
+  const FLUSH = { padding: '0px', line: [52, 31] };
   const widths = () =>
     firstPage(page)
       .getByRole('img', { name: 'Heritas L-CRM' })
@@ -1532,16 +1556,20 @@ test('the letterhead shows the outlined logo on the dark page, the bare one on l
   const outlined = async () =>
     (await widths()).map((width, at) => (width > 0 && width < BARE[at]! ? 'outlined' : width));
   await expect.poll(outlined).toEqual(['outlined', 'outlined', 395]);
+  expect(await place()).toEqual(FLUSH);
 
   const preview = page.getByRole('button', { name: 'Xem bản in' });
   await preview.click();
   await expect.poll(widths).toEqual(BARE);
+  expect(await place()).toEqual(FLUSH);
   await preview.click();
   await expect(preview).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(outlined).toEqual(['outlined', 'outlined', 395]);
+  expect(await place()).toEqual(FLUSH);
 
   await page.emulateMedia({ media: 'print' });
   await expect.poll(widths).toEqual(BARE);
+  expect(await place()).toEqual(FLUSH);
   await page.emulateMedia({ media: 'screen' });
 });
 

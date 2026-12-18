@@ -1,6 +1,7 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import { t } from '../../i18n';
 import { BELOW_ZERO, FOCUS, HEADING, PANEL } from '../classes';
+import { TEAM_RM_CELLS, TOTAL, useOpenTeams } from '../team-rm-table';
 import type { CompareCell, CompareRow, TeamCompareView } from './team-compare-view';
 
 const HEADERS = [
@@ -15,19 +16,12 @@ const HEADERS = [
   t('overview.kpi.cancelRate'),
 ];
 
-// The table of numbers of mockup components.html 05 (`.tbl` of ui2.css): headers as written, a
-// hairline under each row, a 0 fainter, Tổng under a rule of its own. Its headers break over lines
-// at the foot of their cell, and under 1 280 px each cell keeps 7 px at its sides (tong-quan.html
-// `.ov-cmp .tbl th`, @container 1240): so it stays in its card at the narrowest window.
-const SIDES = 'px-3 max-xl:px-1.75';
-const CELL = `border-b border-hairline ${SIDES} py-2.5`;
-const HEAD = `border-b border-hairline ${SIDES} py-2 align-bottom text-xs font-semibold text-fg-3`;
-/** A figure stays on one line; a name breaks, even one with no space (DR6-148). */
-const FIGURE = `${CELL} relative whitespace-nowrap text-right`;
-const NAME = `${CELL} text-left wrap-anywhere`;
+// The table of numbers of mockup components.html 05 (`TEAM_RM_CELLS`), a 0 fainter, Tổng under a
+// rule of its own. A figure holds the bar of Doanh số (`relative`).
+const { head: HEAD, name: NAME } = TEAM_RM_CELLS.compare;
+const FIGURE = `${TEAM_RM_CELLS.compare.figure} relative`;
 /** An RM under its team steps in 38 px, in a narrow window too (ui2.css `.tbl tr.rm td:first-child`). */
 const STEP_IN = 'pl-9.5 max-xl:pl-9.5';
-const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
 /** A 0 fainter; a Doanh số below 0 red, in its pill (`BELOW_ZERO`), as on Forecast and Sổ số. */
 const LOOK = { zero: 'text-fg-3', negative: 'text-danger' } as const;
 /**
@@ -61,13 +55,7 @@ const Figures = ({ row, look, lit }: { row: CompareRow; look?: string; lit?: boo
  * by column, to keep each team and its RM together. For one team, its RM by name.
  */
 export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (teamId: string) =>
-    setOpen((before) => {
-      const after = new Set(before);
-      if (!after.delete(teamId)) after.add(teamId);
-      return after;
-    });
+  const { isOpen, toggle } = useOpenTeams();
   // An RM under its team is fainter (ui2.css `.tbl tr.rm td`); the RM of one team are not.
   const rmRow = (rm: CompareRow, inset = '') => (
     <tr key={rm.key} className={`row-hover ${inset && 'text-fg-2'}`}>
@@ -107,7 +95,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
         </thead>
         <tbody className="tabular-nums">
           {view.teams.map((team) => {
-            const expanded = open.has(team.key);
+            const expanded = isOpen(team.key);
             return (
               <Fragment key={team.key}>
                 <tr

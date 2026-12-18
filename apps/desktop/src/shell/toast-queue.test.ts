@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TOAST_MS, createToastQueue } from './toast-queue';
+import { TOAST_MS, boldSlot, createToastQueue } from './toast-queue';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -113,5 +113,39 @@ describe('createToastQueue', () => {
     queue.hold('focus', false);
     vi.advanceTimersByTime(60_000);
     expect(queue.current()).toEqual({ text: 'Khôi phục KH trước.', tone: 'error' });
+  });
+});
+
+// Review notes, T-620 (mockup forecast.html: `Đã cộng <b class="num">…</b> của …`): a toast may set
+// a figure of its line in bold, the rest of the words as written.
+describe('boldSlot', () => {
+  it('puts the value of one slot in bold and fills the others', () => {
+    expect(
+      boldSlot('Đã cộng {amount} của {name} vào Forecast', 'amount', '50 tỷ', { name: 'An' }),
+    ).toEqual(['Đã cộng ', { strong: '50 tỷ' }, ' của An vào Forecast']);
+    // English, its slots in another order.
+    expect(boldSlot('{name}: {amount} added', 'amount', '5M', { name: 'An' })).toEqual([
+      'An: ',
+      { strong: '5M' },
+      ' added',
+    ]);
+  });
+
+  it('reads a value holding a slot as given: the words are split before it goes in', () => {
+    expect(
+      boldSlot('Đã cộng {amount} của {name}', 'amount', '{name}', { name: 'KH {amount} {x}' }),
+    ).toEqual(['Đã cộng ', { strong: '{name}' }, ' của KH {amount} {x}']);
+  });
+
+  it('fills words with no such slot, none of them in bold', () => {
+    expect(boldSlot('Đã lưu {name}', 'amount', '1', { name: 'An' })).toEqual(['Đã lưu An']);
+  });
+
+  it('keeps every word after the slot, the slot written twice too', () => {
+    expect(boldSlot('{amount} và {amount}', 'amount', '1', {})).toEqual([
+      '',
+      { strong: '1' },
+      ' và {amount}',
+    ]);
   });
 });

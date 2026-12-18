@@ -23,6 +23,7 @@ import {
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import { setDataCurrency } from '../../i18n/language';
+import { dayRange } from '../date-range';
 import { forecastToday } from '../reports/forecast-workbook';
 import { openReportAt, reportOpened, reportPeriod, reportRows } from '../reports/reports-view';
 import {
@@ -717,6 +718,16 @@ describe('periodLongName, comparedText', () => {
     expect(
       comparedText(days(d(2025, 12, 1), d(2025, 12, 10)), periodOf('month', d(2026, 1, 1)), false),
     ).toBe('01/12 – 10/12/2025');
+  });
+
+  // Review notes, T-620: the days of one year are written as every range of days with no year.
+  it('writes the days of the year viewed as `dayRange` does; days of another year keep it', () => {
+    const january = periodOf('month', d(2026, 1, 1));
+    const window = customPeriod(d(2026, 1, 1), d(2026, 1, 10));
+    expect(comparedText(window, january, false)).toBe(dayRange(window));
+    expect(comparedText(customPeriod(d(2025, 12, 28), d(2026, 1, 3)), january, false)).toBe(
+      '28/12/2025 – 03/01/2026',
+    );
   });
 });
 
