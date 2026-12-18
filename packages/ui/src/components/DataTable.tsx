@@ -61,7 +61,7 @@ interface DataTableProps<Row extends RowData> {
   getRowId?: (row: Row, index: number) => string;
   /**
    * The row, by its `getRowId`, whose details are open beside the table: painted as the chosen
-   * row, and `aria-current`.
+   * row, and `aria-current`. Past the rows shown, the table shows the hundreds down to it.
    */
   selectedId?: string;
   initialSort?: DataTableSort;
@@ -168,6 +168,20 @@ export function DataTable<Row extends RowData>({
     enableSortingRemoval: true,
     sortDescFirst: false,
   });
+  // The chosen row is drawn, the table going down to its hundred: chosen from outside the table (an
+  // appointment just made), it may lie past the rows shown (review of PR 1831). Once a choice and a
+  // start over (`resetKey`), so "Hiện thêm" and a sort after it keep their count.
+  const [reached, setReached] = useState<readonly [string, string | undefined]>();
+  if (selectedId !== undefined && (reached?.[0] !== selectedId || reached[1] !== resetKey)) {
+    const at = table.getRowModel().rows.findIndex((row) => row.id === selectedId);
+    if (at >= 0) {
+      setReached([selectedId, resetKey]);
+      // A start over in this render has the count of its first hundred, whatever `limit` says.
+      if (at >= (limitKey === resetKey ? limit : SHOW_MORE_STEP)) {
+        setLimit(Math.ceil((at + 1) / SHOW_MORE_STEP) * SHOW_MORE_STEP);
+      }
+    }
+  }
 
   const textAlign = (column: DataTableColumn<Row>) =>
     column.align === 'end' ? 'text-right' : 'text-left';

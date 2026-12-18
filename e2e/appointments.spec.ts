@@ -4,12 +4,15 @@ import {
   createKycCustomer,
   discoveryFacts,
   discoveryOutput,
+  gotoDemo,
   lowestContrast,
+  markOs,
   panelOf,
   pickFirstRm,
   pickScope,
   pressButton,
   scopePill,
+  sticksOut,
   stubChatGptWeb,
   tabKey,
 } from './support';
@@ -926,6 +929,73 @@ test('a list on a group of Điểm nhấn names both filters when empty, and let
   const made = list.locator('tbody tr[aria-current="true"]');
   await expect(made).toHaveCount(1);
   await expect(made).toContainText(f.name);
+});
+
+// Review #1831: the list draws its first hundred rows, the latest first; an appointment made on a
+// day past them, the list left on the month as luật 2 of Điểm nhấn opens it, is drawn down to and
+// chosen, not left out of sight until "Hiện thêm".
+test('an appointment made past the first hundred rows of the month is in the list, chosen', async ({
+  page,
+}) => {
+  const { list, detail } = screen(page);
+  // One appointment gone by with no outcome, for luật 2 to name.
+  const past = await fillAppointment(page, '10/9');
+  await past.create.click();
+  await expect(past.dialog).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await nav.getByRole('link', { name: 'Tổng quan' }).click();
+  await page
+    .getByRole('region', { name: 'Điểm nhấn' })
+    .getByRole('link')
+    .filter({ hasText: 'buổi hẹn đã qua chưa ghi kết quả' })
+    .click();
+  await expect(page.getByRole('region', { name: 'Danh sách lịch hẹn' })).toContainText(
+    'Đang lọc: Chưa ghi kết quả',
+  );
+
+  const f = await fillAppointment(page, '20/9');
+  await f.create.click();
+  await expect(f.dialog).toHaveCount(0);
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText(`20/09/2026 · ${f.name}`);
+  const made = list.locator('tbody tr[aria-current="true"]');
+  await expect(made).toContainText(f.name);
+  // Past the first hundred, as the case means it.
+  const at = await made.evaluate((row) => [...row.parentElement!.children].indexOf(row));
+  expect(at).toBeGreaterThanOrEqual(100);
+  await expect(page.getByText(/^Đang hiện \d+ \/ [\d,]+ lịch$/)).toHaveText(
+    new RegExp(`^Đang hiện ${Math.ceil((at + 1) / 100) * 100} / `),
+  );
+});
+
+// Review #1895: in the smallest window of the app (tauri.conf.json, 1 100 × 700) today's day of the
+// month calendar keeps its number, "· hôm nay" and its count inside it, in either language and with
+// the tokens of either system (the system font of macOS is wider than Segoe UI): the tag goes under
+// the line of the day and its count, which stays beside the day as in every other day. Every case
+// is read before one check, so a run names all that fail.
+test("today's day of the month calendar down to 1 100 × 700, either language and system: its count inside, beside the day", async ({
+  page,
+}) => {
+  const found: Record<string, string[]> = {};
+  for (const currency of ['VND', 'USD'] as const) {
+    await gotoDemo(page, currency, '#/appointments');
+    const today = page.getByRole('main').locator('[aria-current="date"]');
+    const count = today.locator('b');
+    for (const width of [1100, 1280, 1440]) {
+      await page.setViewportSize({ width, height: width === 1100 ? 700 : 900 });
+      for (const os of ['win', 'mac'] as const) {
+        await markOs(page, os);
+        await expect(count).toHaveText(/\d/);
+        // On the first line, beside the day: as high as the cell's edge and padding.
+        const [cell, number] = [await today.boundingBox(), await count.boundingBox()];
+        const beside = number!.y - cell!.y < 12;
+        found[`${currency} ${os} ${width}`] = [
+          ...(await sticksOut(today)),
+          ...(beside ? [] : ['count not beside the day']),
+        ];
+      }
+    }
+  }
+  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
 });
 
 test('an appointment for an RM outside the scope says so; the scope stays', async ({ page }) => {

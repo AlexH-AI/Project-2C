@@ -239,6 +239,19 @@ function StageCause({ transition }: { transition: StageTransition }) {
 }
 
 /**
+ * What a meeting's line says, its lines kept (DR6-190); none when it says nothing (a meeting gone by
+ * with no note nor next step), since an empty item of the row would set "Hẹn tiếp →" off its edge.
+ */
+function MeetingSaid({ text }: { text: string }) {
+  if (text === '') return null;
+  return (
+    <span className="whitespace-pre-line">
+      <ReadDots text={text} />
+    </span>
+  );
+}
+
+/**
  * A meeting's own line: the trigger while planned, else its note and next step. What the RM typed
  * shows as dots while the customer-name mask is on (VA6a); the name of a trigger kind stays.
  */
@@ -379,9 +392,7 @@ export function Timeline({
                 <span className="flex flex-wrap items-baseline gap-x-2 wrap-anywhere text-fg-2">
                   {/* One item of the row: its lines kept (DR6-190), the dots of the mask in the
                       sentence rather than items of their own (NEON-1790-1). */}
-                  <span className="whitespace-pre-line">
-                    <ReadDots text={meetingText(event.appointment, masked)} />
-                  </span>
+                  <MeetingSaid text={meetingText(event.appointment, masked)} />
                   <NextButton
                     appointment={event.appointment}
                     today={today}

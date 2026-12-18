@@ -80,6 +80,18 @@ test('the profile has three columns at 1 440 × 900, two at 1 100', async ({ pag
  * recorded where the meetings are; then back on the profile of the customer.
  */
 async function meetWith(page: Page, text: string, note = text) {
+  await recordToday(page, async (outcome) => {
+    await outcome
+      .getByRole('radiogroup', { name: 'Nhóm sau cuộc gặp' })
+      .getByRole('radio', { name: 'N4 giữ nguyên' })
+      .check();
+    await outcome.getByRole('textbox', { name: /^Việc tiếp theo/ }).fill(text);
+    await outcome.getByRole('textbox', { name: 'Ghi chú cuộc gặp' }).fill(note);
+  });
+}
+
+/** Books the open customer for today, records the outcome `fill` gives, and opens its profile again. */
+async function recordToday(page: Page, fill: (outcome: Locator) => Promise<void>) {
   await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
   const booking = page.getByRole('dialog');
   await booking.getByRole('textbox', { name: /^Ngày/ }).fill('15/9');
@@ -100,12 +112,7 @@ async function meetWith(page: Page, text: string, note = text) {
   const detail = page.getByRole('complementary', { name: 'Chi tiết lịch hẹn' });
   await detail.getByRole('button', { name: 'Ghi kết quả' }).click();
   const outcome = page.getByRole('dialog', { name: 'Kết quả cuộc gặp' });
-  await outcome
-    .getByRole('radiogroup', { name: 'Nhóm sau cuộc gặp' })
-    .getByRole('radio', { name: 'N4 giữ nguyên' })
-    .check();
-  await outcome.getByRole('textbox', { name: /^Việc tiếp theo/ }).fill(text);
-  await outcome.getByRole('textbox', { name: 'Ghi chú cuộc gặp' }).fill(note);
+  await fill(outcome);
   await outcome.getByRole('button', { name: 'Lưu kết quả' }).click();
   await expect(outcome).toHaveCount(0);
   await detail.getByRole('link', { name: 'Hồ sơ KH →' }).click();
@@ -321,6 +328,24 @@ test('the timeline keeps the lines of a meeting note, at LF and at U+2028', asyn
   expect(await meeting.innerText()).toContain(
     'Dòng một\nDòng hai\nDòng ba · việc tiếp theo: Gọi lại',
   );
+});
+
+// Review #1792: a meeting whose line says nothing (cancelled, no note, no next step) draws no empty
+// item before "Hẹn tiếp →", which then starts its row as it does on a row with nothing before it.
+test('"Hẹn tiếp →" of a meeting that says nothing starts its row', async ({ page }) => {
+  await createCustomer(page);
+  await recordToday(page, async (outcome) => {
+    await outcome
+      .getByRole('radiogroup', { name: 'Trạng thái' })
+      .getByRole('radio', { name: 'Hủy', exact: true })
+      .check();
+  });
+  const next = card(page, 'Dòng thời gian').getByRole('button', { name: /^Hẹn tiếp sau lịch/ });
+  await expect(next).toHaveText('Hẹn tiếp →');
+  const row = next.locator('..');
+  await expect(row).toHaveText('Hẹn tiếp →');
+  const [button, line] = [await next.boundingBox(), await row.boundingBox()];
+  expect(button!.x - line!.x).toBeCloseTo(0, 1);
 });
 
 // DR6-195 (CLR6-D12): a customer never changed stage has entered its stage on the day it was
