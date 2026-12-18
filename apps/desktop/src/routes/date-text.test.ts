@@ -16,7 +16,7 @@ import { t } from '../i18n';
 import { appLanguage, setDataCurrency } from '../i18n/language';
 import { dateReading } from './appointments/AppointmentDialog';
 import { readScheduleDate } from './appointments/appointment-form';
-import { dateRead } from './date-text';
+import { dateRead, dateReadText } from './date-text';
 import { periodName } from './overview/overview-view';
 
 /** Runs `check` with the interface in `language`, then back to Vietnamese. */
@@ -117,6 +117,14 @@ describe('a day read back under a date field', () => {
       expect(dateReading(monday)).toBe('Mon 9 Nov 2026 · 3 days ago');
       expect(dateRead(friday.date)).toBe('Fri 13 Nov 2026');
     });
+  });
+
+  // The date alone, as `dateReading` writes it after its own words (review of PR 1909).
+  it('writes the date of a day read back in the language of this run, without its weekday', () => {
+    inLanguage('vi', () => expect(dateReadText(calendarDate(2026, 11, 13))).toBe('13/11/2026'));
+    inLanguage('en', () =>
+      expect(dateReadText(calendarDate(2026, 11, 13))).toBe('Fri 13 Nov 2026'),
+    );
   });
 
   it('says today, and days ahead in the plural', () => {

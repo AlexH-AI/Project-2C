@@ -325,11 +325,7 @@ function RetryAlert({
       icon="alert"
       title={children}
       action={
-        <Button
-          size="sm"
-          aria-disabled={!retryOn || undefined}
-          onClick={() => retryOn && onRetry()}
-        >
+        <Button size="sm" aria-disabled={!retryOn || undefined} onClick={onRetry}>
           {t('aiPanel.retry')}
         </Button>
       }
@@ -579,7 +575,7 @@ export function KycIntelligence({
           id={webStartId}
           disabled={blocked}
           aria-disabled={waits || undefined}
-          onClick={() => ready && void startWeb()}
+          onClick={() => void startWeb()}
         >
           {t('aiPanel.web.start')}
         </Button>
@@ -588,7 +584,7 @@ export function KycIntelligence({
           variant={view.button.primary ? 'primary' : 'default'}
           disabled={blocked}
           aria-disabled={waits || undefined}
-          onClick={() => ready && analyse()}
+          onClick={analyse}
         >
           {t(view.button.again ? 'aiPanel.reanalyse' : 'aiPanel.analyse')}
         </Button>

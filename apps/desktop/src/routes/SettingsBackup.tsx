@@ -217,9 +217,7 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
         <Button
           disabled={busy === 'export'}
           aria-disabled={busy === 'read' || undefined}
-          onClick={() => {
-            if (busy === null) input.current?.click();
-          }}
+          onClick={() => input.current?.click()}
         >
           {busy === 'read' ? t('settings.backup.reading') : t('settings.backup.importOpen')}
         </Button>

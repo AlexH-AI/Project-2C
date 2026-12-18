@@ -716,6 +716,7 @@ export const vi = {
     'Không đánh dấu mâu thuẫn được: "{field}" chưa có giá trị, hoặc giá trị mới trùng giá trị đang có. Hãy dùng "Cập nhật".',
   // AI trích xuất on a KYC note (spec Phase 5 §8, mockup ai.html 3b–3f).
   'extraction.button': 'AI trích xuất',
+  'extraction.order': 'ghi chú thứ {number}',
   'extraction.tooShort': 'Ghi chú quá ngắn',
   'extraction.running': 'Đang trích xuất…',
   'extraction.proposals': 'Đề xuất của AI',

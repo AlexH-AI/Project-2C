@@ -17,7 +17,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   currentFactRecords,
-  extractionLabel,
+  extractionLabels,
   factCodeTarget,
   factInEffect,
   factInWords,
@@ -765,11 +765,34 @@ describe('fact codes F{seq} (spec Phase 5 §6.1, mockup ai.html 3a)', () => {
 });
 
 // NEON-1790-5 (T-619): the button AI trích xuất of each note of the timeline, as a screen reader
-// reads it: its words, then the day of its note (CLR6-D5).
-describe('extractionLabel', () => {
+// reads it: its words, then the day of its note (CLR6-D5); notes of one day apart by the order they
+// were saved (DR6-184, T-621).
+describe('extractionLabels', () => {
+  const note = (id: string, date: CalendarDate, source: KycNoteRecord['source'] = 'RM') => ({
+    id,
+    text: id,
+    createdDate: date,
+    source,
+  });
+
   it('names the button by its words, then the day of the note', () => {
-    expect([day(9, 14), day(9, 15)].map((createdDate) => extractionLabel({ createdDate }))).toEqual(
-      ['AI trích xuất · 14/09/2026', 'AI trích xuất · 15/09/2026'],
-    );
+    const notes = [note('n1', day(9, 14)), note('n2', day(9, 15))];
+    expect(notes.map(extractionLabels(notes, ['n1', 'n2']))).toEqual([
+      'AI trích xuất · 14/09/2026',
+      'AI trích xuất · 15/09/2026',
+    ]);
+  });
+
+  it('tells notes of one day apart by the order they were saved, among the notes the RM wrote', () => {
+    const later = note('n3', day(9, 14));
+    const first = note('n1', day(9, 14));
+    const next = note('n2', day(9, 15));
+    const notes = [later, note('s1', day(9, 14), 'SYSTEM'), first, next];
+    const label = extractionLabels(notes, ['s1', 'n1', 'n2', 'n3']);
+    expect([later, first, next].map(label)).toEqual([
+      'AI trích xuất · 14/09/2026 · ghi chú thứ 2',
+      'AI trích xuất · 14/09/2026 · ghi chú thứ 1',
+      'AI trích xuất · 15/09/2026',
+    ]);
   });
 });

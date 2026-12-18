@@ -53,6 +53,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `StateNote.tsx` — StateNote; types StateNoteIcon
   - `TextField.tsx` — TextField
   - `Toast.tsx` — Toast
+  - `button-press.ts` — offByAria, pressWhenOn
   - `chart-theme.ts` — SERIES_TOKENS, chartTheme
   - `compare-cells.ts` — compareCells, compareCellsThen; types CellValues, CellKind
   - `dialog-focus.ts` — openingFocus, focusBack

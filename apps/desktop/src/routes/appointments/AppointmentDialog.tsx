@@ -9,7 +9,6 @@ import {
 import {
   appointmentGroup,
   formatDate,
-  formatDateRead,
   formatDayMonth,
   isRm,
   normalizeText,
@@ -21,11 +20,11 @@ import { MoneyField } from '../MoneyField';
 import { amountRead, formRefusal } from '../money-view';
 import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
-import { appLanguage } from '../../i18n/language';
 import { CustomerName, ReadDots, useMasked } from '../../shell/NameMask';
 import { rmOptions } from '../../shell/scope';
 import { routeToHash } from '../../shell/routes';
 import { ALERT, FOCUS, LINK } from '../classes';
+import { dateReadText } from '../date-text';
 import { Actions, FailureAlert, useSaveFailure } from '../customers/CustomerDialogs';
 import { stageBadge } from '../stage-badge';
 import {
@@ -68,7 +67,7 @@ export function dateReading(date: Extract<ScheduleDate, { ok: true }>): string {
         });
   return t('appointmentForm.dateRead', {
     weekday: t(`weekdayLong.${date.weekday}`),
-    date: formatDateRead(date.date, appLanguage()),
+    date: dateReadText(date.date),
     when,
   });
 }

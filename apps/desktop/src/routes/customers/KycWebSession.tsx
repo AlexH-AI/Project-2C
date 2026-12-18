@@ -78,7 +78,6 @@ export function KycWebSession({
   };
   const blank = isBlankWebAnswer(pasted);
   const check = () => {
-    if (blank) return;
     const outcome = saveChatGptAnswer(app, web, pasted);
     onChecked(outcome);
     const next = webAfter(web, outcome);

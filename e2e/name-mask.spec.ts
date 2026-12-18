@@ -263,10 +263,22 @@ test('what was typed or written by the AI shows as dots: a note, a trigger, KYC 
   await expect(another).toContainText(`Đang có: ${HIDDEN}`);
   await expect(another).not.toContainText('Bác sĩ');
   await another.getByRole('textbox', { name: 'Giá trị' }).fill('Kỹ sư');
+  await another.getByRole('radio', { name: /Đánh dấu mâu thuẫn/ }).check();
   await another.getByRole('button', { name: 'Thêm dữ kiện' }).click();
   await expect(another.getByRole('list', { name: 'Dữ kiện từ ghi chú này' })).toContainText(
     `Nghề nghiệp${HIDDEN}`,
   );
+  // Each value of a trường in conflict, a choice in words of Giải quyết: dots, read "đã ẩn" (DS-52,
+  // T-621).
+  await another.getByRole('textbox', { name: 'Ghi chú' }).fill('Khách đổi nghề');
+  await another.getByRole('button', { name: 'Lưu ghi chú' }).click();
+  await expect(another).toBeHidden();
+  await kyc.getByRole('button', { name: 'Giải quyết · Nghề nghiệp' }).click();
+  const resolve = page.getByRole('dialog', { name: 'Giải quyết · Nghề nghiệp' });
+  await expect(resolve).toContainText(`"${HIDDEN}"`);
+  await expect(resolve.getByRole('radio', { name: /^" ?đã ẩn ?"/ })).toHaveCount(2);
+  await expect(resolve).not.toContainText('Kỹ sư');
+  await expect(resolve).not.toContainText('Bác sĩ');
   await page.keyboard.press('Escape');
 });
 

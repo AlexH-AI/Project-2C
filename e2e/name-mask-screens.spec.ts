@@ -81,6 +81,15 @@ test('masked, no full name of a seeded customer is left on any screen nor in the
     await dialogShowsNone(page, names, action, () =>
       detail(page).getByRole('button', { name: action, exact: true }).click(),
     );
+  // The reason of a move, read back as Các lần hẹn trước will show it: dots, read "đã ẩn" (DS-52,
+  // T-621).
+  await detail(page).getByRole('button', { name: 'Dời lịch', exact: true }).click();
+  const moving = page.getByRole('dialog');
+  await moving.getByRole('textbox', { name: /^Lý do dời/ }).fill('Khách bận họp');
+  await expect(moving).toContainText(`Ghi chú: ${HIDDEN}`);
+  await expect(moving).not.toContainText('Khách bận họp');
+  await page.keyboard.press('Escape');
+  await expect(moving).toHaveCount(0);
   await dialogShowsNone(page, names, 'Lịch hẹn mới', () =>
     page.getByRole('button', { name: '+ Lịch hẹn' }).click(),
   );
