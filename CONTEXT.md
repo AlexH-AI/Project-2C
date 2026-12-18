@@ -250,7 +250,7 @@ Forecast và mục tiêu (phần D):
 | Còn thiếu | Remaining | |
 | Nhịp cần mỗi tuần | Needed per week | |
 | Thiếu case size | Missing case size | |
-| KPI tháng · đạt | KPI · achieved | cột của Sổ số: tiêu đề một dòng, bảng vừa cửa sổ 1 100 px (G-15) |
+| KPI tháng · đạt | KPI · achieved | cột của Sổ số: tiêu đề một dòng, bảng vừa cửa sổ 1 100 px (G-15); bảng ở trang 1 của Bản tin lấy cùng cột, cùng tiêu đề |
 | HĐ phát hành / HĐ hủy / Tỷ lệ hủy (tiêu đề bảng Kết quả của Sổ số) | Issued / Cancelled / Cancel rate | chỉ trên màn Sổ số, bảng Kết quả: tiêu đề một dòng, bảng vừa 1 100 px với font hệ thống của macOS; Tổng quan, Bản tin, Excel, câu chú thích giữ thuật ngữ đủ (Owner 18/12, G-15) |
 
 Báo cáo (phần E):
@@ -360,6 +360,16 @@ Cài đặt, dữ liệu, Thùng rác:
 | Thiết lập ban đầu | Setup | phần G |
 | Thiết lập lại từ đầu | Start over | phần G |
 | Trắng / Dữ liệu mẫu / File backup | Start empty / Sample data / From a backup file | nguồn dữ liệu của wizard |
+| File dữ liệu / Vị trí / Lưu lần cuối / Nội dung | Data file / Location / Last saved / Contents | thẻ của Cài đặt → Dữ liệu, mockup `#english` (G-16a) |
+| Backup tự động | Automatic backup | (G-16a) |
+| Gói OpenCode: Gói Go / Credit | OpenCode plan: Go plan / Credit | (G-16a) |
+| Kiểm tra kết nối | Check connection | Cài đặt → AI (G-16a) |
+| Dữ liệu gửi đi | Data sent | Cài đặt → AI (G-16a) |
+| Bản ghi / Loại bản ghi | Record / Record kind | Thùng rác (G-16a) |
+| Thuộc / Xóa lúc | Belongs to / Deleted | cột của Thùng rác (G-16a) |
+| Xóa hẳn | Delete for good | Dọn sạch Thùng rác (G-16a) |
+| Giữ lại khi dọn | Kept when emptying | bản ghi còn được dùng, TR-12 (G-16a) |
+| NẠP LẠI / DỌN SẠCH | RELOAD / EMPTY TRASH | chữ gõ để xác nhận (G-16a) |
 
 Nút và chữ chung:
 

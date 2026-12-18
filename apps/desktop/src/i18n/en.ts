@@ -226,7 +226,8 @@ export const en: EnglishMessages = {
   'reports.ledger.appointments': 'Total appointments',
   'reports.ledger.open': 'Open customers',
   // A heading of one line (review of PR 1402) in a table that fits the window of 1 100 px: KPI alone,
-  // as the Excel file's "KPI achieved".
+  // as the Excel file's "KPI achieved". Page 1 of the Briefing takes the same column
+  // (`pageColumns` of BriefPages.tsx).
   'reports.ledger.target': 'KPI · achieved',
   // The table Results on the screen of the Ledger only, so it fits 1 100 px with the system font of
   // macOS (Owner, 18/12/2026, T-612); the Overview, the Briefing, the Excel file and the note keep
@@ -693,15 +694,15 @@ export const en: EnglishMessages = {
   'trash.purge.backup':
     'The app first backs up the data file to the backups folder of the data folder (its path is in Settings → Data). To get the data back as it was before emptying: copy that backup over project2c.db in the data folder while the app is closed (the changes made since are lost).',
   'storage.saveDiskFull':
-    'The data was not saved to the file: the disk that holds the data folder is full. Delete some files on that disk (for example old files in the exports folder of the data folder; its path is in Settings → Data). The data is still in the app and will be saved with the next change.',
+    'The data was not saved to the file: the disk that holds the data folder is full. Delete some files on that disk (for example old files in the exports folder, in the folder that holds the file shown in Settings → Data → Location). The data is still in the app and will be saved with the next change.',
   'storage.saveReadOnly':
-    "The data was not saved to the file: the data file (Settings → Data) is read-only or locked, or the user account in use may not write or delete it. Turn read-only off (Windows: right-click the file → Properties → clear Read-only; macOS: select the file in Finder → Get Info → clear Locked, give Read & Write) or ask the computer's administrator to give the rights back. The data is still in the app and will be saved with the next change.",
+    "The data was not saved to the file: the data file (Settings → Data → Location) is read-only or locked, or the user account in use may not write or delete it. Turn read-only off (Windows: right-click the file → Properties → clear Read-only; macOS: select the file in Finder → Get Info → clear Locked, give Read & Write) or ask the computer's administrator to give the rights back. The data is still in the app and will be saved with the next change.",
   'storage.saveFolderReadOnly':
     "The data was not saved to the file: the data folder (its path is in Settings → Data) does not let the user account in use create new files in it. Ask the computer's administrator to give back the right to write to it. The data is still in the app and will be saved with the next change.",
   'close.unsavedBodyDiskFull':
-    'The latest changes were not written to the file because the disk that holds the data folder is full. Delete some files on that disk (for example old files in the exports folder of the data folder; its path is in Settings → Data), then choose Try again, or close the app and drop the unsaved changes.',
+    'The latest changes were not written to the file because the disk that holds the data folder is full. Delete some files on that disk (for example old files in the exports folder, in the folder that holds the file shown in Settings → Data → Location), then choose Try again, or close the app and drop the unsaved changes.',
   'close.unsavedBodyReadOnly':
-    "The latest changes were not written to the file because the data file (Settings → Data) is read-only or locked, or the user account in use may not write or delete it. Turn read-only off (Windows: right-click the file → Properties → clear Read-only; macOS: select the file in Finder → Get Info → clear Locked, give Read & Write) or ask the computer's administrator to give the rights back, then choose Try again. Or close the app and drop the unsaved changes.",
+    "The latest changes were not written to the file because the data file (Settings → Data → Location) is read-only or locked, or the user account in use may not write or delete it. Turn read-only off (Windows: right-click the file → Properties → clear Read-only; macOS: select the file in Finder → Get Info → clear Locked, give Read & Write) or ask the computer's administrator to give the rights back, then choose Try again. Or close the app and drop the unsaved changes.",
   'close.unsavedBodyFolderReadOnly':
     "The latest changes were not written to the file because the data folder (its path is in Settings → Data) does not let the user account in use create new files in it. Ask the computer's administrator to give back the right to write to it, then choose Try again. Or close the app and drop the unsaved changes.",
   // The next step of an empty place, and the filter it names (VA3c, mockup components.html 09).
@@ -1205,7 +1206,7 @@ export const en: EnglishMessages = {
   'storage.damaged': 'The data file is damaged',
   'storage.fileInUse': 'Another program is holding the data file',
   'storage.accessDenied': 'The app may not write to the data folder',
-  'storage.alreadyOpen': 'Project-2C is already open in another window',
+  'storage.alreadyOpen': 'Heritas L-CRM is already open in another window',
   'storage.alreadyOpenHelp':
     'Use that window. The app reads and writes nothing in this one; close it. If that window reports an error opening the data, close both windows, then open the app again.',
   'storage.tooNew': 'The data file was made by a newer version of the app',
@@ -2076,7 +2077,7 @@ export const en: EnglishMessages = {
   'person.deleteSub': '{role} · {team}',
   'person.deleteBody':
     'A soft delete: the staff member leaves the lists and past data stays; restore them in Settings → Trash.',
-  'person.inUse': 'Cannot delete yet — this {role} still has data',
+  'person.inUse': 'Cannot delete yet — this staff member ({role}) still has data',
   'person.inUseCustomers': {
     one: '{count} assigned customer',
     other: '{count} assigned customers',
@@ -2114,4 +2115,398 @@ export const en: EnglishMessages = {
   'error.TEAM_HAS_MEMBERS':
     'The team still has staff: move or delete all of them before deleting the team.',
   'error.TEAM_REQUIRED': 'Every {role} must belong to a team.',
+  // G-16a: Settings (Data, AI, Trash) and the messages of a refused command, in the terms of
+  // `CONTEXT.md` § Ngôn ngữ và thuật ngữ tiếng Anh; Data in the words of mockup ngon-ngu-tien-te.html
+  // `#english`. Two counts or more in one sentence take no plural form (ADR-0018 §9): a label goes
+  // before each, so that none reads "1 teams".
+  'settings.nav.label': 'Settings sections',
+  'settings.nav.data': 'Data',
+  'settings.nav.ai': 'AI',
+  'settings.nav.trash': 'Trash',
+  'settings.file.title': 'Data file',
+  'settings.file.schema': 'schema v{version}',
+  'settings.file.location': 'Location',
+  'settings.file.lastSave': 'Last saved',
+  'settings.file.lastSaveValue': '{time} · {size}',
+  'settings.file.notSaved': '—',
+  'settings.file.content': 'Contents',
+  'settings.file.autoBackup': 'Automatic backup',
+  // The folder of the backups follows it, then `settings.file.latest`.
+  'settings.file.autoBackupValue': 'Each time the app opens · the 10 newest kept in',
+  'settings.file.latest': '· newest {file}',
+  'settings.file.openFolder': 'Open folder',
+  'settings.file.openFailed': 'Could not open the folder.',
+  'settings.backup.title': 'Export / import backup',
+  'settings.backup.meta': '.p2cbackup file',
+  'settings.backup.export': 'Export backup',
+  'settings.backup.exportHelpWeb': 'Downloads all the data (soft-deleted records included).',
+  'settings.backup.exporting': 'Exporting…',
+  'settings.backup.exported': 'Backup exported: {where} · {size}',
+  'settings.backup.import': 'Import backup',
+  'settings.backup.importHelp':
+    'Replaces all current data with the data in the file. The file must use {currency}.',
+  'settings.backup.importHelpBackup': 'The app backs up first.',
+  'settings.backup.importOpen': 'Choose file…',
+  'settings.backup.reading': 'Reading the file…',
+  'settings.backup.confirmTitle': 'Replace all data?',
+  'settings.backup.exportedAt': 'Exported',
+  'settings.backup.version': 'Version',
+  'settings.backup.versionSame': 'schema v{version} (same as the app)',
+  'settings.backup.versionOlder':
+    'schema v{version} (this app v{supported}): the app upgrades the data after importing',
+  'settings.backup.inFile': 'In the file',
+  'settings.backup.current': 'Current',
+  'settings.backup.counts':
+    'Teams: {teams} · staff: {people} · customers: {customers} · appointments: {appointments} · policies: {policies}',
+  'settings.backup.lossWarning': 'Every change after {date} will be gone from the app',
+  'settings.backup.confirmWeb':
+    'The web version saves no file: the data lives in the browser only. Importing does not merge data.',
+  'settings.backup.cancel': 'Cancel',
+  'settings.backup.confirm': 'Replace data',
+  'settings.backup.confirmWithBackup': 'Back up and replace data',
+  'settings.backup.running': 'Importing…',
+  'settings.backup.done': 'Imported the backup exported at {date}.',
+  'settings.backup.failed': 'The backup was not imported. Your current data has not changed.',
+  'settings.backup.failedUnsaved':
+    'Not imported: the last save failed, so the backup would miss those changes. Choose "Try again" on the warning at the top of the screen; once it saves, import again. Your current data has not changed.',
+  'settings.backup.refusedTitle': 'Cannot import the file',
+  'settings.backup.tooNewHelp':
+    'Update the app, then import again. Your current data has not changed.',
+  'settings.backup.tooLargeHelp':
+    'A Heritas L-CRM backup is much smaller: check the file you chose. Your current data has not changed.',
+  'settings.backup.invalid': 'The file is damaged or not a Heritas L-CRM backup',
+  'settings.backup.invalidHelp':
+    'Only .p2cbackup files exported by Heritas L-CRM are accepted (not the .p2backup files of Project-2). Your current data has not changed.',
+  'settings.backup.close': 'Close',
+  'settings.demo.reload': 'Reload sample data',
+  'settings.demo.reloadHelp':
+    'Deletes the current data and creates the {currency} sample set again.',
+  'settings.demo.reloadHelpBackup': 'The app backs up first.',
+  'settings.demo.reloadOpen': 'Reload…',
+  'settings.demo.confirmTitle': 'Reload sample data?',
+  'settings.demo.confirmBody':
+    'All the current data (customers: {customers}, appointments: {appointments}, policies: {policies}) is replaced with new sample data, anchored on {date}.',
+  'settings.demo.confirmWeb': 'The web version saves no file: the data lives in the browser only.',
+  'settings.demo.confirmWordLabel': 'Type {word} to confirm',
+  'settings.demo.confirmWord': 'RELOAD',
+  'settings.demo.cancel': 'Cancel',
+  'settings.demo.confirm': 'Reload',
+  'settings.demo.confirmWithBackup': 'Back up and reload',
+  'settings.demo.running': 'Reloading…',
+  'settings.demo.done': 'Sample data reloaded, anchored on {date}.',
+  'settings.demo.failed': 'The sample data was not reloaded. Your current data has not changed.',
+  'settings.demo.failedUnsaved':
+    'Not reloaded: the last save failed, so the backup would miss those changes. Choose "Try again" on the warning at the top of the screen; once it saves, reload again. Your current data has not changed.',
+  'settingsAi.invalid':
+    'The saved AI settings are not valid — using the defaults: {defaults}. Choose again to save.',
+  'settingsAi.invalidModel':
+    'The saved AI settings are not valid (the model "{model}" is no longer in the list) — using the defaults: {defaults}. Choose again to save.',
+  'settingsAi.defaults': '{provider} · {model} · {reasoning}',
+  'settingsAi.modelTitle': 'Provider & model',
+  'settingsAi.modelMeta': 'saved as soon as changed · goes with the backup',
+  'settingsAi.provider': 'Provider',
+  'settingsAi.provider.MOCK': 'Mock',
+  'settingsAi.provider.OPENCODE_GO': 'OpenCode',
+  'settingsAi.providerHelp.OPENCODE_GO':
+    'OpenCode: calls a real model through an OpenCode account. Mock: fixed sample text, no network calls — only for trying the app.',
+  'settingsAi.providerHelp.MOCK':
+    'Mock results always carry the Mock label in the panel and the history.',
+  'settingsAi.plan': 'OpenCode plan',
+  'settingsAi.plan.CREDIT': 'Credit',
+  'settingsAi.planHelp':
+    'Go plan: paid monthly, with usage limits. Credit: taken from the credit balance of the account (see the balance on the OpenCode dashboard). The same API key, the same list of models.',
+  'settingsAi.model': 'Model',
+  'settingsAi.modelDefault': '{label} · default',
+  'settingsAi.modelHelp': 'A fixed list: {models}',
+  'settingsAi.modelMock': 'Used only with OpenCode (the value is kept).',
+  'settingsAi.reasoning': 'Reasoning',
+  'settingsAi.reasoning.DEFAULT': 'Default',
+  'settingsAi.reasoning.LOW': 'Low',
+  'settingsAi.reasoning.MEDIUM': 'Medium',
+  'settingsAi.reasoning.HIGH': 'High',
+  'settingsAi.reasoningOff':
+    'This model has not been checked with a reasoning level — the app uses Default (sends none). When the model supports it: Default · Low · Medium · High.',
+  'settingsAi.keyTitle': 'OpenCode API key',
+  'settingsAi.keyStored': 'Key stored',
+  'settingsAi.keyMissing': 'No key yet',
+  'settingsAi.keyNew': 'New key',
+  'settingsAi.key': 'Key',
+  'settingsAi.keyNewPlaceholder': 'Paste a new key to replace the current one',
+  'settingsAi.keyPlaceholder': 'Paste the OpenCode key',
+  'settingsAi.keySave': 'Save key',
+  'settingsAi.keyError.EMPTY': 'Enter a key.',
+  'settingsAi.keyError.TOO_LONG': 'The key is over 512 characters — check what you pasted.',
+  'settingsAi.keyError.NOT_ASCII':
+    'A key has only ASCII letters, digits and symbols — check what you pasted.',
+  'settingsAi.keySaved': 'Key saved.',
+  'settingsAi.keyDelete': 'Delete key',
+  'settingsAi.keyDeleteOpen': 'Delete key…',
+  'settingsAi.keyDeleteTitle': 'Delete the OpenCode API key?',
+  'settingsAi.keyDeleteSub': 'on this computer only',
+  // Quotes `aiError.AI_NO_KEY`.
+  'settingsAi.keyDeleteBody':
+    'Once it is deleted, Analyze and AI extraction with OpenCode say "No OpenCode API key yet" until a new key is entered. The analysis history does not change.',
+  'settingsAi.cancel': 'Cancel',
+  'settingsAi.checkTitle': 'Check connection',
+  'settingsAi.checkMeta': 'with the plan chosen',
+  'settingsAi.check': 'Check connection',
+  'settingsAi.checkRunning': 'Checking…',
+  'settingsAi.checkMock': 'Mock runs in the app and needs no connection.',
+  'settingsAi.checkOk': 'Connected',
+  'settingsAi.checkOkDetail': '· {plan} · {model}',
+  'settingsAi.sentTitle': 'Data sent',
+  'settingsAi.sentAnalysisLead': 'Analyze:',
+  'settingsAi.sentAnalysis':
+    'only the confirmed KYC facts still active (field, value, date confirmed), the age instead of the birth year, and the missing categories. No name, customer ID, RM name, KYC note, appointment or policy is sent.',
+  'settingsAi.sentExtractionLead': 'AI extraction sends the note word for word to OpenCode',
+  'settingsAi.sentExtraction': '— a note may hold people’s names.',
+  'settingsAi.sentChatgptLead': 'Analyze with ChatGPT web:',
+  'settingsAi.sentChatgpt':
+    'you paste the KYC facts (no name, no customer ID) into your own ChatGPT account yourself. The app sends nothing to ChatGPT: it only copies the message and opens the page.',
+  'settingsAi.sentCheck': 'Check connection sends only the word "ping".',
+  'trash.title': 'Trash',
+  'trash.count': { one: '{count} record', other: '{count} records' },
+  'trash.help':
+    'Soft-deleted records: hidden from the lists and the metrics. Restore brings a record back as it was. Trash never empties itself; "Empty Trash…" deletes every record here for good. Export backup takes Trash along too.',
+  'trash.helpFile':
+    'Soft-deleted records: hidden from the lists and the metrics. Restore brings a record back as it was. Trash never empties itself; "Empty Trash…" deletes every record here for good, after the app backs up. Export backup takes Trash along too.',
+  'trash.reminder': {
+    one: 'Trash holds {count} record, so it opens more and more slowly. Empty it once these records need no restoring.',
+    other:
+      'Trash holds {count} records, so it opens more and more slowly. Empty it once these records need no restoring.',
+  },
+  'trash.records.customers': { one: '{count} customer', other: '{count} customers' },
+  'trash.records.appointments': { one: '{count} appointment', other: '{count} appointments' },
+  'trash.records.policies': { one: '{count} policy', other: '{count} policies' },
+  'trash.records.kycNotes': { one: '{count} KYC note', other: '{count} KYC notes' },
+  'trash.records.aiAnalyses': { one: '{count} AI analysis', other: '{count} AI analyses' },
+  'trash.records.people': { one: '{count} staff member', other: '{count} staff members' },
+  'trash.records.teams': { one: '{count} team', other: '{count} teams' },
+  'trash.kinds': 'Record kind',
+  'trash.kindCount': '{label} {count}',
+  'trash.kind.all': 'All',
+  'trash.kind.customer': 'Customer',
+  'trash.kind.appointment': 'Appointment',
+  'trash.kind.policy': 'Policy',
+  'trash.kind.person': 'Staff',
+  'trash.kind.team': 'Team',
+  'trash.search': 'Search by name',
+  'trash.searchPlaceholder': 'Search customers, staff, teams by name…',
+  'trash.table': 'Deleted records',
+  'trash.col.kind': 'Kind',
+  'trash.col.record': 'Record',
+  'trash.col.owner': 'Belongs to',
+  'trash.col.deletedAt': 'Deleted',
+  'trash.col.actions': 'Actions',
+  'trash.owner.customer': 'Customer {name}',
+  'trash.owner.rm': 'RM {name}',
+  'trash.owner.team': 'Team {name}',
+  'trash.owner.none': '—',
+  'trash.gone': '(deleted)',
+  'trash.goneAt': '(deleted {when})',
+  'trash.customer.with':
+    'restored with appointments: {appointments} · policies: {policies} · KYC notes: {kycNotes}',
+  'trash.appointment.when': '{date} {time}',
+  'trash.appointment.rf': 'counts as referral',
+  'trash.appointment.kept': 'Customer keeps {stage}',
+  'trash.appointment.stageAfter': 'stage after {stage}',
+  'trash.appointment.noChange': 'customer stage unchanged',
+  'trash.policy.title': 'Submitted {date} · {fyp}',
+  'trash.team.members': 'restored without its members — restore each one afterwards',
+  'trash.empty': 'Trash is empty',
+  'trash.emptyHelp':
+    'Deleted customers, appointments, policies, staff and teams land here and can be restored.',
+  'trash.noMatch': 'No deleted record matches.',
+  'trash.more.shown': 'Showing {count} of {total} records',
+  'trash.more.more': { one: 'Show {count} more record', other: 'Show {count} more records' },
+  'trash.more.all': { one: 'All {total} record shown', other: 'All {total} records shown' },
+  // A role after "the role", never after "this" or "is" (review of PR 1901): "is now IS" misreads.
+  'trash.blocked.rm': 'RM {name} is deleted — restore the RM first.',
+  'trash.blocked.coordinator': 'Coordinator {name} is deleted — restore them first.',
+  'trash.blocked.reviewer': 'Outcome reviewer {name} is deleted — restore them first.',
+  'trash.blocked.RM_REQUIRED':
+    '{name} now has the role {role}, which cannot have customers — change the role back to RM first.',
+  'trash.blocked.CUSTOMER_NOT_FOUND': 'Restore customer {name} first.',
+  'trash.blocked.TRANSITION_BEFORE_LATEST':
+    'The customer’s stage changed on {date}, after the day of this appointment — no stage change is recorded back in time (D10).',
+  'trash.blocked.recordedAfter':
+    'The customer’s stage changed on {date}, recorded after this appointment was deleted — no stage change is recorded back in time (D10).',
+  'trash.blocked.INVALID_TRANSITION':
+    'The customer is {from} and can only reopen at N3 — not move to {to}.',
+  'trash.blocked.INVALID_REVIEWER': 'Outcome reviewer {name} now has the role {role}.',
+  'trash.blocked.INVALID_COORDINATOR': 'Coordinator {name} now has the role {role}.',
+  'trash.blocked.OUTCOME_IN_FUTURE': 'The outcome of {date} is after today.',
+  'trash.blocked.submitted': 'Submission date {date} is after today.',
+  'trash.blocked.issued': 'Issue date {date} is after today.',
+  'trash.blocked.TEAM_NOT_FOUND': 'Restore team {name} first.',
+  'trash.blocked.teamDeletedAt': 'Restore team {name} (deleted {when}) first.',
+  'trash.blocked.TEAM_HAS_LEAD': '{team} already has TL {name}.',
+  'trash.blocked.TEAM_NAME_TAKEN': 'There is already a team {name}: rename the other team first.',
+  'trash.kept.rescheduled':
+    'Kept when emptying: the appointment of {when} was rescheduled from this one.',
+  'trash.kept.appointment':
+    'Kept when emptying: the appointment of {when} still names this person.',
+  'trash.kept.member': 'Kept when emptying: staff member {name} still belongs to this team.',
+  'trash.purge.open': 'Empty Trash…',
+  'trash.purge.title': 'Empty Trash?',
+  'trash.purge.subtitle': {
+    one: '{count} record · every kind, whatever the filter',
+    other: '{count} records · every kind, whatever the filter',
+  },
+  'trash.purge.intro': 'These records are deleted from the data for good:',
+  'trash.purge.customers': '{count} — with {parts}',
+  'trash.purge.kept': {
+    one: 'Keeping {count} record still in use',
+    other: 'Keeping {count} records still in use',
+  },
+  'trash.purge.keptHelp': 'The reason is on its row in Trash.',
+  'trash.purge.final': 'This cannot be undone',
+  'trash.purge.finalHelp':
+    'Records emptied leave Trash and cannot be restored in the app. The data in use and the metrics do not change.',
+  'trash.purge.word': 'EMPTY TRASH',
+  'trash.purge.confirm': 'Empty Trash',
+  'trash.purge.confirmWithBackup': 'Back up and empty Trash',
+  'trash.purge.running': 'Emptying…',
+  'trash.purge.failed': 'Trash was not emptied.',
+  'trash.purge.failedUnsaved':
+    'Not emptied: the last save failed, so the backup would miss those changes. Choose "Try again" on the warning at the top of the screen; once it saves, empty Trash again.',
+  'trash.purge.unchanged': 'The data has not changed.',
+  'trash.purged.title': 'Trash emptied',
+  'trash.purged.deleted': 'Deleted for good: {parts}.',
+  'trash.purged.customersWith': {
+    one: '{count} customer (with {parts})',
+    other: '{count} customers (with {parts})',
+  },
+  'trash.purged.kept': {
+    one: 'Kept {count} record still in use.',
+    other: 'Kept {count} records still in use.',
+  },
+  'trash.restore': 'Restore…',
+  'trash.restoreLabel.customer': 'Restore customer {record}',
+  'trash.restoreLabel.person': 'Restore staff member {record}',
+  'trash.restoreLabel.team': 'Restore team {record}',
+  'trash.restoreLabel.appointment': 'Restore appointment {record}',
+  'trash.restoreLabel.policy': 'Restore policy {record}',
+  'trash.restoreLabel.ofCustomer': '{label} of customer {name}',
+  'trash.restoreLabel.deletedAt': 'deleted {when}',
+  'trash.restore.confirm': 'Restore',
+  'trash.restore.title': 'Restore {name}?',
+  'trash.restore.titleAppointment': 'Restore the appointment of {when}?',
+  'trash.restore.titlePolicy': 'Restore the policy submitted {date}?',
+  'trash.restore.deleted': '{label} · deleted {when}',
+  'trash.restore.stage': 'Stage',
+  'trash.restore.rm': 'RM',
+  'trash.restore.with': 'Back with the customer',
+  'trash.restore.appointments':
+    'Appointments: {appointments} (met: {met} · counted as referral: {n})',
+  'trash.restore.customerBack':
+    'The customer and the records above go back into the lists and the metrics, each on its own date.',
+  'trash.restore.customerLeft':
+    'Appointments and policies deleted on their own before stay in Trash ({parts}); restore them separately afterwards.',
+  'trash.restore.result': 'Outcome',
+  'trash.restore.status': 'Status',
+  'trash.restore.after': 'stage after',
+  'trash.restore.stageNow': 'Current stage',
+  'trash.restore.change': 'Customer stage: {from} → {to} from {date}',
+  'trash.restore.changeRf':
+    'The stage change of the meeting is recorded again; it counts 1 referral for {name} in the period of {date}.',
+  'trash.restore.changeNoRf':
+    'The stage change of the meeting is recorded again; this stage change is not a referral.',
+  'trash.restore.keptBody':
+    'The customer is already at the stage after the meeting, so no stage change is added; this appointment is not a referral.',
+  'trash.restore.noChange': 'Customer stage unchanged',
+  'trash.restore.noChangeBody':
+    'The appointment goes back into Appointments and the customer profile on its date.',
+  'trash.restore.fyp': 'Submitted FYP',
+  'trash.restore.issued': '{status} {date} · {fyp}',
+  'trash.restore.policyBody':
+    'The policy returns to the customer profile and to the figures by its submission / issue date.',
+  'trash.restore.role': 'Role',
+  'trash.restore.team': 'Team',
+  'trash.restore.personBody':
+    'The staff member goes back into Team management; their past data stays as it was.',
+  'trash.restore.teamBody':
+    'The team goes back into Team management. Deleted members do not come back with it — restore each one afterwards.',
+  'trash.restored.customer': 'Customer {name} restored',
+  'trash.restored.appointment': 'Appointment of {when} restored',
+  'trash.restored.policy': 'Policy submitted {date} restored',
+  'trash.restored.person': 'Staff member {name} restored',
+  'trash.restored.team': 'Team {name} restored',
+  'trash.restored.with': 'with {parts}',
+  'trash.done.mark': '✓',
+  'trash.restored.openProfile': 'Open profile',
+  'trash.restored.openTeam': 'Open Team management',
+  'error.PERSON_NOT_FOUND':
+    'The staff member is no longer in the data (they may have been deleted).',
+  'error.CUSTOMER_NOT_FOUND': 'The customer is no longer in the data (they may have been deleted).',
+  'error.INVALID_DATE': 'The date is not valid.',
+  'error.DATE_IN_FUTURE':
+    'This date is after today: record only what has happened, today or earlier.',
+  'error.INVALID_TRANSITION':
+    'Cannot move to this stage. The new stage must differ from the current one; a closed customer only reopens at N3.',
+  'error.TRANSITION_BEFORE_LATEST':
+    'The change date is before the day the customer entered the current stage ({date}).',
+  'error.TRANSITION_BEFORE_MEETING':
+    'A Met meeting is recorded on {date}, and it records the customer’s stage of that day: the stage cannot change on a day before {date}.',
+  'error.TRANSITION_BEFORE_MEETING.afterToday':
+    'A Met meeting is recorded on {date}, after today on this computer: the stage cannot change on a day before {date}. Check the date and time of the computer: its clock may have been set back.',
+  'error.STAGE_KEPT_BY_MEETING':
+    'The meeting of {date} records that the customer kept the stage this meeting moved to: its status, date and stage after the meeting cannot change, and it cannot be deleted.',
+  'error.STAGE_NOT_ON_DAY':
+    'The customer’s stage on {date} changed while the appointment was in Trash, and is no longer the stage after the meeting it records.',
+  'error.APPOINTMENT_NOT_SCHEDULED':
+    'Only a Scheduled appointment can be rescheduled; this one already has an outcome.',
+  'error.RESCHEDULE_UNCHANGED': 'The new date and time are those of the old appointment.',
+  'error.APPOINTMENT_NOT_FOUND':
+    'The appointment is no longer in the data (it may have been deleted).',
+  'error.INVALID_TIME': 'The time runs from 00:00 to 23:59.',
+  'error.INVALID_COORDINATOR': 'The coordinator must be IS, TL, BDM or BD.',
+  'error.COORDINATOR_IN_USE':
+    'This staff member coordinates appointments not deleted, and an RM may not coordinate. A coordinator can be removed only in Edit outcome of an appointment with an outcome (for the appointments of a deleted customer: restore the customer, or Empty Trash); the coordinator of a Scheduled or Rescheduled appointment cannot change — then keep the current role.',
+  'error.INVALID_REVIEWER': 'The outcome reviewer must be IS, TL, BDM or BD.',
+  'error.REVIEWER_IN_USE':
+    'This staff member is the outcome reviewer of appointments not deleted, and an RM may not review. Remove them as reviewer of those appointments (Edit outcome) before changing to RM; for the appointments of a deleted customer: restore the customer first, or Empty Trash (Settings → Trash).',
+  'error.TRANSITION_NOT_LATEST':
+    'The customer changed stage after this meeting: its status, date and stage after the meeting cannot change, and it cannot be deleted. Fix the stage with Stage change.',
+  'error.OUTCOME_REQUIRED':
+    'A Met appointment needs the stage after the meeting and the next step.',
+  'error.STAGE_AFTER_NOT_ALLOWED': 'Only a Met appointment has a stage after the meeting.',
+  'error.REVIEWER_NOT_ALLOWED': 'Only a Met appointment has an outcome reviewer.',
+  'error.NEXT_APPOINTMENT_PAST': 'The next appointment must be today or later.',
+  'error.INVALID_TRIGGER': 'Choose a trigger ("—" is none chosen).',
+  'error.INVALID_STATUS':
+    'This appointment does not take that outcome (it may have an outcome already, or have been rescheduled).',
+  // Shown on data of any currency, so it names none.
+  'error.INVALID_AMOUNT':
+    'The amount must be over 0, in whole units of the currency (whole cents where it has cents).',
+  'error.PERSON_IN_USE':
+    'Data still points to this staff member, deleted customers’ included (in Settings → Trash): as the RM of customers, appointments or policies, or as the coordinator or outcome reviewer of appointments. An RM with data keeps the RM role; keep a staff member no longer needed rather than delete them.',
+  'error.INVALID_TEXT':
+    'The text has a character that cannot be saved (a NUL character, or one broken when pasting): delete it, then save again.',
+  'error.INVALID_CHOICE': 'The value is not in the list: choose again.',
+  'error.SEQ_LIMIT':
+    'Nothing more can be recorded for this customer: the numbering of its records has reached its limit.',
+  'error.AI_ANALYSIS_INVALID':
+    'The AI result cannot be saved because information is missing or wrong: analyze again.',
+  'error.TEAM_HAS_LEAD': 'This team already has a TL: {name}.',
+  'error.TEAM_NOT_ALLOWED': 'IS, BD and BDM belong to no team: clear the team.',
+  'error.TEAM_NOT_FOUND': 'The team is no longer in the data (it may have been deleted).',
+  'error.KYC_NO_CONFLICT':
+    'Cannot mark a conflict: the field has no value yet, or the new value is the same as the current one.',
+  'error.KYC_FIELD_FROM_PROFILE': 'Birth year and gender are edited in the customer profile only.',
+  'error.KYC_NOTE_FROM_PROFILE':
+    'A note the customer profile wrote takes no more facts: choose a note of the RM.',
+  'error.KYC_NOT_IN_CONFLICT': 'This conflict is resolved already.',
+  'error.KYC_FACT_NOT_FOUND': 'The fact is no longer in the data.',
+  'error.KYC_NOTE_NOT_FOUND': 'The KYC note is no longer in the data.',
+  'error.KYC_VERSION_NOT_FOUND': 'The KYC version is no longer in the data.',
+  'error.INVALID_KYC_FIELD': 'The KYC field is not valid: choose a field in the list.',
+  'error.KYC_PROFILE_FIELD_REQUIRED':
+    'A date of birth or gender already known (KYC takes it from the profile) cannot be cleared or set back to "Unknown": change it to another value.',
+  'error.unknown': 'The change was not saved. The data has not changed.',
+  'error.DATA_REPLACING':
+    'All the data is being replaced (Reload / Import backup). This change was not recorded — try again once that is done.',
+  'error.POLICY_NOT_FOUND': 'The policy is no longer in the data (it may have been deleted).',
+  'error.ISSUE_INCOMPLETE': 'Issuing needs both the issue date and the issued FYP.',
+  'error.ISSUED_BEFORE_SUBMITTED': 'The issue date is before the submission date.',
 };

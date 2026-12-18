@@ -88,7 +88,7 @@ Lúc mở, app hiện "Đang mở dữ liệu…" rồi vào màn bạn dùng l�
 
 App nhớ màn dùng lần cuối theo người dùng của máy, không theo thư mục dữ liệu. Trên Windows, bản cài và mọi exe chạy thẳng của cùng người dùng dùng chung: mở một exe ở thư mục khác, app cũng vào màn dùng lần cuối của bản trước (lần mở đầu của thư mục đó thì qua thiết lập ban đầu rồi vào Tổng quan).
 
-Mỗi thư mục dữ liệu chỉ mở được bằng một cửa sổ app tại một lúc. Một cửa sổ app thứ hai mở cùng thư mục dữ liệu (ví dụ bản cài đang chạy mà bạn mở thêm một exe chạy thẳng không có `Project2C-data\` cạnh nó) báo "Project-2C đang mở ở một cửa sổ khác" và không đọc, không ghi gì: hãy dùng cửa sổ đang mở và đóng cửa sổ mới.
+Mỗi thư mục dữ liệu chỉ mở được bằng một cửa sổ app tại một lúc. Một cửa sổ app thứ hai mở cùng thư mục dữ liệu (ví dụ bản cài đang chạy mà bạn mở thêm một exe chạy thẳng không có `Project2C-data\` cạnh nó) báo "Heritas L-CRM đang mở ở một cửa sổ khác" và không đọc, không ghi gì: hãy dùng cửa sổ đang mở và đóng cửa sổ mới.
 
 ## Nơi để dữ liệu (bản máy tính)
 
@@ -160,7 +160,7 @@ Nếu file dữ liệu đang bị chương trình khác giữ (phần mềm di�
 
 Nếu ổ đĩa chứa thư mục dữ liệu đã đầy, dải cảnh báo ghi:
 
-> Chưa lưu được dữ liệu vào file: ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports của thư mục dữ liệu, đường dẫn ở Cài đặt → Dữ liệu). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.
+> Chưa lưu được dữ liệu vào file: ổ đĩa chứa thư mục dữ liệu đã đầy. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports, nằm trong thư mục chứa file ở Cài đặt → Dữ liệu → Vị trí). Dữ liệu vẫn còn trong app và sẽ được lưu lại ở lần thay đổi tiếp theo.
 
 Nếu file `project2c.db` chuyển sang chỉ đọc hay bị khóa lúc app đang chạy, hoặc tài khoản người dùng của máy không còn quyền ghi / xóa file đó, dải cảnh báo ghi:
 
