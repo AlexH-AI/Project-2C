@@ -145,9 +145,13 @@ export function DataTable<Row extends RowData>({
 }: DataTableProps<Row>) {
   const [limit, setLimit] = useState(initialLimit ?? SHOW_MORE_STEP);
   const [limitKey, setLimitKey] = useState(resetKey);
-  if (limitKey !== resetKey) {
+  // The chosen row the table went down to since it last started over (below).
+  const [reached, setReached] = useState<string>();
+  const startsOver = limitKey !== resetKey;
+  if (startsOver) {
     setLimitKey(resetKey);
     setLimit(SHOW_MORE_STEP);
+    setReached(undefined);
   }
   // The last "Hiện thêm" takes its button away: the focus goes to the line saying all are shown
   // (DR6-35). A count, so each last click moves it.
@@ -169,15 +173,15 @@ export function DataTable<Row extends RowData>({
     sortDescFirst: false,
   });
   // The chosen row is drawn, the table going down to its hundred: chosen from outside the table (an
-  // appointment just made), it may lie past the rows shown (review of PR 1831). Once a choice and a
-  // start over (`resetKey`), so "Hiện thêm" and a sort after it keep their count.
-  const [reached, setReached] = useState<readonly [string, string | undefined]>();
-  if (selectedId !== undefined && (reached?.[0] !== selectedId || reached[1] !== resetKey)) {
+  // appointment just made), it may lie past the rows shown (review of PR 1831). Once a choice and
+  // each start over (`resetKey`), back on a period or filters seen before too (review of PR 1915),
+  // so "Hiện thêm" and a sort after it keep their count.
+  if (selectedId !== undefined && (startsOver || reached !== selectedId)) {
     const at = table.getRowModel().rows.findIndex((row) => row.id === selectedId);
     if (at >= 0) {
-      setReached([selectedId, resetKey]);
+      setReached(selectedId);
       // A start over in this render has the count of its first hundred, whatever `limit` says.
-      if (at >= (limitKey === resetKey ? limit : SHOW_MORE_STEP)) {
+      if (at >= (startsOver ? SHOW_MORE_STEP : limit)) {
         setLimit(Math.ceil((at + 1) / SHOW_MORE_STEP) * SHOW_MORE_STEP);
       }
     }

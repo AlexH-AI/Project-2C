@@ -965,6 +965,12 @@ test('an appointment made past the first hundred rows of the month is in the lis
   await expect(page.getByText(/^Đang hiện \d+ \/ [\d,]+ lịch$/)).toHaveText(
     new RegExp(`^Đang hiện ${Math.ceil((at + 1) / 100) * 100} / `),
   );
+  // Away to another month and back to this one, its filters as they were: the list starts over at
+  // its first hundred, and is drawn down to the row again (review #1915, GPT-1915-1).
+  await page.getByRole('button', { name: 'Kỳ trước' }).click();
+  await expect(made).toHaveCount(0);
+  await page.getByRole('button', { name: 'Kỳ sau' }).click();
+  await expect(made).toContainText(f.name);
 });
 
 // Review #1895: in the smallest window of the app (tauri.conf.json, 1 100 × 700) today's day of the
