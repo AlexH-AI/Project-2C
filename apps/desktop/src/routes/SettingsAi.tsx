@@ -230,7 +230,6 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
   };
 
   const deleteKey = async () => {
-    if (working) return;
     setOutcome(undefined);
     actions.current += 1;
     setWorking(true);
@@ -281,7 +280,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
         </div>
         <span className="pt-6">
           {/* Off by `aria-disabled` while it saves, as the buttons below: they keep the focus
-              (DR6-186); `onSubmit` and `deleteKey` run nothing then. */}
+              (DR6-186); `onSubmit` runs nothing then. */}
           <Button
             id={KEY_SAVE}
             type="submit"
@@ -309,7 +308,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
           <Button
             variant="danger"
             aria-disabled={working || undefined}
-            onClick={() => !working && setConfirming(true)}
+            onClick={() => setConfirming(true)}
           >
             {t('settingsAi.keyDeleteOpen')}
           </Button>
@@ -385,7 +384,6 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
   }, [jobs, kept]);
 
   const check = () => {
-    if (busy) return;
     const call = ai.call();
     const run = async (): Promise<Checked> => {
       let result: ConnectionResult | null;

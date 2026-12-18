@@ -16,10 +16,13 @@ import { appLanguage } from '../i18n/language';
  * date, `formatDateRead`). A table, a field and a file keep dd/mm/yyyy.
  */
 export const dateRead = (date: CalendarDate): string =>
-  t('date.read', {
-    weekday: t(`weekdayLong.${weekdayOf(date)}`),
-    date: formatDateRead(date, appLanguage()),
-  });
+  t('date.read', { weekday: t(`weekdayLong.${weekdayOf(date)}`), date: dateReadText(date) });
+
+/**
+ * The date of a day read back, in the language of this run, for a sentence that names its weekday
+ * itself: `13/11/2026`, `Fri 13 Nov 2026` (`formatDateRead`).
+ */
+export const dateReadText = (date: CalendarDate): string => formatDateRead(date, appLanguage());
 
 /**
  * Where a name of a period stands (golden so-va-tien-te.md §7): `wide`, the line under the name of

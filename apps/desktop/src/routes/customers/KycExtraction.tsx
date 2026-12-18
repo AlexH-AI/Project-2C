@@ -122,7 +122,7 @@ export function NoteEvent({
             aria-disabled={(busy && !button.tooShort) || undefined}
             title={button.tooShort ? t('extraction.tooShort') : undefined}
             aria-label={extractionLabel(note)}
-            onClick={() => !busy && extract()}
+            onClick={extract}
           >
             {t('extraction.button')}
           </Button>

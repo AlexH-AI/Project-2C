@@ -188,7 +188,7 @@ function ReplaceSection({ notice: outcome, told, onNotice, busy }: ReplaceSectio
           variant="danger"
           size="sm"
           aria-disabled={busy || undefined}
-          onClick={() => !busy && setConfirming('reload')}
+          onClick={() => setConfirming('reload')}
         >
           {t('settings.demo.reloadOpen')}
         </Button>
@@ -204,7 +204,7 @@ function ReplaceSection({ notice: outcome, told, onNotice, busy }: ReplaceSectio
           variant="danger"
           size="sm"
           aria-disabled={busy || undefined}
-          onClick={() => !busy && setConfirming('startOver')}
+          onClick={() => setConfirming('startOver')}
         >
           {t('settings.startOver.open')}
         </Button>

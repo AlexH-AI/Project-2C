@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { offByAria, pressWhenOn } from './button-press';
 import { NavIcon, type NavIconName } from './NavIcon';
 
 /** The paint of each level and its states (theme.css `btn-*`). */
@@ -25,17 +26,18 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * Mockup components.html 01 (`.btn`, `.primary`, `.danger`, `.quiet`, `.sm`): one height, one
  * press, the corner of the system; `type` defaults to "button", not "submit". `autoFocus` also
  * marks it for `Dialog`, which focuses it once open. Off by `aria-disabled`, which keeps the focus
- * (DR6-154), it looks as off by `disabled`.
+ * (DR6-154), it looks as off by `disabled` and runs no `onClick` (`pressWhenOn`).
  */
 export function Button({
   variant = 'default',
   size = 'md',
   type = 'button',
   className,
+  onClick,
   onMouseDown,
   ...props
 }: ButtonProps) {
-  const off = props['aria-disabled'] === true || props['aria-disabled'] === 'true';
+  const off = offByAria(props['aria-disabled']);
   const box =
     size === 'sm'
       ? 'h-7 rounded-control-sm px-2.75 text-sm'
@@ -48,6 +50,7 @@ export function Button({
       data-autofocus={props.autoFocus || undefined}
       className={`press inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${box} ${VARIANTS[variant]} ${className ?? ''}`}
       {...props}
+      onClick={pressWhenOn(off, onClick)}
       onMouseDown={(event) => {
         // Off, it keeps the focus it holds when clicked. On macOS a click gives a button no focus
         // and takes it off what had it, this button too (WebKit, as Safari; Mac-7b); Windows gives

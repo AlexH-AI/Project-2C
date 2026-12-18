@@ -64,7 +64,7 @@ export function problemText(problem: AiSettingsProblem): string {
 }
 
 export type CheckShown =
-  | { readonly phase: 'idle' | 'running' }
+  | { readonly phase: 'idle' }
   | { readonly phase: 'ok'; readonly detail: string }
   | { readonly phase: 'error'; readonly text: string };
 
@@ -94,6 +94,5 @@ const CHECKED = ['provider', 'opencodePlan', 'model'] as const;
  * and model are still those chosen (`now`), so another choice clears it (review of PR 452).
  */
 export function checkNow(shown: CheckShown, ran: AiSettings, now: AiSettings): CheckShown {
-  if (shown.phase === 'running') return shown;
   return CHECKED.every((key) => ran[key] === now[key]) ? shown : { phase: 'idle' };
 }

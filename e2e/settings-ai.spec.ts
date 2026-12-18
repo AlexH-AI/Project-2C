@@ -467,6 +467,8 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   await card.getByLabel('Key', { exact: true }).fill(KEY);
   await card.getByLabel('Key', { exact: true }).press('Enter');
   await expect(save).toBeDisabled();
+  // Past the next frame, when Chromium lets go of a button turned off (DS-52, T-621).
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(save).toBeFocused();
   await page.evaluate(() => (window as unknown as { releaseKeySet(): void }).releaseKeySet());
   await expect(card.getByRole('status')).toHaveText('Đã lưu key.');
@@ -478,6 +480,7 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   await check.press('Enter');
   await expect(checkCard(page).getByRole('status')).toHaveText('Đang kiểm tra…');
   await expect(check).toBeDisabled();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(check).toBeFocused();
   // Pressed again while it runs, it runs nothing more.
   await check.press('Enter');
@@ -495,4 +498,60 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   await expect(dialog).toHaveCount(0);
   await expect(card).toContainText('Chưa có key');
   await expect(save).toBeFocused();
+});
+
+// DS-51 (T-621): a button off by `aria-disabled` runs nothing when pressed, by `Button` itself: the
+// screen keeps no guard of its own. Xóa key… pressed while a new key saves opens nothing; Xóa key
+// pressed again while it deletes deletes once.
+test('exe: Xóa key… and Xóa key pressed while they are off run nothing', async ({ page }) => {
+  await asExe(page);
+  // After `asExe`: saving or deleting the key waits while the test holds it.
+  await page.addInitScript(() => {
+    type Invoke = (command: string, args: unknown) => Promise<unknown>;
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const invoke = internals.invoke.bind(internals);
+    let held: Promise<void> | undefined;
+    let release = () => {};
+    const keyDeletes: unknown[] = [];
+    Object.assign(window, {
+      keyDeletes,
+      holdKey: () => (held = new Promise<void>((resolve) => (release = resolve))),
+      releaseKey: () => release(),
+    });
+    internals.invoke = async (command: string, args: unknown) => {
+      if (command === 'ai_key_delete') keyDeletes.push(args);
+      if (command === 'ai_key_set' || command === 'ai_key_delete') await held;
+      return invoke(command, args);
+    };
+  });
+  type Held = { holdKey(): void; releaseKey(): void; keyDeletes: unknown[] };
+  await openAi(page);
+  const card = keyCard(page);
+  const field = card.getByLabel(/^Key/);
+  await field.fill(KEY);
+  await field.press('Enter');
+  await expect(card.getByRole('status')).toHaveText('Đã lưu key.');
+
+  await page.evaluate(() => (window as unknown as Held).holdKey());
+  await field.fill(`${KEY}-2`);
+  await field.press('Enter');
+  const open = card.getByRole('button', { name: 'Xóa key…' });
+  await expect(open).toBeDisabled();
+  await open.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Xóa API key OpenCode?' });
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Held).releaseKey());
+  await expect(card.getByRole('status')).toHaveText('Đã lưu key.');
+
+  await open.press('Enter');
+  const remove = dialog.getByRole('button', { name: 'Xóa key' });
+  await page.evaluate(() => (window as unknown as Held).holdKey());
+  await remove.press('Enter');
+  await expect(remove).toBeDisabled();
+  await remove.press('Enter');
+  await page.evaluate(() => (window as unknown as Held).releaseKey());
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toContainText('Chưa có key');
+  expect(await page.evaluate(() => (window as unknown as Held).keyDeletes)).toHaveLength(1);
 });

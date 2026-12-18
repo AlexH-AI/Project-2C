@@ -9,6 +9,7 @@ import {
   problemText,
   reasoningOptions,
   takesReasoning,
+  type CheckShown,
 } from './settings-ai-view';
 
 const CREDIT: AiSettings = {
@@ -119,10 +120,14 @@ describe('a connection check (mockup 1f, 2l, 4a, 4c)', () => {
       expect(checkNow(ok, CREDIT, { ...CREDIT, ...change })).toEqual({ phase: 'idle' });
       expect(checkNow(failed, CREDIT, { ...CREDIT, ...change })).toEqual({ phase: 'idle' });
     }
-    // A check still running says so, whatever is chosen meanwhile.
-    expect(checkNow({ phase: 'running' }, CREDIT, { ...CREDIT, model: 'glm-5.3' })).toEqual({
-      phase: 'running',
-    });
+  });
+
+  // DS-44 (T-621): the card reads a check running from the app's `AiJobs`; what it shows is a check
+  // that ended, never one that runs, and nothing keeps it past another choice.
+  it('has no check running among what it shows', () => {
+    // @ts-expect-error A check shown has ended.
+    const running: CheckShown = { phase: 'running' };
+    expect(checkNow(running, CREDIT, { ...CREDIT, model: 'glm-5.3' })).toEqual({ phase: 'idle' });
   });
 
   it('shows the general message for a check that failed by a bug, and nothing once cancelled', () => {
