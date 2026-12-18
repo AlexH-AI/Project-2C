@@ -17,6 +17,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   currentFactRecords,
+  extractionLabel,
   factCodeTarget,
   factInEffect,
   factInWords,
@@ -760,5 +761,15 @@ describe('fact codes F{seq} (spec Phase 5 §6.1, mockup ai.html 3a)', () => {
     ];
     expect(factCodeTarget(back, 'F1')).toEqual({ kind: 'shown', code: 'F3' });
     expect(factCodeTarget(back, 'F2')).toEqual({ kind: 'gone', code: 'F2' });
+  });
+});
+
+// NEON-1790-5 (T-619): the button AI trích xuất of each note of the timeline, as a screen reader
+// reads it: its words, then the day of its note (CLR6-D5).
+describe('extractionLabel', () => {
+  it('names the button by its words, then the day of the note', () => {
+    expect([day(9, 14), day(9, 15)].map((createdDate) => extractionLabel({ createdDate }))).toEqual(
+      ['AI trích xuất · 14/09/2026', 'AI trích xuất · 15/09/2026'],
+    );
   });
 });

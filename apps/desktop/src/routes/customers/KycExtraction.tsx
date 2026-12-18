@@ -1,17 +1,17 @@
 import type { ExtractedFact } from '@p2c/ai';
 import type { KycNoteRecord } from '@p2c/db';
-import { formatDate, type KycFact } from '@p2c/domain';
+import type { KycFact } from '@p2c/domain';
 import { Button } from '@p2c/ui';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { extractFromNote } from '../../data/ai-analysis';
 import { useAppData } from '../../data/AppDataContext';
 import { fillSlots, t } from '../../i18n';
-import { apartLabel, ReadDots, TypedText, useMasked } from '../../shell/NameMask';
+import { ReadDots, TypedText, useMasked } from '../../shell/NameMask';
 import { withNode } from '../i18n-node';
 import { factWords, UpdateHead, VersionLines } from './CustomerKyc';
 import { busyElsewhere, extractionButton, extractionView } from './extraction-view';
 import { AiErrorText, AiRunStatus, OFF } from './KycIntelligence';
-import type { TimelineVersion } from './kyc-view';
+import { extractionLabel, type TimelineVersion } from './kyc-view';
 import { useAiJob } from './use-ai-job';
 
 /** Xác nhận of a proposal: the fact dialog, filled in; `onSaved` once the fact is saved. */
@@ -121,8 +121,7 @@ export function NoteEvent({
             disabled={button.tooShort}
             aria-disabled={(busy && !button.tooShort) || undefined}
             title={button.tooShort ? t('extraction.tooShort') : undefined}
-            // One per note of the timeline: named by its day (DR6-184, CLR6-D5).
-            aria-label={apartLabel(t('extraction.button'), [formatDate(note.createdDate)])}
+            aria-label={extractionLabel(note)}
             onClick={() => !busy && extract()}
           >
             {t('extraction.button')}

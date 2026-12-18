@@ -9,8 +9,7 @@ import {
   type Scope,
   type TeamTarget,
 } from '@p2c/domain';
-import { describe, expect, it } from 'vitest';
-import { setDataCurrency } from '../../i18n/language';
+import { describe, expect, it, vi } from 'vitest';
 import { kpiTiles } from '../overview/overview-view';
 import {
   APPOINTMENTS,
@@ -24,9 +23,12 @@ import {
   STAGE_TRANSITIONS_B,
   TEAMS,
 } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { maskName, namesApart } from '../../shell/name-mask';
+import { apartLabel } from '../../shell/NameMask';
 import {
   cancelledHeads,
   cancelledPolicies,
+  cancelledTells,
   comparedHeadline,
   effectiveRowMode,
   figureLook,
@@ -41,6 +43,7 @@ import {
   ledgerRows,
   ledgerTableNote,
   targetCell,
+  type CancelledRow,
   type LedgerData,
   type LedgerFigures,
   type LedgerRows,
@@ -148,25 +151,43 @@ describe('ledgerColumns', () => {
   });
 
   // Owner, 18/12/2026 (T-612): on the screen of Sổ số, three headings of Kết quả are shorter in
-  // English so the table fits 1 100 px on macOS; Tổng quan, Excel and the note keep the terms.
-  it('ledgerHeading: the column name, but Issued / Cancelled / Cancel rate on Kết quả in English', () => {
-    const heads = (table: LedgerTable) =>
-      ledgerColumns(table, JAN_2027, ALL).flatMap((column) => {
-        const heading = ledgerHeading(table, column);
-        return heading === column.label ? [] : [[column.key, heading]];
+  // English so the table fits 1 100 px on macOS; Tổng quan, Excel and the note keep the terms. The
+  // labels are built as the module loads (`REPORT_COLUMNS`): it is loaded again in English, as the
+  // app loads its screens once the language is set (GPT-1901-3, T-619).
+  it('ledgerHeading: the column name, but Issued / Cancelled / Cancel rate on Kết quả in English', async () => {
+    type View = Pick<typeof import('./ledger-view'), 'ledgerColumns' | 'ledgerHeading'>;
+    /** Each heading of `table` with its column, in the order of the table. */
+    const heads = (view: View, table: LedgerTable) =>
+      view.ledgerColumns(table, JAN_2027, ALL).map((column) => {
+        const heading = view.ledgerHeading(table, column);
+        return [column.key, heading, heading === column.label];
       });
     const tables = ['results', 'conversion', 'appointments', 'customers'] as const;
-    expect(tables.flatMap(heads)).toEqual([]);
+    const vietnamese = tables.flatMap((table) => heads({ ledgerColumns, ledgerHeading }, table));
+    expect(vietnamese.every(([, , asLabel]) => asLabel)).toBe(true);
+    vi.resetModules();
     try {
-      setDataCurrency('VND', 'en');
-      expect(heads('results')).toEqual([
-        ['issuedCount', 'Issued'],
-        ['cancelledCount', 'Cancelled'],
-        ['cancelRate', 'Cancel rate'],
+      (await import('../../i18n/language')).setDataCurrency('VND', 'en');
+      const english = await import('./ledger-view');
+      const issued = (table: LedgerTable) =>
+        heads(english, table).find(([key]) => key === 'issuedCount');
+      expect(heads(english, 'results').filter(([, , asLabel]) => !asLabel)).toEqual([
+        ['issuedCount', 'Issued', false],
+        ['cancelledCount', 'Cancelled', false],
+        ['cancelRate', 'Cancel rate', false],
       ]);
-      expect(heads('conversion')).toEqual([]);
+      expect([issued('results'), issued('conversion')]).toEqual([
+        ['issuedCount', 'Issued', false],
+        ['issuedCount', 'Policies issued', true],
+      ]);
+      expect(
+        tables
+          .slice(1)
+          .flatMap((table) => heads(english, table))
+          .every(([, , as]) => as),
+      ).toBe(true);
     } finally {
-      setDataCurrency('VND', 'vi');
+      vi.resetModules();
     }
   });
 
@@ -481,6 +502,43 @@ describe('cancelledPolicies', () => {
     ).reverse();
     const list = ids(JAN_2028, ALL, MARCH_2028, { ...GOLDEN_B, policies });
     expect(list.slice(0, 2)).toEqual(['hd-12', 'hd-14']);
+  });
+});
+
+// NEON-1790-2 (T-619): the link of a customer in the list HĐ hủy, as a screen reader reads it.
+describe('cancelledTells, the links of two HĐ hủy of one name (DR6-184)', () => {
+  const [first, second] = cancelledPolicies(GOLDEN_B, JAN_2028, ALL, MARCH_2028);
+  const codes = [
+    { id: first!.customerId, code: 'KH-0012' },
+    { id: second!.customerId, code: 'KH-0014' },
+  ];
+  /** The two rows of two customers named `names`, cancelled on `days`. */
+  const rows = (names: [string, string], days: [CalendarDate, CalendarDate]) =>
+    [first!, second!].map((row, i) => ({ ...row, customer: names[i]!, cancelledDate: days[i]! }));
+  const labels = (list: readonly CancelledRow[], name = (row: CancelledRow) => row.customer) => {
+    const apart = namesApart(list, name, cancelledTells(codes));
+    return list.map((row) => apartLabel(name(row), apart(row)));
+  };
+  const HOA: [string, string] = ['Trần Thị Hoa', 'Trần Thị Hoa'];
+
+  it('tells two customers of one name apart by the day each was cancelled, then by their codes', () => {
+    expect(labels(rows(HOA, [d(2028, 1, 20), d(2028, 1, 17)]))).toEqual([
+      'Trần Thị Hoa · 20/01/2028',
+      'Trần Thị Hoa · 17/01/2028',
+    ]);
+    expect(labels(rows(HOA, [d(2028, 1, 20), d(2028, 1, 20)]))).toEqual([
+      'Trần Thị Hoa · 20/01/2028 · KH-0012',
+      'Trần Thị Hoa · 20/01/2028 · KH-0014',
+    ]);
+  });
+
+  it('two names alike once masked are told apart too; a name alone reads as it is', () => {
+    const both = rows(['Trần Thị Hoa', 'Trịnh Thanh Hà'], [d(2028, 1, 20), d(2028, 1, 20)]);
+    expect(labels(both)).toEqual([undefined, undefined]);
+    expect(labels(both, (row) => maskName(row.customer))).toEqual([
+      'T. T. H. · 20/01/2028 · KH-0012',
+      'T. T. H. · 20/01/2028 · KH-0014',
+    ]);
   });
 });
 

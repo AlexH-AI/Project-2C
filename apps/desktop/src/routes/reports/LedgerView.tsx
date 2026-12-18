@@ -3,7 +3,7 @@ import { addMoney, formatDate, type CalendarDate, type Period, type Scope } from
 import { Button, Segmented, StateNote } from '@p2c/ui';
 import type { Tables } from '../../data/tables';
 import { t } from '../../i18n';
-import { CustomerName } from '../../shell/NameMask';
+import { CustomerName, useApartLabels } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { scopeName } from '../../shell/scope';
 import { BELOW_ZERO, CARD_SKIN, CELL_NAME, CHANGE_PILL, FOCUS, LINK } from '../classes';
@@ -14,6 +14,7 @@ import { comparedLine, figureChange, figureFormula } from './brief-view';
 import {
   cancelledHeads,
   cancelledPolicies,
+  cancelledTells,
   effectiveRowMode,
   figureLook,
   LEDGER_TABS,
@@ -122,6 +123,7 @@ export function LedgerView({
           <CancelledTable
             label={tabLabel}
             list={computed.cancelled}
+            customers={data.customers}
             period={period}
             scope={scopeName(scope, data.teams, data.people)}
           />
@@ -391,19 +393,25 @@ export function TargetShare({ cell }: { cell: TargetCell }) {
   );
 }
 
+const cancelledName = (row: CancelledRow) => row.customer;
+
 function CancelledTable({
   label,
   list,
+  customers,
   period,
   scope,
 }: {
   label: string;
   list: readonly CancelledRow[];
+  customers: Tables['customers'];
   period: Period;
   scope: string;
 }) {
   const totalFyp = list.reduce((sum, row) => addMoney(sum, row.cancelledFyp), 0);
   const heads = cancelledHeads();
+  const tells = useMemo(() => cancelledTells(customers), [customers]);
+  const named = useApartLabels(list, cancelledName, tells);
   return (
     <div className="overflow-x-auto">
       <table aria-label={label} className="ledger-table">
@@ -444,6 +452,8 @@ function CancelledTable({
                     <a
                       href={routeToHash({ screen: 'customer', id: row.customerId })}
                       data-open="row"
+                      data-open-key={row.id}
+                      aria-label={named(row)}
                       className={`${LINK} ${CANCELLED_NAME}`}
                     >
                       <CustomerName name={row.customer} />

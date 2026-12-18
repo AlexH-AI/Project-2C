@@ -1,4 +1,4 @@
-import type { BirthDate, CustomerRecord } from '@p2c/db';
+import type { AppointmentRecord, BirthDate, CustomerRecord } from '@p2c/db';
 import {
   byName,
   CLOSED_STAGES,
@@ -25,6 +25,9 @@ import {
   type StageTransition,
 } from '@p2c/domain';
 import { t } from '../../i18n';
+import { namesApart } from '../../shell/name-mask';
+import { dayText, withTime } from '../appointments/appointment-form';
+import { statusLabel } from '../appointments/appointments-view';
 import { formatAmount } from '../money-view';
 
 export interface CustomerCard {
@@ -102,6 +105,14 @@ export const POLICY_TELLS = [
   (p: Policy) => (p.issuedDate ? t('policies.issuedOn', { date: formatDate(p.issuedDate) }) : ''),
   (p: Policy) => (p.issuedFyp === null ? '' : formatAmount(p.issuedFyp)),
 ];
+
+/** What tells apart "Hẹn tiếp" of two alike: status, trigger kind, never typed text (DR6-184). */
+export function nextApart(appointments: readonly AppointmentRecord[], today: CalendarDate) {
+  return namesApart(appointments, (a) => withTime(dayText(a.date, today), a.time), [
+    (a) => statusLabel(a, today).text,
+    (a) => t(`trigger.${a.triggerType}`),
+  ]);
+}
 
 /** The customers in scope, by stage (mockup customers.html). */
 export function customerBoard(data: CustomerData, scope: Scope): CustomerBoard {

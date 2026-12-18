@@ -138,6 +138,21 @@ export function statusLabel(
     : { text: t(`appointmentStatus.${a.status}`), tone: STATUS_BADGE[a.status] };
 }
 
+/** The customer's name of a row of Lịch hẹn: what its buttons read first. */
+export const rowCustomer = (row: AppointmentRow) => row.customer?.name ?? '';
+
+/**
+ * What tells apart the buttons of two rows of one customer's name (DR6-184, CLR6-E3): its day and
+ * time (as `withTime` of appointment-form writes them, which imports this file), then the
+ * customer's code, then its status as the row shows it on `today`.
+ */
+export const rowTells = (today: CalendarDate) => [
+  ({ appointment: a }: AppointmentRow) =>
+    a.time ? `${formatDate(a.date)} ${a.time}` : formatDate(a.date),
+  (row: AppointmentRow) => row.customer?.code ?? '',
+  (row: AppointmentRow) => statusLabel(row.appointment, today).text,
+];
+
 /** The count line of a period or a month: "172 lịch · 64 đã gặp", then "· 5 chưa ghi kết quả" if any. */
 export function summaryText(counts: {
   readonly total: number;

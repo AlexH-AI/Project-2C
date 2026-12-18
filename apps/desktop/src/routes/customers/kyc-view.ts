@@ -17,6 +17,7 @@ import {
   compareDates,
   confirmFact,
   evaluateKycGate,
+  formatDate,
   isRfTransition,
   KYC_CATEGORIES,
   KYC_FIELDS,
@@ -30,11 +31,12 @@ import {
   type KycFact,
   type KycField,
   type KycGateResult,
+  type KycNote,
   type KycProfile,
   type KycValue,
   type StageTransition,
 } from '@p2c/domain';
-import { errorMessage, t } from '../../i18n';
+import { errorMessage, joinParts, t } from '../../i18n';
 import { amountRead, readMoney } from '../money-view';
 
 export interface KycCategoryRow<F extends KycFact = KycFact> {
@@ -223,6 +225,10 @@ export function stageCause(transition: StageTransition): 'created' | 'manual' | 
 export function shownLines(text: string): string {
   return text.split(LINE_BREAK).join('\n');
 }
+
+/** AI trích xuất of a note of the timeline, one per note: named by its day (DR6-184, CLR6-D5). */
+export const extractionLabel = (note: Pick<KycNote, 'createdDate'>) =>
+  joinParts([t('extraction.button'), formatDate(note.createdDate)]);
 
 /**
  * Records carry a day, not a time: on one day KYC comes after a stage change (a new customer's

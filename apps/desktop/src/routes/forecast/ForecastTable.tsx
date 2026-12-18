@@ -16,6 +16,7 @@ import {
   inForecastNote,
   kpiMissingNote,
   kpiShare,
+  scheduleTells,
   shortDay,
   weekLabel,
   type DayEntry,
@@ -281,6 +282,7 @@ const scheduleColumns = (
       <a
         href={routeToHash({ screen: 'customer', id: entry.appointment.customerId })}
         data-open="row"
+        data-open-key={entry.appointment.id}
         aria-label={named(entry)}
         className={LINK}
       >
@@ -324,14 +326,7 @@ function Schedule({ view }: { view: ForecastView }) {
   const today = useToday();
   const { customers } = useTables();
   const rows = useMemo(() => [...view.schedule], [view.schedule]);
-  // Two lịch of one customer: their day and hour, then the code of a namesake (DR6-184).
-  const tells = useMemo(() => {
-    const codes = new Map(customers.map((customer) => [customer.id, customer.code]));
-    return [
-      ({ appointment }: DayEntry) => joinParts([shortDay(appointment.date), appointment.time]),
-      ({ appointment }: DayEntry) => codes.get(appointment.customerId) ?? '',
-    ];
-  }, [customers]);
+  const tells = useMemo(() => scheduleTells(customers), [customers]);
   const named = useApartLabels(rows, entryName, tells);
   const columns = useMemo(() => scheduleColumns(named), [named]);
   const title = t('forecast.schedule.title');

@@ -70,7 +70,9 @@ import {
   rescheduleLinks,
   revealCreated,
   revealGroup,
+  rowCustomer,
   rowsOfGroup,
+  rowTells,
   statusLabel,
   summaryText,
   yearGrid,
@@ -750,17 +752,6 @@ const Status = ({ label }: { label: ReturnType<typeof statusLabel> }) => (
 );
 
 const dateTime = (a: AppointmentRecord) => withTime(formatDate(a.date), a.time);
-
-/**
- * What tells apart the buttons of two rows of one customer's name (DR6-184, CLR6-E3): its day and
- * time, then the customer's code, then its status as the row shows it on `today`.
- */
-const rowCustomer = (row: AppointmentRow) => row.customer?.name ?? '';
-const rowTells = (today: CalendarDate) => [
-  (row: AppointmentRow) => dateTime(row.appointment),
-  (row: AppointmentRow) => row.customer?.code ?? '',
-  (row: AppointmentRow) => statusLabel(row.appointment, today).text,
-];
 
 function Detail({
   row,
