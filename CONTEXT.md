@@ -136,6 +136,7 @@ Người và team:
 | So sánh team | Team comparison | khối của Tổng quan (G-12) |
 | Người hỗ trợ | Support staff | IS / BD / BDM dùng chung mọi team, không có chỉ số (G-15) |
 | Nhân sự mới / Sửa nhân sự / Xóa nhân sự | New staff member / Edit staff member / Delete staff member | một người là "staff member" (G-15) |
+| Lịch hẹn 30 ngày | Appts, 30 days | cột của bảng thành viên team: tiêu đề một dòng, bảng vừa 1 100 px với font hệ thống của macOS (G-15) |
 
 Khách hàng:
 
@@ -250,6 +251,7 @@ Forecast và mục tiêu (phần D):
 | Nhịp cần mỗi tuần | Needed per week | |
 | Thiếu case size | Missing case size | |
 | KPI tháng · đạt | KPI · achieved | cột của Sổ số: tiêu đề một dòng, bảng vừa cửa sổ 1 100 px (G-15) |
+| HĐ phát hành / HĐ hủy / Tỷ lệ hủy (tiêu đề bảng Kết quả của Sổ số) | Issued / Cancelled / Cancel rate | chỉ trên màn Sổ số, bảng Kết quả: tiêu đề một dòng, bảng vừa 1 100 px với font hệ thống của macOS; Tổng quan, Bản tin, Excel, câu chú thích giữ thuật ngữ đủ (Owner 18/12, G-15) |
 
 Báo cáo (phần E):
 

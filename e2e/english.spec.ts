@@ -1339,7 +1339,7 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
     .getByRole('button', { name: /^Horizon / })
     .click();
   const horizon = englishMembers(page, 'Horizon');
-  for (const column of ['Full name', 'Role', 'Open customers', 'Appointments, 30 days']) {
+  for (const column of ['Full name', 'Role', 'Open customers', 'Appts, 30 days']) {
     await expect(horizon.getByRole('columnheader', { name: column })).toBeVisible();
   }
   await expect(horizon.getByRole('columnheader', { name: 'Policies in 2026' })).toBeVisible();
@@ -1468,10 +1468,26 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   await expectEnglishPage(page, 'an RM page');
 });
 
+/**
+ * The tables of `box` wider than what holds them, by how far: such a table scrolls sideways, though
+ * up to the padding of its card (12 px on the Ledger) it ends inside the card, where `sticksOut`
+ * names nothing.
+ */
+const scrolledTables = (box: Locator) =>
+  box.getByRole('table').evaluateAll((tables) =>
+    tables.flatMap((table) => {
+      const holder = table.parentElement!;
+      const more = holder.scrollWidth - holder.clientWidth;
+      return more > 0 ? [`table "${table.getAttribute('aria-label')}" scrolls ${more}px`] : [];
+    }),
+  );
+
 // The smallest window of the app (tauri.conf.json, 1 100 × 700), with the tokens of Windows then of
-// macOS: each table of Sổ số fits its card with its headings on one line (review of PR 1402), and so
-// does the table of a team's members (review #1408), though English headings are the longer. Every
-// place of both systems is read before one check, so a run names all that fail.
+// macOS: each table of Sổ số fits its card with its headings on one line (review of PR 1402), every
+// team open too, and so does the table of a team's members (review #1408), though English headings
+// are the longer; no table scrolls sideways. The system font of macOS is wider than Segoe UI: only
+// WebKit on the Mac measures it (run 50130552588). Every place of both systems is read before one
+// check, so a run names all that fail.
 test('the Ledger and Team management in English at 1 100 × 700, either system: no table goes past its card', async ({
   page,
 }) => {
@@ -1482,7 +1498,11 @@ test('the Ledger and Team management in English at 1 100 × 700, either system: 
   const read = async (place: string, box: Locator) => {
     for (const os of ['win', 'mac'] as const) {
       await markOs(page, os);
-      found[`${os} ${place}`] = [...(await pastTheWindow(page)), ...(await sticksOut(box))];
+      found[`${os} ${place}`] = [
+        ...(await pastTheWindow(page)),
+        ...(await sticksOut(box)),
+        ...(await scrolledTables(box)),
+      ];
     }
   };
   await englishFaces(page).getByRole('radio', { name: 'Ledger' }).click();
@@ -1497,6 +1517,22 @@ test('the Ledger and Team management in English at 1 100 × 700, either system: 
       await expect(card.getByRole('table')).toBeVisible();
       await read(`the Ledger, ${table}, ${grouping}`, card);
     }
+  }
+  // Every team open, in Results, stays open in the other tables by team: the names of the RMs go
+  // under their team's in the first column.
+  await tabs.getByRole('radio', { name: 'Results' }).click();
+  await rows.getByRole('radio', { name: 'By team' }).click();
+  const results = main.getByRole('table', { name: 'Results', exact: true });
+  for (const team of ENGLISH_TEAMS) {
+    const button = results.getByRole('button', { name: team, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+  }
+  for (const table of LEDGER_TABLES.filter((name) => name !== 'Policies cancelled')) {
+    await tabs.getByRole('radio', { name: table }).click();
+    const card = main.getByRole('region', { name: table, exact: true });
+    await expect(card.getByRole('button', { expanded: true })).toHaveCount(ENGLISH_TEAMS.length);
+    await read(`the Ledger, ${table}, every team open`, card);
   }
   await page.getByRole('link', { name: 'Team management' }).click();
   await englishTeamList(page)

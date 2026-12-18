@@ -19,6 +19,7 @@ import {
   LEDGER_TABS,
   ledgerColumns,
   ledgerFirstColumn,
+  ledgerHeading,
   ledgerHeadline,
   ledgerRows,
   ledgerTableNote,
@@ -322,7 +323,7 @@ function NumericTable({
                 data-highlighted={column.key === highlighted || undefined}
                 className="text-right"
               >
-                {column.label}
+                {ledgerHeading(table, column)}
               </th>
             ))}
           </tr>

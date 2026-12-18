@@ -10,6 +10,7 @@ import {
   type TeamTarget,
 } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
+import { setDataCurrency } from '../../i18n/language';
 import { kpiTiles } from '../overview/overview-view';
 import {
   APPOINTMENTS,
@@ -35,6 +36,7 @@ import {
   LEDGER_TABS,
   ledgerColumns,
   ledgerFirstColumn,
+  ledgerHeading,
   ledgerHeadline,
   ledgerRows,
   ledgerTableNote,
@@ -143,6 +145,29 @@ describe('ledgerColumns', () => {
       'total',
       'open',
     ]);
+  });
+
+  // Owner, 18/12/2026 (T-612): on the screen of Sổ số, three headings of Kết quả are shorter in
+  // English so the table fits 1 100 px on macOS; Tổng quan, Excel and the note keep the terms.
+  it('ledgerHeading: the column name, but Issued / Cancelled / Cancel rate on Kết quả in English', () => {
+    const heads = (table: LedgerTable) =>
+      ledgerColumns(table, JAN_2027, ALL).flatMap((column) => {
+        const heading = ledgerHeading(table, column);
+        return heading === column.label ? [] : [[column.key, heading]];
+      });
+    const tables = ['results', 'conversion', 'appointments', 'customers'] as const;
+    expect(tables.flatMap(heads)).toEqual([]);
+    try {
+      setDataCurrency('VND', 'en');
+      expect(heads('results')).toEqual([
+        ['issuedCount', 'Issued'],
+        ['cancelledCount', 'Cancelled'],
+        ['cancelRate', 'Cancel rate'],
+      ]);
+      expect(heads('conversion')).toEqual([]);
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 
   it('KH đang mở is N4 + N3 + N2 + N1 at the end of the period; "—" before it starts', () => {

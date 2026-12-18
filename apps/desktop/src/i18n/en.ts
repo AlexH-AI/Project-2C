@@ -228,6 +228,12 @@ export const en: EnglishMessages = {
   // A heading of one line (review of PR 1402) in a table that fits the window of 1 100 px: KPI alone,
   // as the Excel file's "KPI achieved".
   'reports.ledger.target': 'KPI · achieved',
+  // The table Results on the screen of the Ledger only, so it fits 1 100 px with the system font of
+  // macOS (Owner, 18/12/2026, T-612); the Overview, the Briefing, the Excel file and the note keep
+  // Policies issued / Policies cancelled / Cancellation rate.
+  'reports.ledger.issued': 'Issued',
+  'reports.ledger.cancelled': 'Cancelled',
+  'reports.ledger.cancelRate': 'Cancel rate',
   // E5a, E5b: the sheets of the Excel file (mockup bao-cao.html `#excel`).
   'reports.excel.sheet.summary': 'Summary',
   'reports.excel.sheet.ledger': 'Team – RM',
@@ -2046,7 +2052,8 @@ export const en: EnglishMessages = {
     'A soft delete: the team leaves the lists and its past data stays; restore it in Settings → Trash.',
   'team.deleteConfirm': 'Delete',
   'team.colOpen': 'Open customers',
-  'team.colAppointments': 'Appointments, 30 days',
+  // Short, so the members' table fits 1 100 px with the system font of macOS (T-612).
+  'team.colAppointments': 'Appts, 30 days',
   'team.colIssued': 'Policies in {year}',
   'team.colActions': 'Actions',
   'person.add': '+ Staff',
