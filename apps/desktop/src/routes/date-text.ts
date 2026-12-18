@@ -1,4 +1,11 @@
-import { formatDateRead, weekdayOf, type CalendarDate } from '@p2c/domain';
+import {
+  formatDateRead,
+  formatDayMonthIn,
+  formatPeriodIn,
+  weekdayOf,
+  type CalendarDate,
+  type Period,
+} from '@p2c/domain';
 import { t } from '../i18n';
 import { appLanguage } from '../i18n/language';
 
@@ -13,3 +20,17 @@ export const dateRead = (date: CalendarDate): string =>
     weekday: t(`weekdayLong.${weekdayOf(date)}`),
     date: formatDateRead(date, appLanguage()),
   });
+
+/**
+ * Where a name of a period stands (golden so-va-tien-te.md §7): `wide`, the line under the name of
+ * a screen, names the month in English; `narrow` writes it short, the other kinds in numbers.
+ * Vietnamese is the same in both.
+ */
+export type Room = 'wide' | 'narrow';
+
+/** The dates of a period in the language of this run, as `room` lets them (`formatPeriodIn`). */
+export const periodText = (period: Period, room: Room): string =>
+  formatPeriodIn(period, appLanguage(), room);
+
+/** A day whose year is clear around it, in the language of this run: `12/11`, `12 Nov` (Y03). */
+export const dayMonthText = (date: CalendarDate): string => formatDayMonthIn(date, appLanguage());

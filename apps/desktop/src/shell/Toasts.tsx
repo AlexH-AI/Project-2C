@@ -20,6 +20,14 @@ import { deletedToast } from './trash-undo';
 
 const ToastContext = createContext<ToastQueue | null>(null);
 
+/** The line of a toast, its `strong` parts in bold. */
+const lineOf = (text: ToastSpec['text']): ReactNode =>
+  typeof text === 'string'
+    ? text
+    : text.map((part, index) =>
+        typeof part === 'string' ? part : <b key={index}>{part.strong}</b>,
+      );
+
 const keys = new WeakMap<ToastSpec, number>();
 let shownCount = 0;
 
@@ -255,7 +263,7 @@ export function ToastRegion({ heading }: { heading: RefObject<HTMLElement | null
   const draw = (toast: ToastSpec) => (
     <Toast
       key={keyOf(toast)}
-      text={toast.text}
+      text={lineOf(toast.text)}
       detail={toast.detail && `${t('sep.dot')} ${toast.detail}`}
       tone={toast.tone}
       action={toast.action && { label: toast.action.label, onClick: queue.act }}

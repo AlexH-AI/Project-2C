@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Mark } from './FieldMarks';
 
 interface ToastButton {
@@ -6,7 +7,8 @@ interface ToastButton {
 }
 
 interface ToastProps {
-  text: string;
+  /** What just happened: words, some in bold perhaps. */
+  text: ReactNode;
   /** A few words after the text, lighter and smaller: when it is, or how to take it back. */
   detail?: string;
   /**

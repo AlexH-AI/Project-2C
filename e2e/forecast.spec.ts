@@ -649,6 +649,8 @@ test('the lịch thiếu case size are listed from the card of dự kiến: one 
   await expect(number).toHaveText(/^5\d(\.\d+)? tỷ$/);
   const toast = page.locator('[aria-live="polite"]').filter({ hasText: 'Đã cộng' });
   await expect(toast).toContainText(/Đã cộng 50 tỷ của .+ vào Forecast · tuần này 5\d(\.\d+)? tỷ/);
+  // The amount added in bold, as the mockup writes it (`<b class="num">`; review notes, T-620).
+  await expect(toast.getByText('50 tỷ', { exact: true })).toHaveCSS('font-weight', '700');
   expect(await toast.innerText()).toContain(await number.innerText());
   await expect(open).toHaveText(`${missing - 1} lịch thiếu case size · điền ngay`);
   await page.keyboard.press('Escape');

@@ -31,6 +31,7 @@ import {
   inForecastNote,
   kpiMissingNote,
   kpiShare,
+  namedBy,
   onForecastAsk,
   openForecastAt,
   otherNote,
@@ -422,13 +423,36 @@ describe('forecastView, the bảng Team → RM (mockup `#table`)', () => {
   it('lists the lịch of the month one way, for the table of an RM and Lịch hẹn of the file', () => {
     for (const scope of [rm('re-an'), rm('re-chi'), ALL]) {
       const month = forecast(DATA, FORECAST_TODAY)(forecastMonth(FORECAST_TODAY), scope);
-      const listed = scheduleOf(DATA, month);
+      const listed = scheduleOf(month, namedBy(DATA));
       expect(listed.length, JSON.stringify(scope)).toBe(
         month.carrying.length + month.missing.length + month.other.length,
       );
       expect(forecastSchedule(DATA, scope, FORECAST_TODAY)).toEqual(listed);
       if (scope.kind === 'rm')
         expect(forecastView(DATA, scope, 'week', FORECAST_TODAY).schedule).toEqual(listed);
+    }
+  });
+
+  // Review notes, T-620: the names of the customers are read into their map once a run, not once
+  // for each list of the view (the days, the lịch thiếu case size, the table of an RM).
+  it('reads the name of a customer once a run, whatever it lists', () => {
+    let reads = 0;
+    const counted = DATA.customers.map((customer) =>
+      Object.defineProperty({ ...customer }, 'name', {
+        enumerable: true,
+        get: () => {
+          reads++;
+          return customer.name;
+        },
+      }),
+    );
+    for (const scope of [ALL, TEAM_A, rm('re-an')]) {
+      for (const mode of ['week', 'month'] as const) {
+        reads = 0;
+        const view = forecastView({ ...DATA, customers: counted }, scope, mode, FORECAST_TODAY);
+        expect(reads, `${JSON.stringify(scope)} ${mode}`).toBe(counted.length);
+        expect(view).toEqual(forecastView(DATA, scope, mode, FORECAST_TODAY));
+      }
     }
   });
 });
@@ -463,8 +487,9 @@ describe('forecastView, the lịch thiếu case size of the range shown (mockup 
         amount: 300 * MILLION,
         name: 'KH 55',
       });
+    // The amount added in bold, as the mockup writes it (`<b class="num">`; review notes, T-620).
     expect(toast('week')).toEqual({
-      text: 'Đã cộng 300 tr của KH 55 vào Forecast',
+      text: ['Đã cộng ', { strong: '300 tr' }, ' của KH 55 vào Forecast'],
       detail: 'tuần này 920 tr',
     });
     expect(toast('month').detail).toBe('tháng này 1.72 tỷ');

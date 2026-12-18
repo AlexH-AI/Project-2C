@@ -17,9 +17,6 @@ const UNIT = 'text-md font-medium text-fg-3';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
 /** The colour of a change: the better, the worse, none. Bản tin writes its changes so too. */
 export const CHANGE_TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
-/** The pill of a change (`classes.ts`), as Bản tin imports it from here. */
-export { CHANGE_PILL };
-
 /** `text`, its pieces `strong` bold (`strongParts`): the lead number, the sentences of Bản tin. */
 export function Strong({
   text,

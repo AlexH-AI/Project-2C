@@ -35,14 +35,15 @@ function outlined(images: Record<string, string>) {
  * macOS app (review of PR 1344). An image is a box of whole pixels at every scale, with room for the outline
  * around the piece (the tree at 1 px of 44 × 44, "Heritas" at 2 px, 1 px down, of 112 × 32): the
  * margins take that room back. Their size, given, keeps the sidebar from moving as they load. A
- * screen reader reads the name of the app for them.
+ * screen reader reads the name of the app for them. `flush`: with none of the room it has in the
+ * sidebar, at the edge of the words of a page of Bản tin (ui2.css `.paper .brand { padding: 0; }`).
  */
-export function Brand() {
+export function Brand({ flush = false }: { flush?: boolean }) {
   return (
     <div
       role="img"
       aria-label={t('app.title')}
-      className="flex items-center gap-2.5 px-2 pt-0.5 pb-2"
+      className={`flex items-center gap-2.5 ${flush ? '' : 'px-2 pt-0.5 pb-2'}`}
     >
       <img
         {...outlined(TREE)}

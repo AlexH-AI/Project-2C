@@ -10,7 +10,6 @@ import {
   formatSignedNumber,
   formatDate,
   formatDayMonth,
-  formatDayMonthIn,
   formatPercentage,
   formatPeriodIn,
   formatPeriodValue,
@@ -33,7 +32,8 @@ import {
 import { joinParts, t } from '../../i18n';
 import { appLanguage } from '../../i18n/language';
 import { scopeName } from '../../shell/scope';
-import { dateRead } from '../date-text';
+import { dayRange } from '../date-range';
+import { dateRead, dayMonthText, periodText, type Room } from '../date-text';
 import type { PeriodScope } from '../period-scope';
 import { amountCompactParts, formatAmountCompact } from '../money-view';
 
@@ -179,18 +179,11 @@ export function monthMark(date: CalendarDate): string {
 }
 
 /**
- * Where a name of a period stands (golden so-va-tien-te.md §7): `wide`, the line under the name of
- * a screen, names the month in English; `narrow` writes it short, the other kinds in numbers.
- * Vietnamese is the same in both.
- */
-export type Room = 'wide' | 'narrow';
-
-/**
  * As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates; in English
  * `January 2027` where there is room, `Jan 2027` where there is little (Y10).
  */
 export function periodName(period: Period, room: Room = 'narrow'): string {
-  const value = formatPeriodIn(period, appLanguage(), room);
+  const value = periodText(period, room);
   if (period.kind === 'month') return t('period.monthLabel', { value });
   if (period.kind === 'year') return t('period.yearLabel', { value });
   return value;
@@ -203,7 +196,7 @@ export function periodName(period: Period, room: Room = 'narrow'): string {
  */
 export function periodLongName(period: Period, room: Room = 'narrow'): string {
   if (period.kind === 'week') {
-    return t('highlights.weekName', { value: formatPeriodIn(period, appLanguage(), room) });
+    return t('highlights.weekName', { value: periodText(period, room) });
   }
   if (period.kind === 'day') {
     return room === 'wide'
@@ -225,7 +218,7 @@ export function comparedText(window: Period, period: Period, whole: boolean): st
     return sameYear ? formatDayMonth(window.start) : formatDate(window.start);
   }
   if (!sameYear) return formatPeriodValue(customPeriod(window.start, window.end));
-  return t('sep.range', { from: formatDayMonth(window.start), to: formatDayMonth(window.end) });
+  return dayRange(window);
 }
 
 /** Days the KPI are counted over (§4.1: up to today); null when the period has not started. */
@@ -444,9 +437,7 @@ export function viewingText(
   return {
     period: periodName(period, room),
     mtd: inProgress && period.kind === 'month',
-    range: inProgress
-      ? formatPeriodIn(customPeriod(period.start, today), appLanguage(), room)
-      : null,
+    range: inProgress ? periodText(customPeriod(period.start, today), room) : null,
     scope: scopeName(scope, teams, people),
   };
 }
@@ -470,7 +461,7 @@ export function overviewViewing(
     ...viewing,
     period: periodLongName(period, 'wide'),
     range: counting
-      ? t('overview.toToday', { date: formatDayMonthIn(today, appLanguage()) })
+      ? t('overview.toToday', { date: dayMonthText(today) })
       : periodFlag(period, today),
   };
 }
