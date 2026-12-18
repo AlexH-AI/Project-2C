@@ -6,28 +6,16 @@ import { joinParts, t } from '../../i18n';
 import { ALERT, BADGE, CELL_NAME, FOCUS } from '../classes';
 import { namesApart } from '../../shell/name-mask';
 import {
+  HISTORY_TELLS,
   historyRows,
   rejectedReport,
-  type AiHistoryRow,
+  sourceName,
   type AiPanelSource,
 } from './ai-panel-view';
 import { issueText } from './KycWebSession';
 
-/**
- * What tells apart two runs of one minute (DR6-184, CLR6-C13): their KYC version, their state, then
- * who answered (NEON-1790-7).
- */
-export const HISTORY_TELLS = [
-  (row: AiHistoryRow) => t('aiPanel.history.version', { version: row.version }),
-  (row: AiHistoryRow) => row.state,
-  (row: AiHistoryRow) => sourceName(row.source),
-];
-
-/** Who answered, as the chip and the history name it (mockups 2e, 4i). */
-export function sourceName(source: AiPanelSource): string {
-  if ('model' in source) return source.model;
-  return t(source.badge === 'MOCK' ? 'aiPanel.mock' : 'aiPanel.chatgptWeb');
-}
+// The chip of the panel (KycIntelligence.tsx) names who answered so too.
+export { sourceName };
 
 /** A provider that keeps no model has a badge: Mock in amber, ChatGPT web in blue (4i). */
 export function SourceBadge({ source }: { source: AiPanelSource }) {

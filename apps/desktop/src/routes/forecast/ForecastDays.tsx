@@ -62,6 +62,7 @@ function Card({ entry }: { entry: DayEntry }) {
     <a
       href={profile(entry)}
       data-open
+      data-open-key={appointment.id}
       data-role={role}
       className={`group press-card ${STAGE_CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
     >
@@ -108,6 +109,7 @@ function DayList({ day, scope }: { day: ForecastDayView; scope: string }) {
               <a
                 href={profile(entry)}
                 data-open
+                data-open-key={appointment.id}
                 className={`flex items-center gap-2.5 rounded-control-sm px-2 py-1.75 hover:bg-fill-1 ${FOCUS}`}
               >
                 <span className="w-10.5 flex-none font-semibold">{appointment.time}</span>

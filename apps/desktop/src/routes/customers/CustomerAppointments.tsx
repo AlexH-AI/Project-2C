@@ -3,7 +3,6 @@ import type { AppointmentRecord } from '@p2c/db';
 import { appointmentGroup, type CalendarDate, type StageTransition } from '@p2c/domain';
 import { DataTable, StateNote, type DataTableColumn } from '@p2c/ui';
 import { joinParts, t, tableMore } from '../../i18n';
-import { namesApart } from '../../shell/name-mask';
 import { TypedText } from '../../shell/NameMask';
 import { dayText, isPastOrToday, withTime, writtenDay } from '../appointments/appointment-form';
 import {
@@ -15,6 +14,7 @@ import {
   type Outcome,
 } from '../appointments/appointments-view';
 import { CARD, HEADING, LINK } from '../classes';
+import { nextApart } from './customers-view';
 
 interface Row {
   readonly appointment: AppointmentRecord;
@@ -36,13 +36,8 @@ function result({ appointment: a, outcome }: Row, today: CalendarDate) {
   };
 }
 
-/** What tells apart "Hẹn tiếp" of two alike: status, trigger kind, never typed text (DR6-184). */
-export function nextApart(appointments: readonly AppointmentRecord[], today: CalendarDate) {
-  return namesApart(appointments, (a) => withTime(dayText(a.date, today), a.time), [
-    (a) => statusLabel(a, today).text,
-    (a) => t(`trigger.${a.triggerType}`),
-  ]);
-}
+// The timeline of CustomerKyc.tsx names its "Hẹn tiếp" so too.
+export { nextApart };
 
 /** "Hẹn tiếp": the next appointment after one up to today (6h); nothing for one ahead. */
 export function NextButton({

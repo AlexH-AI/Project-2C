@@ -477,6 +477,20 @@ export const shortDay = (date: CalendarDate): string =>
   t('forecast.day', { weekday: t(`weekday.${weekdayOf(date)}`), date: formatDayMonth(date) });
 
 /**
+ * What tells apart the links of two lịch of one name in the list of an RM (DR6-184): their day and
+ * hour, then the code of a namesake.
+ */
+export function scheduleTells(
+  customers: readonly { readonly id: string; readonly code: string }[],
+) {
+  const codes = new Map(customers.map((customer) => [customer.id, customer.code]));
+  return [
+    ({ appointment }: DayEntry) => joinParts([shortDay(appointment.date), appointment.time]),
+    ({ appointment }: DayEntry) => codes.get(appointment.customerId) ?? '',
+  ];
+}
+
+/**
  * The toast of a case size filled in place (mockup forecast.html `#states`): what was added and to
  * whom, then dự kiến of the side shown, read again from `data` once saved: the customer may have
  * another number, which the one just filled in takes the place of.

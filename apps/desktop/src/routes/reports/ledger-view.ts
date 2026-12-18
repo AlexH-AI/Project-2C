@@ -392,6 +392,20 @@ export function cancelledPolicies(
     );
 }
 
+/**
+ * What tells apart the links of two HĐ hủy of one customer's name (DR6-184): the day each was
+ * cancelled, then the customer's code.
+ */
+export function cancelledTells(
+  customers: readonly { readonly id: string; readonly code: string }[],
+) {
+  const codes = new Map(customers.map((customer) => [customer.id, customer.code]));
+  return [
+    (row: CancelledRow) => formatDate(row.cancelledDate),
+    (row: CancelledRow) => codes.get(row.customerId) ?? '',
+  ];
+}
+
 /** The columns of the list HĐ hủy (mockup `cutTable`, without Số HĐ); `true`: names. */
 const CANCELLED_HEADS = [
   ['policyForm.cancelledDate', false],

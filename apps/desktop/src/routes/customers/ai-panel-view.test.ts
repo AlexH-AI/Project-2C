@@ -19,7 +19,6 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
 import { namesApart } from '../../shell/name-mask';
 import { errorText } from '../ai-error-view';
-import { HISTORY_TELLS } from './KycHistory';
 import {
   aiPanelHelp,
   aiPanelView,
@@ -27,6 +26,7 @@ import {
   analysisContent,
   analysisSource,
   historyRows,
+  HISTORY_TELLS,
   issueLine,
   rejectedReport,
   panelRun,
@@ -1037,6 +1037,20 @@ describe('the analysis history (spec Phase 5 §7.2, §9.1, mockup ai.html 2j)', 
     expect(rows.map(namesApart(rows, (row) => row.at, HISTORY_TELLS))).toEqual([
       ['v3', 'STALE', t('aiPanel.chatgptWeb')],
       ['v3', 'STALE', t('aiPanel.mock')],
+    ]);
+    // The KYC version first, then the state (T-619).
+    const others = historyRows(
+      [
+        analysis({ seq: 1, state: 'STALE', kycVersionId: 'v2', createdAt: at }),
+        analysis({ seq: 2, state: 'STALE', kycVersionId: 'v3', createdAt: at }),
+        analysis({ seq: 3, state: 'REJECTED', kycVersionId: 'v3', createdAt: at }),
+      ],
+      versions,
+    );
+    expect(others.map(namesApart(others, (row) => row.at, HISTORY_TELLS))).toEqual([
+      ['v3', 'REJECTED'],
+      ['v3', 'STALE'],
+      ['v2'],
     ]);
   });
 });

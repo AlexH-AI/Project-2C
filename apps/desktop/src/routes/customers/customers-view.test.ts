@@ -1,4 +1,4 @@
-import type { CustomerRecord } from '@p2c/db';
+import type { AppointmentRecord, CustomerRecord } from '@p2c/db';
 import {
   byName,
   type CalendarDate,
@@ -21,6 +21,7 @@ import {
   customerBoard,
   isLivePolicy,
   kanbanColumn,
+  nextApart,
   parseBirthDate,
   parseRecordDate,
   profileSince,
@@ -201,6 +202,40 @@ describe("a customer's policies", () => {
       [t('policies.issuedOn', { date: '02/09/2026' }), formatAmount(12_000_000 as Money)],
       [t('policies.issuedOn', { date: '02/09/2026' }), formatAmount(9_000_000 as Money)],
       [''],
+    ]);
+  });
+
+  // NEON-1790-5 (T-619): "Hẹn tiếp" of two appointments of one day and time, with no typed text.
+  it('nextApart: tells "Hẹn tiếp" of two alike by their status, then their trigger', () => {
+    const at = (id: string, extra: Partial<AppointmentRecord>): AppointmentRecord => ({
+      id,
+      customerId: 'an',
+      rmId: 're1',
+      coordinatorIds: [],
+      date: day(9, 14),
+      time: null,
+      status: 'MET',
+      triggerType: 'OTHER',
+      triggerNote: 'Gặp anh An',
+      stageAfter: null,
+      expectedCaseSize: null,
+      expectedCaseSizeAt: null,
+      nextStep: null,
+      note: '',
+      rescheduledFromId: null,
+      outcomeReviewerId: null,
+      createdAt: '2026-09-01T02:00:00.000Z',
+      ...extra,
+    });
+    const apart = (...rows: AppointmentRecord[]) => rows.map(nextApart(rows, day(9, 15)));
+    expect(apart(at('a', { time: '09:00' }), at('b', {}))).toEqual([[], []]);
+    expect(apart(at('a', { status: 'SCHEDULED' }), at('b', {}))).toEqual([
+      ['Chưa ghi kết quả'],
+      ['Đã gặp'],
+    ]);
+    expect(apart(at('a', {}), at('b', { triggerType: 'REFERRAL' }))).toEqual([
+      ['Đã gặp', 'Khác'],
+      ['Đã gặp', 'Giới thiệu từ KH'],
     ]);
   });
 });

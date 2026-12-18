@@ -620,6 +620,12 @@ export function modelLabel(id: string): string {
   return AI_MODELS.find((model) => model.id === id)?.label ?? id;
 }
 
+/** Who answered, as the chip and the history name it (mockups 2e, 4i). */
+export function sourceName(source: AiPanelSource): string {
+  if ('model' in source) return source.model;
+  return t(source.badge === 'MOCK' ? 'aiPanel.mock' : 'aiPanel.chatgptWeb');
+}
+
 // ---- the history --------------------------------------------------------------
 
 /** One row of "Lịch sử phân tích" (mockup 2j): Ngày · KYC · Prompt · Provider / model · state. */
@@ -632,6 +638,16 @@ export interface AiHistoryRow {
   readonly source: AiPanelSource;
   readonly state: AiAnalysisView['state'];
 }
+
+/**
+ * What tells apart two runs of one minute (DR6-184, CLR6-C13): their KYC version, their state, then
+ * who answered (NEON-1790-7).
+ */
+export const HISTORY_TELLS = [
+  (row: AiHistoryRow) => t('aiPanel.history.version', { version: row.version }),
+  (row: AiHistoryRow) => row.state,
+  (row: AiHistoryRow) => sourceName(row.source),
+];
 
 /** Every analysis, latest first by recording order (`seq`), never by date (§7.1). */
 export function historyRows(

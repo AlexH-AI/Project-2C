@@ -9,6 +9,7 @@ import {
 } from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { setDataCurrency } from '../../i18n/language';
+import { namesApart } from '../../shell/name-mask';
 import {
   addedNote,
   APPOINTMENT_GROUPS,
@@ -34,7 +35,9 @@ import {
   rescheduleLinks,
   revealCreated,
   revealGroup,
+  rowCustomer,
   rowsOfGroup,
+  rowTells,
   statusLabel,
   STATUS_TONE,
   summaryText,
@@ -739,6 +742,44 @@ describe('statusLabel', () => {
     for (const status of ['RESCHEDULED', 'CANCELLED', 'NO_SHOW'] as const) {
       expect(tone(status)).toEqual(expect.arrayContaining(['label-fill', 'text-fg-2']));
     }
+  });
+});
+
+// NEON-1790-5 (T-619): the buttons of two rows of one name on Lịch hẹn, as a screen reader reads them.
+describe('rowTells, the buttons of two rows of one customer name (DR6-184)', () => {
+  /** The words after the name of each row, its customer named as all the others. */
+  const words = (...appointments: AppointmentRecord[]) => {
+    const rows = appointmentRows(data(appointments), { kind: 'all' }, 'any').map((row) => ({
+      ...row,
+      customer: { ...row.customer!, name: 'Trần Thị Hoa' },
+    }));
+    return rows.map(namesApart(rows, rowCustomer, rowTells(TODAY)));
+  };
+  const ofX = { customerId: 'c-x' };
+
+  it('tells them apart by day and time, then by the code, then by the status shown today', () => {
+    expect(
+      words(
+        appointment('a', 're1', day(9, 16), { time: '09:30' }),
+        appointment('b', 're1', day(9, 16)),
+      ),
+    ).toEqual([['16/09/2026 09:30'], ['16/09/2026']]);
+    expect(words(appointment('a', 're1', day(9, 16)), appointment('b', 're1', day(9, 16)))).toEqual(
+      [
+        ['16/09/2026', 'K-c-a'],
+        ['16/09/2026', 'K-c-b'],
+      ],
+    );
+    expect(
+      words(
+        appointment('a', 're1', day(9, 14), ofX),
+        appointment('b', 're1', day(9, 14), { ...ofX, status: 'MET' }),
+      ),
+    ).toEqual([
+      ['14/09/2026', 'K-c-x', 'Chưa ghi kết quả'],
+      ['14/09/2026', 'K-c-x', 'Đã gặp'],
+    ]);
+    expect(words(appointment('a', 're1', day(9, 14)))).toEqual([[]]);
   });
 });
 

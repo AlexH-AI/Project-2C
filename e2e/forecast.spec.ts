@@ -372,6 +372,61 @@ test('back from a profile opened by another card of its customer, the focus is o
   await expect(same.last()).toBeFocused();
 });
 
+// NEON-1829-7 (T-619): "Mở" knows the card it opened by its lịch, not by its place among the
+// cards of its customer. A lịch booked before it, on its profile, moves it one place on; back on
+// Forecast the focus, and the page shrinking back, are on it still.
+test('back from a profile where a lịch was booked before the card that opened it, focus and shrink are on that card', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openForecast(page);
+  await side(page, 'Tuần này').click();
+  const cards = lead(page, STRIP).getByRole('link');
+  const href = (await cards.first().getAttribute('href')) ?? '';
+  const same = lead(page, STRIP).locator(`a[href="${href}"]`);
+  const had = await same.count();
+  await bookAgain(page, cards.first());
+  await expect(same).toHaveCount(had + 1);
+  // Where the page shrinks back to, and where the focus is: their places among the "Mở" links.
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update: () => void) => {
+      const move = start(update);
+      void move.updateCallbackDone.then(() => {
+        const opens = [...document.querySelectorAll<HTMLElement>('main a[data-open]')];
+        Object.assign(window, {
+          shrunk: opens.findIndex(
+            (link) => link.style.getPropertyValue('view-transition-name') === 'open',
+          ),
+        });
+      });
+      return move;
+    }) as typeof document.startViewTransition;
+  });
+  const placeOf = (what: 'shrunk' | 'focus') =>
+    page.evaluate((what) => {
+      const opens = [...document.querySelectorAll('main a[data-open]')];
+      return what === 'shrunk'
+        ? (window as unknown as { shrunk: number }).shrunk
+        : opens.indexOf(document.activeElement!);
+    }, what);
+  const heading = page.getByRole('heading', { level: 1 });
+
+  await same.last().click();
+  await expect(heading).toHaveText('Hồ sơ khách hàng');
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const booking = page.getByRole('dialog');
+  await booking.getByRole('textbox', { name: /^Ngày/ }).fill('18/9');
+  await booking.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+  await booking.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+  await expect(booking).toHaveCount(0);
+  await page.getByRole('link', { name: '← Forecast' }).click();
+
+  await expect(same).toHaveCount(had + 2);
+  await expect(same.last()).toBeFocused();
+  await expect.poll(() => placeOf('shrunk')).toBe(await placeOf('focus'));
+});
+
 // Review of PR 1628 (mockup ui2.css `button.ap:hover`, `button.wk-h:hover`, `button.mc:hover`):
 // under the pointer every card of the dải tuần lights, a lịch khác and a lịch thiếu too; the head
 // of a day takes a deeper fill, a cell of the lưới the edge of a field and no fill.

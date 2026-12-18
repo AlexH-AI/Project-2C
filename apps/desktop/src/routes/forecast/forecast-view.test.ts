@@ -19,6 +19,8 @@ import {
   TEAM_TARGETS_D,
 } from '../../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { namesApart } from '../../shell/name-mask';
+import { apartLabel } from '../../shell/NameMask';
 import {
   cardDetail,
   daySumText,
@@ -34,9 +36,11 @@ import {
   otherNote,
   runwayBar,
   scheduleOf,
+  scheduleTells,
   switchLine,
   takeMissingAsk,
   weekLabel,
+  type DayEntry,
   type ForecastDayView,
   type ForecastTableRow,
   type ForecastViewData,
@@ -669,5 +673,47 @@ describe('openForecastAt', () => {
     openForecastAt('month');
     expect(told).toEqual(['month', 'week']);
     expect(takeMissingAsk()).toBe(false);
+  });
+});
+
+// NEON-1842-1 (T-619): the link of a customer in the list of an RM, as a screen reader reads it.
+describe('scheduleTells, the links of two lịch of one name in the list of an RM (DR6-184)', () => {
+  const { weeks } = forecastView(DATA, ALL, 'month', FORECAST_TODAY);
+  const base = weeks.flatMap((week) => week.days).flatMap((day) => day.entries)[0]!;
+  const entry = (customerId: string, day: number, time: string | null): DayEntry => ({
+    ...base,
+    name: 'Trần Thị Hoa',
+    appointment: { ...base.appointment, customerId, date: d(day, 3), time },
+  });
+  const codes = [
+    { id: 'hoa', code: 'KH-0001' },
+    { id: 'hoa-2', code: 'KH-0002' },
+  ];
+  const labels = (rows: DayEntry[]) => {
+    const apart = namesApart(rows, (row) => row.name, scheduleTells(codes));
+    return rows.map((row) => apartLabel(row.name, apart(row)));
+  };
+
+  it('tells them apart by their day, an hour with it', () => {
+    expect(labels([entry('hoa', 14, '09:00'), entry('hoa', 16, null)])).toEqual([
+      'Trần Thị Hoa · T4 14/03 · 09:00',
+      'Trần Thị Hoa · T6 16/03',
+    ]);
+  });
+
+  it('on one day, the hour tells them apart', () => {
+    expect(labels([entry('hoa', 14, '09:00'), entry('hoa', 14, '14:30')])).toEqual([
+      'Trần Thị Hoa · T4 14/03 · 09:00',
+      'Trần Thị Hoa · T4 14/03 · 14:30',
+    ]);
+  });
+
+  it('two namesakes at one day and hour: then their codes', () => {
+    expect(labels([entry('hoa', 14, '09:00'), entry('hoa-2', 14, '09:00')])).toEqual([
+      'Trần Thị Hoa · T4 14/03 · 09:00 · KH-0001',
+      'Trần Thị Hoa · T4 14/03 · 09:00 · KH-0002',
+    ]);
+    // A name alone in the list reads as it is.
+    expect(labels([entry('hoa', 14, '09:00')])).toEqual([undefined]);
   });
 });
