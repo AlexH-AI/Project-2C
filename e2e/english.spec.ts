@@ -8,7 +8,9 @@ import {
   isVietnamese,
   markOs,
   panelOf,
+  pastTheWindow,
   pressButton,
+  readWorkbook,
   screenSub,
   sticksOut,
   stubChatGptWeb,
@@ -804,12 +806,12 @@ test('the exe in English: saving, a save that failed, and closing over it', asyn
   await expect(state).toHaveText(/^Saved 09:3\d$/);
   await expectEnglishPage(page, 'Overview in the exe');
 
-  // A new team, from Team management (translated at G-15): saving, then saved.
+  // A new team, from Team management: saving, then saved.
   async function addTeam(name: string) {
     await page.getByRole('button', { name: '+ Team' }).click();
-    const create = page.getByRole('dialog', { name: 'Team mới' });
-    await create.getByRole('textbox', { name: 'Tên team' }).fill(name);
-    await create.getByRole('button', { name: 'Tạo team' }).click();
+    const create = page.getByRole('dialog', { name: 'New team' });
+    await create.getByRole('textbox', { name: 'Team name' }).fill(name);
+    await create.getByRole('button', { name: 'Create team' }).click();
     await expect(create).toHaveCount(0);
   }
   await page.getByRole('link', { name: 'Team management' }).click();
@@ -989,15 +991,29 @@ test('the KYC card, its notes, a conflict and AI extraction in English: no Vietn
   await expect(kyc).toContainText('Fields in conflict: Number of children');
   await expect(panel).toContainText('Resolve the conflict in Number of children before analyzing.');
   await expectEnglishPage(page, 'a cốt lõi conflict');
+  // A third value in conflict: each value is kept apart (`markConflict` of kyc.ts), and Resolve
+  // speaks of all of them, not of two (review of PR 1899).
+  await page.getByRole('button', { name: '+ KYC note' }).click();
+  await text.fill('Says four children now');
+  await field.selectOption({ label: 'Number of children' });
+  await dialog.getByRole('radio', { name: 'Mark as conflict' }).check();
+  await value.fill('4');
+  await add.click();
+  await expectEnglishPage(page, 'a KYC note with a third value in conflict');
+  await save.click();
+  await expect(dialog).toBeHidden();
   await kyc.getByRole('button', { name: 'Resolve · Number of children' }).click();
   const resolving = page.getByRole('dialog', { name: 'Resolve · Number of children' });
+  await expect(resolving.getByRole('radio')).toHaveCount(3);
+  await expect(resolving).toContainText('Choose the right value; the others are superseded.');
+  await expect(resolving).toContainText('None of these values right?');
   const resolve = resolving.getByRole('button', { name: 'Resolve', exact: true });
   await resolve.click();
   await expect(resolving.getByText('Choose the right value.')).toBeVisible();
   await expectEnglishPage(page, 'Resolve, no value chosen');
   await resolving.getByRole('radio', { name: /^"2"/ }).check();
   await expect(
-    resolving.getByText('After saving: KYC v4 · KYC gate PROFILE_DISCOVERY'),
+    resolving.getByText('After saving: KYC v5 · KYC gate PROFILE_DISCOVERY'),
   ).toBeVisible();
   await expectEnglishPage(page, 'Resolve, a value chosen');
   await resolve.click();
@@ -1144,6 +1160,388 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
   await expect(detail.getByRole('heading', { name: 'KYC Intelligence' })).toBeVisible();
   await expect(detail).toContainText(/Evidence level: \w+ · \d+ facts?, latest 15\/09\/2026/);
   await expectEnglishPageBut(page, 'the AI of an appointment', MOCK_SENTENCES);
+});
+
+/** The switch of Báo cáo in English (`reportFaces` of support.ts finds the Vietnamese). */
+const englishFaces = (page: Page) => page.getByRole('radiogroup', { name: 'Report view' });
+
+/** The five tables of Sổ số, by the names of their tabs. */
+const LEDGER_TABLES = ['Results', 'Conversion', 'Appointments', 'Customers', 'Policies cancelled'];
+
+/** A kind of period picked on the pill of the toolbar, its layer closed. */
+async function pickEnglishKind(page: Page, kind: string) {
+  await englishPill(page).getByRole('button').nth(1).click();
+  const layer = page.getByRole('dialog', { name: 'Choose a period' });
+  await layer.getByRole('radio', { name: kind, exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(layer).toBeHidden();
+}
+
+/** Every cell of every sheet of `workbook`, and the name of each sheet, that reads Vietnamese. */
+function vietnameseCells(workbook: Awaited<ReturnType<typeof readWorkbook>>) {
+  return workbook.worksheets.flatMap((sheet) => {
+    const found = isVietnamese(sheet.name) ? [`${sheet.name}: its name`] : [];
+    sheet.eachRow((row) =>
+      row.eachCell((cell) => {
+        if (isVietnamese(cell.text)) found.push(`${sheet.name}!${cell.address}: ${cell.text}`);
+      }),
+    );
+    return found;
+  });
+}
+
+/** The scope of the toolbar set to team Horizon from All, as the Overview case does. */
+async function pickEnglishTeam(page: Page) {
+  const menu = page.getByRole('menu', { name: 'View' });
+  await page.getByRole('button', { name: /^View: / }).click();
+  await menu
+    .getByRole('menuitem')
+    .filter({ has: page.getByText('Team Horizon', { exact: true }) })
+    .click();
+  await menu.getByRole('menuitemradio', { name: 'All of the team', exact: true }).click();
+  await expect(menu).toBeHidden();
+}
+
+/** Then one of its RMs: the menu opens on the team in view. */
+async function pickEnglishRm(page: Page) {
+  const menu = page.getByRole('menu', { name: 'View' });
+  await page.getByRole('button', { name: /^View: / }).click();
+  await menu.getByRole('menuitemradio').filter({ hasNotText: /^All/ }).first().click();
+  await expect(menu).toBeHidden();
+}
+
+// G-15 (Issue 1821): Báo cáo read in English whole, Bản tin first: every page, in print preview
+// too, for All, a team and an RM, and for a period not started; the export line and the file it
+// downloads.
+test('Reports in English: every page of the Briefing and the export: no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/reports');
+  const main = page.getByRole('main');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports');
+  await expect(main.getByRole('article', { name: /^Page \d of 4$/ })).toHaveCount(4);
+  await expectEnglishPage(page, 'the Briefing, All');
+  const preview = page.getByRole('button', { name: 'Print preview' });
+  await preview.click();
+  await expect(preview).toHaveAttribute('aria-pressed', 'true');
+  await expectEnglishPage(page, 'the Briefing in print preview');
+  await preview.click();
+  await expect(preview).toHaveAttribute('aria-pressed', 'false');
+
+  // The export line, and every sheet of the file in English: names, headings, words, the marks.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  const file = await download;
+  const name = 'report_2026-09_all_2026-09-15.xlsx';
+  expect(file.suggestedFilename()).toBe(name);
+  await expect(page.getByRole('status').filter({ hasText: 'Report exported' })).toHaveText(
+    `Report exported · 7 sheets: ${name}`,
+  );
+  await expectEnglishPage(page, 'the export line');
+  expect(vietnameseCells(await readWorkbook(file))).toEqual([]);
+
+  // A team, then one of its RMs: the Briefing of each; then a period not started.
+  await pickEnglishTeam(page);
+  await expect(main.getByRole('article', { name: /^Page \d of 4$/ })).toHaveCount(4);
+  await expectEnglishPage(page, 'the Briefing, team Horizon');
+  await pickEnglishRm(page);
+  await expect(main.getByRole('article', { name: /^Page \d of 3$/ })).toHaveCount(3);
+  await expectEnglishPage(page, 'the Briefing, an RM');
+  await englishPill(page).getByRole('button', { name: 'Next period' }).click();
+  await expect(main.getByRole('article', { name: 'Page 1 of 1' })).toBeVisible();
+  await expectEnglishPage(page, 'the Briefing of a period not started');
+});
+
+// G-15 (Issue 1821): Sổ số read in English whole: of an RM, then of All, its five tables either way
+// of grouping the rows, over a Month, a Year and a Week, the marks of a Month, and a period not
+// started with its empty list of cancelled policies.
+test('Reports in English: the five tables of the Ledger, by team and by interval: no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/reports');
+  const main = page.getByRole('main');
+  await englishFaces(page).getByRole('radio', { name: 'Ledger' }).click();
+  const tabs = main.getByRole('radiogroup', { name: 'Ledger tables' });
+  await pickEnglishTeam(page);
+  await pickEnglishRm(page);
+  await expect(main.getByText('By interval · single-RM view')).toBeVisible();
+  await expectEnglishPage(page, 'the Ledger, an RM');
+  await page.getByRole('button', { name: /^View: / }).click();
+  const menu = page.getByRole('menu', { name: 'View' });
+  await menu.getByRole('menuitemradio', { name: 'All', exact: true }).click();
+  await expect(menu).toBeHidden();
+  const rows = main.getByRole('radiogroup', { name: 'Row grouping' });
+  await expect(rows.getByRole('radio')).toHaveText(['By team', 'By interval']);
+  const results = main.getByRole('table', { name: 'Results' });
+  await results.getByRole('button', { name: 'Horizon' }).click();
+  await expect(results.getByRole('rowheader', { name: 'Total', exact: true })).toBeVisible();
+  await expectEnglishPage(page, 'the Ledger, Results by team, a team open');
+  for (const kind of ['Month', 'Year', 'Week']) {
+    if (kind !== 'Month') await pickEnglishKind(page, kind);
+    for (const grouping of ['By team', 'By interval']) {
+      await tabs.getByRole('radio', { name: 'Results' }).click();
+      await rows.getByRole('radio', { name: grouping }).click();
+      for (const table of LEDGER_TABLES) {
+        await tabs.getByRole('radio', { name: table }).click();
+        await expect(main.getByRole('region', { name: table, exact: true })).toBeVisible();
+        await expectEnglishPage(page, `the Ledger of a ${kind}, ${table}, ${grouping}`);
+      }
+    }
+  }
+  // The marks of a Month: a week cut at the start of the month, the week of today counted to it.
+  await pickEnglishKind(page, 'Month');
+  await tabs.getByRole('radio', { name: 'Results' }).click();
+  await rows.getByRole('radio', { name: 'By interval' }).click();
+  await expect(results.getByRole('columnheader').first()).toHaveText('Week');
+  await expect(results.getByRole('rowheader')).toHaveText([
+    '01–06/09 (Tue–Sun)',
+    '07–13/09',
+    '14–20/09 (up to 15/09)',
+    '21–27/09',
+    '28–30/09',
+    'Total',
+  ]);
+
+  // A period not started, and its empty list of cancelled policies.
+  await englishPill(page).getByRole('button', { name: 'Next period' }).click();
+  await expect(main.getByText('Period has not started').first()).toBeVisible();
+  await expectEnglishPage(page, 'the Ledger of a period not started');
+  await tabs.getByRole('radio', { name: 'Policies cancelled' }).click();
+  await expect(main.getByText('No policies cancelled in this period')).toBeVisible();
+  await expectEnglishPage(page, 'the Ledger, no policies cancelled');
+});
+
+/** The list of teams in English (`teamList` of team.spec.ts finds the Vietnamese). */
+const englishTeamList = (page: Page) => page.getByRole('region', { name: 'Teams', exact: true });
+
+/** The card of a team's members in English. */
+const englishMembers = (page: Page, team: string) =>
+  page.getByRole('main').getByRole('region', { name: `Members of team ${team}` });
+
+// G-15 (Issue 1821): Team & nhân sự read in English whole: the teams, a team's card and the support
+// staff; New team and Edit team with the monthly target (KPI), a name taken, an empty team deleted
+// and one with people refused; New staff member refused without a team, Edit staff member with
+// changes not saved, the delete of a person with no data and the refusals of an RM and of the IS
+// who still have some; then the page of an RM.
+test('Team management, its dialogs and an RM page in English: no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/team');
+  const main = page.getByRole('main');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team management');
+  await expect(screenSub(page)).toHaveText(/^Teams: 3 · TL: 3 · RM: \d+ · support staff: 3$/);
+  for (const team of ENGLISH_TEAMS) {
+    await expect(
+      englishTeamList(page).getByRole('button', { name: new RegExp(`^${team} TL · \\d+ RMs$`) }),
+    ).toBeVisible();
+  }
+  await englishTeamList(page)
+    .getByRole('button', { name: /^Horizon / })
+    .click();
+  const horizon = englishMembers(page, 'Horizon');
+  for (const column of ['Full name', 'Role', 'Open customers', 'Appts, 30 days']) {
+    await expect(horizon.getByRole('columnheader', { name: column })).toBeVisible();
+  }
+  await expect(horizon.getByRole('columnheader', { name: 'Policies in 2026' })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Support staff' })).toContainText(
+    'IS / BD / BDM only coordinate appointments',
+  );
+  await expectEnglishPage(page, 'Team management, team Horizon');
+
+  // New team: a name taken, then a new team with its monthly target (KPI), edited, then deleted.
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const creating = page.getByRole('dialog', { name: 'New team' });
+  const teamName = creating.getByRole('textbox', { name: 'Team name' });
+  await expectEnglishPage(page, 'New team');
+  await teamName.fill('Horizon');
+  await creating.getByRole('button', { name: 'Create team' }).click();
+  await expect(teamName).toHaveAttribute('aria-invalid', 'true');
+  await expect(teamName).toHaveAccessibleDescription('There is already a team "Horizon".');
+  await expectEnglishPage(page, 'New team, a name taken');
+  await teamName.fill('Pioneer');
+  await creating.getByRole('textbox', { name: /^Monthly target \(KPI\) 09\/2026/ }).fill('9000');
+  await creating.getByRole('button', { name: 'Create team' }).click();
+  await expect(creating).toBeHidden();
+  const pioneer = englishMembers(page, 'Pioneer');
+  await expect(pioneer).toContainText('The team has no RM yet.');
+  await expect(
+    englishTeamList(page).getByRole('button', { name: /^Pioneer / }),
+  ).toHaveAccessibleName('Pioneer no TL yet · 0 RMs');
+  await expect(pioneer.getByRole('button', { name: '+ Add TL' })).toBeVisible();
+  await expectEnglishPage(page, 'a new team, no RM yet');
+  await pioneer.getByRole('button', { name: 'Edit team' }).click();
+  const editing = page.getByRole('dialog', { name: 'Edit team' });
+  await editing.getByRole('textbox', { name: /^Monthly target \(KPI\) 09\/2026/ }).fill('12000');
+  await expectEnglishPage(page, 'Edit team');
+  await editing.getByRole('button', { name: 'Save' }).click();
+  await expect(editing).toBeHidden();
+  await expect(page.getByText('Monthly target (KPI) 09/2026 set for Pioneer')).toBeVisible();
+  await expectEnglishPage(page, 'a monthly target (KPI) set');
+  await pioneer.getByRole('button', { name: 'Delete team' }).click();
+  const deleting = page.getByRole('dialog', { name: 'Delete team Pioneer?' });
+  await expect(deleting).toContainText('A soft delete');
+  await expectEnglishPage(page, 'Delete team, an empty one');
+  await deleting.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(deleting).toBeHidden();
+  await expect(englishTeamList(page).getByRole('button')).toHaveCount(3);
+  await englishTeamList(page)
+    .getByRole('button', { name: /^Horizon / })
+    .click();
+  await horizon.getByRole('button', { name: 'Delete team' }).click();
+  const refused = page.getByRole('dialog', { name: 'Delete team Horizon?' });
+  await refused.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(refused.getByRole('alert')).toHaveText(
+    'The team still has staff: move or delete all of them before deleting the team.',
+  );
+  await expectEnglishPage(page, 'Delete team, refused while it has people');
+  await refused.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(refused).toBeHidden();
+
+  // New staff member: refused as an RM without a team, then added as an IS, edited and deleted.
+  await page.getByRole('button', { name: '+ Staff' }).click();
+  const adding = page.getByRole('dialog', { name: 'New staff member' });
+  await adding.getByRole('textbox', { name: 'Full name' }).fill('Jordan Blake');
+  await adding.getByRole('radio', { name: 'RM', exact: true }).check();
+  const team = adding.getByRole('combobox', { name: 'Team' });
+  await team.selectOption('');
+  await expectEnglishPage(page, 'New staff member');
+  await adding.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(team).toHaveAttribute('aria-invalid', 'true');
+  await expect(team).toHaveAccessibleDescription('Every RM must belong to a team.');
+  await expectEnglishPage(page, 'New staff member, an RM without a team');
+  await adding.getByRole('radio', { name: 'IS', exact: true }).check();
+  await adding.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(adding).toBeHidden();
+  const support = main.getByRole('region', { name: 'Support staff' });
+  await support.getByRole('button', { name: 'Edit Jordan Blake', exact: true }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit staff member' });
+  await edit.getByRole('textbox', { name: 'Full name' }).fill('Jordan Blakely');
+  await edit.getByRole('button', { name: 'Delete staff member', exact: true }).click();
+  await expect(edit.getByRole('alert')).toHaveText(
+    'There are unsaved changes: Save to keep them, or discard them to delete the staff member.',
+  );
+  await expectEnglishPage(page, 'Edit staff member, changes not saved');
+  await edit
+    .getByRole('button', { name: 'Discard changes and delete the staff member', exact: true })
+    .click();
+  const confirm = page.getByRole('dialog', { name: 'Delete Jordan Blake?' });
+  await expect(confirm).toContainText('A soft delete');
+  await expectEnglishPage(page, 'Delete a staff member with no data');
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByText('Staff member moved to Trash')).toBeVisible();
+
+  // The refusals of 9b: an RM with customers and records, the IS who joins appointments.
+  const rm = horizon
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: 'RM', exact: true }) })
+    .first();
+  const rmName = (await rm
+    .getByRole('button', { name: /^Edit / })
+    .getAttribute('aria-label'))!.slice('Edit '.length);
+  await rm.getByRole('button', { name: /^Edit / }).click();
+  await edit.getByRole('button', { name: 'Delete staff member', exact: true }).click();
+  const keptRm = page.getByRole('dialog', { name: `Delete ${rmName}?` });
+  await expect(keptRm.getByRole('alert')).toContainText(
+    'Cannot delete yet — this RM still has data',
+  );
+  await expect(keptRm.getByRole('alert')).toContainText(/\d+ assigned customers?/);
+  await expect(keptRm.getByRole('alert')).toContainText(
+    /Recorded for this RM — appointments: [\d,]+, policies: [\d,]+/,
+  );
+  await expectEnglishPage(page, 'Delete an RM who still has data');
+  await keptRm.getByRole('button', { name: 'Close', exact: true }).click();
+  const is = support.getByRole('listitem').filter({ has: page.getByText('IS', { exact: true }) });
+  const isName = (await is
+    .getByRole('button', { name: /^Edit / })
+    .getAttribute('aria-label'))!.slice('Edit '.length);
+  await is.getByRole('button', { name: /^Edit / }).click();
+  await edit.getByRole('button', { name: 'Delete staff member', exact: true }).click();
+  const keptIs = page.getByRole('dialog', { name: `Delete ${isName}?` });
+  await expect(keptIs.getByRole('alert')).toContainText(/Coordinator of [\d,]+ appointments?/);
+  await expectEnglishPage(page, 'Delete the IS who still joins appointments');
+  await keptIs.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // The page of an RM, from their name.
+  await horizon.getByRole('table').getByRole('link').first().click();
+  await expect(main.getByRole('button', { name: 'Edit staff member' })).toBeVisible();
+  await expectEnglishPage(page, 'an RM page');
+});
+
+/**
+ * The tables of `box` wider than what holds them, by how far: such a table scrolls sideways, though
+ * up to the padding of its card (12 px on the Ledger) it ends inside the card, where `sticksOut`
+ * names nothing.
+ */
+const scrolledTables = (box: Locator) =>
+  box.getByRole('table').evaluateAll((tables) =>
+    tables.flatMap((table) => {
+      const holder = table.parentElement!;
+      const more = holder.scrollWidth - holder.clientWidth;
+      return more > 0 ? [`table "${table.getAttribute('aria-label')}" scrolls ${more}px`] : [];
+    }),
+  );
+
+// The smallest window of the app (tauri.conf.json, 1 100 × 700), with the tokens of Windows then of
+// macOS: each table of Sổ số fits its card with its headings on one line (review of PR 1402), every
+// team open too, and so does the table of a team's members (review #1408), though English headings
+// are the longer; no table scrolls sideways. The system font of macOS is wider than Segoe UI: only
+// WebKit on the Mac measures it (run 50130552588). Every place of both systems is read before one
+// check, so a run names all that fail.
+test('the Ledger and Team management in English at 1 100 × 700, either system: no table goes past its card', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await gotoDemo(page, 'USD', '#/reports');
+  const main = page.getByRole('main');
+  const found: Record<string, string[]> = {};
+  const read = async (place: string, box: Locator) => {
+    for (const os of ['win', 'mac'] as const) {
+      await markOs(page, os);
+      found[`${os} ${place}`] = [
+        ...(await pastTheWindow(page)),
+        ...(await sticksOut(box)),
+        ...(await scrolledTables(box)),
+      ];
+    }
+  };
+  await englishFaces(page).getByRole('radio', { name: 'Ledger' }).click();
+  const tabs = main.getByRole('radiogroup', { name: 'Ledger tables' });
+  const rows = main.getByRole('radiogroup', { name: 'Row grouping' });
+  for (const grouping of ['By team', 'By interval']) {
+    await tabs.getByRole('radio', { name: 'Results' }).click();
+    await rows.getByRole('radio', { name: grouping }).click();
+    for (const table of LEDGER_TABLES) {
+      await tabs.getByRole('radio', { name: table }).click();
+      const card = main.getByRole('region', { name: table, exact: true });
+      await expect(card.getByRole('table')).toBeVisible();
+      await read(`the Ledger, ${table}, ${grouping}`, card);
+    }
+  }
+  // Every team open, in Results, stays open in the other tables by team: the names of the RMs go
+  // under their team's in the first column.
+  await tabs.getByRole('radio', { name: 'Results' }).click();
+  await rows.getByRole('radio', { name: 'By team' }).click();
+  const results = main.getByRole('table', { name: 'Results', exact: true });
+  for (const team of ENGLISH_TEAMS) {
+    const button = results.getByRole('button', { name: team, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+  }
+  for (const table of LEDGER_TABLES.filter((name) => name !== 'Policies cancelled')) {
+    await tabs.getByRole('radio', { name: table }).click();
+    const card = main.getByRole('region', { name: table, exact: true });
+    await expect(card.getByRole('button', { expanded: true })).toHaveCount(ENGLISH_TEAMS.length);
+    await read(`the Ledger, ${table}, every team open`, card);
+  }
+  await page.getByRole('link', { name: 'Team management' }).click();
+  await englishTeamList(page)
+    .getByRole('button', { name: /^Horizon / })
+    .click();
+  const horizon = englishMembers(page, 'Horizon');
+  await expect(horizon.getByRole('button', { name: /^Edit / }).first()).toBeVisible();
+  await read('the members of team Horizon', horizon);
+  expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, []])));
 });
 
 // ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it. Settings is

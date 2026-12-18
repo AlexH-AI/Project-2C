@@ -20,7 +20,7 @@ import {
   type Scope,
   type TeamTarget,
 } from '@p2c/domain';
-import { t } from '../../i18n';
+import { t, type MessageKey } from '../../i18n';
 import { kpiShare } from '../forecast/forecast-view';
 import { formatAmountCompact } from '../money-view';
 import { countedWindow, type KpiKind } from '../overview/overview-view';
@@ -271,6 +271,23 @@ function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
   // Tổng of Lịch hẹn is "Tổng lịch": the table has a Tổng row too.
   const named = key === 'total' ? t('reports.ledger.appointments') : label;
   return { key, label: named, format, computed, value, text };
+}
+
+/**
+ * Headings of Kết quả on the screen of Sổ số only, shorter in English than the terms that Tổng
+ * quan, Bản tin, the file Excel and the note keep (Owner, 18/12/2026, T-612): with headings of one
+ * line (review of PR 1402), the table fits 1 100 px with the system font of macOS.
+ */
+const RESULTS_HEADINGS: Partial<Record<LedgerColumn['key'], MessageKey>> = {
+  issuedCount: 'reports.ledger.issued',
+  cancelledCount: 'reports.ledger.cancelled',
+  cancelRate: 'reports.ledger.cancelRate',
+};
+
+/** The heading of `column` in `table` on the screen of Sổ số: its name, or the short one above. */
+export function ledgerHeading(table: LedgerTable, column: LedgerColumn): string {
+  const key = table === 'results' ? RESULTS_HEADINGS[column.key] : undefined;
+  return key ? t(key) : column.label;
 }
 
 /**

@@ -1377,6 +1377,10 @@ export const vi = {
   'reports.ledger.appointments': 'Tổng lịch',
   'reports.ledger.open': 'KH đang mở',
   'reports.ledger.target': 'KPI tháng · đạt',
+  // Headings of Kết quả on the screen of Sổ số: the terms in Vietnamese, shorter in English (T-612).
+  'reports.ledger.issued': 'HĐ phát hành',
+  'reports.ledger.cancelled': 'HĐ hủy',
+  'reports.ledger.cancelRate': 'Tỷ lệ hủy',
   // E3a (Issue 1702): Sổ số strip, five table tabs, row grouping, and empty states (mockup `#ledger`, `#states`).
   'reports.ledger.summary': 'Chỉ số của kỳ',
   'reports.ledger.tables': 'Bảng của Sổ số',
