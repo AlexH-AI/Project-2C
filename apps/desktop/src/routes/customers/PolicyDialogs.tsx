@@ -33,7 +33,7 @@ import {
   formatAmountDelta,
   formRefusal,
 } from '../money-view';
-import { Actions, FailureAlert, InvalidAlert } from './CustomerDialogs';
+import { Actions, FailureAlert, InvalidAlert, useSaveFailure } from './CustomerDialogs';
 import {
   cancelChange,
   effectText,
@@ -81,7 +81,7 @@ export function PolicyDialog({
   const [draft, setDraft] = useState(opened.draft);
   const [rmId, setRmId] = useState(customer.rmId);
   const [attempted, setAttempted] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   const [deleting, setDeleting] = useState(false);
   const read = readPolicy(draft, today, opened);
 
@@ -379,7 +379,7 @@ export function CancelPolicyDialog({
   // The day it opened on: left as filled in, it reads in that year past New Year (DR6-38).
   const [opened] = useState(() => ({ text: dayText(today, today), on: today }));
   const [text, setText] = useState(opened.text);
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   // Only an issued policy has the button (golden mục 4.4 point 6).
   const issuedDate = policy.issuedDate!;
   const fyp = policy.issuedFyp!;
@@ -516,7 +516,7 @@ function DeletePolicyDialog({
   const app = useAppData();
   const masked = useMasked();
   const undo = useTrashUndo();
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   const remove = () => {
     try {
       app.run((db) => softDeletePolicy(db, policy.id));

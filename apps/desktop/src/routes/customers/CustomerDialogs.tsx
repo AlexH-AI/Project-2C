@@ -47,7 +47,7 @@ import {
   stageDirection,
 } from './customers-view';
 
-type Field = 'name' | 'rm' | 'birth' | 'date' | 'stage' | 'form';
+type Field = 'name' | 'rm' | 'birth' | 'date' | 'gender';
 type Errors = Partial<Record<Field, string>>;
 
 const readRms = (db: Database) => rmOptions(listPeople(db), listTeams(db));
@@ -93,8 +93,8 @@ export function InvalidAlert({ count }: { count: number }) {
 /**
  * The red box a dialog shows when saving failed or its form cannot be read. It sits at the top of
  * the dialog and Lưu at its foot, so in a dialog that scrolls it comes into view as it shows, and
- * takes the focus unless a field has it (DR6-189); again when its message changes, a string, or at
- * each save that failed, a node of `useSaveFailure`.
+ * takes the focus unless a field has it (DR6-189); again at each save that failed, its message a
+ * new node of `useSaveFailure` each time, the same words or not (T-584, T-622).
  */
 export function FailureAlert({ children }: { children: ReactNode }) {
   const box = useRef<HTMLParagraphElement>(null);
@@ -214,13 +214,15 @@ export function CustomerFormDialog({
   const [stage, setStage] = useState<PipelineStage>('N4');
   const date = useDateField(today);
   const [errors, setErrors] = useState<Errors>({});
+  const { failure, setFailure } = useSaveFailure();
   const [deleting, setDeleting] = useState(false);
   const masked = useMasked();
   const edit =
     <T,>(field: Field, set: (value: T) => void) =>
     (value: T) => {
       set(value);
-      setErrors((prev) => ({ ...prev, [field]: undefined, form: undefined }));
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+      setFailure(undefined);
     };
 
   const birth = parseBirthDate(birthText, today);
@@ -251,6 +253,7 @@ export function CustomerFormDialog({
     if (!birth.ok) found.birth = t(`birth.error.${birth.error}`);
     if (!customer && !date.parsed.ok) found.date = date.error;
     setErrors(found);
+    setFailure(undefined);
     if (Object.keys(found).length > 0 || !birth.ok) return;
     const profile = {
       name,
@@ -267,8 +270,8 @@ export function CustomerFormDialog({
         onCreated?.(data.run((db) => createCustomer(db, record, appLanguage())));
       }
       onClose();
-    } catch (failure) {
-      setErrors({ form: errorMessage(failure) });
+    } catch (error) {
+      setFailure(errorMessage(error));
     }
   };
 
@@ -311,7 +314,7 @@ export function CustomerFormDialog({
         </>
       }
     >
-      {errors.form && <FailureAlert>{errors.form}</FailureAlert>}
+      {failure && <FailureAlert>{failure}</FailureAlert>}
       <InvalidAlert count={invalid} />
       <TextField
         label={t('customerForm.name')}
@@ -346,7 +349,7 @@ export function CustomerFormDialog({
       <Choices
         label={t('customerForm.gender')}
         value={gender}
-        onChange={edit('form', setGender)}
+        onChange={edit('gender', setGender)}
         options={[
           { value: 'MALE', label: t('gender.MALE') },
           { value: 'FEMALE', label: t('gender.FEMALE') },
@@ -397,7 +400,7 @@ function DeleteCustomerDialog({
     useCallback((db: Database) => countCustomerRecords(db, customer.id), [customer.id]),
   );
   const undo = useTrashUndo();
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   const masked = useMasked();
   const remove = () => {
     try {
@@ -471,18 +474,20 @@ export function ChangeStageDialog({
   const direction = to && stageDirection(customer.stage, to);
   const date = useDateField(data.today());
   const [errors, setErrors] = useState<Errors>({});
+  const { failure, setFailure } = useSaveFailure();
 
   const save = () => {
     if (!to || !date.parsed.ok) {
-      setErrors({ stage: to ? undefined : t('stageForm.pick'), date: date.error });
+      setErrors({ date: date.error });
+      setFailure(to ? undefined : t('stageForm.pick'));
       return;
     }
     const change = { to, date: date.parsed.date };
     try {
       data.run((db) => changeStageManually(db, customer.id, change));
       onClose();
-    } catch (failure) {
-      setErrors({ form: errorMessage(failure) });
+    } catch (error) {
+      setFailure(errorMessage(error));
     }
   };
 
@@ -506,13 +511,14 @@ export function ChangeStageDialog({
       onSubmit={save}
       actions={<Actions onClose={onClose} save={t('stageForm.save')} />}
     >
-      {(errors.form ?? errors.stage) && <FailureAlert>{errors.form ?? errors.stage}</FailureAlert>}
+      {failure && <FailureAlert>{failure}</FailureAlert>}
       <Choices
         label={t('stageForm.to')}
         value={to}
         onChange={(stage) => {
           setTo(stage);
           setErrors({});
+          setFailure(undefined);
         }}
         options={[...PIPELINE_STAGES, ...CLOSED_STAGES].map((s) => ({
           value: s,
@@ -533,6 +539,7 @@ export function ChangeStageDialog({
         onChange={(value) => {
           date.setText(value);
           setErrors({});
+          setFailure(undefined);
         }}
         error={errors.date}
         hint={date.hint}

@@ -30,7 +30,7 @@ import { useAppData } from '../../data/AppDataContext';
 import { errorMessage, joinParts, t, type MessageKey } from '../../i18n';
 import { ReadDots, useMasked } from '../../shell/NameMask';
 import { ALERT, BADGE } from '../classes';
-import { Actions, FailureAlert, useDateField } from './CustomerDialogs';
+import { Actions, FailureAlert, useDateField, useSaveFailure } from './CustomerDialogs';
 import { factWords, YES_NO } from './CustomerKyc';
 import {
   currentFactRecords,
@@ -219,8 +219,8 @@ export function KycNoteDialog({
     text?: string;
     date?: string;
     fact?: string;
-    form?: string;
   }>({});
+  const { failure, setFailure } = useSaveFailure();
 
   const day = date.parsed.ok ? date.parsed.date : today;
   const preview = previewKycNote(profile, versions, facts, day, material);
@@ -229,8 +229,10 @@ export function KycNoteDialog({
   const last = versions.at(-1);
 
   /** The fact's error, or none; the note's own fields keep theirs until they change. */
-  const setFactError = (fact?: string) =>
+  const setFactError = (fact?: string) => {
     setErrors((prev) => ({ text: prev.text, date: prev.date, fact }));
+    setFailure(undefined);
+  };
 
   /** Picks a trường afresh: nothing typed or chosen for another one carries over (DR-21). */
   const pick = (next: KycField | '') => {
@@ -279,14 +281,15 @@ export function KycNoteDialog({
         date: date.error,
         fact: pending,
       });
+      setFailure(undefined);
       return;
     }
     const command = { text, date: date.parsed.date, facts, material };
     try {
       data.run((db) => recordKycNote(db, customer.id, command));
       onClose();
-    } catch (failure) {
-      setErrors({ form: errorMessage(failure) });
+    } catch (error) {
+      setFailure(errorMessage(error));
     }
   };
 
@@ -307,13 +310,14 @@ export function KycNoteDialog({
       onSubmit={save}
       actions={<Actions onClose={onClose} save={t('kycNote.save')} />}
     >
-      {errors.form && <FailureAlert>{errors.form}</FailureAlert>}
+      {failure && <FailureAlert>{failure}</FailureAlert>}
       <TextField
         label={t('kycNote.text')}
         value={text}
         onChange={(next) => {
           setText(next);
-          setErrors((prev) => ({ ...prev, text: undefined, form: undefined }));
+          setErrors((prev) => ({ ...prev, text: undefined }));
+          setFailure(undefined);
         }}
         error={errors.text}
         hint={t('kycNote.textHelp')}
@@ -327,7 +331,8 @@ export function KycNoteDialog({
         value={date.text}
         onChange={(next) => {
           date.setText(next);
-          setErrors((prev) => ({ ...prev, date: undefined, form: undefined }));
+          setErrors((prev) => ({ ...prev, date: undefined }));
+          setFailure(undefined);
         }}
         error={errors.date}
         hint={date.hint}
@@ -424,7 +429,7 @@ export function ResolveKycDialog({
   const masked = useMasked();
   const [chosen, setChosen] = useState<string | null>(null);
   const [material, setMaterial] = useState(false);
-  const [error, setError] = useState<string>();
+  const { failure: error, setFailure: setError } = useSaveFailure();
   const { core, fromProfile } = KYC_FIELDS[field];
   const gate = chosen && evaluateKycGate(resolveConflict(profile, chosen).facts).state;
 
@@ -526,7 +531,7 @@ export function ConfirmFactDialog({
   );
   const [mode, setMode] = useState<FactMode>('update');
   const [material, setMaterial] = useState(false);
-  const [error, setError] = useState<string>();
+  const { failure: error, setFailure: setError } = useSaveFailure();
   const has = currentFactRecords(profile, field);
   const boolean = kycFieldType(field) === 'boolean';
   const value = boolean ? answer === 'yes' : text;

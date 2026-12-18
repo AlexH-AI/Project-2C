@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { softDeleteAppointment, type AppointmentRecord, type CustomerRecord } from '@p2c/db';
 import { formatDayMonth, isRfTransition, type StageTransition } from '@p2c/domain';
 import { Button, Dialog } from '@p2c/ui';
@@ -7,7 +7,7 @@ import { errorMessage, t } from '../../i18n';
 import { useMasked } from '../../shell/NameMask';
 import { useTrashUndo } from '../../shell/Toasts';
 import { ALERT } from '../classes';
-import { FailureAlert } from '../customers/CustomerDialogs';
+import { FailureAlert, useSaveFailure } from '../customers/CustomerDialogs';
 import { stageBadge } from '../stage-badge';
 import { whenText } from './RescheduleFields';
 import { statusLabel } from './appointments-view';
@@ -33,7 +33,7 @@ export function DeleteAppointmentDialog({
   const app = useAppData();
   const masked = useMasked();
   const undo = useTrashUndo();
-  const [failure, setFailure] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   const remove = () => {
     try {
       app.run((db) => softDeleteAppointment(db, a.id));
