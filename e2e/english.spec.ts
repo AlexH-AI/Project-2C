@@ -313,6 +313,27 @@ test('Overview in English at every scope and kind of period, then Forecast and a
   await expectEnglishPage(page, 'an RM page');
 });
 
+// G-16a: the one command of Forecast refused in English: a case size over the cap of USD in the
+// list of those missing, which the field lets by and the command refuses (forecast.spec.ts).
+test('Forecast in English: a case size over the cap refused in the list of those missing', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/forecast');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Forecast');
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /missing case size · fill in now$/ })
+    .first()
+    .click();
+  const list = page.getByRole('dialog', { name: 'Appointments missing case size' });
+  const row = list.getByRole('listitem').first();
+  await row.getByRole('textbox').fill('150 Bil');
+  await row.getByRole('button', { name: 'Save' }).click();
+  await expect(row).toContainText('The maximum is $100 Bil.');
+  await expect(row.getByRole('textbox')).toHaveValue('150 Bil');
+  await expectEnglishPage(page, 'Forecast, a case size over the cap');
+});
+
 // G-13 (Issue 1818): Lịch hẹn and the dialogs of an appointment read in English whole, and so does
 // "Lưu ý" opened from Tổng quan, today's appointments in it. The rest of a customer's profile is
 // translated by G-14a and G-14b, so only its block of appointments is read.
