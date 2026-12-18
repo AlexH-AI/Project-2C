@@ -970,8 +970,9 @@ test('an appointment made past the first hundred rows of the month is in the lis
 // Review #1895: in the smallest window of the app (tauri.conf.json, 1 100 × 700) today's day of the
 // month calendar keeps its number, "· hôm nay" and its count inside it, in either language and with
 // the tokens of either system (the system font of macOS is wider than Segoe UI): the tag goes under
-// the line of the day and its count, which stays beside the day as in every other day. Every case
-// is read before one check, so a run names all that fail.
+// the line of the day and its count. From 1 280 the count stays beside the day, as in every other
+// day, and the week of today is as high as the others. Every case is read before one check, so a
+// run names all that fail.
 test("today's day of the month calendar down to 1 100 × 700, either language and system: its count inside, beside the day", async ({
   page,
 }) => {
@@ -988,9 +989,18 @@ test("today's day of the month calendar down to 1 100 × 700, either language an
         // On the first line, beside the day: as high as the cell's edge and padding.
         const [cell, number] = [await today.boundingBox(), await count.boundingBox()];
         const beside = number!.y - cell!.y < 12;
+        // The days of the calendar, its heading row of weekdays aside.
+        const lowest = await today.evaluate((day) =>
+          Math.min(
+            ...[...day.parentElement!.children]
+              .map((one) => one.getBoundingClientRect().height)
+              .filter((height) => height > 30),
+          ),
+        );
         found[`${currency} ${os} ${width}`] = [
           ...(await sticksOut(today)),
-          ...(beside ? [] : ['count not beside the day']),
+          ...(width > 1100 && !beside ? ['count not beside the day'] : []),
+          ...(width > 1100 && cell!.height > lowest + 0.5 ? ['week of today higher'] : []),
         ];
       }
     }

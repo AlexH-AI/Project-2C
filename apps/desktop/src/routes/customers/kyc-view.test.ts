@@ -468,7 +468,9 @@ describe('kycTimeline', () => {
     const moves = [move('t1', day(9, 5)), move('t2', day(9, 5))];
 
     expect(shape(kycTimeline(moves, day5))).toEqual(['note:n2', 'stage:t2', 'note:n1', 'stage:t1']);
-    expect(shape(kycTimeline(moves, day5, [meeting('m1', day(9, 5), 'MET')]))).toEqual([
+    // t2 led to by m1, recorded after n1: in its place as saved, m1 at the foot of the day.
+    const led = [moves[0]!, { ...moves[1]!, appointmentId: 'm1' }];
+    expect(shape(kycTimeline(led, day5, [meeting('m1', day(9, 5), 'MET')]))).toEqual([
       'note:n2',
       'stage:t2',
       'note:n1',
