@@ -129,6 +129,10 @@ const textEdges = (row: Locator) =>
 test('at 1 440 a row is one line whatever its result; another year puts the time under the day', async ({
   page,
 }) => {
+  // Sixteen dialogs on Lịch hẹn, whose list draws down to the appointment just made since T-623
+  // (#1915): some 470 rows instead of 100, each step half as long again (6 s → 10 s locally). On a
+  // slow runner the case took 24 to 34 s of the 30 s a test has, on Edge and WebKit (PR 1915, 1919).
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#/customers');
   await page.getByRole('button', { name: '+ Khách hàng' }).click();
