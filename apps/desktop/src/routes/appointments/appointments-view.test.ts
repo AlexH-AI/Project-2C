@@ -1,6 +1,7 @@
 import type { AppointmentRecord, CustomerRecord } from '@p2c/db';
 import {
   customPeriod,
+  formatDate,
   periodOf,
   type CalendarDate,
   type Person,
@@ -10,6 +11,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { setDataCurrency } from '../../i18n/language';
 import { namesApart } from '../../shell/name-mask';
+import { withTime } from './appointment-form';
 import {
   addedNote,
   APPOINTMENT_GROUPS,
@@ -298,6 +300,21 @@ describe('rescheduleForecast', () => {
     expect(
       rescheduleForecast(was, to(day(9, 21), 60_000_000), 'N2', TODAY, [was, later]).moves,
     ).toBe(60_000_000);
+  });
+
+  it('books the new appointment after every other one, as the command does (review of PR 1831)', () => {
+    // Same number, entered together, same new day and hour: the appointment booked later carries,
+    // and the command books the new one as it saves, after `twin` booked after the old one.
+    const was = { ...old, expectedCaseSizeAt: '2026-09-09T02:00:00.000Z' };
+    const twin = appointment('g', 're1', day(9, 21), {
+      customerId: old.customerId,
+      time: '09:00',
+      expectedCaseSize: 50_000_000,
+      expectedCaseSizeAt: was.expectedCaseSizeAt,
+      createdAt: '2026-09-10T02:00:00.000Z',
+    });
+    const next = { date: day(9, 21), time: '09:00', expectedCaseSize: 40_000_000 };
+    expect(rescheduleForecast(was, next, 'N2', TODAY, [was, twin]).moves).toBe(40_000_000);
   });
 });
 
@@ -780,6 +797,17 @@ describe('rowTells, the buttons of two rows of one customer name (DR6-184)', () 
       ['14/09/2026', 'K-c-x', 'Đã gặp'],
     ]);
     expect(words(appointment('a', 're1', day(9, 14)))).toEqual([[]]);
+  });
+
+  // Review of PR 1907: the day and time the row shows are those of `withTime` (appointment-form),
+  // which this file writes again rather than import it in a circle; this ties the two.
+  it('tells the day and time as the row writes them, with a time and without', () => {
+    const [when] = rowTells(TODAY);
+    for (const time of ['09:30', null]) {
+      const a = appointment('a', 're1', day(9, 16), { time });
+      const [row] = appointmentRows(data([a]), { kind: 'all' }, 'any');
+      expect(when!(row!)).toBe(withTime(formatDate(a.date), a.time));
+    }
   });
 });
 

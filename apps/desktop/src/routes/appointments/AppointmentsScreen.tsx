@@ -617,12 +617,13 @@ function DayButton({
   const dayNumber = (
     <span className={picked ? 'text-sm font-bold text-accent' : 'text-xs text-fg-3'}>
       {otherMonth ? formatDayMonth(cell.date) : formatDayOfMonth(cell.date)}
-      {isToday && (
-        <span className="ml-1 inline-block text-xs font-normal whitespace-nowrap text-date-today">
-          {t('appointments.todayTag')}
-        </span>
-      )}
     </span>
+  );
+  // Under the line of the day and its count, not beside the day: in the smallest window a day's
+  // cell is narrower than its number, the tag and its count side by side (review of PR 1895). Set
+  // tight, the line keeps the week of today as high as the others.
+  const todayTag = isToday && (
+    <span className="text-xs leading-none text-date-today">{t('appointments.todayTag')}</span>
   );
   const ring = isToday ? 'inset-ring inset-ring-date-today' : '';
   // Days outside the month and the period only fill the weeks, days outside a custom range
@@ -638,6 +639,7 @@ function DayButton({
         className={`${CELL} opacity-35 ${border} ${ring} ${background}`}
       >
         {dayNumber}
+        {todayTag}
       </div>
     );
   }
@@ -655,10 +657,13 @@ function DayButton({
       onClick={() => onPick(cell.date)}
       className={`${CELL} cursor-pointer ${FOCUS} ${background} ${border} ${ring}`}
     >
-      <span className="flex items-start justify-between">
+      {/* The count goes under the number only when the two do not fit side by side (a narrow
+          window with the wider system font of macOS). */}
+      <span className="flex flex-wrap items-start justify-between">
         {dayNumber}
-        <b className="text-lg">{count > 0 ? formatNumber(count) : ''}</b>
+        <b className="ml-auto text-lg">{count > 0 ? formatNumber(count) : ''}</b>
       </span>
+      {todayTag}
       <span className="mt-auto flex gap-0.5">
         {dots.map((kind, i) => (
           <Dot key={i} kind={kind} />

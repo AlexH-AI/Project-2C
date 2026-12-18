@@ -44,7 +44,14 @@ import {
 import type { Database } from './database';
 import { DbError } from './errors';
 import { ulid } from './ids';
-import { GENDERS, KYC_NOTE_SOURCES, kycFacts, kycNotes, kycVersions } from './schema';
+import {
+  GENDERS,
+  KYC_NOTE_SOURCES,
+  kycFacts,
+  kycNotes,
+  kycVersions,
+  stageTransitions,
+} from './schema';
 
 export type KycSource = (typeof KYC_NOTE_SOURCES)[number];
 
@@ -143,9 +150,10 @@ export function listKycVersionFacts(
 }
 
 /**
- * The ids of the customer's KYC notes and versions in the order they were saved, by `created_at`:
- * the timeline's order within a day (review of PR 835). At one instant the notes come first, as a
- * command saves its note before its version; then each kind by `seq`.
+ * The ids of the customer's stage changes, KYC notes and versions in the order they were saved, by
+ * `created_at`: the timeline's order within a day (review of PR 835, DR6-190). At one instant a
+ * stage change comes first, as a new customer's is saved before the SYSTEM note of its profile, then
+ * the notes, as a command saves its note before its version; then each kind by `seq`.
  */
 export function listKycRecordingOrder(db: Database, customerId: string): string[] {
   liveCustomer(db, customerId);
@@ -159,9 +167,15 @@ export function listKycRecordingOrder(db: Database, customerId: string): string[
     .from(kycVersions)
     .where(eq(kycVersions.customerId, customerId))
     .all();
+  const moves = db.orm
+    .select({ id: stageTransitions.id, seq: stageTransitions.seq, at: stageTransitions.createdAt })
+    .from(stageTransitions)
+    .where(eq(stageTransitions.customerId, customerId))
+    .all();
   return [
-    ...notes.map((row) => ({ ...row, kind: 0 })),
-    ...versions.map((row) => ({ ...row, kind: 1 })),
+    ...moves.map((row) => ({ ...row, kind: 0 })),
+    ...notes.map((row) => ({ ...row, kind: 1 })),
+    ...versions.map((row) => ({ ...row, kind: 2 })),
   ]
     .sort((a, b) => (a.at === b.at ? a.kind - b.kind || a.seq - b.seq : a.at < b.at ? -1 : 1))
     .map(({ id }) => id);
@@ -251,14 +265,15 @@ export function resolveKycConflict(
     if (chosen.status !== 'conflict') throw new DbError('KYC_NOT_IN_CONFLICT');
     const source = before.notes.find((note) => note.id === chosen.noteId)?.source;
     // Only the profile's own value settles a birth year or gender (D2), in either language (G-10).
-    const expected = profileFactValue(chosen.field as 'birthYear' | 'gender', customer);
-    if (
-      PROFILE_FIELDS.has(chosen.field) &&
-      (source !== 'SYSTEM' ||
+    if (PROFILE_FIELDS.has(chosen.field)) {
+      const expected = profileFactValue(chosen.field as 'birthYear' | 'gender', customer);
+      if (
+        source !== 'SYSTEM' ||
         expected === null ||
-        kycValueKey(chosen.field, chosen.value) !== kycValueKey(chosen.field, expected))
-    ) {
-      throw new DbError('KYC_FIELD_FROM_PROFILE');
+        kycValueKey(chosen.field, chosen.value) !== kycValueKey(chosen.field, expected)
+      ) {
+        throw new DbError('KYC_FIELD_FROM_PROFILE');
+      }
     }
     const after = resolveConflict(before, chosen.id);
     const version = save(db, customerId, before, after, command.date, command.material ?? false);

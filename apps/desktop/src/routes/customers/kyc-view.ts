@@ -185,7 +185,7 @@ export type TimelineEvent = { readonly id: string; readonly date: CalendarDate }
 
 /**
  * What the timeline reads of KYC; `versionFacts` is `listKycVersionFacts` of `db`, and
- * `recordingOrder` (the ids of the notes and versions in the order they were saved)
+ * `recordingOrder` (the ids of the stage changes, notes and versions in the order they were saved)
  * `listKycRecordingOrder`.
  */
 export interface TimelineKyc {
@@ -255,13 +255,18 @@ export function extractionLabels(
 }
 
 /**
- * Records carry a day, not a time: on one day KYC comes after a stage change (a new customer's
- * SYSTEM note follows it), in the order `kycEvents` gives; a meeting comes before the stage change
- * it led to.
+ * Records carry a day, not a time: on one day a meeting comes before the stage change it led to,
+ * then the stage changes and KYC come as they were saved (`recordingOrder`, DR6-190).
  */
-const RANK = { meeting: -1, stage: 0, note: 1, version: 1 } as const;
+const RANK = { meeting: -1, stage: 0, note: 0, version: 0 } as const;
 
-/** An event with where it comes among the KYC of its day: higher is later. */
+/** Where a record came in `recordingOrder`; one it does not hold, before all it holds. */
+function savedOrder(recordingOrder: readonly string[]): (id: string) => number {
+  const saved = new Map(recordingOrder.map((id, index) => [id, index]));
+  return (id) => saved.get(id) ?? -1;
+}
+
+/** An event with where it comes among the stage changes and KYC of its day: higher is later. */
 interface Ordered {
   readonly event: TimelineEvent;
   readonly order: number;
@@ -283,8 +288,7 @@ function kycEvents({
 }: TimelineKyc): Ordered[] {
   const factById = new Map(facts.map((fact) => [fact.id, fact]));
   const noteById = new Map(notes.map((note) => [note.id, note]));
-  const saved = new Map(recordingOrder.map((id, index) => [id, index]));
-  const savedAt = (id: string) => saved.get(id) ?? -1;
+  const savedAt = savedOrder(recordingOrder);
   const onNote = new Map<string, TimelineVersion[]>(notes.map((note) => [note.id, []]));
   const apart: Ordered[] = [];
   for (const version of versions) {
@@ -334,11 +338,12 @@ export function kycTimeline(
   kyc: TimelineKyc,
   appointments: readonly AppointmentRecord[] = [],
 ): TimelineEvent[] {
+  const savedAt = savedOrder(kyc.recordingOrder);
   const events: Ordered[] = [
     ...meetingEvents(appointments).map((event) => ({ event, order: 0 })),
     ...transitions.map((transition) => ({
       event: { kind: 'stage' as const, id: transition.id, date: transition.date, transition },
-      order: 0,
+      order: savedAt(transition.id),
     })),
     ...kycEvents(kyc),
   ];

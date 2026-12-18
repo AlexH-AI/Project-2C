@@ -1,7 +1,9 @@
 import { evaluateKycGate, LANGUAGES } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import {
+  changeStageManually,
   createCustomer,
+  listStageTransitions,
   previewCustomerProfile,
   softDeleteCustomer,
   updateCustomerProfile,
@@ -652,8 +654,8 @@ describe('the facts each KYC version recorded (T-297)', () => {
   });
 });
 
-describe('the order the KYC notes and versions were saved in (review of PR 835)', () => {
-  it('puts each note and version where it was saved', async () => {
+describe('the order the KYC notes and versions and the stage changes were saved in (review of PR 835)', () => {
+  it('puts each note, version and stage change where it was saved (DR6-190)', async () => {
     // A SYSTEM note and v1 for the birth year, then the note of `withCustomer`, alone.
     const { db: database, customer, note } = await withCustomer({ birthDate: { year: 1984 } });
     const saved = recordKycNote(database, customer.id, {
@@ -661,6 +663,7 @@ describe('the order the KYC notes and versions were saved in (review of PR 835)'
       date: d(3, 9),
       facts: [{ field: 'occupation', value: 'Bác sĩ' }],
     });
+    const moved = changeStageManually(database, customer.id, { to: 'N3', date: d(3, 9) });
     // A fact of the first note confirmed later is a version of its own; then a note alone.
     const { version: confirmed } = confirmKycFact(database, customer.id, {
       field: 'childrenCount',
@@ -672,21 +675,25 @@ describe('the order the KYC notes and versions were saved in (review of PR 835)'
 
     const [system] = getKycProfile(database, customer.id).notes;
     const [first] = listKycVersions(database, customer.id);
+    const [created] = listStageTransitions(database, customer.id);
     expect(listKycRecordingOrder(database, customer.id)).toEqual([
+      created!.id,
       system!.id,
       first!.id,
       note.id,
       saved.note.id,
       saved.version!.id,
+      moved.id,
       confirmed!.id,
       last.id,
     ]);
   });
 
-  it('puts the notes first at one instant, as a command saves its note before its version', async () => {
+  it('puts the stage change, then the notes first at one instant, as the commands save them', async () => {
     const { database, customer } = await atOneInstant();
 
     expect(listKycRecordingOrder(database, customer.id)).toEqual([
+      ...listStageTransitions(database, customer.id).map((t) => t.id),
       ...getKycProfile(database, customer.id).notes.map((n) => n.id),
       ...listKycVersions(database, customer.id).map((v) => v.id),
     ]);

@@ -31,6 +31,7 @@ import {
 import { joinParts, t, type MessageKey } from '../../i18n';
 import { appLanguage } from '../../i18n/language';
 import { BADGE } from '../classes';
+import { periodText } from '../date-text';
 
 export interface AppointmentData {
   readonly appointments: readonly AppointmentRecord[];
@@ -330,6 +331,13 @@ export function listFilterNext(group: string | null, coordinator: string | null)
 }
 
 /**
+ * A stamp after any stored, for what the reschedule writes as it saves: the command stamps it
+ * `db.now()`, which follows every stamp stored as long as the machine's clock never went back
+ * between two runs (the app's clock is steady within a run only). Stamps compare as text.
+ */
+const SAVED_NOW = '9999-12-31T23:59:59.999Z';
+
+/**
  * What "Khi lưu" of a reschedule (6e) says of the Forecast (mockup forecast.html `#dialogs`), asked
  * of `forecast` itself: whether it lists `old` (a customer now in N3 / N2 / N1, from today, not a
  * Sunday: D-c), which then leaves it; and the case size of the new appointment `next` once it is
@@ -349,11 +357,11 @@ export function rescheduleForecast(
     return of(periodOf('day', date), { kind: 'all' });
   };
   const was = figures([old], old.date);
-  // Booked as the command books it: the old number keeps when it was entered, another is entered
-  // now, after every stamp stored.
+  // Booked as the command books it, now: the old number keeps when it was entered, another is
+  // entered now; either way the new appointment is booked after every other one.
   const sameSize = next?.expectedCaseSize === old.expectedCaseSize;
-  const at = sameSize ? old.expectedCaseSizeAt : '9999-12-31T23:59:59.999Z';
-  const moved = next && { ...old, ...next, expectedCaseSizeAt: at };
+  const at = sameSize ? old.expectedCaseSizeAt : SAVED_NOW;
+  const moved = next && { ...old, ...next, expectedCaseSizeAt: at, createdAt: SAVED_NOW };
   const others = appointments.filter((a) => a.id !== old.id);
   const carried = moved ? figures([...others, moved], moved.date).carrying : [];
   return {
@@ -504,7 +512,7 @@ export const monthCellName = (month: number, year: number): string =>
 
 /** The heading of the month calendar: `Lịch tháng 09/2026`, `September 2026 calendar`. */
 export const calendarTitle = (day: CalendarDate): string =>
-  t('appointments.calendar', { month: formatPeriodIn(periodOf('month', day), appLanguage()) });
+  t('appointments.calendar', { month: periodText(periodOf('month', day), 'wide') });
 
 /** The accessible name of a month of the year grid, its bar's counts after the total (DR-16). */
 export function monthLabel(

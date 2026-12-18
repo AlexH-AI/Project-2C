@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { AppointmentRecord } from '@p2c/db';
 import {
   compareDates,
@@ -150,8 +150,13 @@ export function RescheduleFields({
   const { customers, appointments } = useTables();
   const next = date.ok && time.ok ? { date: date.date, time: time.time } : null;
   const stage = customers.find((customer) => customer.id === old.customerId)?.stage;
+  // Only this customer's appointments bear on its number: not every customer's on each key.
+  const own = useMemo(
+    () => appointments.filter((a) => a.customerId === old.customerId),
+    [appointments, old.customerId],
+  );
   const moved = next && { ...next, expectedCaseSize: form.nextSize };
-  const fc = rescheduleForecast(old, moved, stage, today, appointments);
+  const fc = rescheduleForecast(old, moved, stage, today, own);
   const reason = rescheduleReason(form.reason);
   const pending = normalizeText(form.dateText) === '' && !form.attempted;
   const past = !date.ok && date.error === 'past';

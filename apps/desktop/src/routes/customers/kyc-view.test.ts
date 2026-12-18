@@ -459,6 +459,26 @@ describe('kycTimeline', () => {
     expect(shown('APPOINTMENTS')).toEqual(['meeting:a1']);
   });
 
+  it('puts a stage change of one day among its KYC as it was saved, the meetings first (DR6-190)', () => {
+    // On 05/09 the customer was created (t1), then n1, a change by hand (t2), then n2.
+    const day5 = kyc({
+      notes: [note('n1', day(9, 5)), note('n2', day(9, 5))],
+      recordingOrder: ['t1', 'n1', 't2', 'n2'],
+    });
+    const moves = [move('t1', day(9, 5)), move('t2', day(9, 5))];
+
+    expect(shape(kycTimeline(moves, day5))).toEqual(['note:n2', 'stage:t2', 'note:n1', 'stage:t1']);
+    // t2 led to by m1, recorded after n1: in its place as saved, m1 at the foot of the day.
+    const led = [moves[0]!, { ...moves[1]!, appointmentId: 'm1' }];
+    expect(shape(kycTimeline(led, day5, [meeting('m1', day(9, 5), 'MET')]))).toEqual([
+      'note:n2',
+      'stage:t2',
+      'note:n1',
+      'stage:t1',
+      'meeting:m1',
+    ]);
+  });
+
   it('adds the appointments, numbering the meetings held, each under its stage change', () => {
     const events = kycTimeline([{ ...move('t1', day(9, 14)), appointmentId: 'a4' }], kyc(), [
       meeting('a1', day(6, 1), 'MET'),
