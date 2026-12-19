@@ -30,7 +30,7 @@ import {
   type StageCounts,
   type Team,
 } from '@p2c/domain';
-import { joinParts, t } from '../../i18n';
+import { joinParts, t, type MessageKey } from '../../i18n';
 import { rmOptions, scopeName } from '../../shell/scope';
 import { countedWindow, rateText, type RateKey } from '../overview/overview-view';
 import { eachMark } from '../overview/stage-view';
@@ -383,10 +383,14 @@ export interface ReportColumn {
   readonly text: (figures: ReportFigures) => string;
 }
 
-/** A column of a count, or of money, written short on screen; "-" first below 0 (ADR-0018). */
+/**
+ * A column of a count, or of money, written short on screen; "-" first below 0 (ADR-0018). Its
+ * label is put in words as it is read, in the language of the data shown: web mode opens the data
+ * of Thiết lập lại in the page (T-630).
+ */
 function figureColumn(
   key: ReportColumnKey,
-  label: string,
+  label: MessageKey,
   value: (figures: ReportFigures) => number | null,
   format: 'count' | 'money' = 'count',
 ): ReportColumn {
@@ -395,17 +399,27 @@ function figureColumn(
     const figure = value(figures);
     return figure === null ? t('overview.none') : write(figure);
   };
-  return { key, label, format, value, text };
+  return {
+    key,
+    get label() {
+      return t(label);
+    },
+    format,
+    value,
+    text,
+  };
 }
 
 /** Kết quả, there once the period has started. */
-const result = (key: MetricSum, label: string, format?: 'money') =>
+const result = (key: MetricSum, label: MessageKey, format?: 'money') =>
   figureColumn(key, label, ({ metrics }) => metrics?.[key] ?? null, format);
 
 /** A rate of Kết quả: Excel keeps the fraction and shows it as %; nothing to divide by, "—". */
 const rate = (key: RateKey): ReportColumn => ({
   key,
-  label: t(`overview.kpi.${key}`),
+  get label() {
+    return t(`overview.kpi.${key}`);
+  },
   format: 'percent',
   value: ({ metrics }) => {
     const fraction = metrics?.[key];
@@ -423,20 +437,20 @@ const rate = (key: RateKey): ReportColumn => ({
  */
 export const REPORT_COLUMNS: readonly ReportColumn[] = [
   ...APPOINTMENT_SUMS.map((key) =>
-    figureColumn(key, t(`reports.col.${key}`), (row) => row.appointments[key]),
+    figureColumn(key, `reports.col.${key}`, (row) => row.appointments[key]),
   ),
-  result('rfCount', t('overview.kpi.rf')),
-  result('submittedCount', t('overview.kpi.submitted')),
-  result('caseSize', t('overview.kpi.caseSize'), 'money'),
-  result('issuedCount', t('overview.kpi.issued')),
-  result('cancelledCount', t('overview.kpi.cancelled')),
-  result('netCount', t('overview.kpi.net')),
-  result('issuedFyp', t('overview.kpi.issuedFyp'), 'money'),
-  result('cancelledFyp', t('overview.kpi.cancelledFyp'), 'money'),
-  result('revenue', t('overview.kpi.revenue'), 'money'),
+  result('rfCount', 'overview.kpi.rf'),
+  result('submittedCount', 'overview.kpi.submitted'),
+  result('caseSize', 'overview.kpi.caseSize', 'money'),
+  result('issuedCount', 'overview.kpi.issued'),
+  result('cancelledCount', 'overview.kpi.cancelled'),
+  result('netCount', 'overview.kpi.net'),
+  result('issuedFyp', 'overview.kpi.issuedFyp', 'money'),
+  result('cancelledFyp', 'overview.kpi.cancelledFyp', 'money'),
+  result('revenue', 'overview.kpi.revenue', 'money'),
   rate('cancelRate'),
   rate('closeRate'),
   ...REPORT_STAGES.map((stage) =>
-    figureColumn(stage, t(`stage.${stage}`), ({ stages }) => stages?.[stage] ?? null),
+    figureColumn(stage, `stage.${stage}`, ({ stages }) => stages?.[stage] ?? null),
   ),
 ];

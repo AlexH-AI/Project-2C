@@ -5,6 +5,7 @@ import { expect, pasteAsIs, test, type Locator, type Page } from './fixtures';
 import {
   asExe,
   gotoDemo,
+  gotoScreen,
   gotoSetup,
   isVietnamese,
   markOs,
@@ -130,9 +131,8 @@ test('USD data opens in English: the page, the period picker, dollars and the En
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
-  // The labels of the period picker are built as their module loads (`PERIOD_LABELS`): English
-  // only when main.tsx takes the language from the data before it loads the screens. A static
-  // import of a screen there would leave them in Vietnamese. G-07 translates the kinds.
+  // The labels of the period picker (`PERIOD_LABELS`) are read as they are drawn, in the language
+  // main.tsx takes from the data as it opens (T-630). G-07 translates the kinds.
   await englishPill(page).getByRole('button').nth(1).click();
   const layer = page.getByRole('dialog', { name: 'Choose a period' });
   await expect(layer).toBeVisible();
@@ -1955,6 +1955,76 @@ test('Settings of the exe in English: the data file, backups first, the API key 
   await check.getByRole('button', { name: 'Check connection' }).click();
   await expect(check.getByRole('alert')).toContainText('(HTTP 401)');
   await expectEnglishPage(page, 'a connection refused');
+});
+
+/** `expectEnglishPage`, going on when it fails: a run names every screen left in Vietnamese. */
+async function softlyEnglish(page: Page, place: string) {
+  expect.soft(await vietnameseTextOn(page), place).toEqual([]);
+}
+
+// T-630: web mode opens the data of Thiết lập lại in the page, not loading it again, the modules of
+// the screens loaded in Vietnamese before. What they label is read as drawn: English on the new
+// data, from the heads of the tables to the fields of a KYC note, its Yes / No and the period picker.
+test('web mode: Thiết lập lại to English and the sample data in USD speaks English on every screen, the labels of the modules too', async ({
+  page,
+}) => {
+  await gotoScreen(page, '/#/settings');
+  await page
+    .getByRole('region', { name: 'Thay toàn bộ dữ liệu' })
+    .getByRole('button', { name: 'Thiết lập lại…' })
+    .click();
+  const confirm = page.getByRole('dialog', { name: 'Thiết lập lại từ đầu?' });
+  await confirm.getByRole('textbox').fill('THIẾT LẬP LẠI');
+  await confirm.getByRole('button', { name: 'Thiết lập lại', exact: true }).click();
+  await page.getByRole('radio', { name: /^English/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('radio', { name: /^USD/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('radio', { name: /^Sample data/ }).click();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+
+  // Overview: the heads of the comparison of the teams, the line of web mode in the sidebar.
+  const main = page.getByRole('main');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await expect(main).toContainText('Horizon');
+  await softlyEnglish(page, 'Overview, after Thiết lập lại');
+
+  // Customers, its two views; the Ledger of Reports, its columns.
+  await page.getByRole('link', { name: 'Customers', exact: true }).click();
+  await expect(main.getByRole('region', { name: 'N1', exact: true })).toBeVisible();
+  await softlyEnglish(page, 'Customers, after Thiết lập lại');
+  await page.getByRole('link', { name: 'Reports', exact: true }).click();
+  await englishFaces(page).getByRole('radio', { name: 'Ledger' }).click();
+  await expect(main.getByRole('table', { name: 'Results' })).toBeVisible();
+  await softlyEnglish(page, 'the Ledger, after Thiết lập lại');
+
+  // A sample profile, the filter of its timeline; a KYC note, its fields, then Yes / No.
+  await page.getByRole('link', { name: 'Customers', exact: true }).click();
+  await main.getByRole('region', { name: 'N1', exact: true }).getByRole('link').first().click();
+  await expect(
+    main.getByRole('region', { name: 'Timeline' }).getByRole('radiogroup', {
+      name: 'Filter the timeline',
+    }),
+  ).toBeVisible();
+  await softlyEnglish(page, 'a sample profile, after Thiết lập lại');
+  await page.getByRole('button', { name: '+ KYC note' }).click();
+  const note = page.getByRole('dialog', { name: /^KYC note · / });
+  const field = note.getByRole('combobox', { name: /^Field/ });
+  await expect.soft(field.locator('option', { hasText: 'Marital status' })).toHaveCount(1);
+  await field.selectOption('hasProtection');
+  await expect.soft(note.getByRole('radio', { name: 'Yes', exact: true })).toBeVisible();
+  await expect.soft(note.getByRole('radio', { name: 'No', exact: true })).toBeVisible();
+  await softlyEnglish(page, 'a KYC note, after Thiết lập lại');
+  await page.keyboard.press('Escape');
+  await expect(note).toBeHidden();
+
+  // Back on Overview, the period picker (`PERIOD_LABELS`).
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  await englishPill(page).getByRole('button').nth(1).click();
+  await expect(page.getByRole('dialog', { name: 'Choose a period' })).toContainText(
+    'A choice updates the numbers at once',
+  );
+  await softlyEnglish(page, 'the period picker, after Thiết lập lại');
 });
 
 // ADR-0018 §7: Nạp lại keeps the currency of the data and seeds the sample set of it.

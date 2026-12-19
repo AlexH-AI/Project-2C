@@ -225,14 +225,15 @@ export function targetCell(figures: LedgerFigures): TargetCell | null {
   };
 }
 
-const none = t('overview.none');
+/** "—", put in words as a cell is (T-630: not as this module loads). */
+const none = () => t('overview.none');
 
 function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
   const computed = COMPUTED.has(key);
   if (key === 'open') {
     const text = (figures: LedgerFigures) => {
       const count = openCount(figures);
-      return count === null ? none : formatSignedNumber(count);
+      return count === null ? none() : formatSignedNumber(count);
     };
     return {
       key,
@@ -252,7 +253,7 @@ function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
     // `value` keeps the true ratio. Screens render bold / colour via `targetCell`.
     const text = (figures: LedgerFigures) => {
       const cell = targetCell(figures);
-      return cell ? `${cell.target} ${cell.share}` : none;
+      return cell ? `${cell.target} ${cell.share}` : none();
     };
     return { key, label: t('reports.ledger.target'), format: 'percent', computed, value, text };
   }
@@ -266,7 +267,7 @@ function ledgerColumn(key: LedgerColumn['key']): LedgerColumn {
     ? (figures: LedgerFigures) => (figures.metrics ? rawValue(figures) : null)
     : rawValue;
   const text = BEGUN_ONLY.has(key)
-    ? (figures: LedgerFigures) => (figures.metrics ? rawText(figures) : none)
+    ? (figures: LedgerFigures) => (figures.metrics ? rawText(figures) : none())
     : rawText;
   // Tổng of Lịch hẹn is "Tổng lịch": the table has a Tổng row too.
   const named = key === 'total' ? t('reports.ledger.appointments') : label;

@@ -129,10 +129,10 @@ const withApp = (cover?: ReactNode) => (
 /**
  * Thiết lập lại từ đầu (G-09a): its setup over the app, the language in use picked at its first
  * step. Quay về takes it away, the app as it was. Bắt đầu saved the new file: the exe opens it again,
- * as Settings → Language reloads, since labels built as the screens' modules loaded
- * (`PERIOD_LABELS`) keep the language of the run (ADR-0018 §1); web mode, whose data lives in the
- * page, opens a new app on it, those labels in the language before. So does the exe when the
- * language chosen could not be stored, which a reload would lose (review of PR 1889).
+ * as Settings → Language reloads (ADR-0018 §1); web mode, whose data lives in the page, opens a new
+ * app on it. So does the exe when the language chosen could not be stored, which a reload would lose
+ * (review of PR 1889). That app speaks the language of its data: labels are read as drawn, never as
+ * a module loads, and what a module keeps of the app before stays with it (T-630).
  */
 async function startOverOn({ setup, backup, back, languageStored }: StartOver): Promise<ReactNode> {
   const { SetupScreen } = await import('./setup/SetupScreen');
@@ -161,8 +161,8 @@ async function startOverOn({ setup, backup, back, languageStored }: StartOver): 
 async function appOn(data: AppData): Promise<ReactNode> {
   // Read by the perf probe (e2e/perf): opening the app, from the page's start to its data.
   performance.mark('p2c:data-open');
-  // The screens load only now: their modules build labels as they load (`PERIOD_LABELS`), in the
-  // language set as the data opened (`setDataCurrency`, or the setup's `finish`).
+  // The screens load only now, once the language is set as the data opened (`setDataCurrency`, or
+  // the setup's `finish`): their labels are read in it as they are drawn.
   document.documentElement.lang = appLanguage();
   const { App } = await import('./App');
   shown = <App key={++opened} data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;

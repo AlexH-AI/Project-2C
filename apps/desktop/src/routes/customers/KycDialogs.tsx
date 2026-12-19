@@ -31,7 +31,7 @@ import { errorMessage, joinParts, t, type MessageKey } from '../../i18n';
 import { ReadDots, useMasked } from '../../shell/NameMask';
 import { ALERT, BADGE } from '../classes';
 import { Actions, FailureAlert, useDateField, useSaveFailure } from './CustomerDialogs';
-import { factWords, YES_NO } from './CustomerKyc';
+import { factWords, yesNo } from './CustomerKyc';
 import {
   currentFactRecords,
   kycAmountRead,
@@ -47,7 +47,6 @@ import {
 const NOTE_FIELDS = (Object.keys(KYC_FIELDS) as KycField[]).filter(
   (field) => !KYC_FIELDS[field].fromProfile,
 );
-const FIELD_OPTIONS = NOTE_FIELDS.map((field) => ({ value: field, label: t(`kycField.${field}`) }));
 
 /** Why the box is ticked and locked: a cốt lõi trường changed, or the first version (CLR6-D11). */
 const MATERIAL_TEXT = {
@@ -152,8 +151,8 @@ function FactValue({
           value={value.answer}
           onChange={onAnswer}
           options={[
-            { value: 'yes', label: YES_NO.yes },
-            { value: 'no', label: YES_NO.no },
+            { value: 'yes', label: yesNo().yes },
+            { value: 'no', label: yesNo().no },
           ]}
           help={hint}
           describedBy={current}
@@ -379,7 +378,7 @@ export function KycNoteDialog({
         <SelectField
           label={t('kycNote.field')}
           value={field}
-          options={FIELD_OPTIONS}
+          options={NOTE_FIELDS.map((each) => ({ value: each, label: t(`kycField.${each}`) }))}
           placeholder={t('kycNote.fieldPick')}
           onChange={(next) => pick(next as KycField | '')}
         />

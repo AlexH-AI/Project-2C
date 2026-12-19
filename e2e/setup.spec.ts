@@ -29,6 +29,16 @@ const steps = (page: Page, name = 'Các bước thiết lập') => page.getByRol
 const radio = (page: Page, name: string | RegExp) => page.getByRole('radio', { name });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+/**
+ * Presses `name` of the foot as a person going on at once does, the pointer come onto it: a click
+ * on it again soon after the step changed, the pointer still there, is the second press of a double
+ * click, which goes nowhere (T-630).
+ */
+async function goOn(page: Page, name: string) {
+  await page.mouse.move(0, 0);
+  await button(page, name).click();
+}
+
 /** A backup of the simulated data in `currency`, exported from Settings → Data. */
 async function backupIn(page: Page, currency: 'USD'): Promise<{ name: string; buffer: Buffer }> {
   await gotoDemo(page, currency, '#/settings');
@@ -93,11 +103,11 @@ test('three steps as they come, then Bắt đầu: Tổng quan in Vietnamese on 
   await button(page, 'Tiếp tục').click();
   await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
   await expect(radio(page, /^VNĐ Việt Nam Đồng/)).toBeChecked();
-  await button(page, 'Tiếp tục').click();
+  await goOn(page, 'Tiếp tục');
   await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
   await expect(radio(page, /^Dữ liệu mẫu/)).toBeChecked();
   await expect(page.getByText('Chưa có gì được ghi cho tới khi bấm Bắt đầu.')).toBeVisible();
-  await button(page, 'Bắt đầu').click();
+  await goOn(page, 'Bắt đầu');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
   await expect(page).toHaveURL(/#\/overview$/);
@@ -152,7 +162,7 @@ test('blank data stops being blank at its first record: a BD with no team, then 
 }) => {
   await gotoSetup(page);
   await button(page, 'Tiếp tục').click();
-  await button(page, 'Tiếp tục').click();
+  await goOn(page, 'Tiếp tục');
   await radio(page, /^Trắng/).click();
   await button(page, 'Bắt đầu').click();
   const main = page.getByRole('main');
@@ -217,7 +227,7 @@ test('a backup in another currency names both; Quay lại bước Tiền tệ ke
   const usd = await backupIn(page, 'USD');
   await gotoSetup(page);
   await button(page, 'Tiếp tục').click();
-  await button(page, 'Tiếp tục').click();
+  await goOn(page, 'Tiếp tục');
   await radio(page, /^File backup/).click();
   await expect(button(page, 'Bắt đầu')).toHaveAttribute('aria-disabled', 'true');
   // Chosen by keys: the box draws its button anew in the note, the focus on it (review of PR 1885).
@@ -246,7 +256,7 @@ test('a backup in another currency names both; Quay lại bước Tiền tệ ke
   await expect(radio(page, /^From a backup file/)).toBeChecked();
   await expect(page.getByRole('definition').filter({ hasText: usd.name })).toBeVisible();
   await expect(page.getByText(/^3 teams · \d+ staff · [\d,]+ customers$/)).toBeVisible();
-  await button(page, 'Get started').click();
+  await goOn(page, 'Get started');
   await expect(page.getByRole('main')).toContainText('Horizon');
   await expect(page.getByRole('main')).toContainText('$');
 });
@@ -305,9 +315,9 @@ test('the exe: nothing written before Bắt đầu; a save that fails stays on t
   await page.reload();
   await expect(heading(page)).toHaveText('Chọn ngôn ngữ');
   await button(page, 'Tiếp tục').click();
-  await button(page, 'Tiếp tục').click();
+  await goOn(page, 'Tiếp tục');
   await page.evaluate(() => (window.exe.failSaves = 'DISK_FULL'));
-  await button(page, 'Bắt đầu').click();
+  await goOn(page, 'Bắt đầu');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Chưa tạo được bộ dữ liệu');
   await expect(alert).toContainText('Chưa có gì thay đổi; bấm Bắt đầu để thử lại.');
@@ -317,7 +327,7 @@ test('the exe: nothing written before Bắt đầu; a save that fails stays on t
   expect(await page.evaluate(() => window.exe.events)).toEqual([]);
 
   await page.evaluate(() => (window.exe.failSaves = false));
-  await button(page, 'Bắt đầu').click();
+  await goOn(page, 'Bắt đầu');
   await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('Bình Minh');
   // One save, the whole file; no backup, as there was no file to copy.
@@ -392,6 +402,8 @@ test('a double click on Tiếp tục goes one step, never past the data step to 
   await gotoSetup(page);
   await button(page, 'Tiếp tục').dblclick();
   await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  // Each double click from a pointer that came onto the button, as a person goes on (T-630).
+  await page.mouse.move(0, 0);
   await button(page, 'Tiếp tục').dblclick();
   await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
   await expect(page.getByText('Chưa có gì được ghi cho tới khi bấm Bắt đầu.')).toBeVisible();
@@ -402,6 +414,39 @@ test('a double click on Tiếp tục goes one step, never past the data step to 
   // Going back, too, one step a double click.
   await button(page, 'Quay lại').dblclick();
   await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+});
+
+// T-630 (review of PR 1885): two presses a few pixels apart, past the double-click box of the
+// system, are two clicks of `detail` 1, the second one pressed on the step after. Such a click within
+// the double-click time of the change of step, the pointer on the button since, is dropped; one from
+// a pointer that came onto the button, as from the card just picked, goes on at once.
+test('a double press on Tiếp tục, the pointer moved a few pixels between the presses, goes one step; a press from the card just picked goes on at once (T-630)', async ({
+  page,
+}) => {
+  await asExe(page);
+  await gotoSetup(page);
+  await radio(page, /^Tiếng Việt/).click();
+  await button(page, 'Tiếp tục').click();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await radio(page, /^VNĐ/).click();
+  const box = (await button(page, 'Tiếp tục').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.click(x, y);
+  await page.mouse.click(x + 10, y);
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  // Past the double-click time: a second press that came late has had its time to do anything.
+  await page.waitForTimeout(500);
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+
+  // Back to the currency, then on at once from the cards just picked, each press meant.
+  await button(page, 'Quay lại').click();
+  await radio(page, /^VNĐ/).click();
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^Dữ liệu mẫu/).click();
+  await button(page, 'Bắt đầu').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
+  expect(await page.evaluate(() => window.exe.events)).toEqual(['save']);
 });
 
 // Thiết lập lại từ đầu (G-09a; mockup ngon-ngu-tien-te.html #settings, #wizard "Khi tới từ Thiết
@@ -568,6 +613,50 @@ test('the exe: Thiết lập lại on a machine that cannot store the language d
   );
 });
 
+// T-630: Báo cáo keeps the line of its last export as "Lưu ý" keeps its job, for the app it ran in:
+// the app drawn in the page on the data of Thiết lập lại starts without the failure of the one before.
+test('the exe: a failed export of Báo cáo is not told on the data Thiết lập lại draws in the page', async ({
+  page,
+}) => {
+  await asExe(page);
+  await page.addInitScript(() => {
+    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const invoke = internals.invoke;
+    internals.invoke = async (command, ...rest) => {
+      if (command === 'export_write') throw 'There is not enough space on the disk. (os error 112)';
+      return invoke(command, ...rest);
+    };
+  });
+  await gotoScreen(page, '/#/reports');
+  const exportButton = page.getByRole('button', { name: 'Xuất Excel', exact: true });
+  await exportButton.click();
+  const failure = page.getByText('Không xuất được báo cáo', { exact: true });
+  await expect(failure).toBeVisible();
+  // A machine that cannot store the language: the exe draws the new app in the page.
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'p2c.language') throw new DOMException('Storage is full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+
+  await page.getByRole('link', { name: 'Cài đặt', exact: true }).click();
+  await startOver(page, 'Sao lưu rồi thiết lập lại');
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^VNĐ/).click();
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^Dữ liệu mẫu/).click();
+  await button(page, 'Bắt đầu').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
+  await page.getByRole('link', { name: 'Báo cáo', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Báo cáo' })).toBeVisible();
+  await expect(exportButton).toBeVisible();
+  await expect(failure).toHaveCount(0);
+});
+
 test('the exe: Thiết lập lại to English, USD and the sample data opens that file in English, Settings → AI at their defaults', async ({
   page,
 }) => {
@@ -587,9 +676,9 @@ test('the exe: Thiết lập lại to English, USD and the sample data opens tha
   await radio(page, /^USD/).click();
   await button(page, 'Continue').click();
   await expect(radio(page, /^Sample data/)).toBeChecked();
-  await button(page, 'Get started').click();
+  await goOn(page, 'Get started');
 
-  // The exe opens its new file again: the labels built as the screens load are English too.
+  // The exe opens its new file again, in English, the period picker too.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   await expect(page).toHaveURL(/#\/overview$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -635,4 +724,36 @@ test('web mode: Thiết lập lại to blank EUR data draws the app on it in the
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   await gotoScreen(page, '/#/settings');
   await expect(page.getByRole('region', { name: 'Currency of this data' })).toContainText('EUR');
+});
+
+// T-630 (DR6-45): Dữ liệu keeps its notice through another section of Settings, not on the data that
+// Thiết lập lại opens in the page in web mode, whose modules stay as they were.
+test('web mode: the notice of Data stays through another section, not on the data of Thiết lập lại', async ({
+  page,
+}) => {
+  await gotoScreen(page, '/#/settings');
+  const download = page.waitForEvent('download');
+  await page
+    .getByRole('region', { name: 'Xuất / nhập backup' })
+    .getByRole('button', { name: 'Xuất backup' })
+    .click();
+  await download;
+  const exported = page.getByRole('status').filter({ hasText: /^Đã xuất backup: / });
+  await expect(exported).toBeVisible();
+  const sections = page.getByRole('navigation', { name: 'Mục cài đặt' });
+  await sections.getByRole('button', { name: 'AI' }).click();
+  await expect(exported).toBeHidden();
+  await sections.getByRole('button', { name: 'Dữ liệu' }).click();
+  await expect(exported).toBeVisible();
+
+  await startOver(page, 'Thiết lập lại');
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^VNĐ/).click();
+  await button(page, 'Tiếp tục').click();
+  await radio(page, /^Trắng/).click();
+  await button(page, 'Bắt đầu').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
+  await page.getByRole('link', { name: 'Cài đặt', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Xuất / nhập backup' })).toBeVisible();
+  await expect(page.getByText(/^Đã xuất backup: /)).toHaveCount(0);
 });

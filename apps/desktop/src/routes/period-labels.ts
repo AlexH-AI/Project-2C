@@ -1,10 +1,10 @@
-import { formatPeriodIn } from '@p2c/domain';
+import { formatPeriodIn, type Language } from '@p2c/domain';
 import type { PeriodPanelLabels } from '@p2c/ui';
 import { t } from '../i18n';
 import { appLanguage } from '../i18n/language';
 
-/** Labels of the shared period picker (Lịch hẹn) and period pill (Tổng quan, Báo cáo, trang RM). */
-export const PERIOD_LABELS: PeriodPanelLabels = {
+/** The labels, built in the language of now (`t`, `appLanguage`). */
+const buildLabels = (): PeriodPanelLabels => ({
   title: t('period.title'),
   kinds: {
     group: t('period.kinds'),
@@ -42,4 +42,27 @@ export const PERIOD_LABELS: PeriodPanelLabels = {
   previousMonth: t('period.previousMonth'),
   nextMonth: t('period.nextMonth'),
   customNote: t('period.customNote'),
-};
+});
+
+/** The labels of each language asked for so far, built once. */
+const built = new Map<Language, PeriodPanelLabels>();
+
+/** The labels in the language of now. */
+function labelsNow(): PeriodPanelLabels {
+  const language = appLanguage();
+  const labels = built.get(language) ?? buildLabels();
+  built.set(language, labels);
+  return labels;
+}
+
+/**
+ * Labels of the shared period picker (Lịch hẹn) and period pill (Tổng quan, Báo cáo, trang RM), in
+ * the language of the data shown: each is read as a screen draws it, not as this module loads, since
+ * web mode opens the data of Thiết lập lại in the page, in the language it picked (T-630).
+ */
+export const PERIOD_LABELS: PeriodPanelLabels = new Proxy({} as PeriodPanelLabels, {
+  get: (_, key) => Reflect.get(labelsNow(), key),
+  has: (_, key) => Reflect.has(labelsNow(), key),
+  ownKeys: () => Reflect.ownKeys(labelsNow()),
+  getOwnPropertyDescriptor: (_, key) => Reflect.getOwnPropertyDescriptor(labelsNow(), key),
+});

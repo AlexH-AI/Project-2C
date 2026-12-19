@@ -2,6 +2,7 @@ import { DbError } from '@p2c/db';
 import { describe, expect, it } from 'vitest';
 import type { BackupPreview } from '../data/app-data';
 import {
+  DOUBLE_PRESS_MS,
   back,
   canGo,
   choiceOf,
@@ -13,6 +14,7 @@ import {
   pickCurrency,
   pickLanguage,
   pickSource,
+  pressGoesOn,
   refusalOf,
   toStep,
   withFile,
@@ -262,5 +264,34 @@ describe('a file the data step refuses says why, by its code', () => {
       help: { key: 'setup.file.readFailedHelp' },
       toCurrency: false,
     });
+  });
+});
+
+describe('a press of a button of the foot (T-630, review of PR 1885)', () => {
+  const changed = (at: number, moved = false) => ({ at, moved });
+
+  it('a key goes on at once: Enter or Space on the button (`detail` 0)', () => {
+    expect(pressGoesOn(0, 1_010, changed(1_000))).toBe(true);
+  });
+
+  it('never the second click of a double one (`detail` 2), however late', () => {
+    expect(pressGoesOn(2, 1_000 + DOUBLE_PRESS_MS + 400, changed(1_000, true))).toBe(false);
+  });
+
+  it('a click on the step the setup opened on, none changed yet, goes on', () => {
+    expect(pressGoesOn(1, 50, null)).toBe(true);
+  });
+
+  it('a click soon after the step changed, the pointer on the button since: the second press of a double click moved past the system box', () => {
+    expect(pressGoesOn(1, 1_065, changed(1_000))).toBe(false);
+    expect(pressGoesOn(1, 1_000 + DOUBLE_PRESS_MS - 1, changed(1_000))).toBe(false);
+  });
+
+  it('a click soon after, the pointer having come onto the button or left it since, is meant: it goes on', () => {
+    expect(pressGoesOn(1, 1_065, changed(1_000, true))).toBe(true);
+  });
+
+  it('a click once the double-click time is over goes on, the pointer still there', () => {
+    expect(pressGoesOn(1, 1_000 + DOUBLE_PRESS_MS, changed(1_000))).toBe(true);
   });
 });
