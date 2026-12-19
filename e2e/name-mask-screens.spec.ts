@@ -9,6 +9,7 @@ import {
   gotoScreen,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   panelOf,
   readWorkbook,
   seededNames,
@@ -372,12 +373,7 @@ test('Lịch hẹn mới finds a customer by the real name, shown masked; the do
     await markOs(page, os);
     for (const area of dots) expect(await lowestContrast(area), os).toBeGreaterThanOrEqual(4.5);
   }
-  // The macOS exe over the glass at its brightest (name-mask.spec.ts, PR 1414).
-  await page.evaluate(() => {
-    document.getElementById('exe-window-stand-in')?.remove();
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
+  await onBrightestGlass(page);
   for (const area of dots) expect(await lowestContrast(area), 'glass').toBeGreaterThanOrEqual(4.5);
 });
 

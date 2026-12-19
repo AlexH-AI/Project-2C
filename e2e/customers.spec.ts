@@ -3,6 +3,7 @@ import {
   asExe,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   pickFirstRm,
   pickScope,
   scopePill,
@@ -381,6 +382,7 @@ test('under the pointer the option picked keeps its fill and a match its gold ed
 // Review #1483 (T-583; mockup `.finding [data-find]`): a closed row dims and lights in --t-2, not
 // at once.
 test('a closed row dims and lights in --t-2', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await field(page).fill((await cards(page, 'N3').first().locator('b').textContent()) ?? '');
   const row = column(page, 'Tạm hoãn').getByRole('listitem').first();
   await expect(row).toHaveCSS('opacity', '0.7');
@@ -439,11 +441,7 @@ test('a dimmed card and a dimmed closed row read at AA on both systems, the macO
     await markOs(page, os);
     for (const area of dimmed) expect(await lowestContrast(area), os).toBeGreaterThanOrEqual(4.5);
   }
-  await page.evaluate(() => {
-    document.getElementById('exe-window-stand-in')?.remove();
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
+  await onBrightestGlass(page);
   for (const area of dimmed)
     expect(await lowestContrast(area), 'glass').toBeGreaterThanOrEqual(4.5);
 });

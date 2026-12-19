@@ -6,6 +6,7 @@ import {
   holdClock,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   pastTheWindow,
   pickScope,
   pressButton,
@@ -13,7 +14,6 @@ import {
   recordMoves,
   screenSub,
   seededNames,
-  setTransparency,
   tabKey,
 } from './support';
 
@@ -473,7 +473,7 @@ test('under the pointer every card lights as the mockup draws it; a cell of the 
 // Review of PR 1842 (Neon): the fill of a card under the pointer is lighter (mockup `button.ap:hover`),
 // so its words are --text there, as `row-hover` lightens --text-3 of a row: a card of each kind on
 // each stage reads 4.5:1 under the pointer, on the solid window and the brightest glass.
-test('the words of every kind of card under the pointer read 4.5:1, over the brightest glass too', async ({
+test('the words of every kind of card read 4.5:1 at rest and under the pointer, over the brightest glass too', async ({
   page,
 }) => {
   await asExe(page);
@@ -496,19 +496,13 @@ test('the words of every kind of card under the pointer read 4.5:1, over the bri
   // Lịch mang số and lịch thiếu on N1, N2 and N3, and the lịch khác.
   expect(kinds.length).toBeGreaterThanOrEqual(7);
   for (const on of ['the solid window', 'glass']) {
-    if (on === 'glass') {
-      await setTransparency(page, 'no-preference');
-      await page.evaluate(() => {
-        document.getElementById('exe-window-stand-in')?.remove();
-        document.documentElement.dataset.os = 'mac';
-        document.documentElement.dataset.backdrop = 'glass';
-        document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-      });
-    }
+    if (on === 'glass') await onBrightestGlass(page);
     for (const index of kinds) {
       const card = cards.nth(index);
-      await card.hover();
       const words = (await card.innerText()).replace(/\s+/g, ' ');
+      await page.mouse.move(0, 0);
+      expect(await lowestContrast(card), `${words} at rest, ${on}`).toBeGreaterThanOrEqual(4.5);
+      await card.hover();
       expect(await lowestContrast(card), `${words}, ${on}`).toBeGreaterThanOrEqual(4.5);
     }
   }
@@ -580,12 +574,7 @@ test('the words of a struck cell stand at 4.5:1 on its stripes too', async ({ pa
     await markOs(page, os);
     expect(await lowest(), os).toBeGreaterThanOrEqual(4.5);
   }
-  // The window of the macOS exe over the glass at its brightest (name-mask.spec.ts, PR 1414).
-  await page.evaluate(() => {
-    document.getElementById('exe-window-stand-in')?.remove();
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
+  await onBrightestGlass(page);
   expect(await lowest(), 'mac glass').toBeGreaterThanOrEqual(4.5);
 });
 
@@ -779,6 +768,10 @@ test('the bảng Team → RM opens a team into its RM and a KPI into Sửa team;
   await expect(dialog).toHaveCount(0);
   await expect(kpi).toBeFocused();
   await expect(tuan).toBeVisible();
+  // Pressed again, the team folds: its RM leave the table.
+  await team.click();
+  await expect(team).toHaveAttribute('aria-expanded', 'false');
+  await expect(tuan).toHaveCount(0);
 
   // A team: its RM alone, Tổng with the KPI of the team.
   await pickScope(page, { team: 'Sao Mai' });
