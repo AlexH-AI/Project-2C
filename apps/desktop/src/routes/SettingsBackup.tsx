@@ -3,12 +3,7 @@ import { DbError, LATEST_SCHEMA_VERSION } from '@p2c/db';
 import { formatBytes, formatLocalDateTime } from '@p2c/domain';
 import { Button, Dialog } from '@p2c/ui';
 import { useAppData } from '../data/AppDataContext';
-import {
-  isUnsavedChangesError,
-  type AppData,
-  type BackupPreview,
-  type RecordCounts,
-} from '../data/app-data';
+import { isUnsavedChangesError, type AppData, type BackupPreview } from '../data/app-data';
 import { notify } from '../data/listeners';
 import { t } from '../i18n';
 import { useJobs, type BackgroundJobs, type RetryBlock } from '../shell/background-jobs';
@@ -34,8 +29,6 @@ export type BackupNotice =
 interface Chosen {
   readonly name: string;
   readonly preview: BackupPreview;
-  /** The current data, counted once when the file is chosen (not on every render). */
-  readonly current: RecordCounts;
 }
 
 interface Refused {
@@ -76,10 +69,26 @@ const watchReading = (listener: () => void) => {
     readers.delete(listener);
   };
 };
-const setReading = (now: boolean) => {
-  reading = now;
+const setReading = (on: boolean) => {
+  reading = on;
   notify(readers, console.error);
 };
+
+/** What a read of a file came to: the file chosen (10a) or refused (10b). */
+type ReadOutcome = { readonly chosen: Chosen } | { readonly refused: Refused };
+
+/**
+ * What the last read came to, until its dialog closes: the app's too, so that Data drawn again
+ * after another section, the read over meanwhile, opens that dialog (T-630). It is for the data it
+ * was read against (`generation`): no dialog of it opens over data that replaced that one.
+ */
+let lastRead: { readonly generation: number; readonly outcome: ReadOutcome } | null = null;
+const setRead = (data: AppData, outcome: ReadOutcome | null) => {
+  lastRead = outcome && { generation: data.generation(), outcome };
+  notify(readers, console.error);
+};
+const readOn = (data: AppData) =>
+  lastRead?.generation === data.generation() ? lastRead.outcome : null;
 
 /**
  * What Data is busy with now: a file read, or the backup job of "Lưu ý", which Xuất backup, "Sao
@@ -140,8 +149,9 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
   const toast = useToast();
   const busy = useDataBusy();
   const input = useRef<HTMLInputElement>(null);
-  const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [refused, setRefused] = useState<Refused | null>(null);
+  const outcome = useSyncExternalStore(watchReading, () => readOn(data));
+  const chosen = outcome && 'chosen' in outcome ? outcome.chosen : null;
+  const refused = outcome && 'refused' in outcome ? outcome.refused : null;
   // Thiết lập lại… of 10b, for a file in another currency.
   const [startingOver, setStartingOver] = useState(false);
 
@@ -154,14 +164,14 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
   const readFile = async (file: File) => {
     onNotice(null);
     const tooLarge = oversized(file);
-    if (tooLarge) return setRefused({ name: file.name, error: tooLarge });
+    if (tooLarge) return setRead(data, { refused: { name: file.name, error: tooLarge } });
     setReading(true);
     try {
       const preview = await data.readBackup(await file.text());
-      setChosen({ name: file.name, preview, current: data.counts() });
+      setRead(data, { chosen: { name: file.name, preview } });
     } catch (error) {
       // Only the file's own faults are refused (10b); a failing engine or read is not the file's.
-      if (error instanceof DbError) setRefused({ name: file.name, error });
+      if (error instanceof DbError) setRead(data, { refused: { name: file.name, error } });
       else onNotice({ kind: 'failed', message: t('settings.backup.failed') });
     } finally {
       setReading(false);
@@ -249,7 +259,7 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
         <ImportDialog
           chosen={chosen}
           onClose={(result) => {
-            setChosen(null);
+            setRead(data, null);
             if (result) onNotice(result);
           }}
         />
@@ -257,9 +267,9 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
       {refused && (
         <RefusedDialog
           refused={refused}
-          onClose={() => setRefused(null)}
+          onClose={() => setRead(data, null)}
           onStartOver={() => {
-            setRefused(null);
+            setRead(data, null);
             setStartingOver(true);
           }}
         />
@@ -297,6 +307,8 @@ function ImportDialog({
 }) {
   const data = useAppData();
   const [running, setRunning] = useState(false);
+  // The current data, counted once as the dialog opens: the read may have ended a while before.
+  const [current] = useState(() => data.counts());
   const { preview } = chosen;
   const exportedAt = formatLocalDateTime(new Date(preview.exportedAt));
   const version = { version: preview.schemaVersion, supported: LATEST_SCHEMA_VERSION };
@@ -328,7 +340,7 @@ function ImportDialog({
       ),
     ],
     [t('settings.backup.inFile'), countsText(preview.counts)],
-    [t('settings.backup.current'), countsText(chosen.current)],
+    [t('settings.backup.current'), countsText(current)],
   ];
 
   return (

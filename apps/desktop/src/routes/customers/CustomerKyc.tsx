@@ -51,11 +51,15 @@ const GATE_COLORS: Record<KycGateState, string> = {
   PAIN_POINT_ANALYSIS: 'text-ok',
 };
 
-export const YES_NO = { yes: t('kyc.yes'), no: t('kyc.no') };
+/**
+ * Có / Không of a fact, in the language of the data shown: read as a screen draws, not as this
+ * module loads, since web mode opens the data of Thiết lập lại in the page (T-630).
+ */
+export const yesNo = () => ({ yes: t('kyc.yes'), no: t('kyc.no') });
 
 /** A fact's value as shown: in words, dots while the customer-name mask is on (VA6a). */
 export function factWords(field: KycField, value: KycValue, masked: Masked): string {
-  const text = factText(value, YES_NO);
+  const text = factText(value, yesNo());
   return factInWords(field, value) ? masked.text(text) : text;
 }
 
@@ -300,8 +304,6 @@ export function VersionLines({ versions }: { versions: readonly TimelineVersion[
   ));
 }
 
-const FILTERS = TIMELINE_FILTERS.map((value) => ({ value, label: t(`timeline.filter.${value}`) }));
-
 /**
  * Mockup customer.html "Dòng thời gian": the KYC updates — a note with the versions its facts
  * recorded —, notes and versions alone, the stage changes and the appointments, kept to one kind by
@@ -345,7 +347,10 @@ export function Timeline({
         <div className="flex-1" />
         <Segmented
           label={t('timeline.filter')}
-          options={FILTERS}
+          options={TIMELINE_FILTERS.map((value) => ({
+            value,
+            label: t(`timeline.filter.${value}`),
+          }))}
           value={filter}
           onChange={setFilter}
         />

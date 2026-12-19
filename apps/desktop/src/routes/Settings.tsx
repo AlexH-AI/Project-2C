@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { formatDate } from '@p2c/domain';
 import { Button, NavIcon } from '@p2c/ui';
 import { useAppData, useToday } from '../data/AppDataContext';
-import { isUnsavedChangesError } from '../data/app-data';
+import { isUnsavedChangesError, type AppData } from '../data/app-data';
 import { notify } from '../data/listeners';
 import { t } from '../i18n';
 import { CARD_SKIN, FOCUS, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
@@ -106,9 +106,11 @@ type Shown = {
 /**
  * The notice of Dữ liệu, kept by the app while Dữ liệu is gone (another section, another screen):
  * shown again, it finds it, with that of a backup that ended meanwhile, which Thử lại of "Lưu ý"
- * may have run from anywhere.
+ * may have run from anywhere. It is for the data it was shown on (`generation`): data that replaced
+ * it since starts without it (DR6-45), the data of Thiết lập lại too, which web mode opens in the
+ * page, this module kept (T-630).
  */
-let shown: Shown | null = null;
+let shown: { readonly generation: number; readonly notice: Shown } | null = null;
 const watchers = new Set<() => void>();
 const watchShown = (listener: () => void) => {
   watchers.add(listener);
@@ -117,9 +119,19 @@ const watchShown = (listener: () => void) => {
   };
 };
 
+/** The notice of Dữ liệu on `data`: none once other data replaced the one it was shown on. */
+const shownOn = (data: AppData) => (shown?.generation === data.generation() ? shown.notice : null);
+
 /** Shows `notice` of section `from` in place of any other one; `null` drops that section's own. */
-function showNotice<From extends keyof DataNotices>(from: From, notice: DataNotices[From] | null) {
-  shown = notice !== null ? ({ from, notice } as Shown) : shown?.from === from ? null : shown;
+function showNotice<From extends keyof DataNotices>(
+  data: AppData,
+  from: From,
+  notice: DataNotices[From] | null,
+) {
+  const current = shownOn(data);
+  const next =
+    notice !== null ? ({ from, notice } as Shown) : current?.from === from ? null : current;
+  shown = next && { generation: data.generation(), notice: next };
   notify(watchers, console.error);
 }
 
@@ -130,8 +142,9 @@ function showNotice<From extends keyof DataNotices>(from: From, notice: DataNoti
  * (DR6-200). Both are the app's (`shown`, `useDataBusy`), so Dữ liệu drawn again finds them.
  */
 function DataSections() {
-  const now = useSyncExternalStore(watchShown, () => shown);
-  const [opened] = useState(() => shown);
+  const data = useAppData();
+  const current = useSyncExternalStore(watchShown, () => shownOn(data));
+  const [opened] = useState(() => shownOn(data));
   const busy = useDataBusy();
   // Typed by the section it is for (review of PR 825). Only section `from` sets a notice under
   // `from`, so its notice is of that section's type, which the compiler cannot follow through
@@ -139,9 +152,9 @@ function DataSections() {
   const noticeOf = <From extends keyof DataNotices>(
     from: From,
   ): DataNoticeProps<DataNotices[From]> => ({
-    notice: now?.from === from ? (now.notice as DataNotices[From]) : null,
-    told: now !== null && now === opened,
-    onNotice: (notice) => showNotice(from, notice),
+    notice: current?.from === from ? (current.notice as DataNotices[From]) : null,
+    told: current !== null && current === opened,
+    onNotice: (notice) => showNotice(data, from, notice),
   });
   return (
     <>

@@ -42,10 +42,7 @@ import {
 
 type View = 'kanban' | 'table';
 
-const VIEWS = [
-  { value: 'kanban', label: t('customers.kanban') },
-  { value: 'table', label: t('customers.table') },
-] as const;
+const VIEWS = ['kanban', 'table'] as const satisfies readonly View[];
 
 /**
  * Khách hàng as last left: its view, and the sort and the rows shown of its table. The way back
@@ -271,7 +268,12 @@ export function CustomersScreen() {
           field={field}
         />
         <span className="ml-auto">
-          <Segmented label={t('customers.view')} options={VIEWS} value={view} onChange={setView} />
+          <Segmented
+            label={t('customers.view')}
+            options={VIEWS.map((each) => ({ value: each, label: t(`customers.${each}`) }))}
+            value={view}
+            onChange={setView}
+          />
         </span>
       </div>
       {creating && (

@@ -156,6 +156,39 @@ test('"Nạp lại…" is off while a backup file is read, and on again once it 
   }
 });
 
+// T-630: a read that ends while Dữ liệu is gone, another section of Settings shown, is not lost:
+// Dữ liệu drawn again opens its dialog, 10a for a file it can use, 10b for one it refuses.
+test('a backup file read while another section of Settings shows opens its dialog once Dữ liệu is back', async ({
+  page,
+}) => {
+  await holdSlowReads(page);
+  await page.goto('/#/settings');
+  const exported = await exportFile(page);
+  const sections = page.getByRole('navigation', { name: 'Mục cài đặt' });
+  const reads = [
+    { text: exported.text, dialog: 'Thay toàn bộ dữ liệu?', close: 'Hủy' },
+    {
+      text: '{"format":"project2-backup","tables":{}}',
+      dialog: 'Không nhập được file',
+      close: 'Đóng',
+    },
+  ];
+  for (const read of reads) {
+    await chooseFile(page, 'slow.p2cbackup', read.text);
+    await expect(section(page).getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
+    await sections.getByRole('button', { name: 'AI' }).click();
+    await expect(section(page)).toBeHidden();
+    await releaseRead(page);
+    await sections.getByRole('button', { name: 'Dữ liệu' }).click();
+
+    const dialog = page.getByRole('dialog', { name: read.dialog });
+    await expect(dialog).toContainText('slow.p2cbackup');
+    await dialog.getByRole('button', { name: read.close, exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(section(page).getByRole('button', { name: 'Chọn file…' })).toBeVisible();
+  }
+});
+
 test('the data file card shows what the simulated data holds, and that web mode keeps no file', async ({
   page,
 }) => {

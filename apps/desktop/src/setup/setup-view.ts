@@ -126,6 +126,35 @@ export const needsCheck = (state: SetupState): boolean =>
   state.file?.text !== undefined &&
   state.file.checkedFor !== state.currency;
 
+/**
+ * The double-click time of Windows unless set otherwise: a click on a button of the foot that soon
+ * after the step changed, the pointer on it since, is the second press of a double click.
+ */
+export const DOUBLE_PRESS_MS = 500;
+
+/** The last change of step, as one button of the foot saw it. */
+export interface StepChange {
+  /** When the new step was drawn (`performance.now()`). */
+  readonly at: number;
+  /** Whether the pointer came onto the button or left it since. */
+  readonly moved: boolean;
+}
+
+/**
+ * Whether a click on a button of the foot runs (T-630, review of PR 1885). The second press of a
+ * double click lands where the first one was once the step changed: on Bắt đầu, where Tiếp tục
+ * was, or on Quay lại of the step before. That press has `detail` 2, or 1 again when the pointer
+ * moved past the double-click box of the system between the presses, a few pixels: such a click
+ * within `DOUBLE_PRESS_MS` of the change, the pointer on the button since, is dropped too. A key's
+ * click (`detail` 0) always runs; a click meant for the new step at once comes from a pointer that
+ * moved onto the button, as from the card just picked.
+ */
+export function pressGoesOn(detail: number, at: number, change: StepChange | null): boolean {
+  if (detail === 0) return true;
+  if (detail > 1) return false;
+  return change === null || change.moved || at - change.at >= DOUBLE_PRESS_MS;
+}
+
 /** What `finish` gets, once the setup can start; `undefined` before. */
 export function choiceOf(state: SetupState): SetupChoice | undefined {
   const { step, language, currency, file } = state;

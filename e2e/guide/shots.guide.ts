@@ -142,6 +142,9 @@ test('01 bắt đầu: the setup of a new data folder, at its data step', async 
   await expect(heading).toHaveText('Chọn ngôn ngữ');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(heading).toHaveText('Tiền tệ của dữ liệu');
+  // On from a pointer that came onto the button: a click on it again soon after the step changed,
+  // the pointer still there, is the second press of a double click, which goes nowhere (T-630).
+  await page.mouse.move(0, 0);
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(heading).toHaveText('Bắt đầu với dữ liệu nào?');
   await shot(page, '01-thiet-lap');

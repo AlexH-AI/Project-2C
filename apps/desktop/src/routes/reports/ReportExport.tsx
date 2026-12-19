@@ -38,16 +38,20 @@ export type ExportAsk =
 /** The job of each file on "Lưu ý", its key and kind: one of each runs at a time. */
 const JOB = { report: 'export', forecast: 'forecast' } as const;
 
-/**
- * The line of Báo cáo after its last export, kept by the app for the Báo cáo shown then (E6b), and
- * the revision of the data the file was made from; each change of it comes just before one of the
- * jobs, which tells the screens.
- */
-let last: {
+/** The line of Báo cáo after an export, the Báo cáo shown then, the revision the file was made from. */
+interface LastExport {
   readonly notice: ExportNotice;
   readonly for: PeriodScope;
   readonly revision: number;
-} | null = null;
+}
+
+/**
+ * The line of Báo cáo after its last export, kept by the app (E6b) as its "Lưu ý" keeps the job:
+ * one for each app, by its jobs, so that an app opened on new data in the page (web mode's Thiết lập
+ * lại) starts without the line of the one before (T-630). Each change of it comes just before one of
+ * the jobs, which tells the screens.
+ */
+const lastExports = new WeakMap<BackgroundJobs, LastExport>();
 
 /**
  * Exports `ask` from the data and the day of now, unless one of its file runs. Its failure, pressed
@@ -63,7 +67,7 @@ async function runExport(data: AppData, jobs: BackgroundJobs, ask: ExportAsk): P
   const { kind } = ask.scope;
   const id = kind === 'team' ? ask.scope.teamId : kind === 'rm' ? ask.scope.rmId : undefined;
   const scope = resolveScope({ kind, id }, tables.teams, tables.people);
-  if (ask.file === 'report') last = null;
+  if (ask.file === 'report') lastExports.delete(jobs);
   // Its time is not measured: the bar of "Lưu ý" has no percent.
   const job = jobs.start(JOB[ask.file], JOB[ask.file]);
   const again = () => void runExport(data, jobs, ask);
@@ -95,7 +99,7 @@ async function runExport(data: AppData, jobs: BackgroundJobs, ask: ExportAsk): P
               where: exported.path ?? exported.name,
               inFolder: exported.path !== undefined,
             };
-      last = { notice, for: shown, revision };
+      lastExports.set(jobs, { notice, for: shown, revision });
     }
     if (outcome.kind === 'failed')
       job.fail(again, t(`jobs.reason.${failReason(outcome.step, data.hasFile)}`));
@@ -127,11 +131,11 @@ export function useExport(file: ExportAsk['file']) {
  */
 export function useReportExport(shown: PeriodScope) {
   const { busy, start } = useExport('report');
-  const { subscribe } = useJobs();
+  const jobs = useJobs();
   const data = useAppData();
-  const kept = useSyncExternalStore(subscribe, () => last);
+  const kept = useSyncExternalStore(jobs.subscribe, () => lastExports.get(jobs) ?? null);
   const revision = useSyncExternalStore(data.subscribe, data.revision);
-  const [opened] = useState(() => last);
+  const [opened] = useState(() => lastExports.get(jobs) ?? null);
   // By value: the same period and scope picked again are new objects.
   const notice =
     kept &&
