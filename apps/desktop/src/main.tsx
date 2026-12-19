@@ -131,9 +131,10 @@ const withApp = (cover?: ReactNode) => (
  * step. Quay về takes it away, the app as it was. Bắt đầu saved the new file: the exe opens it again,
  * as Settings → Language reloads, since labels built as the screens' modules loaded
  * (`PERIOD_LABELS`) keep the language of the run (ADR-0018 §1); web mode, whose data lives in the
- * page, opens a new app on it, those labels in the language before.
+ * page, opens a new app on it, those labels in the language before. So does the exe when the
+ * language chosen could not be stored, which a reload would lose (review of PR 1889).
  */
-async function startOverOn({ setup, backup, back }: StartOver): Promise<ReactNode> {
+async function startOverOn({ setup, backup, back, languageStored }: StartOver): Promise<ReactNode> {
   const { SetupScreen } = await import('./setup/SetupScreen');
   return withApp(
     <SetupScreen
@@ -150,7 +151,7 @@ async function startOverOn({ setup, backup, back }: StartOver): Promise<ReactNod
       }}
       onOpen={(data) => {
         toOverview();
-        if (data.hasFile) window.location.reload();
+        if (data.hasFile && languageStored()) window.location.reload();
         else void appOn(data).then(render, failed);
       }}
     />,

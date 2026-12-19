@@ -108,9 +108,9 @@ export interface AppData {
    */
   readonly currency: CurrencyCode;
   /**
-   * Called whenever the data changes (`run`, `reloadDemoData`, `importBackup`, `purgeTrash`);
-   * returns the unsubscribe function. A listener that throws is reported as a bug, and the others
-   * are still called.
+   * Called whenever the data changes (`run`, `reloadDemoData`, `importBackup`, `purgeTrash`), and
+   * at Quay về of `startOver`, which made a backup; returns the unsubscribe function. A listener
+   * that throws is reported as a bug, and the others are still called.
    */
   subscribe(listener: () => void): () => void;
   /** Grows with every change; screens re-read the database when it does. */
@@ -123,10 +123,17 @@ export interface AppData {
   generation(): number;
   /**
    * True from the call of `reloadDemoData` / `importBackup` / `purgeTrash` until the last one called
-   * ends: `run` refuses every write meanwhile (S2-2), and an AI answer that comes then is dropped
-   * (S2-3).
+   * ends, and while `startOver` holds the data: `run` refuses every write meanwhile (S2-2), and an
+   * AI answer that comes then is dropped (S2-3), unless it waits for `startingOver`.
    */
   replacing(): boolean;
+  /**
+   * While Thiết lập lại từ đầu holds the data (`startOver`, from its call): resolves once Quay về
+   * gave it back, Bắt đầu replaced it (`generation` grown by then) or its backup was refused;
+   * `undefined` when none holds it. An AI answer that comes meanwhile waits for it, then is saved
+   * or dropped as the data then is (review of PR 1889).
+   */
+  startingOver(): Promise<void> | undefined;
   /**
    * The tables of the current revision, shared by every screen: each is read when first asked for
    * and kept until the data changes, so moving between screens reads nothing again.
@@ -207,8 +214,9 @@ export interface AppData {
    * what is pending and backs the file up as they do, then holds every write (`replacing`) and hands
    * the setup of a new database to `onStartOver`. Until its `finish`, nothing on disk changes but
    * the backup, and nothing remembers the setup: a run closed meanwhile opens the file as it was.
-   * Rejects with `RELOAD_UNSAVED_CHANGES` while the last save failed, and with `DATA_REPLACING`
-   * while the data is replaced or another setup waits.
+   * From its call until then, or until Quay về, `reloadDemoData` / `importBackup` / `purgeTrash`
+   * reject with `DATA_REPLACING`. Rejects with `RELOAD_UNSAVED_CHANGES` while the last save failed,
+   * and with `DATA_REPLACING` while the data is replaced or another setup waits.
    */
   startOver(): Promise<StartOver>;
 }
@@ -216,16 +224,25 @@ export interface AppData {
 /** The setup of Thiết lập lại từ đầu, waiting in place of the data (`AppData.startOver`). */
 export interface StartOver {
   /**
-   * Its `finish` replaces the file with the new database in one write, then the data of the app
-   * with it: no Settings → AI but a backup's own (DR5-50 is Nạp lại's); the AI key stays in the
-   * machine's key store. Refused, the file, the data and their save state are as they were.
-   * Rejects with `START_OVER_ENDED` once `back` ran.
+   * Its `finish` opens the new database, replaces the file with it in one write, then the data of
+   * the app: no Settings → AI but a backup's own (DR5-50 is Nạp lại's); the AI key stays in the
+   * machine's key store. It counts as saving, as a replace does, so closing the window waits for
+   * the file and the language stored with it. Refused, the file, the data and their save state are
+   * as they were. Rejects with `START_OVER_ENDED` once `back` ran.
    */
   readonly setup: AppSetup;
   /** The backup made first; `undefined` in web mode. */
   readonly backup: string | undefined;
-  /** Quay về dữ liệu đang dùng: the data takes writes again, as it was. Not while `finish` writes. */
+  /**
+   * Quay về dữ liệu đang dùng: the data takes writes again, as it was, and the screens read it again
+   * (the newest backup is the one just made). Not while `finish` writes.
+   */
   back(): void;
+  /**
+   * Once `finish` opened the new data: whether this machine stored the language chosen, which the
+   * next run reads (ADR-0018 §1). Not stored, this run alone has it.
+   */
+  languageStored(): boolean;
 }
 
 export interface OpenAppDataOptions {
@@ -548,10 +565,11 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
 
   // A setup of a new database (ADR-0018 §7): one finish at a time, none once one opened the data.
   // `write` saves the file `firstFile` built and opens the data on it; refused, it wrote nothing,
-  // and the setup still waits, to be finished again.
-  const setupWith = (write: (bytes: Uint8Array) => Promise<void>): AppSetup => {
+  // and the setup still waits, to be finished again. `languageStored`: what its finish stored.
+  const setupWith = (write: (bytes: Uint8Array) => Promise<void>) => {
     let finishing = false;
-    return {
+    let stored = false;
+    const setup: AppSetup = {
       checkBackup: readFile,
       async finish({ language, currency: chosen, source }) {
         if (languageFor(chosen, language) !== language) {
@@ -567,35 +585,63 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
         }
         // Stored once the file is saved: a machine that cannot store it still opens the app, in that
         // language for this run, a later run in the currency's (ADR-0018 §1).
-        storeLanguage(language, languageStorage);
+        stored = storeLanguage(language, languageStorage);
         setDataCurrency(chosen, language);
         return app;
       },
     };
+    return { setup, languageStored: () => stored };
   };
 
-  // Thiết lập lại từ đầu: from its backup until the new file is saved, or until Quay về, the data
-  // in use holds every write, so the file stays the backup's. The new file is written straight,
-  // never through `saves`: a write failed there would stay as the snapshot that "Thử lại" and
-  // closing the window write again, over the file of the data shown after Quay về.
+  // Thiết lập lại từ đầu: from its call until the new file is saved, until Quay về, or until its
+  // backup is refused, nothing else replaces the data (`inTurn`), and from its backup the data in
+  // use holds every write, so the file stays the backup's. The new file is written only once the
+  // new database opened, and straight, never through `saves`: a write failed there would stay as
+  // the snapshot that "Thử lại" and closing the window write again, over the file of the data
+  // shown after Quay về. `saves` tracks the finish instead, the language stored with the file
+  // (review of PR 1889).
   const startOver = async (): Promise<StartOver> => {
     if (replacing > 0) throw new DbError('DATA_REPLACING');
-    const backup = await inTurn((made) => {
+    const turn = inTurn((made) => {
       replacing++;
       return made;
     });
+    let decide!: () => void;
+    decision = new Promise((resolve) => (decide = resolve));
+    const decided = () => {
+      decision = undefined;
+      decide();
+    };
+    let backup: string | undefined;
+    try {
+      backup = await turn;
+    } catch (error) {
+      decided();
+      throw error;
+    }
     let waiting = true;
     let writing = false;
+    // An AI answer waiting for the decision runs after `swapIn` grew `generation`, which it does
+    // before its first `await`.
     const end = () => {
       waiting = false;
       replacing--;
+      decided();
     };
-    const setup = setupWith(async (bytes) => {
+    const { setup, languageStored } = setupWith(async (bytes) => {
       if (!waiting) throw new Error('START_OVER_ENDED');
       writing = true;
+      const before = current;
       try {
-        await storage?.save(bytes);
         const { db: next } = await open(bytes);
+        try {
+          await storage?.save(bytes);
+        } catch (error) {
+          // The data in use saves again; the new database never shows.
+          current = before;
+          next.sqlite.close();
+          throw error;
+        }
         end();
         await swapIn(next);
       } finally {
@@ -603,11 +649,21 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
       }
     });
     const started: StartOver = {
-      setup,
+      setup: {
+        ...setup,
+        finish: (choice) => {
+          const finished = setup.finish(choice);
+          saves.track(finished);
+          return finished;
+        },
+      },
       backup,
       back: () => {
-        if (waiting && !writing) end();
+        if (!waiting || writing) return;
+        end();
+        changed();
       },
+      languageStored,
     };
     options.onStartOver?.(started);
     return started;
@@ -639,10 +695,14 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   // last one ends, writes are refused (S2-2), so the backup holds every change and the old
   // database saves nothing after it. Exports are not queued: each reads the database once, with no
   // `await` in between (S2-5). Each counts as saving until it ends: the new data is saved by then,
-  // so closing the window waits for it (S2-6, review of PR 125).
+  // so closing the window waits for it (S2-6, review of PR 125). While `startOver` holds the data
+  // (`decision`), none queues: it would back up, replace and save the file under the setup (review
+  // of PR 1889).
   let replacing = 0;
   let replaces = Promise.resolve();
+  let decision: Promise<void> | undefined;
   const inTurn = <T>(change: (backup: string | undefined) => T | Promise<T>): Promise<T> => {
+    if (decision) return Promise.reject(new DbError('DATA_REPLACING'));
     replacing++;
     const turn = replaces.then(async () => change(await backUp())).finally(() => replacing--);
     replaces = turn.then(
@@ -700,6 +760,7 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     revision: () => revision,
     generation: () => generation,
     replacing: () => replacing > 0,
+    startingOver: () => decision,
     tables: () => (tables ??= readTables(db)),
     run,
     hasFile: folder !== undefined,
@@ -771,5 +832,5 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   }
 
   // No backup: there is no file yet to copy.
-  return { kind: 'setup', setup: setupWith(firstData) };
+  return { kind: 'setup', setup: setupWith(firstData).setup };
 }

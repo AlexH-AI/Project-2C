@@ -422,6 +422,37 @@ describe('analyseCustomer (spec Phase 5 §3, §9.1)', () => {
     },
   );
 
+  it('saves the result that comes while Thiết lập lại waits, once Quay về gives the data back (review of PR 1889)', async () => {
+    const reportError = vi.fn();
+    const held = heldAdapter();
+    const { app, customer, rows } = await withCustomer({ reportError, adapter: held.adapter });
+
+    const running = analyseCustomer(app, customer.id);
+    const startOver = await app.startOver();
+    await held.answerWithMock();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(rows()).toEqual([]);
+    startOver.back();
+
+    expect(await running).toEqual({ kind: 'saved', status: 'ACCEPTED' });
+    expect(rows()).toMatchObject([{ state: 'CURRENT' }]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('discards the result that comes while Thiết lập lại waits, once Bắt đầu replaced the data', async () => {
+    const reportError = vi.fn();
+    const held = heldAdapter();
+    const { app, customer } = await withCustomer({ reportError, adapter: held.adapter });
+
+    const running = analyseCustomer(app, customer.id);
+    const startOver = await app.startOver();
+    await held.answerWithMock();
+    await startOver.setup.finish({ language: 'vi', currency: 'VND', source: { kind: 'blank' } });
+
+    expect(await running).toEqual({ kind: 'discarded' });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it('discards an AI error that comes once the data was replaced, as the extraction does', async () => {
     const reportError = vi.fn();
     const held = heldAdapter();
@@ -546,7 +577,12 @@ describe('analyseCustomer (spec Phase 5 §3, §9.1)', () => {
 describe('extractFromNote (spec Phase 5 §8)', () => {
   const NOTE = 'Hai vợ chồng đã kết hôn 10 năm, có 2 con đang học cấp 1.';
   /** An `AppAi` of its own, with no data to replace. */
-  const alone = (ai: AppAi) => ({ ai, generation: () => 0, replacing: () => false });
+  const alone = (ai: AppAi) => ({
+    ai,
+    generation: () => 0,
+    replacing: () => false,
+    startingOver: () => undefined,
+  });
 
   it('gives the proposals of the Mock and saves nothing', async () => {
     const { app } = await withCustomer();
@@ -673,6 +709,19 @@ describe('extractFromNote (spec Phase 5 §8)', () => {
     expect(reportError).not.toHaveBeenCalled();
     release();
     await reloading;
+  });
+
+  it('gives the proposals that come while Thiết lập lại waits, once Quay về gives the data back (review of PR 1889)', async () => {
+    const held = heldAdapter();
+    const { app } = await withCustomer({ reportError: vi.fn(), adapter: held.adapter });
+
+    const running = extractFromNote(app, NOTE);
+    const startOver = await app.startOver();
+    await held.answerWithMock();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    startOver.back();
+
+    expect(await running).toMatchObject({ kind: 'facts', facts: expect.any(Array) });
   });
 
   it('turns a bug into a failure the note can show, and reports it', async () => {

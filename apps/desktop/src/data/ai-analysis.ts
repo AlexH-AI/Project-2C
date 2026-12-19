@@ -147,10 +147,10 @@ export type AnalysisOutcome =
   | { readonly kind: 'cancelled' }
   /**
    * What was analysed is no longer there: the customer already deleted at the click (no AI
-   * called), it or its version deleted by the answer, or the data replaced (Nạp lại / Nhập backup)
-   * meanwhile, even by a backup of the same data with the same IDs (DR5-36), or still being
-   * replaced when the answer comes (S2-3). Nothing is saved and the panel follows the data as it
-   * is now.
+   * called), it or its version deleted by the answer, or the data replaced (Nạp lại / Nhập backup,
+   * Bắt đầu of Thiết lập lại từ đầu) meanwhile, even by a backup of the same data with the same IDs
+   * (DR5-36), or still being replaced when the answer comes (S2-3). Nothing is saved and the panel
+   * follows the data as it is now.
    */
   | { readonly kind: 'discarded' }
   /** A bug, or the save was refused: the panel shows the general message. */
@@ -164,6 +164,11 @@ export interface AnalysisApp {
   generation(): number;
   /** True while the data is being replaced: an answer that comes then is dropped too (S2-3). */
   replacing(): boolean;
+  /**
+   * While Thiết lập lại từ đầu holds the data, until it ends: an answer that comes then waits for
+   * it, saved after Quay về, dropped after Bắt đầu (review of PR 1889).
+   */
+  startingOver(): Promise<void> | undefined;
   run<T>(command: (db: Database) => T): T;
   today(): CalendarDate;
 }
@@ -189,7 +194,7 @@ export async function analyseCustomer(
     const taken = takeProfile(app, customerId);
     if ('kind' in taken) return taken;
     const result = await runAnalysis({ ...call, ...taken.request, signal });
-    if (replaced(app, generation)) return { kind: 'discarded' };
+    if (await replaced(app, generation)) return { kind: 'discarded' };
     return result.kind === 'record' ? save(app, result.row) : result;
   } catch (error) {
     return lost(app, error);
@@ -198,10 +203,16 @@ export async function analyseCustomer(
 
 /**
  * The data replaced since `generation` was read, or being replaced now (S2-3): an answer taken
- * from it is dropped, as it is for data that is gone.
+ * from it is dropped, as it is for data that is gone. Under Thiết lập lại từ đầu it waits for the
+ * setup to end: Quay về gives the same data back.
  */
-const replaced = (app: Pick<AnalysisApp, 'generation' | 'replacing'>, generation: number) =>
-  app.generation() !== generation || app.replacing();
+async function replaced(
+  app: Pick<AnalysisApp, 'generation' | 'replacing' | 'startingOver'>,
+  generation: number,
+): Promise<boolean> {
+  await app.startingOver();
+  return app.generation() !== generation || app.replacing();
+}
 
 /**
  * The input of an analysis: the latest KYC version and its facts, read together, at once, and the
@@ -261,7 +272,7 @@ export function keptFailures(
  * the click, as for Phân tích.
  */
 export async function extractFromNote(
-  app: Pick<AnalysisApp, 'ai' | 'generation' | 'replacing'>,
+  app: Pick<AnalysisApp, 'ai' | 'generation' | 'replacing' | 'startingOver'>,
   note: string,
   signal?: AiAbortSignal,
   call: AiCall = app.ai.call(),
@@ -269,7 +280,7 @@ export async function extractFromNote(
   const generation = app.generation();
   try {
     const result = await runExtraction({ ...call, note, signal });
-    if (replaced(app, generation)) return { kind: 'discarded' };
+    if (await replaced(app, generation)) return { kind: 'discarded' };
     return result.kind === 'facts' ? { kind: 'facts', facts: result.facts } : result;
   } catch (error) {
     app.ai.reportError(error);

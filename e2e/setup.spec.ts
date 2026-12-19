@@ -1,17 +1,22 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
 import {
+  addKycNote,
   asExe,
   createKycCustomer,
+  discoveryFacts,
+  discoveryOutput,
   gotoDemo,
   gotoScreen,
   gotoSetup,
   paletteKey,
+  panelOf,
   pickScope,
   pressButton,
   recordMoves,
   scopePill,
   tabKey,
+  useOpenCode,
   vietnameseTextOn,
 } from './support';
 
@@ -452,8 +457,11 @@ test('the exe: Thiết lập lại backs the file up and writes nothing more; Qu
   await go('Tổng quan');
   await pickScope(page, { team: 'Bình Minh' });
   await go('Cài đặt');
-  const content = page.getByRole('region', { name: 'File dữ liệu' }).getByRole('definition').last();
+  const card = page.getByRole('region', { name: 'File dữ liệu' });
+  const content = card.getByRole('definition').last();
   const held = await content.textContent();
+  // No backup yet: a new database at the stand-in's start.
+  await expect(card).not.toContainText('· mới nhất');
   await expect.poll(() => page.evaluate(() => window.exe.events.at(-1))).toBe('save');
   await page.evaluate(() => (window.exe.events = []));
 
@@ -483,12 +491,81 @@ test('the exe: Thiết lập lại backs the file up and writes nothing more; Qu
   const title = page.getByRole('heading', { level: 1, name: 'Cài đặt' });
   await expect(title).toBeFocused();
   await expect(content).toHaveText(held!);
+  // The card names the backup Thiết lập lại made as the newest (review of PR 1889).
+  await expect(card).toContainText('· mới nhất project2c-20260915-0930.db');
   // The app as it was: its Góc nhìn kept.
   await go('Tổng quan');
   await expect(scopePill(page)).toHaveAccessibleName(/Bình Minh/);
   await gotoScreen(page, '/#/customers');
   await expect(page.getByRole('link', { name: /Lan Thiết Lập/ })).toBeVisible();
   expect(await page.evaluate(() => window.exe.events)).toEqual(['backup']);
+});
+
+test('the exe: an analysis that answers while Thiết lập lại waits is saved once Quay về gives the data back (review of PR 1889)', async ({
+  page,
+}) => {
+  await asExe(page);
+  const name = 'Tú Chờ Thiết Lập';
+  await createKycCustomer(page, name);
+  await addKycNote(page, name, discoveryFacts);
+  await useOpenCode(page);
+  const panel = panelOf(page);
+  await page.evaluate((answer) => {
+    window.exe.aiContent = answer;
+    window.exe.holdAi();
+  }, discoveryOutput());
+  await panel.getByRole('button', { name: 'Phân tích', exact: true }).click();
+  await expect(panel.getByRole('status')).toContainText('Đang phân tích…');
+
+  await page.getByRole('link', { name: 'Cài đặt' }).click();
+  await page
+    .getByRole('navigation', { name: 'Mục cài đặt' })
+    .getByRole('button', { name: 'Dữ liệu' })
+    .click();
+  await startOver(page, 'Sao lưu rồi thiết lập lại');
+  await page.evaluate(() => window.exe.releaseAi());
+  await button(page, 'Tiếp tục').click();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await button(page, 'Quay về dữ liệu đang dùng').click();
+
+  await page.goBack();
+  await expect(panel).toContainText('CURRENT');
+  await expect(
+    panel.getByRole('region', { name: 'Behavioral Hypotheses' }).getByRole('listitem'),
+  ).toContainText(['Khách hàng sẵn lòng chia sẻ về gia đình']);
+});
+
+test('the exe: Thiết lập lại on a machine that cannot store the language draws the app in the page, in the language chosen (review of PR 1889)', async ({
+  page,
+}) => {
+  await asExe(page);
+  await gotoScreen(page, '/#/settings');
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'p2c.language') throw new DOMException('Storage is full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+    // Gone if the page loads again.
+    Object.assign(window, { samePage: true });
+  });
+
+  await startOver(page, 'Sao lưu rồi thiết lập lại');
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^VNĐ/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^Start empty/).click();
+  await button(page, 'Get started').click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
+  expect(await page.evaluate(() => window.exe.events.slice(-2))).toEqual(['backup', 'save']);
+  await gotoScreen(page, '/#/settings');
+  await expect(page.getByRole('region', { name: 'Currency of this data' })).toContainText(
+    'Vietnamese Dong',
+  );
 });
 
 test('the exe: Thiết lập lại to English, USD and the sample data opens that file in English, Settings → AI at their defaults', async ({

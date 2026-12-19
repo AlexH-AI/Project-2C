@@ -942,6 +942,8 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
     let aiGate: Promise<void> | undefined;
     let releaseAi = () => {};
     let key: string | null = null;
+    /** The newest file of `backups\`: none until `db_backup` makes one. */
+    let latestBackup: string | null = null;
     /** The names of `exports\`. */
     const written = new Set<string>();
     const exe = {
@@ -1004,9 +1006,9 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
       db_backup: async () => {
         await backupGate;
         exe.events.push('backup');
-        return 'project2c-20260915-0930.db';
+        return (latestBackup = 'project2c-20260915-0930.db');
       },
-      db_latest_backup: () => null,
+      db_latest_backup: () => latestBackup,
       // The folder of a portable exe, as export_write's path below.
       data_folder: () => 'C:\\Project2C-data',
       // As storage.rs: the name asked for, `-2`, `-3` … once taken, never over a file written. A
