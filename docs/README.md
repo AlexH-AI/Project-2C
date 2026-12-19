@@ -44,6 +44,7 @@ Quy tắc làm việc nằm ở `CLAUDE.md` (gốc repo) và `.claude/rules/` (n
 | Tài liệu | Dùng để | Khi nào đọc |
 |---|---|---|
 | `state/review-notes.md` | Ghi chú review không chặn: OPEN / RESOLVED / ACCEPTED | Review, hoặc task sửa đúng vùng có ghi chú OPEN |
+| `state/archive/` | Lưu trữ ghi một lần của sổ: các mục RESOLVED đã dời ra, nguyên văn (T-640) | Review đóng phase; tra một mục đã sửa |
 | `state/HANDOFF.md` | Chỉ còn con trỏ sang Issue ghim | Không cần đọc |
 | `reviews/<ngày>-*.md` | Tổng hợp review đóng phase, phản hồi Owner sau kiểm exe | Task sửa phát hiện review / phản hồi Owner |
 | `reviews/raw/<ngày>/` | Báo cáo gốc nguyên văn (Claude và bên review ngoài: Codex tới lượt 6, Neon từ ADR-0001 M16; GPT qua Codex từ ADR-0001 M20, bài thử 09/12/2026) | Chỉ khi cần đối chiếu bản tổng hợp |
