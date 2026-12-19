@@ -33,27 +33,36 @@ export function CumulativeKey({ view }: { view: CumulativeView }) {
   );
 }
 
+/** What the line is drawn for: its view, its period, and the changes of period or scope so far. */
+interface CumulativeProps {
+  view: CumulativeView;
+  period: Period;
+  /** How many times the period or scope changed on the screen open (`fadeKey` of `Chart`). */
+  changes: number;
+}
+
 /**
  * The cumulative line of Doanh số under the lead number (mockup `#hero`), in its card: what it is
  * drawn from is worked out inside the boundary too, so a failure there is one of the card alone.
  */
-export function CumulativeLine({ view, period }: { view: CumulativeView; period: Period }) {
+export function CumulativeLine({ view, period, changes }: CumulativeProps) {
   return (
     <ChartBoundary
       title={t('overview.chartError')}
       next={t('overview.chartErrorNext')}
       resetKey={view}
     >
-      <CumulativeChart view={view} period={period} />
+      <CumulativeChart view={view} period={period} changes={changes} />
     </ChartBoundary>
   );
 }
 
 /**
  * One image to a screen reader, named by its lines and described by the last number of each; it
- * fades in as it is drawn again (mockup chuyen-dong.html `#where`).
+ * fades in as another period or scope draws it (mockup chuyen-dong.html `#where`, "Đổi góc nhìn,
+ * đổi kỳ"), not as the screen opens.
  */
-function CumulativeChart({ view, period }: { view: CumulativeView; period: Period }) {
+function CumulativeChart({ view, period, changes }: CumulativeProps) {
   const option = useMemo(() => cumulativeChartOption(view, period), [view, period]);
   const numbersId = useId();
   return (
@@ -63,7 +72,7 @@ function CumulativeChart({ view, period }: { view: CumulativeView; period: Perio
         describedBy={numbersId}
         option={option}
         palette={CUMULATIVE_PALETTE}
-        fade
+        fadeKey={changes}
         className="mt-2.5 h-52 w-full"
       />
       <span id={numbersId} hidden>

@@ -181,10 +181,10 @@ export function CustomDates({
         // A press on its words takes the focus straight to its field, as Tab does: the field
         // left would see it go to the page first and apply what it holds.
         onMouseDown={(event) => {
-          const field = event.currentTarget.querySelector('input');
-          if (!field || event.target === field) return;
+          const input = event.currentTarget.querySelector('input');
+          if (!input || event.target === input) return;
           event.preventDefault();
-          field.focus();
+          input.focus();
         }}
       >
         {label}

@@ -120,8 +120,8 @@ function Change({ tile, className }: { tile: KpiTile; className: string }) {
  * (MTD, kỳ đã qua…). Under it "FYP phát hành − FYP hủy", its two amounts bold, then its change
  * against the period before, a pill. Before the period starts it is "—" over `notStarted`. Under
  * them the cumulative line of its days (`lines`), its key at the far end of the numbers; a period
- * of one day, one point, says it has no line. `heading` takes the focus when a button of the screen
- * went with its press.
+ * of one day, one point, says it has no line; the line fades in for each of the `changes` of period
+ * or scope. `heading` takes the focus when a button of the screen went with its press.
  */
 export function LeadNumber({
   tile,
@@ -131,6 +131,7 @@ export function LeadNumber({
   heading,
   lines,
   period,
+  changes,
 }: {
   tile: KpiTile;
   title: string;
@@ -139,6 +140,7 @@ export function LeadNumber({
   heading: Ref<HTMLHeadingElement>;
   lines: CumulativeView | null;
   period: Period;
+  changes: number;
 }) {
   const look = tile.amount === null ? 'text-fg-3' : tile.negative ? 'text-danger' : 'text-accent';
   return (
@@ -150,7 +152,7 @@ export function LeadNumber({
         {lines && <CumulativeKey view={lines} />}
       </div>
       {tile.amount === null && notStarted}
-      {lines && <CumulativeLine view={lines} period={period} />}
+      {lines && <CumulativeLine view={lines} period={period} changes={changes} />}
       {tile.amount !== null && !lines && (
         <p className="m-0 mt-3 text-sm text-fg-3">
           {t(period.kind === 'day' ? 'overview.cumulative.day' : 'overview.cumulative.oneDay')}

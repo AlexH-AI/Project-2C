@@ -221,6 +221,12 @@
    (a customer card) shrinks 1.5% (`press-card`). Still under "Giảm chuyển động" ("Motion"). A card
    that dims as a search passes it by, and lights again, does so in --t-2 (ui2.css
    `.finding [data-find]`); a control switched off, at once (ui2.css `.btn[disabled]`). */
+/* The time a press card dims in: its own, not handed to a control inside it. */
+@property --press-fade {
+  syntax: '<time>';
+  inherits: false;
+  initial-value: 0s;
+}
 @utility press {
   transition:
     background-color var(--t-1),
@@ -228,7 +234,7 @@
     color var(--t-1),
     box-shadow var(--t-1),
     filter var(--t-1),
-    opacity var(--press-fade, 0s),
+    opacity var(--press-fade),
     transform var(--t-3) var(--spring-snappy);
   &:active {
     transform: scale(0.96);

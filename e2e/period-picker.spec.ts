@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from './fixtures';
 
 import { ANCHOR_MORNING } from './anchor';
 import {
+  gotoDemo,
   openLedger,
   periodLayer,
   periodName,
@@ -171,6 +172,11 @@ test('another kind keeps the month or the year viewed on the page of the panel',
   await expect(label).toHaveText('28/09 – 04/10/2026');
   const october = picker.getByRole('group', { name: 'Tháng 10/2026' });
   await expect(october.getByRole('button', { pressed: true })).toHaveText('28/09 – 04/10');
+  // The kind viewed pressed again changes nothing: the page stays (Owner 15/12/2026, T-625; the
+  // mockup turns it to the month of the week viewed, "Lệch mockup đã biết").
+  await kinds.getByRole('radio', { name: 'Tuần' }).click();
+  await expect(label).toHaveText('28/09 – 04/10/2026');
+  await expect(october).toBeVisible();
 
   await kinds.getByRole('radio', { name: 'Năm' }).click();
   await expect(label).toHaveText('Năm 2026');
@@ -603,12 +609,20 @@ test('"Hôm nay" takes the period of today over dates typed in a custom range', 
 test.describe('with motion', () => {
   test.use({ reducedMotion: 'no-preference' });
 
+  /**
+   * The layer moving out holds until its move ends, or `GONE_MS` (400 ms) after it starts: its move,
+   * --t-1 (120 ms), made long leaves the 400 ms to the test, on a slow machine too (T-625).
+   */
+  const holdClosing = (page: Page) =>
+    page.addStyleTag({ content: "[data-state='closing'] { animation-duration: 60s !important; }" });
+
   // T-586 (review of PR 1666): opened again while it still moves out, the layer opens on the period
   // viewed, as when it opens anew, not on the page turned before.
   test('the layer opened again as it closes shows the year viewed, not the page turned', async ({
     page,
   }) => {
     const { label, picker } = await openPicker(page);
+    await holdClosing(page);
     await picker.getByRole('button', { name: 'Năm trước' }).click();
     await expect(picker.getByRole('group', { name: '2025' })).toBeVisible();
     const layer = await picker.elementHandle();
@@ -622,6 +636,62 @@ test.describe('with motion', () => {
     await expect(picker.getByRole('group', { name: '2026' })).toBeVisible();
     await expect(label).toHaveText('Tháng 09/2026');
   });
+
+  // Review notes, T-625: a year picked closes the layer; the list moving out stays where it was,
+  // the year picked not scrolled to the middle of it as it fades.
+  test('a year picked from the list leaves the list where it was as the layer closes', async ({
+    page,
+  }) => {
+    const { kinds, label, picker } = await openPicker(page);
+    await holdClosing(page);
+    await kinds.getByRole('radio', { name: 'Năm' }).click();
+    const years = picker.getByRole('group', { name: 'Năm' });
+    // 2023 is a row above 2026, the year viewed in the middle of the list.
+    const year = years.getByRole('button', { name: '2023' });
+    await expect(year).toBeInViewport({ ratio: 1 });
+    const list = await years.elementHandle();
+    const scrolled = await list!.evaluateHandle((box) => {
+      const heard = { scrolled: false };
+      box.addEventListener('scroll', () => (heard.scrolled = true));
+      return heard;
+    });
+
+    await year.click();
+    await expect(label).toHaveText('Năm 2023');
+    // Gone from the page 400 ms on: a scroll of the list while it was there has been heard.
+    await expect.poll(() => list!.evaluate((box) => box.isConnected)).toBe(false);
+    expect(await scrolled.evaluate((heard) => heard.scrolled)).toBe(false);
+  });
+});
+
+// Review notes, T-625: in English the grid of the months names them short, as the pill does
+// ("Sep 2026"; golden so-va-tien-te.md §7 Y13), not "Month 9".
+test('in English the months of the panel are named short', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await gotoDemo(page, 'USD', '#/overview');
+  await page
+    .getByRole('banner')
+    .getByRole('group', { name: 'Period' })
+    .getByRole('button')
+    .nth(1)
+    .click();
+  const months = page
+    .getByRole('dialog', { name: 'Choose a period' })
+    .getByRole('group', { name: '2026' });
+  await expect(months.getByRole('button')).toHaveText([
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ]);
 });
 
 test('the appointments screen keeps its picker in the screen, with "Hôm nay"', async ({ page }) => {

@@ -63,9 +63,12 @@ export function chartTheme(readToken: TokenReader, palette: readonly string[] = 
       },
     },
     // A tooltip stays in the box of its chart, and a name with no space breaks inside it instead
-    // of running out of the window (DR6-183).
+    // of running out of the window (DR6-183). It moves to its new place at once, as the pointer
+    // does: ECharts slides it there over 0.4 s otherwise, a CSS transition that "Giảm chuyển động"
+    // does not stop (mockup chuyen-dong.html `#where`, "Rê chuột").
     tooltip: {
       confine: true,
+      transitionDuration: 0,
       extraCssText: 'white-space: normal; overflow-wrap: anywhere;',
       backgroundColor: token('--bg-2'),
       borderColor: borderStrong,

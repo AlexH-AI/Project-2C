@@ -4,6 +4,7 @@ import {
   createKycCustomer,
   discoveryFacts,
   drawnCorner,
+  gotoSetup,
   lowestContrast,
   markOs,
   pickScope,
@@ -127,6 +128,61 @@ test('under the pointer a button changes its light only; pressed it shrinks 4%, 
   }
   // Neither was clicked: the dialog is still there.
   await expect(dialog).toBeVisible();
+});
+
+/** The time a box changes `property` in, from its computed transitions. */
+const transitionOf = (box: Locator, property: string) =>
+  box.evaluate((node, property) => {
+    const style = getComputedStyle(node);
+    const names = style.transitionProperty.split(', ');
+    return style.transitionDuration.split(', ')[names.indexOf(property)];
+  }, property);
+
+// Review notes, T-625: a card that dims as a search passes it does so in --t-2 (`press-card`); a
+// button turned off in it dims at once, as everywhere (ui2.css `.btn[disabled]`). No card holds a
+// button today: the test puts one in a card.
+test('a button turned off inside a card that dims in --t-2 dims at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/#/overview');
+  await page.evaluate(() => {
+    const card = document.body.appendChild(document.createElement('div'));
+    card.className = 'press-card';
+    card.dataset.test = 'card';
+    const button = card.appendChild(document.createElement('button'));
+    button.className = 'press';
+    button.disabled = true;
+    button.textContent = 'off';
+  });
+  const card = page.locator('[data-test="card"]');
+  expect(await transitionOf(card, 'opacity')).not.toBe('0s');
+  expect(await transitionOf(card.getByRole('button', { name: 'off' }), 'opacity')).toBe('0s');
+});
+
+// Review notes, T-625: a card that cannot be picked stands still as it is pressed (ui2.css `.pick.off`,
+// `transform: none`); one that can shrinks as every card does (`press-card`).
+test('pressed, a card that cannot be picked stands still; one that can shrinks', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await gotoSetup(page);
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  /** The transform of `card` while the pointer is down on it, once its move is over. */
+  const pressed = async (card: Locator) => {
+    await card.hover();
+    await page.mouse.down();
+    const transform = await card.evaluate(async (node) => {
+      await Promise.all(node.getAnimations().map((move) => move.finished));
+      return getComputedStyle(node).transform;
+    });
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    return transform;
+  };
+
+  expect(await pressed(page.locator('label', { hasText: 'US Dollar' }))).toBe('none');
+  expect(await pressed(page.locator('label', { hasText: 'Việt Nam Đồng' }))).toBe(
+    'matrix(0.985, 0, 0, 0.985, 0, 0)',
+  );
 });
 
 test('a field carries its edge as its system does, keeps its fill under the pointer, and says an error by a mark too (VA2)', async ({
