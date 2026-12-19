@@ -258,7 +258,7 @@ export const vi = {
   'aiPanel.done.ACCEPTED': 'Phân tích xong: đã lưu kết quả.',
   'aiPanel.done.REJECTED': 'Phân tích xong nhưng kết quả bị loại — xem lý do trong panel.',
   'aiPanel.blocked.CONFLICT_RESOLUTION': 'Giải quyết mâu thuẫn ở {fields} trước khi phân tích.',
-  // `{message}`: the gate's own sentence (ADR-0008 Q9), `kyc.gateHelp.KYC_INSUFFICIENT`.
+  // `{message}`: the gate's own sentence (ADR-0008 Q9), kept in `domain`.
   'aiPanel.blocked.KYC_INSUFFICIENT':
     '{message}. Còn thiếu: {fields} — câu hỏi gợi ý ở thẻ Dữ kiện KYC.',
   'aiPanel.toKyc': 'Xem ở Dữ kiện KYC →',
