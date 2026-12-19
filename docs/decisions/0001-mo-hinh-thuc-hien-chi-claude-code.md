@@ -488,3 +488,88 @@ Claude trình ba hướng (chạy không có người review thứ hai khi Neon 
   - **Tách thành ba Issue** (Owner 10/12/2026, chat ở Home PC: "ra issue cho hai issue công cụ M20", chọn "Ba Issue (Recommended)"; phương án không chọn: "Hai Issue, nhận cỡ"): Issue công cụ 1 tách thành T-577 #1757 (phần thuần: `REVIEW-GPT`, báo cáo đọc theo nhãn) và T-578 #1758 (bộ chạy: `start --reviewer gpt`, khóa chung hai gốc, `status` / `stop` đọc cả hai gốc); Issue công cụ 2 là T-579 #1759. Owner thêm T-595 #1787 ngày 12/12/2026 ("Tách mục siết G6 (Recommended)": siết bộ dò của G6 (f) ở các dạng đường dẫn khác, tách từ ghi chú của review T-578), làm sau T-578, trước T-579. T-577, T-578, T-595 merge trước; M20 có hiệu lực từ PR của T-579 (gạch "Hiệu lực").
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `docs/PROJECT-PLAN.md` (§0 dòng Mô hình làm việc, §3.1 dòng Codex, §7.2 C1), `docs/README.md` (dòng `reviews/raw/<ngày>/`) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
+
+## Phụ lục — một nơi cho mỗi quyết định, xoay vòng phần RESOLVED của sổ (M21 — Accepted G1, Owner quyết 19/12/2026 · T-642 #1941)
+
+Owner 19/12/2026, chat ở Home PC (phiên thường): "nhìn vào lượng tài liệu nhiều vậy hãy đưa ra đề nghị để tối ưu hóa quy trình viết tài liệu và hướng xử lý với lượng tài liệu lớn hiện tại mà không bị ảnh hưởng đến thông tin quan trọng và giá trị".
+
+Diễn biến cùng ngày:
+
+- Claude đề xuất; Neon trả lời cùng câu hỏi. Claude kiểm từng số liệu và đề xuất của Neon trên repo rồi đưa kế hoạch gộp. Trong kế hoạch có hai luật:
+  - "một quyết định chỉ có một nhà, không mở Issue 'Ghi quyết định Owner' nữa";
+  - "đóng băng RESOLVED vào file lưu trữ".
+- Owner: "Chốt kế hoạch gộp".
+- Khi soạn Issue, Claude thấy review đóng phase vẫn đọc phần RESOLVED, nên hỏi lại cách làm với phần đó. Owner chọn "Xoay vòng (Recommended)". Theo lời tả của phương án đó trong câu hỏi (tóm lại): luật "đã sửa → RESOLVED" giữ như cũ; hôm đó dời nguyên văn toàn bộ RESOLVED sang một file lưu trữ ghi một lần; về sau mỗi lần gom sổ lại dời tiếp sang một file lưu trữ mới. Phương án Owner bỏ là "Xong là xóa".
+
+- **Số đo** (`main` `bb40b282`):
+  - Sổ ghi chú dài 1.491.737 byte, trong đó phần RESOLVED chiếm 60,6%.
+  - 91 trong 205 commit có ngày từ 01/12/2026 là PR sổ ("record the notes").
+  - Số dòng có chữ "Owner quyết": 15 ở `CLAUDE.md`, 22 ở ADR này, 21 ở spec Phase 6 phản hồi, 13 ở skill `auto-issues`.
+  - Mục "Current phase" của `docs/PROJECT-STATE.md` còn ghi tình trạng ngày 11/10/2026.
+- **Luật:**
+  1. **Một nơi cho mỗi quyết định.** Lời kể của một quyết định Owner (câu Owner nói, phương án bỏ, lý do) ghi ở đúng một nơi:
+     - quy trình, cách làm việc → phụ lục của ADR này hay của ADR vùng đó;
+     - thiết kế → ADR của vùng;
+     - sản phẩm, lịch đợt, phương án chọn khi ra Issue → "Current OWNER decisions" của `docs/PROJECT-STATE.md`.
+
+     Spec, `CLAUDE.md`, rules và skill chỉ đổi phần luật hay bảng mà quyết định làm đổi (ví dụ tên đích, lịch đợt của spec Phase 6 phản hồi), kèm mã phụ lục hay ngày. Không chép lời kể sang các nơi đó.
+  2. **Không mở Issue riêng chỉ để ghi quyết định Owner** (như T-531, T-533, T-563, T-598).
+     - Lời kể (luật 1) và các chỗ luật hay bảng đổi theo đi trong PR của Issue đầu tiên cần quyết định đó: Issue đầu của đợt, hay Issue đầu của lần gom sổ.
+     - Cách làm này do Claude đề xuất trong T-642; Owner duyệt cùng G1 của PR đó.
+  3. **Xoay vòng RESOLVED.** Luật "mục đã sửa chuyển sang RESOLVED ở PR sổ sau review" (T-261) giữ nguyên.
+     - **Khi nào:** sau mỗi lần gom sổ.
+     - **Cách làm:** một PR docs có review dời nguyên văn các mục RESOLVED của sổ sang một file lưu trữ mới `docs/state/archive/review-notes-resolved-<ngày>.md`, như T-640 (#1939). Phần đầu file ghi SHA nguồn và khoảng dòng; phần dưới dòng `---` đúng byte của các mục; thân PR có script kiểm.
+     - File lưu trữ không sửa sau khi merge. Review đóng phase đọc phần RESOLVED của sổ và mọi file lưu trữ.
+  4. **File nạp mỗi phiên** (`CLAUDE.md`, `.claude/rules/*.md`, skill): chữ viết mới ghi luật đang hiệu lực kèm mã (ví dụ "(M14)"). Xuất xứ, ngày, câu Owner và "trước đó…" ghi ở phụ lục theo luật 1. Chữ có sẵn viết lại sau G7, có bảng đối chiếu từng luật (kế hoạch 19/12/2026).
+- **Không đổi:**
+  - PR sổ chỉ sửa file sổ vẫn không cần review (T-215);
+  - báo cáo gốc của review đóng phase lưu nguyên văn ở `docs/reviews/raw/` (`CLAUDE.md`, M16);
+  - công cụ và skill.
+- **Phương án đã cân nhắc:**
+  - Xong là xóa (bỏ mục đã sửa khỏi sổ, lịch sử chỉ còn trong git): loại vì ba lẽ:
+    - review đóng phase đọc phần RESOLVED để thử lại lỗi đã sửa (`docs/process/deep-review-phase-1-6.md`);
+    - phải sửa `tools/notes-core.mjs` và skill `agy-issues` của Neon;
+    - lý do đóng một mục không bằng sửa code (số đo, quyết định) sẽ không còn chỗ trong repo.
+  - Đưa báo cáo gốc ra khỏi `main` (nhánh lưu trữ, hay tệp nén ở GitHub Release): loại, trái luật lưu nguyên văn trong repo (`CLAUDE.md`, M16).
+  - Ghi sổ thành GitHub Issue: loại. Người review thứ hai đọc sổ trong repo khi không có mạng; đổi chỗ đó là cổng G6.
+  - Dời cả phần ACCEPTED: loại, vì `review-pr` đối chiếu OPEN và ACCEPTED trước khi ghi một mục là mới.
+- **Sau G7** (kế hoạch đã chốt, chưa có Issue):
+  - viết lại `CLAUDE.md` có bảng đối chiếu, dời luật theo vùng sang `.claude/rules/`;
+  - skill mỏng, phần ngoại lệ tách ra `references/`;
+  - lệnh chọn bước tiếp của pipeline viết thành code có test;
+  - test trần cỡ tài liệu;
+  - spec theo miền.
+
+  Cùng đợt 19/12/2026: T-640 (#1939) dời phần RESOLVED lần đầu; T-641 (#1940) thêm `.ignore`.
+
+`CLAUDE.md` (Quy tắc Owner đã chốt), `.claude/commands/handoff.md` (bước 3), `docs/PROJECT-STATE.md` (Current phase, Current OWNER decisions), `docs/decisions/README.md` (dòng ADR-0001) và đầu sổ ghi chú sửa theo phụ lục này.
+
+## Hiệu lực các phụ lục (bảng tra, T-642)
+
+Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
+
+| Mã | Chủ đề | Hiệu lực |
+|---|---|---|
+| Thân ADR | Mô hình thực hiện, cổng G1–G8, quy trình một task | Còn hiệu lực, trừ các phần sau. Mục 1, 2: sửa bởi M1, M8, M19. Mục 4: trong pipeline, M11 cho merge mọi mức. Mục 5: thứ tự review và CI sửa bởi M15; trong pipeline không còn trần 2 vòng (M11). Mục 6: ngưỡng cỡ sửa bởi P1. Bối cảnh, Phương án, Lý do: lịch sử (M3). Hệ quả "chặn cứng Agent tool": lịch sử (M8). Các chỗ khác: xem các phụ lục. |
+| P1 | Ngưỡng cỡ task | Còn hiệu lực. |
+| M1 | Model và effort do Owner chọn | Còn hiệu lực. Phần "không subagent / Agent tool" sửa bởi M8; "chỉ Claude Code": xem M19. |
+| M2 | Codex review độc lập khi đóng phase | Điều kiện (Owner chạy, chỉ đọc, không viết code, Claude kiểm từng phát hiện) còn dùng qua M16. Bên review ngoài Claude khi đóng phase: Neon thay Codex (M16). Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). |
+| M3 | Bỏ so sánh với Project-2 | Lý do còn hiệu lực. Câu "chỉ Claude Code viết code … giữ tới v1.0" thay bởi M19; phần "không subagent / Agent tool" sửa bởi M8. |
+| M4 | DeepSeek và Muse khi đóng Phase 6 | Lịch sử (M7: "M4–M6 giữ làm lịch sử"). |
+| M5 | Bỏ DeepSeek, Muse dùng Muse Wonder | Lịch sử (M7). |
+| M6 | Muse dùng lại Muse Spark 1.3 | Lịch sử (M7). |
+| M7 | Lượt 2 bỏ Muse, máy chạy tùy | Đã xong: chỉ áp cho lượt 2, đã chạy (tổng hợp 17/10/2026). |
+| M8 | Cho phép subagent / Workflow | Còn hiệu lực. Gạch "Giữ nguyên" (agent ngoài Claude không viết code): nay trừ Neon (M19). |
+| M9 | Lượt 3, phần Claude | Đã xong: chỉ áp cho lượt 3, đã chạy (tổng hợp 21/10/2026). |
+| M10 | Lượt 4 | Đã xong: chỉ áp cho lượt 4, đã chạy (tổng hợp 31/10/2026). |
+| M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15. |
+| M12 | Lượt 5 | Đã xong: chỉ áp cho lượt 5, đã chạy (tổng hợp 05/11/2026). |
+| M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. |
+| M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực. |
+| M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
+| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). |
+| M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
+| M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. |
+| M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. |
+| M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. |
+| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. |

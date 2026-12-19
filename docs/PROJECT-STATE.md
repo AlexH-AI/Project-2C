@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Phase 6 — polish and release (milestone "Phase 6 — Hoàn thiện & phát hành", already holding #488, #491 to #494, #509, #510). Spec `docs/design/phase-6-hoan-thien.md` approved at G1 (#515); the G5 batch #491 T-197 is done and its eval rerun recorded (2026-10-11). Phases 1 to 5 are closed; Phase 5 closed at G7 on 2026-10-11 (41 issues, #401 to #508, T-160 to T-204, 67 PRs #398 to #513, `docs/metrics/phase-5.md`), released exe `3d6c7fc` (CI artifact, run `38117986342`). Overall progress ≈ 90% to v1.0 (see `docs/PROJECT-PLAN.md` §5).
+Phase 6 — polish and release, open. Its Issues are in the milestone "Phase 6 — Hoàn thiện & phát hành" on GitHub; their order and the exact next step are in HANDOFF (the pinned `handoff` Issue). G7 of Phase 6 (the final merge and the v1.0 release) is not approved yet. Phases 1 to 5 are closed; Phase 5 closed at G7 on 2026-10-11 (`docs/metrics/phase-5.md`). This section changes when a phase opens or closes; it gives no counts or progress percentage, which GitHub holds.
 
 ## Canonical repository
 
@@ -1037,6 +1037,7 @@ Claude Code and Neon — since 2026-12-07 Claude Code and Gemini 4 Neon (the Ant
   - Place in the queue, as proposed in the Issue bodies and approved: T-617 right after T-598 #1807 and before T-547 #1633 (T-547, G-07, G-10, G-08c and T-618, T-621, T-622, T-625 may add `packages/domain` or `packages/ui` exports); T-618 … T-626 after G-16a #1822 and before HD1 #1823 (visible screen changes before the user guide screenshots are shot again), in number order, as their "Bị chặn bởi" allow; T-627 by hand. The OWNER settles the queue that runs when typing `/goal`.
   - Decided by Claude while writing the Issues (by the existing rules): T-617 and T-627 get no `build-*` label; T-618 … T-626 get `build-mac` (a screen or a WebKit e2e case); none needs `build-exe`. Risk: T-622 and T-626 `risk:med`, T-627 `risk:high` (pipeline tools; the OWNER merges), the others `risk:low`.
   - Run 7 queue: DS-4a … DS-4n → T-598 → T-617 → T-547 → T-548 → G-06a … G-16a → T-618 → T-619 → … → T-626 → HD1, then G-16b after A8; T-627 by hand.
+- 2026-12-19: **one home per decision; the RESOLVED notes rotate to an archive** — ADR-0001 M21 (T-642 #1941), where the OWNER's words, the numbers and the options dropped are. Issues opened the same day: T-640 #1939 (the RESOLVED notes moved verbatim to `docs/state/archive/`), T-641 #1940 (`.ignore` for the write-once archives).
 
 ## Next decision
 
