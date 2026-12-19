@@ -90,20 +90,6 @@ async function rightOfSidebar(page: Page, height?: number): Promise<Clip> {
   return { x: main.x, y: 0, width: main.width, height: height ?? main.y + main.height };
 }
 
-/** The box around `parts`, `margin` px wider on each side, inside the window, at the top. */
-async function around(page: Page, parts: Locator[], margin = 12): Promise<Clip> {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
-  const view = page.viewportSize();
-  if (!view || boxes.some((box) => !box)) throw new Error('no part or window');
-  const all = boxes as Clip[];
-  const x = Math.max(0, Math.min(...all.map((b) => b.x)) - margin);
-  const y = Math.max(0, Math.min(...all.map((b) => b.y)) - margin);
-  const right = Math.min(view.width, Math.max(...all.map((b) => b.x + b.width)) + margin);
-  const foot = Math.min(view.height, Math.max(...all.map((b) => b.y + b.height)) + margin);
-  return { x, y, width: right - x, height: foot - y };
-}
-
 async function openAppointments(page: Page) {
   await page.goto('/#/appointments');
   await expect(list(page)).toBeVisible();
@@ -167,7 +153,7 @@ test('01 bắt đầu: Lưu ý and its panel, the command bar', async ({ page })
   await pill.click();
   const panel = page.getByRole('dialog', { name: 'Lưu ý' });
   await expect(panel).toBeVisible();
-  await shot(page, '01-luu-y', await around(page, [pill, panel]));
+  await shot(page, '01-luu-y', panel);
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 
@@ -247,8 +233,8 @@ test('04 khách hàng: Kanban, table, a new customer', async ({ page }) => {
 test('04, 05 hồ sơ KH: the profile and its dialogs', async ({ page }) => {
   const name = await openProfile(page);
   // The top of the screen: the whole of it passes 150 KiB, and so does its top with the sidebar,
-  // whose logo weighs ≈ 26 KB.
-  await shot(page, '05-ho-so-kh', await rightOfSidebar(page, 600));
+  // whose logo weighs ≈ 26 KB; down to 600 px, it comes within 4 KB of it.
+  await shot(page, '05-ho-so-kh', await rightOfSidebar(page, 570));
 
   await page.getByRole('button', { name: 'Chuyển nhóm' }).click();
   await shot(page, '04-chuyen-nhom', page.getByRole('dialog', { name: /^Chuyển nhóm · / }));

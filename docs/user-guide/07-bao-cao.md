@@ -58,7 +58,7 @@ Bản tin gồm bốn trang với góc nhìn Toàn bộ hoặc một team, ba tr
 Ở mặt **Bản tin**, bên phải thanh công tắc có hai nút:
 
 - **Xem bản in:** bật để xem ngay các trang Bản tin trên nền giấy sáng (nền trắng, chữ navy, vạch và nhấn champagne đậm, phần hủy và số âm đỏ giấy) mà không mở cửa sổ mới; bấm lại để quay về giao diện tối.
-- **In…:** mở hộp in của hệ điều hành (Windows 11 hoặc macOS). Từ hộp in chọn máy in hoặc **Lưu thành PDF** (macOS: **PDF → Save as PDF…**).
+- **In…:** mở hộp in của hệ điều hành (Windows 11 hoặc macOS). Từ hộp in chọn máy in hoặc `Lưu thành PDF` (macOS: `PDF` → `Save as PDF…`).
 
 Bản in luôn dùng bảng màu giấy sáng kể cả khi **Xem bản in** đang tắt, khổ A4 dọc, lề 12 mm, chỉ in các trang Bản tin (không in thanh bên, thanh công cụ hay các nút điều khiển), mỗi trang một tờ và tự lặp dòng tiêu đề nếu bảng dài sang tờ tiếp theo. Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), tên KH ở danh sách HĐ hủy trên màn tối thành chữ cái đầu; khi bật **Xem bản in** và khi in / lưu PDF, tên KH luôn ghi đầy đủ.
 

@@ -193,7 +193,7 @@ Phía trên mỗi màn là thanh công cụ: bên trái là tên màn, ở vài 
 
 Giữa tên màn và cụm nút là viên **Lưu ý**, ở mọi màn: giờ, tên KH của lịch hẹn kế tiếp theo góc nhìn đang chọn và thời gian còn lại ("còn 25 phút"); hết lịch hôm nay thì "Hết lịch hôm nay · kế tiếp …". Bấm viên để mở bảng hôm nay: mọi lịch của hôm nay, mục **Cần làm** và mục **Việc chạy nền**. Khi app xuất Excel, sao lưu hay phân tích AI, viên hiện việc đó và tiến độ, màn vẫn dùng được; xong thì viên ghi "Đã …" khoảng 3 giây. Việc không xong thì viên viền đỏ, ghi việc đó, lý do khi app biết (Xuất Excel: "không ghi được file" hay "không lập được file") và "bấm để thử lại", ở lại tới khi bạn bấm viên (chạy lại việc đó) hay bấm nút nhỏ × **Bỏ qua** ngay sau viên (việc không chạy lại; viên hiện việc lỗi còn lại nếu có, hết thì trở lại lịch kế tiếp). Việc còn phải chờ việc khác (đang đọc file backup, đang có một yêu cầu AI khác) thì bấm viên chỉ hiện thông báo nổi nói lý do.
 
-![Viên Lưu ý và bảng hôm nay](img/01-luu-y.png)
+![Bảng hôm nay của viên Lưu ý](img/01-luu-y.png)
 
 Trên thanh công cụ của các màn Tổng quan, Lịch hẹn, Khách hàng, Forecast và Báo cáo có viên **góc nhìn**, ghi góc nhìn đang xem (lúc mở app là **Toàn bộ**). Bấm vào viên để mở menu **Góc nhìn**:
 
@@ -215,7 +215,7 @@ Góc nhìn là cách xem dữ liệu, không phải tài khoản đăng nhập: 
 
 Nhấn Ctrl+K (macOS: ⌘K) ở mọi màn, hoặc bấm nút kính lúp trên thanh công cụ, để mở ô lệnh. Gõ vài chữ, không cần dấu: ô liệt kê theo nhóm **Khách hàng** (theo tên hay mã KH, cả KH đã đóng, dù góc nhìn đang chọn là gì), **RM**, **Đi tới** (các màn của sidebar) và **Lệnh**. Chưa gõ gì thì ô có các màn và ba lệnh đầu.
 
-Lệnh: **Lịch hẹn mới…**, **Khách hàng mới…**, **Team mới…**, **Xuất Excel Báo cáo tháng …** (tháng của hôm nay), **Xuất Excel Forecast**, **Sao lưu ngay** (Xuất backup ở Cài đặt → Dữ liệu), **Che / hiện tên khách hàng**. Chọn một lệnh: app mở màn của lệnh đó và làm như khi bấm nút trên màn.
+Lệnh: **Lịch hẹn mới…**, **Khách hàng mới…**, **Team mới…**, **Xuất Excel Báo cáo tháng …** (tháng của hôm nay), **Xuất Excel Forecast**, **Sao lưu ngay** (**Xuất backup** ở Cài đặt → Dữ liệu), **Che / hiện tên khách hàng**. Chọn một lệnh: app mở màn của lệnh đó và làm như khi bấm nút trên màn; **Xuất Excel Báo cáo tháng …** chuyển Báo cáo về tháng của hôm nay rồi mới xuất. **Che / hiện tên khách hàng** bật / tắt [che tên KH](#che-tên-kh-khi-chiếu-màn-hình) ngay ở màn đang mở.
 
 ↑ ↓ để chọn, Enter để mở, Esc để đóng. Chọn một KH để mở hồ sơ KH, một RM để mở trang RM (xem [8. Team & nhân sự](08-team.md#trang-rm)).
 
