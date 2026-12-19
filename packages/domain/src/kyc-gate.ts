@@ -3,13 +3,7 @@
  * states the profile is in, without calling the AI. Its thresholds come from the catalog; the
  * questions of a missing hạng mục are `kycQuestions`, in the language of the run (G-14b).
  */
-import {
-  KYC_CATEGORIES,
-  KYC_CATEGORY_SPECS,
-  KYC_FIELDS,
-  KYC_GATE_THRESHOLDS,
-  KYC_INSUFFICIENT_MESSAGE,
-} from './kyc-catalog';
+import { KYC_CATEGORIES, KYC_CATEGORY_SPECS, KYC_FIELDS, KYC_GATE_THRESHOLDS } from './kyc-catalog';
 import type { KycCategory, KycField, KycGateState } from './kyc-catalog';
 import type { KycFact } from './kyc-fact';
 
@@ -25,8 +19,6 @@ export interface KycGateResult {
   readonly warningFields: readonly KycField[];
   /** Whether the AI may be called: only in `PROFILE_DISCOVERY` and `PAIN_POINT_ANALYSIS`. */
   readonly aiAllowed: boolean;
-  /** `KYC_INSUFFICIENT_MESSAGE` in `KYC_INSUFFICIENT`, otherwise null. */
-  readonly message: string | null;
 }
 
 const FIELDS_IN_ORDER = Object.keys(KYC_FIELDS) as KycField[];
@@ -70,6 +62,5 @@ export function evaluateKycGate(facts: readonly KycFact[]): KycGateResult {
     coreConflictFields,
     warningFields,
     aiAllowed: state === 'PROFILE_DISCOVERY' || state === 'PAIN_POINT_ANALYSIS',
-    message: state === 'KYC_INSUFFICIENT' ? KYC_INSUFFICIENT_MESSAGE : null,
   };
 }

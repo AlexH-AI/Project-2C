@@ -50,7 +50,6 @@ const gateOf = (state: KycGateState, extra: Partial<KycGateResult> = {}): KycGat
   coreConflictFields: [],
   warningFields: [],
   aiAllowed: state === 'PROFILE_DISCOVERY' || state === 'PAIN_POINT_ANALYSIS',
-  message: null,
   ...extra,
 });
 

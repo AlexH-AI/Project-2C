@@ -614,7 +614,7 @@ test('Customers, a new customer and its profile, its stage and its policies in E
   // The profile: its head, its timeline, its policies.
   await main.getByRole('link', { name: /Quinn Harlow/ }).click();
   const head = main.locator('section[aria-labelledby="customer-name"]');
-  await expect(head).toContainText('Female · 03/04/1984 (age 42)');
+  await expect(head).toContainText('Female · 3 Apr 1984 (age 42)');
   await expect(head).toContainText('No policy yet');
   await expectEnglishIn(page, head, 'the head of a profile');
   const timeline = main.getByRole('region', { name: 'Timeline' });
@@ -1394,7 +1394,7 @@ test('Team management, its dialogs and an RM page in English: no Vietnamese left
   }
   await expect(horizon.getByRole('columnheader', { name: 'Policies in 2026' })).toBeVisible();
   await expect(main.getByRole('region', { name: 'Support staff' })).toContainText(
-    'IS / BD / BDM only coordinate appointments',
+    'IS, BD and BDM coordinate appointments and can review outcomes',
   );
   await expectEnglishPage(page, 'Team management, team Horizon');
 

@@ -258,7 +258,7 @@ export const vi = {
   'aiPanel.done.ACCEPTED': 'Phân tích xong: đã lưu kết quả.',
   'aiPanel.done.REJECTED': 'Phân tích xong nhưng kết quả bị loại — xem lý do trong panel.',
   'aiPanel.blocked.CONFLICT_RESOLUTION': 'Giải quyết mâu thuẫn ở {fields} trước khi phân tích.',
-  // `{message}`: the gate's own sentence (ADR-0008 Q9), kept in `domain`.
+  // `{message}`: the gate's own sentence (ADR-0008 Q9), `kyc.gateHelp.KYC_INSUFFICIENT`.
   'aiPanel.blocked.KYC_INSUFFICIENT':
     '{message}. Còn thiếu: {fields} — câu hỏi gợi ý ở thẻ Dữ kiện KYC.',
   'aiPanel.toKyc': 'Xem ở Dữ kiện KYC →',
@@ -1851,7 +1851,8 @@ export const vi = {
   'team.none': 'Chưa có team.',
   'team.noneNext': 'Bấm "+ Team" để tạo.',
   'team.shared': 'Người hỗ trợ',
-  'team.sharedHelp': 'IS / BD / BDM chỉ là người phối hợp lịch hẹn, không có chỉ số.',
+  'team.sharedHelp':
+    'IS / BD / BDM là người phối hợp lịch hẹn và có thể là người đánh giá kết quả, không có chỉ số.',
   'team.sharedNone': 'Chưa có người hỗ trợ.',
   'team.members': 'Thành viên team {name}',
   'team.noLead': 'chưa có TL',

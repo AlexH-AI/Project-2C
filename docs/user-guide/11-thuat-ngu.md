@@ -110,7 +110,7 @@ Thuật ngữ ngành giữ tiếng Anh như trên màn. Bảng dưới giải th
 | Thuật ngữ | Nghĩa |
 |---|---|
 | **Bản máy tính** | App chạy trên Windows hay macOS: bản cài Windows, chế độ portable hoặc bản macOS. Dữ liệu lưu trong file `project2c.db` của thư mục dữ liệu |
-| **Bản cài Windows** | App cài bằng file cài `Heritas L-CRM_<phiên bản>_x64-setup.exe`, mở từ menu Start, gỡ ở Cài đặt → Ứng dụng của Windows. Dữ liệu ở `%LOCALAPPDATA%\com.heritas.lcrm\` |
+| **Bản cài Windows** | App cài bằng file cài `Heritas L-CRM_<phiên bản>_x64-setup.exe`, mở từ menu Start, gỡ ở `Cài đặt` → `Ứng dụng` của Windows. Dữ liệu ở `%LOCALAPPDATA%\com.heritas.lcrm\` |
 | **Chế độ portable** | Exe `project2c.exe` chạy thẳng trên Windows, không cài, có thư mục `Project2C-data\` ngay cạnh: dữ liệu ở thư mục đó. Exe không có thư mục này cạnh nó thì dùng dữ liệu của bản cài |
 | **Bản macOS** | App cài từ file `.dmg` vào thư mục Applications, cho máy Mac chip Apple, macOS 26 trở lên. Dữ liệu ở `~/Library/Application Support/com.heritas.lcrm/` |
 | **Thư mục dữ liệu** | Thư mục chứa `project2c.db`, `backups`, `exports` của bản máy tính, theo nền tảng và chế độ ([1. Bắt đầu → Nơi để dữ liệu](01-bat-dau.md#nơi-để-dữ-liệu-bản-máy-tính)); đường dẫn thật ở Cài đặt → Dữ liệu |

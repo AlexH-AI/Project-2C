@@ -24,6 +24,7 @@ import {
   nextApart,
   parseBirthDate,
   parseRecordDate,
+  profileBirth,
   profileSince,
   stageDirection,
   stageSince,
@@ -357,6 +358,20 @@ describe('birthRead', () => {
     expect(birthRead({ year: 1984, month: 4, day: 3 }, 'en')).toBe('3 Apr 1984');
     expect(birthRead({ year: 1984, month: 4, day: 3 }, 'vi')).toBe('03/04/1984');
     expect(birthRead({ year: 1900, month: 12, day: 31 }, 'en')).toBe('31 Dec 1900');
+  });
+});
+
+// The head of a profile is a place with room (golden so-va-tien-te.md §7; Owner G3, 19/12/2026):
+// a full date as the line under the birth field reads it, a year alone as it is.
+describe('profileBirth', () => {
+  it('reads a full date as the dialog does, in either language', () => {
+    expect(profileBirth({ year: 1984, month: 4, day: 3 }, 'en')).toBe('3 Apr 1984');
+    expect(profileBirth({ year: 1984, month: 3, day: 12 }, 'vi')).toBe('12/03/1984');
+  });
+
+  it('keeps a year alone as the year, in either language', () => {
+    expect(profileBirth({ year: 1984 }, 'en')).toBe('1984');
+    expect(profileBirth({ year: 1984 }, 'vi')).toBe('1984');
   });
 });
 
