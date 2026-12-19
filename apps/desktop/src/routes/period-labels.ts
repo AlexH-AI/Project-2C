@@ -1,7 +1,8 @@
-import { formatPeriodIn, type Language } from '@p2c/domain';
+import { formatMonthName, type Language } from '@p2c/domain';
 import type { PeriodPanelLabels } from '@p2c/ui';
 import { t } from '../i18n';
 import { appLanguage } from '../i18n/language';
+import { periodText } from './date-text';
 
 /** The labels, built in the language of now (`t`, `appLanguage`). */
 const buildLabels = (): PeriodPanelLabels => ({
@@ -28,14 +29,11 @@ const buildLabels = (): PeriodPanelLabels => ({
   monthLabel: t('period.monthLabel'),
   yearLabel: t('period.yearLabel'),
   // Little room: English writes the month short, "Sep 2026" (golden so-va-tien-te.md §7 Y10).
-  value: (period) => formatPeriodIn(period, appLanguage(), 'narrow'),
+  value: (period) => periodText(period, 'narrow'),
   weekdays: ([1, 2, 3, 4, 5, 6, 7] as const).map((weekday) => t(`weekday.${weekday}`)),
   monthName: t('period.monthName'),
   // English names the month of the grid short, as the pill does ("Sep 2026": "Sep"; Y13).
-  monthCell:
-    appLanguage() === 'vi'
-      ? undefined
-      : (month) => formatPeriodIn(month, 'en', 'narrow').split(' ')[0]!,
+  monthCell: appLanguage() === 'vi' ? undefined : (month) => formatMonthName(month.start, 'short'),
   range: t('sep.range'),
   previousYear: t('period.previousYear'),
   nextYear: t('period.nextYear'),

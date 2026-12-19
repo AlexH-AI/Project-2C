@@ -119,8 +119,9 @@ describe('a day read back under a date field', () => {
     });
   });
 
-  // The date alone, as `dateReading` writes it after its own words (review of PR 1909).
-  it('writes the date of a day read back in the language of this run, without its weekday', () => {
+  // The date as `dateReading` writes it after its own words (review of PR 1909): English writes the
+  // weekday in it (Y02), Vietnamese leaves it to `dateRead`.
+  it('writes the date of a day read back in the language of this run, without the weekday `dateRead` puts before it', () => {
     inLanguage('vi', () => expect(dateReadText(calendarDate(2026, 11, 13))).toBe('13/11/2026'));
     inLanguage('en', () =>
       expect(dateReadText(calendarDate(2026, 11, 13))).toBe('Fri 13 Nov 2026'),

@@ -236,7 +236,7 @@ export function birthLabel(birth: BirthDate): string {
  * §7): "3 Apr 1984" in English, "03/04/1984" in Vietnamese. The field keeps dd/mm/yyyy.
  */
 export const birthRead = (birth: CalendarDate, language: Language): string =>
-  formatPeriodIn(periodOf('day', birth), language);
+  formatPeriodIn(periodOf('day', birth), language, 'wide');
 
 /**
  * The date of birth at the head of a profile, a place with room (golden so-va-tien-te.md §7; Owner

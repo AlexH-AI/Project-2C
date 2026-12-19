@@ -181,7 +181,7 @@ export function addPaperSheet(
 
 /**
  * Wide enough to read, money up to 100 tỷ in bold (review of PR 1750); a heading wraps, a count
- * one in two lines ("Total appointments").
+ * one in two lines ("Total appointments"), and `addHeadings` widens a column its heading needs.
  */
 export const WIDTH = { name: 26, money: 17, count: 16, percent: 13, date: 13 } as const;
 
@@ -241,6 +241,21 @@ export interface ColumnBand {
   readonly span: number;
 }
 
+/**
+ * The width a heading needs to wrap at its spaces in two lines, never inside a word: its longer line
+ * at best, in characters, a character of bold Calibri 11 about a unit of width, and one unit more
+ * for the margins of the cell.
+ */
+function headingWidth(heading: string): number {
+  const words = heading.split(' ');
+  const length = (part: readonly string[]) => part.join(' ').length;
+  let longer = heading.length;
+  for (let at = 1; at < words.length; at++) {
+    longer = Math.min(longer, Math.max(length(words.slice(0, at)), length(words.slice(at))));
+  }
+  return longer + 1;
+}
+
 /** Navy, its text in champagne, as every heading of a table. */
 function styleHeading(cell: ExcelJS.Cell, horizontal: 'left' | 'center' | 'right') {
   cell.fill = solid(PAPER.navy);
@@ -275,9 +290,15 @@ export function addHeadings(
   const row = worksheet.getRow(y + (bands.length ? 1 : 0));
   headings.forEach((heading, index) => {
     const cell = row.getCell(index + 1);
-    cell.value = cellText(heading);
+    const text = cellText(heading);
+    cell.value = text;
     styleHeading(cell, words(index) ? 'left' : 'right');
+    // Its two lines, never a word broken: a column too narrow for its heading is widened (review
+    // of PR 1901, "Rescheduled – cancelled – no-show" in English).
+    const column = worksheet.getColumn(index + 1);
+    column.width = Math.max(column.width ?? 9, headingWidth(text));
   });
+  // Two lines of Calibri 11.
   row.height = 32;
 }
 

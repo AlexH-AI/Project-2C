@@ -11,12 +11,11 @@ import {
   formatDate,
   formatDayMonth,
   formatPercentage,
-  formatPeriodIn,
+  formatMonthName,
   formatPeriodValue,
   isInPeriod,
   metricDeltas,
   periodMetrics,
-  periodOf,
   weekdayOf,
   type CalendarDate,
   type MetricDeltas,
@@ -170,11 +169,7 @@ export const dayParts = (date: CalendarDate) => ({
  * short, `Nov` (golden so-va-tien-te.md §7 Y13), as the period pill writes a month.
  */
 export function monthMark(date: CalendarDate): string {
-  const language = appLanguage();
-  const month =
-    language === 'vi'
-      ? date.month
-      : formatPeriodIn(periodOf('month', date), language, 'narrow').split(' ')[0]!;
+  const month = appLanguage() === 'vi' ? date.month : formatMonthName(date, 'short');
   return t('overview.stages.yearMark', { month });
 }
 
