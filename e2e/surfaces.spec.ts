@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
+  addKycNote,
   asExe,
   createKycCustomer,
   drawnCorner,
+  holdSlowReads,
   lowestContrast,
   markOs,
   onBrightestGlass,
@@ -10,6 +12,7 @@ import {
   pickPeriodKind,
   pickScope,
   pressButton,
+  releaseRead,
   setTransparency,
   token,
   openLedger,
@@ -309,8 +312,9 @@ test('Tổng quan reads 4.5:1 on its fills: the pill of the change, a 0 on an op
 
 // Review of PR 1628, 1664 (Neon): on the bảng Team → RM of Forecast the orange count by a name
 // stands in the fill of a label, and a team row under the pointer writes --text-3 one step lighter
-// (`row-hover`), as So sánh team: each reads 4.5:1, over the brightest glass too.
-test('the bảng Team → RM of Forecast reads 4.5:1: the orange count, a team row of zeros under the pointer', async ({
+// (`row-hover`), as So sánh team: each reads 4.5:1, over the brightest glass too. So does the KPI
+// of a team under the pointer, its figures or "Đặt KPI" (review of PR 1842).
+test('the bảng Team → RM of Forecast reads 4.5:1: the orange count, a team row of zeros under the pointer, its KPI under the pointer', async ({
   page,
 }) => {
   await asExe(page);
@@ -347,6 +351,13 @@ test('the bảng Team → RM of Forecast reads 4.5:1: the orange count, a team r
       expect(await lowestContrast(row), `${at} under the pointer, ${on}`).toBeGreaterThanOrEqual(
         TEXT_CONTRAST,
       );
+      const kpi = row.getByTitle(/^Sửa KPI tháng của team/);
+      await kpi.hover();
+      const words = await kpi.innerText();
+      expect(
+        await lowestContrast(row),
+        `${at}, "${words}" under the pointer, ${on}`,
+      ).toBeGreaterThanOrEqual(TEXT_CONTRAST);
     }
   }
 });
@@ -354,6 +365,7 @@ test('the bảng Team → RM of Forecast reads 4.5:1: the orange count, a team r
 // Review of PR 1826 (mockup search-rm-team.html `.finding [data-find]`): a card of the board that
 // does not match a search dims and lights in --t-2, not at once, as a closed row does.
 test('a card of the board dims and lights in --t-2', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#/customers');
   const column = page.getByRole('region', { name: 'N3', exact: true });
   const name = await column.getByRole('link').first().locator('b').innerText();
@@ -408,8 +420,9 @@ async function cancelledToday(page: Page, name: string) {
 }
 
 /**
- * The text of `area` written in --danger, each one alone: the colour of its own words, not of a
- * fill or a block around them. At least one is there, so nothing passes for want of red.
+ * The text of `area`, itself included, written in --danger, each one alone: the colour of its own
+ * words, not of a fill or a block around them. At least one is there, so nothing passes for want
+ * of red.
  */
 async function redWords(area: Locator, at: string) {
   await expect(area, at).toBeVisible();
@@ -420,7 +433,7 @@ async function redWords(area: Locator, at: string) {
     const danger = getComputedStyle(probe).color;
     probe.remove();
     let found = 0;
-    for (const node of root.querySelectorAll('*')) {
+    for (const node of [root, ...root.querySelectorAll('*')]) {
       const own = [...node.childNodes].some(
         (child) => child.nodeType === Node.TEXT_NODE && child.textContent!.trim() !== '',
       );
@@ -430,7 +443,17 @@ async function redWords(area: Locator, at: string) {
     return found;
   });
   expect(count, `red words of ${at}`).toBeGreaterThan(0);
-  return area.locator('[data-e2e-red]').all();
+  const itself = (await area.getAttribute('data-e2e-red')) !== null;
+  return [...(itself ? [area] : []), ...(await area.locator('[data-e2e-red]').all())];
+}
+
+/** Each red word of `area` reads `ratio` over the brightest glass, the pointer away. */
+async function expectRedReads(page: Page, area: Locator, at: string, ratio = TEXT_CONTRAST) {
+  await onBrightestGlass(page);
+  await page.mouse.move(0, 0);
+  for (const [index, red] of (await redWords(area, at)).entries()) {
+    expect(await lowestContrast(red), `${at}, red ${index}`).toBeGreaterThanOrEqual(ratio);
+  }
 }
 
 // D8b (review of PR 1664; Owner 04/12/2026, "A: viên nền đặc"): --danger as small text is under
@@ -486,29 +509,142 @@ test('small red text reads 4.5:1 over the brightest glass: a change of the six t
   await asExe(page);
   await cancelledToday(page, 'Hà Chữ Đỏ');
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
-  const expectRead = async (area: Locator, at: string, ratio = TEXT_CONTRAST) => {
-    await onBrightestGlass(page);
-    await page.mouse.move(0, 0);
-    for (const [index, red] of (await redWords(area, at)).entries()) {
-      expect(await lowestContrast(red), `${at}, red ${index}`).toBeGreaterThanOrEqual(ratio);
-    }
-  };
 
   await nav.getByRole('link', { name: 'Tổng quan' }).click();
-  await expectRead(region(page, 'Chỉ số của kỳ'), 'the six tiles');
+  await expectRedReads(page, region(page, 'Chỉ số của kỳ'), 'the six tiles');
 
   await nav.getByRole('link', { name: 'Forecast' }).click();
   await pickScope(page, { team: 'Bình Minh' });
-  await expectRead(page.getByRole('table', { name: 'RM của team Bình Minh' }), 'Forecast');
+  await expectRedReads(
+    page,
+    page.getByRole('table', { name: 'RM của team Bình Minh' }),
+    'Forecast',
+  );
   const runway = page.getByRole('region', { name: /^Đường băng/ });
-  await expectRead(runway.getByRole('paragraph').filter({ hasText: 'dưới nhịp' }), 'the nhịp');
+  await expectRedReads(
+    page,
+    runway.getByRole('paragraph').filter({ hasText: 'dưới nhịp' }),
+    'the nhịp',
+  );
 
   await nav.getByRole('link', { name: 'Báo cáo' }).click();
   await openLedger(page);
   await pickPeriodKind(page, 'Ngày');
-  await expectRead(page.getByRole('table', { name: 'Kết quả' }), 'Sổ số');
+  await expectRedReads(page, page.getByRole('table', { name: 'Kết quả' }), 'Sổ số');
   const headline = region(page, 'Chỉ số của kỳ').getByRole('region', { name: 'Doanh số' });
-  await expectRead(headline, 'the Doanh số of Sổ số, 26 px', 3);
+  await expectRedReads(page, headline, 'the Doanh số of Sổ số, 26 px', 3);
+});
+
+// The words of an error of Cài đặt, red on a card, read 4.5:1 over the brightest glass too: a
+// folder not opened, a backup not read, Kiểm tra kết nối that failed, then Nạp lại and a purge
+// refused while a save has failed.
+test('the red words of an error of Cài đặt read 4.5:1 over the brightest glass: a folder, a backup, Kiểm tra kết nối, Nạp lại, a purge', async ({
+  page,
+}) => {
+  await asExe(page);
+  await holdSlowReads(page);
+  // A customer deleted, so Thùng rác has something to purge.
+  await page.goto('/#/customers');
+  const card = region(page, 'N3').getByRole('link').first();
+  const name = await card.locator('b').innerText();
+  await card.click();
+  await page.getByRole('button', { name: 'Sửa hồ sơ' }).click();
+  await page
+    .getByRole('dialog', { name: `Sửa hồ sơ · ${name}` })
+    .getByRole('button', { name: 'Xóa KH…' })
+    .click();
+  await page
+    .getByRole('dialog', { name: `Xóa ${name}?` })
+    .getByRole('button', { name: 'Xóa KH' })
+    .click();
+  await expect(page).toHaveURL(/#\/customers$/);
+  await page.getByRole('link', { name: 'Cài đặt' }).click();
+  const parts = page.getByRole('navigation', { name: 'Mục cài đặt' });
+
+  await page.evaluate(() => (window.exe.failFolders = true));
+  await page.getByRole('button', { name: 'Mở thư mục' }).click();
+  const folder = page.getByRole('alert').filter({ hasText: 'Không mở được thư mục.' });
+  await expectRedReads(page, folder, 'a folder not opened');
+
+  const backup = region(page, 'Xuất / nhập backup');
+  await backup.getByLabel('Nhập backup').setInputFiles({
+    name: 'slow.p2cbackup',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  });
+  await expect(backup.getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
+  await releaseRead(page, true);
+  await expectRedReads(page, backup.getByRole('alert'), 'a backup not read');
+
+  await parts.getByRole('button', { name: 'AI' }).click();
+  await page.evaluate(() => {
+    window.exe.failSaves = 'DISK_FULL';
+    window.exe.aiError = { code: 'AI_UNAUTHORIZED', httpStatus: 401 };
+  });
+  await page
+    .getByRole('radiogroup', { name: 'Provider' })
+    .getByRole('radio', { name: 'OpenCode' })
+    .check();
+  await page
+    .getByRole('radiogroup', { name: 'Gói OpenCode' })
+    .getByRole('radio', { name: 'Credit' })
+    .check();
+  const check = region(page, 'Kiểm tra kết nối');
+  await check.getByRole('button', { name: 'Kiểm tra kết nối' }).click();
+  await expectRedReads(page, check.getByRole('alert'), 'Kiểm tra kết nối');
+
+  await parts.getByRole('button', { name: 'Dữ liệu' }).click();
+  const replace = region(page, 'Thay toàn bộ dữ liệu');
+  await replace.getByRole('button', { name: 'Nạp lại…' }).click();
+  const reload = page.getByRole('dialog', { name: 'Nạp lại dữ liệu giả lập?' });
+  await reload.getByRole('textbox').fill('NẠP LẠI');
+  await reload.getByRole('button', { name: 'Backup rồi nạp lại' }).click();
+  await expectRedReads(page, replace.getByRole('alert'), 'Nạp lại refused');
+
+  await parts.getByRole('button', { name: 'Thùng rác' }).click();
+  const trash = region(page, 'Thùng rác');
+  await trash.getByRole('button', { name: 'Dọn sạch Thùng rác…' }).click();
+  const purge = page.getByRole('dialog', { name: 'Dọn sạch Thùng rác?' });
+  await purge.getByRole('textbox', { name: 'Gõ DỌN SẠCH để xác nhận' }).fill('DỌN SẠCH');
+  await purge.getByRole('button', { name: 'Backup rồi dọn sạch' }).click();
+  await expectRedReads(page, trash.getByRole('alert'), 'a purge refused');
+});
+
+// A core conflict on the KYC card: its mark, its state and the line of its trường, red, read 4.5:1
+// over the brightest glass too.
+test('the red words of a core conflict of the KYC card read 4.5:1 over the brightest glass', async ({
+  page,
+}) => {
+  const name = 'Hà Mâu Thuẫn';
+  await createKycCustomer(page, name);
+  await addKycNote(page, name, [['Số con', '2']]);
+  await addKycNote(page, name, [['Số con', '3']], true);
+  const kyc = region(page, 'Dữ kiện KYC');
+  await expect(kyc).toContainText('Trường mâu thuẫn: Số con');
+  await expectRedReads(page, kyc, 'a core conflict');
+});
+
+// The line over the tables of Báo cáo after an export that failed: its red words, bare, read 4.5:1
+// over the brightest glass too, as they stand on the window and not on a card.
+test('the red words of a failed export of Báo cáo read 4.5:1 over the brightest glass', async ({
+  page,
+}) => {
+  await asExe(page);
+  // The exe's export_write fails as on a full disk (`asExeWithFiles` of heads-up.spec.ts).
+  await page.addInitScript(() => {
+    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const invoke = internals.invoke;
+    internals.invoke = async (command, ...rest) => {
+      if (command === 'export_write') throw 'There is not enough space on the disk. (os error 112)';
+      return invoke(command, ...rest);
+    };
+  });
+  await page.goto('/#/reports');
+  await page.getByRole('button', { name: 'Xuất Excel', exact: true }).click();
+  const failed = page.getByRole('alert').filter({ hasText: 'Không xuất được báo cáo' });
+  await expectRedReads(page, failed, 'a failed export');
 });
 
 // The gold tint on the material of a card: --text-2 and --text-3 are under 4.5:1 there, as on the

@@ -6,6 +6,7 @@ import {
   holdClock,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   paletteKey,
   pickFirstRm,
   pickScope,
@@ -499,28 +500,26 @@ test('the exe marks its page with the material under its window (VA5)', async ({
   );
 });
 
-// The macOS glass under the sidebar is the system's material, as light as the wallpaper makes it
-// (ADR-0013 appendix 11/11/2026 §7). On the Owner's Mac, under a dark wallpaper, it measured
-// rgb(50, 52, 57) beneath the pane (3.77:1 for "Đã lưu" in --text-3; PR 1414, 19/11/2026). Here
-// it stands at 1.6 times that, for a light wallpaper (NT-MAC-26 (g) measures it on the Mac): every
-// text of the sidebar reads at AA on it, at the lightest place of the pane.
-const BRIGHTEST_GLASS = 'rgb(80, 83, 91)';
-
-test('the text of the macOS sidebar reads at AA on the glass at its brightest (VA5)', async ({
+// The macOS glass under the sidebar is the system's material (`BRIGHTEST_GLASS` of support.ts):
+// every text of the sidebar reads at AA on it, at the lightest place of the pane; the red words of
+// a save that failed too.
+test('the text of the macOS sidebar reads at AA on the glass at its brightest, a failed save too (VA5)', async ({
   page,
 }) => {
   await asExe(page);
   await page.goto('/#/team');
-  await setTransparency(page, 'no-preference');
-  await expect(sidebar(page).getByRole('paragraph').first()).toHaveText(/^Đã lưu/);
-  // The exe's window on macOS, the system's material under the page instead of the stand-in's.
-  await page.evaluate((glass) => {
-    document.getElementById('exe-window-stand-in')?.remove();
-    document.documentElement.dataset.os = 'mac';
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = glass;
-  }, BRIGHTEST_GLASS);
+  const state = sidebar(page).getByRole('paragraph').first();
+  await expect(state).toHaveText(/^Đã lưu/);
+  await onBrightestGlass(page);
   expect(await lowestContrast(sidebar(page))).toBeGreaterThanOrEqual(4.5);
+
+  await page.evaluate(() => (window.exe.failSaves = 'DISK_FULL'));
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const create = page.getByRole('dialog', { name: 'Team mới' });
+  await create.getByRole('textbox', { name: 'Tên team' }).fill('Bình Minh 2');
+  await create.getByRole('button', { name: 'Tạo team' }).click();
+  await expect(state).toHaveText('Chưa lưu được vào file');
+  expect(await lowestContrast(sidebar(page)), 'a save that failed').toBeGreaterThanOrEqual(4.5);
 });
 
 // The warning of a failed save sits in the column above the toolbar (SaveWarning): the Windows pane

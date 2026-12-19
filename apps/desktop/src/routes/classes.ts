@@ -58,7 +58,8 @@ export const HEADING = 'm-0 text-sm font-medium text-heading';
  * changes of Tổng quan, Forecast and Sổ số stand in one (DS-4). Where a pill is used adds its
  * colour.
  */
-const PILL = 'label-fill whitespace-nowrap';
+const FILL = 'label-fill';
+const PILL = `${FILL} whitespace-nowrap`;
 
 /**
  * A label of words (mockup components.html 07 `.st`): a gate state, "Đã có key", "Chưa ghi kết
@@ -82,6 +83,29 @@ export const CHANGE_PILL = `${PILL} inline-flex h-5.5 items-center rounded-full 
  * those of the other rows.
  */
 export const BELOW_ZERO = `${PILL} -mr-1.5 rounded-chip px-1.5 py-0.5`;
+
+/*
+ * Small red words (--danger) on a card or on the glass of the sidebar stand in a fill of their own
+ * colour, as the figures of DS-4 do: bare, they read 4.44:1 on a card and 4.01 on the sidebar over
+ * the brightest glass of macOS, in the fill 5.77 (Owner 19/12/2026, G3 of T-626). Where they are
+ * used adds --danger.
+ */
+
+/** A short one, a state or a failure in a few words: a pill. */
+export const RED_PILL = `${PILL} w-fit rounded-chip px-1.5 py-0.5`;
+
+/** A sentence that may wrap: a block of the fill as wide as its words. */
+export const RED_BLOCK = `${FILL} w-fit rounded-field px-2 py-1`;
+
+/** A mark in a box of its own width (the "!" of a KYC conflict): the box filled. */
+export const RED_MARK = `${FILL} self-start rounded-chip`;
+
+/**
+ * Under the pointer, a button of words in a row of a card (the KPI of a team in Forecast): the
+ * fill of its words' colour, not the mockup's --fill-2, under which they read 4.25:1 and "Đặt KPI"
+ * 3.96 over the brightest glass of macOS (Owner 19/12/2026, G3 of T-626).
+ */
+export const LIT_FILL = 'hover:label-fill'; // whole: Tailwind finds a class only as it is written
 
 /**
  * A boxed line (mockup `.alert`); where it is used adds its border colour and anything else. A

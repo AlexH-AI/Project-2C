@@ -14,7 +14,7 @@ import { t } from '../i18n';
 import { appLanguage } from '../i18n/language';
 import { WEB_MODE } from '../shell/Sidebar';
 import { currencyCards } from '../setup/setup-view';
-import { ALERT, HEADING, SETTINGS_SECTION } from './classes';
+import { ALERT, HEADING, RED_PILL, SETTINGS_SECTION } from './classes';
 import { ConfirmWordDialog } from './ConfirmWordDialog';
 import { currencyName } from './money-view';
 
@@ -216,7 +216,7 @@ export function OpenFolderButton({ folder }: { folder: DataFolder }) {
         {t('settings.file.openFolder')}
       </Button>
       {failed && (
-        <span role="alert" className="text-danger">
+        <span role="alert" className={`text-danger ${RED_PILL}`}>
           {t('settings.file.openFailed')}
         </span>
       )}

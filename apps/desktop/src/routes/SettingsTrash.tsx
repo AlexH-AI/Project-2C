@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { listTrash, type Database, type TrashRow } from '@p2c/db';
 import type { CalendarDate } from '@p2c/domain';
 import {
@@ -13,7 +13,7 @@ import {
 import { useAppData, useQuery, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { useNameMask } from '../shell/NameMask';
-import { ALERT, FOCUS, HEADING, SETTINGS_SECTION } from './classes';
+import { ALERT, FOCUS, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
 import { ConfirmWordDialog } from './ConfirmWordDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { stageBadge } from './stage-badge';
@@ -257,7 +257,7 @@ function NoticeLine({ notice, ref }: { notice: Notice; ref: Ref<HTMLDivElement> 
 function Refused({ notice }: { notice: PurgeRefusal }) {
   return (
     <p role="alert" className={`${ALERT} mb-3 border-danger text-sm`}>
-      <b className="block text-danger">{notice.title}</b>
+      <b className={`mb-1 block text-danger ${RED_BLOCK}`}>{notice.title}</b>
       <span className="text-fg-2">{notice.detail}</span>
     </p>
   );
@@ -349,12 +349,6 @@ export function TrashSection() {
     value: kind,
     label: t('trash.kindCount', { label: t(`trash.kind.${kind}`), count: counts[kind] }),
   }));
-  // A purge opened by the mouse on macOS has no button to give the focus back to, a click giving a
-  // button no focus there: the notice takes it all the same (11j, review of PR 1829).
-  useEffect(() => {
-    if (notice?.kind === 'purged') done.current?.focus();
-  }, [notice]);
-
   return (
     <section aria-labelledby="trash-title" className={SETTINGS_SECTION}>
       <div className="mb-1 flex items-baseline gap-2">

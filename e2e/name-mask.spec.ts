@@ -9,6 +9,7 @@ import {
   gotoScreen,
   lowestContrast,
   markOs,
+  onBrightestGlass,
   panelOf,
   seededNames,
   setTransparency,
@@ -146,12 +147,7 @@ test('the gold button reads at AA on both systems, the macOS glass too', async (
     await markOs(page, os);
     expect(await lowestContrast(eye(page)), os).toBeGreaterThanOrEqual(4.5);
   }
-  // The toolbar of the macOS exe over the glass at its brightest (shell.spec.ts, PR 1414).
-  await page.evaluate(() => {
-    document.getElementById('exe-window-stand-in')?.remove();
-    document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
+  await onBrightestGlass(page);
   expect(await lowestContrast(eye(page)), 'mac glass').toBeGreaterThanOrEqual(4.5);
 });
 

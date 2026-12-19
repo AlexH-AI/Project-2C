@@ -186,17 +186,26 @@ export const markOs = (page: Page, os: 'mac' | 'win') =>
   page.evaluate((os) => void (document.documentElement.dataset.os = os), os);
 
 /**
+ * The macOS glass under the window at its brightest. The glass is the system's material, as light
+ * as the wallpaper makes it (ADR-0013 appendix 11/11/2026 §7). On the Owner's Mac, under a dark
+ * wallpaper, it measured rgb(50, 52, 57) beneath the pane (3.77:1 for "Đã lưu" in --text-3; PR 1414,
+ * 19/11/2026); this is 1.6 times that, for a light wallpaper (NT-MAC-26 (g) measures it on the Mac).
+ */
+export const BRIGHTEST_GLASS = 'rgb(80, 83, 91)';
+
+/**
  * The window of the macOS exe over its glass at its brightest, the measure the Owner chose for the
- * text of the content (21/11/2026, review #1418): 1.6 times the glass the Owner measured (shell.spec.ts).
+ * text of the content (21/11/2026, review #1418) and of the sidebar (VA5): the system's material
+ * under the page instead of the stand-in's, see-through.
  */
 export async function onBrightestGlass(page: Page) {
   await setTransparency(page, 'no-preference');
-  await page.evaluate(() => {
+  await page.evaluate((glass) => {
     document.getElementById('exe-window-stand-in')?.remove();
     document.documentElement.dataset.os = 'mac';
     document.documentElement.dataset.backdrop = 'glass';
-    document.documentElement.style.backgroundColor = 'rgb(80, 83, 91)';
-  });
+    document.documentElement.style.backgroundColor = glass;
+  }, BRIGHTEST_GLASS);
 }
 
 /**

@@ -24,7 +24,7 @@ import { appLanguage } from '../../i18n/language';
 import { ReadDots, useMasked, type Masked } from '../../shell/NameMask';
 import { withTime } from '../appointments/appointment-form';
 import { statusLabel } from '../appointments/appointments-view';
-import { BADGE, CARD, HEADING } from '../classes';
+import { BADGE, CARD, HEADING, RED_BLOCK, RED_MARK, RED_PILL } from '../classes';
 import { stageBadge } from '../stage-badge';
 import { NextButton, nextApart } from './CustomerAppointments';
 import {
@@ -81,15 +81,22 @@ function CategoryRow({
     : row.present
       ? [t('kyc.mark.present'), 'text-ok', t('kyc.present')]
       : [t('kyc.mark.missing'), 'text-fg-3', t('kyc.missing')];
+  // Red in a fill of its own colour, bare under 4.5:1 on the card over the glass of macOS (T-626).
+  const core = row.conflict === 'core';
   return (
     <li className="flex gap-2 border-b border-border py-2 last:border-b-0">
-      <span aria-hidden="true" className={`w-4 shrink-0 text-center font-bold ${color}`}>
+      <span
+        aria-hidden="true"
+        className={`w-4 shrink-0 text-center font-bold ${color} ${core ? RED_MARK : ''}`}
+      >
         {mark}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-semibold">
           {t(`kycCategory.${row.category}`)}{' '}
-          <span className={`text-xs font-normal ${row.conflict ? color : 'text-fg-3'}`}>
+          <span
+            className={`text-xs font-normal ${row.conflict ? color : 'text-fg-3'} ${core ? RED_PILL : ''}`}
+          >
             {state}
           </span>
         </span>
@@ -185,7 +192,7 @@ export function KycCard({
           )}
         </p>
         {gate.coreConflictFields.length > 0 && (
-          <p className="m-0 text-danger">
+          <p className={`m-0 text-danger ${RED_BLOCK}`}>
             {t('kyc.conflictFields', {
               fields: gate.coreConflictFields.map((f) => t(`kycField.${f}`)).join(t('sep.list')),
             })}
