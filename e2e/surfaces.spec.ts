@@ -624,6 +624,29 @@ test('the red words of a core conflict of the KYC card read 4.5:1 over the brigh
   await expectRedReads(page, kyc, 'a core conflict');
 });
 
+// The line over the tables of Báo cáo after an export that failed: its red words, bare, read 4.5:1
+// over the brightest glass too, as they stand on the window and not on a card.
+test('the red words of a failed export of Báo cáo read 4.5:1 over the brightest glass', async ({
+  page,
+}) => {
+  await asExe(page);
+  // The exe's export_write fails as on a full disk (`asExeWithFiles` of heads-up.spec.ts).
+  await page.addInitScript(() => {
+    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const invoke = internals.invoke;
+    internals.invoke = async (command, ...rest) => {
+      if (command === 'export_write') throw 'There is not enough space on the disk. (os error 112)';
+      return invoke(command, ...rest);
+    };
+  });
+  await page.goto('/#/reports');
+  await page.getByRole('button', { name: 'Xuất Excel', exact: true }).click();
+  const failed = page.getByRole('alert').filter({ hasText: 'Không xuất được báo cáo' });
+  await expectRedReads(page, failed, 'a failed export');
+});
+
 // The gold tint on the material of a card: --text-2 and --text-3 are under 4.5:1 there, as on the
 // chosen row; --text-3 reads at 4.5:1 on the card itself (ADR-0013 appendix 11/11/2026 §7; review
 // of PR 1402), each over the brightest glass of macOS too (review #1418).

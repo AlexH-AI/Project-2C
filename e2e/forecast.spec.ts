@@ -472,8 +472,9 @@ test('under the pointer every card lights as the mockup draws it; a cell of the 
 
 // Review of PR 1842 (Neon): the fill of a card under the pointer is lighter (mockup `button.ap:hover`),
 // so its words are --text there, as `row-hover` lightens --text-3 of a row: a card of each kind on
-// each stage reads 4.5:1 under the pointer, on the solid window and the brightest glass.
-test('the words of every kind of card read 4.5:1 at rest and under the pointer, over the brightest glass too', async ({
+// each stage reads 4.5:1 under the pointer, on the solid window and the brightest glass. At rest too:
+// a lịch mang số writes --text there (T-626); and the head of a day under the pointer.
+test('the words of every kind of card read 4.5:1 at rest and under the pointer, a head of a day under it, over the brightest glass too', async ({
   page,
 }) => {
   await asExe(page);
@@ -505,6 +506,12 @@ test('the words of every kind of card read 4.5:1 at rest and under the pointer, 
       await card.hover();
       expect(await lowestContrast(card), `${words}, ${on}`).toBeGreaterThanOrEqual(4.5);
     }
+    // The head of a day under the pointer takes --fill-2 (mockup `button.wk-h:hover`).
+    const head = lead(page, STRIP).getByRole('button').first();
+    await head.hover();
+    expect(await lowestContrast(head), `a head under the pointer, ${on}`).toBeGreaterThanOrEqual(
+      4.5,
+    );
   }
 });
 
