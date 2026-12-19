@@ -5,7 +5,6 @@
 Kiểm lại: `git show bb40b282:docs/state/review-notes.md`, dòng 304–2333, bằng đúng byte phần dưới dòng `---`.
 
 ---
-
 - Ghi chú review PR #1921 — không cần sửa (Owner 19/12/2026, khi duyệt đề xuất gom sổ 19/12, PR #1937; Claude đề xuất, Owner trả lời "Duyệt (Recommended)"). Số dòng theo `main` `c7c643be`; số L là dòng của sổ @`c7c643be`, trước PR sổ này.
   - #1921, `apps/desktop/src/routes/customers/KycDialogs.tsx:584` (L297: dòng từ chối dưới ô của `ConfirmFactDialog` chưa được thân PR #1921 đo riêng): số đo của GPT trên Edge (`lowestContrast` trước và sau `onBrightestGlass`) là 6,13:1 trên nền đặc và 5,83:1 trên kính sáng nhất, đạt AA, đã ghi ở REVIEW cuối @`169fb01`; mục chỉ đòi xác nhận số đo, nên chuyển thẳng sang RESOLVED, không cần Issue.
 
