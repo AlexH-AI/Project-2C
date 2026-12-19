@@ -19,7 +19,7 @@ import { Button, Choices, Dialog, DialogFocusFallback, SelectField, TextField } 
 import { useAppData } from '../data/AppDataContext';
 import type { OpenCodeClient } from '../data/ai-tauri';
 import { t } from '../i18n';
-import { ALERT, BADGE, HEADING, SETTINGS_SECTION } from './classes';
+import { ALERT, BADGE, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
 import { errorText } from './ai-error-view';
 import {
   checkKey,
@@ -430,7 +430,7 @@ function ConnectionCard({ mock, settings }: { mock: boolean; settings: AiSetting
             </span>
           )}
           {shown.phase === 'error' && !busy && (
-            <span role="alert" className="min-w-0 wrap-anywhere text-danger">
+            <span role="alert" className={`min-w-0 wrap-anywhere text-danger ${RED_BLOCK}`}>
               {shown.text}
             </span>
           )}

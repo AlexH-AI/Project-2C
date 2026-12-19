@@ -5,7 +5,7 @@ import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { CustomerName, useApartLabels } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
-import { BADGE, BELOW_ZERO, CARD_SKIN, FOCUS, HEADING, LINK } from '../classes';
+import { BADGE, BELOW_ZERO, CARD_SKIN, FOCUS, HEADING, LINK, LIT_FILL } from '../classes';
 import { dayRange } from '../date-range';
 import { formatAmountCompact as money } from '../money-view';
 import { stageBadge } from '../stage-badge';
@@ -30,8 +30,8 @@ const { head: HEAD, figure: FIGURE, name: NAME } = TEAM_RM_CELLS.forecast;
 const CARD = `${CARD_SKIN} px-5.5 py-4.5`;
 const TOP = `${CARD_HEAD} mb-3`;
 const META = 'text-xs text-fg-3 tabular-nums';
-/** What a KPI is pressed at (mockup `.kpi-b`). */
-const KPI = `-mx-1.5 cursor-pointer rounded-control-sm px-1.5 py-0.5 whitespace-nowrap hover:bg-fill-2 ${FOCUS}`;
+/** What a KPI is pressed at (mockup `.kpi-b`; under the pointer `LIT_FILL`, not its --fill-2). */
+const KPI = `-mx-1.5 cursor-pointer rounded-control-sm px-1.5 py-0.5 whitespace-nowrap ${LIT_FILL} ${FOCUS}`;
 
 /** An amount of a row: nothing is "—", fainter; below 0 red in its pill (mockup `.zero`, `.neg`). */
 function Figure({ amount, cells }: { amount: Money; cells: string }) {

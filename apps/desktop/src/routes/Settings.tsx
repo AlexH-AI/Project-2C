@@ -5,7 +5,7 @@ import { useAppData, useToday } from '../data/AppDataContext';
 import { isUnsavedChangesError } from '../data/app-data';
 import { notify } from '../data/listeners';
 import { t } from '../i18n';
-import { CARD_SKIN, FOCUS, HEADING, SETTINGS_SECTION } from './classes';
+import { CARD_SKIN, FOCUS, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
 import { useCommand } from '../shell/palette-commands';
 import type { SettingsSection } from '../shell/routes';
 import { ConfirmWordDialog } from './ConfirmWordDialog';
@@ -216,7 +216,7 @@ function ReplaceSection({ notice: outcome, told, onNotice, busy }: ReplaceSectio
         </p>
       )}
       {outcome?.ok === false && (
-        <p role={told ? 'status' : 'alert'} className="m-0 py-1 text-sm text-danger">
+        <p role={told ? 'status' : 'alert'} className={`m-0 text-sm text-danger ${RED_BLOCK}`}>
           {outcome.message}
         </p>
       )}

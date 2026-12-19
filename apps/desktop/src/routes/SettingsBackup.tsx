@@ -14,7 +14,7 @@ import { t } from '../i18n';
 import { useJobs, type BackgroundJobs, type RetryBlock } from '../shell/background-jobs';
 import { useCommand } from '../shell/palette-commands';
 import { useToast } from '../shell/Toasts';
-import { ALERT, HEADING, SETTINGS_SECTION } from './classes';
+import { ALERT, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
 import { exportFailedText, oversized, refusedDialog } from './backup-file-view';
 import { ConfirmButton } from './ConfirmWordDialog';
 import { currencyName } from './money-view';
@@ -241,7 +241,7 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
         </p>
       )}
       {notice?.kind === 'failed' && (
-        <p role={told ? 'status' : 'alert'} className="m-0 py-1 text-sm text-danger">
+        <p role={told ? 'status' : 'alert'} className={`m-0 text-sm text-danger ${RED_BLOCK}`}>
           {notice.message}
         </p>
       )}

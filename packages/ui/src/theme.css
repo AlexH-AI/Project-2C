@@ -712,6 +712,12 @@
   --c: --value(--color-*);
   background: color-mix(in srgb, var(--c) 9%, var(--fill-1));
   box-shadow: inset 3px 0 0 var(--c);
+  /* A lịch mang số writes its second line as its first: --text-2 on its fill is under 4.5:1 over
+     the brightest glass of macOS (4.38 for N1), as on the chosen tint (Owner 19/12/2026, G3 of
+     T-626; the mockup's `.ap span` is --text-2). */
+  &[data-role='carrying'] {
+    --text-2: var(--text);
+  }
   &[data-role='other'] {
     background: none;
     box-shadow:

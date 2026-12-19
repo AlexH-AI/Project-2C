@@ -13,7 +13,7 @@ import {
 import { useAppData, useQuery, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { useNameMask } from '../shell/NameMask';
-import { ALERT, FOCUS, HEADING, SETTINGS_SECTION } from './classes';
+import { ALERT, FOCUS, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
 import { ConfirmWordDialog } from './ConfirmWordDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { stageBadge } from './stage-badge';
@@ -257,7 +257,7 @@ function NoticeLine({ notice, ref }: { notice: Notice; ref: Ref<HTMLDivElement> 
 function Refused({ notice }: { notice: PurgeRefusal }) {
   return (
     <p role="alert" className={`${ALERT} mb-3 border-danger text-sm`}>
-      <b className="block text-danger">{notice.title}</b>
+      <b className={`mb-1 block text-danger ${RED_BLOCK}`}>{notice.title}</b>
       <span className="text-fg-2">{notice.detail}</span>
     </p>
   );

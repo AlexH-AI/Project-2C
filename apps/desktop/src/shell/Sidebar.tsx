@@ -4,7 +4,7 @@ import { NavIcon, useGlide, type NavIconName } from '@p2c/ui';
 import { useAppData, useSaveStatus } from '../data/AppDataContext';
 import type { SaveStatus } from '../data/persist-queue';
 import { t } from '../i18n';
-import { FOCUS } from '../routes/classes';
+import { FOCUS, RED_PILL } from '../routes/classes';
 import { Brand, Slogan } from './Brand';
 import { macDragRegion } from './platform';
 import { SECTIONS, routeToHash, type Section } from './routes';
@@ -105,7 +105,9 @@ export const WEB_MODE = { dot: 'bg-info', tone: 'text-fg-2', text: t('settings.f
 function saveState(status: SaveStatus | undefined): { dot: string; tone: string; text: string } {
   if (!status) return WEB_MODE;
   if (status.saving) return { dot: 'bg-fg-3', tone: 'text-fg-2', text: t('saveState.saving') };
-  if (status.failed) return { dot: 'bg-danger', tone: 'text-danger', text: t('saveState.failed') };
+  // In its pill: bare, --danger is under 4.5:1 on the glass of macOS (T-626).
+  if (status.failed)
+    return { dot: 'bg-danger', tone: `text-danger ${RED_PILL}`, text: t('saveState.failed') };
   // Nothing saved yet in this session: the file holds what the app shows, opened as it is.
   const text = status.lastSave
     ? t('saveState.savedAt', { time: formatLocalTime(status.lastSave.at) })
