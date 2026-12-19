@@ -30,7 +30,7 @@ Memory của Claude chỉ nằm trên từng máy, nên quy tắc dùng chung ch
 - **Dữ liệu hiện là giả lập** (R2-02, 02/10): khi siết một luật mà dữ liệu cũ có thể vi phạm, áp luật ở mọi nơi (lệnh + kiểm khi nhập backup) và để Owner nạp lại dữ liệu giả lập. Không viết migration, cảnh báo hay UI để hiện / sửa dữ liệu cũ sai. Xem lại quy tắc này khi có đồng bộ Phase 6 hoặc dữ liệu khách hàng thật.
 - **Một nơi cho mỗi quyết định** (ADR-0001 M21):
   - Lời kể của một quyết định Owner (câu Owner nói, phương án bỏ, lý do) ghi đúng một lần: quy trình ở phụ lục ADR; thiết kế ở ADR của vùng; sản phẩm, lịch đợt, phương án chọn khi ra Issue ở "Current OWNER decisions" của `docs/PROJECT-STATE.md`.
-  - Spec, `CLAUDE.md`, rules và skill chỉ đổi phần luật hay bảng mà quyết định làm đổi, kèm mã phụ lục hay ngày.
+  - Spec, `CLAUDE.md`, rules và skill chỉ đổi phần luật hay bảng mà quyết định làm đổi. Nơi khác chỉ trỏ mã phụ lục, hay ngày kèm link comment quyết định.
   - Chữ mới ở file nạp mỗi phiên ghi luật đang hiệu lực kèm mã, không kể xuất xứ.
   - Không mở Issue riêng chỉ để ghi quyết định Owner: lời kể và chỗ luật hay bảng đổi theo đi trong PR của Issue đầu tiên cần quyết định đó.
   - Sau mỗi lần gom sổ, phần RESOLVED của sổ ghi chú dời nguyên văn sang một file lưu trữ mới ở `docs/state/archive/` (PR docs có review).

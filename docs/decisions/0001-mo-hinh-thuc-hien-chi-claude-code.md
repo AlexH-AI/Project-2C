@@ -512,7 +512,7 @@ Diễn biến cùng ngày:
      - thiết kế → ADR của vùng;
      - sản phẩm, lịch đợt, phương án chọn khi ra Issue → "Current OWNER decisions" của `docs/PROJECT-STATE.md`.
 
-     Spec, `CLAUDE.md`, rules và skill chỉ đổi phần luật hay bảng mà quyết định làm đổi (ví dụ tên đích, lịch đợt của spec Phase 6 phản hồi), kèm mã phụ lục hay ngày. Không chép lời kể sang các nơi đó.
+     Spec, `CLAUDE.md`, rules và skill chỉ đổi phần luật hay bảng mà quyết định làm đổi (ví dụ tên đích, lịch đợt của spec Phase 6 phản hồi). Nơi khác chỉ trỏ mã phụ lục, hay ngày kèm link comment quyết định. Không chép lời kể sang các nơi đó.
   2. **Không mở Issue riêng chỉ để ghi quyết định Owner** (như T-531, T-533, T-563, T-598).
      - Lời kể (luật 1) và các chỗ luật hay bảng đổi theo đi trong PR của Issue đầu tiên cần quyết định đó: Issue đầu của đợt, hay Issue đầu của lần gom sổ.
      - Cách làm này do Claude đề xuất trong T-642; Owner duyệt cùng G1 của PR đó.
@@ -550,10 +550,10 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 
 | Mã | Chủ đề | Hiệu lực |
 |---|---|---|
-| Thân ADR | Mô hình thực hiện, cổng G1–G8, quy trình một task | Còn hiệu lực, trừ các phần sau. Mục 1, 2: sửa bởi M1, M8, M19. Mục 4: trong pipeline, M11 cho merge mọi mức. Mục 5: thứ tự review và CI sửa bởi M15; trong pipeline không còn trần 2 vòng (M11). Mục 6: ngưỡng cỡ sửa bởi P1. Bối cảnh, Phương án, Lý do: lịch sử (M3). Hệ quả "chặn cứng Agent tool": lịch sử (M8). Các chỗ khác: xem các phụ lục. |
+| Thân ADR | Mô hình thực hiện, cổng G1–G8, quy trình một task | Còn hiệu lực, trừ các phần sau. Mục 1: sửa bởi M1, M8, M19. Mục 2: thêm ngoại lệ ở M2; sửa bởi M8, M19. Mục 4: trong pipeline, M11 cho merge mọi mức. Mục 5: thứ tự review và CI sửa bởi M15; trong pipeline không còn trần 2 vòng (M11). Mục 6: ngưỡng cỡ sửa bởi P1. Bối cảnh, Phương án, Lý do: lịch sử (M3). Hệ quả "chặn cứng Agent tool": lịch sử (M8). Các chỗ khác: xem các phụ lục. |
 | P1 | Ngưỡng cỡ task | Còn hiệu lực. |
 | M1 | Model và effort do Owner chọn | Còn hiệu lực. Phần "không subagent / Agent tool" sửa bởi M8; "chỉ Claude Code": xem M19. |
-| M2 | Codex review độc lập khi đóng phase | Điều kiện (Owner chạy, chỉ đọc, không viết code, Claude kiểm từng phát hiện) còn dùng qua M16. Bên review ngoài Claude khi đóng phase: Neon thay Codex (M16). Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). |
+| M2 | Codex review độc lập khi đóng phase | Điều kiện (Owner chạy, chỉ đọc, không viết code, Claude kiểm từng phát hiện) còn dùng qua M16. Bên review ngoài Claude khi đóng phase: Neon thay Codex (M16). Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Phần "không subagent / Agent tool" sửa bởi M8. Câu "Claude Code vẫn làm 100% spec, code, test, review task, tài liệu": xem M19. |
 | M3 | Bỏ so sánh với Project-2 | Lý do còn hiệu lực. Câu "chỉ Claude Code viết code … giữ tới v1.0" thay bởi M19; phần "không subagent / Agent tool" sửa bởi M8. |
 | M4 | DeepSeek và Muse khi đóng Phase 6 | Lịch sử (M7: "M4–M6 giữ làm lịch sử"). |
 | M5 | Bỏ DeepSeek, Muse dùng Muse Wonder | Lịch sử (M7). |
@@ -562,12 +562,12 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M8 | Cho phép subagent / Workflow | Còn hiệu lực. Gạch "Giữ nguyên" (agent ngoài Claude không viết code): nay trừ Neon (M19). |
 | M9 | Lượt 3, phần Claude | Đã xong: chỉ áp cho lượt 3, đã chạy (tổng hợp 21/10/2026). |
 | M10 | Lượt 4 | Đã xong: chỉ áp cho lượt 4, đã chạy (tổng hợp 31/10/2026). |
-| M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15. |
+| M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Câu "khi CI xanh" của gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15 (review chạy khi có head mới). Gạch "Giữ nguyên", câu "agent ngoài Claude không viết code": xem M19. |
 | M12 | Lượt 5 | Đã xong: chỉ áp cho lượt 5, đã chạy (tổng hợp 05/11/2026). |
 | M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. |
 | M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực. |
 | M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
-| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). |
+| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
 | M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. |
 | M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. |
