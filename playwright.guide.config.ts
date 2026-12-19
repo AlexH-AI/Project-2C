@@ -23,6 +23,9 @@ export default defineConfig({
     timezoneId: 'Asia/Ho_Chi_Minh',
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
+    // "Giảm chuyển động" (VA7a), as every e2e runs: no part caught halfway through its rise, no
+    // number halfway through its count, so a second run writes the same bytes.
+    reducedMotion: 'reduce',
   },
   projects: [
     { name: 'shots', testMatch: 'shots.guide.ts' },

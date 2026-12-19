@@ -84,6 +84,8 @@ Muốn lấy lại dữ liệu trước khi nạp lại (bản máy tính): đó
 
 Bắt đầu lại như người dùng mới, với một bộ dữ liệu mới hoàn toàn: chọn lại ngôn ngữ, tiền tệ và dữ liệu (trắng, dữ liệu mẫu hay một file backup). Đây là cách duy nhất để đổi tiền tệ.
 
+![Hộp Thiết lập lại từ đầu?, bản web](img/09-thiet-lap-lai.png)
+
 1. Bấm **Thiết lập lại…** (dòng **Thiết lập lại từ đầu** của thẻ **Thay toàn bộ dữ liệu**, hay nút trong hộp **Không nhập được file** của một backup khác tiền tệ).
 2. Hộp **Thiết lập lại từ đầu?** ghi số KH và tiền tệ của dữ liệu đang dùng, rồi bốn điều: (bản máy tính) app ghi xong các thay đổi đang chờ rồi sao lưu dữ liệu đang dùng vào thư mục `backups` trước; dữ liệu đang dùng còn nguyên cho tới khi thiết lập xong, thoát giữa chừng thì lần mở sau vẫn là dữ liệu này; bộ dữ liệu mới không mang theo cài đặt AI (nhà cung cấp, model); API key OpenCode nằm trong kho key của máy nên không bị xóa (muốn xóa: Cài đặt → AI).
 3. Gõ đúng `THIẾT LẬP LẠI` (giao diện English: `START OVER`), bấm **Sao lưu rồi thiết lập lại** (bản web: **Thiết lập lại**).

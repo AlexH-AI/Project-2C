@@ -4,7 +4,7 @@
 
 Màn Báo cáo có hai mặt, đổi bằng công tắc **Bản tin** / **Sổ số** đầu màn. Mở màn là thấy **Bản tin**: các trang có đầu thư để đọc và gửi. **Sổ số** để tra chi tiết: bốn số của góc nhìn trên cùng, rồi năm bảng (**Kết quả**, **Chuyển đổi**, **Lịch hẹn**, **Khách hàng**, **HĐ hủy**) xếp theo team (bấm team để mở các RM) hoặc theo từng mốc thời gian. Đổi kỳ hay góc nhìn thì màn giữ mặt đang xem. Nút **Xuất Excel** ở cả hai mặt.
 
-![Báo cáo, kỳ Tháng 09/2026, góc nhìn Toàn bộ](img/07-bao-cao.png)
+![Báo cáo, mặt Bản tin, kỳ Tháng 09/2026, góc nhìn Toàn bộ](img/07-bao-cao.png)
 
 ## Chọn kỳ và góc nhìn
 
@@ -58,11 +58,13 @@ Bản tin gồm bốn trang với góc nhìn Toàn bộ hoặc một team, ba tr
 Ở mặt **Bản tin**, bên phải thanh công tắc có hai nút:
 
 - **Xem bản in:** bật để xem ngay các trang Bản tin trên nền giấy sáng (nền trắng, chữ navy, vạch và nhấn champagne đậm, phần hủy và số âm đỏ giấy) mà không mở cửa sổ mới; bấm lại để quay về giao diện tối.
-- **In…:** mở hộp in của hệ điều hành (Windows 11 hoặc macOS). Từ hộp in chọn máy in hoặc **Lưu thành PDF** (macOS: **PDF → Save as PDF…**).
+- **In…:** mở hộp in của hệ điều hành (Windows 11 hoặc macOS). Từ hộp in chọn máy in hoặc `Lưu thành PDF` (macOS: `PDF` → `Save as PDF…`).
 
 Bản in luôn dùng bảng màu giấy sáng kể cả khi **Xem bản in** đang tắt, khổ A4 dọc, lề 12 mm, chỉ in các trang Bản tin (không in thanh bên, thanh công cụ hay các nút điều khiển), mỗi trang một tờ và tự lặp dòng tiêu đề nếu bảng dài sang tờ tiếp theo. Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), tên KH ở danh sách HĐ hủy trên màn tối thành chữ cái đầu; khi bật **Xem bản in** và khi in / lưu PDF, tên KH luôn ghi đầy đủ.
 
 ## Sổ số
+
+![Sổ số, bảng Kết quả theo team](img/07-bao-cao-so-so.png)
 
 Bấm **Sổ số** ở công tắc đầu màn. Trên cùng là **bốn số** của góc nhìn đang chọn (**Doanh số**, **Tổng số HĐ**, **Tỷ lệ chốt**, **Tỷ lệ hủy**) kèm phép tính và mức đổi so với kỳ trước (như Bản tin); kỳ chưa bắt đầu thì thay bằng thông báo và nút **Về kỳ đang chạy**. Bên dưới là **năm bảng** chọn bằng thanh viên; các bảng không có cột so sánh kỳ trước:
 
@@ -83,7 +85,7 @@ Với bốn bảng số, công tắc **Dòng** ở góc phải chọn **Theo tea
 - **Theo team** (mặc định): ở góc nhìn **Toàn bộ**, mỗi team một dòng theo tên — bấm vào một team để mở các RM của team ngay bên dưới, bấm lại để thu gọn. Ở góc nhìn một team, bảng liệt kê thẳng các RM của team.
 - **Theo mốc**: mỗi mốc thời gian của kỳ một dòng, cho góc nhìn đang xem. Góc nhìn một RM chỉ có cách xếp này.
 
-![Bảng Theo mốc của kỳ Tháng 09/2026](img/07-bao-cao-theo-moc.png)
+![Bảng Kết quả theo mốc của kỳ Tháng 09/2026](img/07-bao-cao-theo-moc.png)
 
 | Loại kỳ | Mỗi mốc là |
 |---|---|
