@@ -30,8 +30,9 @@ import {
 } from './money';
 import { normalizeText } from './text';
 
-// A form fills its money field with the amount as shown (`policy-form.ts`, `MetFields.tsx`), and
-// `parseMoney` reads the field (G-03b): what the app writes must read back as the same amount.
+// An amount as the app shows it may be typed into a money field, and `parseMoney` reads the field
+// (G-03b): what the app writes must read back as the same amount (a field opens with the number
+// alone, `formatMoneyNumber`, read back below).
 describe('parseMoney reads back VND as the app shows it', () => {
   it.each([1_200_000_000, 500_000_000, 1_000_000_000, 1_500_000, 1_500_000_000_000, 750_000, 0])(
     'reads back %d from its compact form',
