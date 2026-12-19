@@ -152,6 +152,37 @@ export function brokenLinks(folder = GUIDE, root = resolve(GUIDE, '../..')): str
   );
 }
 
+/**
+ * Each PNG of `img/` that no chapter shows or the README of `folder` does not list, as
+ * `img/<name>: in no chapter` / `img/<name>: not in README.md`: every image of the guide has a row
+ * in the README's table and a chapter that uses it (spec Phase 6 §4.3, HD1).
+ */
+export function orphanImages(folder = GUIDE): string[] {
+  const images = (file: string) =>
+    new Set(
+      linkTargets(readFileSync(file, 'utf8')).map((target) =>
+        resolve(dirname(file), decodeURI(target.replace(/[?#].*$/, ''))),
+      ),
+    );
+  const readme = join(folder, 'README.md');
+  const listed = images(readme);
+  const shown = new Set(
+    markdownFiles(folder)
+      .filter((file) => file !== readme)
+      .flatMap((file) => [...images(file)]),
+  );
+  return readdirSync(join(folder, 'img'))
+    .filter((name) => name.endsWith('.png'))
+    .sort()
+    .flatMap((name) => {
+      const path = join(folder, 'img', name);
+      return [
+        ...(shown.has(path) ? [] : [`img/${name}: in no chapter`]),
+        ...(listed.has(path) ? [] : [`img/${name}: not in README.md`]),
+      ];
+    });
+}
+
 /** Each PNG of the guide with its size in bytes. */
 export function imageSizes(folder = IMG): { name: string; bytes: number }[] {
   return readdirSync(folder)

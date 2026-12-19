@@ -10,16 +10,16 @@ Heritas L-CRM chạy trên Windows và macOS (bản máy tính), cùng giao di�
 
 1. Tải file cài `Heritas L-CRM_<phiên bản>_x64-setup.exe`, ví dụ `Heritas L-CRM_1.0.0_x64-setup.exe`.
 2. Đóng mọi cửa sổ Heritas L-CRM đang mở, kể cả exe chạy thẳng của [chế độ portable](#chế-độ-portable) (xem [Khi trình cài báo app đang chạy](#khi-trình-cài-báo-app-đang-chạy)).
-3. Bấm đúp file cài. File chưa ký nên SmartScreen có thể chặn lần mở đầu: bấm *More info* (thêm thông tin) rồi *Run anyway* (vẫn chạy).
+3. Bấm đúp file cài. File chưa ký nên SmartScreen có thể chặn lần mở đầu: bấm `More info` (thêm thông tin) rồi `Run anyway` (vẫn chạy).
 4. Làm theo các màn của trình cài. Trình cài và trình gỡ nói theo ngôn ngữ hiển thị của Windows: tiếng Việt khi Windows để tiếng Việt, tiếng Anh khi Windows để tiếng Anh (ngôn ngữ khác: tiếng Việt). Cài không cần quyền quản trị (không có hộp hỏi quyền admin): app cài cho người dùng Windows đang đăng nhập, mặc định vào `%LOCALAPPDATA%\Heritas L-CRM\`. Màn cuối có ô `Tạo biểu tượng ngoài màn hình` (`Create desktop shortcut` trên Windows tiếng Anh): tạo thêm lối tắt trên màn hình nền.
-5. Mở app từ lối tắt **Heritas L-CRM** ở menu Start.
+5. Mở app từ lối tắt `Heritas L-CRM` ở menu Start.
 
 Dữ liệu của bản cài nằm ở `%LOCALAPPDATA%\com.heritas.lcrm\`, khác thư mục cài app (xem [Nơi để dữ liệu](#nơi-để-dữ-liệu-bản-máy-tính)).
 
 ### Gỡ cài
 
 1. Đóng mọi cửa sổ Heritas L-CRM, kể cả exe chạy thẳng.
-2. Gỡ ở Cài đặt → Ứng dụng của Windows, dòng **Heritas L-CRM** (nhà phát hành Heritas).
+2. Gỡ ở Cài đặt → Ứng dụng của Windows, dòng `Heritas L-CRM` (nhà phát hành Heritas).
 3. Trình gỡ có ô `Xóa dữ liệu ứng dụng` (`Delete the application data` trên Windows tiếng Anh), mặc định không tích:
    - Không tích (nên dùng): gỡ app, giữ nguyên thư mục dữ liệu `%LOCALAPPDATA%\com.heritas.lcrm\`. Cài lại là thấy dữ liệu cũ.
    - Tích: xóa luôn cả thư mục dữ liệu đó: file dữ liệu, các bản sao lưu tự động trong `backups`, mọi file đã xuất trong `exports` (backup `.p2cbackup`, báo cáo Excel) và bộ nhớ giao diện (`EBWebView`). Không lấy lại được. Chỉ tích khi chắc không cần dữ liệu nữa; muốn giữ thì trước đó **Xuất backup** và chép file `.p2cbackup` ra ngoài thư mục này.
@@ -32,7 +32,7 @@ Chế độ portable dùng file `project2c.exe` chạy thẳng, không qua trìn
 
 1. Chép `project2c.exe` vào một thư mục bạn có quyền ghi, ví dụ `D:\Apps\Heritas\`.
 2. Tạo một thư mục trống tên `Project2C-data` ngay cạnh exe, **trước** lần chạy đầu.
-3. Bấm đúp exe. SmartScreen có thể hỏi như ở bản cài (*More info* → *Run anyway*). App ghi dữ liệu vào `Project2C-data\`.
+3. Bấm đúp exe. SmartScreen có thể hỏi như ở bản cài (`More info` → `Run anyway`). App ghi dữ liệu vào `Project2C-data\`.
 
 Exe chạy thẳng mà **không có** thư mục `Project2C-data\` cạnh nó thì không tạo thư mục đó: exe mở dữ liệu của bản cài ở `%LOCALAPPDATA%\com.heritas.lcrm\`, như bản cài.
 
@@ -42,8 +42,8 @@ Muốn mang app sang ổ khác hay máy khác ở chế độ portable, chép c�
 
 Trình cài và trình gỡ tìm mọi `project2c.exe` đang chạy của người dùng Windows, cả bản cài lẫn exe chạy thẳng, rồi hiện hộp `Heritas L-CRM đang chạy!`, dòng dưới `Nhấn OK để tắt ứng dụng` (trên Windows tiếng Anh: `Heritas L-CRM is running!`, `Click OK to kill it`):
 
-- Bấm nút hủy (*Cancel*), đóng app như thường (app lưu xong rồi mới đóng), rồi chạy lại file cài / trình gỡ.
-- Bấm **OK** thì app bị tắt ngay, không qua bước lưu khi đóng: nếu app đang báo "Chưa lưu được dữ liệu vào file…", các thay đổi chỉ còn trong app sẽ mất.
+- Bấm nút hủy (`Cancel`), đóng app như thường (app lưu xong rồi mới đóng), rồi chạy lại file cài / trình gỡ.
+- Bấm `OK` thì app bị tắt ngay, không qua bước lưu khi đóng: nếu app đang báo "Chưa lưu được dữ liệu vào file…", các thay đổi chỉ còn trong app sẽ mất.
 
 ## Cài trên macOS
 
@@ -52,8 +52,8 @@ Bản macOS chạy trên máy Mac chip Apple, macOS 26 trở lên.
 ### Mở file .dmg
 
 1. Tải file `Heritas L-CRM_<phiên bản>_aarch64.dmg` (ví dụ bằng Safari).
-2. Bấm đúp file `.dmg`. Cửa sổ mở ra có app **Heritas L-CRM** và lối tắt **Applications**.
-3. Kéo app **Heritas L-CRM** vào lối tắt **Applications**.
+2. Bấm đúp file `.dmg`. Cửa sổ mở ra có app `Heritas L-CRM` và lối tắt `Applications`.
+3. Kéo app `Heritas L-CRM` vào lối tắt `Applications`.
 4. Mở app từ thư mục Applications.
 
 Bản mới: đóng app, tải `.dmg` mới và kéo app vào Applications như trên, đồng ý thay bản cũ. Dữ liệu ở `~/Library/Application Support/com.heritas.lcrm/` giữ nguyên.
@@ -84,7 +84,7 @@ Lần đầu một bản app mới đọc key đã lưu (mở Cài đặt → AI
 
 ## Mở app (bản máy tính)
 
-Lúc mở, app hiện "Đang mở dữ liệu…" rồi vào màn bạn dùng lần cuối. Khi thư mục dữ liệu chưa có file dữ liệu, app vào [thiết lập ban đầu](#lần-mở-đầu-thiết-lập-ban-đầu), xong thì vào màn **Tổng quan**.
+Lúc mở, app hiện "Đang mở dữ liệu…" rồi vào màn bạn dùng lần cuối. Khi thư mục dữ liệu chưa có file dữ liệu, cũng chưa có bản sao lưu nào, app vào [thiết lập ban đầu](#lần-mở-đầu-thiết-lập-ban-đầu), xong thì vào màn **Tổng quan**.
 
 App nhớ màn dùng lần cuối theo người dùng của máy, không theo thư mục dữ liệu. Trên Windows, bản cài và mọi exe chạy thẳng của cùng người dùng dùng chung: mở một exe ở thư mục khác, app cũng vào màn dùng lần cuối của bản trước (lần mở đầu của thư mục đó thì qua thiết lập ban đầu rồi vào Tổng quan).
 
@@ -121,7 +121,7 @@ API key OpenCode **không** nằm trong thư mục dữ liệu: key lưu trong k
 
 ## Lần mở đầu: thiết lập ban đầu
 
-Khi thư mục dữ liệu chưa có file dữ liệu, app hỏi ba điều, mỗi điều một màn. Góc phải trên ghi bước đang làm; nút **Quay lại** về bước trước, các lựa chọn vẫn giữ.
+Khi thư mục dữ liệu chưa có file dữ liệu, cũng chưa có bản sao lưu nào, app hỏi ba điều, mỗi điều một màn. Góc phải trên ghi bước đang làm; nút **Quay lại** về bước trước, các lựa chọn vẫn giữ.
 
 1. **Ngôn ngữ / Language**: **Tiếng Việt** hay **English**. Màn này viết bằng cả hai ngôn ngữ; app chọn sẵn ngôn ngữ đã lưu trên máy, chưa có thì ngôn ngữ của máy. Bấm một thẻ là chữ của các màn sau đổi ngay.
 2. **Tiền tệ của dữ liệu**: VNĐ, USD, EUR, GBP, AUD, CAD, SGD; mỗi thẻ ghi cách app viết số tiền (vd. `3,000,000 VNĐ · 1.9 tỷ`, `$1,250.50 · $250K`). Tiếng Việt chỉ đi với VNĐ: sáu tiền tệ kia nằm mờ, muốn chọn thì quay lại bước 1 và chọn English; English không chọn sẵn tiền tệ nào. Tiền tệ **chọn một lần**, sau này không đổi được; app không quy đổi tỷ giá. Chọn EUR thì màn nói cách nhập số: `1,500.00`, không phải `1.500,00`.
@@ -129,6 +129,8 @@ Khi thư mục dữ liệu chưa có file dữ liệu, app hỏi ba điều, m�
    - **Trắng**: chưa có team, RM, KH nào; dành cho dữ liệu thật. Tổng quan khi đó ghi "Chưa có dữ liệu" tới khi có bản ghi đầu tiên (một IS / BD / BDM, vốn không thuộc team nào, hay một bản ghi đã xóa còn trong Thùng rác, cũng tính), với nút **Tạo team đầu tiên** (mở hộp Team mới ở Team & nhân sự) và **Nạp dữ liệu mẫu ở Cài đặt**.
    - **Dữ liệu mẫu** (chọn sẵn): **dữ liệu giả lập** 3 team × 10 RM, KH, lịch hẹn và HĐ khoảng 12 tháng tính tới hôm nay, để làm quen và thử app; tên người, số liệu đều là giả. VNĐ dùng bộ mẫu tiếng Việt, tiền tệ có cent dùng bộ mẫu tiếng Anh.
    - **File backup**: file `.p2cbackup` xuất từ máy khác, cùng tiền tệ vừa chọn. Bấm **Chọn file…**: app đọc file rồi ghi tên file, lúc xuất, tiền tệ và số team, nhân sự, KH trong file. File khác tiền tệ: app nêu cả hai tiền tệ, với nút **Chọn file khác** và **Quay lại bước Tiền tệ** (chọn tiền tệ của file, bấm Tiếp tục: app đọc lại file đã chọn). File hỏng, không phải backup của app, lớn hơn 100 MB hay do bản app mới hơn tạo: app nói lý do, chưa có gì thay đổi.
+
+![Thiết lập ban đầu, bước 3 Dữ liệu](img/01-thiet-lap.png)
 
 Bấm **Bắt đầu**: app tạo bộ dữ liệu, ghi thành file dữ liệu trong một lần, nhớ ngôn ngữ cho máy này, rồi vào **Tổng quan**. Trước lúc đó app không ghi gì: đóng app giữa chừng thì lần mở sau vào lại bước 1. Không ghi được file (ổ đĩa đầy, thư mục chỉ đọc): app báo "Chưa tạo được bộ dữ liệu" và ở lại bước 3, chưa có gì thay đổi; sửa xong thì bấm Bắt đầu lại.
 
@@ -185,13 +187,15 @@ Các lỗi khác lúc mở app xem ở [10. Khi có lỗi](10-su-co.md#lỗi-lú
 
 ![Sidebar](img/01-bat-dau-sidebar.png)
 
-Góc trên sidebar là logo Heritas L-CRM; chân sidebar có dòng trạng thái lưu, dưới nó là slogan "Where legacy meets trust". Sidebar bên trái mở các màn: **Tổng quan**, **Lịch hẹn**, **Khách hàng**, **Báo cáo**; nhóm **Quản lý** có **Team & nhân sự** và **Cài đặt**. Hồ sơ một KH mở từ màn Khách hàng hoặc từ lịch hẹn. Thanh tiêu đề cửa sổ ghi màn đang mở, ví dụ "Khách hàng · Heritas L-CRM".
+Góc trên sidebar là logo Heritas L-CRM; chân sidebar có dòng trạng thái lưu, dưới nó là slogan "Where legacy meets trust". Sidebar bên trái mở các màn: **Tổng quan**, **Lịch hẹn**, **Khách hàng**, **Forecast** (xem [12. Forecast](12-forecast.md)), **Báo cáo**; nhóm **Quản lý** có **Team & nhân sự** và **Cài đặt**. Hồ sơ một KH mở từ màn Khách hàng hoặc từ lịch hẹn. Thanh tiêu đề cửa sổ ghi màn đang mở, ví dụ "Khách hàng · Heritas L-CRM".
 
-Phía trên mỗi màn là thanh công cụ: bên trái là tên màn, ở vài màn có thêm một dòng nhỏ dưới tên (Tổng quan và Báo cáo: kỳ, khoảng ngày được tính và góc nhìn đang xem; Lịch hẹn: đang xem team và RM nào; Khách hàng: số KH đang mở và đã đóng; Team & nhân sự: số team, TL, RM và người hỗ trợ); bên phải là nút con mắt [che tên KH](#che-tên-kh-khi-chiếu-màn-hình) (mọi màn), viên góc nhìn, viên kỳ (Tổng quan và Báo cáo) và nút chính của màn (**+ Lịch hẹn**, **+ Khách hàng**, **Xuất Excel**, **+ Nhân sự** và **+ Team**). Dòng dưới tên quá dài thì bị cắt bằng "…"; rê chuột lên để đọc đủ.
+Phía trên mỗi màn là thanh công cụ: bên trái là tên màn, ở vài màn có thêm một dòng nhỏ dưới tên (Tổng quan và Báo cáo: kỳ, khoảng ngày được tính và góc nhìn đang xem; Lịch hẹn: đang xem team và RM nào; Forecast: hôm nay và góc nhìn; Khách hàng: số KH đang mở và đã đóng; Team & nhân sự: số team, TL, RM và người hỗ trợ); bên phải là nút con mắt [che tên KH](#che-tên-kh-khi-chiếu-màn-hình) (mọi màn), viên góc nhìn, nút kính lúp của [ô lệnh](#ô-lệnh) (mọi màn), viên kỳ (Tổng quan, Báo cáo và trang RM) và nút chính của màn (**+ Lịch hẹn**, **+ Khách hàng**, **Xuất Excel**, **+ Nhân sự** và **+ Team**). Dòng dưới tên quá dài thì bị cắt bằng "…"; rê chuột lên để đọc đủ.
 
-Giữa tên màn và cụm nút là viên **Lưu ý**, ở mọi màn: giờ, tên KH của lịch hẹn kế tiếp theo góc nhìn đang chọn và thời gian còn lại ("còn 25 phút"); hết lịch hôm nay thì "Hết lịch hôm nay · kế tiếp …". Bấm viên để mở bảng hôm nay: mọi lịch của hôm nay, mục **Cần làm** và mục **Việc chạy nền**. Khi app xuất Excel, sao lưu hay phân tích AI, viên hiện việc đó và tiến độ, màn vẫn dùng được; xong thì viên ghi "Đã …" khoảng 3 giây. Việc không xong thì viên viền đỏ, ghi việc đó, lý do khi app biết (Xuất Excel: "không ghi được file" hay "không lập được file") và "bấm để thử lại", ở lại tới khi bạn bấm viên (chạy lại việc đó) hay bấm nút nhỏ × **Bỏ qua** ngay sau viên (việc không chạy lại, viên trở lại lịch kế tiếp). Việc còn phải chờ việc khác (đang đọc file backup, đang có một yêu cầu AI khác) thì bấm viên chỉ hiện thông báo nổi nói lý do.
+Giữa tên màn và cụm nút là viên **Lưu ý**, ở mọi màn: giờ, tên KH của lịch hẹn kế tiếp theo góc nhìn đang chọn và thời gian còn lại ("còn 25 phút"); hết lịch hôm nay thì "Hết lịch hôm nay · kế tiếp …". Bấm viên để mở bảng hôm nay: mọi lịch của hôm nay, mục **Cần làm** và mục **Việc chạy nền**. Khi app xuất Excel, sao lưu hay phân tích AI, viên hiện việc đó và tiến độ, màn vẫn dùng được; xong thì viên ghi "Đã …" khoảng 3 giây. Việc không xong thì viên viền đỏ, ghi việc đó, lý do khi app biết (Xuất Excel: "không ghi được file" hay "không lập được file") và "bấm để thử lại", ở lại tới khi bạn bấm viên (chạy lại việc đó) hay bấm nút nhỏ × **Bỏ qua** ngay sau viên (việc không chạy lại; viên hiện việc lỗi còn lại nếu có, hết thì trở lại lịch kế tiếp). Việc còn phải chờ việc khác (đang đọc file backup, đang có một yêu cầu AI khác) thì bấm viên chỉ hiện thông báo nổi nói lý do.
 
-Trên thanh công cụ của các màn Tổng quan, Lịch hẹn, Khách hàng và Báo cáo có viên **góc nhìn**, ghi góc nhìn đang xem (lúc mở app là **Toàn bộ**). Bấm vào viên để mở menu **Góc nhìn**:
+![Viên Lưu ý và bảng hôm nay](img/01-luu-y.png)
+
+Trên thanh công cụ của các màn Tổng quan, Lịch hẹn, Khách hàng, Forecast và Báo cáo có viên **góc nhìn**, ghi góc nhìn đang xem (lúc mở app là **Toàn bộ**). Bấm vào viên để mở menu **Góc nhìn**:
 
 | Chọn trong menu | Xem gì |
 |---|---|
@@ -205,6 +209,16 @@ Góc nhìn là cách xem dữ liệu, không phải tài khoản đăng nhập: 
 
 Ở Lịch hẹn và Khách hàng, khi góc nhìn là Team, phía trên có hàng RM của team (kèm số đếm). Bấm một RM để chỉ xem RM đó, bấm lại để bỏ; **Cả team** xem cả team.
 
+## Ô lệnh
+
+![Ô lệnh, chưa gõ gì](img/01-o-lenh.png)
+
+Nhấn Ctrl+K (macOS: ⌘K) ở mọi màn, hoặc bấm nút kính lúp trên thanh công cụ, để mở ô lệnh. Gõ vài chữ, không cần dấu: ô liệt kê theo nhóm **Khách hàng** (theo tên hay mã KH, cả KH đã đóng, dù góc nhìn đang chọn là gì), **RM**, **Đi tới** (các màn của sidebar) và **Lệnh**. Chưa gõ gì thì ô có các màn và ba lệnh đầu.
+
+Lệnh: **Lịch hẹn mới…**, **Khách hàng mới…**, **Team mới…**, **Xuất Excel Báo cáo tháng …** (tháng của hôm nay), **Xuất Excel Forecast**, **Sao lưu ngay** (Xuất backup ở Cài đặt → Dữ liệu), **Che / hiện tên khách hàng**. Chọn một lệnh: app mở màn của lệnh đó và làm như khi bấm nút trên màn.
+
+↑ ↓ để chọn, Enter để mở, Esc để đóng. Chọn một KH để mở hồ sơ KH, một RM để mở trang RM (xem [8. Team & nhân sự](08-team.md#trang-rm)).
+
 ## Che tên KH khi chiếu màn hình
 
 Nút con mắt đầu cụm nút bên phải thanh công cụ, cùng chỗ ở mọi màn, che tên KH khi chiếu màn hình hay chia sẻ màn hình. Bấm một lần là mọi màn đổi ngay; thông báo nổi "Đang che tên khách hàng" xác nhận, nút chuyển vàng kèm chữ **Đang che tên** cho tới khi bấm lại. App nhớ lựa chọn này: tắt app rồi mở lại vẫn đang che.
@@ -215,7 +229,5 @@ Khi che:
 - Chữ người dùng tự gõ có thể chứa tên (ghi chú KYC, ghi chú và việc tiếp theo của cuộc gặp, mô tả trigger, dữ kiện KYC dạng chữ) và câu AI viết về KH thành "•••".
 - Không che: tên RM, TL, team; nhóm N4–N1; mọi con số. Ô nhập đang sửa vẫn hiện chữ đang gõ.
 - Chỉ là cách hiện: dữ liệu không đổi; file Excel và backup luôn ghi tên đầy đủ.
-
-Bản này che ở màn Khách hàng và hồ sơ KH (cả các hộp thoại KH, HĐ, KYC); các màn còn lại che ở bản sau.
 
 [Mục kế tiếp: 2. Tổng quan →](02-tong-quan.md)

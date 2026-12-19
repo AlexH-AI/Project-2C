@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { brokenLinks, imageSizes } from './links';
+import { brokenLinks, imageSizes, orphanImages } from './links';
 
 // Runs after the shots (playwright.guide.config.ts); alone, on a guide text change:
 //   pnpm exec playwright test -c playwright.guide.config.ts --project check --no-deps
@@ -10,6 +10,10 @@ const MAX_TOTAL = 4 * 1024 * 1024;
 
 test('every relative link, anchor and image of docs/user-guide exists, in the case written', () => {
   expect(brokenLinks(), 'links to nothing, as file: link').toEqual([]);
+});
+
+test('each image of docs/user-guide has a row in its README and a chapter that shows it', () => {
+  expect(orphanImages(), 'images no chapter shows or the README does not list').toEqual([]);
 });
 
 test('each image is at most 150 KiB, all together at most 4 MiB', () => {

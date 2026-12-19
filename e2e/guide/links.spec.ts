@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '../fixtures';
-import { brokenLinks, headingIds, linkTargets } from './links';
+import { brokenLinks, headingIds, linkTargets, orphanImages } from './links';
 
 // The pure part of the guide's link check (check.guide.ts, which runs with the guide's own config);
 // this test runs with `pnpm e2e`.
@@ -81,6 +81,34 @@ test('brokenLinks finds a missing file, a missing anchor and a name in the wrong
       'a.md: img/anh.png',
       'a.md: B.md',
       'a.md: c.md',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Each image of the guide is in the table of README.md and in a chapter (spec Phase 6 §4.3, HD1).
+test('orphanImages finds an image no chapter shows or the README does not list', () => {
+  const root = mkdtempSync(join(tmpdir(), 'guide-'));
+  try {
+    mkdirSync(join(root, 'img'));
+    for (const name of ['both.png', 'only-readme.png', 'only-chapter.png', 'none.png', 'x.txt']) {
+      writeFileSync(join(root, 'img', name), '');
+    }
+    writeFileSync(
+      join(root, 'README.md'),
+      '| Màn | Ảnh |\n|---|---|\n| A | [both](img/both.png), [r](img/only-readme.png) |\n',
+    );
+    writeFileSync(
+      join(root, '01-a.md'),
+      // In code, a link shows nothing; a link to the README's own anchor is no image.
+      '![A](img/both.png)\n`![B](img/none.png)`\n[c](<img/only-chapter.png> "c")\n[r](README.md#a)\n',
+    );
+    expect(orphanImages(root)).toEqual([
+      'img/none.png: in no chapter',
+      'img/none.png: not in README.md',
+      'img/only-chapter.png: not in README.md',
+      'img/only-readme.png: in no chapter',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

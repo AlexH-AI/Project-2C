@@ -4,6 +4,8 @@
 
 Màn **Forecast** cho biết doanh số **dự kiến** của tuần này và của phần còn lại của tháng, tính từ các lịch hẹn đã đặt, và tháng này sẽ **về đích** ở đâu so với **KPI tháng**. Màn luôn là tuần hiện tại và tháng hiện tại, tính từ hôm nay: không có viên kỳ.
 
+![Forecast, Tháng này, góc nhìn Toàn bộ](img/12-forecast.png)
+
 ## Mở màn
 
 Bấm **Forecast** ở thanh bên, ngay trên **Báo cáo**. Dòng dưới tên màn ghi hôm nay và góc nhìn, ví dụ "Hôm nay Thứ Ba 15/09/2026 · Toàn bộ".
@@ -21,7 +23,7 @@ Công tắc đầu màn chọn khoảng của số dự kiến:
 
 - Chủ Nhật là ngày nghỉ: lịch đặt vào Chủ Nhật không tính ở cả hai khoảng. Buổi hẹn ngoại lệ vào Chủ Nhật thì đặt ở Thứ Bảy của tuần đó.
 - Hôm nay là Chủ Nhật thì công tắc ghi **Tuần sau**: khoảng là Thứ Hai → Thứ Bảy của tuần sau.
-- Cạnh công tắc (khi cửa sổ rộng từ 1 280 px) là khoảng ngày và những ngày khoảng đó bỏ qua: ở **Tuần này**, các ngày đã qua của tuần ("Thứ Hai → Thứ Tư đã qua không tính"); ở **Tháng này**, các Chủ Nhật còn lại của tháng ("chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 20, 27"). Không bỏ ngày nào (hôm nay là Thứ Hai, là Chủ Nhật, hay tháng không còn Chủ Nhật) thì chỉ ghi khoảng ngày.
+- Cạnh công tắc (khi cửa sổ rộng từ 1 280 px) là khoảng ngày và những ngày khoảng đó bỏ qua: ở **Tuần này**, các ngày đã qua của tuần ("Thứ Hai → Thứ Tư đã qua không tính"); ở **Tháng này**, các Chủ Nhật còn lại của tháng ("chỉ Thứ Hai → Thứ Bảy, bỏ Chủ Nhật 20, 27"). Không bỏ ngày nào (ở **Tuần này** vào Thứ Hai, ở **Tuần sau** vào Chủ Nhật, ở **Tháng này** khi tháng không còn Chủ Nhật) thì chỉ ghi khoảng ngày.
 - Màn mở lần đầu ở **Tháng này**. Trong một lần mở app, màn nhớ phía bạn chọn: sang màn khác rồi quay lại vẫn thấy đúng phía đó.
 
 ## Số dự kiến
@@ -128,6 +130,8 @@ Tuần cuối tháng có thể chạy sang tháng sau: các ngày đó vẫn thu
 
 Ở **Tháng này**, dưới hai thẻ đầu là một lưới: mỗi hàng một tuần Thứ Hai → Thứ Bảy, bắt đầu từ tuần này, mỗi ô một ngày. Cuối hàng là tổng của cả tuần.
 
+![Lưới Tháng 9 theo tuần](img/12-forecast-thang.png)
+
 - Ô ghi số ngày, số dự kiến của ngày và số lịch. Ô càng nhiều tiền thì càng đậm.
 - **Chấm cam** ở góc ô: ngày đó có lịch thiếu case size.
 - Ô gạch chéo ghi "đã qua" (ngày đã qua của tuần này) hoặc "tháng …" (ngày của tháng sau): không tính và không bấm được.
@@ -149,6 +153,8 @@ Khi bật nút che tên KH trên thanh công cụ, thẻ lịch và danh sách c
 
 Cuối màn là bảng cho biết ai mang bao nhiêu. Ở góc nhìn **Toàn bộ**, mỗi team một dòng; bấm một team để mở các RM của team, bấm lần nữa để thu lại. Dòng cuối là **Tổng**.
 
+![Bảng Team → RM, góc nhìn Toàn bộ](img/12-forecast-team-rm.png)
+
 | Cột | Nghĩa |
 |---|---|
 | **Tuần này**, **N1**, **N2**, **N3** | Số dự kiến của tuần này và phần của từng nhóm |
@@ -159,7 +165,7 @@ Cuối màn là bảng cho biết ai mang bao nhiêu. Ở góc nhìn **Toàn b�
 - Team bằng tổng các RM của team; Tổng bằng tổng các team.
 - RM không có KPI riêng: ô KPI của dòng RM là "—".
 - **Số màu cam cạnh tên** là số lịch thiếu case size của dòng đó tới cuối tháng.
-- Bấm ô KPI của một team để mở hộp **Sửa team** và đổi **KPI tháng** (xem [8. Team & nhân sự](08-team.md)). Team chưa có KPI thì ô ghi **Đặt KPI**; khi đó Tổng ghi "Chưa đủ KPI", và thẻ Đường băng cũng có nút **Đặt KPI**.
+- Bấm ô KPI của một team để mở hộp **Sửa team** và đổi **KPI tháng** (xem [8. Team & nhân sự](08-team.md)). Team chưa có KPI thì ô ghi **Đặt KPI**. Khi còn team khác đã có KPI, Tổng ghi "Chưa đủ KPI" và thẻ Đường băng cũng có nút **Đặt KPI**; khi chưa team nào có KPI (như mỗi đầu tháng, tới khi nhập), Tổng ghi "Chưa đặt KPI" và nút của thẻ Đường băng là **Đặt KPI tháng …**.
 
 Ở góc nhìn một team, bảng liệt kê các RM của team, dòng Tổng là số của team.
 
@@ -187,7 +193,7 @@ File `.xlsx` có ba sheet, mỗi sheet có logo, tên, góc nhìn và giờ lậ
 
 (bản máy tính) File lưu vào thư mục `exports` của thư mục dữ liệu, tên dạng `forecast_<góc nhìn>_<ngày xuất>.xlsx`, ví dụ `forecast_toan-bo_2026-11-10.xlsx`. Bản web: file tải về thư mục tải xuống của trình duyệt.
 
-Không xuất được (ổ đĩa đầy, không có quyền ghi): viên "Lưu ý" đỏ "Xuất Excel Forecast không xong · <lý do> · bấm để thử lại" tới khi bấm; lý do là "không ghi được file" hay "không lập được file". Sửa lỗi rồi bấm viên: file xuất lại cho góc nhìn của lần bấm đầu, với số của lúc bấm lại.
+Không xuất được (ổ đĩa đầy, không có quyền ghi): viên "Lưu ý" đỏ "Xuất Excel Forecast không xong · <lý do> · bấm để thử lại" tới khi bấm; lý do là "không ghi được file" hay "không lập được file". Sửa lỗi rồi bấm viên: file xuất lại cho góc nhìn của lần bấm đầu, với số của lúc bấm lại; team hay RM của lần bấm đầu không còn thì file là của team hay RM đầu tiên, như góc nhìn trên màn.
 
 ## Khi chưa có lịch
 

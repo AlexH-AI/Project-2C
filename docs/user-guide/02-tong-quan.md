@@ -94,7 +94,7 @@ Dưới số Doanh số là biểu đồ Doanh số **cộng dồn theo ngày** 
 | Nét chấm ("Dự kiến (Forecast)") | Từ số đã đạt hôm nay, cộng dần case size dự kiến của các lịch hẹn sắp tới (xem [12. Forecast](12-forecast.md)). Chấm rỗng ở cuối có nhãn, ví dụ "Dự kiến cuối tháng 2.7 tỷ" |
 | Nét mờ ("Tháng trước") | Kỳ liền trước, vẽ cả kỳ để thấy kỳ trước về đâu |
 
-Nét chấm theo loại kỳ: **Tuần** tới hết Thứ Bảy (bằng Forecast tuần), **Tháng** tới cuối tháng (bằng Forecast tháng), **Năm** chỉ tới hết tháng đang chạy. Kỳ đã qua không có nét chấm; kỳ **Tùy chọn** chỉ có nét liền; kỳ **Ngày** không vẽ đường (chỉ có một điểm). Không có lịch nào có case size dự kiến thì cũng không có nét chấm. Rê chuột lên biểu đồ để đọc số của từng ngày.
+Nét chấm theo loại kỳ: **Tuần** tới hết Thứ Bảy (bằng Forecast tuần), **Tháng** tới cuối tháng (bằng Forecast tháng), **Năm** chỉ tới hết tháng đang chạy. Kỳ đã qua không có nét chấm; kỳ **Tùy chọn** chỉ có nét liền; kỳ **Ngày** không vẽ đường (chỉ có một điểm); kỳ **Tùy chọn** chỉ một ngày cũng vậy, thẻ ghi "Kỳ chỉ có một ngày nên không vẽ đường lũy kế.". Không có lịch nào có case size dự kiến thì cũng không có nét chấm. Rê chuột lên biểu đồ để đọc số của từng ngày.
 
 Biểu đồ không vẽ được thì chỉ thẻ đó báo lỗi kèm nút **Thử lại**; các phần khác của màn vẫn dùng được.
 
