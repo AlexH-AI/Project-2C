@@ -239,6 +239,14 @@ export const birthRead = (birth: CalendarDate, language: Language): string =>
   formatPeriodIn(periodOf('day', birth), language);
 
 /**
+ * The date of birth at the head of a profile, a place with room (golden so-va-tien-te.md §7; Owner
+ * G3, 19/12/2026): a full date as `birthRead` reads it, "3 Apr 1984" in English; a year alone as it
+ * is.
+ */
+export const profileBirth = (birth: BirthDate, language: Language): string =>
+  'month' in birth ? birthRead(birth, language) : String(birth.year);
+
+/**
  * What the "Ngày sinh" column sorts by: "1984" or "1984-03-12", so the days of birth come in
  * order and a year alone goes ahead of the full dates in it.
  */

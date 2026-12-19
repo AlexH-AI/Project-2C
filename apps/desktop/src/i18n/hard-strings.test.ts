@@ -19,7 +19,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'packages/db/src/seed-data.ts': 'the Vietnamese sample set: data, not words of the app (§9)',
   'packages/domain/src/money.ts': 'the units and sign of VND: words of formatting (§9)',
   'packages/domain/src/kyc-catalog.ts':
-    'the words of KYC in both languages (G-10); KYC_INSUFFICIENT_MESSAGE, shown as kyc.gateHelp (G-14b)',
+    'the words of KYC in both languages (G-10); KYC_INSUFFICIENT_MESSAGE, the exact sentence of ADR-0008 Q9; the app shows kyc.gateHelp (G-14b)',
   'packages/domain/src/golden/': 'golden fixtures: data the Owner approved (G2)',
 };
 

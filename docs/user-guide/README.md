@@ -12,7 +12,7 @@ Tên file theo nền tảng:
 | Windows, chế độ portable | Exe chạy thẳng `project2c.exe`, đi kèm bản build dùng để thử (bản phát hành chỉ có file cài) | Không cài: chạy thẳng, dữ liệu trong `Project2C-data\` cạnh exe |
 | macOS (chip Apple) | `Heritas L-CRM_<phiên bản>_aarch64.dmg` | App `Heritas L-CRM` trong thư mục Applications |
 
-Hướng dẫn viết theo việc cần làm. Chữ trong ngoặc kép hoặc **in đậm** là nhãn đúng như trên màn của app. Chữ của trình cài, trình gỡ, Windows và macOS (nút, hộp, mục, lối tắt) để trong `khung chữ code`, đúng như hệ điều hành ghi. Thuật ngữ ngành (RM, TL, KYC, FYP, RF…) giữ tiếng Anh, giải thích ở [11. Thuật ngữ](11-thuat-ngu.md).
+Hướng dẫn viết theo việc cần làm. Chữ trong ngoặc kép hoặc **in đậm** là nhãn đúng như trên màn của app. Chữ của trình cài, trình gỡ, Windows và macOS (nút, hộp, mục, lối tắt) để trong `khung chữ code`, đúng như hệ điều hành ghi; tiêu đề, mục lục, tên menu và thư mục của hệ điều hành (menu Start, thư mục Applications) và chữ trong câu tả (File Explorer, Finder, Keychain) không để trong khung. Thuật ngữ ngành (RM, TL, KYC, FYP, RF…) giữ tiếng Anh, giải thích ở [11. Thuật ngữ](11-thuat-ngu.md).
 
 ## Mục lục
 

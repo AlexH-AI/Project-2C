@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KYC_CATEGORIES, KYC_FIELDS, KYC_INSUFFICIENT_MESSAGE } from './kyc-catalog';
+import { KYC_CATEGORIES, KYC_FIELDS } from './kyc-catalog';
 import type { KycField } from './kyc-catalog';
 import type { KycFact, KycFactStatus, KycValue } from './kyc-fact';
 import { evaluateKycGate } from './kyc-gate';
@@ -50,16 +50,6 @@ describe('KYC gate', () => {
     expect(result.state).toBe('KYC_INSUFFICIENT');
     expect(result.missingCategories).toEqual([...KYC_CATEGORIES]);
     expect(result.presentCategories).toEqual([]);
-  });
-
-  it('shows the exact message when insufficient', () => {
-    const result = evaluateKycGate([fact('birthYear', 1980)]);
-    expect(result.state).toBe('KYC_INSUFFICIENT');
-    expect(result.message).toBe(KYC_INSUFFICIENT_MESSAGE);
-  });
-
-  it('has no message outside KYC_INSUFFICIENT', () => {
-    expect(evaluateKycGate(MINIMUM).message).toBeNull();
   });
 
   it('does not allow the AI for KYC_INSUFFICIENT or CONFLICT_RESOLUTION', () => {

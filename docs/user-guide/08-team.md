@@ -43,7 +43,7 @@ Mỗi dòng có **Sửa**. Team có hơn 100 RM thì bảng có nút "Hiện th�
 Trang của một RM mở từ tên RM trong bảng thành viên, từ ô **Tìm RM** hay từ [ô lệnh](01-bat-dau.md#ô-lệnh). Sidebar vẫn chọn **Team & nhân sự**; **← Team & nhân sự** đưa về màn đó.
 
 - Đầu trang: tên RM, team, TL, số KH đang mở và đã đóng, nút **Sửa nhân sự**.
-- Năm ô số: **Doanh số**, **Tổng số HĐ**, **Tỷ lệ hủy**, **Tỷ lệ chốt** của kỳ trên viên kỳ (thanh công cụ), rồi **Forecast tuần**. Ô **Forecast tuần** luôn là tuần này, dù viên kỳ đang ở kỳ nào; dưới số là khoảng ngày và số lịch thiếu case size của tuần, nếu có.
+- Năm ô số: **Doanh số**, **Tổng số HĐ**, **Tỷ lệ hủy**, **Tỷ lệ chốt** của kỳ trên viên kỳ (thanh công cụ), rồi **Forecast tuần**. Ô **Forecast tuần** là doanh số dự kiến từ hôm nay tới hết Thứ Bảy (hôm nay Chủ Nhật thì là tuần sau), dù viên kỳ đang ở kỳ nào; dưới số là khoảng ngày và số lịch thiếu case size của tuần, nếu có.
 - **Khách hàng phụ trách**: KH mà hồ sơ ghi RM này, chọn **Đang mở** hay **Đã đóng**. Cột **Nhịp gặp · 8 tuần** có một ô cho mỗi tuần (đã gặp; đã qua, chưa ghi kết quả; có lịch, chưa tới ngày; có hẹn nhưng không diễn ra; không có lịch), rồi **Gặp gần nhất**, **Lịch hẹn sắp tới**, **Số HĐ**. Mặc định KH lâu chưa gặp nhất lên đầu; bấm tiêu đề cột để sắp xếp, bấm một KH để mở hồ sơ.
 
 ## Tạo, sửa, xóa team

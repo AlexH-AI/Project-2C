@@ -205,11 +205,13 @@ type Row = Record<string, SqlValue>;
 type Rule = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
 
 /**
- * Throws `BACKUP_INVALID`, params `rule` (the first rule of spec §6 broken), when the tables
- * disagree in a way no command could leave them: run after `validateBackupValues`, on rows whose
- * every value is readable. A rule about live data only reads live rows, so records soft-deleted
- * by the commands still load. `seq` is unique per customer by the tables' own UNIQUE indexes,
- * checked while loading.
+ * Throws `BACKUP_INVALID`, params `rule`, when the tables disagree in a way no command could leave
+ * them: run after `validateBackupValues`, on rows whose every value is readable. `rule` is the
+ * first broken rule of spec §6 that the checks meet, in their order: rules 1–3 customer by
+ * customer, each customer through rule 1, then 3, then 2; rules 6 and 8 fact by fact, then rule 8
+ * over every customer, then rule 7; the other rules by number. A rule about live data only reads
+ * live rows, so records soft-deleted by the commands still load. `seq` is unique per customer by
+ * the tables' own UNIQUE indexes, checked while loading.
  */
 export function validateBackupInvariants(db: Database): void {
   const read = (sql: string) => rowsOf(db.sqlite, sql);

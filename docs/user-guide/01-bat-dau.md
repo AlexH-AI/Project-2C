@@ -19,7 +19,7 @@ Dữ liệu của bản cài nằm ở `%LOCALAPPDATA%\com.heritas.lcrm\`, khác
 ### Gỡ cài
 
 1. Đóng mọi cửa sổ Heritas L-CRM, kể cả exe chạy thẳng.
-2. Gỡ ở Cài đặt → Ứng dụng của Windows, dòng `Heritas L-CRM` (nhà phát hành Heritas).
+2. Gỡ ở `Cài đặt` → `Ứng dụng` của Windows, dòng `Heritas L-CRM` (nhà phát hành Heritas).
 3. Trình gỡ có ô `Xóa dữ liệu ứng dụng` (`Delete the application data` trên Windows tiếng Anh), mặc định không tích:
    - Không tích (nên dùng): gỡ app, giữ nguyên thư mục dữ liệu `%LOCALAPPDATA%\com.heritas.lcrm\`. Cài lại là thấy dữ liệu cũ.
    - Tích: xóa luôn cả thư mục dữ liệu đó: file dữ liệu, các bản sao lưu tự động trong `backups`, mọi file đã xuất trong `exports` (backup `.p2cbackup`, báo cáo Excel) và bộ nhớ giao diện (`EBWebView`). Không lấy lại được. Chỉ tích khi chắc không cần dữ liệu nữa; muốn giữ thì trước đó **Xuất backup** và chép file `.p2cbackup` ra ngoài thư mục này.
@@ -60,7 +60,7 @@ Bản mới: đóng app, tải `.dmg` mới và kéo app vào Applications như 
 
 ### Lần mở đầu: Open Anyway
 
-App chưa ký bằng Developer ID của Apple, nên macOS chặn lần mở đầu của mỗi bản app tải bằng trình duyệt. Từ macOS 15, chuột phải → Open không còn mở được app bị chặn; phải vào System Settings như dưới.
+App chưa ký bằng Developer ID của Apple, nên macOS chặn lần mở đầu của mỗi bản app tải bằng trình duyệt. Từ macOS 15, chuột phải → `Open` không còn mở được app bị chặn; phải vào `System Settings` như dưới.
 
 Hướng dẫn ghi tên mục và nút của macOS bằng tiếng Anh, đúng chữ trên màn của macOS 27.2 tiếng Anh; chữ trong ngoặc đơn chỉ là lời giải thích. Máy để tiếng Việt thì macOS ghi bằng tiếng Việt, chữ có thể khác lời giải thích ở đây.
 

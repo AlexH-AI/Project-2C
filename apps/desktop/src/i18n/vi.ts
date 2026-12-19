@@ -1851,7 +1851,8 @@ export const vi = {
   'team.none': 'Chưa có team.',
   'team.noneNext': 'Bấm "+ Team" để tạo.',
   'team.shared': 'Người hỗ trợ',
-  'team.sharedHelp': 'IS / BD / BDM chỉ là người phối hợp lịch hẹn, không có chỉ số.',
+  'team.sharedHelp':
+    'IS / BD / BDM là người phối hợp lịch hẹn và có thể là người đánh giá kết quả, không có chỉ số.',
   'team.sharedNone': 'Chưa có người hỗ trợ.',
   'team.members': 'Thành viên team {name}',
   'team.noLead': 'chưa có TL',

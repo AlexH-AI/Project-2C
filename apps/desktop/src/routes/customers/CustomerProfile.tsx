@@ -21,6 +21,7 @@ import { Button, DialogFocusFallback, StateNote } from '@p2c/ui';
 import { useQuery, useTables, useToday } from '../../data/AppDataContext';
 import { sortedByName } from '../../data/tables';
 import { joinParts, t } from '../../i18n';
+import { appLanguage } from '../../i18n/language';
 import { CustomerName } from '../../shell/NameMask';
 import { parseHash, routeToHash, screenTitle } from '../../shell/routes';
 import { useToast } from '../../shell/Toasts';
@@ -37,7 +38,7 @@ import { KycIntelligence } from './KycIntelligence';
 import { ConfirmFactDialog, KycNoteDialog, ResolveKycDialog } from './KycDialogs';
 import { NoteEvent } from './KycExtraction';
 import { CancelPolicyDialog, PolicyDialog, type PolicyMode } from './PolicyDialogs';
-import { ageOn, birthLabel, isLivePolicy, profileSince } from './customers-view';
+import { ageOn, isLivePolicy, profileBirth, profileSince } from './customers-view';
 import { extractionLabels, factAnchor } from './kyc-view';
 import { expectedCaseSize } from './policy-form';
 
@@ -57,7 +58,8 @@ function readProfile(db: Database, id: string) {
     kyc: getKycProfile(db, id),
     versions: listKycVersions(db, id),
     // The facts each version recorded: "+ F9, F12, F13 · kyc v3" on the timeline (T-297); the
-    // order the notes and versions were saved in orders them within a day (review of PR 835).
+    // order the stage changes, notes and versions were saved in orders them within a day (review of
+    // PR 835, DR6-190).
     versionFacts: listKycVersionFacts(db, id),
     recordingOrder: listKycRecordingOrder(db, id),
     analyses: listAiAnalyses(db, id),
@@ -167,7 +169,8 @@ export function CustomerProfile({ id }: { id: string }) {
   const facts = [
     customer.code,
     customer.gender && t(`gender.${customer.gender}`),
-    birth && t('customer.birth', { date: birthLabel(birth), age: ageOn(birth, today) }),
+    birth &&
+      t('customer.birth', { date: profileBirth(birth, appLanguage()), age: ageOn(birth, today) }),
     rm && t('customers.rm', { name: rm.name }),
     team && t('customer.team', { name: team.name }),
     live > 0 ? t('customer.hasPolicies', { count: live }) : t('customer.noPolicies'),

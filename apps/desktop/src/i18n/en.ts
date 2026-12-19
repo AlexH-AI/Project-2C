@@ -2033,7 +2033,8 @@ export const en: EnglishMessages = {
   'team.countNoLead': { one: 'no TL yet · {rm} RM', other: 'no TL yet · {rm} RMs' },
   'team.none': 'No teams yet.',
   'team.shared': 'Support staff',
-  'team.sharedHelp': 'IS / BD / BDM only coordinate appointments; they have no metrics.',
+  'team.sharedHelp':
+    'IS, BD and BDM coordinate appointments and can review outcomes; they have no metrics.',
   'team.sharedNone': 'No support staff yet.',
   'team.members': 'Members of team {name}',
   'team.noLead': 'no TL yet',
