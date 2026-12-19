@@ -45,9 +45,7 @@ test('submits "500tr", then issues it: the FYP defaults to the submitted one, ch
   // 8b/8c: issue; the FYP defaults to the submitted one, the day must not come before it.
   await row.getByRole('button', { name: 'Phát hành HĐ nộp 10/09/2026' }).click();
   dialog = page.getByRole('dialog', { name: 'Phát hành HĐ' });
-  await expect(dialog.getByRole('textbox', { name: /^FYP phát hành/ })).toHaveValue(
-    '500,000,000 VNĐ',
-  );
+  await expect(dialog.getByRole('textbox', { name: /^FYP phát hành/ })).toHaveValue('500,000,000');
   await dialog.getByRole('textbox', { name: /^Ngày phát hành/ }).fill('5/9');
   await dialog.getByRole('button', { name: 'Phát hành' }).click();
   await expect(dialog.getByRole('alert')).toHaveText(

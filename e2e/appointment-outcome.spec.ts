@@ -1132,7 +1132,7 @@ test('the outcome opens with the case size of the appointment, which keeps its d
   await page.clock.fastForward('24:00:00');
   await detail(page).getByRole('button', { name: 'Ghi kết quả' }).click();
   const o = outcome(page);
-  await expect(o.caseSize).toHaveValue('45,000,000 VNĐ');
+  await expect(o.caseSize).toHaveValue('45,000,000');
   await o.stageAfter.getByRole('radio', { name: /giữ nguyên$/ }).check();
   await o.nextStep.fill('Gửi bảng minh họa');
   await o.dialog.getByRole('button', { name: 'Lưu kết quả' }).click();
@@ -1143,7 +1143,7 @@ test('the outcome opens with the case size of the appointment, which keeps its d
   await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
   await booking.getByRole('textbox', { name: /^Khách hàng/ }).fill(code);
   await booking.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
-  await expect(size).toHaveValue('45,000,000 VNĐ');
+  await expect(size).toHaveValue('45,000,000');
   await expect(size).toHaveAccessibleDescription(
     /^VNĐ 45,000,000 VNĐ \(45 tr\) · điền sẵn số gần nhất của KH \(nhập 15\/09\/2026\); sửa được/,
   );

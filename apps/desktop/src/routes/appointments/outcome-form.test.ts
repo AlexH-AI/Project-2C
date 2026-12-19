@@ -483,6 +483,8 @@ describe('outcomeDelete', () => {
 describe('movedCaseSize (6e, D3)', () => {
   it('opens with the number of the appointment moved, and sends none while it is kept', () => {
     const opened = caseSizeText(40_000_000);
+    // The number alone: the field writes VNĐ at its end (review of PR 1887).
+    expect(opened).toBe('40,000,000');
     expect(readCaseSize(opened)).toEqual({ ok: true, amount: 40_000_000 });
     // Not sent: the command then gives the new appointment the number and when it was entered.
     expect(movedCaseSize(opened, 40_000_000)).toEqual({ ok: true, sent: {} });

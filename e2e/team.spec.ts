@@ -1483,7 +1483,7 @@ test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the ca
 
   // The sample data gives every team a KPI of this month and of the one before.
   await open();
-  await expect(kpi).toHaveValue(/^[\d,]+ VNĐ$/);
+  await expect(kpi).toHaveValue(/^[\d,]+$/);
   await expect(kpi).toHaveAccessibleDescription(
     /^VNĐ [\d,]+ VNĐ \(.+\) · tháng 08\/2026: .+ Mỗi tháng một KPI; .+ RM không có KPI\.$/,
   );
@@ -1502,7 +1502,7 @@ test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the ca
   await save();
   await expect(dialog).toBeHidden();
   await open();
-  await expect(kpi).toHaveValue('1,500,000,000 VNĐ');
+  await expect(kpi).toHaveValue('1,500,000,000');
 
   // Emptied and saved, the month has no KPI: the dialog then opens with the one of the month
   // before, a suggestion that saving would set.
@@ -1511,7 +1511,7 @@ test('Sửa team sets the KPI tháng of the month, refuses 0 and one past the ca
   await save();
   await expect(dialog).toBeHidden();
   await open();
-  await expect(kpi).toHaveValue(/^[\d,]+ VNĐ$/);
+  await expect(kpi).toHaveValue(/^[\d,]+$/);
   await expect(kpi).toHaveAccessibleDescription(
     / · mở sẵn KPI tháng 08\/2026 làm gợi ý; sửa được, lưu là đặt cho tháng này /,
   );
@@ -1531,7 +1531,7 @@ test('Tạo team takes the KPI tháng of the new team with it', async ({ page })
 
   await members(page, 'Thiên Hà').getByRole('button', { name: 'Sửa team' }).click();
   const edit = page.getByRole('dialog', { name: 'Sửa team' });
-  await expect(kpi(edit)).toHaveValue('900,000,000 VNĐ');
+  await expect(kpi(edit)).toHaveValue('900,000,000');
   await expect(kpi(edit)).toHaveAccessibleDescription(/^VNĐ 900,000,000 VNĐ \(900 tr\) Mỗi tháng/);
 });
 

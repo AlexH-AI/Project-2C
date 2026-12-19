@@ -20,9 +20,11 @@ import {
   formatMoney,
   formatMoneyCompact,
   formatMoneyDelta,
+  formatMoneyNumber,
   languageFor,
   majorUnits,
   maxFee,
+  maxTarget,
   parseMoney,
   thousandsMeant,
 } from './money';
@@ -118,6 +120,45 @@ describe('the currency table (golden §1)', () => {
       if (compact !== null) expect(formatMoneyCompact(example, currency, 'en')).toBe(compact);
     },
   );
+});
+
+// Golden D `forecast.md` mục 4 điểm 6: the one rule of the command and of its sentence (review of
+// PR 1887, GPT-1887-3).
+describe('maxTarget', () => {
+  it.each(CURRENCY_CODES)('%s: a KPI tháng is at most ten fees', (currency) => {
+    expect(maxTarget(currency)).toBe(10 * maxFee(currency));
+  });
+
+  it('is 1,000 tỷ đồng, 1,000 Bil of money with cents', () => {
+    expect(maxTarget('VND')).toBe(1_000_000_000_000);
+    expect(maxTarget('EUR')).toBe(100_000_000_000_000);
+  });
+});
+
+// A money field writes the currency at its end, so it opens with the number alone, as the mockups
+// fill it (forecast.html #dialogs: "30,000,000"; review of PR 1887).
+describe('formatMoneyNumber', () => {
+  it('writes the number of the full form, no currency mark', () => {
+    expect(formatMoneyNumber(30_000_000, 'VND')).toBe('30,000,000');
+    expect(formatMoneyNumber(150_000, 'EUR')).toBe('1,500.00');
+    expect(formatMoneyNumber(125_050, 'AUD')).toBe('1,250.50');
+    expect(formatMoneyNumber(5, 'USD')).toBe('0.05');
+    expect(formatMoneyNumber(-125_050, 'SGD')).toBe('-1,250.50');
+  });
+
+  it.each(CURRENCY_CODES)('%s: reads back as the same amount', (currency) => {
+    for (const amount of [1, 125_050, 4_500_000_000, maxFee(currency)]) {
+      const typed = formatMoneyNumber(amount, currency);
+      for (const language of LANGUAGES) {
+        expect(parseMoney(typed, currency, language)).toEqual({ ok: true, amount });
+      }
+    }
+  });
+
+  it('refuses what is not a whole number of the smallest unit', () => {
+    for (const amount of NOT_WHOLE)
+      expect(() => formatMoneyNumber(amount, 'EUR')).toThrow(RangeError);
+  });
 });
 
 describe('currencyLabel (golden §1)', () => {

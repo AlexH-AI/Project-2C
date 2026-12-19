@@ -83,7 +83,7 @@ describe('readFyp', () => {
   it('reads a positive amount the way the money field does', () => {
     expect(readFyp('500tr')).toEqual({ ok: true, amount: 500 * MILLION });
     expect(readFyp('385.5tr')).toEqual({ ok: true, amount: 385_500_000 });
-    // The FYP as a dialog fills it reads back (formatAmount).
+    // The full form, as typed by hand, still reads.
     expect(readFyp('500,000,000 VNĐ')).toEqual({ ok: true, amount: 500 * MILLION });
   });
 
@@ -187,7 +187,12 @@ describe('openDraft and readPolicy across New Year', () => {
 
   it('issues on the day filled in and keeps the submission day it does not show (8b)', () => {
     const opened = openDraft({ kind: 'issue', policy }, OPENED);
-    expect(opened.draft).toMatchObject({ submittedDate: '20/12', issued: { date: '31/12' } });
+    // The FYPs as the number alone: the field writes VNĐ at its end (review of PR 1887).
+    expect(opened.draft).toMatchObject({
+      submittedDate: '20/12',
+      submittedFyp: '400,000,000',
+      issued: { date: '31/12', fyp: '400,000,000' },
+    });
     const read = readPolicy(opened.draft, NEXT_YEAR, opened);
     expect(read.submittedDate).toEqual({ ok: true, date: d(20, 12) });
     expect(read.policy).toEqual({
@@ -202,6 +207,7 @@ describe('openDraft and readPolicy across New Year', () => {
   it('keeps the saved days of an edit (8d) and the day of a new one (8a)', () => {
     const saved = { ...policy, issuedDate: d(28, 12), issuedFyp: 380 * MILLION };
     const edit = openDraft({ kind: 'edit', policy: saved }, OPENED);
+    expect(edit.draft.issued?.fyp).toBe('380,000,000');
     expect(readPolicy(edit.draft, NEXT_YEAR, edit).policy).toEqual({
       submittedDate: d(20, 12),
       submittedFyp: 400 * MILLION,

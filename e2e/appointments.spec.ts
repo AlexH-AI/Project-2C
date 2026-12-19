@@ -1315,7 +1315,7 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
     await expect(moving).toHaveCount(0);
   };
   await reschedule.click();
-  await expect(moved).toHaveValue('45,000,000 VNĐ');
+  await expect(moved).toHaveValue('45,000,000');
   await expect(moved).toHaveAccessibleDescription(
     'VNĐ 45,000,000 VNĐ (45 tr) · mở sẵn số của lịch đang dời; giữ nguyên thì lịch mới mang cả số lẫn ngày nhập cũ (15/09/2026)',
   );
@@ -1342,7 +1342,7 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await expect(moved).toHaveAccessibleDescription('VNĐ 50,000,000 VNĐ (50 tr)');
   await moveTo('5/10');
   await reschedule.click();
-  await expect(moved).toHaveValue('50,000,000 VNĐ');
+  await expect(moved).toHaveValue('50,000,000');
   await expect(moved).toHaveAccessibleDescription(/ngày nhập cũ \(16\/09\/2026\)$/);
   await moving.getByRole('button', { name: 'Hủy', exact: true }).click();
   await expect(moving).toHaveCount(0);
@@ -1352,7 +1352,7 @@ test('a case size typed when booking is kept with its day by a reschedule, and o
   await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
   await f.dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(code);
   await f.dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').click();
-  await expect(size).toHaveValue('50,000,000 VNĐ');
+  await expect(size).toHaveValue('50,000,000');
   await expect(size).toHaveAccessibleDescription(
     /^VNĐ 50,000,000 VNĐ \(50 tr\) · điền sẵn số gần nhất của KH \(nhập 16\/09\/2026\); sửa được/,
   );
@@ -1389,7 +1389,7 @@ test('a cancelled appointment made met in 6f keeps its case size and the day it 
     .getByRole('radio', { name: /giữ nguyên$/ })
     .check();
   await edit.getByRole('textbox', { name: /^Việc tiếp theo/ }).fill('Gửi bảng minh họa');
-  await expect(edit.getByRole('textbox', { name: /^Case size/ })).toHaveValue('45,000,000 VNĐ');
+  await expect(edit.getByRole('textbox', { name: /^Case size/ })).toHaveValue('45,000,000');
   await edit.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(edit).toHaveCount(0);
   await expect(detail).toContainText('Đã gặp');
@@ -1398,7 +1398,7 @@ test('a cancelled appointment made met in 6f keeps its case size and the day it 
   const next = form(page);
   await next.dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(f.name);
   await next.dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
-  await expect(size).toHaveValue('45,000,000 VNĐ');
+  await expect(size).toHaveValue('45,000,000');
   await expect(size).toHaveAccessibleDescription(
     /điền sẵn số gần nhất của KH \(nhập 15\/09\/2026\)/,
   );

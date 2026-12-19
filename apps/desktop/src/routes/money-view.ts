@@ -4,6 +4,7 @@ import {
   formatMoney,
   formatMoneyCompact,
   formatMoneyDelta,
+  formatMoneyNumber,
   normalizeText,
   parseMoney,
   thousandsMeant,
@@ -83,9 +84,15 @@ export function readOptionalAmount(text: string): OptionalAmountRead {
   return read.amount > 0 ? read : { ok: false, error: 'notPositive', suggestions: [] };
 }
 
-/** What such a field opens with: the amount in full, which `readOptionalAmount` reads back. */
+/**
+ * What a money field opens with: the number alone, `30,000,000`, as the mockups fill it, since the
+ * field writes the currency at its end (forecast.html #dialogs; review of PR 1887). It reads back.
+ */
+export const amountFieldText = (amount: Money) => formatMoneyNumber(amount, dataCurrency());
+
+/** What such a field opens with: the number, which `readOptionalAmount` reads back; none empty. */
 export const optionalAmountText = (amount: Money | null) =>
-  amount === null ? '' : formatAmount(amount);
+  amount === null ? '' : amountFieldText(amount);
 
 /**
  * What saving such a field sends of the amount it opened on, `kept`: nothing while it still reads
@@ -169,7 +176,9 @@ export const sentenceOnly = (message: string): FieldRefusal => ({
 
 /**
  * What stands under a money field a form refuses (an FYP, a case size): the form's own refusal —
- * `own.code`, such as an FYP of 0 — as its sentence alone, any other as the field refuses it.
+ * `own.code`, such as an FYP of 0 — as its sentence alone, any other as the field refuses it. Every
+ * such form refuses 0, so no way of writing 0 is offered: it would lead to that refusal only
+ * (review of PR 1887, Owner 19/12/2026).
  */
 export function formRefusal<Own extends string>(
   refusal: Omit<MoneyRefusalRead, 'error'> & { readonly error: MoneyParseError | Own },
@@ -177,7 +186,14 @@ export function formRefusal<Own extends string>(
   own: { readonly code: Own; readonly message: string },
 ): FieldRefusal {
   if (refusal.error === own.code) return sentenceOnly(own.message);
-  return moneyRefusal(refusal as MoneyRefusalRead, typed);
+  const field = moneyRefusal(refusal as MoneyRefusalRead, typed);
+  return { ...field, suggestions: field.suggestions.filter(({ text }) => !readsZero(text)) };
+}
+
+/** Whether a way of writing offered reads 0. */
+function readsZero(text: string): boolean {
+  const read = readMoney(text);
+  return read.ok && read.amount === 0;
 }
 
 /** A way of writing offered, with what it reads as in full; none when it does not read. */

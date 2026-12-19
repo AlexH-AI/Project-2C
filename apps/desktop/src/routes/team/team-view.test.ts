@@ -448,6 +448,8 @@ describe('the KPI tháng of Tạo / Sửa team', () => {
       current: 1_000_000_000,
       previous: { monthLabel: '08/2026', amount: 900_000_000 },
       suggested: false,
+      // The number alone: the field writes VNĐ at its end (review of PR 1887).
+      text: '1,000,000,000',
     });
     expect(amountOf(field.text)).toEqual({ ok: true, amount: 1_000_000_000 });
   });
