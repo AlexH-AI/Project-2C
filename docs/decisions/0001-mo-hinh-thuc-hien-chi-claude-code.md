@@ -534,7 +534,7 @@ Diễn biến cùng ngày:
   - Ghi sổ thành GitHub Issue: loại. Người review thứ hai đọc sổ trong repo khi không có mạng; đổi chỗ đó là cổng G6.
   - Dời cả phần ACCEPTED: loại, vì `review-pr` đối chiếu OPEN và ACCEPTED trước khi ghi một mục là mới.
 - **Sau G7** (kế hoạch đã chốt, chưa có Issue):
-  - viết lại `CLAUDE.md` có bảng đối chiếu, dời luật theo vùng sang `.claude/rules/`;
+  - viết lại `CLAUDE.md` có bảng đối chiếu, dời luật theo vùng sang `.claude/rules/`. `agy` và người review thứ hai không tự nạp `.claude/rules/` theo `paths:` (Neon nêu ngày 19/12/2026): skill `agy-issues` liệt kê tên từng file rules phải đọc, nên thêm file rules thì sửa cả danh sách đó, hay giữ một bảng định tuyến "vùng file → file rules" ở `CLAUDE.md`;
   - skill mỏng, phần ngoại lệ tách ra `references/`;
   - lệnh chọn bước tiếp của pipeline viết thành code có test;
   - test trần cỡ tài liệu;
