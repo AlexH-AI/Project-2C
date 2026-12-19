@@ -439,17 +439,23 @@ describe('analyseCustomer (spec Phase 5 §3, §9.1)', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it('discards the result that comes while Thiết lập lại waits, once Bắt đầu replaced the data', async () => {
+  it('discards the result that comes while Thiết lập lại waits, once Bắt đầu replaced the data, even by a backup of it (DR5-36)', async () => {
     const reportError = vi.fn();
     const held = heldAdapter();
-    const { app, customer } = await withCustomer({ reportError, adapter: held.adapter });
+    const { app, customer, rows } = await withCustomer({ reportError, adapter: held.adapter });
+    const text = (await app.exportBackup()).text;
 
     const running = analyseCustomer(app, customer.id);
     const startOver = await app.startOver();
     await held.answerWithMock();
-    await startOver.setup.finish({ language: 'vi', currency: 'VND', source: { kind: 'blank' } });
+    await startOver.setup.finish({
+      language: 'vi',
+      currency: 'VND',
+      source: { kind: 'backup', text },
+    });
 
     expect(await running).toEqual({ kind: 'discarded' });
+    expect(rows()).toEqual([]);
     expect(reportError).not.toHaveBeenCalled();
   });
 

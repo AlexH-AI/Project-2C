@@ -2083,7 +2083,9 @@ describe('startOver: Thiết lập lại từ đầu (G-09a)', () => {
 
     await expect(app.startOver()).rejects.toSatisfy(isUnsavedChangesError);
     expect(events).toEqual(['save']);
-    expect([shown, app.replacing()]).toEqual([[], false]);
+    expect([shown, app.replacing(), app.startingOver()]).toEqual([[], false, undefined]);
+    // Refused, it holds nothing: Nạp lại refuses for the save, as before it.
+    await expect(app.reloadDemoData()).rejects.toSatisfy(isUnsavedChangesError);
   });
 
   it('refuses while the data is replaced, a start over waiting included', async () => {
