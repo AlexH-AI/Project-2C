@@ -1,0 +1,7 @@
+# Search ignore file for ripgrep-based tools (Claude Code's Grep tool, `rg`); git and CI do not read it.
+# The folders below are write-once archives (T-641 #1940): the raw phase-close review reports (kept
+# verbatim in the repo: CLAUDE.md, ADR-0001 M16) and the rotated RESOLVED notes of the review ledger
+# (T-640 #1939). A broad search skips them; name the folder to search it, e.g.
+# `rg <pattern> docs/reviews/raw`, or pass `rg --no-ignore-dot`.
+docs/reviews/raw/
+docs/state/archive/
