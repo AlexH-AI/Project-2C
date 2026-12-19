@@ -11,7 +11,7 @@ argument-hint: "[mô tả ngắn việc đang làm]"
    - **Chờ Owner:** cổng G1–G8 hoặc quyết định đang chờ.
 3. Không để vào HANDOFF những thứ có chỗ riêng:
    - ghi chú review không chặn → `docs/state/review-notes.md` (OPEN / RESOLVED / ACCEPTED), đi qua PR không cần review (`merge-pr` merge ngay, T-215);
-   - quy tắc / quyết định bền của Owner → `CLAUDE.md` (quy tắc làm việc), ADR (thiết kế) hoặc "Current OWNER decisions" trong `docs/PROJECT-STATE.md`;
+   - quy tắc / quyết định bền của Owner → ghi một lần theo ADR-0001 M21: quy trình ở phụ lục ADR (luật làm việc chung tóm ở `CLAUDE.md` kèm mã), thiết kế ở ADR của vùng, sản phẩm / lịch đợt ở "Current OWNER decisions" trong `docs/PROJECT-STATE.md`;
    - ghi chú môi trường dùng lâu dài → `CLAUDE.md` § "Môi trường Windows và 2 máy";
    - danh sách phản hồi dài của Owner → `docs/reviews/<ngày>-….md` rồi trỏ tới.
 4. Ghi: `node tools/handoff.mjs write <scratchpad>/handoff.md`. Bị từ chối vì Issue đã đổi → làm lại bước 1, gộp thay đổi của mình vào bản mới, rồi ghi lại. **Không** sửa trực tiếp trên web để vượt qua bước kiểm này.
