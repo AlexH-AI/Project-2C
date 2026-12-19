@@ -98,8 +98,18 @@ export function SaveStateLine({ status }: { status: SaveStatus | undefined }) {
   );
 }
 
-/** Web mode, which keeps the data in the browser only; Settings → Data says it alike (10d). */
-export const WEB_MODE = { dot: 'bg-info', tone: 'text-fg-2', text: t('settings.file.web') };
+/**
+ * Web mode, which keeps the data in the browser only; Settings → Data says it alike (10d). Its words
+ * are read as drawn, in the language of the data shown: web mode opens the data of Thiết lập lại in
+ * the page (T-630).
+ */
+export const WEB_MODE = {
+  dot: 'bg-info',
+  tone: 'text-fg-2',
+  get text() {
+    return t('settings.file.web');
+  },
+};
 
 /** A write running outshows a failed one: "Thử lại" or the next change may be saving it. */
 function saveState(status: SaveStatus | undefined): { dot: string; tone: string; text: string } {

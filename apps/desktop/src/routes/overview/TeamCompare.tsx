@@ -4,7 +4,8 @@ import { BELOW_ZERO, FOCUS, HEADING, PANEL } from '../classes';
 import { TEAM_RM_CELLS, TOTAL, useOpenTeams } from '../team-rm-table';
 import type { CompareCell, CompareRow, TeamCompareView } from './team-compare-view';
 
-const HEADERS = [
+/** The heads of the figures, in words as the table is drawn, not as this module loads (T-630). */
+const headers = () => [
   t('overview.compare.met'),
   t('overview.kpi.rf'),
   t('overview.kpi.submitted'),
@@ -47,7 +48,7 @@ function Figure({ cell, look = '', lit }: { cell: CompareCell; look?: string; li
 }
 
 const Figures = ({ row, look, lit }: { row: CompareRow; look?: string; lit?: boolean }) =>
-  row.cells.map((cell, index) => <Figure key={HEADERS[index]} cell={cell} look={look} lit={lit} />);
+  row.cells.map((cell, index) => <Figure key={index} cell={cell} look={look} lit={lit} />);
 
 /**
  * The table closing Tổng quan (mockup tong-quan.html `cmpCard`). For everyone, So sánh team: teams
@@ -82,7 +83,7 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
       <table aria-label={view.title} className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            {[view.head, ...HEADERS].map((header, index) => (
+            {[view.head, ...headers()].map((header, index) => (
               <th
                 key={header}
                 scope="col"

@@ -29,6 +29,7 @@ import {
   pickCurrency,
   pickLanguage,
   pickSource,
+  pressGoesOn,
   refusalOf,
   toStep,
   withFile,
@@ -82,6 +83,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
   // choice changes, so Bắt đầu sets up the file shown and read for the currency shown.
   const busy = reading || starting;
   useStepRise(column, step);
+  const press = useFootPresses(step);
   const say = (key: MessageKey, params?: MessageParams) => tIn(language, key, params);
   const dot = ` ${say('sep.dot')} `;
 
@@ -185,12 +187,6 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
     const after = next(state);
     change(() => after);
     if (needsCheck(after) && after.file && after.currency) void recheck(after.file, after.currency);
-  };
-  // A press of the foot goes one step: the second click of a double click (`detail` 2; keys give
-  // 0) lands on the same place once the step changed, where Tiếp tục became Bắt đầu, or Quay lại
-  // the one of the step before (review of PR 1885).
-  const once = (act: () => void) => (event: MouseEvent) => {
-    if (event.detail <= 1) act();
   };
   // Enter on a card goes on, as on the main button; Enter held down goes one step too.
   const onKey = (event: KeyboardEvent) => {
@@ -388,11 +384,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
               }
             >
               <span className="mt-2 flex">
-                <Button
-                  size="sm"
-                  aria-disabled={busy || undefined}
-                  onClick={() => !busy && restart.onBack()}
-                >
+                <Button size="sm" aria-disabled={busy || undefined} onClick={restart.onBack}>
                   {say('setup.restart.back')}
                 </Button>
               </span>
@@ -413,15 +405,11 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
         )}
         <span className="flex-1" />
         {step > 1 && (
-          <Button disabled={busy} onClick={once(() => change(back))}>
+          <Button disabled={busy} {...press('back', () => change(back))}>
             {say('setup.back')}
           </Button>
         )}
-        <Button
-          variant="primary"
-          aria-disabled={off || undefined}
-          onClick={once(() => !off && go())}
-        >
+        <Button variant="primary" aria-disabled={off || undefined} {...press('go', go)}>
           {step < 3 ? say('setup.next') : say(starting ? 'setup.starting' : 'setup.start')}
         </Button>
       </div>
@@ -452,6 +440,38 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
       {screen}
     </dialog>
   );
+}
+
+/** The two buttons of the foot: Quay lại, and Tiếp tục or Bắt đầu. */
+type Foot = 'back' | 'go';
+
+/**
+ * The presses of the buttons of the foot, one step each (`pressGoesOn`): `press(foot, act)` gives
+ * the props of the button that runs `act`. It notes when the step changed, and whether the pointer
+ * came onto each button or left it since.
+ */
+function useFootPresses(step: SetupStep) {
+  const shown = useRef(step);
+  const change = useRef<{ at: number; moved: Record<Foot, boolean> } | null>(null);
+  useLayoutEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    change.current = { at: performance.now(), moved: { back: false, go: false } };
+  }, [step]);
+  return (foot: Foot, act: () => void) => {
+    const moved = () => {
+      if (change.current) change.current.moved[foot] = true;
+    };
+    return {
+      onPointerEnter: moved,
+      onPointerLeave: moved,
+      onClick: (event: MouseEvent) => {
+        const last = change.current;
+        const seen = last && { at: last.at, moved: last.moved[foot] };
+        if (pressGoesOn(event.detail, performance.now(), seen)) act();
+      },
+    };
+  };
 }
 
 /**
@@ -543,12 +563,7 @@ function FileBox({ state, reading, busy, say, pickId, onPick, onCurrency }: File
   const { file, currency, language } = state;
   const read = file && file.checkedFor === currency ? file.result : null;
   const pick = (label: MessageKey, size?: 'sm') => (
-    <Button
-      id={pickId}
-      size={size}
-      aria-disabled={busy || undefined}
-      onClick={() => !busy && onPick()}
-    >
+    <Button id={pickId} size={size} aria-disabled={busy || undefined} onClick={onPick}>
       {say(reading ? 'setup.file.reading' : label)}
     </Button>
   );
@@ -564,11 +579,7 @@ function FileBox({ state, reading, busy, say, pickId, onPick, onCurrency }: File
         <span className="mt-2 flex gap-2">
           {pick('setup.file.again', 'sm')}
           {refusal.toCurrency && (
-            <Button
-              size="sm"
-              aria-disabled={busy || undefined}
-              onClick={() => !busy && onCurrency()}
-            >
+            <Button size="sm" aria-disabled={busy || undefined} onClick={onCurrency}>
               {say('setup.file.toCurrency')}
             </Button>
           )}
