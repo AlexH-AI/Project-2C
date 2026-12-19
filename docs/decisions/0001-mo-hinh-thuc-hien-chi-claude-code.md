@@ -503,7 +503,7 @@ Diễn biến cùng ngày:
 
 - **Số đo** (`main` `bb40b282`):
   - Sổ ghi chú dài 1.491.737 byte, trong đó phần RESOLVED chiếm 60,6%.
-  - 91 trong 205 commit có ngày từ 01/12/2026 là PR sổ ("record the notes").
+  - 92 trong 209 commit có ngày từ 00:00 ngày 01/12/2026 là PR sổ ("record the notes").
   - Số dòng có chữ "Owner quyết": 15 ở `CLAUDE.md`, 22 ở ADR này, 21 ở spec Phase 6 phản hồi, 13 ở skill `auto-issues`.
   - Mục "Current phase" của `docs/PROJECT-STATE.md` còn ghi tình trạng ngày 11/10/2026.
 - **Luật:**
@@ -550,16 +550,16 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 
 | Mã | Chủ đề | Hiệu lực |
 |---|---|---|
-| Thân ADR | Mô hình thực hiện, cổng G1–G8, quy trình một task | Còn hiệu lực, trừ các phần sau. Mục 1: sửa bởi M1, M8, M19. Mục 2: thêm ngoại lệ ở M2; sửa bởi M8, M19. Mục 4: trong pipeline, M11 cho merge mọi mức. Mục 5: thứ tự review và CI sửa bởi M15; trong pipeline không còn trần 2 vòng (M11). Mục 6: ngưỡng cỡ sửa bởi P1. Bối cảnh, Phương án, Lý do: lịch sử (M3). Hệ quả "chặn cứng Agent tool": lịch sử (M8). Các chỗ khác: xem các phụ lục. |
+| Thân ADR | Mô hình thực hiện, cổng G1–G8, quy trình một task | Còn hiệu lực, trừ các phần sau. Mục 1: sửa bởi M1, M8, M19. Mục 2: thêm ngoại lệ ở M2; sửa bởi M8, M19. Mục 4: trong pipeline, M11 cho merge mọi mức (`agy-issues`: M19). Mục 5: thứ tự review và CI sửa bởi M15; trong pipeline không còn trần 2 vòng (M11; `agy-issues`: M19). Mục 6: ngưỡng cỡ sửa bởi P1. Bối cảnh, Phương án, Lý do: lịch sử (M3). Hệ quả "chặn cứng Agent tool": lịch sử (M8). Các chỗ khác: xem các phụ lục. |
 | P1 | Ngưỡng cỡ task | Còn hiệu lực. |
 | M1 | Model và effort do Owner chọn | Còn hiệu lực. Phần "không subagent / Agent tool" sửa bởi M8; "chỉ Claude Code": xem M19. |
 | M2 | Codex review độc lập khi đóng phase | Điều kiện (Owner chạy, chỉ đọc, không viết code, Claude kiểm từng phát hiện) còn dùng qua M16. Bên review ngoài Claude khi đóng phase: Neon thay Codex (M16). Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Phần "không subagent / Agent tool" sửa bởi M8. Câu "Claude Code vẫn làm 100% spec, code, test, review task, tài liệu": xem M19. |
-| M3 | Bỏ so sánh với Project-2 | Lý do còn hiệu lực. Câu "chỉ Claude Code viết code … giữ tới v1.0" thay bởi M19; phần "không subagent / Agent tool" sửa bởi M8. |
+| M3 | Bỏ so sánh với Project-2 | Lý do còn hiệu lực. Câu "chỉ Claude Code viết code … giữ tới v1.0" thay bởi M19; phần "không subagent / Agent tool" sửa bởi M8. Câu "Thử mô hình đa agent ở project mới, không ở 2C": xem M19. |
 | M4 | DeepSeek và Muse khi đóng Phase 6 | Lịch sử (M7: "M4–M6 giữ làm lịch sử"). |
 | M5 | Bỏ DeepSeek, Muse dùng Muse Wonder | Lịch sử (M7). |
 | M6 | Muse dùng lại Muse Spark 1.3 | Lịch sử (M7). |
 | M7 | Lượt 2 bỏ Muse, máy chạy tùy | Đã xong: chỉ áp cho lượt 2, đã chạy (tổng hợp 17/10/2026). |
-| M8 | Cho phép subagent / Workflow | Còn hiệu lực. Gạch "Giữ nguyên" (agent ngoài Claude không viết code): nay trừ Neon (M19). |
+| M8 | Cho phép subagent / Workflow | Còn hiệu lực. Gạch "Giữ nguyên": câu "agent ngoài Claude (Codex, Muse Code, OpenCode, Cursor) không viết code" nay trừ Neon (M19); câu "Codex review khi đóng phase theo M2 / M7": Neon thay Codex (M16). |
 | M9 | Lượt 3, phần Claude | Đã xong: chỉ áp cho lượt 3, đã chạy (tổng hợp 21/10/2026). |
 | M10 | Lượt 4 | Đã xong: chỉ áp cho lượt 4, đã chạy (tổng hợp 31/10/2026). |
 | M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Câu "khi CI xanh" của gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15 (review chạy khi có head mới). Gạch "Giữ nguyên", câu "agent ngoài Claude không viết code": xem M19. |
