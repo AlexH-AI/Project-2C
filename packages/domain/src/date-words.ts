@@ -35,13 +35,18 @@ const MONTHS = [
 /** The English weekdays, short, Monday first (Y12). */
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-const month = (date: CalendarDate, form: 'long' | 'short') => {
+/**
+ * The English name of the month of `date`: `November` where it is named whole (Y10), `Nov` where
+ * short (Y13), as a period, a cell or a chart writes it. Vietnamese writes a month as its number,
+ * the words around it from the UI's i18n.
+ */
+export function formatMonthName(date: CalendarDate, form: 'long' | 'short'): string {
   const name = MONTHS[date.month - 1]!;
   return form === 'long' ? name : name.slice(0, 3);
-};
+}
 
 /** `12 Nov`: the day unpadded, then the month. */
-const dayMonth = (date: CalendarDate) => `${date.day} ${month(date, 'short')}`;
+const dayMonth = (date: CalendarDate) => `${date.day} ${formatMonthName(date, 'short')}`;
 
 /** `12 Nov 2026`. */
 const dayMonthYear = (date: CalendarDate) => `${dayMonth(date)} ${date.year}`;
@@ -66,17 +71,20 @@ export function formatDayMonthIn(date: CalendarDate, language: Language): string
  * where there is room: `12 Nov 2026`, `9 – 15 Nov 2026`, `30 Nov – 6 Dec 2026`,
  * `28 Dec 2026 – 3 Jan 2027` (a custom range as a week, one of a single day as the day),
  * `November 2026`, `2026`. Where there is little room (the period pill), the month short,
- * `Nov 2026`, and the other kinds in numbers. Words around them come from the UI's i18n.
+ * `Nov 2026`, and the other kinds in numbers. Words around them come from the UI's i18n. `room`
+ * has no default: each caller says where the period stands.
  */
 export function formatPeriodIn(
   period: Period,
   language: Language,
-  room: 'wide' | 'narrow' = 'wide',
+  room: 'wide' | 'narrow',
 ): string {
   const { kind, start, end } = period;
   if (language === 'vi') return formatPeriodValue(period);
   if (kind === 'year') return String(start.year);
-  if (kind === 'month') return `${month(start, room === 'wide' ? 'long' : 'short')} ${start.year}`;
+  if (kind === 'month') {
+    return `${formatMonthName(start, room === 'wide' ? 'long' : 'short')} ${start.year}`;
+  }
   if (room === 'narrow') return formatPeriodValue(period);
   if (compareDates(start, end) === 0) return dayMonthYear(start);
   const from =

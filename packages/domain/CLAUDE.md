@@ -35,7 +35,7 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `appointment-lifecycle.ts` — APPOINTMENT_ACTIONS, OUTCOME_STATUSES, isOutcomeStatus, appointmentActions, canAppointment; types AppointmentAction, OutcomeStatus
   - `compare.ts` — comparisonWindows, firstRecord, previousWithData, metricDeltas; types ComparisonWindows, MetricDeltas
   - `customer-lifecycle.ts` — assertValidTransition, isRfTransition, sortedByDate, stageAtEndOf
-  - `date-words.ts` — formatDateRead, formatDayMonthIn, formatPeriodIn
+  - `date-words.ts` — formatMonthName, formatDateRead, formatDayMonthIn, formatPeriodIn
   - `evidence-level.ts` — EVIDENCE_LEVELS, evidenceLevel; types EvidenceLevel, EvidenceFact, Evidence
   - `forecast.ts` — FORECAST_STAGES, forecast, forecastWeek, forecastMonth, scopeTarget, formatWeeksLeft, monthProgress; types ForecastStage, ForecastAppointment, ForecastData, ForecastRole, ForecastEntry, ForecastDay, ForecastFigures, TargetData, MonthProgressData, TargetGap, MonthProgress
   - `highlights.ts` — teamStanding, highlights; types HighlightRule, HighlightTone, HighlightTarget, HighlightParams, Highlight, HighlightsData, TeamStanding

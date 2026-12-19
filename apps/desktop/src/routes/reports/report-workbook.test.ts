@@ -1399,16 +1399,11 @@ describe('exportReport', () => {
     }
   });
 
-  // G-15: the file of data in USD is in English whole. The labels a module builds as it loads
-  // (`REPORT_COLUMNS`) take the language of the run then, as the app loads its screens once the
-  // language is set: so the modules are loaded again after the data is in USD.
+  // G-15: the file of data in USD is in English whole. Each label is read as a sheet is written
+  // (`REPORT_COLUMNS`, `PERIOD_LABELS`; T-630), so the modules loaded in Vietnamese before write it.
   it('writes every sheet in English, its name and file name too, for a Month, a Week and a Year', async () => {
-    vi.resetModules();
-    const language = await import('../../i18n/language');
-    language.setDataCurrency('USD', 'vi');
+    setDataCurrency('USD', 'vi');
     try {
-      const { exportReport: exportInEnglish } = await import('./report-workbook');
-      const { viewingText: viewingInEnglish } = await import('../overview/overview-view');
       /** The words of the data, not the app's: the names of its people. */
       const names = data.people.map((person) => person.name);
       const sheets = new Set<string>();
@@ -1416,11 +1411,11 @@ describe('exportReport', () => {
       const left: string[] = [];
       for (const kind of ['month', 'week', 'year'] as const) {
         const period = kind === 'month' ? report.period : periodOf(kind, today);
-        const viewing = viewingInEnglish({ period, scope: ALL }, today, data.people, data.teams);
+        const viewing = viewingText({ period, scope: ALL }, today, data.people, data.teams);
         const write = vi.fn<(name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<undefined>>(
           async () => undefined,
         );
-        await exportInEnglish({ ...report, period, viewing }, write);
+        await exportReport({ ...report, period, viewing }, write);
         const [name, bytes] = write.mock.calls[0]!;
         files.push(name);
         const workbook = new ExcelJS.Workbook();
@@ -1452,7 +1447,72 @@ describe('exportReport', () => {
         'report_2027_all_2027-03-10.xlsx',
       ]);
     } finally {
-      vi.resetModules();
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  /**
+   * Calibri 11 bold at 96 dpi, as Excel draws a heading: the advance of each character in pixels
+   * (calibrib.ttf of Windows, its hmtx). A unit of the width of a column is a digit of Calibri 11.
+   */
+  const BOLD_PX = new Map<string, number>([
+    [' ', 3.32],
+    ...[...'0123456789$'].map((digit) => [digit, 7.43] as const),
+    ...[
+      'a7.24 b7.87 c6.14 d7.87 e7.38 f4.64 g6.95 h7.87 i3.6 j3.75 k7.04 l3.6 m11.93 n7.87 o7.88',
+      'p7.87 q7.87 r5.21 s5.85 t5.08 u7.87 v6.94 w10.93 x6.74 y6.95 z5.83 A8.89 B8.22 C7.76 D9.25',
+      'E7.15 F6.73 G9.35 H9.25 I3.91 J4.86 K8.02 L6.2 M12.82 N9.66 O9.92 P7.81 Q10.06 R8.26 S6.93',
+      'T7.26 U9.57 V8.67 W13.29 X8.08 Y7.62 Z7.01 (4.57 )4.57 /6.3 –7.3 -4.49 %10.69 .3.92 ,3.78',
+    ]
+      .join(' ')
+      .split(' ')
+      .map((entry) => [entry[0]!, Number(entry.slice(1))] as const),
+  ]);
+
+  /**
+   * The lines Excel wraps a heading in at its spaces, in a column `width` wide (7 px a unit, 5 of
+   * them margins), and whether a word is wider than the column, so broken inside. A character not
+   * in `BOLD_PX` counts as too wide.
+   */
+  function headingLines(text: string, width: number) {
+    const room = 7 * width - 5;
+    const px = (part: string) =>
+      [...part].reduce((sum, char) => sum + (BOLD_PX.get(char) ?? Number.NaN), 0);
+    let lines = 1;
+    let line = '';
+    for (const word of text.split(' ')) {
+      if (line && px(`${line} ${word}`) > room) {
+        lines += 1;
+        line = word;
+      } else line = line ? `${line} ${word}` : word;
+    }
+    return { lines, broken: text.split(' ').some((word) => !(px(word) <= room)) };
+  }
+
+  // Review of PR 1901: "Rescheduled – cancelled – no-show" took three lines in the heading row of
+  // Team – RM and By interval, which holds two (32 points, 15 a line); Summary broke "Cancellation".
+  it('fits each English heading in the lines of its row, never breaking a word', async () => {
+    setDataCurrency('USD', 'vi');
+    try {
+      const over: string[] = [];
+      for (const period of [report.period, periodOf('week', today)]) {
+        for (const sheet of (await exported({ period })).worksheets) {
+          sheet.eachRow((row) =>
+            row.eachCell((cell, column) => {
+              const { fill } = cell;
+              const heading = fill?.type === 'pattern' && fill.fgColor?.argb === PAPER.navy;
+              if (!heading || cell.isMerged || !cell.text) return;
+              const { lines, broken } = headingLines(cell.text, sheet.getColumn(column).width!);
+              if (broken || lines * 15 > (row.height ?? 15)) {
+                over.push(`${sheet.name}!${cell.address} "${cell.text}": ${lines}, ${broken}`);
+              }
+            }),
+          );
+        }
+      }
+      expect(over).toEqual([]);
+    } finally {
+      setDataCurrency('VND', 'vi');
     }
   });
 });

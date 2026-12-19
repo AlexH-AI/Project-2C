@@ -8,7 +8,7 @@ import {
   daysBetween,
   formatDate,
   formatDayMonth,
-  formatPeriodIn,
+  formatMonthName,
   forecast,
   inScope,
   isInPeriod,
@@ -500,15 +500,13 @@ export function dayLabel(cell: Pick<DayCell, 'date' | AppointmentGroup>): string
  * its number, the words around it from i18n ("Tháng 9"); English its name, short in a cell ("Sep"),
  * whole where it is read out ("September").
  */
-function monthWord(month: number, year: number, room: 'wide' | 'narrow'): string | number {
-  if (appLanguage() === 'vi') return month;
-  const named = formatPeriodIn(periodOf('month', calendarDate(year, month, 1)), 'en', room);
-  return named.slice(0, named.lastIndexOf(' '));
+function monthWord(month: number, year: number, form: 'long' | 'short'): string | number {
+  return appLanguage() === 'vi' ? month : formatMonthName(calendarDate(year, month, 1), form);
 }
 
 /** The name of a month in its cell of the year grid: `Tháng 9`, `Sep`. */
 export const monthCellName = (month: number, year: number): string =>
-  t('appointments.monthCell', { month: monthWord(month, year, 'narrow') });
+  t('appointments.monthCell', { month: monthWord(month, year, 'short') });
 
 /** The heading of the month calendar: `Lịch tháng 09/2026`, `September 2026 calendar`. */
 export const calendarTitle = (day: CalendarDate): string =>
@@ -520,7 +518,7 @@ export function monthLabel(
   year: number,
 ): string {
   const count = groupTotal(cell);
-  const values = { month: monthWord(cell.month, year, 'wide'), year, count };
+  const values = { month: monthWord(cell.month, year, 'long'), year, count };
   return count === 0
     ? t('appointments.monthCount', values)
     : t('appointments.monthCountParts', {
