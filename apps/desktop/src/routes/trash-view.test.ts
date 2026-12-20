@@ -24,7 +24,7 @@ import {
   type TrashBlock,
   type TrashRow,
 } from '@p2c/db';
-import { appointmentGroup, calendarDate } from '@p2c/domain';
+import { appointmentGroup, calendarDate, type CustomerStage } from '@p2c/domain';
 import {
   TRASH_MORE,
   blockedReason,
@@ -46,6 +46,7 @@ import {
   restoreLabel,
   restoreRow,
   restoreView,
+  restoredNames,
   restoredNotice,
   shownRow,
   trashCounts,
@@ -651,6 +652,81 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
       'Người đánh giá Tạ Minh Khôi đã xóa lúc 04/10/2026 17:05 — khôi phục trước.',
     );
   });
+
+  // T-633 (review of PR 1905): "Xóa lúc" goes to the minute, so the second the line names is on
+  // the restore button and in the dialog of the person it names, though their teams tell them apart.
+  it('the second the line names is on the button and in the dialog of the person it names', () => {
+    const people = [vu[0]!, { ...vu[1]!, deletedAt: at(5, 8, 31, 40) } as TrashRow];
+    const rows = [...ROWS, ...people, customerOf(0), customerOf(1)];
+    const names = trashNames(rows);
+    expect([0, 1].map((i) => line(customerOf(i), rows))).toEqual([
+      'RM Đinh Quang Vũ đã xóa lúc 05/10/2026 08:31:00 — khôi phục RM trước.',
+      'RM Đinh Quang Vũ đã xóa lúc 05/10/2026 08:31:40 — khôi phục RM trước.',
+    ]);
+    expect(people.map((row) => restoreLabel(row, names, TODAY))).toEqual([
+      'Khôi phục nhân sự Đinh Quang Vũ · RM · Bình Minh · xóa lúc 05/10/2026 08:31:00',
+      'Khôi phục nhân sự Đinh Quang Vũ · RM · Sao Mai · xóa lúc 05/10/2026 08:31:40',
+    ]);
+    expect(people.map((row) => restoreView(row, TODAY, names).subtitle)).toEqual([
+      'Nhân sự · xóa lúc 05/10/2026 08:31:00',
+      'Nhân sự · xóa lúc 05/10/2026 08:31:40',
+    ]);
+    // In other minutes "Xóa lúc" tells them apart: their buttons name their role and team alone.
+    const apart = trashNames(vuRows);
+    expect(vu.map((row) => restoreLabel(row, apart, TODAY))).toEqual([
+      'Khôi phục nhân sự Đinh Quang Vũ · RM · Bình Minh',
+      'Khôi phục nhân sự Đinh Quang Vũ · RM · Sao Mai',
+    ]);
+  });
+
+  // T-633 (review of PR 1905): two customers of one name in other stages keep buttons without their
+  // code (Q3 (a)); the dialog of each names the code the line of its record names, masked too.
+  it('the code the line of a record names is in the dialog of its customer, masked too', () => {
+    const lan = (n: number, stage: CustomerStage) => {
+      const code = `K-LAN${n}`;
+      const customer = { ...minhAnh, id: `c-lan-${n}`, name: 'Đặng Thị Lan', code, stage };
+      const of = { id: customer.id, name: customer.name, code, deleted: true };
+      const meeting = { ...planned, id: `a-lan-${n}`, owner: { ...planned.owner, customer: of } };
+      return [
+        customer,
+        { ...meeting, blocked: { ...planned.blocked!, params: { name: of.name } } },
+      ];
+    };
+    const pairs = [lan(1, 'N2'), lan(2, 'N3')] as [TrashRow, TrashRow][];
+    const rows = [...ROWS, ...pairs.flat()];
+    const told = (masked: boolean) => {
+      const names = trashNames(rows.map((row) => shownRow(row, masked)));
+      return pairs.map(([customer, meeting]) => [
+        line(meeting, rows, masked),
+        restoreView(shownRow(customer, masked), TODAY, names).title,
+        restoreLabel(shownRow(customer, masked), names, TODAY),
+      ]);
+    };
+    expect(told(false)).toEqual([
+      [
+        'Khôi phục KH Đặng Thị Lan (K-LAN1) trước.',
+        'Khôi phục Đặng Thị Lan (K-LAN1)?',
+        'Khôi phục KH Đặng Thị Lan · N2',
+      ],
+      [
+        'Khôi phục KH Đặng Thị Lan (K-LAN2) trước.',
+        'Khôi phục Đặng Thị Lan (K-LAN2)?',
+        'Khôi phục KH Đặng Thị Lan · N3',
+      ],
+    ]);
+    expect(told(true)).toEqual([
+      [
+        'Khôi phục KH Đ. T. L. (K-LAN1) trước.',
+        'Khôi phục Đ. T. L. (K-LAN1)?',
+        'Khôi phục KH Đ. T. L. · N2',
+      ],
+      [
+        'Khôi phục KH Đ. T. L. (K-LAN2) trước.',
+        'Khôi phục Đ. T. L. (K-LAN2)?',
+        'Khôi phục KH Đ. T. L. · N3',
+      ],
+    ]);
+  });
 });
 
 describe('restoreLabel (DR6-43)', () => {
@@ -806,10 +882,11 @@ describe('restoreLabel (DR6-43)', () => {
       'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:40',
       'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 04/10/2026 17:05',
     ]);
-    // The same minute of another person's deletion does not count.
+    // A namesake of another role deleted in the same minute: the line of a row she keeps blocked
+    // names the second, and so does her button (T-633, review of PR 1905).
     const other = { ...late, id: 'r10', role: 'TL' } as TrashRow;
     expect(label(early, [...ROWS.filter((row) => row !== mai), early, other, maiTwin])).toBe(
-      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31',
+      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05',
     );
   });
 
@@ -1406,6 +1483,28 @@ describe('restoredNotice (mockup 11e)', () => {
       title: 'Đã khôi phục team Bình Minh',
       href: '#/team',
     });
+  });
+
+  // T-633 (review of PR 1905): the customer as the trash named it, read once it left the trash.
+  it('names the customer with their code while a namesake is left in the trash', () => {
+    const twin = { ...minhAnh, id: 'c2', code: 'K-3MD8' } as TrashRow;
+    const giaBao = { ...minhAnh, id: 'c5', name: 'Phạm Gia Bảo', code: 'K-W3RT' } as TrashRow;
+    // The trash once each row came back: the row left it, its namesake stays.
+    const left = (row: TrashRow) => [...ROWS, twin, giaBao].filter((other) => other !== row);
+    const notice = (row: TrashRow, masked = false) =>
+      restoredNotice(shownRow(row, masked), restoredNames(left(row), row, masked));
+    expect(notice(minhAnh).title).toBe('Đã khôi phục KH Trịnh Minh Anh (K-7QX2)');
+    expect(notice(twin, true).title).toBe('Đã khôi phục KH T. M. A. (K-3MD8)');
+    expect(notice(met).detail).toBe('KH Phạm Gia Bảo (K-4PGB)');
+    // The row still in the trash, as "Hoàn tác" reads it before restoring, counts once.
+    expect(restoredNotice(minhAnh, restoredNames([...ROWS, twin], minhAnh)).title).toBe(
+      'Đã khôi phục KH Trịnh Minh Anh (K-7QX2)',
+    );
+    // No namesake left: the name alone.
+    expect(notice(policy).detail).toBe('KH Hoàng Ngọc Lan');
+    expect(restoredNotice(minhAnh, restoredNames(ROWS, minhAnh)).title).toBe(
+      'Đã khôi phục KH Trịnh Minh Anh',
+    );
   });
 });
 

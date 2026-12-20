@@ -87,6 +87,44 @@ describe('deletedToast', () => {
     expect(inTrash()).toHaveLength(5);
   });
 
+  // T-633 (review of PR 1905): the customer as Thùng rác names them while a namesake is left there.
+  it('names the customer with their code while the trash holds a namesake', async () => {
+    const ids: string[] = [];
+    let meetingId = '';
+    const app = await openAppData({
+      today: () => TODAY,
+      seed: (db) => {
+        const teamId = createTeam(db, { name: 'Sao Mai' }).id;
+        const rmId = createPerson(db, { name: 'Đỗ Khánh Linh', role: 'RM', teamId }).id;
+        for (let i = 0; i < 2; i += 1) {
+          const customer = { name: 'Lâm Thị Trùng', rmId, stage: 'N3', date: TODAY } as const;
+          ids.push(createCustomer(db, customer).id);
+        }
+        const meeting = {
+          customerId: ids[1]!,
+          rmId,
+          date: TODAY,
+          triggerType: 'REFERRAL',
+        } as const;
+        softDeleteAppointment(db, (meetingId = scheduleAppointment(db, meeting).id));
+        for (const id of ids) softDeleteCustomer(db, id);
+      },
+    });
+    const codes = new Map(listTrash(app.db()).map((row) => [row.id, 'code' in row && row.code]));
+    const undo = (kind: Kind, id: string) => {
+      const shown: ToastSpec[] = [];
+      deletedToast(app, { show: (toast) => void shown.push(toast) }, kind, id).action!.run();
+      return shown;
+    };
+    // Her meeting waits for her, and another one of her name is in the trash.
+    expect(undo('appointment', meetingId)).toEqual([
+      { text: `Khôi phục KH Lâm Thị Trùng (${codes.get(ids[1]!)}) trước.`, tone: 'error' },
+    ]);
+    expect(undo('customer', ids[0]!)).toEqual([
+      { text: `Đã khôi phục KH Lâm Thị Trùng (${codes.get(ids[0]!)})` },
+    ]);
+  });
+
   it('a record no longer in the trash is told in red, nothing changed', async () => {
     const { app, ids, undo } = await deleted();
     // Restored from Thùng rác meanwhile.
