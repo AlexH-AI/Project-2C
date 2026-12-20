@@ -468,17 +468,17 @@ describe('kycTimeline', () => {
     const moves = [move('t1', day(9, 5)), move('t2', day(9, 5))];
 
     expect(shape(kycTimeline(moves, day5))).toEqual(['note:n2', 'stage:t2', 'note:n1', 'stage:t1']);
-    // t2 led to by m1, recorded after n1: in its place as saved, m1 under it (DS-92); m2, which
-    // moved no stage, at the foot of the day.
+    // t2 led to by m1, recorded after n1: in its place as saved, m1 under it (DS-92); m0, held
+    // before m1 and moving no stage, at the foot of the day.
     const led = [moves[0]!, { ...moves[1]!, appointmentId: 'm1' }];
-    const meetings = [meeting('m1', day(9, 5), 'MET'), meeting('m2', day(9, 5), 'NO_SHOW')];
+    const meetings = [meeting('m0', day(9, 5), 'NO_SHOW'), meeting('m1', day(9, 5), 'MET')];
     expect(shape(kycTimeline(led, day5, meetings))).toEqual([
       'note:n2',
       'stage:t2',
       'meeting:m1',
       'note:n1',
       'stage:t1',
-      'meeting:m2',
+      'meeting:m0',
     ]);
   });
 
@@ -495,6 +495,21 @@ describe('kycTimeline', () => {
     ]);
 
     expect(shape(events)).toEqual(['stage:t3', 'meeting:m1', 'stage:t2', 'stage:t1']);
+    // Held in this order, m0 and m2 moved no stage: no time of their outcome is kept, so each
+    // comes after the meetings held before it that day, m0 before all.
+    const held = [
+      meeting('m0', day(9, 5), 'NO_SHOW'),
+      meeting('m1', day(9, 5), 'MET'),
+      meeting('m2', day(9, 5), 'CANCELLED'),
+    ];
+    expect(shape(kycTimeline(moves, kyc({ recordingOrder: ['t1', 't2', 't3'] }), held))).toEqual([
+      'stage:t3',
+      'meeting:m2',
+      'meeting:m1',
+      'stage:t2',
+      'stage:t1',
+      'meeting:m0',
+    ]);
   });
 
   it('adds the appointments, numbering the meetings held, each under its stage change', () => {

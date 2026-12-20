@@ -262,8 +262,7 @@ export function extractionLabels(
 
 /**
  * Records carry a day, not a time: on one day the stage changes and KYC come as they were saved
- * (`recordingOrder`, DR6-190), a meeting just before the stage change it led to, saved with its
- * outcome (DS-92). Of any other meeting the data keeps no time of its outcome: before them all.
+ * (`recordingOrder`, DR6-190), a meeting just before the stage change it led to (`meetingOrders`).
  */
 const RANK = { meeting: -1, stage: 0, note: 0, version: 0 } as const;
 
@@ -337,6 +336,32 @@ function meetingEvents(appointments: readonly AppointmentRecord[]): TimelineEven
 }
 
 /**
+ * Where each meeting comes on its day (DS-92): its outcome is saved with the stage change it led
+ * to, so where that change was saved. Of any other the data keeps no time of its outcome: after
+ * the meetings before it that day, as they were held, or else before every record of the day.
+ */
+function meetingOrders(
+  appointments: readonly AppointmentRecord[],
+  transitions: readonly StageTransition[],
+  savedAt: (id: string) => number,
+): Ordered[] {
+  const ledTo = new Map(
+    transitions.flatMap(({ id, appointmentId }) => (appointmentId ? [[appointmentId, id]] : [])),
+  );
+  const ordered: Ordered[] = [];
+  let before = -1;
+  for (const event of meetingEvents(appointments)) {
+    const last = ordered.at(-1)?.event;
+    if (!last || compareDates(last.date, event.date) !== 0) before = -1;
+    const move = ledTo.get(event.id);
+    const order = move === undefined ? before : savedAt(move);
+    before = Math.max(before, order);
+    ordered.push({ event, order });
+  }
+  return ordered;
+}
+
+/**
  * Newest first. Each list is in recording order (appointments by date and time), which breaks
  * ties within its kind.
  */
@@ -346,14 +371,8 @@ export function kycTimeline(
   appointments: readonly AppointmentRecord[] = [],
 ): TimelineEvent[] {
   const savedAt = savedOrder(kyc.recordingOrder);
-  const ledTo = new Map(
-    transitions.flatMap(({ id, appointmentId }) => (appointmentId ? [[appointmentId, id]] : [])),
-  );
   const events: Ordered[] = [
-    ...meetingEvents(appointments).map((event) => {
-      const move = ledTo.get(event.id);
-      return { event, order: move === undefined ? -1 : savedAt(move) };
-    }),
+    ...meetingOrders(appointments, transitions, savedAt),
     ...transitions.map((transition) => ({
       event: { kind: 'stage' as const, id: transition.id, date: transition.date, transition },
       order: savedAt(transition.id),
