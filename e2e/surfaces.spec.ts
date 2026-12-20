@@ -3,17 +3,20 @@ import {
   addKycNote,
   asExe,
   createKycCustomer,
+  discoveryFacts,
   drawnCorner,
   holdSlowReads,
   lowestContrast,
   markOs,
   onBrightestGlass,
   openProfile,
+  panelOf,
   pickPeriodKind,
   pickScope,
   pressButton,
   releaseRead,
   setTransparency,
+  stubChatGptWeb,
   token,
   openLedger,
 } from './support';
@@ -645,6 +648,45 @@ test('the red words of a failed export of Báo cáo read 4.5:1 over the brightes
   await page.getByRole('button', { name: 'Xuất Excel', exact: true }).click();
   const failed = page.getByRole('alert').filter({ hasText: 'Không xuất được báo cáo' });
   await expectRedReads(page, failed, 'a failed export');
+});
+
+// DS-95 (review of PR 1921): the error under a field that stands straight on a card, not in a
+// dialog: the key of Cài đặt → AI in the exe, the paste of a ChatGPT web session on the AI card of
+// a profile. Small red words, they read 4.5:1 over the brightest glass too.
+test('the red words under the key of Cài đặt → AI read 4.5:1 over the brightest glass', async ({
+  page,
+}) => {
+  await asExe(page);
+  await page.goto('/#/settings');
+  await page
+    .getByRole('navigation', { name: 'Mục cài đặt' })
+    .getByRole('button', { name: 'AI' })
+    .click();
+  await page
+    .getByRole('radiogroup', { name: 'Provider' })
+    .getByRole('radio', { name: 'OpenCode' })
+    .check();
+  const key = region(page, 'API key OpenCode');
+  await key.getByRole('button', { name: 'Lưu key' }).click();
+  await expectRedReads(page, key.getByText('Chưa nhập key.'), 'the key not typed');
+});
+
+test('the red words under the paste of a ChatGPT web session read 4.5:1 over the brightest glass', async ({
+  page,
+}) => {
+  await stubChatGptWeb(page);
+  const name = 'Hà Dán Lại';
+  await createKycCustomer(page, name);
+  await addKycNote(page, name, discoveryFacts);
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Phân tích bằng ChatGPT web' }).click();
+  await expect(panel).toContainText('Lần thử 1 / 2');
+  // The app's own message pasted back is refused under the box (DR5-49).
+  const [message] = await page.evaluate(() => window.web.copied);
+  await panel.getByRole('textbox', { name: 'Dán kết quả' }).fill(message!);
+  await panel.getByRole('button', { name: 'Kiểm tra và lưu' }).click();
+  const refused = panel.getByText('Đây là tin nhắn của app — hãy copy câu trả lời của ChatGPT.');
+  await expectRedReads(page, refused, 'a paste refused');
 });
 
 // The gold tint on the material of a card: --text-2 and --text-3 are under 4.5:1 there, as on the

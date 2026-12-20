@@ -530,7 +530,7 @@ export function ConfirmFactDialog({
   );
   const [mode, setMode] = useState<FactMode>('update');
   const [material, setMaterial] = useState(false);
-  const { failure: error, setFailure: setError } = useSaveFailure();
+  const { failure: error, setFailure: setError, edit } = useSaveFailure();
   const has = currentFactRecords(profile, field);
   const boolean = kycFieldType(field) === 'boolean';
   const value = boolean ? answer === 'yes' : text;
@@ -574,9 +574,10 @@ export function ConfirmFactDialog({
         field={field}
         has={has}
         value={{ text, answer, mode }}
-        onText={setText}
-        onAnswer={setAnswer}
-        onMode={setMode}
+        // A change to the value takes the failure of the last save away (DS-89).
+        onText={edit(setText)}
+        onAnswer={edit(setAnswer)}
+        onMode={edit(setMode)}
         hint={t('kycConfirm.valueHelp')}
       />
       {refusal && (

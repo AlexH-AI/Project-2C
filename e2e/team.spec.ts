@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Locator, type Page } from './fixtures';
+import { expect, pasteAsIs, test, type Locator, type Page } from './fixtures';
 import { ANCHOR_YEAR } from './anchor';
 import {
   asExe,
@@ -13,6 +13,7 @@ import {
   pickFirstRm,
   pickPeriodKind,
   pickScope,
+  pressButton,
   right,
   scopePill,
   screenSub,
@@ -164,15 +165,16 @@ test('refuses to delete a team that still has people', async ({ page }) => {
   const remove = dialog.getByRole('button', { name: 'Xóa', exact: true });
   await remove.press('Enter');
 
-  await expect(dialog.getByRole('alert')).toHaveText(
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveText(
     'Team còn nhân sự: chuyển hoặc xóa hết nhân sự trước khi xóa team.',
   );
   // Trying again would be refused the same: only the write lock of a data replace says to (S2-2).
-  // Off, it keeps the focus it had, not the page (DR6-186): Chromium lets go of a button turned off
-  // as it draws the next frame.
+  // Off, the focus is not left to the page (DR6-186): the refusal takes it, as every dialog's
+  // failure does (DR6-189, DS-89), past the frame where Chromium lets go of a button turned off.
   await expect(remove).toBeDisabled();
   await page.evaluate(() => new Promise(requestAnimationFrame));
-  await expect(remove).toBeFocused();
+  await expect(alert).toBeFocused();
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(teamButton(page, 'Bình Minh')).toBeVisible();
 });
@@ -356,6 +358,28 @@ test('refuses a second TL in a team and names the current one (B1b)', async ({ p
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Trần Hải Yến')).toHaveCount(0);
   await expect(page.getByText('3 team · 3 TL · 30 RM · 3 người hỗ trợ')).toBeVisible();
+});
+
+// DS-89 (review of PR 1913): a refusal of 9a that no field owns, here text the database cannot
+// store, is the dialog's failure: in a low window it comes into view and takes the focus, as every
+// dialog's does (DR6-189), and a change to a field takes it away.
+test('a refusal of Nhân sự mới that no field owns comes into view in a low window, and goes as a field changes (DS-89)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 360 });
+  const dialog = await openPersonDialog(page);
+  const name = dialog.getByRole('textbox', { name: 'Họ tên' });
+  await pasteAsIs(name, 'Trần\u0000 Hải Yến');
+  await dialog.getByRole('radio', { name: 'IS', exact: true }).check();
+  await pressButton(dialog.getByRole('button', { name: 'Thêm' }));
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveText(
+    'Chữ có ký tự không lưu được (ký tự NUL hoặc ký tự hỏng khi dán): xóa ký tự đó rồi lưu lại.',
+  );
+  await expect(alert).toBeInViewport();
+  await expect(alert).toBeFocused();
+  await name.fill('Trần Hải Yến');
+  await expect(alert).toHaveCount(0);
 });
 
 test('a new IS / BD / BDM leaves the selected team for the shared support', async ({ page }) => {

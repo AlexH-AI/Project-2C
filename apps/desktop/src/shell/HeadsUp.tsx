@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { formatLocalTime, fromLocalDate, type Scope } from '@p2c/domain';
 import { Button, Mark, NavIcon, useLayer, type NavIconName } from '@p2c/ui';
 import { useDatabase, useTables, useToday } from '../data/AppDataContext';
@@ -175,6 +183,15 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
   useEffect(() => {
     if (open) panel.current?.focus();
   }, [open]);
+  // Bỏ qua goes with the failure as another job takes the pill: holding the focus, it gives it to
+  // the pill as its press does, not to the page (DS-79). Run as React detaches it, still on the
+  // page; kept the same from render to render, so that only its going runs it.
+  const dismissRef = useCallback(
+    (button: HTMLButtonElement | null) => () => {
+      if (button && document.activeElement === button) pill.current?.focus();
+    },
+    [pill],
+  );
 
   const nameOf = (id: string | undefined) =>
     masked.name(customers.find((customer) => customer.id === id)?.name ?? '');
@@ -270,6 +287,7 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
           focus with it. Its own button after the pill, kept by a narrow window too. */}
       {failed && (
         <button
+          ref={dismissRef}
           type="button"
           aria-label={t('jobs.dismiss')}
           title={t('jobs.dismiss')}

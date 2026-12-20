@@ -1273,6 +1273,43 @@ test('Bỏ qua by a failed backup: the pill is back on the next appointment, who
   await expect(panel(page)).toContainText('Không có việc nào đang chạy.');
 });
 
+// DS-79 (review of PR 1891): an analysis running from before a backup failed ends while Bỏ qua
+// holds the focus. Its end takes the pill and Bỏ qua goes with the failure: the focus goes to the
+// pill, as the press of Bỏ qua gives it, not to the page.
+test('Bỏ qua holding the focus as another job ends and takes the pill: the focus goes to the pill (DS-79)', async ({
+  page,
+}) => {
+  await asExeWithFiles(page);
+  const name = 'Tú Bỏ Qua';
+  await createKycCustomer(page, name);
+  await addKycNote(page, name, discoveryFacts);
+  await useOpenCode(page);
+  await page.evaluate((good) => {
+    window.exe.aiContent = good;
+    window.exe.holdAi();
+  }, discoveryOutput());
+  await panelOf(page).getByRole('button', { name: 'Phân tích', exact: true }).click();
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đang phân tích AI ${name}`);
+
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Cài đặt' })
+    .click();
+  await settingsNav(page, 'Dữ liệu').click();
+  await page.evaluate(() => (window.files.fail = true));
+  await pressButton(backupButton(page));
+  await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
+  const dismiss = toolbar(page).getByRole('button', { name: 'Bỏ qua', exact: true });
+  await pill(page).focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(dismiss).toBeFocused();
+
+  await page.evaluate(() => window.exe.releaseAi());
+  await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã phân tích AI ${name}`);
+  await expect(dismiss).toHaveCount(0);
+  await expect(pill(page)).toBeFocused();
+});
+
 test('"Sao lưu ngay" while a backup runs says so; Thử lại while a backup file is read says so and runs nothing', async ({
   page,
 }) => {

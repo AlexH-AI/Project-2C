@@ -276,6 +276,7 @@ function KeyCard({ client }: { client: OpenCodeClient }) {
             placeholder={t(stored ? 'settingsAi.keyNewPlaceholder' : 'settingsAi.keyPlaceholder')}
             error={fieldError && t(`settingsAi.keyError.${fieldError}`)}
             disabled={working}
+            onCard
           />
         </div>
         <span className="pt-6">
