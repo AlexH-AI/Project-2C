@@ -722,6 +722,15 @@ test('two customers of one name and one stage have restore buttons and dialogs n
     await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
     await expect(dialog).toBeHidden();
   }
+
+  // T-633 (review of PR 1905): restored, she is named in the notice as the trash named her, her
+  // namesake left there.
+  const code = /\((K-[0-9A-Z]{4})\)/.exec(labels[0]!)![1];
+  await buttons.first().click();
+  const dialog = page.getByRole('dialog', { name: `Khôi phục ${name} (${code})?` });
+  await dialog.getByRole('button', { name: 'Khôi phục', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(trash(page).getByRole('status')).toContainText(`Đã khôi phục KH ${name} (${code})`);
 });
 
 // T-380, DR6-206: two deleted teams of one name are told apart by when each was deleted on the

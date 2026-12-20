@@ -37,6 +37,7 @@ import {
   recordDetail,
   recordTitle,
   restoreLabel,
+  restoredNames,
   restoredNotice,
   shownRow,
   trashCounts,
@@ -224,13 +225,32 @@ function Done({
   );
 }
 
-/** The line at the head of the card once a dialog closed: `Done`, or a purge refused. */
-function NoticeLine({ notice, ref }: { notice: Notice; ref: Ref<HTMLDivElement> }) {
+/**
+ * The line at the head of the card once a dialog closed: `Done`, or a purge refused. A record
+ * restored is named as the trash of `rows` named it, the record among them again (T-633).
+ */
+function NoticeLine({
+  notice,
+  rows,
+  ref,
+}: {
+  notice: Notice;
+  rows: readonly TrashRow[];
+  ref: Ref<HTMLDivElement>;
+}) {
   const { masked } = useNameMask();
+  const restored = notice.kind === 'restored' ? notice.row : null;
+  const names = useMemo(
+    () => restored && restoredNames(rows, restored, masked),
+    [rows, restored, masked],
+  );
   switch (notice.kind) {
     case 'restored': {
       // The record itself, so the line follows the mask turned on or off after it (VA6b).
-      const { title, detail, href, open } = restoredNotice(shownRow(notice.row, masked));
+      const { title, detail, href, open } = restoredNotice(
+        shownRow(notice.row, masked),
+        names ?? undefined,
+      );
       return (
         <Done ref={ref} title={title} link={{ href, text: open }}>
           {detail}
@@ -374,7 +394,7 @@ export function TrashSection() {
       </div>
       <p className="m-0 mb-3 text-sm text-fg-2">{t(hasFile ? 'trash.helpFile' : 'trash.help')}</p>
       {reminder && <p className={`${ALERT} mb-3 border-info text-sm`}>{reminder}</p>}
-      {notice && <NoticeLine ref={done} notice={notice} />}
+      {notice && <NoticeLine ref={done} notice={notice} rows={rows} />}
       {rows.length > 0 && (
         <div className="mb-2.5 flex flex-wrap items-center gap-3">
           <Segmented

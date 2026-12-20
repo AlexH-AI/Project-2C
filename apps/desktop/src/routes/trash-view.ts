@@ -275,12 +275,15 @@ function alike<R>(rows: readonly R[], key: (row: R) => string): R[] {
  * What tells a row apart from one alike in all the rest (`trashNames`): `code`, the customer's code;
  * `when`, when the row was deleted, as the column "Xóa lúc" shows it, to the second for rows that
  * column shows alike too. `gone`, of a person or a team: `when` among those of its name alone, for
- * the lines that name it without its role or team (a row it keeps blocked, "Thuộc"; CLR6-F1).
+ * the lines that name it without its role or team (a row it keeps blocked, "Thuộc"; CLR6-F1); past
+ * the minute "Xóa lúc" shows, `when` says as much. `cited`, of a customer: a record of the trash
+ * names them with their code, which their restore dialog then names too (T-633).
  */
 export interface Told {
   readonly code?: true;
   readonly when?: string;
   readonly gone?: string;
+  readonly cited?: true;
 }
 
 /** When a row was deleted: to the minute, the second, then the millisecond (DR6-184). */
@@ -301,9 +304,10 @@ const DELETION = [
  */
 function byDeletion<R extends TrashRow>(rows: readonly R[], key: (row: R) => string) {
   const depth = apartDepth(rows, key, DELETION);
-  return rows.flatMap((row) =>
-    depth(row) === 0 ? [] : [[rowKey(row), { when: DELETION[depth(row) - 1]!(row) }] as const],
-  );
+  return rows.flatMap((row) => {
+    const level = depth(row);
+    return level === 0 ? [] : [[rowKey(row), { when: DELETION[level - 1]!(row) }, level] as const];
+  });
 }
 
 /**
@@ -336,11 +340,18 @@ export function trashNames(rows: readonly TrashRow[]): TrashNames {
   for (const { owner } of records)
     if (owner.customer) named.set(owner.customer.id, searchText(owner.customer.name));
   const namesakes = new Set(alike([...named], ([, name]) => name).map(([id]) => id));
+  const codedRecords = records.filter(
+    (row) => row.owner.customer && namesakes.has(row.owner.customer.id),
+  );
   const coded = [
     ...alike(customers, (row) => `${row.stage}|${searchText(row.name)}`),
-    ...records.filter((row) => row.owner.customer && namesakes.has(row.owner.customer.id)),
+    ...codedRecords,
   ];
   const names = new Map<string, Told>(coded.map((row) => [rowKey(row), { code: true }]));
+  // A deleted customer a record names with their code, their own button kept as Q3 (a) has it.
+  const cited = new Set(codedRecords.map((row) => row.owner.customer!.id));
+  for (const row of customers)
+    if (cited.has(row.id)) names.set(rowKey(row), { ...names.get(rowKey(row)), cited: true });
   const teamsApart = byDeletion(teams, (row) => row.name);
   for (const [key, told] of [
     ...byDeletion(people, (row) =>
@@ -351,9 +362,10 @@ export function trashNames(rows: readonly TrashRow[]): TrashNames {
     ...byDeletion(records, recordKey),
   ])
     names.set(key, { ...names.get(key), ...told });
-  // A person or a team where only its name is said, apart from those of the name (CLR6-F1).
-  for (const [key, { when }] of [...byDeletion(people, (row) => row.name), ...teamsApart])
-    names.set(key, { ...names.get(key), gone: when });
+  // A person or a team where only its name is said, apart from those of the name (CLR6-F1). Past the
+  // minute of "Xóa lúc", its button and its dialog say it too, so the row is found (T-633).
+  for (const [key, { when }, level] of [...byDeletion(people, (row) => row.name), ...teamsApart])
+    names.set(key, { ...names.get(key), gone: when, ...(level > 1 && { when }) });
   return names;
 }
 
@@ -519,6 +531,13 @@ export interface RestoreView {
   readonly effect: { readonly title?: string; readonly body: string };
 }
 
+/**
+ * A customer as their restore dialog and the notice once restored name them: with their code where
+ * their button says it, or a record of the trash does (T-633).
+ */
+const namedCustomer = (row: CustomerRow, told: Told | undefined) =>
+  told?.code || told?.cited ? withCode(row) : row.name;
+
 /** "KH · xóa lúc …": to the minute, or as far as the restore button says it (`Told.when`). */
 const deletedSubtitle = (row: TrashRow, told: Told | undefined) =>
   t('trash.restore.deleted', {
@@ -545,7 +564,7 @@ export function restoreView(row: TrashRow, today: CalendarDate, names?: TrashNam
   switch (row.kind) {
     case 'customer':
       return {
-        title: t('trash.restore.title', { name: told?.code ? withCode(row) : row.name }),
+        title: t('trash.restore.title', { name: namedCustomer(row, told) }),
         subtitle: deletedSubtitle(row, told),
         facts: [
           { term: t('trash.restore.stage'), stage: row.stage },
@@ -705,16 +724,21 @@ export interface RestoredNotice {
   readonly href: string;
 }
 
-export function restoredNotice(row: TrashRow): RestoredNotice {
+/**
+ * With the `names` of the trash it came back from (`restoredNames`), the customer is named as the
+ * trash named them there (T-633).
+ */
+export function restoredNotice(row: TrashRow, names?: TrashNames): RestoredNotice {
   const profile = (id: string) => ({
     open: t('trash.restored.openProfile'),
     href: routeToHash({ screen: 'customer', id }),
   });
   const team = { open: t('trash.restored.openTeam'), href: routeToHash({ screen: 'team' }) };
+  const told = names?.get(rowKey(row));
   switch (row.kind) {
     case 'customer':
       return {
-        title: t('trash.restored.customer', { name: row.name }),
+        title: t('trash.restored.customer', { name: namedCustomer(row, told) }),
         detail: row.effect.kind === 'customer' ? restoredWith(row.effect) : null,
         ...profile(row.id),
       };
@@ -727,7 +751,9 @@ export function restoredNotice(row: TrashRow): RestoredNotice {
           row.kind === 'appointment'
             ? t('trash.restored.appointment', { when: appointmentWhen(row) })
             : t('trash.restored.policy', { date: formatDate(row.submittedDate) }),
-        detail: t('trash.owner.customer', { name: customer.name }),
+        detail: t('trash.owner.customer', {
+          name: told?.code ? withCode(customer) : customer.name,
+        }),
         ...profile(customer.id),
       };
     }
@@ -736,6 +762,16 @@ export function restoredNotice(row: TrashRow): RestoredNotice {
     case 'team':
       return { title: t('trash.restored.team', { name: row.name }), detail: null, ...team };
   }
+}
+
+/**
+ * `TrashNames` of the trash `row` was restored from, for the notice and the refusal of "Hoàn tác":
+ * `rows`, the trash as it is now, holding the row or no longer, with it once, as shown while
+ * `masked` (T-633).
+ */
+export function restoredNames(rows: readonly TrashRow[], row: TrashRow, masked = false) {
+  const others = rows.filter((other) => rowKey(other) !== rowKey(row));
+  return trashNames([row, ...others].map((each) => shownRow(each, masked)));
 }
 
 /** "cùng 7 lịch hẹn, 5 ghi chú KYC": the records that came back, a kind with none left out. */

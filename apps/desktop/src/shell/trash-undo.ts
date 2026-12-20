@@ -1,7 +1,7 @@
 import { listTrash, type TrashRow } from '@p2c/db';
 import type { AppData } from '../data/app-data';
 import { t } from '../i18n';
-import { restoreRow, restoredNotice, shownRow } from '../routes/trash-view';
+import { restoreRow, restoredNames, restoredNotice, shownRow } from '../routes/trash-view';
 import { nameMask } from './name-mask';
 import type { Toaster, ToastSpec } from './toast-queue';
 
@@ -19,14 +19,17 @@ export function deletedToast(
   id: string,
 ): ToastSpec {
   const undo = () => {
-    const row = listTrash(app.db()).find((deleted) => deleted.kind === kind && deleted.id === id);
+    const rows = listTrash(app.db());
+    const row = rows.find((deleted) => deleted.kind === kind && deleted.id === id);
     if (!row) return toast.show({ text: t('toast.undoGone'), tone: 'error' });
-    // Names as the mask shows them as it runs (VA6b).
+    // Names as the mask shows them as it runs (VA6b), told from a namesake as Thùng rác tells them
+    // (T-633).
     const masked = nameMask.masked();
-    const refused = restoreRow(app, row, masked);
+    const names = restoredNames(rows, row, masked);
+    const refused = restoreRow(app, row, masked, names);
     toast.show(
       refused === null
-        ? { text: restoredNotice(shownRow(row, masked)).title }
+        ? { text: restoredNotice(shownRow(row, masked), names).title }
         : { text: refused, tone: 'error' },
     );
   };
