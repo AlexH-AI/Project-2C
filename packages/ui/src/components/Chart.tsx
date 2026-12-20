@@ -72,6 +72,16 @@ export function afterPaint(run: () => void): () => void {
 let opening = false;
 
 /**
+ * Runs `run` now, or once the first frame is painted while the app opens (`chartsAfterFirstFrame`):
+ * the function it returns calls a run still waiting off.
+ */
+function whenPainted(run: () => void): (() => void) | undefined {
+  if (opening) return afterPaint(run);
+  run();
+  return undefined;
+}
+
+/**
  * Called by the app as it draws the screen it opens on (T-525: ECharts held the first frame of
  * Tổng quan ≈ 100 ms): the charts of that draw are drawn once its frame is painted. Every other
  * chart (a new screen, another stage, period or scope) is drawn at once, never empty for a frame.
@@ -103,7 +113,7 @@ interface ChartProps {
    * chuyen-dong.html `#where`, "Đổi góc nhìn, đổi kỳ": the cumulative line, 400 ms), at once under
    * "Giảm chuyển động" (`calmMotion`). A chart counts from 0: one drawn anew for a change (Ngày →
    * Tháng) fades in, one drawn as its screen opens, or again for the same count (a write), does
-   * not. Left out, the chart never fades.
+   * not, and a fade under way goes on. Left out, the chart never fades.
    */
   fadeKey?: number;
 }
@@ -137,21 +147,17 @@ export function Chart({
   fadeKey,
 }: ChartProps) {
   const box = useRef<HTMLDivElement>(null);
-  // The `fadeKey` of the draw before: a draw for another fades in.
+  // The `fadeKey` faded in for last: another fades in.
   const drawnFor = useRef(0);
   const [, fail] = useState<unknown>();
 
+  // Drawn anew for each option, in the same box: a fade under way on the box goes on.
   useEffect(() => {
     const element = box.current;
     if (!element) return;
-    const before = drawnFor.current;
-    const fade = fadeKey !== undefined && fadeKey !== before;
-    drawnFor.current = fadeKey ?? 0;
     let chart: ReturnType<typeof init> | undefined;
     let observer: ResizeObserver | undefined;
-    let fading: Animation | undefined;
     const leave = () => {
-      fading?.cancel();
       observer?.disconnect();
       chart?.dispose();
       chart = undefined;
@@ -171,7 +177,6 @@ export function Chart({
         chart.setOption({ ...option, animation: false });
         observer = new ResizeObserver(() => chart?.resize());
         observer.observe(element);
-        if (fade) fading = fadeIn(element, style);
       } catch (error) {
         leave();
         fail(() => {
@@ -181,16 +186,30 @@ export function Chart({
     };
     // A chart of the first frame is drawn once that frame is painted (`chartsAfterFirstFrame`); a
     // page in the background paints no frame: the timer draws it then.
-    const cancel = opening ? afterPaint(draw) : undefined;
-    if (!cancel) draw();
+    const cancel = whenPainted(draw);
     return () => {
-      // A fade ended early (drawn again within 400 ms; StrictMode's second run) is owed to the
-      // draw that follows.
-      if (fading?.playState === 'running') drawnFor.current = before;
       cancel?.();
       leave();
     };
-  }, [option, palette, fadeKey]);
+  }, [option, palette]);
+
+  // Faded in once for each `fadeKey`, after the draw above: one drawn again for the same key (a
+  // write, the period viewed picked again) keeps the fade it has.
+  useEffect(() => {
+    const element = box.current;
+    const before = drawnFor.current;
+    if (!element || fadeKey === undefined || fadeKey === before) return;
+    drawnFor.current = fadeKey;
+    let fading: Animation | undefined;
+    const cancel = whenPainted(() => (fading = fadeIn(element, getComputedStyle(element))));
+    return () => {
+      // A fade not run to its end (another key within 400 ms; StrictMode's second run; the first
+      // frame not yet painted) is owed to the key that follows.
+      if (fading?.playState !== 'finished') drawnFor.current = before;
+      cancel?.();
+      fading?.cancel();
+    };
+  }, [fadeKey]);
 
   return (
     <div
