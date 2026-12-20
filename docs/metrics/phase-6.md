@@ -719,11 +719,11 @@ Từ T-623 (PR #1915), danh sách Lịch hẹn vẽ tới trăm dòng chứa l�
 |---|---:|---:|---:|---:|---|
 | Tháng 10/2026, đặt 01/10 | 814 / 815–819 | hết | 217 ms (214–221) | 105 ms (104–113) | ≤ 300 ms (`appointments.next-month`) ✅ |
 | Tháng 10/2026, đặt 31/10 | 31 / 820–824 | 100 | 106 ms (102–107) | 103 ms (103–108) | ≤ 300 ms ✅ |
-| Năm 2026, cũ nhất trước, đặt 12/10 (hôm nay, như `appointments.next-year` của probe) | 7 473 / 8 107–8 111 | 7 500 | **1 520 ms** ❌ (1 275–1 584) | 118 ms (116–125) | ≤ 300 ms (`appointments.next-year`) |
+| Năm 2026, cũ nhất trước, đặt 12/10 (hôm nay) | 7 473 / 8 107–8 111 | 7 500 | **1 520 ms** ❌ (1 275–1 584) | 118 ms (116–125) | ≤ 300 ms (`appointments.next-year`) |
 | Năm 2026, mới nhất trước, đặt 01/01 | 8 111 / 8 112–8 116 | hết | **1 497 ms** ❌ (1 281–1 710) | 114 ms (110–117) | ≤ 300 ms |
 
 - **Kỳ Tháng:** đặt lịch đầu tháng hiện tại vẽ cả tháng (≈ 815 dòng), gấp đôi thời gian (+112 ms), vẫn dưới ngưỡng. Lịch nằm trong trăm dòng đầu thì hai bản như nhau.
-- **Kỳ Năm vượt ngưỡng ≈ 5 lần:** lịch vừa đặt nằm gần cuối danh sách năm (cũ nhất trước mà đặt hôm nay, hay mới nhất trước mà đặt đầu năm), nên bảng vẽ 7 500–8 100 dòng, 1,3–1,7 s mỗi lần đặt; bản tắt 114–118 ms. Probe exe đo `appointments.next-year` đúng theo cách thứ nhất, nên lần chạy probe sau sẽ báo vượt ngưỡng này.
+- **Kỳ Năm vượt ngưỡng ≈ 5 lần:** lịch vừa đặt nằm gần cuối danh sách năm (cũ nhất trước mà đặt hôm nay, hay mới nhất trước mà đặt đầu năm), nên bảng vẽ 7 500–8 100 dòng, 1,3–1,7 s mỗi lần đặt; bản tắt 114–118 ms. Probe exe đo `appointments.next-year` gần như cách thứ nhất ("Tạo lịch hẹn tiếp theo" ở danh sách năm cũ nhất trước, đặt vào hôm nay của máy, sau mọi lịch của dữ liệu tải), nên lịch đó cũng nằm cuối danh sách và lần chạy probe sau trên exe dự kiến vượt ngưỡng này; chưa đo trên exe.
 - **Luật giữ nguyên** theo lựa chọn của Owner 19/12; T-636 chỉ đo. Đổi cách đưa lịch đó vào tầm nhìn cho tốn ít dòng hơn (vd. ở kỳ Năm) là quyết định của Owner.
 
 ## Kiểm tra trên `main`
