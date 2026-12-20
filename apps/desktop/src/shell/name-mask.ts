@@ -1,6 +1,9 @@
-import { searchText } from '@p2c/domain';
+import { formatNumber, searchText } from '@p2c/domain';
 import { notify } from '../data/listeners';
-// Not `t`: e2e loads this module, which must not reach `@p2c/db`; the dots are alike in each language.
+// Not `t`: e2e loads this module, which must not reach `@p2c/db`; the dots are alike in each
+// language, the number of rows alike (`alikeNumber`) read in the language of the run.
+import { en } from '../i18n/en';
+import { appLanguage } from '../i18n/language';
 import { vi } from '../i18n/vi';
 
 /**
@@ -36,24 +39,45 @@ export function maskName(name: string): string {
 
 /**
  * What a row's button or link says after its name, apart from rows whose name reads alike as search
- * reads it (DR6-184): nothing, or the words of `tells` in order, each for the rows still alike.
+ * reads it (DR6-184): nothing, or the words of `tells` in order, each for the rows still alike;
+ * rows alike in every word, then their number among them in the order of `rows` (DS-86), so that
+ * two rows never share a name. A row is found as `rows` holds it, not by its fields: a copy, or a
+ * row not given, gets nothing.
  */
 export function namesApart<R>(
   rows: readonly R[],
   name: (row: R) => string,
   tells: readonly ((row: R) => string)[],
 ): (row: R) => string[] {
-  const depth = apartDepth(rows, name, tells);
-  return (row) => tells.slice(0, depth(row)).map((tell) => tell(row));
+  const { depth, number } = apart(rows, name, tells);
+  return (row) => {
+    const words = tells.slice(0, depth.get(row) ?? 0).map((tell) => tell(row));
+    const n = number.get(row);
+    return n === undefined ? words : [...words, alikeNumber(n)];
+  };
 }
 
-/** How many of `tells` each row needs (`namesApart`): 0 to `tells.length`. */
+/**
+ * How many of `tells` each row needs (`namesApart`): 0 to `tells.length`, a row alike in every
+ * word with another needing them all; found as `namesApart` finds a row.
+ */
 export function apartDepth<R>(
   rows: readonly R[],
   name: (row: R) => string,
   tells: readonly ((row: R) => string)[],
 ): (row: R) => number {
+  const { depth } = apart(rows, name, tells);
+  return (row) => depth.get(row) ?? 0;
+}
+
+/** Each row's depth, and the number of each row alike in every word with another, from 1. */
+function apart<R>(
+  rows: readonly R[],
+  name: (row: R) => string,
+  tells: readonly ((row: R) => string)[],
+): { depth: Map<R, number>; number: Map<R, number> } {
   const depth = new Map<R, number>();
+  const number = new Map<R, number>();
   let key = (row: R) => searchText(name(row));
   let left = rows;
   for (let level = 0; left.length > 0; level += 1) {
@@ -63,11 +87,26 @@ export function apartDepth<R>(
     const alike = left.filter((row) => count.get(keys.get(row)!)! > 1);
     for (const row of left) depth.set(row, level);
     const tell = tells[level];
-    if (!tell) break;
+    if (!tell) {
+      const seen = new Map<string, number>();
+      for (const row of alike) {
+        const n = (seen.get(keys.get(row)!) ?? 0) + 1;
+        seen.set(keys.get(row)!, n);
+        number.set(row, n);
+      }
+      break;
+    }
     key = (row) => JSON.stringify([keys.get(row), tell(row)]);
     left = alike;
   }
-  return (row) => depth.get(row) ?? 0;
+  return { depth, number };
+}
+
+/** "số 2": the last word of a row alike in every word with another, in the language of the run. */
+function alikeNumber(n: number): string {
+  const english = appLanguage() === 'en' ? en['nameMask.alikeNumber'] : undefined;
+  const message = typeof english === 'string' ? english : vi['nameMask.alikeNumber'];
+  return message.replace('{number}', formatNumber(n));
 }
 
 /** Whether names are masked, for the run of the app; every screen listens to it. */

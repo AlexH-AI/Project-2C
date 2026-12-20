@@ -55,6 +55,8 @@ export const vi = {
   'nameMask.offToast': 'Đã hiện lại tên khách hàng',
   'nameMask.dots': '•••',
   'nameMask.hidden': 'đã ẩn',
+  // The last word of a button or a link whose row is alike in every word with another (DS-86).
+  'nameMask.alikeNumber': 'số {number}',
   // The command bar (VA8, mockup search-rm-team.html #palette): {mod}K on every screen, or the
   // magnifier of the toolbar. The words of a command are other ways to find it.
   'palette.open': 'Tìm hay chạy lệnh ({mod}K)',

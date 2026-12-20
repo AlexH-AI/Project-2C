@@ -44,6 +44,7 @@ export const en: EnglishMessages = {
   'nameMask.offToast': 'Customer names shown again',
   'nameMask.dots': '•••',
   'nameMask.hidden': 'hidden',
+  'nameMask.alikeNumber': 'no. {number}',
   'palette.open': 'Search or run a command ({mod}K)',
   'palette.label': 'Command bar',
   'palette.placeholder': 'Find a customer, RM, screen or command…',

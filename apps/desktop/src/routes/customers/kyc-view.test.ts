@@ -468,15 +468,33 @@ describe('kycTimeline', () => {
     const moves = [move('t1', day(9, 5)), move('t2', day(9, 5))];
 
     expect(shape(kycTimeline(moves, day5))).toEqual(['note:n2', 'stage:t2', 'note:n1', 'stage:t1']);
-    // t2 led to by m1, recorded after n1: in its place as saved, m1 at the foot of the day.
+    // t2 led to by m1, recorded after n1: in its place as saved, m1 under it (DS-92); m2, which
+    // moved no stage, at the foot of the day.
     const led = [moves[0]!, { ...moves[1]!, appointmentId: 'm1' }];
-    expect(shape(kycTimeline(led, day5, [meeting('m1', day(9, 5), 'MET')]))).toEqual([
+    const meetings = [meeting('m1', day(9, 5), 'MET'), meeting('m2', day(9, 5), 'NO_SHOW')];
+    expect(shape(kycTimeline(led, day5, meetings))).toEqual([
       'note:n2',
       'stage:t2',
+      'meeting:m1',
       'note:n1',
       'stage:t1',
-      'meeting:m1',
+      'meeting:m2',
     ]);
+  });
+
+  // DS-92: a meeting's outcome is saved with the stage change it leads to, so it stands where that
+  // was saved, not under a change by hand saved before it.
+  it('puts a meeting recorded after a change by hand above it, under the change it led to', () => {
+    const moves = [
+      move('t1', day(9, 5)),
+      { ...move('t2', day(9, 5)), from: 'N4' as const, to: 'N3' as const },
+      { ...move('t3', day(9, 5)), from: 'N3' as const, to: 'N2' as const, appointmentId: 'm1' },
+    ];
+    const events = kycTimeline(moves, kyc({ recordingOrder: ['t1', 't2', 't3'] }), [
+      meeting('m1', day(9, 5), 'MET'),
+    ]);
+
+    expect(shape(events)).toEqual(['stage:t3', 'meeting:m1', 'stage:t2', 'stage:t1']);
   });
 
   it('adds the appointments, numbering the meetings held, each under its stage change', () => {
@@ -813,6 +831,16 @@ describe('extractionLabels', () => {
       'AI trích xuất · 14/09/2026 · ghi chú thứ 2',
       'AI trích xuất · 14/09/2026 · ghi chú thứ 1',
       'AI trích xuất · 15/09/2026',
+    ]);
+  });
+
+  // DS-86: a note read again (a copy) is named by its id, as the one of the list.
+  it('names a copy of a note as the note itself', () => {
+    const notes = [note('n1', day(9, 14)), note('n2', day(9, 14))];
+    const label = extractionLabels(notes, ['n1', 'n2']);
+    expect(notes.map((one) => label({ ...one }))).toEqual([
+      'AI trích xuất · 14/09/2026 · ghi chú thứ 1',
+      'AI trích xuất · 14/09/2026 · ghi chú thứ 2',
     ]);
   });
 });

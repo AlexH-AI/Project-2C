@@ -377,6 +377,44 @@ test('Lịch hẹn mới finds a customer by the real name, shown masked; the do
   for (const area of dots) expect(await lowestContrast(area), 'glass').toBeGreaterThanOrEqual(4.5);
 });
 
+// DS-86: two lịch of one customer on one day, no time, one status are alike in every word: the
+// buttons that open them, in the list and the day, end with their number among them, masked too.
+test('two lịch of one customer alike in every word read apart by their number, masked too', async ({
+  page,
+}) => {
+  const name = 'Ửng Trùng Lịch';
+  await createKycCustomer(page, name);
+  await go(page, 'Lịch hẹn');
+  await kinds(page).getByRole('radio', { name: 'Ngày' }).click();
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Lịch hẹn mới' });
+    await dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(name);
+    await dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
+    await dialog.getByRole('textbox', { name: /^Ngày/ }).fill('15/9');
+    await dialog.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+    await dialog.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  const day = page.getByRole('region', { name: /^Trong ngày/ });
+  for (const shown of [name, maskName(name)]) {
+    if (shown !== name) await eye(page).click();
+    for (const area of [list(page), day]) {
+      const buttons = area.getByRole('button', {
+        name: new RegExp(`^${shown.replaceAll('.', '\\.')} · 15/09/2026 · `),
+      });
+      await expect(buttons).toHaveCount(2);
+      const labels = await buttons.evaluateAll((all) =>
+        all.map((b) => b.getAttribute('aria-label') ?? ''),
+      );
+      expect(labels.map((label) => label.split(' · ').at(-1)).sort()).toEqual(['số 1', 'số 2']);
+      // Alike up to the number: the code and the status said in each.
+      expect(new Set(labels.map((label) => label.replace(/ · số \d$/u, ''))).size).toBe(1);
+    }
+  }
+  await eye(page).click();
+});
+
 test('Xuất Excel of Báo cáo writes the file masked as unmasked, names in full', async ({
   page,
 }) => {

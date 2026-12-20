@@ -229,7 +229,7 @@ export function shownLines(text: string): string {
 /**
  * AI trích xuất of each note the RM wrote (`extractionButton`), one per note of the timeline: named by
  * its day, then, among notes of one day, by the order they were saved (DR6-184, CLR6-D5), which
- * `recordingOrder` of `TimelineKyc` gives.
+ * `recordingOrder` of `TimelineKyc` gives. A note is found by its id: a copy is named as it is.
  */
 export function extractionLabels(
   notes: readonly KycNoteRecord[],
@@ -251,12 +251,19 @@ export function extractionLabels(
   const apart = namesApart(written, dayOf, [
     (note) => t('extraction.order', { number: order.get(note.id) ?? 0 }),
   ]);
-  return (note) => joinParts([t('extraction.button'), dayOf(note), ...apart(note)]);
+  const named = new Map(
+    written.map((note) => [
+      note.id,
+      joinParts([t('extraction.button'), dayOf(note), ...apart(note)]),
+    ]),
+  );
+  return (note) => named.get(note.id) ?? joinParts([t('extraction.button'), dayOf(note)]);
 }
 
 /**
- * Records carry a day, not a time: on one day a meeting comes before the stage change it led to,
- * then the stage changes and KYC come as they were saved (`recordingOrder`, DR6-190).
+ * Records carry a day, not a time: on one day the stage changes and KYC come as they were saved
+ * (`recordingOrder`, DR6-190), a meeting just before the stage change it led to, saved with its
+ * outcome (DS-92). Of any other meeting the data keeps no time of its outcome: before them all.
  */
 const RANK = { meeting: -1, stage: 0, note: 0, version: 0 } as const;
 
@@ -339,8 +346,14 @@ export function kycTimeline(
   appointments: readonly AppointmentRecord[] = [],
 ): TimelineEvent[] {
   const savedAt = savedOrder(kyc.recordingOrder);
+  const ledTo = new Map(
+    transitions.flatMap(({ id, appointmentId }) => (appointmentId ? [[appointmentId, id]] : [])),
+  );
   const events: Ordered[] = [
-    ...meetingEvents(appointments).map((event) => ({ event, order: 0 })),
+    ...meetingEvents(appointments).map((event) => {
+      const move = ledTo.get(event.id);
+      return { event, order: move === undefined ? -1 : savedAt(move) };
+    }),
     ...transitions.map((transition) => ({
       event: { kind: 'stage' as const, id: transition.id, date: transition.date, transition },
       order: savedAt(transition.id),
@@ -353,8 +366,8 @@ export function kycTimeline(
     .sort(
       (a, b) =>
         compareDates(b.event.date, a.event.date) ||
-        RANK[b.event.kind] - RANK[a.event.kind] ||
-        b.order - a.order,
+        b.order - a.order ||
+        RANK[b.event.kind] - RANK[a.event.kind],
     )
     .map(({ event }) => event);
 }
