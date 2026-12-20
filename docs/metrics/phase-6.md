@@ -706,6 +706,26 @@ Bấm giờ lại "mở lại ≤ 1 s" sau phần sửa của DS-23 (Issue #1569
 - **Tổng quan và mốc 740 ms:** gọi exe → trang bắt đầu ≈ 280 ms và `p2c:data-open` ≈ 315 ms chỉ để lại ≈ 140 ms cho vẽ, bố cục và khung hình đầu, trong khi chỉ đọc bốn bảng của màn đã ≈ 100 ms khi gắn debugger. Mốc G7 617 ms gần Cài đặt của exe `5215b2e`, L4 717 ms gần Tổng quan (mục T-523), mà luật ≤ 740 ms đặt một mốc cho cả hai màn.
 - **Lối ra (b)** của Issue #1569: đã bỏ "Hiện" ở màn đầu và sửa một phần chậm profile chỉ ra, vẫn không Đạt mốc 740 ms ở cả hai màn. Dừng `CẦN OWNER` (27/11). Owner chọn "b) Mốc mới + Issue đọc hẹp (đề xuất)", mốc "Đạt" mới của thời gian mở lại app là "≤ 1 s mọi màn" (trung vị gọi exe → LCP của mọi màn, cả Tổng quan và Cài đặt, ≤ 1 000 ms, thay mốc 740 ms; 27/11, https://github.com/AlexH-AI/Project-2C/issues/1569#issuecomment-7223800230; không chọn "a) PR ghi số và phần sửa"). Theo mốc đó T-525 Đạt. Issue câu đọc hẹp của viên "Lưu ý" ở packages/db: tạo khi Owner bảo (Cài đặt tốt nhất ≈ 713 ms, số "trần").
 
+### Đặt lịch khi danh sách vẽ tới dòng đang chọn (T-636, 20/12/2026)
+
+Từ T-623 (PR #1915), danh sách Lịch hẹn vẽ tới trăm dòng chứa lịch vừa đặt khi lịch đó nằm ngoài các dòng đang hiện. Ghi chú [DS-90] của sổ (review PR #1919) hỏi chi phí vẽ thêm đó; Owner 19/12 chọn đo trên dữ liệu tải 1×, ghi số ở đây và giữ luật (Issue #1933).
+
+- **Máy:** Home PC `DESKTOP-KDURKJP` (i9-12900K, 32 GB RAM, Windows 11 Pro 26300), 20/12. Các phiên `auto-issues` khác vẫn mở, máy không rảnh hẳn.
+- **Bản đo:** bản web (`vite build`) của nhánh T-636 (`main` `a8a5db9` cộng T-636), Edge 159 headless qua Playwright, cửa sổ 1 440 × 900, "Giảm chuyển động", ngày ghim 12/10/2026 (`VITE_DEMO_ANCHOR`). Hai bản cùng code: **bật** (luật như `main`) và **tắt** (bản tạm, không commit: `DataTable` không đưa dòng đang chọn vào phép đếm, danh sách giữ trăm dòng như trước T-623). Không đo trên exe: probe exe cần cửa sổ ở trên cùng suốt lần đo.
+- **Dữ liệu:** `node tools/load-data.mjs` ở nhánh này (neo 12/10/2026, seed 6, `tables` sha256 `01e25902…80cd8ad`), Nhập backup ở Cài đặt, Góc nhìn Toàn bộ: tháng 10/2026 có 814 lịch, năm 2026 có 8 106 trước lần đặt đầu; mỗi lần đặt thêm một.
+- **Cách đo:** như `appointments.next-*` của probe (`e2e/perf/README.md`): trong trang, từ lần bấm "Tạo lịch hẹn" của hộp "Lịch hẹn mới" tới khung hình sau khi hộp đóng và phần chi tiết hiện lịch vừa đặt (cùng lần vẽ đó vẽ danh sách). Trước mỗi lần, màn Lịch hẹn mở lại (trăm dòng đầu, mới nhất trước); mỗi lần một KH khác, trigger "Hội thảo / sự kiện", không giờ. 5 lần mỗi ô, trung vị (min–max).
+
+| Ca | Lịch vừa đặt ở dòng / tổng | Dòng vẽ khi bật | Bật | Tắt | Ngưỡng |
+|---|---:|---:|---:|---:|---|
+| Tháng 10/2026, đặt 01/10 | 814 / 815–819 | hết | 217 ms (214–221) | 105 ms (104–113) | ≤ 300 ms (`appointments.next-month`) ✅ |
+| Tháng 10/2026, đặt 31/10 | 31 / 820–824 | 100 | 106 ms (102–107) | 103 ms (103–108) | ≤ 300 ms ✅ |
+| Năm 2026, cũ nhất trước, đặt 12/10 (hôm nay) | 7 473 / 8 107–8 111 | 7 500 | **1 520 ms** ❌ (1 275–1 584) | 118 ms (116–125) | ≤ 300 ms (`appointments.next-year`) |
+| Năm 2026, mới nhất trước, đặt 01/01 | 8 111 / 8 112–8 116 | hết | **1 497 ms** ❌ (1 281–1 710) | 114 ms (110–117) | ≤ 300 ms |
+
+- **Kỳ Tháng:** đặt lịch đầu tháng hiện tại vẽ cả tháng (≈ 815 dòng), gấp đôi thời gian (+112 ms), vẫn dưới ngưỡng. Lịch nằm trong trăm dòng đầu thì hai bản như nhau.
+- **Kỳ Năm vượt ngưỡng ≈ 5 lần:** lịch vừa đặt nằm gần cuối danh sách năm (cũ nhất trước mà đặt hôm nay, hay mới nhất trước mà đặt đầu năm), nên bảng vẽ 7 500–8 100 dòng, 1,3–1,7 s mỗi lần đặt; bản tắt 114–118 ms. Probe exe đo `appointments.next-year` gần như cách thứ nhất ("Tạo lịch hẹn tiếp theo" ở danh sách năm cũ nhất trước, đặt vào hôm nay của máy, sau mọi lịch của dữ liệu tải), nên lịch đó cũng nằm cuối danh sách và lần chạy probe sau trên exe dự kiến vượt ngưỡng này; chưa đo trên exe.
+- **Luật giữ nguyên** theo lựa chọn của Owner 19/12; T-636 chỉ đo. Đổi cách đưa lịch đó vào tầm nhìn cho tốn ít dòng hơn (vd. ở kỳ Năm) là quyết định của Owner.
+
 ## Kiểm tra trên `main`
 
 _Điền cuối phase._

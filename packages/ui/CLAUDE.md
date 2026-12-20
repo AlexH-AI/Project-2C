@@ -64,5 +64,5 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `motion.ts` — RISE_STEPS, riseStep, RISE_MS, calmMotion, layerState, GONE_MS, glide, COUNT_MS, counter, openFrom; types LayerState, CountClock, Counter
   - `period-panel.ts` — panelAnchor, panelPage, gridMove; types PanelCell, PanelPage
   - `show-more.ts` — SHOW_MORE_STEP, showMore; types ShowMoreFoot
-  - `table-view.ts` — sorts, rowState, tableView; types ColumnSorting
+  - `table-view.ts` — sorts, rowState, shownRows, tableView; types ColumnSorting, RowChoice, ShownRows
 <!-- codemap:end -->

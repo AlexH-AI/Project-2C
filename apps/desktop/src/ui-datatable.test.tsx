@@ -51,6 +51,28 @@ describe('DataTable', () => {
     expect(current(table('binh'))).toEqual(['Bình']);
     expect(current(table())).toEqual([]);
   });
+
+  // Review of PR 1831: a row chosen from outside the table may lie past its first hundred.
+  it('draws the hundreds down to the row of `selectedId`, at 150 of 250 the first 200', () => {
+    const rows = Array.from({ length: 250 }, (_, at) => ({ id: `r${at}`, name: `Tên ${at}` }));
+    const html = renderToStaticMarkup(
+      <DataTable
+        label="Lịch"
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        selectedId="r150"
+        moreLabels={{
+          shown: (shown, total) => `${shown} / ${total}`,
+          more: () => '',
+          all: () => '',
+        }}
+      />,
+    );
+    expect(html.match(/<tr[\s>]/g)).toHaveLength(1 + 200);
+    expect(html).toMatch(/<tr[^>]*aria-current="true"[^>]*><td[^>]*>Tên 150</);
+    expect(html).toContain('200 / 250');
+  });
 });
 
 describe('DataTable with no row', () => {
