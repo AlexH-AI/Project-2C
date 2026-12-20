@@ -600,3 +600,26 @@ test('a refusal of Dời lịch saved again comes into view and takes the focus 
   await expect(alert).toBeInViewport();
   await expect(alert).toBeFocused();
 });
+
+// DS-89 (review of PR 1913): a refusal saved by Enter in a field leaves the focus there (DR6-189).
+// In a low window, the refusal come into view, the field holding the focus is in view too, not
+// pushed out of it by that scroll.
+test('a refusal saved by Enter in a field of a low window comes into view, the field kept in view and focused', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 440 });
+  await (await openPlanned(page)).getByRole('button', { name: 'Dời lịch' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Dời lịch' });
+  const reason = dialog.getByRole('textbox', { name: /^Lý do dời/ });
+  await dialog.getByRole('textbox', { name: /^Ngày mới/ }).fill('1/10');
+  await pasteAsIs(reason, 'Bận\u0000 tuần này');
+  await reason.press('Enter');
+  const alert = dialog.getByRole('alert');
+  await nextFrame(page);
+  await expect(alert).toHaveText(
+    'Chữ có ký tự không lưu được (ký tự NUL hoặc ký tự hỏng khi dán): xóa ký tự đó rồi lưu lại.',
+  );
+  await expect(alert).toBeInViewport();
+  await expect(reason).toBeInViewport({ ratio: 1 });
+  await expect(reason).toBeFocused();
+});

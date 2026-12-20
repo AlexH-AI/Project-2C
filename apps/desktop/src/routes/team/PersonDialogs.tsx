@@ -22,6 +22,7 @@ import { errorMessage, t } from '../../i18n';
 import { useMasked } from '../../shell/NameMask';
 import { useTrashUndo } from '../../shell/Toasts';
 import { ALERT } from '../classes';
+import { FailureAlert, useSaveFailure } from '../customers/CustomerDialogs';
 import { inUseHelp, retriesDelete } from './team-view';
 
 const ROLE_CHOICES = PERSON_ROLES.map((role) => ({ value: role, label: role }));
@@ -29,8 +30,8 @@ const ROLE_CHOICES = PERSON_ROLES.map((role) => ({ value: role, label: role }));
 /** RM and TL belong to a team; IS / BD / BDM are shared by every team (D8). The commands' rule. */
 const needsTeam = (role: PersonRole) => ROLES_WITH_TEAM.includes(role);
 
-/** Where a refused save shows its reason: on the field it is about, else above the buttons. */
-type Errors = { readonly name?: string; readonly team?: string; readonly form?: string };
+/** A refused save's reason on the field it is about; one no field owns is the dialog's failure. */
+type Errors = { readonly name?: string; readonly team?: string };
 
 /** Mockup 9a: a new person (`person` omitted) or changes to one, with a way to delete them. */
 export function PersonDialog({
@@ -55,6 +56,7 @@ export function PersonDialog({
   const [role, setRole] = useState<PersonRole>(person?.role ?? defaultRole);
   const [teamId, setTeamId] = useState(person ? (person.teamId ?? '') : (defaultTeamId ?? ''));
   const [errors, setErrors] = useState<Errors>({});
+  const { failure, setFailure } = useSaveFailure();
   // "Xóa nhân sự" leaves the dialog for 9b, and with it the changes not saved: it asks first (issue
   // 144). Going on is a button of its own, in the question: clicked again, or twice at once, "Xóa
   // nhân sự" only asks (review of PR 841). The name as saving keeps it: a space at its end is no
@@ -67,6 +69,7 @@ export function PersonDialog({
       teamId !== (person.teamId ?? ''));
   const edited = () => {
     setErrors({});
+    setFailure(undefined);
     setAsked(false);
   };
 
@@ -84,7 +87,7 @@ export function PersonDialog({
       if (code === 'NAME_REQUIRED' || code === 'PERSON_NAME_TAKEN') setErrors({ name: message });
       else if (code === 'TEAM_REQUIRED' || code === 'TEAM_NOT_FOUND' || code === 'TEAM_NOT_ALLOWED')
         setErrors({ team: message });
-      else setErrors({ form: message });
+      else setFailure(message);
     }
   };
 
@@ -109,6 +112,7 @@ export function PersonDialog({
         </>
       }
     >
+      {failure && <FailureAlert>{failure}</FailureAlert>}
       <TextField
         label={t('person.name')}
         value={name}
@@ -147,11 +151,6 @@ export function PersonDialog({
         required={needsTeam(role)}
       />
       <span className="text-xs text-fg-3">{t('person.help')}</span>
-      {errors.form && (
-        <p role="alert" className={`${ALERT} border-danger text-danger`}>
-          {errors.form}
-        </p>
-      )}
       {asked && onDelete && (
         <div className={`${ALERT} flex flex-wrap items-center gap-2 border-warn`}>
           <span role="alert" className="min-w-0 flex-1">
@@ -183,7 +182,7 @@ export function DeletePersonDialog({
   const undo = useTrashUndo();
   const usage = useQuery(useCallback((db: Database) => personUsage(db, person.id), [person.id]));
   const masked = useMasked();
-  const [error, setError] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   const [final, setFinal] = useState(false);
   const inUse = isPersonInUse(usage);
 
@@ -193,9 +192,9 @@ export function DeletePersonDialog({
       data.run((db) => softDeletePerson(db, person.id));
       undo('person', person.id);
       onClose();
-    } catch (failure) {
-      setError(errorMessage(failure));
-      setFinal(!retriesDelete(failure));
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setFinal(!retriesDelete(error));
     }
   };
 
@@ -211,7 +210,8 @@ export function DeletePersonDialog({
         <>
           <Button onClick={onClose}>{t('team.close')}</Button>
           {/* Off from the start for a person in use; refused for good, by `aria-disabled`, as its
-              own click turned it off: it keeps the focus (DR6-186). */}
+              own click turned it off: it keeps its place in the Tab order (DR6-186), the refusal
+              taking the focus (DR6-189). */}
           <Button
             type="submit"
             variant="danger"
@@ -223,6 +223,7 @@ export function DeletePersonDialog({
         </>
       }
     >
+      {failure && <FailureAlert>{failure}</FailureAlert>}
       {inUse ? (
         <>
           <div role="alert" className={`${ALERT} border-danger text-danger`}>
@@ -255,11 +256,6 @@ export function DeletePersonDialog({
         </>
       ) : (
         <p className="m-0">{t('person.deleteBody')}</p>
-      )}
-      {error && (
-        <p role="alert" className={`${ALERT} border-danger text-danger`}>
-          {error}
-        </p>
       )}
     </Dialog>
   );

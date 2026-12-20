@@ -94,7 +94,8 @@ export function InvalidAlert({ count }: { count: number }) {
  * The red box a dialog shows when saving failed or its form cannot be read. It sits at the top of
  * the dialog and Lưu at its foot, so in a dialog that scrolls it comes into view as it shows, and
  * takes the focus unless a field has it (DR6-189); again at each save that failed, its message a
- * new node of `useSaveFailure` each time, the same words or not (T-584, T-622).
+ * new node of `useSaveFailure` each time, the same words or not (T-584, T-622). A field keeping the
+ * focus is brought back into view after it, the box as much as the room left allows (DS-89).
  */
 export function FailureAlert({ children }: { children: ReactNode }) {
   const box = useRef<HTMLParagraphElement>(null);
@@ -102,9 +103,9 @@ export function FailureAlert({ children }: { children: ReactNode }) {
     const alert = box.current;
     if (!alert) return;
     alert.scrollIntoView({ block: 'nearest' });
-    if (!document.activeElement?.matches('input, textarea, select')) {
-      alert.focus({ preventScroll: true });
-    }
+    const field = document.activeElement;
+    if (field?.matches('input, textarea, select')) field.scrollIntoView({ block: 'nearest' });
+    else alert.focus({ preventScroll: true });
   }, [children]);
   return (
     <p ref={box} tabIndex={-1} role="alert" className={`${ALERT} border-danger text-danger`}>

@@ -12,6 +12,7 @@ import { Button, Dialog, NavIcon, TextField } from '@p2c/ui';
 import { useAppData, useTables } from '../../data/AppDataContext';
 import { errorMessage, t } from '../../i18n';
 import { useToast, useTrashUndo } from '../../shell/Toasts';
+import { FailureAlert, useSaveFailure } from '../customers/CustomerDialogs';
 import { MoneyField } from '../MoneyField';
 import { formatAmountCompact, formRefusal, sentenceOnly } from '../money-view';
 import { retriesDelete, targetChange, targetField, targetRead } from './team-view';
@@ -239,14 +240,15 @@ export function TeamDialog({
 }
 
 /**
- * Soft-deletes a team; one that still has people is refused with the reason, and Xóa stays off
- * unless the refusal says to try again: off by `aria-disabled`, as its own click turned it off, so
- * it keeps the focus (DR6-186).
+ * Soft-deletes a team; one that still has people is refused with the reason, which comes into view
+ * and takes the focus as every dialog's failure does (DR6-189). Xóa stays off unless the refusal
+ * says to try again: off by `aria-disabled`, as its own click turned it off, so that it keeps its
+ * place in the Tab order (DR6-186).
  */
 export function DeleteTeamDialog({ team, onClose }: { team: Team; onClose: () => void }) {
   const data = useAppData();
   const undo = useTrashUndo();
-  const [error, setError] = useState<string>();
+  const { failure, setFailure } = useSaveFailure();
   const [final, setFinal] = useState(false);
 
   const remove = () => {
@@ -255,9 +257,9 @@ export function DeleteTeamDialog({ team, onClose }: { team: Team; onClose: () =>
       data.run((db) => softDeleteTeam(db, team.id));
       undo('team', team.id);
       onClose();
-    } catch (failure) {
-      setError(errorMessage(failure));
-      setFinal(!retriesDelete(failure));
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setFinal(!retriesDelete(error));
     }
   };
 
@@ -277,12 +279,8 @@ export function DeleteTeamDialog({ team, onClose }: { team: Team; onClose: () =>
         </>
       }
     >
+      {failure && <FailureAlert>{failure}</FailureAlert>}
       <p className="m-0">{t('team.deleteBody')}</p>
-      {error && (
-        <p role="alert" className="m-0 text-danger">
-          {error}
-        </p>
-      )}
     </Dialog>
   );
 }

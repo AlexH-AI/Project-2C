@@ -50,6 +50,12 @@ interface TextFieldProps {
    * (mockup #money), each a button.
    */
   offers?: ReactNode;
+  /**
+   * The field stands straight on a card, not in a dialog: its error is on a fill of its own colour
+   * (`label-fill`), as the red sentences of a card are, since bare it reads under 4.5:1 over the
+   * brightest glass of macOS (DS-95).
+   */
+  onCard?: boolean;
 }
 
 const NOTE_CLASS = {
@@ -57,6 +63,9 @@ const NOTE_CLASS = {
   read: 'text-xs text-fg-2 tabular-nums',
   help: 'text-xs text-fg-3',
 } as const satisfies Record<FieldNote['tone'], string>;
+
+/** The error of a field on a card: a block of the fill as wide as its words, the app's `RED_BLOCK`. */
+const CARD_ERROR = `${NOTE_CLASS.error} label-fill w-fit rounded-field px-2 py-1`;
 
 /**
  * Labelled text input (mockup components.html 02), one line unless `rows` is set, with its error,
@@ -83,6 +92,7 @@ export function TextField({
   unit,
   guide,
   offers,
+  onCard,
 }: TextFieldProps) {
   const id = useId();
   const { notes, describedBy: lines } = fieldNotes(id, { error, hint, help });
@@ -91,7 +101,11 @@ export function TextField({
   const guideId = guide ? `${id}-guide` : undefined;
   const own = [end, guideId, lines].filter(Boolean).join(' ') || undefined;
   const note = ({ id: noteId, tone, text }: FieldNote) => (
-    <span key={tone} id={noteId} className={NOTE_CLASS[tone]}>
+    <span
+      key={tone}
+      id={noteId}
+      className={tone === 'error' && onCard ? CARD_ERROR : NOTE_CLASS[tone]}
+    >
       {tone === 'error' && <ErrorMark />}
       {text}
     </span>

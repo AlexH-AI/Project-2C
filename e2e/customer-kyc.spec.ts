@@ -481,6 +481,43 @@ test('the frame of a refused save goes as soon as the note or its day is typed a
   await expect(dialog).toBeVisible();
 });
 
+// DS-89 (review of PR 1913): 3f, a fact the AI proposed, keeps the refusal of its last save until
+// the value changes, as every dialog does: saved with no value, then given one, nothing says the
+// value is missing any more.
+test('the refusal of 3f saved with no value goes as soon as a value is typed (DS-89)', async ({
+  page,
+}) => {
+  await createCustomer(page);
+  const text = 'Hai vợ chồng đã kết hôn, có 2 con đang học cấp 1.';
+  await page.getByRole('button', { name: '+ Ghi chú KYC' }).click();
+  const write = page.getByRole('dialog', { name: `Ghi chú KYC · ${NAME}` });
+  await write.getByRole('textbox', { name: 'Ghi chú' }).fill(text);
+  await write.getByRole('button', { name: 'Lưu ghi chú' }).click();
+  await expect(write).toBeHidden();
+  const note = page
+    .getByRole('region', { name: 'Dòng thời gian' })
+    .getByRole('listitem')
+    .filter({ hasText: text });
+  await note.getByRole('button', { name: 'AI trích xuất' }).click();
+  await note
+    .getByRole('list', { name: 'Đề xuất của AI' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Tình trạng hôn nhân' })
+    .getByRole('button', { name: 'Xác nhận' })
+    .click();
+
+  const dialog = page.getByRole('dialog', { name: '+ Dữ kiện · Tình trạng hôn nhân' });
+  const value = dialog.getByRole('textbox', { name: 'Giá trị' });
+  await value.fill('');
+  await dialog.getByRole('button', { name: 'Xác nhận dữ kiện' }).click();
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveText('Nhập giá trị.');
+  await value.fill('Đã kết hôn');
+  await expect(alert).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Xác nhận dữ kiện' }).click();
+  await expect(dialog).toBeHidden();
+});
+
 // DR6-109: the dialog sends the note as typed. The command checks it can be stored before dropping
 // U+200B, so the halves of an emoji around it are refused, never joined into the emoji and saved.
 test('refuses a note broken in a paste as the command does (7a, DR6-109)', async ({ page }) => {

@@ -170,6 +170,7 @@ export function KycWebSession({
               ? t(`aiPanel.web.refused.${web.refused}`, { count: MAX_AI_RAW_OUTPUT })
               : undefined
           }
+          onCard
         />
       </div>
       <div className={ROW}>
