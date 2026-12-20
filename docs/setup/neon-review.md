@@ -31,7 +31,7 @@ Không thêm luật cho `worker` (lệnh nội bộ). Luật `PowerShell(agy -p 
 
 ## 4. Thư mục gốc và một lần chạy
 
-- Gốc: `C:\workspace\neon-review\` (biến môi trường `NEON_REVIEW_ROOT` để đổi; test dùng thư mục tạm). Lệnh từ chối khi gốc nằm trong một worktree của repo, hay trong thư mục người dùng (`agy` bị chặn ghi ở đó, mục 6 (g)): gốc mặc định ngoài Windows (`~/neon-review`) vì vậy luôn bị từ chối, đặt `NEON_REVIEW_ROOT` ra ngoài thư mục người dùng.
+- Gốc: `C:\workspace\neon-review\` (biến môi trường `NEON_REVIEW_ROOT` để đổi; test dùng thư mục tạm). Lệnh từ chối khi gốc nằm trong một worktree của repo, hay trong thư mục người dùng (`agy` bị chặn ghi ở đó, mục 6 (g)): gốc mặc định ngoài Windows (`~/neon-review`) vì vậy luôn bị từ chối, đặt `NEON_REVIEW_ROOT` ra ngoài thư mục người dùng. Lệnh cũng từ chối khi thư mục chạy nằm trong gốc của GPT (luật (l) chặn ghi ở đó, mục 6 (l), T-627).
 - Một lần chạy cho head `H` của PR `N`:
   - `pr-<N>-<sha7>\code\`: repo tới đúng `H` (fetch từ checkout chính, không remote), `pnpm install --frozen-lockfile` do tiến trình nền chạy trước `agy`, chép file từ kho của pnpm (`--config.package-import-method=copy`, khoảng 20 giây, 340 MB) thay vì hard link: file nào của `code\node_modules` Neon ghi, kể cả patch tạm khi thử "phá code", không phải file trong kho của pnpm và trong mọi `node_modules` cài từ kho đó (review PR #1651);
   - `pr-<N>-<sha7>\inputs\`: `meta.md`, `issue.md`, `issue-comments.md` (chỉ comment của OWNER / MEMBER / COLLABORATOR), `pr-body.md`, `diff.patch`, `diff-stat.txt`;

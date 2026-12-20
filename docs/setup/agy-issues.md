@@ -33,7 +33,7 @@ Phiên điều phối chạy không cần Owner ngồi trực (Owner quyết 07/
 
 ### 2.2 Thư mục trạng thái `C:\workspace\agy-issues\` và `--project agy-issues`
 
-- **Thư mục trạng thái:** `C:\workspace\agy-issues\` (tách hẳn `C:\workspace\neon-review\` của M17):
+- **Thư mục trạng thái:** `C:\workspace\agy-issues\` (tách hẳn hai gốc của người review thứ hai, `C:\workspace\neon-review\` của M17 và `C:\workspace\gpt-review\` của M20):
   - `C:\workspace\agy-issues\state.json`: lưu trạng thái bền để phiên điều phối chạy tiếp được sau khi bị ngắt hoặc nén context:
 
     ```json

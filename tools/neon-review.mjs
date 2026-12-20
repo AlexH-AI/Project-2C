@@ -39,7 +39,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gitEnv } from './git-files.mjs';
 import {
@@ -405,9 +405,10 @@ export function start({ pr: n, dryRun, reviewer = 'neon' }, d) {
   const worktrees = git(['-C', d.repo, 'worktree', 'list', '--porcelain'])
     .match(/^worktree .+$/gm)
     .map((w) => real(w.slice(9)));
+  // Out of `folder` only by its parent: a folder named `..neon` in it is inside (review #1989).
   const within = (folder) => {
     const rel = relative(folder, real(dir));
-    return rel === '' || !(rel.startsWith('..') || isAbsolute(rel));
+    return !(rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel));
   };
   if (worktrees.some(within)) return refuse(`${dir} is inside the worktree of the repo`);
   // agy is denied writing the profile (G6 (g)): there Neon could not write its report. GPT's root
@@ -468,8 +469,8 @@ export function start({ pr: n, dryRun, reviewer = 'neon' }, d) {
 
 /**
  * The state file of the head decides (review #1651): done only with the very comment the run
- * posted, so a REVIEW-NEON written by anything else never reads as done, nor when this machine
- * has no run of that head: that is none, and the pipeline starts one (T-556).
+ * posted, so a REVIEW-NEON or REVIEW-GPT written by anything else never reads as done, nor when
+ * this machine has no run of that head: that is none, and the pipeline starts one (T-556).
  */
 export function status({ pr: n, sha }, d) {
   const pr = JSON.parse(d.gh(['pr', 'view', String(n), '--json', 'headRefOid,comments']));
