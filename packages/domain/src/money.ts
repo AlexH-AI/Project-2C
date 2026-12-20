@@ -139,6 +139,14 @@ export function maxFee(currency: CurrencyCode): Money {
 }
 
 /**
+ * The largest KPI tháng in `currency`, for the command and its sentence alike: ten fees, 1,000 tỷ
+ * đồng (golden D `forecast.md` mục 4 điểm 6; ADR-0018 §3).
+ */
+export function maxTarget(currency: CurrencyCode): Money {
+  return 10 * maxFee(currency);
+}
+
+/**
  * The language data in `currency` is shown in (ADR-0018 §1, §2): the one chosen for VND; English
  * for money with cents, since Vietnamese goes with VND only.
  */
@@ -185,20 +193,34 @@ export function currencyLabel(currency: CurrencyCode): string {
   return codeAfter ? `${symbol} ${currency}` : symbol;
 }
 
-/** The full form in two parts: the number with its sign and the symbol before it, what follows. */
-function fullParts(amount: Money, currency: CurrencyCode): { number: string; unit: string } {
+/**
+ * The number of the full form, no currency mark: `3,000,000`, `1,250.50`. A money field opens with
+ * it, since the field writes the currency at its end; `parseMoney` reads it back.
+ */
+export function formatMoneyNumber(amount: Money, currency: CurrencyCode): string {
+  return `${amount < 0 ? '-' : ''}${digitsOf(amount, currency)}`;
+}
+
+/** The magnitude of `amount`, grouped, with the decimals of `currency`: `1,250.50`. */
+function digitsOf(amount: Money, currency: CurrencyCode): string {
   assertMoney(amount);
-  const { decimals, symbol, symbolPosition, codeAfter } = CURRENCIES[currency];
+  const { decimals } = CURRENCIES[currency];
   const major = 10 ** decimals;
   const magnitude = Math.abs(amount);
   // Whole numbers only, so the cents of an amount near the safe limit stay exact.
   const minor = magnitude % major;
   const whole = groupDigits((magnitude - minor) / major);
-  const number = decimals === 0 ? whole : `${whole}.${String(minor).padStart(decimals, '0')}`;
+  return decimals === 0 ? whole : `${whole}.${String(minor).padStart(decimals, '0')}`;
+}
+
+/** The full form in two parts: the number with its sign and the symbol before it, what follows. */
+function fullParts(amount: Money, currency: CurrencyCode): { number: string; unit: string } {
+  const digits = digitsOf(amount, currency);
+  const { symbol, symbolPosition, codeAfter } = CURRENCIES[currency];
   const before = symbolPosition === 'before' ? symbol : '';
   const after = [symbolPosition === 'after' ? symbol : '', codeAfter ? currency : ''];
   return {
-    number: `${amount < 0 ? '-' : ''}${before}${number}`,
+    number: `${amount < 0 ? '-' : ''}${before}${digits}`,
     unit: after.filter(Boolean).join(' '),
   };
 }

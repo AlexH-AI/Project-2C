@@ -1,6 +1,13 @@
 import { KYC_CATEGORY_LABELS, KYC_FIELD_LABELS } from '@p2c/ai';
 import { DB_ERROR_CODES, DbError } from '@p2c/db';
-import { CURRENCY_CODES, KYC_CATEGORIES, KYC_FIELDS, type KycField } from '@p2c/domain';
+import {
+  CURRENCY_CODES,
+  KYC_CATEGORIES,
+  KYC_FIELDS,
+  maxFee,
+  maxTarget,
+  type KycField,
+} from '@p2c/domain';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +17,7 @@ import {
   fillSlots,
   formatMessage,
   joinParts,
+  moneyCap,
   t,
   tableMore,
   tIn,
@@ -325,6 +333,18 @@ describe('errorMessage', () => {
       expect(errorMessage(new DbError('TARGET_TOO_LARGE'))).toBe(
         'The monthly target (KPI) is at most 1T VNĐ.',
       );
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  // One rule for the command and its sentence: the caps of the domain (review of PR 1887,
+  // GPT-1887-3).
+  it.each(CURRENCY_CODES)('names the caps of the domain in %s', (currency) => {
+    try {
+      setDataCurrency(currency, 'vi');
+      expect(moneyCap('AMOUNT_TOO_LARGE')).toBe(maxFee(currency));
+      expect(moneyCap('TARGET_TOO_LARGE')).toBe(maxTarget(currency));
     } finally {
       setDataCurrency('VND', 'vi');
     }

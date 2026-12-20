@@ -11,7 +11,8 @@ import {
   type FieldRefusal,
 } from './money-view';
 
-const SUGGESTION = `inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-accent px-2 py-0.5 font-semibold text-accent hover:bg-accent-soft ${FOCUS}`;
+// It wraps between what it fills in and what that reads as in a narrow column (review of PR 1887).
+const SUGGESTION = `inline-flex cursor-pointer flex-wrap items-center gap-1.5 rounded-control border border-accent px-2 py-0.5 font-semibold text-accent hover:bg-accent-soft ${FOCUS}`;
 
 /**
  * A money field (mockup ngon-ngu-tien-te.html #money): the example of how to type an amount when

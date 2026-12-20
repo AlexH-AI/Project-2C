@@ -30,6 +30,15 @@ function expectInOrder(markup: string, ...texts: string[]) {
 const describedBy = (markup: string) =>
   (/aria-describedby="([^"]*)"/.exec(markup)?.[1] ?? '').split(' ');
 
+/** The text of the element whose id is exactly `id`, or null when none has it. */
+function textOf(markup: string, id: string) {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`<(\\w+)[^>]* id="${escaped}"[^>]*>([^<]*)</\\1>`).exec(markup)?.[2] ?? null;
+}
+
+/** What the field says first of itself: the words of the first element describing it. */
+const readFirst = (markup: string) => textOf(markup, describedBy(markup)[0] ?? '');
+
 /** Runs `check` with the data in `currency`, then back to VND. */
 function inCurrency(currency: 'EUR' | 'USD', check: () => void) {
   try {
@@ -44,9 +53,8 @@ function inCurrency(currency: 'EUR' | 'USD', check: () => void) {
 // right under the sentence of the refusal, then the help of the field (6d).
 describe('MoneyField', () => {
   it('ends with the currency, read first of its description', () => {
-    const markup = draw('');
-    expect(markup).toMatch(/<span id="([^"]+-unit)"[^>]*>VNĐ<\/span>/);
-    expect(describedBy(markup)[0]).toMatch(/-unit$/);
+    expect(readFirst(draw(''))).toBe('VNĐ');
+    expect(readFirst(draw('1,500,000.00'))).toBe('VNĐ');
   });
 
   it('offers the ways of writing under the sentence, above the help', () => {
@@ -70,7 +78,7 @@ describe('MoneyField', () => {
       const guide =
         '&quot;,&quot; separates thousands, &quot;.&quot; is the decimal point: 1,500.00';
       expect(draw('')).toContain(guide);
-      expect(draw('')).toMatch(/<span id="[^"]+-unit"[^>]*>EUR<\/span>/);
+      expect(readFirst(draw(''))).toBe('EUR');
       const markup = draw('1.500');
       expectInOrder(markup, guide, '€1.50', 'aria-label="If you meant €1,500.00:"');
       expect(markup).toContain('aria-label="Fill in 1,500 = €1,500.00"');
@@ -83,7 +91,7 @@ describe('MoneyField', () => {
       const markup = draw('1.500');
       expect(markup).not.toContain('separates thousands');
       expect(markup).not.toContain('If you meant');
-      expect(markup).toMatch(/<span id="[^"]+-unit"[^>]*>USD<\/span>/);
+      expect(readFirst(markup)).toBe('USD');
     });
   });
 });

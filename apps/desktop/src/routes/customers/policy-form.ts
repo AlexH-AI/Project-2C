@@ -17,7 +17,7 @@ import {
 import { t } from '../../i18n';
 import { dayText } from '../appointments/appointment-form';
 import { parseRecordDate, type RecordDateResult } from './customers-view';
-import { formatAmount, formatAmountCompact, readMoney } from '../money-view';
+import { amountFieldText, formatAmountCompact, readMoney } from '../money-view';
 
 export type FypResult =
   | { readonly ok: true; readonly amount: Money }
@@ -115,16 +115,16 @@ export function openDraft(mode: PolicyMode, today: CalendarDate): OpenedDraft {
   const { policy } = mode;
   const draft = {
     submittedDate: dayText(policy.submittedDate, today),
-    submittedFyp: formatAmount(policy.submittedFyp),
+    submittedFyp: amountFieldText(policy.submittedFyp),
     issued:
       mode.kind === 'issue'
         ? // The issued FYP starts as the submitted one (G2 D).
           {
             date: dayText(today, today),
-            fyp: formatAmount(policy.issuedFyp ?? policy.submittedFyp),
+            fyp: amountFieldText(policy.issuedFyp ?? policy.submittedFyp),
           }
         : policy.issuedDate && policy.issuedFyp !== null
-          ? { date: dayText(policy.issuedDate, today), fyp: formatAmount(policy.issuedFyp) }
+          ? { date: dayText(policy.issuedDate, today), fyp: amountFieldText(policy.issuedFyp) }
           : null,
     cancelled:
       mode.kind === 'edit' && policy.cancelledDate ? dayText(policy.cancelledDate, today) : null,

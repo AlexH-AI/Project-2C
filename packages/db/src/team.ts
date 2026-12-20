@@ -6,7 +6,7 @@ import {
   byName,
   isIsoMonth,
   isRm,
-  maxFee,
+  maxTarget,
   PERSON_ROLES,
   REVIEWER_ROLES,
   ROLES_WITH_TEAM,
@@ -294,7 +294,7 @@ export function isTargetMonth(value: unknown): value is string {
 
 /**
  * A KPI tháng in `currency`, for the command and the import alike: a whole number of its smallest
- * unit, above 0, at most ten times the cap of a fee (1,000 tỷ đồng; `maxFee`, ADR-0018 §3). Gives
+ * unit, above 0, at most `maxTarget` of it (ten fees, 1,000 tỷ đồng; ADR-0018 §3). Gives
  * the amount, or the code of the error when it is none; past the cap is its own, so the UI can name
  * the cap.
  */
@@ -305,7 +305,7 @@ export function checkTargetAmount(
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     return 'INVALID_AMOUNT';
   }
-  return value <= 10 * maxFee(currency) ? value : 'TARGET_TOO_LARGE';
+  return value <= maxTarget(currency) ? value : 'TARGET_TOO_LARGE';
 }
 
 // ---- person commands ------------------------------------------------------

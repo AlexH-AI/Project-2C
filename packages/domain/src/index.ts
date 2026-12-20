@@ -187,9 +187,11 @@ export {
   formatMoney,
   formatMoneyCompact,
   formatMoneyDelta,
+  formatMoneyNumber,
   languageFor,
   majorUnits,
   maxFee,
+  maxTarget,
   parseMoney,
   thousandsMeant,
 } from './money';

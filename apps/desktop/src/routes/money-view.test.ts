@@ -4,6 +4,7 @@ import { en } from '../i18n/en';
 import { setDataCurrency } from '../i18n/language';
 import { vi } from '../i18n/vi';
 import {
+  amountFieldText,
   amountRead,
   currencyName,
   formatAmount,
@@ -304,6 +305,31 @@ describe('formRefusal', () => {
     const refused = refusalOf('1.500 tr');
     expect(formRefusal(refused, '1.500 tr', own)).toEqual(moneyRefusal(refused, '1.500 tr'));
   });
+
+  // Review of PR 1887 (Owner 19/12/2026): every form refuses 0 itself, so a way of writing 0
+  // would lead only to that refusal; the sentence of the field stays.
+  it.each([
+    ['0.00', 'VND'],
+    ['0.000', 'VND'],
+    ['0,0', 'VND'],
+    ['0,0', 'EUR'],
+  ] as const)('offers no way of writing 0 for %s in %s', (text, currency) => {
+    const caseSize = { code: 'notPositive', message: 'Case size phải lớn hơn 0.' } as const;
+    try {
+      setDataCurrency(currency, 'vi');
+      const refused = readMoney(text);
+      if (refused.ok) throw new Error(`${text} reads`);
+      expect(moneyRefusal(refused, text).suggestions).toHaveLength(1);
+      for (const form of [own, caseSize]) {
+        expect(formRefusal(refused, text, form)).toEqual({
+          ...moneyRefusal(refused, text),
+          suggestions: [],
+        });
+      }
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
 });
 
 // A review note of the KPI tháng of Team (T-583): one field of an amount above 0 or none, the case
@@ -332,14 +358,28 @@ describe('readOptionalAmount', () => {
   });
 });
 
+// Review of PR 1887: the field writes the currency at its end, so it opens with the number alone,
+// as the mockups fill it (forecast.html #dialogs: "30,000,000").
 describe('optionalAmountText', () => {
-  it('opens with the amount in full, which reads back; empty for none', () => {
-    expect(optionalAmountText(40_000_000)).toBe('40,000,000 VNĐ');
+  it('opens with the number alone, which reads back; empty for none', () => {
+    expect(optionalAmountText(30_000_000)).toBe('30,000,000');
+    expect(optionalAmountText(40_000_000)).toBe('40,000,000');
     expect(readOptionalAmount(optionalAmountText(40_000_000))).toEqual({
       ok: true,
       amount: 40_000_000,
     });
     expect(optionalAmountText(null)).toBe('');
+  });
+
+  it('opens with the number alone in a currency with cents', () => {
+    try {
+      setDataCurrency('EUR', 'vi');
+      expect(optionalAmountText(150_000)).toBe('1,500.00');
+      expect(amountFieldText(150_000)).toBe('1,500.00');
+      expect(readOptionalAmount('1,500.00')).toEqual({ ok: true, amount: 150_000 });
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 

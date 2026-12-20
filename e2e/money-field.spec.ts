@@ -111,7 +111,7 @@ test('every money field in EUR says how the app reads the marks, and offers 1,50
   await main.getByRole('button', { name: /^Issue the policy submitted 10\/09\/2026/ }).click();
   dialog = page.getByRole('dialog');
   const issued = dialog.getByPlaceholder(CENTS_EXAMPLE);
-  await expect(issued).toHaveValue('€1,500.00');
+  await expect(issued).toHaveValue('1,500.00');
   await expect(issued).toHaveAccessibleDescription(EUR_GUIDE);
   await expectEmptyGuided(issued);
   await expectThousandsOffered(dialog, issued);
@@ -123,7 +123,7 @@ test('every money field in EUR says how the app reads the marks, and offers 1,50
   dialog = page.getByRole('dialog');
   const kpi = dialog.getByPlaceholder(CENTS_EXAMPLE);
   // It opens with the KPI of the month: emptied first, then typed in.
-  await expect(kpi).toHaveValue(/^€/);
+  await expect(kpi).toHaveValue(/^[\d,]+\.\d{2}$/);
   await expect(kpi).toHaveAccessibleDescription(EUR_GUIDE);
   await expectEmptyGuided(kpi);
   await expectThousandsOffered(dialog, kpi);
@@ -199,3 +199,27 @@ for (const [currency, language, example] of [
     ).toBeGreaterThanOrEqual(0);
   });
 }
+
+// Review of PR 1887: in the narrowest money field, a way of writing an amount at the cap keeps
+// inside the field, the amount it reads going under what it fills in once the line is too short.
+test('a way of writing an amount at the cap stays inside the narrow money field of the Forecast list', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'EUR', '#/forecast');
+  await page
+    .getByRole('button', { name: /missing case size/ })
+    .first()
+    .click();
+  const field = page.getByPlaceholder(CENTS_EXAMPLE).first();
+  await field.fill('100.000.000.000,00');
+  const offer = page.getByRole('button', {
+    name: 'Fill in 100,000,000,000.00 = €100,000,000,000.00',
+  });
+  await expect(offer).toBeVisible();
+  const box = (await field.boundingBox())!;
+  const chip = (await offer.boundingBox())!;
+  expect(chip.x).toBeGreaterThanOrEqual(box.x - 0.5);
+  expect(chip.x + chip.width, 'the right edge of the way of writing').toBeLessThanOrEqual(
+    box.x + box.width + 0.5,
+  );
+});

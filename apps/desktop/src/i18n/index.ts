@@ -4,6 +4,7 @@ import {
   formatMoneyCompact,
   formatNumber,
   maxFee,
+  maxTarget,
   type CurrencyCode,
   type Language,
   type Money,
@@ -121,7 +122,7 @@ export function errorMessage(error: unknown, params?: MessageParams): string {
     // A met meeting after today, as once the machine clock was set back (T-399), has its own.
     const setBack = error.code === 'TRANSITION_BEFORE_MEETING' && error.params?.afterToday === 1;
     const key = setBack ? 'error.TRANSITION_BEFORE_MEETING.afterToday' : `error.${error.code}`;
-    if (Object.hasOwn(CAP_FEES, error.code)) return capMessage(error.code as CapCode);
+    if (Object.hasOwn(CAPS, error.code)) return capMessage(error.code as CapCode);
     if (Object.hasOwn(vi, key)) return t(key as MessageKey, { ...params, ...error.params });
   }
   return t('error.unknown');
@@ -140,15 +141,15 @@ export function currencyKey(key: CurrencyKey, currency: CurrencyCode = dataCurre
 }
 
 /**
- * How many fees the cap of a command on an amount is (ADR-0018 §3): a fee's own (`maxFee`), and
- * ten for a KPI tháng, as `checkTargetAmount` of packages/db.
+ * The cap of a command on an amount, by the code it refuses with (ADR-0018 §3): a fee's, and a
+ * KPI tháng's, as the commands of packages/db check them.
  */
-const CAP_FEES = { AMOUNT_TOO_LARGE: 1, TARGET_TOO_LARGE: 10 } as const;
+const CAPS = { AMOUNT_TOO_LARGE: maxFee, TARGET_TOO_LARGE: maxTarget } as const;
 
-type CapCode = keyof typeof CAP_FEES;
+type CapCode = keyof typeof CAPS;
 
 /** The cap past which a command refuses an amount with `code`, in the currency of the data. */
-export const moneyCap = (code: CapCode): Money => CAP_FEES[code] * maxFee(dataCurrency());
+export const moneyCap = (code: CapCode): Money => CAPS[code](dataCurrency());
 
 /**
  * An amount past the cap of the data's currency, which the sentence names in the compact form
