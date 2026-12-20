@@ -229,7 +229,7 @@ export function shownLines(text: string): string {
 /**
  * AI trích xuất of each note the RM wrote (`extractionButton`), one per note of the timeline: named by
  * its day, then, among notes of one day, by the order they were saved (DR6-184, CLR6-D5), which
- * `recordingOrder` of `TimelineKyc` gives.
+ * `recordingOrder` of `TimelineKyc` gives. A note is found by its id: a copy is named as it is.
  */
 export function extractionLabels(
   notes: readonly KycNoteRecord[],
@@ -251,12 +251,18 @@ export function extractionLabels(
   const apart = namesApart(written, dayOf, [
     (note) => t('extraction.order', { number: order.get(note.id) ?? 0 }),
   ]);
-  return (note) => joinParts([t('extraction.button'), dayOf(note), ...apart(note)]);
+  const named = new Map(
+    written.map((note) => [
+      note.id,
+      joinParts([t('extraction.button'), dayOf(note), ...apart(note)]),
+    ]),
+  );
+  return (note) => named.get(note.id) ?? joinParts([t('extraction.button'), dayOf(note)]);
 }
 
 /**
- * Records carry a day, not a time: on one day a meeting comes before the stage change it led to,
- * then the stage changes and KYC come as they were saved (`recordingOrder`, DR6-190).
+ * Records carry a day, not a time: on one day the stage changes and KYC come as they were saved
+ * (`recordingOrder`, DR6-190), a meeting just before the stage change it led to (`meetingOrders`).
  */
 const RANK = { meeting: -1, stage: 0, note: 0, version: 0 } as const;
 
@@ -330,6 +336,35 @@ function meetingEvents(appointments: readonly AppointmentRecord[]): TimelineEven
 }
 
 /**
+ * Where each meeting comes on its day (DS-92): its outcome is saved with the stage change it led
+ * to, in one command, so just under where that change was saved, nothing between the two. Of any
+ * other the data keeps no time of its outcome: just above the stage changes of the meetings held
+ * before it that day, or else before every record of the day.
+ */
+function meetingOrders(
+  appointments: readonly AppointmentRecord[],
+  transitions: readonly StageTransition[],
+  savedAt: (id: string) => number,
+): Ordered[] {
+  const ledTo = new Map(
+    transitions.flatMap(({ id, appointmentId }) => (appointmentId ? [[appointmentId, id]] : [])),
+  );
+  const ordered: Ordered[] = [];
+  // The latest saved stage change the meetings held so far that day led to.
+  let led: number | undefined;
+  for (const event of meetingEvents(appointments)) {
+    const last = ordered.at(-1)?.event;
+    if (!last || compareDates(last.date, event.date) !== 0) led = undefined;
+    const move = ledTo.get(event.id);
+    if (move !== undefined) led = Math.max(led ?? savedAt(move), savedAt(move));
+    // Half a step above `led`: over that change, under whatever was saved after it.
+    const order = move !== undefined ? savedAt(move) : led === undefined ? -1 : led + 0.5;
+    ordered.push({ event, order });
+  }
+  return ordered;
+}
+
+/**
  * Newest first. Each list is in recording order (appointments by date and time), which breaks
  * ties within its kind.
  */
@@ -340,7 +375,7 @@ export function kycTimeline(
 ): TimelineEvent[] {
   const savedAt = savedOrder(kyc.recordingOrder);
   const events: Ordered[] = [
-    ...meetingEvents(appointments).map((event) => ({ event, order: 0 })),
+    ...meetingOrders(appointments, transitions, savedAt),
     ...transitions.map((transition) => ({
       event: { kind: 'stage' as const, id: transition.id, date: transition.date, transition },
       order: savedAt(transition.id),
@@ -353,8 +388,8 @@ export function kycTimeline(
     .sort(
       (a, b) =>
         compareDates(b.event.date, a.event.date) ||
-        RANK[b.event.kind] - RANK[a.event.kind] ||
-        b.order - a.order,
+        b.order - a.order ||
+        RANK[b.event.kind] - RANK[a.event.kind],
     )
     .map(({ event }) => event);
 }

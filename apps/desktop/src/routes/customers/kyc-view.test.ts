@@ -468,13 +468,56 @@ describe('kycTimeline', () => {
     const moves = [move('t1', day(9, 5)), move('t2', day(9, 5))];
 
     expect(shape(kycTimeline(moves, day5))).toEqual(['note:n2', 'stage:t2', 'note:n1', 'stage:t1']);
-    // t2 led to by m1, recorded after n1: in its place as saved, m1 at the foot of the day.
+    // t2 led to by m1, recorded after n1: in its place as saved, m1 under it (DS-92); m0, held
+    // before m1 and moving no stage, at the foot of the day.
     const led = [moves[0]!, { ...moves[1]!, appointmentId: 'm1' }];
-    expect(shape(kycTimeline(led, day5, [meeting('m1', day(9, 5), 'MET')]))).toEqual([
+    const meetings = [meeting('m0', day(9, 5), 'NO_SHOW'), meeting('m1', day(9, 5), 'MET')];
+    expect(shape(kycTimeline(led, day5, meetings))).toEqual([
       'note:n2',
       'stage:t2',
+      'meeting:m1',
       'note:n1',
       'stage:t1',
+      'meeting:m0',
+    ]);
+  });
+
+  // DS-92: a meeting's outcome is saved with the stage change it leads to, so it stands where that
+  // was saved, not under a change by hand saved before it.
+  it('puts a meeting recorded after a change by hand above it, under the change it led to', () => {
+    const moves = [
+      move('t1', day(9, 5)),
+      { ...move('t2', day(9, 5)), from: 'N4' as const, to: 'N3' as const },
+      { ...move('t3', day(9, 5)), from: 'N3' as const, to: 'N2' as const, appointmentId: 'm1' },
+    ];
+    const events = kycTimeline(moves, kyc({ recordingOrder: ['t1', 't2', 't3'] }), [
+      meeting('m1', day(9, 5), 'MET'),
+    ]);
+
+    expect(shape(events)).toEqual(['stage:t3', 'meeting:m1', 'stage:t2', 'stage:t1']);
+    // Held in this order, m0 and m2 moved no stage: no time of their outcome is kept, so each
+    // comes after the meetings held before it that day, m0 before all. Nothing stands between t3
+    // and m1, saved in one command: m2 comes over t3, under t4, a change by hand saved after it.
+    const held = [
+      meeting('m0', day(9, 5), 'NO_SHOW'),
+      meeting('m1', day(9, 5), 'MET'),
+      meeting('m2', day(9, 5), 'CANCELLED'),
+    ];
+    const later = [...moves, { ...move('t4', day(9, 5)), from: 'N2' as const, to: 'N3' as const }];
+    const order = kyc({ recordingOrder: ['t1', 't2', 't3', 't4'] });
+    expect(shape(kycTimeline(later, order, held))).toEqual([
+      'stage:t4',
+      'meeting:m2',
+      'stage:t3',
+      'meeting:m1',
+      'stage:t2',
+      'stage:t1',
+      'meeting:m0',
+    ]);
+    // So too with no saved order to go by.
+    expect(shape(kycTimeline([moves[2]!], kyc(), held.slice(1)))).toEqual([
+      'meeting:m2',
+      'stage:t3',
       'meeting:m1',
     ]);
   });
@@ -813,6 +856,16 @@ describe('extractionLabels', () => {
       'AI trích xuất · 14/09/2026 · ghi chú thứ 2',
       'AI trích xuất · 14/09/2026 · ghi chú thứ 1',
       'AI trích xuất · 15/09/2026',
+    ]);
+  });
+
+  // DS-86: a note read again (a copy) is named by its id, as the one of the list.
+  it('names a copy of a note as the note itself', () => {
+    const notes = [note('n1', day(9, 14)), note('n2', day(9, 14))];
+    const label = extractionLabels(notes, ['n1', 'n2']);
+    expect(notes.map((one) => label({ ...one }))).toEqual([
+      'AI trích xuất · 14/09/2026 · ghi chú thứ 1',
+      'AI trích xuất · 14/09/2026 · ghi chú thứ 2',
     ]);
   });
 });

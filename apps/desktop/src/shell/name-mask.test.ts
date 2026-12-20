@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { setDataCurrency } from '../i18n/language';
 import { apartLabel } from './NameMask';
 import { createNameMask, maskName, namesApart, NAME_MASK_KEY, type MaskStorage } from './name-mask';
 
@@ -97,12 +98,54 @@ describe('namesApart', () => {
     ]);
   });
 
-  it('says every word of rows alike in all of them', () => {
+  // DS-86: two rows alike in every word still read apart, by their number among the rows alike.
+  it('numbers the rows alike in every word, in the order of the rows, after every word', () => {
+    const rows = [
+      { name: 'An', code: 'K-1', day: '17/09' },
+      { name: 'Bình', code: 'K-2', day: '17/09' },
+      { name: 'an', code: 'K-1', day: '17/09' },
+      { name: 'An', code: 'K-1', day: '14/09' },
+      { name: 'AN', code: 'K-1', day: '17/09' },
+    ];
+    expect(words(rows, [(row) => row.day!, (row) => row.code])).toEqual([
+      ['17/09', 'K-1', 'số 1'],
+      [],
+      ['17/09', 'K-1', 'số 2'],
+      ['14/09'],
+      ['17/09', 'K-1', 'số 3'],
+    ]);
+  });
+
+  it('numbers rows alike by name when no word is given, and only those', () => {
+    const rows = [
+      { name: 'An', code: 'K-1' },
+      { name: 'An', code: 'K-2' },
+      { name: 'Bình', code: 'K-3' },
+    ];
+    expect(words(rows, [])).toEqual([['số 1'], ['số 2'], []]);
+  });
+
+  it('numbers in the language of the run, a row told apart by a word getting no number', () => {
+    const rows = [
+      { name: 'An', code: 'K-1' },
+      { name: 'An', code: 'K-1' },
+      { name: 'An', code: 'K-2' },
+    ];
+    setDataCurrency('USD', 'vi');
+    try {
+      expect(words(rows)).toEqual([['K-1', 'no. 1'], ['K-1', 'no. 2'], ['K-2']]);
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
+  });
+
+  // The words of a row are found by the row itself, as `rows` holds it (DS-86).
+  it('adds nothing for a row it was not given', () => {
     const rows = [
       { name: 'An', code: 'K-1' },
       { name: 'An', code: 'K-1' },
     ];
-    expect(words(rows)).toEqual([['K-1'], ['K-1']]);
+    expect(namesApart(rows, (row) => row.name, [(row) => row.code])({ ...rows[0]! })).toEqual([]);
   });
 });
 
