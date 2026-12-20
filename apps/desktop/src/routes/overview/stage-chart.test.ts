@@ -19,11 +19,15 @@ interface Series {
   name: string;
   stack: string;
   data: (number | null)[];
-  barMinHeight?: number;
   itemStyle?: Record<string, unknown>;
+}
+interface YAxis {
+  show?: boolean;
+  max?: number;
 }
 interface XAxis {
   data: string[];
+  axisTick: { show?: boolean };
   axisLabel: {
     formatter: (value: string, index: number) => string;
     interval: number | ((index: number) => boolean);
@@ -67,22 +71,50 @@ describe('stageChartOption', () => {
     expect(stagePalette(ALL_SHOWN)).toEqual(['--n1', '--n2', '--n3', '--n4', '--border-strong']);
   });
 
-  it('draws a dashed line on the axis for each mark after today, whatever is hidden (mockup 1a)', () => {
-    for (const shown of [ALL_SHOWN, [] as const]) {
-      const series = stageChartOption(CHART, shown).series as Series[];
+  // Mockup tong-quan.html `#blocks` (`.cols`): the columns stand on the axis alone, no numbers
+  // beside them, no lines across them, no tick under them.
+  it('draws no value axis, no line across the chart and no tick on the axis', () => {
+    const option = stageChartOption(CHART, ALL_SHOWN);
+
+    expect((option.yAxis as YAxis).show).toBe(false);
+    expect((option.xAxis as XAxis).axisTick.show).toBe(false);
+  });
+
+  // Mockup tong-quan.html `#blocks` (`.col.none`): a mark after today is an empty column outlined
+  // in dashes, as tall as the chart, which the tallest column of the stages shown fills.
+  it('leaves each mark after today an empty dashed column as tall as the chart, whatever is hidden', () => {
+    const cases = [
+      [ALL_SHOWN, 1206],
+      [['N3', 'N2', 'N1'] as const, 6],
+      [[] as const, 1],
+    ] as const;
+    for (const [shown, tallest] of cases) {
+      const option = stageChartOption(CHART, shown);
+      const series = option.series as Series[];
       const future = futureOf(series)!;
 
+      expect((option.yAxis as YAxis).max).toBe(tallest);
       // Last series, so it takes the last palette colour (--border-strong) for its outline.
       expect(series.at(-1)).toBe(future);
       expect(future.stack).toBe('stages');
-      expect(future.data).toEqual([null, 0]);
-      expect(future.barMinHeight).toBeGreaterThan(0);
+      expect(future.data).toEqual([null, tallest]);
       expect(future.itemStyle).toMatchObject({
         color: 'transparent',
         borderColor: 'auto',
         borderType: 'dashed',
       });
     }
+  });
+
+  it('is as tall as one customer while no mark has any, every column after today', () => {
+    const empty = { N4: 0, N3: 0, N2: 0, N1: 0 };
+    const option = stageChartOption(
+      { columns: [column(1, empty, true), column(2, null)] },
+      ALL_SHOWN,
+    );
+
+    expect((option.yAxis as YAxis).max).toBe(1);
+    expect(futureOf(option.series as Series[])!.data).toEqual([null, 1]);
   });
 
   it('sets the label of the mark holding today in the today style', () => {

@@ -4,17 +4,23 @@ import type { ReactNode, Ref } from 'react';
 import { t } from '../../i18n';
 import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
-import { CARD_SKIN, CHANGE_PILL, FLAG, FOCUS, ROOMY } from '../classes';
+import { CARD_SKIN, CHANGE_PILL, FLAG, FOCUS, PANEL, ROOMY } from '../classes';
 import { KpiFigure } from '../KpiFigure';
 import { CumulativeKey, CumulativeLine } from './CumulativeLine';
 import type { CumulativeView } from './cumulative-view';
 import { KPI_STEP, kpiText, strongParts, type KpiTile } from './overview-view';
 
 const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY}`;
-const LABEL = 'text-sm text-fg-2';
 const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
-const UNIT = 'text-md font-medium text-fg-3';
+const UNIT = 'text-lg font-medium text-fg-2';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
+/**
+ * The head of a block of Tổng quan as the mockup draws a card's (tong-quan.html `#blocks`,
+ * ui2.css `.card-head`): its title in the colour of text, bold, then what it is of, small and grey.
+ */
+export const BLOCK_HEAD = 'flex flex-wrap items-baseline gap-x-2.5';
+export const BLOCK_TITLE = 'm-0 text-md font-semibold text-fg';
+export const BLOCK_NOTE = 'text-sm text-fg-3 tabular-nums';
 /** The colour of a change: the better, the worse, none. Bản tin writes its changes so too. */
 export const CHANGE_TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
 /** `text`, its pieces `strong` bold (`strongParts`): the lead number, the sentences of Bản tin. */
@@ -47,8 +53,10 @@ const GO = 'absolute top-4.5 right-5 text-md text-fg-3';
 const REPORTS = routeToHash({ screen: 'reports' });
 
 /**
- * "Lịch hẹn": met of all, a bar of the four groups and their counts (mockup overview.html 1a). The
- * number met runs to a new value ("Đếm", VA7b); the bar, a share of four, and the counts change at once.
+ * "Lịch hẹn" (mockup tong-quan.html `#blocks`): its title, the span of the period beside it; met of
+ * all, a bar of the four groups in parts apart, and their counts, each by a square of its colour.
+ * The number met runs to a new value ("Đếm", VA7b); the bar, a share of four, and the counts change
+ * at once. With no appointment the bar stays, empty, and says so under it.
  */
 export function AppointmentsTile({
   counts,
@@ -57,34 +65,37 @@ export function AppointmentsTile({
   counts: AppointmentCounts;
   kind: PeriodKind;
 }) {
-  const label = t(`overview.appointments.${kind}`);
+  const span = t(`overview.appointments.${kind}`);
   return (
-    <section aria-label={label} className={TILE}>
-      <h2 className={`m-0 font-normal ${LABEL}`}>{label}</h2>
+    <section aria-label={t('overview.appointments.label', { period: span })} className={PANEL}>
+      <div className={BLOCK_HEAD}>
+        <h2 className={BLOCK_TITLE}>{t('overview.appointments.title')}</h2>
+        <span className={BLOCK_NOTE}>{span}</span>
+      </div>
       <p className={`m-0 ${VALUE}`}>
         <Count value={counts.met} step="whole" write={formatNumber} />{' '}
         <small className={UNIT}>{t('overview.ofTotal', { total: counts.total })}</small>
       </p>
-      <p className={`m-0 -mt-1.5 ${FOOT}`}>{t('overview.appointments.foot')}</p>
-      {counts.total === 0 ? (
-        // An empty bar says so (mockup 1e), as the months of the Lịch hẹn year grid do.
-        <p className="m-0 grid h-5 place-items-center rounded-control-sm bg-surface-3 text-xs font-medium text-fg-3">
-          {t('appointments.monthEmpty')}
-        </p>
-      ) : (
-        <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-surface-3">
-          {APPOINTMENT_GROUPS.map(
-            (group) =>
-              counts[group.key] > 0 && (
-                <span key={group.key} className={group.fill} style={{ flex: counts[group.key] }} />
-              ),
-          )}
-        </div>
+      <p className="m-0 -mt-2.5 text-sm text-fg-3">{t('overview.appointments.foot')}</p>
+      <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-fill-2">
+        {APPOINTMENT_GROUPS.map(
+          (group) =>
+            counts[group.key] > 0 && (
+              <span
+                key={group.key}
+                className={`min-w-0.75 ${group.fill}`}
+                style={{ flex: counts[group.key] }}
+              />
+            ),
+        )}
+      </div>
+      {counts.total === 0 && (
+        <p className="m-0 -mt-1.5 text-sm text-fg-3">{t('appointments.monthEmpty')}</p>
       )}
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm tabular-nums">
+      <ul className="m-0 flex list-none flex-col gap-1.75 p-0 text-sm tabular-nums">
         {APPOINTMENT_GROUPS.map((group) => (
           <li key={group.key} className="flex items-center gap-2 text-fg-2">
-            <i aria-hidden="true" className={`inline-block size-2 rounded-full ${group.dot}`} />
+            <i aria-hidden="true" className={`inline-block size-2 flex-none ${group.fill}`} />
             {t(group.label)}
             <b className="ml-auto font-semibold text-fg">{formatNumber(counts[group.key])}</b>
           </li>

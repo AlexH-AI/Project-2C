@@ -2,9 +2,10 @@ import { useId, useMemo, useState } from 'react';
 import { formatNumber } from '@p2c/domain';
 import { Chart } from '@p2c/ui';
 import { t } from '../../i18n';
-import { HEADING, PANEL } from '../classes';
+import { PANEL } from '../classes';
 import { stageBadge } from '../stage-badge';
 import { ChartBoundary } from './ChartBoundary';
+import { BLOCK_HEAD, BLOCK_NOTE, BLOCK_TITLE } from './OverviewTiles';
 import {
   stageChartOption,
   stageChartSummary,
@@ -14,16 +15,10 @@ import {
 } from './stage-chart';
 import { CHART_STAGES, type ChartStage, type StageBlockView, type StageChart } from './stage-view';
 
-const TOP = {
-  N4: 'border-t-n4',
-  N3: 'border-t-n3',
-  N2: 'border-t-n2',
-  N1: 'border-t-n1',
-} as const satisfies Record<ChartStage, string>;
-
 /**
  * "Khách hàng theo nhóm" (mockup tong-quan.html `#blocks`): the four tiles are the chart legend, a
- * click hides or shows that stage on the chart, of everyone, the team or the RM picked.
+ * click hides or shows that stage on the chart, of everyone, the team or the RM picked. A tile has
+ * the plain edge of a well, the colour of its stage on its pill alone; hidden, a dashed edge.
  */
 export function StageBlock({ block }: { block: StageBlockView }) {
   const [hidden, setHidden] = useState<ReadonlySet<ChartStage>>(new Set());
@@ -39,13 +34,13 @@ export function StageBlock({ block }: { block: StageBlockView }) {
 
   return (
     <section aria-label={title} className={PANEL}>
-      <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className={HEADING}>{title}</h2>
-        {block.note && <span className="text-xs text-fg-3 tabular-nums">{block.note}</span>}
+      <div className={BLOCK_HEAD}>
+        <h2 className={BLOCK_TITLE}>{title}</h2>
+        <span className={BLOCK_NOTE}>{block.note}</span>
       </div>
       {/* Two in a row under 1 280 px, where the block has 7 of the 12 columns: a tile then holds
           its number beside "đang ẩn", which gives way, cut short, to a number of four digits. */}
-      <div className="grid grid-cols-4 gap-2.5 max-xl:grid-cols-2">
+      <div className="grid grid-cols-4 gap-2 max-xl:grid-cols-2">
         {CHART_STAGES.map((stage) => {
           const off = hidden.has(stage);
           return (
@@ -54,7 +49,7 @@ export function StageBlock({ block }: { block: StageBlockView }) {
               type="button"
               aria-pressed={!off}
               onClick={() => toggle(stage)}
-              className={`flex cursor-pointer items-baseline gap-2.5 rounded-control border border-t-3 border-border px-3 pt-2 pb-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${TOP[stage]} ${off ? 'border-dashed bg-surface-1' : 'bg-surface-2'}`}
+              className={`flex h-10 cursor-pointer items-center gap-2 rounded-control border px-3 text-left hover:bg-fill-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${off ? 'border-dashed border-border-strong' : 'border-hairline bg-fill-1'}`}
             >
               {stageBadge(stage)}
               {off && (
@@ -96,13 +91,14 @@ function StageChartBox({
   const summary = stageChartSummary(chart, shown);
   const label = t('overview.stages.chart');
   return (
-    <div className="relative">
+    <div>
+      {/* 150 px of columns over the labels of their marks (mockup tong-quan.html `.cols`). */}
       <Chart
         label={label}
         describedBy={summary === null ? undefined : summaryId}
         option={option}
         palette={palette}
-        className="h-56 w-full"
+        className="h-44 w-full"
       />
       {/* Hidden, yet read as the description: said once, with the image, never again as text. */}
       {summary !== null && (
@@ -114,10 +110,9 @@ function StageChartBox({
         caption={t('overview.stages.chartTable', { label })}
         table={stageChartTable(chart, shown)}
       />
+      {/* Under the columns, all empty, not over their dashes. */}
       {summary === null && (
-        <p className="pointer-events-none absolute inset-0 m-0 grid place-items-center text-sm text-fg-3">
-          {t('overview.stages.notStarted')}
-        </p>
+        <p className="m-0 mt-2.5 text-sm text-fg-3">{t('overview.stages.noSnapshot')}</p>
       )}
     </div>
   );

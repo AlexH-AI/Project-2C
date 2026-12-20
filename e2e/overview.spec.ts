@@ -53,7 +53,7 @@ test('opens on the current month to date: the lead number beside Điểm nhấn,
     'Doanh số · Toàn bộ · Tháng 09/2026 MTD',
     'Điểm nhấn',
     'Chỉ số của kỳ',
-    'Lịch hẹn · cả tháng',
+    'Lịch hẹn',
     'Khách hàng theo nhóm',
     'So sánh team',
   ]);
@@ -387,7 +387,7 @@ test('Điểm nhấn keeps its place with one line when no rule matches', async 
   await expect(page.getByRole('region', { name: 'Doanh số' })).toContainText('kỳ đã qua');
 });
 
-test('a period without appointments shows "0 / 0" and "chưa có lịch" in the bar', async ({
+test('a period without appointments shows "0 / 0" and "chưa có lịch" under its empty bar', async ({
   page,
 }) => {
   await openOverview(page);
@@ -396,7 +396,76 @@ test('a period without appointments shows "0 / 0" and "chưa có lịch" in the 
 
   const tile = page.getByRole('region', { name: 'Lịch hẹn · cả khoảng' });
   await expect(tile).toContainText('0 / 0');
-  await expect(tile).toContainText('chưa có lịch');
+  // Mockup tong-quan.html `#blocks`: the bar stays, empty, and the words go under it.
+  const bar = await tile.locator('div[aria-hidden="true"]').boundingBox();
+  const words = await tile.getByText('chưa có lịch', { exact: true }).boundingBox();
+  expect(bar!.height).toBeGreaterThan(0);
+  expect(words!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+});
+
+/** The colour `name` is, as the page computes a colour: what a style read back is compared with. */
+const colourOf = (page: Page, name: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('i');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, name);
+
+// Review notes, DS-76 (T-638): Lịch hẹn and Khách hàng theo nhóm in the shell of mockup
+// tong-quan.html `#blocks`, their numbers and rules as they were.
+test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card titles, a bar in parts, plain tiles', async ({
+  page,
+}) => {
+  await openOverview(page);
+  const booked = page.getByRole('region', { name: 'Lịch hẹn · cả tháng' });
+  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+
+  // A title in the colour of the text of a card, bold, not in the gold of a heading.
+  const text = await colourOf(page, '--text');
+  for (const part of [booked, block]) {
+    const title = part.getByRole('heading', { level: 2 });
+    await expect(title).toHaveCSS('color', text);
+    await expect(title).toHaveCSS('font-weight', '600');
+  }
+  // "Lịch hẹn" alone is the title; the span of the period is the smaller grey word beside it.
+  const title = booked.getByRole('heading', { level: 2 });
+  await expect(title).toHaveText('Lịch hẹn');
+  const span = booked.getByText('cả tháng', { exact: true });
+  await expect(span).toHaveCSS('color', await colourOf(page, '--text-3'));
+  const size = (part: Locator) =>
+    part.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+  expect(await size(span)).toBeLessThan(await size(title));
+
+  // The bar in parts, a gap between each two, on its own track.
+  const bar = booked.locator('div[aria-hidden="true"]');
+  await expect(bar).toHaveCSS('column-gap', '2px');
+  expect(await bar.locator('span').count()).toBeGreaterThan(1);
+  // The key of each line, a square filled with its colour: "Dự kiến" too.
+  const keys = booked.getByRole('listitem').locator('i');
+  await expect(keys).toHaveCount(4);
+  for (const key of await keys.all()) await expect(key).toHaveCSS('border-radius', '0px');
+  await expect(keys.last()).toHaveCSS('background-color', await colourOf(page, '--info'));
+
+  // The four tiles: the same plain edge all round; the colour of a stage on its pill alone.
+  for (const stage of ['N4', 'N3', 'N2', 'N1']) {
+    const tile = block.getByRole('button', { name: new RegExp(`^${stage}`) });
+    const edge = await tile.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return {
+        top: [style.borderTopWidth, style.borderTopColor],
+        left: [style.borderLeftWidth, style.borderLeftColor],
+      };
+    });
+    expect(edge.top, stage).toEqual(edge.left);
+    expect(edge.top[0], stage).toBe('1px');
+    await expect(tile.getByText(stage, { exact: true })).toHaveCSS(
+      'color',
+      await colourOf(page, `--${stage.toLowerCase()}`),
+    );
+  }
 });
 
 test('customers by stage: four tiles over the chart, a stage hidden and shown again', async ({
@@ -479,7 +548,13 @@ test('a period over is compared with the whole period before; one not started ha
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
   const n4 = block.getByRole('button', { name: /^N4/ });
   await expect(n4).toContainText('—');
-  await expect(block).toContainText('Kỳ chưa bắt đầu');
+  // Its head says so; and under its columns, all empty, not over them (tong-quan.html `#blocks`).
+  await expect(block.getByText('kỳ chưa bắt đầu', { exact: true })).toBeVisible();
+  const note = block.getByText('Kỳ chưa bắt đầu: chưa có ảnh chụp nào.', { exact: true });
+  const chart = await block
+    .getByRole('img', { name: 'Diễn biến khách hàng theo nhóm' })
+    .boundingBox();
+  expect((await note.boundingBox())!.y).toBeGreaterThanOrEqual(chart!.y + chart!.height);
   // A stage hidden stays hidden on the next period, so its tile must still turn it back on.
   await n4.click();
   await expect(n4).toHaveAttribute('aria-pressed', 'false');
@@ -768,6 +843,26 @@ test('the cumulative line changed again as it fades in runs its last fade only',
   expect(await fades()).toEqual(['idle', 'running']);
 });
 
+/**
+ * Sets the fade under way of the cumulative line (heard by `hearLineFades`) halfway through its
+ * time: what it is then, in ms, which the fade, going on, never goes back under.
+ */
+const halfwayFade = (page: Page) =>
+  page.evaluate(() => {
+    const fades = (window as { p2cFades?: Animation[] }).p2cFades!;
+    const fade = fades.find((one) => one.playState === 'running')!;
+    const half = Number(fade.effect!.getTiming().duration) / 2;
+    fade.currentTime = half;
+    return half;
+  });
+
+/** Where the fade under way of the cumulative line is in its time, in ms. */
+const fadeTime = (page: Page) =>
+  page.evaluate(() => {
+    const fades = (window as { p2cFades?: Animation[] }).p2cFades!;
+    return Number(fades.find((one) => one.playState === 'running')!.currentTime);
+  });
+
 /** The svg the cumulative line is drawn in now: once it leaves the page, the line was drawn again. */
 async function drawnLine(line: Locator) {
   const drawn = (await line.locator('svg').elementHandle())!;
@@ -794,6 +889,8 @@ test('the cumulative line drawn again for the period it fades in for keeps its f
   await pickPeriodKind(page, 'Tháng');
   await expect(line).toHaveAccessibleName(/Tháng này/);
   await expect.poll(fades).toEqual(['idle', 'running']);
+  // Halfway, so that one started again from 0, by a new fade or by this one, would show.
+  const half = await halfwayFade(page);
 
   const redrawn = await drawnLine(line);
   const picker = await periodLayer(page);
@@ -804,6 +901,7 @@ test('the cumulative line drawn again for the period it fades in for keeps its f
   await expect(picker).toBeHidden();
   await expect.poll(redrawn).toBe(true);
   expect(await fades()).toEqual(['idle', 'running']);
+  expect(await fadeTime(page)).toBeGreaterThanOrEqual(half);
 });
 
 // Review notes, T-637 and T-625: a write (an AI analysis run in the background ends) draws the line
@@ -838,12 +936,15 @@ for (const when of ['as it fades in', 'once it has faded in'] as const) {
     await expect(line).toHaveAccessibleName(/Tháng 08\/2026/);
     const fade = when === 'as it fades in' ? 'running' : 'finished';
     await expect.poll(fades).toEqual([fade]);
+    // Halfway, so that one started again from 0, by a new fade or by this one, would show.
+    const half = when === 'as it fades in' ? await halfwayFade(page) : 0;
 
     const redrawn = await drawnLine(line);
     await page.evaluate(() => window.exe.releaseAi());
     await expect.poll(redrawn).toBe(true);
-    // The fade of the period alone; as it fades in, still under way.
+    // The fade of the period alone; as it fades in, still under way, not gone back.
     expect(await fades()).toEqual([when === 'as it fades in' ? 'running' : expect.any(String)]);
+    if (when === 'as it fades in') expect(await fadeTime(page)).toBeGreaterThanOrEqual(half);
   });
 }
 

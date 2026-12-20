@@ -1220,11 +1220,15 @@ export const vi = {
   // The screen failed to draw (mockup #states, "Lỗi đọc dữ liệu: cả màn"); under it, the sentence
   // of `screen.error.help`, the same for both screens.
   'overview.error.title': 'Không đọc được dữ liệu để tính Tổng quan',
-  'overview.appointments.day': 'Lịch hẹn · trong ngày',
-  'overview.appointments.week': 'Lịch hẹn · cả tuần',
-  'overview.appointments.month': 'Lịch hẹn · cả tháng',
-  'overview.appointments.year': 'Lịch hẹn · cả năm',
-  'overview.appointments.custom': 'Lịch hẹn · cả khoảng',
+  // The title of the tile of appointments, the span of the period beside it, smaller (mockup
+  // tong-quan.html `#blocks`); the two together name the tile.
+  'overview.appointments.title': 'Lịch hẹn',
+  'overview.appointments.label': 'Lịch hẹn · {period}',
+  'overview.appointments.day': 'trong ngày',
+  'overview.appointments.week': 'cả tuần',
+  'overview.appointments.month': 'cả tháng',
+  'overview.appointments.year': 'cả năm',
+  'overview.appointments.custom': 'cả khoảng',
   'overview.ofTotal': '/ {total}',
   'overview.appointments.foot': 'đã gặp / tổng lịch',
   'overview.kpis': 'Chỉ số của kỳ',
@@ -1296,6 +1300,8 @@ export const vi = {
   'overview.stages.title': 'Khách hàng theo nhóm',
   'overview.stages.taken': 'ảnh chụp cuối ngày {date}',
   'overview.stages.takenToday': 'ảnh chụp cuối ngày {date} (hôm nay)',
+  // In their place before the period starts (mockup tong-quan.html `#blocks`).
+  'overview.stages.notStartedNote': 'kỳ chưa bắt đầu',
   'overview.stages.weekMark': '{weekday} {date}',
   'overview.stages.yearMark': 'T{month}',
   'overview.stages.endOfDay': '{date} · cuối ngày',
@@ -1308,6 +1314,8 @@ export const vi = {
   'overview.stages.hidden': 'đang ẩn',
   'overview.stages.chart': 'Diễn biến khách hàng theo nhóm',
   'overview.stages.notStarted': 'Kỳ chưa bắt đầu',
+  // Under the columns of a period not started, all empty (mockup tong-quan.html `#blocks`).
+  'overview.stages.noSnapshot': 'Kỳ chưa bắt đầu: chưa có ảnh chụp nào.',
   'overview.compare.title': 'So sánh team',
   'overview.compare.hint': 'bấm một team để xem RM',
   // Before a team, for the eye only: its button says whether it is open (aria-expanded).

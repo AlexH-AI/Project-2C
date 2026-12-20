@@ -15,12 +15,16 @@ const totalOf = (values: StageValues, stages: readonly ChartStage[]) =>
 
 /**
  * Colours of the series of `stageChartOption`, as tokens: each stage in its `StageBadge` colour,
- * then the outline of the marks after today.
+ * then the dashed outline of the marks after today.
  */
 export const stagePalette = (shown: readonly ChartStage[]): string[] => [
   ...bottomUp(shown).map((stage) => `--${stage.toLowerCase()}`),
   '--border-strong',
 ];
+
+/** The total of the tallest column of the stages shown, at least 1: the top of the chart. */
+const tallestOf = (chart: StageChart, stages: readonly ChartStage[]) =>
+  Math.max(1, ...chart.columns.map(({ values }) => (values ? totalOf(values, stages) : 0)));
 
 /** A chart of more marks than this labels only some of them (mockup 1a: 01, 05, 10 … 31). */
 const ALL_LABELS_MAX = 12;
@@ -57,13 +61,16 @@ const row = (marker: string, name: string, value: number) =>
   `<span>${marker}${encodeHtml(name)}</span>&emsp;<b>${formatNumber(value)}</b></div>`;
 
 /**
- * The stacked column chart of customers by stage (spec Phase 4 §2.8, mockup overview.html 1a–1c)
- * with the stages in `shown`; series colours come from `stagePalette(shown)`.
+ * The stacked column chart of customers by stage (spec Phase 4 §2.8, mockup tong-quan.html
+ * `#blocks`) with the stages in `shown`; series colours come from `stagePalette(shown)`. The
+ * columns stand on the axis alone, no numbers beside them nor lines across them; the tallest of the
+ * stages shown fills the chart, as tall as an empty column after today.
  */
 export function stageChartOption(chart: StageChart, shown: readonly ChartStage[]): ChartOption {
   const stages = bottomUp(shown);
+  const tallest = tallestOf(chart, stages);
   return {
-    grid: { left: 8, right: 8, top: 12, bottom: 4, containLabel: true },
+    grid: { left: 0, right: 0, top: 1, bottom: 0, containLabel: true },
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
@@ -88,7 +95,7 @@ export function stageChartOption(chart: StageChart, shown: readonly ChartStage[]
     xAxis: {
       type: 'category',
       data: chart.columns.map((column) => column.label),
-      axisTick: { alignWithLabel: true },
+      axisTick: { show: false },
       axisLabel: {
         interval: labelled(chart),
         // The `today` rich style (date-today colour, bold) comes from the chart theme.
@@ -96,11 +103,8 @@ export function stageChartOption(chart: StageChart, shown: readonly ChartStage[]
           chart.columns[index]?.today ? `{today|${value}}` : value,
       },
     },
-    yAxis: {
-      type: 'value',
-      minInterval: 1,
-      axisLabel: { formatter: (value: number) => formatNumber(value) },
-    },
+    // Hidden whole, its line, numbers and lines across; it still sets the top of the chart.
+    yAxis: { type: 'value', show: false, max: tallest },
     series: [
       ...stages.map((stage) => ({
         type: 'bar' as const,
@@ -109,14 +113,14 @@ export function stageChartOption(chart: StageChart, shown: readonly ChartStage[]
         barCategoryGap: '25%',
         data: chart.columns.map((column) => column.values?.[stage] ?? null),
       })),
-      // A mark after today is left empty, a dashed line on the axis (mockup 1a): a zero bar kept
-      // at a minimum height, outlined in its palette colour.
+      // A mark after today is left empty: a column as tall as the chart, outlined in dashes of its
+      // palette colour. In the stack of the stages, which have no number there, so it stands on the
+      // axis, as wide as the others.
       {
         type: 'bar' as const,
         id: 'future',
         stack: 'stages',
         barCategoryGap: '25%',
-        barMinHeight: 2,
         silent: true,
         itemStyle: {
           color: 'transparent',
@@ -124,7 +128,7 @@ export function stageChartOption(chart: StageChart, shown: readonly ChartStage[]
           borderType: 'dashed',
           borderWidth: 1,
         },
-        data: chart.columns.map((column) => (column.values ? null : 0)),
+        data: chart.columns.map((column) => (column.values ? null : tallest)),
       },
     ],
   };
