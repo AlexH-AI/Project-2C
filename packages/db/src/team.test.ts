@@ -107,7 +107,7 @@ describe('teams', () => {
       expect(codeOf(() => createTeam(db, { name }))).toBe('TEAM_NAME_TAKEN');
     }
     expect(codeOf(() => createTeam(db, { name: '​' }))).toBe('NAME_REQUIRED');
-    expect(codeOf(() => createTeam(db, { name: ' ⁠ ﻿' }))).toBe('NAME_REQUIRED');
+    expect(codeOf(() => createTeam(db, { name: ' ⁠ \u{FEFF}' }))).toBe('NAME_REQUIRED');
     expect(updateTeam(db, team.id, { name: 'Bình　 Minh' })).toEqual(team);
     expect(createTeam(db, { name: 'Hừng​  Đông' }).name).toBe('Hừng Đông');
   });

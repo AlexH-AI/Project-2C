@@ -941,6 +941,8 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
     let releaseSaves = () => {};
     let aiGate: Promise<void> | undefined;
     let releaseAi = () => {};
+    let exportGate: Promise<void> | undefined;
+    let releaseExports = () => {};
     let key: string | null = null;
     /** The newest file of `backups\`: none until `db_backup` makes one. */
     let latestBackup: string | null = null;
@@ -957,6 +959,8 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
       aiContent: 'OK',
       aiAnswers: [] as string[],
       exports: [] as string[],
+      exportBytes: [] as Uint8Array[],
+      failExports: false,
       chatGptOpened: 0,
       folders: [] as string[],
       failFolders: false,
@@ -972,6 +976,10 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
         aiGate = new Promise((resolve) => (releaseAi = resolve));
       },
       releaseAi: () => releaseAi(),
+      holdExports() {
+        exportGate = new Promise((resolve) => (releaseExports = resolve));
+      },
+      releaseExports: () => releaseExports(),
       requestClose() {
         if (closeHandler === undefined) throw new Error('no close listener');
         void callbacks.get(closeHandler)?.({ event: 'tauri://close-requested', id: 1 });
@@ -1012,9 +1020,14 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
       // The folder of a portable exe, as export_write's path below.
       data_folder: () => 'C:\\Project2C-data',
       // As storage.rs: the name asked for, `-2`, `-3` … once taken, never over a file written. A
-      // wrapper of a test that passes on no header gets one name.
-      export_write: (args, options) => {
-        exe.exports.push(new TextDecoder().decode(args as unknown as Uint8Array));
+      // wrapper of a test that passes on no header gets one name. A write that fails writes
+      // nothing and takes no name.
+      export_write: async (args, options) => {
+        const bytes = args as unknown as Uint8Array;
+        exe.exportBytes.push(bytes.slice());
+        await exportGate;
+        if (exe.failExports) throw 'There is not enough space on the disk. (os error 112)';
+        exe.exports.push(new TextDecoder().decode(bytes));
         const headers = options?.headers as Record<string, string> | undefined;
         const name = headers?.['x-p2c-file-name'] ?? 'export.p2cbackup';
         const dot = name.lastIndexOf('.');
@@ -1113,8 +1126,12 @@ interface Exe {
   aiContent: string;
   /** The answers of the next `ai_complete` calls, one per call, in order; then `aiContent`. */
   aiAnswers: string[];
-  /** The text of each file `export_write` got, as a backup exported. */
+  /** The text of each file `export_write` wrote, as a backup exported. */
   exports: string[];
+  /** The bytes of each file `export_write` was given, failed or not: an Excel file (`workbookOf`). */
+  exportBytes: Uint8Array[];
+  /** While set, `export_write` fails with what Windows sends on a full disk. */
+  failExports: boolean;
   /** How many times `open_chatgpt` opened chatgpt.com in the browser. */
   chatGptOpened: number;
   /** The `kind` of each folder `open_folder` showed in Explorer: `backups`, `exports`. */
@@ -1129,6 +1146,12 @@ interface Exe {
   /** Holds every `ai_complete` until `releaseAi`, as a request still running in Rust. */
   holdAi(): void;
   releaseAi(): void;
+  /**
+   * Holds every `export_write` until `releaseExports`, as a slow disk would; `failExports` is read
+   * then.
+   */
+  holdExports(): void;
+  releaseExports(): void;
   requestClose(): void;
 }
 declare global {

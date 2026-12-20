@@ -29,16 +29,18 @@ export const TEAM_RM_CELLS = {
 /** Tổng under a rule of its own, all of it of one weight (mockup `.tbl tr.total td`). */
 export const TOTAL = 'border-t-2 border-b-0 border-t-fg-3 font-bold';
 
+/** The teams open after a click on `id`: it opens if closed, closes if open; a new set each time. */
+export function toggledTeams(before: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const after = new Set(before);
+  if (!after.delete(id)) after.add(id);
+  return after;
+}
+
 /** The teams open: a click on one opens its RM right under it, a second click closes them. */
 export function useOpenTeams() {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   return {
     isOpen: (id: string) => open.has(id),
-    toggle: (id: string) =>
-      setOpen((before) => {
-        const after = new Set(before);
-        if (!after.delete(id)) after.add(id);
-        return after;
-      }),
+    toggle: (id: string) => setOpen((before) => toggledTeams(before, id)),
   };
 }

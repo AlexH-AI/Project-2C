@@ -800,6 +800,8 @@ test('the dialog of a purge that runs stays: Escape does not close it, Hủy is 
   // DR6-154: the focus stays in the dialog, on the button saying what runs.
   const running = dialog.getByRole('button', { name: 'Đang dọn…' });
   await expect(running).toBeDisabled();
+  // Past the next frame, when Chromium lets go of a button turned off (DS-87, as DS-52).
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await expect(running).toBeFocused();
   await expect(dialog.getByRole('button', { name: 'Hủy' })).toBeDisabled();
   await expect(purgeWord(page)).toBeDisabled();
