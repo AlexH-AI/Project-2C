@@ -973,6 +973,71 @@ test('an appointment made past the first hundred rows of the month is in the lis
   await expect(made).toContainText(f.name);
 });
 
+// Review #1915 (GPT-1915-1): an appointment chosen again in Trong ngày, once a sort of the list put
+// it past the rows shown, is drawn down to again, the sort kept; a sort alone keeps the count.
+test('an appointment chosen again in Trong ngày, sorted past the rows shown, is drawn down to again', async ({
+  page,
+}) => {
+  const { list, day, calendar, column } = screen(page);
+  const current = list.locator('tbody tr[aria-current="true"]');
+  const hundred = page.getByText(/^Đang hiện 100 \/ [\d,]+ lịch$/);
+  // The latest day of the month: among the first hundred rows, newest first.
+  const latest = (await column(1))[0] ?? '';
+  await calendar.getByRole('button', { name: new RegExp(`^${latest}:`) }).click();
+  await expect(day.getByRole('heading', { level: 2 })).toHaveText(`Trong ngày ${latest}`);
+  const chosen = day.getByRole('listitem').first().getByRole('button');
+  const name = (await chosen.textContent()) ?? '';
+  await chosen.click();
+  await expect(current).toContainText(name);
+  await expect(hundred).toBeVisible();
+
+  // Oldest first (↓, none, ↑): the day goes to the end of the month, past the hundred kept.
+  const date = list.getByRole('columnheader', { name: 'Ngày' });
+  for (const sort of ['none', 'ascending']) {
+    await date.click();
+    await expect(date).toHaveAttribute('aria-sort', sort);
+  }
+  await expect(current).toHaveCount(0);
+  await expect(hundred).toBeVisible();
+
+  await chosen.click();
+  await expect(current).toContainText(name);
+  await expect(current).toContainText(latest);
+  await expect(date).toHaveAttribute('aria-sort', 'ascending');
+  await expect(hundred).toHaveCount(0);
+});
+
+// Review #1963: two appointments alike in every word bear their numbers in one order in the list
+// and in Trong ngày, so "số 1" of either opens the same appointment.
+test('appointments alike in every word bear the same number in the list and in Trong ngày', async ({
+  page,
+}) => {
+  const name = 'Ửng Hai Lịch';
+  await createKycCustomer(page, name);
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('link', { name: 'Lịch hẹn' })
+    .click();
+  const { list, day, kinds } = screen(page);
+  await kinds.getByRole('radio', { name: 'Ngày' }).click();
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Lịch hẹn mới' });
+    await dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill(name);
+    await dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
+    await dialog.getByRole('textbox', { name: /^Ngày/ }).fill('15/9');
+    await dialog.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+    await dialog.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  const current = list.locator('tbody tr[aria-current="true"]');
+  for (const number of ['số 1', 'số 2']) {
+    const alike = new RegExp(`^${name} · .* · ${number}$`);
+    await day.getByRole('button', { name: alike }).click();
+    await expect(current.getByRole('button', { name: alike })).toHaveCount(1);
+  }
+});
+
 // Review #1895: in the smallest window of the app (tauri.conf.json, 1 100 × 700) today's day of the
 // month calendar keeps its number, "· hôm nay" and its count inside it, in either language and with
 // the tokens of either system (the system font of macOS is wider than Segoe UI): the tag goes under

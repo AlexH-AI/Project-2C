@@ -93,6 +93,16 @@ const coordinatorText = (row: AppointmentRow) =>
 const dayIn = (period: Period, today: CalendarDate) =>
   isInPeriod(today, period) ? today : period.start;
 
+/**
+ * The rows of `some` in the order of `all`, the data's: the list (latest first) and Trong ngày (by
+ * team, RM) number appointments alike in every word in it, so "số 1" opens one in both (review of
+ * PR 1963).
+ */
+function inDataOrder(all: readonly AppointmentRow[], some: readonly AppointmentRow[]) {
+  const kept = new Set(some);
+  return all.filter((row) => kept.has(row));
+}
+
 /** Appointments (mockup appointments.html): month calendar, the day by team → RM, the list, a detail. */
 export function AppointmentsScreen() {
   const today = useToday();
@@ -111,6 +121,13 @@ export function AppointmentsScreen() {
   }, [opening, pickRm]);
   const [coordinator, setCoordinator] = useState<CoordinatorFilter>('any');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Each choice counted, so one made again takes the list down to its row again (review of PR 1915):
+  // chosen again in Trong ngày after a sort of the list put it out of sight.
+  const [chosen, setChosen] = useState(0);
+  const choose = useCallback((id: string) => {
+    setSelectedId(id);
+    setChosen((count) => count + 1);
+  }, []);
   const [creating, setCreating] = useState<{ from?: AppointmentRow } | null>(null);
   useCommand('appointment', () => setCreating({}));
   const [moving, setMoving] = useState<AppointmentRow | null>(null);
@@ -191,7 +208,8 @@ export function AppointmentsScreen() {
   ];
 
   const tells = useMemo(() => rowTells(today), [today]);
-  const named = useApartLabels(listed, rowCustomer, tells);
+  const listedInData = useMemo(() => inDataOrder(rows, listed), [rows, listed]);
+  const named = useApartLabels(listedInData, rowCustomer, tells);
   const columns = useMemo<ReadonlyArray<DataTableColumn<AppointmentRow>>>(() => {
     return [
       {
@@ -217,7 +235,7 @@ export function AppointmentsScreen() {
         cell: (r) => (
           <button
             type="button"
-            onClick={() => setSelectedId(r.appointment.id)}
+            onClick={() => choose(r.appointment.id)}
             aria-label={named(r)}
             className={`max-w-60 cursor-pointer rounded-control-sm text-left font-semibold wrap-anywhere hover:underline ${FOCUS}`}
           >
@@ -264,7 +282,7 @@ export function AppointmentsScreen() {
         value: (r) => outcomeText(r.outcome),
       },
     ];
-  }, [today, named]);
+  }, [today, named, choose]);
 
   const changePeriod = (next: Period) => {
     setPeriod(next);
@@ -286,7 +304,7 @@ export function AppointmentsScreen() {
     setDay(appointment.date);
     setCoordinator(reveal.coordinator);
     setGroup(revealGroup(appointment, group, today));
-    setSelectedId(appointment.id);
+    choose(appointment.id);
     setOutOfSight(reveal.outsideScope ? { appointment, linked } : null);
     return !reveal.outsideScope;
   };
@@ -407,7 +425,7 @@ export function AppointmentsScreen() {
                 today={today}
                 rows={rows}
                 filter={filtered ? filter : null}
-                onSelect={setSelectedId}
+                onSelect={choose}
               />
             </>
           )}
@@ -457,6 +475,7 @@ export function AppointmentsScreen() {
           empty={emptyList}
           getRowId={(r) => r.appointment.id}
           selectedId={selected?.appointment.id}
+          chosen={chosen}
           initialSort={{ id: 'date', desc: true }}
           moreLabels={tableMore('appointments')}
           resetKey={JSON.stringify([period, scope, coordinator, group])}
@@ -698,7 +717,8 @@ function DayTable({
     [groups],
   );
   const tells = useMemo(() => rowTells(today), [today]);
-  const named = useApartLabels(shown, rowCustomer, tells);
+  const shownInData = useMemo(() => inDataOrder(rows, shown), [rows, shown]);
+  const named = useApartLabels(shownInData, rowCustomer, tells);
   return (
     <section aria-labelledby="appointments-day" className={CARD}>
       <h2 id="appointments-day" className={`${HEADING} mb-2`}>

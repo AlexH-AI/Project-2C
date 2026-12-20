@@ -12,7 +12,14 @@ import { formatDate } from '@p2c/domain';
 import { Button } from './Button';
 import { compareCellsThen, type CellKind, type CellValues } from './compare-cells';
 import { SHOW_MORE_STEP } from './show-more';
-import { rowState, sorts, tableView, type ColumnSorting } from './table-view';
+import {
+  rowState,
+  shownRows,
+  sorts,
+  tableView,
+  type ColumnSorting,
+  type ShownRows,
+} from './table-view';
 
 interface ColumnBase<Row extends RowData> {
   id: string;
@@ -61,16 +68,25 @@ interface DataTableProps<Row extends RowData> {
   getRowId?: (row: Row, index: number) => string;
   /**
    * The row, by its `getRowId`, whose details are open beside the table: painted as the chosen
-   * row, and `aria-current`. Past the rows shown, the table shows the hundreds down to it.
+   * row, and `aria-current`. Past the rows shown, the table shows the hundreds down to it once it
+   * is chosen (`chosen`) and on each start over (`resetKey`); a sort keeps the count.
    */
   selectedId?: string;
+  /**
+   * How many times the app chose a row, counted on: a new count, for the row of `selectedId`
+   * chosen again too, takes the table down to it again, a sort having put it out of sight.
+   */
+  chosen?: number;
   initialSort?: DataTableSort;
   /** Rows shown at first, as `onView` told them (a screen drawn again as it was left). */
   initialLimit?: number;
   /** Told the sort and the rows shown, at first and as they change. Keep it stable. */
   onView?: (view: DataTableView) => void;
   moreLabels: DataTableMoreLabels;
-  /** Back to the first hundred rows when this changes (period, filters); a sort keeps the count. */
+  /**
+   * Back to the first hundred rows when this changes (period, filters), or down to the hundred
+   * holding the row of `selectedId` when it is in the table; a sort keeps the count.
+   */
   resetKey?: string;
   /** The table, then focusable from code: for the focus of a button gone as it opened the table. */
   ref?: Ref<HTMLTableElement>;
@@ -124,7 +140,8 @@ function toColumnDef<Row extends RowData>(
 /**
  * Sortable table (ADR-0013, TanStack Table). A header click cycles none → ↑ → ↓; one column is
  * sorted at a time. Dates sort by time, text by Vietnamese collation. It shows the first hundred
- * rows of the whole sorted list, and a hundred more on each "Hiện thêm" (T-150).
+ * rows of the whole sorted list, or the hundreds down to the chosen row (`shownRows`), and a
+ * hundred more on each "Hiện thêm" (T-150).
  */
 export function DataTable<Row extends RowData>({
   label,
@@ -132,6 +149,7 @@ export function DataTable<Row extends RowData>({
   rows,
   getRowId,
   selectedId,
+  chosen,
   initialSort,
   initialLimit,
   onView,
@@ -143,16 +161,11 @@ export function DataTable<Row extends RowData>({
   narrow = false,
   empty,
 }: DataTableProps<Row>) {
-  const [limit, setLimit] = useState(initialLimit ?? SHOW_MORE_STEP);
-  const [limitKey, setLimitKey] = useState(resetKey);
-  // The chosen row the table went down to since it last started over (below).
-  const [reached, setReached] = useState<string>();
-  const startsOver = limitKey !== resetKey;
-  if (startsOver) {
-    setLimitKey(resetKey);
-    setLimit(SHOW_MORE_STEP);
-    setReached(undefined);
-  }
+  const [shown, setShown] = useState<ShownRows>({
+    limit: initialLimit ?? SHOW_MORE_STEP,
+    key: resetKey,
+    reached: undefined,
+  });
   // The last "Hiện thêm" takes its button away: the focus goes to the line saying all are shown
   // (DR6-35). A count, so each last click moves it.
   const footLine = useRef<HTMLSpanElement>(null);
@@ -172,20 +185,15 @@ export function DataTable<Row extends RowData>({
     enableSortingRemoval: true,
     sortDescFirst: false,
   });
-  // The chosen row is drawn, the table going down to its hundred: chosen from outside the table (an
-  // appointment just made), it may lie past the rows shown (review of PR 1831). Once a choice and
-  // each start over (`resetKey`), back on a period or filters seen before too (review of PR 1915),
-  // so "Hiện thêm" and a sort after it keep their count.
-  if (selectedId !== undefined && (startsOver || reached !== selectedId)) {
-    const at = table.getRowModel().rows.findIndex((row) => row.id === selectedId);
-    if (at >= 0) {
-      setReached(selectedId);
-      // A start over in this render has the count of its first hundred, whatever `limit` says.
-      if (at >= (startsOver ? SHOW_MORE_STEP : limit)) {
-        setLimit(Math.ceil((at + 1) / SHOW_MORE_STEP) * SHOW_MORE_STEP);
-      }
-    }
-  }
+  // A new key or choice in this render counts the rows again, before they are drawn.
+  const now = shownRows(
+    shown,
+    resetKey,
+    selectedId === undefined ? undefined : { id: selectedId, count: chosen },
+    (id) => table.getRowModel().rows.findIndex((row) => row.id === id),
+  );
+  if (now !== shown) setShown(now);
+  const { limit } = now;
 
   const textAlign = (column: DataTableColumn<Row>) =>
     column.align === 'end' ? 'text-right' : 'text-left';
@@ -297,7 +305,7 @@ export function DataTable<Row extends RowData>({
             <Button
               className="ml-auto"
               onClick={() => {
-                setLimit(limit + SHOW_MORE_STEP);
+                setShown({ ...now, limit: limit + SHOW_MORE_STEP });
                 if (foot.shown + foot.next >= foot.total) setAllShown((count) => count + 1);
               }}
             >

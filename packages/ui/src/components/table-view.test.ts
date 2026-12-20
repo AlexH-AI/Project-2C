@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SHOW_MORE_STEP } from './show-more';
-import { rowState, tableView, type ColumnSorting } from './table-view';
+import {
+  rowState,
+  shownRows,
+  tableView,
+  type ColumnSorting,
+  type RowChoice,
+  type ShownRows,
+} from './table-view';
 
 // @ts-expect-error Only a column that does not sort may hide its header.
 const hiddenButSorts: ColumnSorting = { headerHidden: true };
@@ -67,6 +74,72 @@ describe('tableView', () => {
       visible: sorted.slice(0, 200),
       foot: { kind: 'more', shown: 200, total: 250, next: 50 },
     });
+  });
+});
+
+describe('shownRows', () => {
+  const first = (key?: string): ShownRows => ({ limit: SHOW_MORE_STEP, key, reached: undefined });
+  const chose = (id: string, count?: number): RowChoice => ({ id, count });
+  // Where each row lies in the rows as sorted now; any other is not in the table.
+  const at = (places: Record<string, number>) => (id: string) => places[id] ?? -1;
+
+  it('goes down to the hundred holding the chosen row once it lies past the rows shown', () => {
+    for (const [place, limit] of [
+      [99, 100],
+      [100, 200],
+      [150, 200],
+      [472, 500],
+    ] as const) {
+      expect(shownRows(first('may'), 'may', chose('x'), at({ x: place })), String(place)).toEqual({
+        limit,
+        key: 'may',
+        reached: chose('x'),
+      });
+    }
+  });
+
+  it('keeps the count, without looking for the row, once its choice is reached: "Hiện thêm", then a sort', () => {
+    const reached = shownRows(first('may'), 'may', chose('x', 1), at({ x: 150 }));
+    const more = { ...reached, limit: reached.limit + SHOW_MORE_STEP };
+    const place = vi.fn(at({ x: 450 }));
+    // The sort put the row past the 300 rows shown; the table keeps them, as table-more.html says.
+    expect(shownRows(more, 'may', chose('x', 1), place)).toBe(more);
+    expect(place).not.toHaveBeenCalled();
+  });
+
+  it('starts over at the first hundred on another key, and back on one seen before goes down to the row again', () => {
+    const may = shownRows(first('may'), 'may', chose('x'), at({ x: 150 }));
+    expect(may.limit).toBe(200);
+    // Another period without the row, then this one again, as left (review of PR 1915).
+    const june = shownRows({ ...may, limit: 300 }, 'june', chose('x'), at({}));
+    expect(june).toEqual(first('june'));
+    expect(shownRows(june, 'may', chose('x'), at({ x: 150 }))).toEqual(may);
+    // A start over with the row in the table goes down to it in the same draw.
+    expect(shownRows({ ...may, limit: 300 }, 'june', chose('x'), at({ x: 150 }))).toEqual({
+      limit: 200,
+      key: 'june',
+      reached: chose('x'),
+    });
+  });
+
+  it('goes down to the row again on a new choice of it, a sort having put it out of sight', () => {
+    const chosen = shownRows(first('may'), 'may', chose('x', 1), at({ x: 20 }));
+    expect(chosen.limit).toBe(100);
+    // The date sorted the other way: the row lies at 250, past the hundred kept.
+    expect(shownRows(chosen, 'may', chose('x', 1), at({ x: 250 }))).toBe(chosen);
+    const again = shownRows(chosen, 'may', chose('x', 2), at({ x: 250 }));
+    expect(again).toEqual({ limit: 300, key: 'may', reached: chose('x', 2) });
+    // Chosen once more where it is shown: the count stays.
+    expect(shownRows(again, 'may', chose('x', 3), at({ x: 20 }))).toEqual({
+      ...again,
+      reached: chose('x', 3),
+    });
+  });
+
+  it('stays as it was, the same object, with no row chosen or the chosen one not in the table', () => {
+    const shown = { ...first('may'), limit: 300 };
+    expect(shownRows(shown, 'may', undefined, at({ x: 5 }))).toBe(shown);
+    expect(shownRows(shown, 'may', chose('x'), at({}))).toBe(shown);
   });
 });
 
