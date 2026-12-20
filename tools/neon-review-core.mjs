@@ -3,6 +3,7 @@
 // unit-tested in neon-review-core.test.mjs.
 
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { REVIEWERS, secondReport } from './session-core.mjs';
 
 // What the prompt tells GPT of its own (T-577, T-578): the sandbox of Codex and what fails in it
@@ -63,6 +64,17 @@ export const SECOND_REVIEWER = {
     modelLine: true,
   },
 };
+
+/**
+ * The root of the runs of each second reviewer, by SECOND_REVIEWER's key (M17, M20 G6 (d)): one
+ * source for the deps of tools/neon-review.mjs and for tools/auto-wait.mjs, which reads the state
+ * files of both. NEON_REVIEW_ROOT and GPT_REVIEW_ROOT, else out of the profile on Windows (G6 (g):
+ * agy may not write the profile), in the home folder elsewhere.
+ */
+export const runRoots = ({ env, win, home }) => ({
+  neon: env.NEON_REVIEW_ROOT || (win ? 'C:\\workspace\\neon-review' : join(home, 'neon-review')),
+  gpt: env.GPT_REVIEW_ROOT || (win ? 'C:\\workspace\\gpt-review' : join(home, 'gpt-review')),
+});
 
 /**
  * The values of each `{…}` of tools/neon-review-prompt.txt for a run of `reviewer`; `forbidden`, more

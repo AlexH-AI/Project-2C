@@ -1,5 +1,3 @@
-/* global URL */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   EXIT,
@@ -8,14 +6,13 @@ import {
   ciState,
   fixState,
   heldFor,
-  neonState,
   newestRealRun,
   parseArgs,
   prForIssue,
   reopensAt,
   report,
   reviewState,
-  runRoots,
+  secondReviewState,
   statusLine,
   titleState,
   waitFor,
@@ -870,7 +867,7 @@ describe('reviewState --final (ADR-0001 M17)', () => {
   });
 });
 
-describe('neonState (ADR-0001 M17)', () => {
+describe('secondReviewState (ADR-0001 M17)', () => {
   // What `node tools/neon-review.mjs status <N> --sha <sha>` gives: exit code and state.
   const status = (code, text) => (sha) => {
     status.asked = sha;
@@ -880,7 +877,9 @@ describe('neonState (ADR-0001 M17)', () => {
   it('is done and good once the REVIEW-NEON of the head is on the PR', () => {
     const url = 'https://github.com/o/r/pull/941#issuecomment-9';
     expect(
-      neonState(pr({ comments: [neonOf(2)] }), { status: status(0, `done CHANGES ${url}`) }),
+      secondReviewState(pr({ comments: [neonOf(2)] }), {
+        status: status(0, `done CHANGES ${url}`),
+      }),
     ).toEqual({
       done: true,
       code: EXIT.done,
@@ -888,7 +887,7 @@ describe('neonState (ADR-0001 M17)', () => {
     });
     expect(status.asked).toBe(HEAD);
     // The comment not read yet: what the status says.
-    expect(neonState(pr(), { status: status(0, `done PASS ${url}`) })).toEqual({
+    expect(secondReviewState(pr(), { status: status(0, `done PASS ${url}`) })).toEqual({
       done: true,
       code: EXIT.done,
       text: `@abc1234 done PASS ${url}`,
@@ -897,7 +896,7 @@ describe('neonState (ADR-0001 M17)', () => {
 
   it('is done and bad when the run of the head failed, went stale or was stopped', () => {
     for (const text of ['failed: GitHub lệch: …', 'stale: head moved to 1234567', 'stopped']) {
-      expect(neonState(pr(), { status: status(1, text) })).toEqual({
+      expect(secondReviewState(pr(), { status: status(1, text) })).toEqual({
         done: true,
         code: EXIT.bad,
         text: `@abc1234 ${text}`,
@@ -907,7 +906,7 @@ describe('neonState (ADR-0001 M17)', () => {
 
   it('waits while the run goes on or waits for the quota', () => {
     for (const text of ['running (lần 1)', 'quota: mở lại lúc 2026-12-03T10:00:00.000Z']) {
-      expect(neonState(pr(), { status: status(2, text) })).toEqual({
+      expect(secondReviewState(pr(), { status: status(2, text) })).toEqual({
         done: false,
         text: `@abc1234 ${text}`,
       });
@@ -915,7 +914,7 @@ describe('neonState (ADR-0001 M17)', () => {
   });
 
   it('says to look when the head has no run', () => {
-    expect(neonState(pr(), { status: status(4, 'none') })).toEqual({
+    expect(secondReviewState(pr(), { status: status(4, 'none') })).toEqual({
       done: true,
       code: EXIT.look,
       text: 'no Neon run for @abc1234',
@@ -923,7 +922,7 @@ describe('neonState (ADR-0001 M17)', () => {
   });
 
   it('takes a status it cannot read for a failed read, for waitFor to count', () => {
-    expect(() => neonState(pr(), { status: status(3, 'error: gh failed') })).toThrow(
+    expect(() => secondReviewState(pr(), { status: status(3, 'error: gh failed') })).toThrow(
       'neon-review status: exit 3: error: gh failed',
     );
   });
@@ -943,12 +942,15 @@ describe('neonState (ADR-0001 M17)', () => {
     it('switches when Neon waits for a quota that reopens more than 2 minutes on (Owner 12/12/2026)', () => {
       expect(SWITCH_AFTER_MS).toBe(2 * 60000);
       for (const ms of [SWITCH_AFTER_MS, SWITCH_AFTER_MS - 1000, 0, -60000]) {
-        expect(neonState(pr(), { status: quota('neon', ms), now }), String(ms)).toMatchObject({
+        expect(
+          secondReviewState(pr(), { status: quota('neon', ms), now }),
+          String(ms),
+        ).toMatchObject({
           done: false,
         });
       }
       for (const ms of [SWITCH_AFTER_MS + 1000, 13 * 60000, 3 * 3600000]) {
-        expect(neonState(pr(), { status: quota('neon', ms), now }), String(ms)).toEqual({
+        expect(secondReviewState(pr(), { status: quota('neon', ms), now }), String(ms)).toEqual({
           done: true,
           code: EXIT.switch,
           text: `@abc1234 Neon quota: mở lại lúc ${new Date(NOW + ms).toISOString()}, more than 2 min from now: switch to GPT`,
@@ -957,12 +959,14 @@ describe('neonState (ADR-0001 M17)', () => {
     });
 
     it('waits for the quota of GPT however long, and for a run of either that goes on', () => {
-      expect(neonState(pr(), { status: quota('gpt', 3 * 3600000), now })).toEqual({
+      expect(secondReviewState(pr(), { status: quota('gpt', 3 * 3600000), now })).toEqual({
         done: false,
         text: `@abc1234 GPT quota: mở lại lúc ${new Date(NOW + 3 * 3600000).toISOString()}`,
       });
       for (const reviewer of ['neon', 'gpt']) {
-        expect(neonState(pr(), { status: of(reviewer, 2, 'running (lần 2)'), now })).toMatchObject({
+        expect(
+          secondReviewState(pr(), { status: of(reviewer, 2, 'running (lần 2)'), now }),
+        ).toMatchObject({
           done: false,
         });
       }
@@ -973,7 +977,7 @@ describe('neonState (ADR-0001 M17)', () => {
         'quota: mở lại lúc undefined',
         'quota: mở lại lúc 2026-13-45T99:00:00Z',
       ]) {
-        expect(neonState(pr(), { status: of('neon', 2, text), now })).toEqual({
+        expect(secondReviewState(pr(), { status: of('neon', 2, text), now })).toEqual({
           done: true,
           code: EXIT.look,
           text: `@abc1234 Neon ${text}: no time it reopens`,
@@ -984,7 +988,7 @@ describe('neonState (ADR-0001 M17)', () => {
     it('is done on the REVIEW-GPT of the head, bad when the GPT run failed, look when none', () => {
       const url = 'https://github.com/o/r/pull/941#issuecomment-10';
       expect(
-        neonState(pr({ comments: [neonOf(1), gptOf(3)] }), {
+        secondReviewState(pr({ comments: [neonOf(1), gptOf(3)] }), {
           status: of('gpt', 0, `done CHANGES ${url}`),
           now,
         }),
@@ -995,17 +999,19 @@ describe('neonState (ADR-0001 M17)', () => {
       });
       // A run of Neon reads its own report, not a newer REVIEW-GPT.
       expect(
-        neonState(pr({ comments: [neonOf(1), gptOf(3)] }), {
+        secondReviewState(pr({ comments: [neonOf(1), gptOf(3)] }), {
           status: of('neon', 0, 'done CHANGES x'),
           now,
         }).text,
       ).toMatch(/^REVIEW-NEON CHANGES @abc1234, 1 finding/);
-      expect(neonState(pr(), { status: of('gpt', 1, 'failed: soát log: …'), now })).toEqual({
-        done: true,
-        code: EXIT.bad,
-        text: '@abc1234 GPT failed: soát log: …',
-      });
-      expect(neonState(pr(), { status: of('neon', 4, 'none'), now })).toMatchObject({
+      expect(secondReviewState(pr(), { status: of('gpt', 1, 'failed: soát log: …'), now })).toEqual(
+        {
+          done: true,
+          code: EXIT.bad,
+          text: '@abc1234 GPT failed: soát log: …',
+        },
+      );
+      expect(secondReviewState(pr(), { status: of('neon', 4, 'none'), now })).toMatchObject({
         done: true,
         code: EXIT.look,
       });
@@ -1018,24 +1024,24 @@ describe('neonState (ADR-0001 M17)', () => {
         head: 'def5678',
         startedAt: '2026-12-12T08:10:10.626Z',
       });
-      expect(neonState(pr(), { status: of('neon', 4, 'none'), now, newest })).toEqual({
+      expect(secondReviewState(pr(), { status: of('neon', 4, 'none'), now, newest })).toEqual({
         done: true,
         code: EXIT.look,
         text: 'no Neon run for @abc1234; newest run on this machine: GPT #1790 @def5678, started 2026-12-12T08:10:10.626Z',
       });
-      expect(neonState(pr(), { status: of('neon', 4, 'none'), now, newest: () => null }).text).toBe(
-        'no Neon run for @abc1234; newest run on this machine: none',
-      );
+      expect(
+        secondReviewState(pr(), { status: of('neon', 4, 'none'), now, newest: () => null }).text,
+      ).toBe('no Neon run for @abc1234; newest run on this machine: none');
     });
   });
 
   it('asks of the SHA given, and stops for a PR no longer open', () => {
-    neonState(pr(), { sha: OLD.slice(0, 7), status: status(2, 'running (lần 1)') });
+    secondReviewState(pr(), { sha: OLD.slice(0, 7), status: status(2, 'running (lần 1)') });
     expect(status.asked).toBe(OLD.slice(0, 7));
     const never = () => {
       throw new Error('not asked');
     };
-    expect(neonState(pr({ state: 'MERGED' }), { status: never })).toEqual({
+    expect(secondReviewState(pr({ state: 'MERGED' }), { status: never })).toEqual({
       done: true,
       code: EXIT.look,
       text: 'PR #941 is MERGED',
@@ -1127,29 +1133,6 @@ describe('newestRealRun (ADR-0001 M20, T-579)', () => {
     ).toMatchObject({
       pr: 2,
     });
-  });
-});
-
-describe('runRoots (ADR-0001 M20, T-579)', () => {
-  it('has the roots of tools/neon-review.mjs: its variables, else its defaults', () => {
-    expect(runRoots({ env: {}, win: true, home: 'C:\\Users\\o' })).toEqual({
-      neon: 'C:\\workspace\\neon-review',
-      gpt: 'C:\\workspace\\gpt-review',
-    });
-    expect(
-      runRoots({
-        env: { NEON_REVIEW_ROOT: 'D:\\n', GPT_REVIEW_ROOT: 'D:\\g' },
-        win: true,
-        home: 'x',
-      }),
-    ).toEqual({ neon: 'D:\\n', gpt: 'D:\\g' });
-    const source = readFileSync(new URL('./neon-review.mjs', import.meta.url), 'utf8');
-    for (const text of [
-      "process.env.NEON_REVIEW_ROOT ||\n      (win ? 'C:\\\\workspace\\\\neon-review' : join(homedir(), 'neon-review'))",
-      "process.env.GPT_REVIEW_ROOT ||\n      (win ? 'C:\\\\workspace\\\\gpt-review' : join(homedir(), 'gpt-review'))",
-    ]) {
-      expect(source).toContain(text);
-    }
   });
 });
 

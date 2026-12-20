@@ -120,15 +120,15 @@ export function testedBaseOf(annotations) {
 
 // The line of a PR body that names the coding session of the auto-issues pipeline (skill
 // auto-issues §3.1 pins its form): a line of its own, read also as a list item (numbered too), in
-// bold or with a full stop, since missing it would skip the Neon check (T-557). Not one that quotes
-// it: inline, after ">", or in a fence.
+// bold or with a full stop, since missing it would skip the check of the second reviewer's report
+// (Neon's or GPT's, T-557). Not one that quotes it: inline, after ">", or in a fence.
 const PIPELINE_LINE =
   /^(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\(auto-issues\)\.?(?:\*\*)?\.?\s*$/u;
 
 /**
  * True when the PR was made by the auto-issues pipeline: its body names its coding session. A fence
  * never closed (CommonMark runs it to the end) quotes nothing here: the line under it still counts,
- * so a slip in the body cannot skip the Neon check (review of PR #1675).
+ * so a slip in the body cannot skip the check of the second reviewer's report (review of PR #1675).
  */
 export function isPipelinePr(body) {
   const lines = (body ?? '').normalize('NFC').split(/\r?\n/);

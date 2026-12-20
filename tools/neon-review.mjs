@@ -65,6 +65,7 @@ import {
   promptValues,
   readReport,
   runName,
+  runRoots,
   runStatus,
   runTag,
   secondComment,
@@ -228,8 +229,9 @@ const codexHooks = (root, dir) =>
 const ownRoot = (d) => join(d.root, 'own');
 /**
  * Where the run named `name` lives (T-556: one place for them): `dir`, its folder under the root,
- * where Neon works; in <root>\own\, out of the run folder and denied to agy (G6 (f)), `file` its
- * state, `git` the git folder of code\, `worker` the files of its background process.
+ * where its reviewer works; in <root>\own\, out of the run folder and of what the reviewer may
+ * write (agy's file rules, G6 (f); codex's sandbox, M20 G6 (d)), `file` its state, `git` the git
+ * folder of code\, `worker` the files of its background process.
  */
 const runPaths = (d, name) => ({
   dir: resolve(d.root, name),
@@ -247,10 +249,10 @@ const statusFor = (d, state) =>
   });
 /**
  * git on code\ of a run with its git folder in own\ (`state.git`), never the `.git` that code\
- * holds: Neon can write code\ but not own\. No fsmonitor command, no hook, and no config but the
- * repo's: agy's file tools can write the user's (probe I), and a git command of the checks runs
- * outside the sandbox, with the session's environment (review #1651). `no-config` and `no-hooks`
- * never exist.
+ * holds: the reviewer can write code\ but not own\. No fsmonitor command, no hook, and no config
+ * but the repo's: agy's file tools can write the user's (probe I), and a git command of the checks
+ * runs outside the sandbox, with the session's environment (review #1651). `no-config` and
+ * `no-hooks` never exist.
  */
 const codeGit =
   ({ git: gitDir, dir }) =>
@@ -342,9 +344,9 @@ function setAside(d, name) {
   for (const [key, path] of Object.entries(from)) {
     if (existsSync(path)) renameSync(path, key === 'file' ? file : to[key]);
   }
-  // code\.git made anew, never written in place: Neon could have made it a link to a file outside
-  // or a folder (T-556). Removed first: Windows refuses to create a hidden file anew, and git hides
-  // it. Only in a code\ that is a folder, not a link to one.
+  // code\.git made anew, never written in place: the reviewer could have made it a link to a file
+  // outside or a folder (T-556). Removed first: Windows refuses to create a hidden file anew, and
+  // git hides it. Only in a code\ that is a folder, not a link to one.
   const code = join(to.dir, 'code');
   if (present(code) && lstatSync(code).isDirectory()) {
     const dotGit = join(code, '.git');
@@ -411,6 +413,12 @@ export function start({ pr: n, dryRun, reviewer = 'neon' }, d) {
   // agy is denied writing the profile (G6 (g)): there Neon could not write its report. GPT's root
   // is out of it too (M20 G6 (d)).
   if (within(real(d.home))) return refuse(`${dir} is inside the home folder`);
+  // Nor inside the root of another reviewer's runs (J5, T-627): Neon's rules deny writing those
+  // roots (rule (l), T-597), and GPT's prompt names them among what it may not read.
+  const other = REVIEWER_KEYS.find(
+    (key) => key !== reviewer && rootOf(d, key) && within(real(rootOf(d, key))),
+  );
+  if (other) return refuse(`${dir} is inside the root of ${SECOND_REVIEWER[other].name}'s runs`);
   const ready = profile.ready(d, at.root, dir);
   if (ready.refused) return refuse(ready.refused);
   const issue = JSON.parse(
@@ -706,7 +714,7 @@ function afterRun(state, d, live) {
     if (why) return { status: 'failed', reason: why };
   }
   // The report as posted, where the comment points for the whole of it: own\, which no later run
-  // of Neon writes (review #1651).
+  // of either reviewer writes (review #1651).
   const kept = join(state.worker, 'report.md');
   writeFileSync(kept, text);
   const file = join(state.worker, 'comment.md');
@@ -758,7 +766,11 @@ async function agyTurnOutcome(d, state, run) {
 
 /**
  * What the runner does its own way for each second reviewer, by SECOND_REVIEWER's key (review
- * #1788; `d` the deps as given, both roots in them):
+ * #1788). Not one `d` for all its parts (T-627): `ready`, `forbidden` and `files` are called
+ * by `start` with the deps as given, both roots in them; `turn`, `outcome` and `comment` get the
+ * `d` of the background process (runWorker, afterRun), `atRoot(d0, reviewer)`, whose `root` is
+ * the reviewer's own: for GPT, `otherRoots(d, 'gpt')` on it gives GPT's root back. `hooks` gets
+ * the root and run folder themselves.
  * - `root`: the key of the root of its runs in the deps (M20 G6 (d));
  * - `image`: the program its agent runs as, agy or the node of codex.js, whose child is codex.exe
  *   (T-578); its pid is `agyPid` of the state file, the name it had before M20;
@@ -931,14 +943,11 @@ function realDeps() {
   const codexJs = codexEntry();
   // Where codex keeps its config and the logs of its chats; never its login (M20 G4).
   const codexHome = join(homedir(), '.codex');
+  const roots = runRoots({ env: process.env, win, home: homedir() });
   return {
-    root:
-      process.env.NEON_REVIEW_ROOT ||
-      (win ? 'C:\\workspace\\neon-review' : join(homedir(), 'neon-review')),
+    root: roots.neon,
     // GPT's root, out of the repo and the profile (M20 G6 (d)).
-    gptRoot:
-      process.env.GPT_REVIEW_ROOT ||
-      (win ? 'C:\\workspace\\gpt-review' : join(homedir(), 'gpt-review')),
+    gptRoot: roots.gpt,
     // The folder of the agy-issues pipeline (M19): GPT's prompt names it among what it may not read.
     agyIssuesRoot: win ? 'C:\\workspace\\agy-issues' : null,
     repo,
@@ -974,8 +983,9 @@ function realDeps() {
     // other machine, and merge-base needs the base of today.
     fetch: (pr) =>
       git(['-C', repo, 'fetch', '-q', 'origin', pr.baseRefName, `pull/${pr.number}/head`]),
-    // Copies, not hard links to the store: a file of node_modules Neon writes, even for a moment,
-    // would be the store's, and every node_modules linked to it (review #1651). ~20 s, ~340 MB.
+    // Copies, not hard links to the store: a file of node_modules the reviewer writes, even for a
+    // moment, would be the store's, and every node_modules linked to it (review #1651). ~20 s,
+    // ~340 MB.
     install: (cwd) =>
       execAsync('pnpm install --frozen-lockfile --silent --config.package-import-method=copy', [], {
         cwd,

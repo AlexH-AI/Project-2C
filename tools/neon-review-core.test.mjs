@@ -1,6 +1,7 @@
 /* global URL */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { reviewState } from './auto-wait-core.mjs';
 import {
@@ -21,6 +22,7 @@ import {
   parseArgs,
   promptValues,
   readReport,
+  runRoots,
   statusOf,
 } from './neon-review-core.mjs';
 import { latestReview, secondReport } from './session-core.mjs';
@@ -173,6 +175,30 @@ describe('the prompt of each reviewer (ADR-0001 M20)', () => {
     for (const key of ['pr', 'issue', 'head', 'runDir', 'root']) {
       expect(() => promptValues({ ...RUN_AT, [key]: undefined }), key).toThrow(key);
     }
+  });
+});
+
+describe('runRoots (ADR-0001 M20; one source for neon-review and auto-wait, T-627)', () => {
+  it('takes NEON_REVIEW_ROOT and GPT_REVIEW_ROOT, each on its own', () => {
+    const roots = (env) => runRoots({ env, win: true, home: 'C:\\Users\\o' });
+    expect(roots({ NEON_REVIEW_ROOT: 'D:\\n', GPT_REVIEW_ROOT: 'D:\\g' })).toEqual({
+      neon: 'D:\\n',
+      gpt: 'D:\\g',
+    });
+    expect(roots({ GPT_REVIEW_ROOT: 'D:\\g' })).toEqual({
+      neon: 'C:\\workspace\\neon-review',
+      gpt: 'D:\\g',
+    });
+  });
+
+  it('else defaults out of the profile on Windows (G6 (g)), in the home folder elsewhere', () => {
+    expect(runRoots({ env: {}, win: true, home: 'C:\\Users\\o' })).toEqual({
+      neon: 'C:\\workspace\\neon-review',
+      gpt: 'C:\\workspace\\gpt-review',
+    });
+    // An empty variable is no root.
+    const home = runRoots({ env: { NEON_REVIEW_ROOT: '' }, win: false, home: 'h' });
+    expect(home).toEqual({ neon: join('h', 'neon-review'), gpt: join('h', 'gpt-review') });
   });
 });
 

@@ -20,8 +20,9 @@
 //   node tools/auto-wait.mjs review <N> [--sha <sha>]  the latest REVIEW names the head (or <sha>)
 //                         [--final]                    and no "XIN XEM LẠI" for it came after;
 //                                                      with --final, once it is the final REVIEW
-//                                                      of that head (ADR-0001 M17: its Neon
-//                                                      report checked, or with no finding)
+//                                                      of that head (ADR-0001 M17, M20: the
+//                                                      report of its second reviewer, Neon's or
+//                                                      GPT's, checked, or with no finding)
 //   node tools/auto-wait.mjs neon <N> [--sha <sha>]    the second review of the head (or <sha>),
 //                                                      Neon's or GPT's (ADR-0001 M17, M20), as
 //                                                      `node tools/neon-review.mjs status` reads
@@ -58,17 +59,17 @@ import {
   ciState,
   fixState,
   heldFor,
-  neonState,
   newestRealRun,
   parseArgs,
   prForIssue,
   report,
   reviewState,
-  runRoots,
+  secondReviewState,
   statusLine,
   titleState,
   waitFor,
 } from './auto-wait-core.mjs';
+import { runRoots } from './neon-review-core.mjs';
 import { loadPrFiles } from './pr-status.mjs';
 import { run } from './session-io.mjs';
 
@@ -83,7 +84,7 @@ const NEON_REVIEW = fileURLToPath(new URL('./neon-review.mjs', import.meta.url))
  * state its last line gives ("NEON #<N> @<sha7>: <state>", "GPT #…"; statusLine). A run that did
  * not end (timed out) has no code: -1.
  */
-const neonStatus = (number) => (sha) => {
+const secondReviewStatus = (number) => (sha) => {
   const r = spawnSync(process.execPath, [NEON_REVIEW, 'status', String(number), '--sha', sha], {
     encoding: 'utf8',
     timeout: 120000,
@@ -193,7 +194,11 @@ const READS = {
   review: ({ target, sha, final }) =>
     reviewState(readPr(target), { sha, final, files: () => loadPrFiles(target) }),
   neon: ({ target, sha }) =>
-    neonState(readPr(target), { sha, status: neonStatus(target), newest: newestOnMachine }),
+    secondReviewState(readPr(target), {
+      sha,
+      status: secondReviewStatus(target),
+      newest: newestOnMachine,
+    }),
   title: ({ target }) =>
     titleState(
       gh([

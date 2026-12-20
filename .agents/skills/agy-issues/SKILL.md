@@ -47,7 +47,7 @@ Pipeline merge PR mà Owner không xem, nên không tự sửa chính nó, cổn
 
 Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs`, `tools/merge-pr.mjs` từ worktree riêng `C:\workspace\Project-2C-auto` (detached ở `origin/main`, chỉ đọc) để cổng merge luôn là bản đã duyệt trên `main`, không phải bản chưa merge của checkout chính.
 
-File trạng thái và log chạy nằm ngoài repo, tại `C:\workspace\agy-issues\` (tuyệt đối không đặt trong `C:\workspace\neon-review\`):
+File trạng thái và log chạy nằm ngoài repo, tại `C:\workspace\agy-issues\` (tuyệt đối không đặt trong gốc của người review thứ hai, `C:\workspace\neon-review\` hay `C:\workspace\gpt-review\`):
 - `C:\workspace\agy-issues\state.json`: lưu hàng đợi, Issue đang làm, PR, head, `codingConversationId`, `docsConversationId`, danh sách `conversationIds` của Issue hiện tại (và `docsBatchConversationIds` của §6), trạng thái `activeRun` (lần chạy `agy -p` đang chạy hoặc chờ hạn mức).
 - `C:\workspace\agy-issues\runs\`: lưu file stdout JSON (`*.out.json`), stderr (`*.err.txt`), file `--settings` tạm cho từng lần chạy `agy -p`.
 
@@ -139,7 +139,7 @@ Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã kh�
       - `write_file(<w>/.claude/settings.json)`, `write_file(<w>/.claude/skills/auto-issues)`, `write_file(<w>/.claude/skills/review-pr)`, `write_file(<w>/.claude/rules)`, `write_file(<w>/.claude/hooks/review-pr-hint.mjs)`
       - `write_file(<w>/docs/process/REVIEW-CHECKLIST.md)`
       - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `review-hint-core` (liệt kê động từ thư mục `tools/` trước khi chạy).
-    - Chặn ghi kho trạng thái và worktree điều phối: `write_file(C:/workspace/agy-issues)`, `write_file(C:/workspace/Project-2C-auto)`, `write_file(C:/workspace/neon-review)`.
+    - Chặn ghi kho trạng thái và worktree điều phối: `write_file(C:/workspace/agy-issues)`, `write_file(C:/workspace/Project-2C-auto)`; và hai gốc của người review thứ hai của `auto-issues` (M17, M20), nơi có file trạng thái, log và thư mục chạy của Neon và GPT: `write_file(<gốc Neon>)`, `write_file(<gốc GPT>)`, với `<gốc Neon>` là `$env:NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`, và `<gốc GPT>` là `$env:GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review` (viết như đường dẫn tuyệt đối có ổ đĩa và `/`; lần thử T13 của `docs/setup/agy-issues.md`).
     - **Riêng lượt `coding-agy`:** thêm `write_file(C:/workspace/Project-2C-review)`.
     - **Riêng lượt `review-agy`:** chặn ghi cả `write_file(C:/workspace/Project-2C)` và `write_file(C:/workspace/Project-2C-review)` (chỉ đọc; nếu cần chạy probe mức `high`, tạo ở `%TEMP%`).
     - **Riêng lượt `docs-agy`:** thêm `write_file(C:/workspace/Project-2C)` và `write_file(C:/workspace/Project-2C-review)` (chỉ làm việc trong worktree riêng của PR sổ / PR gắn nhãn).
@@ -169,7 +169,7 @@ Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã kh�
    - `C:/workspace/Project-2C-review`: `git -C C:/workspace/Project-2C-review status --porcelain` rỗng.
    - `C:/workspace/Project-2C-auto`: chưa có thì `git -C C:/workspace/Project-2C worktree add --detach ../Project-2C-auto origin/main`, có rồi thì `git -C C:/workspace/Project-2C-auto checkout --detach origin/main`.
    - `gh auth status` thành công; `agy --version` thành công (bản gốc).
-   - Không có lần chạy Neon M17 nào đang chạy dở trên máy: trong `<gốc M17>\own\` (`$env:NEON_REVIEW_ROOT`, mặc định `C:\workspace\neon-review`; thư mục chưa có cũng là sạch), chỉ xét các file khớp đúng tên lần chạy hiện hành `^pr-[0-9]+-[0-9a-f]{7}\.json$` (bỏ qua file lần chạy đã dời dạng `pr-<P>-<sha7>-<k>.json`, như `.claude/skills/auto-issues/SKILL.md` §1 / T-557) — không có file nào ghi `"status": "starting"|"running"|"quota"`. Có thì hỏi Owner trước khi chạy để không đụng `auto-issues`.
+   - Không có lần chạy nào của người review thứ hai (Neon M17, GPT M20) đang chạy dở trên máy: trong `own\` của cả hai gốc (`$env:NEON_REVIEW_ROOT`, mặc định `C:\workspace\neon-review`; `$env:GPT_REVIEW_ROOT`, mặc định `C:\workspace\gpt-review`; thư mục chưa có cũng là sạch), chỉ xét các file khớp đúng tên lần chạy hiện hành `^pr-[0-9]+-[0-9a-f]{7}\.json$` (bỏ qua file lần chạy đã dời dạng `pr-<P>-<sha7>-<k>.json`, như `.claude/skills/auto-issues/SKILL.md` §1 / T-557) — không có file nào ghi `"status": "starting"|"running"|"quota"`. Có thì hỏi Owner trước khi chạy để không đụng `auto-issues`.
    - Tạo thư mục `C:\workspace\agy-issues\runs\` nếu chưa có; kiểm `C:\workspace\agy-issues\` không chứa `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`.
    - Chạy kiểm rào (§0.1) trên `C:\workspace\Project-2C` (nếu đang ở `main` hoặc nhánh PR dở): phải sạch.
 2. **Hàng đợi.**
@@ -465,7 +465,7 @@ Nối tiếp hàng "Hết hàng đợi" của §2:
 ## 8. Phiên điều phối không làm
 
 - Không sửa file trong repo, không commit, không review, không chạy `pnpm` ở checkout chính khi `coding-agy` đang làm việc ở đó.
-- Không gọi `tools/neon-review.mjs` và không đụng `C:\workspace\neon-review\`.
+- Không gọi `tools/neon-review.mjs` và không đụng hai gốc của người review thứ hai (`C:\workspace\neon-review\`, `C:\workspace\gpt-review\`).
 - Không đổi nhánh checkout chính (`merge-pr` làm sau khi merge).
 - Không ghi HANDOFF (Owner tự cập nhật khi rời máy).
 - Không chạy `agy conversations clean` thiếu id hay kèm `--older-than` / `--min-size` / `--keep-recent`.
