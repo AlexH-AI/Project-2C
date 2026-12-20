@@ -1,5 +1,10 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
+  addKycNote,
+  asExe,
+  createKycCustomer,
+  discoveryFacts,
+  discoveryOutput,
   gotoScreen,
   holdClock,
   periodLayer,
@@ -17,6 +22,8 @@ import {
   token,
   trackConsoleErrors,
   openLedger,
+  panelOf,
+  useOpenCode,
 } from './support';
 
 // The e2e build pins today to Tuesday 15/09/2026 (playwright.config.ts): September is in progress.
@@ -760,6 +767,85 @@ test('the cumulative line changed again as it fades in runs its last fade only',
   await expect(line).toHaveAccessibleName(/Tháng 07\/2026/);
   expect(await fades()).toEqual(['idle', 'running']);
 });
+
+/** The svg the cumulative line is drawn in now: once it leaves the page, the line was drawn again. */
+async function drawnLine(line: Locator) {
+  const drawn = (await line.locator('svg').elementHandle())!;
+  return () => drawn.evaluate((node) => !node.isConnected);
+}
+
+// Review notes, T-637: the month viewed, picked again in the panel as the line fades in, draws the
+// line again for the period it fades in for: the fade under way goes on, none starts anew (#1862).
+test('the cumulative line drawn again for the period it fades in for keeps its fade', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const fades = await hearLineFades(page);
+  await openOverview(page);
+  const line = page
+    .getByRole('region', { name: 'Doanh số' })
+    .getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+  await expect(line.locator('svg')).toHaveCount(1);
+  // A fade that lasts: it still runs as the month is picked again, however slow the machine.
+  await page.addStyleTag({ content: '[role="img"] { --t-3: 60s; }' });
+
+  await pickPeriodKind(page, 'Tuần');
+  await expect(line).toHaveAccessibleName(/Tuần này/);
+  await pickPeriodKind(page, 'Tháng');
+  await expect(line).toHaveAccessibleName(/Tháng này/);
+  await expect.poll(fades).toEqual(['idle', 'running']);
+
+  const redrawn = await drawnLine(line);
+  const picker = await periodLayer(page);
+  await picker
+    .getByRole('group', { name: '2026' })
+    .getByRole('button', { name: 'Tháng 9', exact: true })
+    .click();
+  await expect(picker).toBeHidden();
+  await expect.poll(redrawn).toBe(true);
+  expect(await fades()).toEqual(['idle', 'running']);
+});
+
+// Review notes, T-637 and T-625: a write (an AI analysis run in the background ends) draws the line
+// again for the same period and scope: as it fades in, the fade goes on; once over, none starts.
+for (const when of ['as it fades in', 'once it has faded in'] as const) {
+  test(`a write keeps the cumulative line as it is, ${when}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const fades = await hearLineFades(page);
+    await asExe(page);
+    const name = 'Tú Ghi Khi Rõ Dần';
+    await createKycCustomer(page, name);
+    await addKycNote(page, name, discoveryFacts);
+    await useOpenCode(page);
+    await page.evaluate((good) => {
+      window.exe.aiContent = good;
+      window.exe.holdAi();
+    }, discoveryOutput());
+    await panelOf(page).getByRole('button', { name: 'Phân tích', exact: true }).click();
+
+    await page
+      .getByRole('navigation', { name: 'Điều hướng chính' })
+      .getByRole('link', { name: 'Tổng quan' })
+      .click();
+    const line = page
+      .getByRole('region', { name: 'Doanh số' })
+      .getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ });
+    await expect(line.locator('svg')).toHaveCount(1);
+    if (when === 'as it fades in') {
+      await page.addStyleTag({ content: '[role="img"] { --t-3: 60s; }' });
+    }
+    await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+    await expect(line).toHaveAccessibleName(/Tháng 08\/2026/);
+    const fade = when === 'as it fades in' ? 'running' : 'finished';
+    await expect.poll(fades).toEqual([fade]);
+
+    const redrawn = await drawnLine(line);
+    await page.evaluate(() => window.exe.releaseAi());
+    await expect.poll(redrawn).toBe(true);
+    // The fade of the period alone; as it fades in, still under way.
+    expect(await fades()).toEqual([when === 'as it fades in' ? 'running' : expect.any(String)]);
+  });
+}
 
 // Review notes, T-625: the number of the day follows the pointer with no delay (mockup `#where`,
 // "Rê chuột"; ADR-0013 appendix 14/11/2026 §7). ECharts slides a tooltip shown again to its new
