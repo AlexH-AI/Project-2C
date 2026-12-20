@@ -1300,6 +1300,8 @@ export const vi = {
   'overview.stages.title': 'Khách hàng theo nhóm',
   'overview.stages.taken': 'ảnh chụp cuối ngày {date}',
   'overview.stages.takenToday': 'ảnh chụp cuối ngày {date} (hôm nay)',
+  // In their place before the period starts (mockup tong-quan.html `#blocks`).
+  'overview.stages.notStartedNote': 'kỳ chưa bắt đầu',
   'overview.stages.weekMark': '{weekday} {date}',
   'overview.stages.yearMark': 'T{month}',
   'overview.stages.endOfDay': '{date} · cuối ngày',

@@ -132,7 +132,8 @@ describe('stageBlock', () => {
     const block = stageBlock(DATA, february, ALL, SNAPSHOT_TODAY);
 
     expect(block.tiles).toBeNull();
-    expect(block.note).toBeNull();
+    // The head says so, as mockup tong-quan.html `#blocks` does, in place of the day of a snapshot.
+    expect(block.note).toBe('kỳ chưa bắt đầu');
     expect(block.chart.columns).toHaveLength(28);
     expect(block.chart.columns.every((column) => column.values === null)).toBe(true);
   });

@@ -51,8 +51,8 @@ export interface StageChart {
 export interface StageBlockView {
   /** The four tiles, the snapshot of the whole period; null before the period starts ("—"). */
   readonly tiles: StageValues | null;
-  /** "ảnh chụp cuối ngày …" beside the heading; null before the period starts. */
-  readonly note: string | null;
+  /** "ảnh chụp cuối ngày …" beside the heading; "kỳ chưa bắt đầu" before the period starts. */
+  readonly note: string;
   readonly chart: StageChart;
 }
 
@@ -116,11 +116,14 @@ export function stageBlock(
   const date = snapshotDate(period, today);
   return {
     tiles: date && fourOf(series([date], scope)[0]!),
-    note:
-      date &&
-      t(compareDates(date, today) === 0 ? 'overview.stages.takenToday' : 'overview.stages.taken', {
-        date: formatDate(date),
-      }),
+    note: date
+      ? t(
+          compareDates(date, today) === 0 ? 'overview.stages.takenToday' : 'overview.stages.taken',
+          {
+            date: formatDate(date),
+          },
+        )
+      : t('overview.stages.notStartedNote'),
     chart: {
       columns: marks.map(({ mark, date: day }, index) => {
         const snapshot = snapshots[index];

@@ -548,7 +548,8 @@ test('a period over is compared with the whole period before; one not started ha
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
   const n4 = block.getByRole('button', { name: /^N4/ });
   await expect(n4).toContainText('—');
-  // Under its columns, all empty (mockup tong-quan.html `#blocks`), not over them.
+  // Its head says so; and under its columns, all empty, not over them (tong-quan.html `#blocks`).
+  await expect(block.getByText('kỳ chưa bắt đầu', { exact: true })).toBeVisible();
   const note = block.getByText('Kỳ chưa bắt đầu: chưa có ảnh chụp nào.', { exact: true });
   const chart = await block
     .getByRole('img', { name: 'Diễn biến khách hàng theo nhóm' })

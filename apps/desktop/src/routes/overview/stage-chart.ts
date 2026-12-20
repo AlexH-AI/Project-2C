@@ -15,11 +15,11 @@ const totalOf = (values: StageValues, stages: readonly ChartStage[]) =>
 
 /**
  * Colours of the series of `stageChartOption`, as tokens: each stage in its `StageBadge` colour,
- * then the dashed outline of the marks after today (mockup tong-quan.html `.col.none`).
+ * then the dashed outline of the marks after today.
  */
 export const stagePalette = (shown: readonly ChartStage[]): string[] => [
   ...bottomUp(shown).map((stage) => `--${stage.toLowerCase()}`),
-  '--hairline',
+  '--border-strong',
 ];
 
 /** The total of the tallest column of the stages shown, at least 1: the top of the chart. */

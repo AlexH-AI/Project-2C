@@ -36,7 +36,7 @@ export function StageBlock({ block }: { block: StageBlockView }) {
     <section aria-label={title} className={PANEL}>
       <div className={BLOCK_HEAD}>
         <h2 className={BLOCK_TITLE}>{title}</h2>
-        {block.note && <span className={BLOCK_NOTE}>{block.note}</span>}
+        <span className={BLOCK_NOTE}>{block.note}</span>
       </div>
       {/* Two in a row under 1 280 px, where the block has 7 of the 12 columns: a tile then holds
           its number beside "đang ẩn", which gives way, cut short, to a number of four digits. */}

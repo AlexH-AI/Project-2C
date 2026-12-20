@@ -67,8 +67,8 @@ describe('stageChartOption', () => {
     const series = stagesOf(stageChartOption(CHART, shown).series as Series[]);
 
     expect(series.map((s) => s.name)).toEqual(['N1', 'N3']);
-    expect(stagePalette(shown)).toEqual(['--n1', '--n3', '--hairline']);
-    expect(stagePalette(ALL_SHOWN)).toEqual(['--n1', '--n2', '--n3', '--n4', '--hairline']);
+    expect(stagePalette(shown)).toEqual(['--n1', '--n3', '--border-strong']);
+    expect(stagePalette(ALL_SHOWN)).toEqual(['--n1', '--n2', '--n3', '--n4', '--border-strong']);
   });
 
   // Mockup tong-quan.html `#blocks` (`.cols`): the columns stand on the axis alone, no numbers
@@ -94,7 +94,7 @@ describe('stageChartOption', () => {
       const future = futureOf(series)!;
 
       expect((option.yAxis as YAxis).max).toBe(tallest);
-      // Last series, so it takes the last palette colour (--hairline) for its outline.
+      // Last series, so it takes the last palette colour (--border-strong) for its outline.
       expect(series.at(-1)).toBe(future);
       expect(future.stack).toBe('stages');
       expect(future.data).toEqual([null, tallest]);

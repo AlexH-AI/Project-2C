@@ -1251,6 +1251,7 @@ export const en: EnglishMessages = {
   'overview.stages.title': 'Customers by stage',
   'overview.stages.taken': 'snapshot at the end of {date}',
   'overview.stages.takenToday': 'snapshot at the end of {date} (today)',
+  'overview.stages.notStartedNote': 'period not started',
   'overview.stages.weekMark': '{weekday} {date}',
   // `monthMark` of overview-view.ts gives English the month's short name (golden Y13): `Nov`.
   'overview.stages.yearMark': '{month}',
