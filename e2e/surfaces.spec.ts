@@ -633,18 +633,9 @@ test('the red words of a failed export of Báo cáo read 4.5:1 over the brightes
   page,
 }) => {
   await asExe(page);
-  // The exe's export_write fails as on a full disk (`asExeWithFiles` of heads-up.spec.ts).
-  await page.addInitScript(() => {
-    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
-      .__TAURI_INTERNALS__;
-    const invoke = internals.invoke;
-    internals.invoke = async (command, ...rest) => {
-      if (command === 'export_write') throw 'There is not enough space on the disk. (os error 112)';
-      return invoke(command, ...rest);
-    };
-  });
   await page.goto('/#/reports');
+  // The exe's export_write fails as on a full disk.
+  await page.evaluate(() => (window.exe.failExports = true));
   await page.getByRole('button', { name: 'Xuất Excel', exact: true }).click();
   const failed = page.getByRole('alert').filter({ hasText: 'Không xuất được báo cáo' });
   await expectRedReads(page, failed, 'a failed export');

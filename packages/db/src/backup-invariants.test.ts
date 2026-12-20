@@ -1305,7 +1305,7 @@ describe('importBackup — rules across tables', () => {
         // with rule 15 still named.
         ['with a NUL', 'lan', 'K-FD\u0000'],
         ['with a lone surrogate half', 'lan', 'K-FDQ\uD800'],
-        ['starting with U+FEFF, of a deleted customer', 'kien', '﻿K-FDQ2'],
+        ['starting with U+FEFF, of a deleted customer', 'kien', '\u{FEFF}K-FDQ2'],
       ] as const
     ).map(([what, who, code]): [string, (b: BackupJson, ids: Ids) => void] => [
       `15: a customer code ${what}`,

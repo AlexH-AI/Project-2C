@@ -7,8 +7,14 @@ import { asExe } from './support';
 
 const KEY = 'sk-e2e-0123456789abcdef';
 
-async function openAi(page: Page) {
+/**
+ * Opens Cài đặt → AI. `inPage` runs in the page once it is open, before the AI section reads the
+ * key: a change to the stand-in of `asExe` made then does not depend on the order of two init
+ * scripts, which Playwright does not promise (DS-88).
+ */
+async function openAi(page: Page, inPage?: () => void) {
   await page.goto('/#/settings');
+  if (inPage) await page.evaluate(inPage);
   await page
     .getByRole('navigation', { name: 'Mục cài đặt' })
     .getByRole('button', { name: 'AI' })
@@ -372,8 +378,8 @@ test('exe: a key status read late never overwrites the key just saved (DR5-37)',
   page,
 }) => {
   await asExe(page);
-  // After `asExe`: holds `ai_key_status` until the test lets it answer, as a slow Rust would.
-  await page.addInitScript(() => {
+  // Holds `ai_key_status` until the test lets it answer, as a slow Rust would.
+  await openAi(page, () => {
     type Invoke = (command: string, args: unknown) => Promise<unknown>;
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
@@ -389,7 +395,6 @@ test('exe: a key status read late never overwrites the key just saved (DR5-37)',
       return before;
     };
   });
-  await openAi(page);
   const card = keyCard(page);
   await expect(card).not.toContainText('Chưa có key');
 
@@ -407,8 +412,8 @@ test('exe: a key status read late never overwrites the key just saved (DR5-37)',
 
 test('exe: a save that failed keeps the key status, read late or not (R2-14)', async ({ page }) => {
   await asExe(page);
-  // After `asExe`: a key is stored, its status held until the test lets it answer; saving fails.
-  await page.addInitScript(() => {
+  // A key is stored, its status held until the test lets it answer; saving fails.
+  await openAi(page, () => {
     type Invoke = (command: string, args: unknown) => Promise<unknown>;
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
@@ -423,7 +428,6 @@ test('exe: a save that failed keeps the key status, read late or not (R2-14)', a
       return true;
     };
   });
-  await openAi(page);
   const card = keyCard(page);
 
   await card.getByLabel('Key', { exact: true }).fill(KEY);
@@ -447,8 +451,8 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   page,
 }) => {
   await asExe(page);
-  // After `asExe`: saving the key waits until the test lets it.
-  await page.addInitScript(() => {
+  // Saving the key waits until the test lets it.
+  await openAi(page, () => {
     type Invoke = (command: string, args: unknown) => Promise<unknown>;
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
@@ -461,7 +465,6 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
       return invoke(command, args);
     };
   });
-  await openAi(page);
   const card = keyCard(page);
   const save = card.getByRole('button', { name: 'Lưu key' });
   await card.getByLabel('Key', { exact: true }).fill(KEY);
@@ -505,8 +508,8 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
 // pressed again while it deletes deletes once.
 test('exe: Xóa key… and Xóa key pressed while they are off run nothing', async ({ page }) => {
   await asExe(page);
-  // After `asExe`: saving or deleting the key waits while the test holds it.
-  await page.addInitScript(() => {
+  // Saving or deleting the key waits while the test holds it.
+  await openAi(page, () => {
     type Invoke = (command: string, args: unknown) => Promise<unknown>;
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
@@ -528,7 +531,6 @@ test('exe: Xóa key… and Xóa key pressed while they are off run nothing', asy
     };
   });
   type Held = { holdKey(): void; releaseKey(): void; keyDeletes: unknown[] };
-  await openAi(page);
   const card = keyCard(page);
   const field = card.getByLabel(/^Key/);
   await field.fill(KEY);

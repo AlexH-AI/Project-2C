@@ -91,6 +91,9 @@ describe('renderExportMap', () => {
       reexports: [],
     },
     { path: 'src/z/a.ts', names: [], reexports: ['./b'] },
+    // Before src/index.ts by path, so `src/a/` is met before `src/`: only the sort of the
+    // directories puts it after (DS-73), as packages/ui has src/components/ before src/index.ts.
+    { path: 'src/a/x.ts', names: [{ name: 'x', type: false }], reexports: [] },
   ];
 
   it('writes one line per file under a line per directory, sorted by path', () => {
@@ -100,6 +103,8 @@ describe('renderExportMap', () => {
         '  - `index.ts` — VERSION; re-exports ./period, ./z/b',
         '  - `main.tsx` — (no exports)',
         '  - `period.ts` — addDays; types Period',
+        '- `src/a/`',
+        '  - `x.ts` — x',
         '- `src/z/`',
         '  - `a.ts` — re-exports ./b',
         '  - `b.ts` — b',
@@ -133,7 +138,11 @@ describe('renderExportMap', () => {
     const full = renderExportMap(files);
     expect(renderExportMap(files, full.length)).toBe(full);
     expect(renderExportMap(files, full.length - 1)).toBe(
-      ['- `src/` — index.ts, main.tsx, period.ts', '- `src/z/` — a.ts, b.ts'].join('\n'),
+      [
+        '- `src/` — index.ts, main.tsx, period.ts',
+        '- `src/a/` — x.ts',
+        '- `src/z/` — a.ts, b.ts',
+      ].join('\n'),
     );
   });
 });

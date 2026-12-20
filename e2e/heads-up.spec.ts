@@ -593,51 +593,12 @@ test('the command bar closed over a pointer kept still, the pill and the scope p
 
 // ---- Jobs in the background (VA9b-a, mockup #now, #states): Xuất Excel, a backup, an AI analysis ----
 
-interface Files {
-  /** `export_write` waits until `release`, as a slow disk would. */
-  held: boolean;
-  /** `export_write` fails, as a full disk would. */
-  fail: boolean;
-  release: () => void;
-  /** The bytes of each file `export_write` was given, failed or not. */
-  written: number[][];
-}
-declare global {
-  interface Window {
-    files: Files;
-  }
-}
-
-/** The exe (`asExe`), its `export_write` held or failed at will (`window.files`). */
-async function asExeWithFiles(page: Page) {
-  await asExe(page);
-  await page.addInitScript(() => {
-    const control: Files = { held: false, fail: false, release: () => undefined, written: [] };
-    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
-      .__TAURI_INTERNALS__;
-    const invoke = internals.invoke;
-    internals.invoke = async (command, ...rest) => {
-      if (command === 'export_write') control.written.push([...(rest[0] as Uint8Array)]);
-      if (command === 'export_write' && control.held)
-        await new Promise<void>((resolve) => (control.release = resolve));
-      if (command === 'export_write' && control.fail)
-        throw 'There is not enough space on the disk. (os error 112)';
-      return invoke(command, ...rest);
-    };
-    Object.assign(window, { files: control });
-  });
-}
-
-const hold = (page: Page) => page.evaluate(() => (window.files.held = true));
-const release = (page: Page) =>
-  page.evaluate(() => {
-    window.files.held = false;
-    window.files.release();
-  });
+// The exe (`asExe`) holds its `export_write` at will, or fails it (`window.exe.failExports`).
+const hold = (page: Page) => page.evaluate(() => window.exe.holdExports());
+const release = (page: Page) => page.evaluate(() => window.exe.releaseExports());
 const exportButton = (page: Page) => page.getByRole('button', { name: 'Xuất Excel', exact: true });
 /** How many files `export_write` was given, failed or not. */
-const writes = (page: Page) => page.evaluate(() => window.files.written.length);
+const writes = (page: Page) => page.evaluate(() => window.exe.exportBytes.length);
 const jobRows = (page: Page) =>
   panel(page).getByRole('list', { name: 'Việc chạy nền' }).getByRole('listitem');
 /** The pill on the next appointment, no job on it. */
@@ -647,7 +608,7 @@ const SEPTEMBER = 'bao-cao_2026-09_toan-bo_2026-09-15.xlsx';
 test('Xuất Excel runs on the pill, Báo cáo still in use; done, it says so about 3 s, then the next appointment', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/reports');
   await expect(pill(page)).toHaveAccessibleName(ON_APPOINTMENTS);
   await hold(page);
@@ -679,7 +640,7 @@ test('Xuất Excel runs on the pill, Báo cáo still in use; done, it says so ab
 test('a job changing on the pill under a pointer kept still sets nothing to measure it', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   // How many times the pill is given to a `ResizeObserver`.
   await page.addInitScript(() => {
     const observe = ResizeObserver.prototype.observe;
@@ -721,9 +682,9 @@ test('a job changing on the pill under a pointer kept still sets nothing to meas
 test('a failed export stays on the pill, red, whatever the period, scope or screen, until a press runs it again (review #1410)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/reports');
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await exportButton(page).click();
   const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được file · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
@@ -771,7 +732,7 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
   await expect(pill(page)).toHaveAccessibleName(failed);
 
   // The press runs the same export again: the month of Toàn bộ, as asked.
-  await page.evaluate(() => (window.files.fail = false));
+  await page.evaluate(() => (window.exe.failExports = false));
   await pressButton(pill(page));
   await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã xuất ${SEPTEMBER}`);
   await expect(pill(page)).toBeFocused();
@@ -779,15 +740,15 @@ test('a failed export stays on the pill, red, whatever the period, scope or scre
 
 /** The last file `export_write` was given, as Excel reads it. */
 async function lastWritten(page: Page): Promise<ExcelJS.Workbook> {
-  return workbookOf(await page.evaluate(() => window.files.written.at(-1)!));
+  return workbookOf(await page.evaluate(() => [...window.exe.exportBytes.at(-1)!]));
 }
 
 test('a failed export pressed after the data changed, Báo cáo left meanwhile, writes the numbers of now and says so on Báo cáo (E6b)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/reports');
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await exportButton(page).click();
   const failed = 'Lưu ý: Xuất Excel Báo cáo không xong · không ghi được file · bấm để thử lại';
   await expect(pill(page)).toHaveAccessibleName(failed);
@@ -807,7 +768,7 @@ test('a failed export pressed after the data changed, Báo cáo left meanwhile, 
   const failure = page.getByText('Không xuất được báo cáo', { exact: true });
   await expect(failure).toBeVisible();
   await expect(page.getByRole('alert').filter({ has: failure })).toHaveCount(0);
-  await page.evaluate(() => (window.files.fail = false));
+  await page.evaluate(() => (window.exe.failExports = false));
   await pressButton(pill(page));
   await expect(pill(page)).toHaveAccessibleName(`Lưu ý: Đã xuất ${SEPTEMBER}`);
   const sheet = (await lastWritten(page)).getWorksheet('Team – RM')!;
@@ -824,7 +785,7 @@ test('a failed export pressed after the data changed, Báo cáo left meanwhile, 
 test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs nothing, the focus kept on it (E6b)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/forecast');
   await hold(page);
   const button = toolbar(page).getByRole('button', { name: /^(Xuất Excel|Đang xuất…)$/ });
@@ -842,7 +803,7 @@ test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs
   await expect(pill(page)).toHaveAccessibleName('Lưu ý: Đã xuất forecast_toan-bo_2026-09-15.xlsx');
   await expect(button).toHaveText('Xuất Excel');
   await expect(button).toBeFocused();
-  expect(await page.evaluate(() => window.files.written.length)).toBe(1);
+  expect(await page.evaluate(() => window.exe.exportBytes.length)).toBe(1);
   const workbook = await lastWritten(page);
   expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
     'Forecast',
@@ -851,7 +812,7 @@ test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs
   ]);
 
   // A failure says why on the pill (bao-cao.html `#states`), as the screen has no line for it.
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await pressButton(button);
   await expect(pill(page)).toHaveAccessibleName(
     'Lưu ý: Xuất Excel Forecast không xong · không ghi được file · bấm để thử lại',
@@ -868,7 +829,7 @@ test('Xuất Excel of Forecast runs on the pill; pressed again meanwhile it runs
 test('Xuất Excel twice in a day: the pill and "Việc chạy nền" name the file the exe wrote, "-2" added (review #1766)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/forecast');
   const button = toolbar(page).getByRole('button', { name: 'Xuất Excel', exact: true });
   await pressButton(button);
@@ -887,7 +848,7 @@ test('Xuất Excel twice in a day: the pill and "Việc chạy nền" name the f
 test('"Xuất Excel Forecast" of the command bar exports the file of the góc nhìn; run again meanwhile it says so (review #1766)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/forecast');
   await pickScope(page, { team: 'Sao Mai' });
   await hold(page);
@@ -908,13 +869,13 @@ test('"Xuất Excel Forecast" of the command bar exports the file of the góc nh
   await expect(pill(page)).toHaveAccessibleName(
     'Lưu ý: Đã xuất forecast_team-sao-mai_2026-09-15.xlsx',
   );
-  expect(await page.evaluate(() => window.files.written.length)).toBe(1);
+  expect(await page.evaluate(() => window.exe.exportBytes.length)).toBe(1);
 });
 
 test('the line "Đã xuất báo cáo" comes back with its period and scope, not once the data changed (review #1766)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/reports');
   await exportButton(page).click();
   const exported = page.getByRole('status').filter({ hasText: 'Đã xuất báo cáo' });
@@ -940,7 +901,7 @@ test('the line "Đã xuất báo cáo" comes back with its period and scope, not
 test('a failed export of a team gone since by Nạp lại, pressed, exports the team the góc nhìn gives way to (review #1766)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/team');
   await page.getByRole('button', { name: '+ Team' }).click();
   const create = page.getByRole('dialog', { name: 'Team mới' });
@@ -950,7 +911,7 @@ test('a failed export of a team gone since by Nạp lại, pressed, exports the 
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   await nav.getByRole('link', { name: 'Báo cáo' }).click();
   await pickScope(page, { team: 'Tạm Thời' });
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await exportButton(page).click();
   await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Xuất Excel Báo cáo không xong · /);
 
@@ -962,7 +923,7 @@ test('a failed export of a team gone since by Nạp lại, pressed, exports the 
   await reload.getByRole('textbox').fill('NẠP LẠI');
   await reload.getByRole('button', { name: 'Backup rồi nạp lại' }).click();
   await expect(page.getByText('Đã nạp lại dữ liệu giả lập, neo ở ngày 15/09/2026.')).toBeVisible();
-  await page.evaluate(() => (window.files.fail = false));
+  await page.evaluate(() => (window.exe.failExports = false));
   await pressButton(pill(page));
   await expect(pill(page)).toHaveAccessibleName(
     'Lưu ý: Đã xuất bao-cao_2026-09_team-binh-minh_2026-09-15.xlsx',
@@ -976,7 +937,7 @@ test('a failed export of a team gone since by Nạp lại, pressed, exports the 
 test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cáo kept on its period (review #1491)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/reports');
   await pickPeriodKind(page, 'Năm');
   await hold(page);
@@ -1003,7 +964,7 @@ test('"Xuất Excel Báo cáo tháng …" while an export runs says so, Báo cá
 test('an AI analysis and a backup show on the pill and in "Việc chạy nền", the name masked, a narrow window too', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   const name = 'Tú Việc Nền';
   await createKycCustomer(page, name);
   await addKycNote(page, name, discoveryFacts);
@@ -1149,14 +1110,14 @@ test('Thử lại of a failed analysis says why it waits: its ChatGPT web sessio
 test('a failed export under a later one: its row in "Việc chạy nền" says why, a hover too, Thử lại beside it', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/reports');
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await exportButton(page).click();
   await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Xuất Excel Báo cáo không xong · /);
   // Forecast's export takes the pill, done. The clock is held once its file is made, as the write
   // waits: "Đã xuất …" then stays on the pill as the panel opens.
-  await page.evaluate(() => (window.files.fail = false));
+  await page.evaluate(() => (window.exe.failExports = false));
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })
     .getByRole('link', { name: 'Forecast' })
@@ -1200,7 +1161,7 @@ const backupExported = (page: Page) =>
 test('a backup exported while Dữ liệu is left stays busy there, "Nạp lại…" off, and says how it ended once back', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/settings');
   await hold(page);
   await pressButton(backupButton(page));
@@ -1224,9 +1185,9 @@ test('a backup exported while Dữ liệu is left stays busy there, "Nạp lại
 test('a failed backup, Dữ liệu drawn anew, pressed on the pill runs again and says so in Dữ liệu', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/settings');
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await pressButton(backupButton(page));
   await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
   const failure = backupSection(page).getByText(/^Chưa xuất được backup\. Kiểm tra ổ đĩa/);
@@ -1237,7 +1198,7 @@ test('a failed backup, Dữ liệu drawn anew, pressed on the pill runs again an
   await expect(failure).toBeVisible();
   await expect(backupSection(page).getByRole('alert')).toHaveCount(0);
 
-  await page.evaluate(() => (window.files.fail = false));
+  await page.evaluate(() => (window.exe.failExports = false));
   await pressButton(pill(page));
   await expect(pill(page)).toHaveAccessibleName(BACKED_UP);
   await expect(backupExported(page)).toBeVisible();
@@ -1248,9 +1209,9 @@ test('a failed backup, Dữ liệu drawn anew, pressed on the pill runs again an
 test('Bỏ qua by a failed backup: the pill is back on the next appointment, whose press opens the panel of today', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await page.goto('/#/settings');
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await pressButton(backupButton(page));
   await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
   // A button of its own after the pill, whose press still runs the backup again.
@@ -1279,7 +1240,7 @@ test('Bỏ qua by a failed backup: the pill is back on the next appointment, who
 test('Bỏ qua holding the focus as another job ends and takes the pill: the focus goes to the pill (DS-79)', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   const name = 'Tú Bỏ Qua';
   await createKycCustomer(page, name);
   await addKycNote(page, name, discoveryFacts);
@@ -1296,7 +1257,7 @@ test('Bỏ qua holding the focus as another job ends and takes the pill: the foc
     .getByRole('link', { name: 'Cài đặt' })
     .click();
   await settingsNav(page, 'Dữ liệu').click();
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await pressButton(backupButton(page));
   await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
   const dismiss = toolbar(page).getByRole('button', { name: 'Bỏ qua', exact: true });
@@ -1313,7 +1274,7 @@ test('Bỏ qua holding the focus as another job ends and takes the pill: the foc
 test('"Sao lưu ngay" while a backup runs says so; Thử lại while a backup file is read says so and runs nothing', async ({
   page,
 }) => {
-  await asExeWithFiles(page);
+  await asExe(page);
   await holdSlowReads(page);
   await page.goto('/#/settings');
   const bar = page.getByRole('dialog', { name: 'Ô lệnh' });
@@ -1335,7 +1296,7 @@ test('"Sao lưu ngay" while a backup runs says so; Thử lại while a backup fi
   expect(await writes(page)).toBe(1);
 
   // A failure pressed while a backup file is read: a toast says why, and nothing is written.
-  await page.evaluate(() => (window.files.fail = true));
+  await page.evaluate(() => (window.exe.failExports = true));
   await pressButton(backupButton(page));
   await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);
   await backupSection(page)
@@ -1346,7 +1307,7 @@ test('"Sao lưu ngay" while a backup runs says so; Thử lại while a backup fi
       buffer: Buffer.from('{}'),
     });
   await expect(backupSection(page).getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
-  await page.evaluate(() => (window.files.fail = false));
+  await page.evaluate(() => (window.exe.failExports = false));
   await pressButton(pill(page));
   await expect(page.getByText('Đang đọc file backup: chạy lại lệnh khi đọc xong.')).toBeVisible();
   await expect(pill(page)).toHaveAccessibleName(BACKUP_FAILED);

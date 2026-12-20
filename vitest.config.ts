@@ -21,8 +21,11 @@ export default defineConfig({
         'apps/desktop/src/routes/period-scope.ts',
         'apps/desktop/src/routes/classes.ts',
         'apps/desktop/src/routes/date-range.ts',
+        'apps/desktop/src/routes/date-text.ts',
         'apps/desktop/src/routes/i18n-node.ts',
         'apps/desktop/src/routes/search-rank.ts',
+        // Its hook useOpenTeams runs in no unit test (no DOM in Vitest); its sets do (toggledTeams).
+        'apps/desktop/src/routes/team-rm-table.ts',
         'apps/desktop/src/routes/customers/customer-search.ts',
         'apps/desktop/src/routes/forecast/forecast-file.ts',
         'apps/desktop/src/routes/overview/highlight-links.ts',
