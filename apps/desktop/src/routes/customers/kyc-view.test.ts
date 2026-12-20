@@ -496,19 +496,29 @@ describe('kycTimeline', () => {
 
     expect(shape(events)).toEqual(['stage:t3', 'meeting:m1', 'stage:t2', 'stage:t1']);
     // Held in this order, m0 and m2 moved no stage: no time of their outcome is kept, so each
-    // comes after the meetings held before it that day, m0 before all.
+    // comes after the meetings held before it that day, m0 before all. Nothing stands between t3
+    // and m1, saved in one command: m2 comes over t3, under t4, a change by hand saved after it.
     const held = [
       meeting('m0', day(9, 5), 'NO_SHOW'),
       meeting('m1', day(9, 5), 'MET'),
       meeting('m2', day(9, 5), 'CANCELLED'),
     ];
-    expect(shape(kycTimeline(moves, kyc({ recordingOrder: ['t1', 't2', 't3'] }), held))).toEqual([
-      'stage:t3',
+    const later = [...moves, { ...move('t4', day(9, 5)), from: 'N2' as const, to: 'N3' as const }];
+    const order = kyc({ recordingOrder: ['t1', 't2', 't3', 't4'] });
+    expect(shape(kycTimeline(later, order, held))).toEqual([
+      'stage:t4',
       'meeting:m2',
+      'stage:t3',
       'meeting:m1',
       'stage:t2',
       'stage:t1',
       'meeting:m0',
+    ]);
+    // So too with no saved order to go by.
+    expect(shape(kycTimeline([moves[2]!], kyc(), held.slice(1)))).toEqual([
+      'meeting:m2',
+      'stage:t3',
+      'meeting:m1',
     ]);
   });
 

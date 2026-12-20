@@ -337,8 +337,9 @@ function meetingEvents(appointments: readonly AppointmentRecord[]): TimelineEven
 
 /**
  * Where each meeting comes on its day (DS-92): its outcome is saved with the stage change it led
- * to, so where that change was saved. Of any other the data keeps no time of its outcome: after
- * the meetings before it that day, as they were held, or else before every record of the day.
+ * to, in one command, so just under where that change was saved, nothing between the two. Of any
+ * other the data keeps no time of its outcome: just above the stage changes of the meetings held
+ * before it that day, or else before every record of the day.
  */
 function meetingOrders(
   appointments: readonly AppointmentRecord[],
@@ -349,13 +350,15 @@ function meetingOrders(
     transitions.flatMap(({ id, appointmentId }) => (appointmentId ? [[appointmentId, id]] : [])),
   );
   const ordered: Ordered[] = [];
-  let before = -1;
+  // The latest saved stage change the meetings held so far that day led to.
+  let led: number | undefined;
   for (const event of meetingEvents(appointments)) {
     const last = ordered.at(-1)?.event;
-    if (!last || compareDates(last.date, event.date) !== 0) before = -1;
+    if (!last || compareDates(last.date, event.date) !== 0) led = undefined;
     const move = ledTo.get(event.id);
-    const order = move === undefined ? before : savedAt(move);
-    before = Math.max(before, order);
+    if (move !== undefined) led = Math.max(led ?? savedAt(move), savedAt(move));
+    // Half a step above `led`: over that change, under whatever was saved after it.
+    const order = move !== undefined ? savedAt(move) : led === undefined ? -1 : led + 0.5;
     ordered.push({ event, order });
   }
   return ordered;
