@@ -737,7 +737,7 @@ describe('mergeBlockers', () => {
   });
 });
 
-describe('mergeBlockers: the second review of a PR of auto-issues (ADR-0001 M17, M20)', () => {
+describe('mergeBlockers: the second review of a PR of the pipelines (ADR-0001 M17, M20, M22)', () => {
   const SESSION = 'Phiên code: coding-ses1 (auto-issues)';
   const PIPELINE = `Closes #1\n\n## Thay đổi\n\n…\n\n${SESSION}\n`;
   const pass = (neon) => ({
