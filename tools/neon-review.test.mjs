@@ -288,6 +288,37 @@ describe('start', SLOW, () => {
     expect(existsSync(deps.root)).toBe(false);
   });
 
+  it("refuses a run folder inside the other reviewer's root, which its rules deny (J5, T-627)", () => {
+    let spawned = 0;
+    deps.spawnWorker = () => spawned++;
+    // GPT's root holds Neon's: write_file(<GPT's root>) of rule (l) would cover the run folder.
+    deps.gptRoot = join(tmp, 'roots');
+    deps.root = join(deps.gptRoot, 'neon-review');
+    expect(start({ pr: 7, dryRun: false }, deps)).toBe(3);
+    expect(out.at(-1)).toMatch(/^NEON #7 @\w{7}: .+ is inside the root of GPT's runs$/);
+    // Neon's root holds GPT's: GPT's checks after the run take Neon's root as out of bounds.
+    deps.root = join(tmp, 'roots');
+    deps.gptRoot = join(deps.root, 'gpt-review');
+    expect(start({ pr: 7, dryRun: true, reviewer: 'gpt' }, deps)).toBe(3);
+    expect(out.at(-1)).toMatch(/^GPT #7 @\w{7}: .+ is inside the root of Neon's runs$/);
+    expect(spawned).toBe(0);
+    expect(existsSync(join(tmp, 'roots'))).toBe(false);
+  });
+
+  it('reads a folder whose name opens with two dots as inside, not as a way out (review #1989)', () => {
+    let spawned = 0;
+    deps.spawnWorker = () => spawned++;
+    const refused = (patch, why) => {
+      expect(start({ pr: 7, dryRun: false }, { ...deps, ...patch }), why).toBe(3);
+      expect(out.at(-1), why).toMatch(why);
+    };
+    refused({ root: join(repo, '..neon') }, /inside the worktree/);
+    refused({ root: join(deps.home, '..neon') }, /inside the home folder/);
+    const gptRoot = join(tmp, 'roots');
+    refused({ gptRoot, root: join(gptRoot, '..neon') }, /inside the root of GPT's runs/);
+    expect(spawned).toBe(0);
+  });
+
   it.runIf(process.platform === 'win32')(
     'fails on a root on a drive that is not there, rather than climbing forever (review #1651)',
     () => {

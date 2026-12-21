@@ -76,7 +76,8 @@ export function fitOutput(header, body, limit = HOOK_LIMIT) {
 
 // Only people with write access may post the REVIEW that gates a merge: the repo is
 // public, so anyone else can comment "REVIEW: PASS" (gh's authorAssociation). The same goes
-// for a request to review a head again and for a Neon report.
+// for a request to review a head again and for the report of a second reviewer (REVIEW-NEON or
+// REVIEW-GPT).
 export const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
 /** A REVIEW comment names 7 or more digits of a SHA, gh gives all 40: one is a prefix of the other. */

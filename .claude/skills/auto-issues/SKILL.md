@@ -317,7 +317,7 @@ review PR #<N>
 <đoạn chung>
 Bạn ở worktree `C:\workspace\Project-2C-review`, context sạch. Chạy skill `review-pr` cho PR #<N> tới hết §4 (đăng một comment REVIEW). Khác với skill (xem review-pr §5, đoạn auto-issues):
 - Không merge, kể cả risk:low: phiên điều phối merge.
-- Đoạn mở đầu của comment thêm câu `Phiên review: <tên> (auto-issues).`
+- Đoạn mở đầu của comment thêm câu `Phiên review: <tên phiên> (auto-issues).`
 - Chỗ skill bảo dừng, hỏi Owner (nhãn risk thiếu hoặc lệch, PR đã đóng, diff rỗng): không đăng REVIEW, kết thúc bằng `AUTO-CHILD: [PR #<N>] CẦN OWNER — …`.
 - Trước khi kết luận, đọc các comment `Quyết định Owner (…)` trên PR và Issue. Mục Owner đã quyết là không chặn thì không tính là chặn. Đó là quyết định của Owner, không phải comment review cũ, nên quy tắc ở §0 của skill (không đọc comment review cũ trước khi có kết luận) không cấm việc này.
 - CI của head có thể còn chạy hay đã đỏ: review chạy song song với CI (ADR-0001 phụ lục M15). Không chờ CI, không chạy lại `pnpm verify`; CI đỏ không phải mục chặn, CI xanh không phải lý do PASS (review-pr §3, §B). Đọc lại trạng thái CI ngay trước khi đăng comment và ghi vào đoạn mở đầu.
@@ -462,8 +462,8 @@ Chỉ phiên điều phối merge, luôn bằng `node tools/merge-pr.mjs`. Lện
 
 **PR của pipeline làm tay** (Owner quyết 05/12/2026, G1 của T-557 #1671: "Chờ báo cáo rồi đăng"; M20 "Phạm vi" gồm cả các PR này). Pipeline dừng giữa một PR code mà Owner không gõ lại `/goal` (như #1630 ngày 30/11): Owner làm tiếp PR đó ở phiên thường, khi pipeline không chạy. `merge-pr` vẫn chặn PR có dòng `Phiên code: … (auto-issues)` tới khi có REVIEW cuối (M17, M20), không nới.
 
-1. Người review thứ hai cho head `H` của PR, trong `C:/workspace/Project-2C-auto` đã về `origin/main` (như §4), ở máy đã dựng Neon và Codex (§1). Người review là người của lần chạy mới nhất của PR này trên máy (đầu dòng `status`, `NEON` hay `GPT`), mặc định Neon. Xem `node tools/neon-review.mjs status <N>`:
-   - mã 4 (`none`, `H` chưa có lần chạy trên máy, kể cả head mới sau mỗi lần push): `stop <N>` (lần chạy của head cũ nếu còn), rồi `start <N>` (Neon) hay `start <N> --reviewer gpt` (GPT). `start` báo `busy`: chờ lần chạy kia xong, rồi chạy lại;
+1. Người review thứ hai cho head `H` của PR, trong `C:/workspace/Project-2C-auto` đã về `origin/main` (như §4), ở máy đã dựng Neon và Codex (§1). Người review của mỗi head mới là Neon, trừ khi Owner chọn GPT; Neon hết hạn mức lâu thì mã 4 của `auto-wait` ở gạch mã 2 dưới chuyển sang GPT. Không suy người review của head mới từ `status <N>`: lệnh chỉ đọc lần chạy của head hiện tại, nên head mới của PR đã chuyển GPT ở head trước vẫn ra `NEON #<N> @<sha7>: none`. Xem `node tools/neon-review.mjs status <N>`:
+   - mã 4 (`none`, `H` chưa có lần chạy trên máy, kể cả head mới sau mỗi lần push): `stop <N>` (lần chạy của head cũ nếu còn), rồi `start <N>` (Neon), hay `start <N> --reviewer gpt` khi Owner chọn GPT. `start` báo `busy`: chờ lần chạy kia xong, rồi chạy lại;
    - mã 2 (đang chạy hay chờ hạn mức): để nó chạy, trừ khi `node tools/auto-wait.mjs neon <N> --once` ra mã 4 (Neon chờ hạn mức mở lại cách quá 2 phút): khi đó `stop <N> && start <N> --reviewer gpt` trong một lệnh; mã 0 (báo cáo đã đăng): không chạy lại.
 2. Trong lúc người review thứ hai của head chạy, không ai ghi lên PR hay Issue (thân, nhãn, comment). Bước kiểm sau chạy coi đó là GitHub lệch, trừ `XIN XEM LẠI` và `Quyết định Owner (…)`.
 3. Review ở phiên sạch theo `review-pr` §5, đoạn "PR của pipeline làm tay". Phiên review đăng một REVIEW sau khi báo cáo của người review thứ hai cho head đã có và đã được kiểm. Không cần dòng `Phiên review: … (auto-issues)`.

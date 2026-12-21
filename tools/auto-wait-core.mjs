@@ -2,8 +2,7 @@
 // over, so the auto-issues pipeline (.claude/skills/auto-issues, ADR-0001 appendix M11) waits the
 // same way every time. No I/O here: unit-tested in auto-wait-core.test.mjs.
 
-import { join } from 'node:path';
-import { EXIT as NEON, SECOND_REVIEWER, newestRun } from './neon-review-core.mjs';
+import { EXIT as RUN_EXIT, SECOND_REVIEWER, newestRun } from './neon-review-core.mjs';
 import { prFiles, prList } from './pr-core.mjs';
 import {
   askedAgain,
@@ -402,7 +401,7 @@ export function reopensAt(state) {
  * (M20); a wait while the run goes on or waits for the quota, GPT's however long. Any other exit
  * (a read that failed) is thrown, for waitFor to count.
  */
-export function neonState(pr, { sha = null, status, now = Date.now, newest }) {
+export function secondReviewState(pr, { sha = null, status, now = Date.now, newest }) {
   const stop = notOpen(pr);
   if (stop) return stop;
   const target = sha ?? pr.headRefOid;
@@ -410,15 +409,15 @@ export function neonState(pr, { sha = null, status, now = Date.now, newest }) {
   const { code, text, reviewer = null } = status(target);
   const profile = reviewer ? SECOND_REVIEWER[reviewer] : null;
   const said = profile ? `${at} ${profile.name} ${text}` : `${at} ${text}`;
-  if (code === NEON.done) {
+  if (code === RUN_EXIT.done) {
     const report = secondReport(pr.comments ?? [], target, profile?.label);
     const found =
       report &&
       `${report.label} ${report.verdict} ${at}, ${report.findings ?? '?'} finding(s): ${report.url}`;
     return { done: true, code: EXIT.done, text: found || said };
   }
-  if (code === NEON.failed) return { done: true, code: EXIT.bad, text: said };
-  if (code === NEON.running) {
+  if (code === RUN_EXIT.failed) return { done: true, code: EXIT.bad, text: said };
+  if (code === RUN_EXIT.running) {
     const reopens = reviewer === 'neon' ? reopensAt(text) : null;
     if (Number.isNaN(reopens))
       return { done: true, code: EXIT.look, text: `${said}: no time it reopens` };
@@ -430,7 +429,7 @@ export function neonState(pr, { sha = null, status, now = Date.now, newest }) {
       };
     return { done: false, text: said };
   }
-  if (code === NEON.none) {
+  if (code === RUN_EXIT.none) {
     let last = '';
     if (newest) {
       const run = newest();
@@ -439,6 +438,8 @@ export function neonState(pr, { sha = null, status, now = Date.now, newest }) {
         `${SECOND_REVIEWER[run.reviewer]?.name ?? run.reviewer} #${run.pr} @${short(run.head)}, started ${run.startedAt}`;
       last = `; newest run on this machine: ${named || 'none'}`;
     }
+    // "no Neon run" names no reviewer: the skill auto-issues matches these words, kept like the name
+    // of the mode `neon` (#1759).
     return { done: true, code: EXIT.look, text: `no Neon run for ${at}${last}` };
   }
   throw new Error(`neon-review status: exit ${code}: ${text}`);
@@ -456,15 +457,6 @@ export function newestRealRun(states) {
   );
   return run && { reviewer: run.reviewer, pr: run.pr, head: run.head, startedAt: run.startedAt };
 }
-
-/**
- * The root of the runs of each reviewer, as realDeps of tools/neon-review.mjs has them (a test
- * checks): NEON_REVIEW_ROOT and GPT_REVIEW_ROOT, else their defaults.
- */
-export const runRoots = ({ env, win, home }) => ({
-  neon: env.NEON_REVIEW_ROOT || (win ? 'C:\\workspace\\neon-review' : join(home, 'neon-review')),
-  gpt: env.GPT_REVIEW_ROOT || (win ? 'C:\\workspace\\gpt-review' : join(home, 'gpt-review')),
-});
 
 /** The open PR that closes `issue`, from `gh pr list --json closingIssuesReferences`. */
 export function prForIssue(prs, issue) {

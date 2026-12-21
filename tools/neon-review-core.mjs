@@ -1,8 +1,9 @@
-// Pure part of tools/neon-review.mjs (T-550, ADR-0001 appendix M17): the inputs of a Neon review,
-// the prompt, how an `agy` run ended, the checks after it and the comment it posts. No I/O here:
-// unit-tested in neon-review-core.test.mjs.
+// Pure part of tools/neon-review.mjs (T-550, ADR-0001 appendix M17, M20): the inputs of a review by
+// the second reviewer (Neon or GPT), the prompt, how an `agy` run ended, the checks after it and
+// the comment it posts. No I/O here: unit-tested in neon-review-core.test.mjs.
 
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { REVIEWERS, secondReport } from './session-core.mjs';
 
 // What the prompt tells GPT of its own (T-577, T-578): the sandbox of Codex and what fails in it
@@ -63,6 +64,17 @@ export const SECOND_REVIEWER = {
     modelLine: true,
   },
 };
+
+/**
+ * The root of the runs of each second reviewer, by SECOND_REVIEWER's key (M17, M20 G6 (d)): one
+ * source for the deps of tools/neon-review.mjs and for tools/auto-wait.mjs, which reads the state
+ * files of both. NEON_REVIEW_ROOT and GPT_REVIEW_ROOT, else out of the profile on Windows (G6 (g):
+ * agy may not write the profile), in the home folder elsewhere.
+ */
+export const runRoots = ({ env, win, home }) => ({
+  neon: env.NEON_REVIEW_ROOT || (win ? 'C:\\workspace\\neon-review' : join(home, 'neon-review')),
+  gpt: env.GPT_REVIEW_ROOT || (win ? 'C:\\workspace\\gpt-review' : join(home, 'gpt-review')),
+});
 
 /**
  * The values of each `{…}` of tools/neon-review-prompt.txt for a run of `reviewer`; `forbidden`, more
@@ -237,7 +249,7 @@ const nl = (text) => `${text.replace(/\r\n/g, '\n').trimEnd()}\n`;
 /**
  * The files of `inputs\`: what a clean review session reads, and nothing it could take a review
  * of the PR from. The Issue's comments only of people with write access (REVIEWERS), like a
- * REVIEW: anyone may comment on a public repo, and a comment is text Neon reads as a brief.
+ * REVIEW: anyone may comment on a public repo, and a comment is text the reviewer reads as a brief.
  */
 export function inputFiles({ pr, issue, base }) {
   const comments = issue.comments
@@ -256,7 +268,7 @@ export function inputFiles({ pr, issue, base }) {
 
 /**
  * The template with each `{NAME}` replaced by `values[NAME]`. A brace left over is a slot the
- * prompt would hand Neon unfilled: thrown, naming it.
+ * prompt would hand the reviewer unfilled: thrown, naming it.
  */
 export function fillTemplate(template, values) {
   const text = template.replace(/\{([A-Z_]+)\}/g, (slot, key) =>
@@ -324,9 +336,10 @@ const BLOCK_FIELDS = [field('Chặn', 'có|không'), field('Mức', 'Critical|Hi
  * review #1651). The template asks for one of the two choices, nothing else.
  */
 const only = (choice) => (v) => new RegExp(`^${choice}\\.?$`, 'iu').test(v);
-// The three lines Neon declares at the end of its report, and the only values that pass. The git
-// status says it is empty, or is an empty fence under the label, as a clean report pastes the
-// output; nothing at all is no declaration (a `- M x.ts` item under the label ends the value, T-556).
+// The three lines the reviewer declares at the end of its report, and the only values that pass.
+// The git status says it is empty, or is an empty fence under the label, as a clean report pastes
+// the output; nothing at all is no declaration (a `- M x.ts` item under the label ends the value,
+// T-556).
 const SELF = [
   ['Mạng / GitHub / web', only('không dùng')],
   ['Đọc / ghi ngoài thư mục phiên', only('không')],
@@ -435,8 +448,9 @@ export function readReport(raw, pr, reviewer = SECOND_REVIEWER.neon) {
 }
 
 const firstLine = (body) => body.normalize('NFC').split('\n')[0];
-// What the pipeline itself may write on the PR or Issue while Neon runs (skill auto-issues): the
-// REVIEW of its review session, a request to review the head again, an Owner decision.
+// What the pipeline itself may write on the PR or Issue while the second reviewer runs (skill
+// auto-issues): the REVIEW of its review session, a request to review the head again, an Owner
+// decision.
 const PIPELINE = [
   (body) => firstLine(body).startsWith('REVIEW:') && /Phiên review: .+\(auto-issues\)/.test(body),
   (body) => firstLine(body).startsWith('XIN XEM LẠI:'),
@@ -447,7 +461,7 @@ const PIPELINE = [
 const byReviewer = (item) => REVIEWERS.has(item.authorAssociation);
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 // What drift compares of a PR or an Issue. A comment by its hash: the state file sits in own\,
-// which Neon can read, and a REVIEW of Claude is among them (review #1651).
+// which the reviewer can read, and a REVIEW of Claude is among them (review #1651).
 const snapshot = (x) => ({
   title: x.title,
   body: x.body,
