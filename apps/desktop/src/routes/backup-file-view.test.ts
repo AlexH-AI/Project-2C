@@ -1,7 +1,16 @@
 import { backupTooLarge, DbError, MAX_BACKUP_BYTES, MAX_BACKUP_MB } from '@p2c/db';
 import { describe, expect, it } from 'vitest';
+import type { ExportedBackup } from '../data/app-data';
 import { t } from '../i18n';
-import { exportFailedText, fileRefusal, oversized, refusedDialog } from './backup-file-view';
+import { createBackgroundJobs } from '../shell/background-jobs';
+import {
+  backupBlock,
+  exportFailedText,
+  fileRefusal,
+  oversized,
+  refusedDialog,
+} from './backup-file-view';
+import { runBackup, type BackupNotice } from './SettingsBackup';
 
 describe('fileRefusal', () => {
   it('names the two currencies of a file in another one as a sentence does', () => {
@@ -64,5 +73,91 @@ describe('refusedDialog (10b)', () => {
       message: 'settings.backup.invalid',
       startOver: false,
     });
+  });
+});
+
+describe('backupBlock (T-648, DS-102)', () => {
+  it('blocks as read while reading or awaiting 10a / 10b, as backup while exporting', () => {
+    expect(backupBlock(true, false, false)).toBe('read');
+    expect(backupBlock(false, true, false)).toBe('read');
+    expect(backupBlock(false, true, true)).toBe('read');
+    expect(backupBlock(false, false, true)).toBe('backup');
+    expect(backupBlock(false, false, false)).toBeUndefined();
+  });
+});
+
+describe('runBackup (T-648, DS-102)', () => {
+  const exported: ExportedBackup = {
+    name: 'project2c-20260915-0930.p2cbackup',
+    text: '{}',
+    size: 2048,
+    path: 'C:\\Project2C-data\\exports\\project2c-20260915-0930.p2cbackup',
+  };
+  const clock = () => new Date('2026-09-15T09:30:00Z');
+
+  it('reports exported and failed notices while the data generation stays the same', async () => {
+    const jobs = createBackgroundJobs(clock);
+    const notices: (BackupNotice | null)[] = [];
+    const onNotice = (notice: BackupNotice | null) => void notices.push(notice);
+    await runBackup(
+      { generation: () => 1, exportBackup: () => Promise.resolve(exported) },
+      jobs,
+      onNotice,
+    );
+    expect(notices).toEqual([
+      null,
+      { kind: 'exported', where: exported.path, size: exported.size, inFolder: true },
+    ]);
+    notices.length = 0;
+    await runBackup(
+      { generation: () => 1, exportBackup: () => Promise.reject(new Error('disk full')) },
+      jobs,
+      onNotice,
+    );
+    expect(notices).toEqual([null, { kind: 'failed', message: t('settings.backup.exportFailed') }]);
+  });
+
+  it('drops its exported or failed notice when the data was replaced while it ran', async () => {
+    const jobs = createBackgroundJobs(clock);
+    let generation = 1;
+    let finish!: (value: ExportedBackup) => void;
+    const notices: (BackupNotice | null)[] = [];
+    const onNotice = (notice: BackupNotice | null) => void notices.push(notice);
+    const running = runBackup(
+      {
+        generation: () => generation,
+        exportBackup: () => new Promise((resolve) => (finish = resolve)),
+      },
+      jobs,
+      onNotice,
+    );
+    expect(jobs.busy('backup')).toBe(true);
+    generation = 2;
+    const imported: BackupNotice = {
+      kind: 'imported',
+      exportedAt: '2026-09-15T09:00:00.000Z',
+      backup: undefined,
+    };
+    notices.push(imported);
+    finish(exported);
+    await running;
+    expect(jobs.busy('backup')).toBe(false);
+    expect(notices).toEqual([null, imported]);
+
+    let fail!: (error: unknown) => void;
+    notices.length = 0;
+    const failing = runBackup(
+      {
+        generation: () => generation,
+        exportBackup: () => new Promise((_, reject) => (fail = reject)),
+      },
+      jobs,
+      onNotice,
+    );
+    generation = 3;
+    fail(new Error('disk full'));
+    await failing;
+    expect(jobs.busy('backup')).toBe(false);
+    expect(notices).toEqual([null]);
   });
 });

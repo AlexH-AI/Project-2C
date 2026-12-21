@@ -70,3 +70,11 @@ export function refusedDialog(error: DbError): RefusedDialogText {
     startOver: kind === 'otherCurrency',
   };
 }
+
+/** Why a backup export waits (DR6-200, DS-102): reading, a read awaiting 10a / 10b, or exporting. */
+export const backupBlock = (
+  reading: boolean,
+  pendingRead: boolean,
+  exporting: boolean,
+): 'read' | 'backup' | undefined =>
+  reading || pendingRead ? 'read' : exporting ? 'backup' : undefined;

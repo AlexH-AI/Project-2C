@@ -449,6 +449,84 @@ test('a double press on Tiếp tục, the pointer moved a few pixels between the
   expect(await page.evaluate(() => window.exe.events)).toEqual(['save']);
 });
 
+/** Sends a real touch tap through CDP (`touchStart` + `touchEnd`), Chromium only. */
+async function touchTap(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return async (x: number, y: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+}
+
+// T-648 (DS-101, review of PR 1955): a touch screen has no hover, so each tap fires `pointerenter`
+// and `pointerleave` right around it. Those do not count as pointer movement onto the button: two
+// taps 40 px and 80 ms apart on Tiếp tục at step 2 do not press Bắt đầu, while a single tap after
+// the 500 ms double-press window still runs it.
+test('a double tap on Tiếp tục by touch (40 px, 80 ms) goes one step; a tap after 500 ms still runs Bắt đầu (T-648)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'CDP Input.dispatchTouchEvent is Chromium only');
+  await asExe(page);
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  await expect(heading(page)).toHaveText('Tiền tệ của dữ liệu');
+  await page.waitForTimeout(550);
+
+  const tap = await touchTap(page);
+  const box = (await button(page, 'Tiếp tục').boundingBox())!;
+  const y = box.y + box.height / 2;
+  const x = box.x + box.width - 55;
+  await tap(x, y);
+  await page.waitForTimeout(80);
+  await tap(x + 40, y);
+
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  await page.waitForTimeout(550);
+  await expect(heading(page)).toHaveText('Bắt đầu với dữ liệu nào?');
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+
+  const start = (await button(page, 'Bắt đầu').boundingBox())!;
+  await tap(start.x + start.width / 2, start.y + start.height / 2);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan' })).toBeVisible();
+  expect(await page.evaluate(() => window.exe.events)).toEqual(['save']);
+});
+
+// T-648 (DS-101, review of PR 2003): in English, Get started is wider than Continue and expands
+// leftward over a stationary mouse pointer parked beside Continue, firing mouse `pointerenter`.
+// A touch click still relies on DOUBLE_PRESS_MS alone and drops the second tap.
+test('English: a double tap on Continue by touch with the mouse parked at its left edge still drops Get started (T-648)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'CDP Input.dispatchTouchEvent is Chromium only');
+  await asExe(page);
+  await gotoSetup(page);
+  await radio(page, /^English/).click();
+  await button(page, 'Continue').click();
+  await radio(page, /^EUR/).click();
+  await page.waitForTimeout(550);
+
+  const box = (await button(page, 'Continue').boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x - 6, y);
+  const tap = await touchTap(page);
+  const x = box.x + box.width - 55;
+  await tap(x, y);
+  await page.waitForTimeout(80);
+  await tap(x + 40, y);
+
+  await expect(heading(page)).toHaveText('Which data do you want to start with?');
+  await page.waitForTimeout(550);
+  await expect(heading(page)).toHaveText('Which data do you want to start with?');
+  expect(await page.evaluate(() => window.exe.events)).toEqual([]);
+
+  const start = (await button(page, 'Get started').boundingBox())!;
+  await tap(start.x + start.width / 2, start.y + start.height / 2);
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  expect(await page.evaluate(() => window.exe.events)).toEqual(['save']);
+});
+
 // Thiết lập lại từ đầu (G-09a; mockup ngon-ngu-tien-te.html #settings, #wizard "Khi tới từ Thiết
 // lập lại"): Settings → Data, then the same three steps under a notice, with the way back.
 

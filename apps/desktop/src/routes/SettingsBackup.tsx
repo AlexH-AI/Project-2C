@@ -10,7 +10,7 @@ import { useJobs, type BackgroundJobs, type RetryBlock } from '../shell/backgrou
 import { useCommand } from '../shell/palette-commands';
 import { useToast } from '../shell/Toasts';
 import { ALERT, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
-import { exportFailedText, oversized, refusedDialog } from './backup-file-view';
+import { backupBlock, exportFailedText, oversized, refusedDialog } from './backup-file-view';
 import { ConfirmButton } from './ConfirmWordDialog';
 import { currencyName } from './money-view';
 import { countsText, OpenFolderButton, StartOverDialog } from './SettingsDataFile';
@@ -87,16 +87,17 @@ const setRead = (data: AppData, outcome: ReadOutcome | null) => {
   lastRead = outcome && { generation: data.generation(), outcome };
   notify(readers, console.error);
 };
-const readOn = (data: AppData) =>
+const readOn = (data: Pick<AppData, 'generation'>) =>
   lastRead?.generation === data.generation() ? lastRead.outcome : null;
 
 /**
- * What Data is busy with now: a file read, or the backup job of "Lưu ý", which Xuất backup, "Sao
- * lưu ngay" or Thử lại runs and which goes on while Data is gone.
+ * What Data is busy with now: a file read (or its dialog still pending, DS-102), or the backup job
+ * of "Lưu ý", which Xuất backup, "Sao lưu ngay" or Thử lại runs and which goes on while Data is gone.
  */
 export function useDataBusy(): DataBusy {
+  const data = useAppData();
   const jobs = useJobs();
-  const read = useSyncExternalStore(watchReading, () => reading);
+  const read = useSyncExternalStore(watchReading, () => reading || readOn(data) !== null);
   const exporting = useSyncExternalStore(jobs.subscribe, () => jobs.busy('backup'));
   return read ? 'read' : exporting ? 'export' : null;
 }
@@ -109,24 +110,33 @@ type BackupNoticeOf = DataNoticeProps<BackupNotice>['onNotice'];
  * is gone or drawn anew; its notice goes to `onNotice`, which Data keeps meanwhile.
  */
 function backupNow(
-  data: AppData,
+  data: Pick<AppData, 'exportBackup' | 'generation'>,
   jobs: BackgroundJobs,
   onNotice: BackupNoticeOf,
 ): RetryBlock | undefined {
-  if (reading) return 'read';
-  if (jobs.busy('backup')) return 'backup';
+  const block = backupBlock(reading, readOn(data) !== null, jobs.busy('backup'));
+  if (block) return block;
   void runBackup(data, jobs, onNotice);
   return undefined;
 }
 
-/** A backup export, a job of "Lưu ý" (VA9b-a). Its time is not measured: the bar has no percent. */
-async function runBackup(data: AppData, jobs: BackgroundJobs, onNotice: BackupNoticeOf) {
+/**
+ * A backup export, a job of "Lưu ý" (VA9b-a). Its time is not measured: the bar has no percent.
+ * Drops its notice when the open data was replaced while it ran (DS-102).
+ */
+export async function runBackup(
+  data: Pick<AppData, 'exportBackup' | 'generation'>,
+  jobs: BackgroundJobs,
+  onNotice: BackupNoticeOf,
+) {
   onNotice(null);
   const job = jobs.start('backup', 'backup');
+  const generation = data.generation();
   try {
     const exported = await data.exportBackup();
     if (exported.path === undefined) download(exported.name, exported.text);
     job.done();
+    if (data.generation() !== generation) return;
     onNotice({
       kind: 'exported',
       where: exported.path ?? exported.name,
@@ -135,6 +145,7 @@ async function runBackup(data: AppData, jobs: BackgroundJobs, onNotice: BackupNo
     });
   } catch (error) {
     job.fail(() => backupNow(data, jobs, onNotice));
+    if (data.generation() !== generation) return;
     onNotice({ kind: 'failed', message: exportFailedText(error) });
   }
 }
@@ -148,6 +159,7 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
   const jobs = useJobs();
   const toast = useToast();
   const busy = useDataBusy();
+  const readingFile = useSyncExternalStore(watchReading, () => reading);
   const input = useRef<HTMLInputElement>(null);
   const outcome = useSyncExternalStore(watchReading, () => readOn(data));
   const chosen = outcome && 'chosen' in outcome ? outcome.chosen : null;
@@ -229,7 +241,7 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
           aria-disabled={busy === 'read' || undefined}
           onClick={() => input.current?.click()}
         >
-          {busy === 'read' ? t('settings.backup.reading') : t('settings.backup.importOpen')}
+          {readingFile ? t('settings.backup.reading') : t('settings.backup.importOpen')}
         </Button>
       </div>
       {notice?.kind === 'exported' && (
