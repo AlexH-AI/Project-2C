@@ -773,13 +773,23 @@ describe('drift', () => {
 
   it('lets the pipeline write meanwhile: its REVIEW, XIN XEM LẠI, an Owner decision', () => {
     const review = `${PASS(H)}\nPhiên review: review-1 (auto-issues).`;
+    const agyReview = `${PASS(H)}\nPhiên review: review-agy (agy-issues).`;
     const pr = more(
       comment('2', 'MEMBER', review),
+      comment('2b', 'MEMBER', agyReview),
       comment('3', 'OWNER', 'XIN XEM LẠI: head `aaaaaaa`, thân PR đã sửa.'),
       comment('4', 'OWNER', 'Quyết định Owner (02/12/2026): DS mới cho review PR #7'),
     );
     const issue = issueAt({ comments: [comment('5', 'OWNER', 'Quyết định Owner (02/12): x')] });
     expect(drift(base, pr, issue)).toEqual({ stale: null, items: [] });
+    // Any other session marker in REVIEW still counts as drift.
+    expect(
+      drift(
+        base,
+        more(comment('6', 'MEMBER', `${PASS(H)}\nPhiên review: x (other-issues).`)),
+        issue,
+      ).items,
+    ).toHaveLength(1);
   });
 
   it('ignores what people without write access wrote: it cannot be Neon, which acts as the Owner', () => {

@@ -5,7 +5,7 @@
 //
 // head SHA, base (stacked or not), labels, latest REVIEW and the SHA it names, the report of the
 // head's second reviewer (REVIEW-NEON or REVIEW-GPT) and whether that REVIEW is the final one
-// (ADR-0001 M17, M20), CI and the base it tested, PRs stacked on this branch, docs-only or not,
+// (ADR-0001 M17, M20, M22), CI and the base it tested, PRs stacked on this branch, docs-only or not,
 // and what tools/merge-pr.mjs would say.
 
 import { resolve } from 'node:path';
@@ -31,8 +31,8 @@ const ghLines = (path, jq) =>
 const NAMES = '.filename, (.previous_filename // empty)';
 
 // `files` comes from REST instead: `gh pr view --json files` gives the first 100 only (DR6-57).
-// `body` tells a PR of the auto-issues pipeline (isPipelinePr): without it merge-pr would never ask
-// for its final REVIEW.
+// `body` tells a PR of the auto-issues or agy-issues pipeline (isPipelinePr): without it merge-pr
+// would never ask for its final REVIEW.
 const FIELDS = [
   'number',
   'title',
@@ -123,9 +123,9 @@ export const loadedBlockers = (loaded, { owner, mode }) =>
   mergeBlockers(loaded.pr, { ...loaded, owner, mode });
 
 /**
- * The line of the second review (ADR-0001 M17, M20): the report of the head, REVIEW-NEON or
+ * The line of the second review (ADR-0001 M17, M20, M22): the report of the head, REVIEW-NEON or
  * REVIEW-GPT (secondReport), the final REVIEW of the head (finalReview), and whether merge-pr asks
- * for it (a PR of the pipeline).
+ * for it (a PR of auto-issues or agy-issues).
  */
 function secondText(pr, { docsOnly, notesOnly }) {
   if (notesOnly) return 'not needed (review notes only)';
@@ -137,8 +137,8 @@ function secondText(pr, { docsOnly, notesOnly }) {
     : `no REVIEW-NEON or REVIEW-GPT for ${head}`;
   const final = finalReview(pr.comments, pr.headRefOid)?.verdict ?? 'none yet';
   const asks = isPipelinePr(pr.body)
-    ? 'auto-issues PR: merge-pr needs it'
-    : 'not an auto-issues PR: merge-pr does not ask for it';
+    ? 'pipeline PR: merge-pr needs it'
+    : 'not a pipeline PR: merge-pr does not ask for it';
   return `${posted} · final REVIEW: ${final} (${asks})`;
 }
 

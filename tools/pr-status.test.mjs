@@ -192,8 +192,9 @@ describe('loadPr: the files of the PR', () => {
   });
 });
 
-describe('the second review of the head (ADR-0001 M17, M20)', () => {
+describe('the second review of the head (ADR-0001 M17, M20, M22)', () => {
   const SESSION = 'Phiên code: coding-ses1 (auto-issues)';
+  const AGY_SESSION = 'Phiên code: coding-agy (agy-issues)';
   const pending = {
     authorAssociation: 'OWNER',
     body: `REVIEW: PASS\n\nPR #9, head \`${HEAD.slice(0, 7)}\`, mức \`risk:low\`.\nNeon: chưa có báo cáo cho \`abc1234\`.`,
@@ -212,10 +213,10 @@ describe('the second review of the head (ADR-0001 M17, M20)', () => {
       .mock.calls.find(([, args]) => args[0] === 'pr' && args[1] === 'view');
     expect(view[1][view[1].indexOf('--json') + 1].split(',')).toContain('body');
     expect(text).toContain(
-      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
+      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
     );
     expect(text).toContain(
-      '    - REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20): chưa có báo cáo REVIEW-NEON hay REVIEW-GPT của head abc1234.',
+      '    - REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20, M22): chưa có báo cáo REVIEW-NEON hay REVIEW-GPT của head abc1234.',
     );
   });
 
@@ -224,13 +225,13 @@ describe('the second review of the head (ADR-0001 M17, M20)', () => {
       fakeGh({ pr: { body: SESSION, comments: [pending, report(3)] } }),
     );
     expect(formatStatus(loadPr('9'))).toContain(
-      '  second   REVIEW-NEON CHANGES @abc1234, 3 finding(s): https://github.com/o/r/pull/9#issuecomment-5 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
+      '  second   REVIEW-NEON CHANGES @abc1234, 3 finding(s): https://github.com/o/r/pull/9#issuecomment-5 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
     );
     vi.mocked(run).mockImplementation(
       fakeGh({ pr: { body: SESSION, comments: [pending, report(0)] } }),
     );
     const text = formatStatus(loadPr('9'));
-    expect(text).toContain('· final REVIEW: PASS (auto-issues PR: merge-pr needs it)\n');
+    expect(text).toContain('· final REVIEW: PASS (pipeline PR: merge-pr needs it)\n');
     expect(text).toContain('  merge    ready: node tools/merge-pr.mjs 9');
   });
 
@@ -244,7 +245,7 @@ describe('the second review of the head (ADR-0001 M17, M20)', () => {
       fakeGh({ pr: { body: SESSION, comments: [pending, gpt(2)] } }),
     );
     expect(formatStatus(loadPr('9'))).toContain(
-      '  second   REVIEW-GPT CHANGES @abc1234, 2 finding(s): https://github.com/o/r/pull/9#issuecomment-6 · final REVIEW: none yet (auto-issues PR: merge-pr needs it)\n',
+      '  second   REVIEW-GPT CHANGES @abc1234, 2 finding(s): https://github.com/o/r/pull/9#issuecomment-6 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
     );
     const checked = {
       authorAssociation: 'OWNER',
@@ -255,15 +256,23 @@ describe('the second review of the head (ADR-0001 M17, M20)', () => {
     );
     const text = formatStatus(loadPr('9'));
     expect(text).toContain(
-      '  second   REVIEW-GPT CHANGES @abc1234, 2 finding(s): https://github.com/o/r/pull/9#issuecomment-6 · final REVIEW: PASS (auto-issues PR: merge-pr needs it)\n',
+      '  second   REVIEW-GPT CHANGES @abc1234, 2 finding(s): https://github.com/o/r/pull/9#issuecomment-6 · final REVIEW: PASS (pipeline PR: merge-pr needs it)\n',
     );
     expect(text).toContain('  merge    ready: node tools/merge-pr.mjs 9');
+  });
+
+  it('asks for the final REVIEW on an agy-issues PR too (M22)', () => {
+    vi.mocked(run).mockImplementation(fakeGh({ pr: { body: AGY_SESSION, comments: [pending] } }));
+    const text = formatStatus(loadPr('9'));
+    expect(text).toContain(
+      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
+    );
   });
 
   it('says so for a PR outside the pipeline, and for a docs-only PR', () => {
     vi.mocked(run).mockImplementation(fakeGh({ pr: { comments: [pending] } }));
     expect(formatStatus(loadPr('9'))).toContain(
-      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (not an auto-issues PR: merge-pr does not ask for it)\n',
+      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (not a pipeline PR: merge-pr does not ask for it)\n',
     );
     vi.mocked(run).mockImplementation(
       fakeGh({ pr: { body: SESSION, comments: [pending] }, files: ['docs/x.md'] }),

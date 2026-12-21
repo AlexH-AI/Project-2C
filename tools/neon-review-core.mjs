@@ -448,11 +448,12 @@ export function readReport(raw, pr, reviewer = SECOND_REVIEWER.neon) {
 }
 
 const firstLine = (body) => body.normalize('NFC').split('\n')[0];
-// What the pipeline itself may write on the PR or Issue while the second reviewer runs (skill
-// auto-issues): the REVIEW of its review session, a request to review the head again, an Owner
-// decision.
+// What a pipeline itself may write on the PR or Issue while the second reviewer runs (skills
+// auto-issues, agy-issues; ADR-0001 M17, M20, M22): the REVIEW of its review session, a request to
+// review the head again, an Owner decision.
 const PIPELINE = [
-  (body) => firstLine(body).startsWith('REVIEW:') && /Phiên review: .+\(auto-issues\)/.test(body),
+  (body) =>
+    firstLine(body).startsWith('REVIEW:') && /Phiên review: .+\((?:auto|agy)-issues\)/.test(body),
   (body) => firstLine(body).startsWith('XIN XEM LẠI:'),
   (body) => firstLine(body).startsWith('Quyết định Owner ('),
 ];
