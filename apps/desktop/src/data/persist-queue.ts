@@ -14,6 +14,11 @@ export interface PersistQueue {
    * replace of the data, S2-1). `flush()` waits for it; `idle()` does not, so the work may.
    */
   track(work: Promise<unknown>): void;
+  /**
+   * Records a write that ran outside the queue (Thiết lập lại từ đầu), updating `status().lastSave`
+   * when it is not older than the queue's last save.
+   */
+  recordSave(save: LastSave): void;
   /** Resolves once no write is running or waiting. */
   idle(): Promise<void>;
   /** True from a failed write until the next successful one. */
@@ -127,6 +132,11 @@ export function createPersistQueue(
         changed();
       };
       void work.then(settled, settled);
+    },
+    recordSave(save) {
+      if (outcome.lastSave && save.at.getTime() < outcome.lastSave.at.getTime()) return;
+      outcome = { ...outcome, lastSave: { at: save.at, size: save.size } };
+      changed();
     },
     idle,
     failed: () => outcome.failed,

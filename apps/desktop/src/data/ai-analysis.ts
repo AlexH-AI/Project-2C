@@ -210,7 +210,9 @@ async function replaced(
   app: Pick<AnalysisApp, 'generation' | 'replacing' | 'startingOver'>,
   generation: number,
 ): Promise<boolean> {
-  await app.startingOver();
+  for (let waiting = app.startingOver(); waiting; waiting = app.startingOver()) {
+    await waiting;
+  }
   return app.generation() !== generation || app.replacing();
 }
 
