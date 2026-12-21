@@ -429,7 +429,9 @@ export function secondReviewState(pr, { sha = null, status, now = Date.now, newe
   const profile = reviewer ? SECOND_REVIEWER[reviewer] : null;
   const said = profile ? `${at} ${profile.name} ${text}` : `${at} ${text}`;
   const required = requiredSecondLabel(pr.body);
-  if (required === 'REVIEW-GPT' && reviewer === 'neon' && code !== RUN_EXIT.none)
+  const isRunState =
+    code === RUN_EXIT.done || code === RUN_EXIT.failed || code === RUN_EXIT.running;
+  if (required === SECOND_REVIEWER.gpt.label && reviewer === 'neon' && isRunState)
     return { done: true, code: EXIT.switch, text: `${said}: agy-issues needs GPT, not Neon` };
   if (code === RUN_EXIT.done) {
     const report = secondReport(pr.comments ?? [], target, profile?.label);

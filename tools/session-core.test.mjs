@@ -604,20 +604,6 @@ describe('finalReview', () => {
       ];
       expect(finalReview(checked, H, onlyGpt)).toEqual(latestReview(checked));
     });
-
-    it('restricts finalReview to the required label when passed (ADR-0001 M22, T-658)', () => {
-      const onlyGpt = { label: 'REVIEW-GPT' };
-      expect(finalReview([reviewOf('PASS', H, G_PENDING), neonOf('PASS', H, 0)], H, onlyGpt)).toBeNull();
-      expect(finalReview([neonOf('CHANGES', H, 1), reviewOf('PASS', H, CHECKED)], H, onlyGpt)).toBeNull();
-      expect(
-        finalReview([reviewOf('PASS', H, G_PENDING), gptOf('CHANGES', H, 2), neonOf('PASS', H, 0)], H, onlyGpt),
-      ).toBeNull();
-      expect(finalReview([reviewOf('PASS', H, G_PENDING), gptOf('PASS', H, 0)], H, onlyGpt)).toEqual(
-        latestReview([reviewOf('PASS', H, G_PENDING), gptOf('PASS', H, 0)]),
-      );
-      const checked = [reviewOf('PASS', H, G_PENDING), gptOf('CHANGES', H, 2), reviewOf('PASS', H, G_CHECKED)];
-      expect(finalReview(checked, H, onlyGpt)).toEqual(latestReview(checked));
-    });
   });
 
   it('fails closed: "checked" with no report of the head, a count it cannot read', () => {

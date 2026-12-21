@@ -234,9 +234,11 @@ $stateFile = Join-Path $gptRoot "own\pr-<N>-<sha7>.json"
 $workerPid = $null
 for ($i = 0; $i -lt 75; $i++) {
   if (Test-Path $stateFile) {
-    $s = Get-Content $stateFile -Raw | ConvertFrom-Json
-    if ($s.pid -is [int] -and $s.pid -gt 0) { $workerPid = $s.pid; break }
-    if ($s.status -and $s.status -ne 'starting') { break }
+    try {
+      $s = Get-Content $stateFile -Raw | ConvertFrom-Json
+      if (($s.pid -is [int] -or $s.pid -is [long]) -and $s.pid -gt 0) { $workerPid = [int]$s.pid; break }
+      if ($s.status -and $s.status -ne 'starting') { break }
+    } catch {}
   }
   Start-Sleep -Milliseconds 200
 }
@@ -303,7 +305,7 @@ exit $LASTEXITCODE
 
 ### Ví dụ thứ tự sự kiện (M15, M22; head `H`)
 
-- **V1, review xong trước GPT & CI, PASS cuối:** `coding-agy` xong `PR #<N> @H` → điều phối `start <N> --reviewer gpt`, giao `review-agy` mới (§3.2). `review-agy` đăng `REVIEW: PASS @H` với `GPT: chưa có báo cáo` → đặt `auto-wait neon <N> --timeout 15`. GPT xong `REVIEW-GPT:` có phát hiện → gửi §3.2b cho `reviewConversationId` đăng REVIEW cuối → chờ CI xanh nếu còn chạy → merge. (Nếu `Phát hiện: 0`, không cần §3.2b.)
+- **V1, review xong trước GPT & CI, PASS cuối:** `coding-agy` xong `PR #<N> @H` → điều phối `start <N> --reviewer gpt`, giao `review-agy` mới (§3.2). `review-agy` đăng `REVIEW: PASS @H` với `GPT: chưa có báo cáo` → chờ task nền `Wait-Process` của GPT tự đánh thức (chỉ đặt `auto-wait neon <N> --timeout 15` khi không có task đó). GPT xong `REVIEW-GPT:` có phát hiện → gửi §3.2b cho `reviewConversationId` đăng REVIEW cuối → chờ CI xanh nếu còn chạy → merge. (Nếu `Phát hiện: 0`, không cần §3.2b.)
 - **V2, GPT xong trước review:** `review-agy` tự kết luận xong 3 trục, thấy `REVIEW-GPT:` đã có, kiểm luôn và đăng **một** REVIEW cuối (`GPT: đã kiểm REVIEW-GPT …`) → hành động theo CI ngay.
 - **V3, REVIEW cuối CHANGES, CI còn chạy:** gửi §3.4 ngay. Push `H2` (CI cũ bị hủy) → `start <N> --reviewer gpt` (sau `stop <N>`) và giao `review-agy` mới cho `H2` song song CI của `H2`.
 - **V4, CI đỏ trước, review hoặc GPT còn chạy:** chờ REVIEW cuối xong → `CHANGES cuối` gửi tin gộp §3.4b, `PASS cuối` gửi §3.3.

@@ -1115,6 +1115,12 @@ describe('secondReviewState (ADR-0001 M17)', () => {
         code: EXIT.look,
         text: 'no Neon run for @abc1234',
       });
+      expect(() =>
+        secondReviewState(agyPr, { status: of('neon', 3, 'error: gh failed'), now }),
+      ).toThrow('neon-review status: exit 3: error: gh failed');
+      expect(() => secondReviewState(agyPr, { status: of('neon', -1, 'timed out'), now })).toThrow(
+        'neon-review status: exit -1: timed out',
+      );
     });
   });
 
