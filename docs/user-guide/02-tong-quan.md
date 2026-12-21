@@ -49,7 +49,7 @@ Kỳ đã qua chỉ có các câu về số đã đạt. Không luật nào kh�
 
 ## Ô Lịch hẹn
 
-Ô **Lịch hẹn** (ví dụ "Lịch hẹn · cả tháng"), bên trái Khách hàng theo nhóm, đếm **mọi lịch hẹn trong cả kỳ**, kể cả lịch sau hôm nay. Số lớn là "đã gặp / tổng lịch". Bên dưới chia 4 nhóm:
+Ô **Lịch hẹn**, cạnh tiêu đề ghi kỳ (ví dụ "cả tháng"), bên trái Khách hàng theo nhóm, đếm **mọi lịch hẹn trong cả kỳ**, kể cả lịch sau hôm nay. Số lớn là "đã gặp / tổng lịch". Bên dưới chia 4 nhóm:
 
 | Nhóm | Gồm |
 |---|---|
