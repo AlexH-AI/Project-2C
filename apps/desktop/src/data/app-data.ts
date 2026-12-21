@@ -551,16 +551,23 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     }
   };
 
-  // Saved as one file before the app opens on it, the save awaited: a refusal writes nothing, and
-  // a failed save rejects with the storage's own error (DR6-07). The file it lost is never written
-  // later: only the app flushes, and its first save is the next try's file. Web mode saves nothing.
+  // Opens the new database before saving it as one file, the save awaited: a refusal writes
+  // nothing, and a failed save closes the new database and rejects with the storage's own error
+  // (DR6-07). The file it lost is never written later: only the app flushes, and its first save is
+  // the next try's file. Web mode saves nothing.
   const firstData = async (bytes: Uint8Array): Promise<void> => {
+    const before = current;
+    const { db: next } = await open(bytes);
     if (storage) {
       saves.persist(bytes);
       await saves.idle();
-      if (saves.failed()) throw saves.status().error;
+      if (saves.failed()) {
+        current = before;
+        next.sqlite.close();
+        throw saves.status().error;
+      }
     }
-    withData((await open(bytes)).db);
+    withData(next);
   };
 
   // A setup of a new database (ADR-0018 §7): one finish at a time, none once one opened the data.
@@ -568,7 +575,7 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   // and the setup still waits, to be finished again. `languageStored`: what its finish stored.
   const setupWith = (write: (bytes: Uint8Array) => Promise<void>) => {
     let finishing = false;
-    let stored = false;
+    let languageSaved = false;
     const setup: AppSetup = {
       checkBackup: readFile,
       async finish({ language, currency: chosen, source }) {
@@ -585,12 +592,12 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
         }
         // Stored once the file is saved: a machine that cannot store it still opens the app, in that
         // language for this run, a later run in the currency's (ADR-0018 §1).
-        stored = storeLanguage(language, languageStorage);
+        languageSaved = storeLanguage(language, languageStorage);
         setDataCurrency(chosen, language);
         return app;
       },
     };
-    return { setup, languageStored: () => stored };
+    return { setup, languageStored: () => languageSaved };
   };
 
   // Thiết lập lại từ đầu: from its call until the new file is saved, until Quay về, or until its
@@ -602,23 +609,16 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   // (review of PR 1889).
   const startOver = async (): Promise<StartOver> => {
     if (replacing > 0) throw new DbError('DATA_REPLACING');
-    const turn = inTurn((made) => {
-      replacing++;
-      return made;
-    });
     let decide!: () => void;
     decision = new Promise((resolve) => (decide = resolve));
     const decided = () => {
       decision = undefined;
       decide();
     };
-    let backup: string | undefined;
-    try {
-      backup = await turn;
-    } catch (error) {
-      decided();
-      throw error;
-    }
+    const backup = await inTurn((made) => {
+      replacing++;
+      return made;
+    }, decided);
     let waiting = true;
     let writing = false;
     // An AI answer waiting for the decision runs after `swapIn` grew `generation`, which it does
@@ -642,6 +642,7 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
           next.sqlite.close();
           throw error;
         }
+        if (storage) saves.recordSave({ at: clock(), size: bytes.byteLength });
         end();
         await swapIn(next);
       } finally {
@@ -701,10 +702,25 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   let replacing = 0;
   let replaces = Promise.resolve();
   let decision: Promise<void> | undefined;
-  const inTurn = <T>(change: (backup: string | undefined) => T | Promise<T>): Promise<T> => {
-    if (decision) return Promise.reject(new DbError('DATA_REPLACING'));
+  const inTurn = <T>(
+    change: (backup: string | undefined) => T | Promise<T>,
+    onStartOverFailed?: () => void,
+  ): Promise<T> => {
+    if (!onStartOverFailed && decision) return Promise.reject(new DbError('DATA_REPLACING'));
     replacing++;
-    const turn = replaces.then(async () => change(await backUp())).finally(() => replacing--);
+    const turn = replaces
+      .then(async () => change(await backUp()))
+      .then(
+        (value) => {
+          replacing--;
+          return value;
+        },
+        (error) => {
+          replacing--;
+          onStartOverFailed?.();
+          throw error;
+        },
+      );
     replaces = turn.then(
       () => undefined,
       () => undefined,

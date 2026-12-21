@@ -194,7 +194,8 @@ export async function analyseCustomer(
     const taken = takeProfile(app, customerId);
     if ('kind' in taken) return taken;
     const result = await runAnalysis({ ...call, ...taken.request, signal });
-    if (await replaced(app, generation)) return { kind: 'discarded' };
+    for (let waiting = app.startingOver(); waiting; waiting = app.startingOver()) await waiting;
+    if (replaced(app, generation)) return { kind: 'discarded' };
     return result.kind === 'record' ? save(app, result.row) : result;
   } catch (error) {
     return lost(app, error);
@@ -203,14 +204,10 @@ export async function analyseCustomer(
 
 /**
  * The data replaced since `generation` was read, or being replaced now (S2-3): an answer taken
- * from it is dropped, as it is for data that is gone. Under Thiết lập lại từ đầu it waits for the
- * setup to end: Quay về gives the same data back.
+ * from it is dropped, as it is for data that is gone. Callers wait for `startingOver()` directly
+ * before this check, with no `await` in between so no replace can slip in before saving.
  */
-async function replaced(
-  app: Pick<AnalysisApp, 'generation' | 'replacing' | 'startingOver'>,
-  generation: number,
-): Promise<boolean> {
-  await app.startingOver();
+function replaced(app: Pick<AnalysisApp, 'generation' | 'replacing'>, generation: number): boolean {
   return app.generation() !== generation || app.replacing();
 }
 
@@ -280,7 +277,8 @@ export async function extractFromNote(
   const generation = app.generation();
   try {
     const result = await runExtraction({ ...call, note, signal });
-    if (await replaced(app, generation)) return { kind: 'discarded' };
+    for (let waiting = app.startingOver(); waiting; waiting = app.startingOver()) await waiting;
+    if (replaced(app, generation)) return { kind: 'discarded' };
     return result.kind === 'facts' ? { kind: 'facts', facts: result.facts } : result;
   } catch (error) {
     app.ai.reportError(error);

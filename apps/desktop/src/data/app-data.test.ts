@@ -1958,6 +1958,64 @@ describe('startAppData: the setup of a new database (G-08a)', () => {
     expect(app.saves.status()).toMatchObject({ failed: false, error: undefined });
   });
 
+  it('opens the new data before writing it: refused to open, nothing is saved and finish can be tried again (review of PR 1953)', async () => {
+    const { events, saves, language, setup } = await firstStart();
+    const { openDatabase: open } = await vi.importActual<typeof import('@p2c/db')>('@p2c/db');
+    vi.mocked(openDatabase).mockImplementation((options) =>
+      options?.persist ? Promise.reject(new Error('out of memory')) : open(options),
+    );
+    try {
+      await expect(
+        setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } }),
+      ).rejects.toThrow('out of memory');
+    } finally {
+      vi.mocked(openDatabase).mockImplementation(open);
+    }
+    expect([events, saves.length, language.items.size, dataCurrency(), appLanguage()]).toEqual([
+      [],
+      0,
+      0,
+      'VND',
+      'vi',
+    ]);
+
+    const app = await setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } });
+    expect([events, saves.length, app.currency, appLanguage()]).toEqual([['save'], 1, 'USD', 'en']);
+  });
+
+  it('closes the newly opened database and does not open the app when saving fails (review of PR 1953)', async () => {
+    const { saves, failSave, language, setup } = await firstStart();
+    const { openDatabase: open } = await vi.importActual<typeof import('@p2c/db')>('@p2c/db');
+    let opened: Database | undefined;
+    vi.mocked(openDatabase).mockImplementation(async (options) => {
+      const db = await open(options);
+      if (options?.persist) opened = db;
+      return db;
+    });
+    failSave();
+    try {
+      await expect(
+        setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } }),
+      ).rejects.toThrow('disk full');
+    } finally {
+      vi.mocked(openDatabase).mockImplementation(open);
+    }
+    expect(opened).toBeDefined();
+    expect(() => opened!.sqlite.exec('SELECT 1')).toThrow();
+    expect([saves, language.items.size, dataCurrency(), appLanguage()]).toEqual([
+      [],
+      0,
+      'VND',
+      'vi',
+    ]);
+
+    const app = await setup.finish({ language: 'en', currency: 'GBP', source: { kind: 'blank' } });
+    expect([app.currency, appLanguage()]).toEqual(['GBP', 'en']);
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+    expect(teamNames(await openDatabase({ bytes: saves.at(-1) }))).toEqual(['Sao Mai']);
+  });
+
   it('opens the app when the language cannot be stored: its file is saved already', async () => {
     const { saves, setup } = await firstStart({
       languageStorage: () => {
@@ -2086,6 +2144,33 @@ describe('startOver: Thiết lập lại từ đầu (G-09a)', () => {
     expect([shown, app.replacing(), app.startingOver()]).toEqual([[], false, undefined]);
     // Refused, it holds nothing: Nạp lại refuses for the save, as before it.
     await expect(app.reloadDemoData()).rejects.toSatisfy(isUnsavedChangesError);
+  });
+
+  it('sets startingOver() before entering the turn and clears it with replacing() when backup is refused (review of PR 1953)', async () => {
+    const { app, storage } = await onFile();
+    storage.backup = () => Promise.reject(new Error('disk full'));
+    const seen: [boolean, boolean][] = [];
+    let reloadDuringSettle: Promise<unknown> | undefined;
+    const stop = app.saves.subscribe(() => {
+      const replacing = app.replacing();
+      seen.push([replacing, app.startingOver() !== undefined]);
+      if (!replacing && seen.length > 1) {
+        stop();
+        reloadDuringSettle = app.reloadDemoData().catch((e: unknown) => e);
+      }
+    });
+
+    const starting = app.startOver();
+    expect(app.replacing()).toBe(true);
+    expect(app.startingOver()).toBeInstanceOf(Promise);
+
+    await expect(starting).rejects.toThrow('disk full');
+    expect([app.replacing(), app.startingOver()]).toEqual([false, undefined]);
+    expect(seen).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    expect(await reloadDuringSettle).toEqual(new Error('disk full'));
   });
 
   it('refuses while the data is replaced, a start over waiting included', async () => {
@@ -2258,12 +2343,51 @@ describe('startOver: Thiết lập lại từ đầu (G-09a)', () => {
     ]);
   });
 
+  it('updates status().lastSave to the new file time and size when drawn in the page (review of PR 1953)', async () => {
+    let now = new Date(2026, 8, 30, 10, 0, 0);
+    const { app, saves, failSave } = await onFile({
+      clock: () => now,
+      languageStorage: () => ({
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+      }),
+    });
+    app.run((db) => putSetting(db, 'ai', { pad: 'x'.repeat(10_000) }));
+    await app.saves.idle();
+    const oldSave = app.saves.status().lastSave;
+    expect(oldSave?.at).toEqual(now);
+
+    const startOver = await app.startOver();
+    now = new Date(2026, 8, 30, 10, 5, 0);
+    failSave();
+    await expect(
+      startOver.setup.finish({ language: 'en', currency: 'VND', source: { kind: 'blank' } }),
+    ).rejects.toThrow('disk full');
+    expect(app.saves.status().lastSave).toBe(oldSave);
+
+    const listener = vi.fn();
+    app.saves.subscribe(listener);
+    await startOver.setup.finish({ language: 'en', currency: 'VND', source: { kind: 'blank' } });
+    const written = saves.at(-1)!;
+    expect(written.byteLength).not.toBe(oldSave!.size);
+    expect(startOver.languageStored()).toBe(false);
+    expect(app.saves.status().lastSave).toEqual({ at: now, size: written.byteLength });
+    expect(listener).toHaveBeenCalled();
+  });
+
   it('web mode: nothing to back up, the new data in the page', async () => {
     const app = await openAppData({ today: () => TODAY, seed: fakeSeed });
     const startOver = await app.startOver();
     expect(startOver.backup).toBeUndefined();
 
     await startOver.setup.finish({ language: 'en', currency: 'EUR', source: { kind: 'blank' } });
-    expect([app.currency, teamNames(app.db()), app.hasFile]).toEqual(['EUR', [], false]);
+    expect([app.currency, teamNames(app.db()), app.hasFile, app.saves.status().lastSave]).toEqual([
+      'EUR',
+      [],
+      false,
+      undefined,
+    ]);
   });
 });

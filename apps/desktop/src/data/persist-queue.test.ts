@@ -421,4 +421,48 @@ describe('createPersistQueue', () => {
 
     expect(listener).not.toHaveBeenCalled();
   });
+
+  it('records an external save when newer than the last queued save, ignoring an older one', async () => {
+    const disk = fakeDisk();
+    let now = new Date(2026, 9, 25, 10, 0, 0);
+    const queue = createPersistQueue(disk.write, () => now);
+    const listener = vi.fn();
+    queue.subscribe(listener);
+
+    // Before any queued write: recorded and listeners told.
+    const first = { at: new Date(2026, 9, 25, 9, 55, 0), size: 12 };
+    queue.recordSave(first);
+    expect(queue.status()).toEqual({ ...NOTHING_YET, lastSave: first });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // A queued write replaces it; an older external save does not roll it back.
+    queue.persist(bytes('old-data'));
+    disk.next().finish();
+    await queue.idle();
+    const queued = queue.status().lastSave;
+    expect(queued).toEqual({ at: now, size: 8 });
+    listener.mockClear();
+
+    queue.recordSave({ at: new Date(2026, 9, 25, 9, 59, 59), size: 99 });
+    expect(queue.status().lastSave).toBe(queued);
+    expect(listener).not.toHaveBeenCalled();
+
+    // Same timestamp (e.g. same ms / pinned clock) or newer replaces it, telling listeners.
+    const sameMs = { at: new Date(2026, 9, 25, 10, 0, 0), size: 4 };
+    queue.recordSave(sameMs);
+    expect(queue.status().lastSave).toEqual(sameMs);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    const newer = { at: new Date(2026, 9, 25, 10, 5, 0), size: 3 };
+    queue.recordSave(newer);
+    expect(queue.status().lastSave).toEqual(newer);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    // A later queued write moves lastSave on again.
+    now = new Date(2026, 9, 25, 10, 6, 0);
+    queue.persist(bytes('next'));
+    disk.next().finish();
+    await queue.idle();
+    expect(queue.status().lastSave).toEqual({ at: now, size: 4 });
+  });
 });
