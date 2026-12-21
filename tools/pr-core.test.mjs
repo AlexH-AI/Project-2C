@@ -23,6 +23,8 @@ import {
   mergeBlockers,
   mergeSteps,
   parseWorktrees,
+  pipelineOf,
+  requiredSecondLabel,
   riskLevel,
   testedBaseOf,
   verifyRunId,
@@ -789,14 +791,19 @@ describe('mergeBlockers: the second review of a PR of the pipelines (ADR-0001 M1
     }
   });
 
+  const G_PENDING = 'GPT: chưa có báo cáo cho `abc1234`.';
+  const G_CHECKED = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
+  const gptReport = (
+    findings,
+    { url = 'https://github.com/o/r/pull/9#issuecomment-2', model = 'gpt-6.2-sol, mức xhigh' } = {},
+  ) => ({
+    authorAssociation: 'OWNER',
+    url,
+    body: `REVIEW-GPT: CHANGES\nPR #9, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.\nModel: ${model} (theo log phiên)\n\n…`,
+  });
+
   describe('with GPT as the second reviewer (ADR-0001 M20, T-579)', () => {
-    const G_PENDING = 'GPT: chưa có báo cáo cho `abc1234`.';
-    const G_CHECKED = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
-    const gpt = (findings) => ({
-      authorAssociation: 'OWNER',
-      url: 'https://github.com/o/r/pull/9#issuecomment-2',
-      body: `REVIEW-GPT: CHANGES\nPR #9, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.\nModel: gpt-6.2-sol, mức xhigh (theo log phiên)\n\n…`,
-    });
+    const gpt = (findings) => gptReport(findings);
     const blocks = (comments) => mergeBlockers(pr({ body: PIPELINE, comments }), ctx());
 
     it('stops a PASS "GPT: chưa có báo cáo" when REVIEW-GPT of the head has findings', () => {
@@ -841,26 +848,41 @@ describe('mergeBlockers: the second review of a PR of the pipelines (ADR-0001 M1
     });
   });
 
-  describe('with agy-issues PRs (ADR-0001 M22, T-657)', () => {
+  describe('with agy-issues PRs (ADR-0001 M22, T-657, T-658)', () => {
     const AGY = 'Phiên code: coding-agy (agy-issues)';
     const AGY_BODY = `Closes #1\n\n## Thay đổi\n\n…\n\n${AGY}\n`;
-    const G_PENDING = 'GPT: chưa có báo cáo cho `abc1234`.';
-    const G_CHECKED = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
-    const gpt = (findings) => ({
-      authorAssociation: 'OWNER',
-      url: 'https://github.com/o/r/pull/9#issuecomment-3',
-      body: `REVIEW-GPT: CHANGES\nPR #9, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.\nModel: gpt-6.3-astra, mức medium (theo log phiên)\n\n…`,
-    });
+    const NONE_GPT = `${NOT_CHECKED}: chưa có báo cáo REVIEW-GPT của head abc1234.`;
+    const gpt = (findings) =>
+      gptReport(findings, {
+        url: 'https://github.com/o/r/pull/9#issuecomment-3',
+        model: 'gpt-6.3-astra, mức medium',
+      });
     const blocks = (comments, body = AGY_BODY, over = {}) =>
       mergeBlockers(pr({ body, comments, ...over }), ctx());
 
-    it('blocks an agy-issues code PR until its second review report is final', () => {
-      expect(blocks([pass(G_PENDING)])).toEqual([NONE]);
+    it('tells the pipeline kind and required second-reviewer label', () => {
+      expect(pipelineOf(PIPELINE)).toBe('auto');
+      expect(requiredSecondLabel(PIPELINE)).toBeUndefined();
+      expect(pipelineOf(AGY_BODY)).toBe('agy');
+      expect(requiredSecondLabel(AGY_BODY)).toBe('REVIEW-GPT');
+      expect(pipelineOf(`\`\`\`text\n${AGY}\n\`\`\``)).toBeNull();
+      expect(pipelineOf('Phiên code: coding-agy (other-issues)')).toBeNull();
+      expect(requiredSecondLabel('Closes #1')).toBeUndefined();
+    });
+
+    it('blocks an agy-issues code PR until REVIEW-GPT of the head is final', () => {
+      expect(blocks([pass(G_PENDING)])).toEqual([NONE_GPT]);
       expect(blocks([pass(G_PENDING), gpt(2)])).toEqual([
         `${NOT_CHECKED}: REVIEW-GPT của head abc1234 có 2 phát hiện, chưa có REVIEW nào ghi "GPT: đã kiểm REVIEW-GPT \`abc1234\`".`,
       ]);
       expect(blocks([gpt(2), pass(CHECKED)])).toEqual([
         `${NOT_CHECKED}: REVIEW-GPT của head abc1234 có 2 phát hiện; REVIEW mới nhất ghi "Neon: đã kiểm" nhưng đăng trước báo cáo đó, hay không nêu đúng "GPT: đã kiểm REVIEW-GPT \`abc1234\`".`,
+      ]);
+      // REVIEW-NEON never satisfies an agy-issues PR, even with 0 findings or checked.
+      expect(blocks([pass(G_PENDING), report(0)])).toEqual([NONE_GPT]);
+      expect(blocks([report(1), pass(CHECKED)])).toEqual([NONE_GPT]);
+      expect(blocks([pass(G_PENDING), gpt(2), report(0)])).toEqual([
+        `${NOT_CHECKED}: REVIEW-GPT của head abc1234 có 2 phát hiện, chưa có REVIEW nào ghi "GPT: đã kiểm REVIEW-GPT \`abc1234\`".`,
       ]);
       const again = {
         authorAssociation: 'OWNER',

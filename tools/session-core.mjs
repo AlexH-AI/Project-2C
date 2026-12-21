@@ -202,25 +202,26 @@ export function secondReport(comments, sha, label) {
 }
 
 /**
- * The final REVIEW of `head` (ADR-0001 M17, M20), the one the auto-issues pipeline acts on, or
- * null. The latest REVIEW must name the head, with no XIN XEM LẠI of it after (askedAgain). A
- * docs-only PR gets no second review (M17 scope), so that REVIEW is final. Otherwise the head needs
- * the report of its second reviewer too (secondReport, Neon's or GPT's), and the REVIEW is final
- * when the report has no finding, or once its line says it checked that report: the newest report
- * of the head came before it, and the line `<name>: đã kiểm <label> \`<sha>\`` names the head and
- * that report's label, with the name of that label (Owner, G1 of T-557; M20). The name in a line
+ * The final REVIEW of `head` (ADR-0001 M17, M20, M22), the one the pipeline acts on, or null. The
+ * latest REVIEW must name the head, with no XIN XEM LẠI of it after (askedAgain). A docs-only PR
+ * gets no second review (M17 scope), so that REVIEW is final. Otherwise the head needs the report
+ * of its second reviewer too (secondReport, Neon's or GPT's; when `label` is given, only that
+ * label counts — `agy-issues` requires `REVIEW-GPT`, M22/T-658), and the REVIEW is final when the
+ * report has no finding, or once its line says it checked that report: the newest report of the
+ * head came before it, and the line `<name>: đã kiểm <label> \`<sha>\`` names the head and that
+ * report's label, with the name of that label (Owner, G1 of T-557; M20). The name in a line
  * "chưa có báo cáo" does not count. Fails closed: "checked" with no report of the head, posted
  * before it, naming another head or none, another label or none; a count it cannot read.
  */
-export function finalReview(comments, head, { docsOnly = false } = {}) {
+export function finalReview(comments, head, { docsOnly = false, label } = {}) {
   const review = latestReview(comments);
   if (!review?.sha || !sameSha(review.sha, head) || askedAgain(comments, head)) return null;
   if (docsOnly) return review;
-  const report = secondReport(comments, head);
+  const report = secondReport(comments, head, label);
   if (!report) return null;
   if (report.findings === 0) return review;
   const reviewAt = comments.findLastIndex(isReview);
-  const reportAt = comments.findLastIndex((c) => secondReport([c], head));
+  const reportAt = comments.findLastIndex((c) => secondReport([c], head, label));
   const line = review.second;
   const checked =
     line?.state === 'checked' &&

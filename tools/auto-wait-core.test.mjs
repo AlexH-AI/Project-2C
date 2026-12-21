@@ -861,6 +861,40 @@ describe('reviewState --final (ADR-0001 M17)', () => {
     });
   });
 
+  it('requires REVIEW-GPT on an agy-issues PR (ADR-0001 M22, T-658)', () => {
+    const agyBody = 'Closes #1\n\nPhiên code: coding-agy (agy-issues)\n';
+    const gpt = (findings) => ({
+      authorAssociation: 'OWNER',
+      url: 'https://github.com/o/r/pull/941#issuecomment-10',
+      body: `REVIEW-GPT: CHANGES\nPR #941, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.`,
+    });
+    const gPending = 'GPT: chưa có báo cáo cho `abc1234`.';
+    const gChecked = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
+    const finalAgy = (comments) =>
+      reviewState(pr({ body: agyBody, comments }), { final: true, ...code });
+    expect(finalAgy([reviewWith('PASS', gPending), neonOf(0)])).toEqual({
+      done: false,
+      text: 'REVIEW PASS @abc1234 is not final: no REVIEW-GPT of the head yet',
+    });
+    expect(finalAgy([neonOf(1), reviewWith('PASS', CHECKED)])).toEqual({
+      done: false,
+      text: 'REVIEW PASS @abc1234 is not final: no REVIEW-GPT of the head yet',
+    });
+    expect(finalAgy([reviewWith('PASS', gPending), gpt(2), neonOf(0)])).toEqual({
+      done: false,
+      text: 'REVIEW PASS @abc1234 is not final: REVIEW-GPT has 2 finding(s), not checked yet',
+    });
+    expect(finalAgy([reviewWith('PASS', gPending), gpt(2), reviewWith('PASS', gChecked)])).toEqual({
+      done: true,
+      code: EXIT.done,
+      text: 'REVIEW PASS @abc1234, level low, final',
+    });
+    expect(finalAgy([reviewWith('PASS', gPending), gpt(0)])).toMatchObject({
+      done: true,
+      code: EXIT.done,
+    });
+  });
+
   it('keeps the other waits of review', () => {
     expect(final([])).toEqual({ done: false, text: 'no REVIEW yet' });
     expect(final([neonOf(0), reviewWith('PASS', CHECKED), again('abc1234')]).done).toBe(false);
@@ -1032,6 +1066,61 @@ describe('secondReviewState (ADR-0001 M17)', () => {
       expect(
         secondReviewState(pr(), { status: of('neon', 4, 'none'), now, newest: () => null }).text,
       ).toBe('no Neon run for @abc1234; newest run on this machine: none');
+    });
+
+    it('treats done (dry-run) without a posted comment as no real run (GPT-1992-2, T-658)', () => {
+      const dryRunText =
+        'done (dry-run): C:\\workspace\\gpt-review\\own\\pr-941-abc1234.worker\\comment.md';
+      for (const reviewer of ['gpt', 'neon']) {
+        expect(
+          secondReviewState(pr(), { status: of(reviewer, 0, dryRunText), now }),
+          reviewer,
+        ).toEqual({
+          done: true,
+          code: EXIT.look,
+          text: 'no Neon run for @abc1234',
+        });
+      }
+      const newest = () => ({
+        reviewer: 'gpt',
+        pr: 1790,
+        head: 'def5678',
+        startedAt: '2026-12-12T08:10:10.626Z',
+      });
+      expect(secondReviewState(pr(), { status: of('gpt', 0, dryRunText), now, newest })).toEqual({
+        done: true,
+        code: EXIT.look,
+        text: 'no Neon run for @abc1234; newest run on this machine: GPT #1790 @def5678, started 2026-12-12T08:10:10.626Z',
+      });
+    });
+
+    it('returns EXIT.switch for any Neon run on an agy-issues PR, keeping EXIT.look for none (GPT-1992-1, T-658)', () => {
+      const agyPr = pr({ body: 'Closes #1\n\nPhiên code: coding-agy (agy-issues)\n' });
+      for (const [code, text] of [
+        [0, 'done PASS https://github.com/o/r/pull/941#issuecomment-9'],
+        [1, 'failed: GitHub lệch'],
+        [2, 'running (lần 1)'],
+      ]) {
+        expect(
+          secondReviewState(agyPr, { status: of('neon', code, text), now }),
+          String(code),
+        ).toEqual({
+          done: true,
+          code: EXIT.switch,
+          text: `@abc1234 Neon ${text}: agy-issues needs GPT, not Neon`,
+        });
+      }
+      expect(secondReviewState(agyPr, { status: of('neon', 4, 'none'), now })).toEqual({
+        done: true,
+        code: EXIT.look,
+        text: 'no Neon run for @abc1234',
+      });
+      expect(() =>
+        secondReviewState(agyPr, { status: of('neon', 3, 'error: gh failed'), now }),
+      ).toThrow('neon-review status: exit 3: error: gh failed');
+      expect(() => secondReviewState(agyPr, { status: of('neon', -1, 'timed out'), now })).toThrow(
+        'neon-review status: exit -1: timed out',
+      );
     });
   });
 

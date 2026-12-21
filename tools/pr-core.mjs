@@ -123,38 +123,54 @@ export function testedBaseOf(annotations) {
 // too), in bold or with a full stop, since missing it would skip the check of the second reviewer's
 // report (Neon's or GPT's, T-557). Not one that quotes it: inline, after ">", or in a fence.
 const PIPELINE_LINE =
-  /^(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\((?:auto|agy)-issues\)\.?(?:\*\*)?\.?\s*$/u;
+  /^(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\((auto|agy)-issues\)\.?(?:\*\*)?\.?\s*$/u;
 
 /**
- * True when the PR was made by the auto-issues or agy-issues pipeline: its body names its coding
- * session. A fence never closed (CommonMark runs it to the end) quotes nothing here: the line under
- * it still counts, so a slip in the body cannot skip the check of the second reviewer's report
- * (review of PR #1675).
+ * Which pipeline made the PR (`'auto'` or `'agy'`), or null when outside both: its body names its
+ * coding session. A fence never closed (CommonMark runs it to the end) quotes nothing here: the
+ * line under it still counts, so a slip in the body cannot skip the check of the second reviewer's
+ * report (review of PR #1675).
  */
-export function isPipelinePr(body) {
+export function pipelineOf(body) {
   const lines = (body ?? '').normalize('NFC').split(/\r?\n/);
   const marks = fences(lines);
   // The line that opens a fence still open at the end, -1 when none is.
   const last = marks.at(-1);
   const unclosed = last?.inside && !last.fence ? marks.findLastIndex((m) => m.fence) : -1;
   const quoted = (i) => (marks[i].inside || marks[i].fence) && (unclosed < 0 || i < unclosed);
-  return lines.some((l, i) => !quoted(i) && PIPELINE_LINE.test(l));
+  for (let i = 0; i < lines.length; i++) {
+    if (quoted(i)) continue;
+    const match = PIPELINE_LINE.exec(lines[i]);
+    if (match) return match[1];
+  }
+  return null;
 }
+
+/** True when the PR was made by the auto-issues or agy-issues pipeline. */
+export const isPipelinePr = (body) => pipelineOf(body) !== null;
+
+/**
+ * The report label required for the PR's second reviewer: `'REVIEW-GPT'` for `agy-issues` (M22,
+ * T-658), else undefined (either label counts for `auto-issues`, M17/M20).
+ */
+export const requiredSecondLabel = (body) =>
+  pipelineOf(body) === 'agy' ? 'REVIEW-GPT' : undefined;
 
 /**
  * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, M20, M22, finalReview): a
- * XIN XEM LẠI after it, the report of the head's second reviewer (REVIEW-NEON or REVIEW-GPT)
- * missing or not checked, or checked too soon or wrong: "<name>: đã kiểm" posted before the report,
- * or not naming its label and the head (Owner, G1 of T-557).
+ * XIN XEM LẠI after it, the report of the head's second reviewer (REVIEW-NEON or REVIEW-GPT, or
+ * `label` when required) missing or not checked, or checked too soon or wrong: "<name>: đã kiểm"
+ * posted before the report, or not naming its label and the head (Owner, G1 of T-557).
  */
-function notFinal(comments, sha) {
+function notFinal(comments, sha, label) {
   const head = sha.slice(0, 7);
-  const report = secondReport(comments, sha);
+  const report = secondReport(comments, sha, label);
   const line = latestReview(comments).second;
   let why;
   if (askedAgain(comments, sha))
     why = `XIN XEM LẠI cho head ${head} sau REVIEW mới nhất, review lại ở phiên sạch`;
-  else if (!report) why = `chưa có báo cáo REVIEW-NEON hay REVIEW-GPT của head ${head}`;
+  else if (!report)
+    why = `chưa có báo cáo ${label ?? 'REVIEW-NEON hay REVIEW-GPT'} của head ${head}`;
   else {
     const found = `${report.label} của head ${head} có ${report.findings ?? '?'} phát hiện`;
     const wanted = `"${nameOf(report.label)}: đã kiểm ${report.label} \`${head}\`"`;
@@ -231,10 +247,14 @@ export function mergeBlockers(
       `REVIEW: PASS is for ${review.sha} but head is ${head}: review again in a clean session (P-1).`,
     );
   // A code PR of a pipeline merges on the final REVIEW of its head only (ADR-0001 M17, M20, M22):
-  // one that went through the check of its second reviewer's report, Neon's or GPT's. Any other PR,
-  // and a docs-only one (no second review), as before.
-  else if (isPipelinePr(pr.body) && !docsOnly && !finalReview(pr.comments, pr.headRefOid))
-    blockers.push(notFinal(pr.comments, pr.headRefOid));
+  // one that went through the check of its second reviewer's report (REVIEW-GPT for agy-issues,
+  // either label for auto-issues). Any other PR, and a docs-only one (no second review), as before.
+  else if (
+    isPipelinePr(pr.body) &&
+    !docsOnly &&
+    !finalReview(pr.comments, pr.headRefOid, { label: requiredSecondLabel(pr.body) })
+  )
+    blockers.push(notFinal(pr.comments, pr.headRefOid, requiredSecondLabel(pr.body)));
 
   if (!docsOnly) {
     const rollup = pr.statusCheckRollup ?? [];

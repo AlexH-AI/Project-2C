@@ -261,11 +261,21 @@ describe('the second review of the head (ADR-0001 M17, M20, M22)', () => {
     expect(text).toContain('  merge    ready: node tools/merge-pr.mjs 9');
   });
 
-  it('asks for the final REVIEW on an agy-issues PR too (M22)', () => {
+  it('asks for REVIEW-GPT on an agy-issues PR even when REVIEW-NEON is posted (M22, T-658)', () => {
     vi.mocked(run).mockImplementation(fakeGh({ pr: { body: AGY_SESSION, comments: [pending] } }));
     const text = formatStatus(loadPr('9'));
     expect(text).toContain(
-      '  second   no REVIEW-NEON or REVIEW-GPT for abc1234 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
+      '  second   no REVIEW-GPT for abc1234 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
+    );
+    vi.mocked(run).mockImplementation(
+      fakeGh({ pr: { body: AGY_SESSION, comments: [pending, report(0)] } }),
+    );
+    const withNeon = formatStatus(loadPr('9'));
+    expect(withNeon).toContain(
+      '  second   no REVIEW-GPT for abc1234 · final REVIEW: none yet (pipeline PR: merge-pr needs it)\n',
+    );
+    expect(withNeon).toContain(
+      '    - REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20, M22): chưa có báo cáo REVIEW-GPT của head abc1234.',
     );
   });
 

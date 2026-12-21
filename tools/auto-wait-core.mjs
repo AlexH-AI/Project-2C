@@ -3,7 +3,7 @@
 // same way every time. No I/O here: unit-tested in auto-wait-core.test.mjs.
 
 import { EXIT as RUN_EXIT, SECOND_REVIEWER, newestRun } from './neon-review-core.mjs';
-import { prFiles, prList } from './pr-core.mjs';
+import { prFiles, prList, requiredSecondLabel } from './pr-core.mjs';
 import {
   askedAgain,
   checkCounts,
@@ -339,11 +339,16 @@ export function reviewState(pr, { sha = null, final = false, files = () => [] } 
       text: `XIN XEM LẠI @${short(target)} after the latest REVIEW: waiting for a new one`,
     };
   }
-  if (final && !finalReview(comments, target) && !prFiles({ ...pr, files: files() }).docsOnly) {
-    const report = secondReport(comments, target);
+  const required = requiredSecondLabel(pr.body);
+  if (
+    final &&
+    !finalReview(comments, target, { label: required }) &&
+    !prFiles({ ...pr, files: files() }).docsOnly
+  ) {
+    const report = secondReport(comments, target, required);
     const why = report
       ? `${report.label} has ${report.findings ?? 'an unread count of'} finding(s), not checked yet`
-      : 'no REVIEW-NEON or REVIEW-GPT of the head yet';
+      : `no ${required ?? 'REVIEW-NEON or REVIEW-GPT'} of the head yet`;
     return {
       done: false,
       text: `REVIEW ${review.verdict} @${review.sha} is not final: ${why}`,
@@ -401,6 +406,20 @@ export function reopensAt(state) {
  * (M20); a wait while the run goes on or waits for the quota, GPT's however long. Any other exit
  * (a read that failed) is thrown, for waitFor to count.
  */
+function noRun(at, newest) {
+  let last = '';
+  if (newest) {
+    const run = newest();
+    const named =
+      run &&
+      `${SECOND_REVIEWER[run.reviewer]?.name ?? run.reviewer} #${run.pr} @${short(run.head)}, started ${run.startedAt}`;
+    last = `; newest run on this machine: ${named || 'none'}`;
+  }
+  // "no Neon run" names no reviewer: the skill auto-issues matches these words, kept like the name
+  // of the mode `neon` (#1759).
+  return { done: true, code: EXIT.look, text: `no Neon run for ${at}${last}` };
+}
+
 export function secondReviewState(pr, { sha = null, status, now = Date.now, newest }) {
   const stop = notOpen(pr);
   if (stop) return stop;
@@ -409,8 +428,14 @@ export function secondReviewState(pr, { sha = null, status, now = Date.now, newe
   const { code, text, reviewer = null } = status(target);
   const profile = reviewer ? SECOND_REVIEWER[reviewer] : null;
   const said = profile ? `${at} ${profile.name} ${text}` : `${at} ${text}`;
+  const required = requiredSecondLabel(pr.body);
+  const isRunState =
+    code === RUN_EXIT.done || code === RUN_EXIT.failed || code === RUN_EXIT.running;
+  if (required === SECOND_REVIEWER.gpt.label && reviewer === 'neon' && isRunState)
+    return { done: true, code: EXIT.switch, text: `${said}: agy-issues needs GPT, not Neon` };
   if (code === RUN_EXIT.done) {
     const report = secondReport(pr.comments ?? [], target, profile?.label);
+    if (!report && /^done \(dry-run\):/.test(text)) return noRun(at, newest);
     const found =
       report &&
       `${report.label} ${report.verdict} ${at}, ${report.findings ?? '?'} finding(s): ${report.url}`;
@@ -429,19 +454,7 @@ export function secondReviewState(pr, { sha = null, status, now = Date.now, newe
       };
     return { done: false, text: said };
   }
-  if (code === RUN_EXIT.none) {
-    let last = '';
-    if (newest) {
-      const run = newest();
-      const named =
-        run &&
-        `${SECOND_REVIEWER[run.reviewer]?.name ?? run.reviewer} #${run.pr} @${short(run.head)}, started ${run.startedAt}`;
-      last = `; newest run on this machine: ${named || 'none'}`;
-    }
-    // "no Neon run" names no reviewer: the skill auto-issues matches these words, kept like the name
-    // of the mode `neon` (#1759).
-    return { done: true, code: EXIT.look, text: `no Neon run for ${at}${last}` };
-  }
+  if (code === RUN_EXIT.none) return noRun(at, newest);
   throw new Error(`neon-review status: exit ${code}: ${text}`);
 }
 
