@@ -158,10 +158,31 @@ describe('splitLedger', () => {
     ['no pointer under the blank line', `${HEAD}${ENTRIES}${TAIL}`],
     ['no blank line under the pointer', `${HEAD}${OLD_POINTER}${ENTRIES}${TAIL}`],
     ['a blank line before the first entry', `${HEAD}${OLD_POINTER}\n\n${ENTRIES}${TAIL}`],
+    ['an extra blank line after the last entry', `${HEAD}${OLD_POINTER}\n${ENTRIES}\n${TAIL}`],
+    ['two blank lines and no entries', '# Sổ\n\n## RESOLVED\n\n> ptr\n\n\n## ACCEPTED\n\n'],
+    ['three blank lines and no entries', '# Sổ\n\n## RESOLVED\n\n> ptr\n\n\n\n## ACCEPTED\n\n'],
     ['no blank line above `## ACCEPTED`', `${HEAD}${OLD_POINTER}\n${ENTRIES}${TAIL.slice(1)}`],
     ['another heading among the entries', `${HEAD}${OLD_POINTER}\n${ENTRIES}\n## KHÁC\n${TAIL}`],
   ])('refuses a ledger with %s', (_, text) => {
     expect(() => splitLedger(Buffer.from(text))).toThrow(/sổ/);
+  });
+
+  it('names the exact blank-line cause for leading, trailing, and empty-body errors', () => {
+    expect(() => splitLedger(Buffer.from(`${HEAD}${OLD_POINTER}\n\n${ENTRIES}${TAIL}`))).toThrow(
+      /mục đầu tiên/,
+    );
+    expect(() => splitLedger(Buffer.from(`${HEAD}${OLD_POINTER}\n${ENTRIES}\n${TAIL}`))).toThrow(
+      /dòng trống thừa trên "## ACCEPTED"/,
+    );
+    expect(() =>
+      splitLedger(Buffer.from('# Sổ\n\n## RESOLVED\n\n> ptr\n\n\n## ACCEPTED\n\n')),
+    ).toThrow(/hơn một dòng trống/);
+    expect(() =>
+      splitLedger(Buffer.from('# Sổ\n\n## RESOLVED\n\n> ptr\n\n\n\n## ACCEPTED\n\n')),
+    ).toThrow(/hơn một dòng trống/);
+    expect(splitLedger(Buffer.from('# Sổ\n\n## RESOLVED\n\n> ptr\n\n## ACCEPTED\n\n')).items).toBe(
+      0,
+    );
   });
 });
 
@@ -171,9 +192,9 @@ describe('checkRotation', () => {
     return { source: ledger(), ledger: next, archive, sha: SHA, date };
   };
 
-  it('passes the four conditions on what rotate wrote', () => {
+  it('passes the five conditions on what rotate wrote', () => {
     const checks = checkRotation(rotated());
-    expect(checks).toHaveLength(4);
+    expect(checks).toHaveLength(5);
     expect(checks.every((check) => check.ok)).toBe(true);
   });
 
@@ -192,6 +213,24 @@ describe('checkRotation', () => {
     const archive = Buffer.from(input.archive.toString('utf8').replace('\n---\n', '\n'));
     expect(checkRotation({ ...input, archive })[0].ok).toBe(false);
     expect(checkRotation({ ...input, archive: null })[0].ok).toBe(false);
+    expect(checkRotation({ ...input, archive: null })[4].ok).toBe(false);
+  });
+
+  it('fails the archive header when it is missing, replaced, or lacks the blank line before `---`', () => {
+    const one = ledger('- entry 1\n');
+    const { ledger: next, archive } = rotate(one, { sha: SHA, date: '2026-12-20' });
+    const base = { source: one, ledger: next, sha: SHA, date: '2026-12-20' };
+
+    const bare = checkRotation({ ...base, archive: Buffer.from('---\n- entry 1\n') });
+    expect(bare[0].ok).toBe(false);
+    expect(bare[4].ok).toBe(false);
+    expect(bare[4].label).toMatch(/phần đầu file lưu trữ/);
+
+    const fake = checkRotation({ ...base, archive: Buffer.from('# anything\n\n---\n- entry 1\n') });
+    expect(fake.filter((c) => !c.ok).map((c) => c.label)).toEqual([fake[4].label]);
+
+    const tight = Buffer.from(archive.toString('utf8').replace('\n\n---\n', '\n---\n'));
+    expect(checkRotation({ ...base, archive: tight })[4].ok).toBe(false);
   });
 
   it('fails only the part of the ledger that changed', () => {
@@ -214,6 +253,7 @@ describe('checkRotation', () => {
       false,
       false,
       false,
+      true,
     ]);
   });
 });
@@ -265,11 +305,11 @@ describe('notesRotateMain', () => {
     expect(r.run('2026-12-20')).toBe(0);
     expect(r.writes).toEqual([archivePathOf('2026-12-20'), LEDGER]);
     expect(bodyOf(r.tree[archivePathOf('2026-12-20')])).toBe(ENTRIES);
-    expect(r.out.filter((line) => line.startsWith('OK '))).toHaveLength(4);
+    expect(r.out.filter((line) => line.startsWith('OK '))).toHaveLength(5);
 
     r.out.length = 0;
     expect(r.run('--check', 'abcdef1', '2026-12-20')).toBe(0);
-    expect(r.out.filter((line) => line.startsWith('OK '))).toHaveLength(4);
+    expect(r.out.filter((line) => line.startsWith('OK '))).toHaveLength(5);
     expect(r.out.some((line) => line.startsWith('FAIL'))).toBe(false);
   });
 
@@ -282,6 +322,17 @@ describe('notesRotateMain', () => {
     expect(r.run('--check', SHA, '2026-12-20')).toBe(1);
     expect(r.out.filter((line) => line.startsWith('FAIL'))).toEqual([
       expect.stringMatching(/thân file lưu trữ/),
+    ]);
+  });
+
+  it('--check fails, exit 1, when the archive header does not match', () => {
+    const r = repo();
+    r.run('2026-12-20');
+    r.tree[archivePathOf('2026-12-20')] = Buffer.from(`# anything\n\n---\n${ENTRIES}`);
+    r.out.length = 0;
+    expect(r.run('--check', SHA, '2026-12-20')).toBe(1);
+    expect(r.out.filter((line) => line.startsWith('FAIL'))).toEqual([
+      expect.stringMatching(/phần đầu file lưu trữ/),
     ]);
   });
 

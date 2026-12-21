@@ -76,8 +76,14 @@ export function splitLedger(bytes) {
   if (lines[blank] !== '') throw shapeError('không có dòng trống dưới đoạn trỏ');
   if (lines[accepted - 1] !== '') throw shapeError('không có dòng trống trên "## ACCEPTED"');
   const body = lines.slice(blank + 1, accepted - 1);
-  if (body.length && (!body[0].startsWith('- ') || body.at(-1) === '')) {
+  if (body.every((line) => line === '')) {
+    if (blank !== accepted - 1) {
+      throw shapeError('không có mục nào mà có hơn một dòng trống giữa đoạn trỏ và "## ACCEPTED"');
+    }
+  } else if (!body[0].startsWith('- ')) {
     throw shapeError('mục đầu tiên phải ở ngay dòng sau dòng trống dưới đoạn trỏ');
+  } else if (body.at(-1) === '') {
+    throw shapeError('có dòng trống thừa trên "## ACCEPTED"');
   }
   if (body.some((line) => line.startsWith('## '))) {
     throw shapeError('có tiêu đề khác giữa "## RESOLVED" và "## ACCEPTED"');
@@ -144,23 +150,23 @@ export function rotate(bytes, { sha, date }) {
   };
 }
 
-/** The bytes after the archive's first line that is exactly `---`; null without one. */
+/** The bytes after the archive's first `---` line below a header; null without one. */
 function bodyBelowRule(archive) {
-  // latin1 gives one character per byte, so an index is a byte offset; the `\n` in front lets
-  // a `---` on the first line match too, and shifts every index by one.
-  const at = `\n${archive.toString('latin1')}`.indexOf('\n---\n');
-  return at < 0 ? null : archive.subarray(at + '---\n'.length);
+  // latin1 gives one character per byte, so an index is a byte offset.
+  const at = archive.toString('latin1').indexOf('\n---\n');
+  return at < 0 ? null : archive.subarray(at + '\n---\n'.length);
 }
 
 /**
- * The four conditions of a rotation of `source`, the ledger at `sha`, on `date`, checked on the
+ * The five conditions of a rotation of `source`, the ledger at `sha`, on `date`, checked on the
  * `ledger` and `archive` read from disk (null when missing).
  * @param {{ source: Buffer, ledger: Buffer | null, archive: Buffer | null, sha: string, date: string }} input
  * @returns {{ label: string, ok: boolean }[]}
  */
 export function checkRotation({ source, ledger, archive, sha, date }) {
-  const { head, tail, entries } = splitLedger(source);
+  const { head, tail, entries, first, last } = splitLedger(source);
   const body = archive && bodyBelowRule(archive);
+  const header = headerFor({ sha, date, first, last });
   const fits = Boolean(ledger) && ledger.length >= head.length + tail.length;
   const middle = fits ? ledger.subarray(head.length, ledger.length - tail.length) : null;
   return [
@@ -179,6 +185,10 @@ export function checkRotation({ source, ledger, archive, sha, date }) {
     {
       label: 'giữa hai phần chỉ có một đoạn trỏ, nêu file lưu trữ mới',
       ok: fits && middle.equals(pointerFor({ sha, date })),
+    },
+    {
+      label: `phần đầu file lưu trữ (tới hết dòng ---) đúng khuôn của sổ @${short(sha)}`,
+      ok: Boolean(archive) && archive.subarray(0, header.length).equals(header),
     },
   ];
 }
