@@ -455,6 +455,7 @@ type Foot = 'back' | 'go';
 function useFootPresses(step: SetupStep) {
   const shown = useRef(step);
   const change = useRef<{ at: number; moved: Record<Foot, boolean> } | null>(null);
+  const pointer = useRef<Record<Foot, string>>({ back: '', go: '' });
   useLayoutEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
@@ -468,9 +469,19 @@ function useFootPresses(step: SetupStep) {
     return {
       onPointerEnter: moved,
       onPointerLeave: moved,
+      onPointerDown: (event: PointerEvent) => {
+        pointer.current[foot] = event.pointerType;
+      },
       onClick: (event: MouseEvent) => {
+        const down = pointer.current[foot];
+        pointer.current[foot] = '';
+        const native = event.nativeEvent;
+        const type =
+          'pointerType' in native && typeof native.pointerType === 'string' && native.pointerType
+            ? native.pointerType
+            : down;
         const last = change.current;
-        const seen = last && { at: last.at, moved: last.moved[foot] };
+        const seen = last && { at: last.at, moved: type !== 'touch' && last.moved[foot] };
         if (pressGoesOn(event.detail, performance.now(), seen)) act();
       },
     };

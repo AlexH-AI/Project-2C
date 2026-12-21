@@ -231,13 +231,15 @@ test('⌘K "Sao lưu ngay" with a pending backup read opens 10a / 10b, says busy
 
     await askBackup();
     const dialog = page.getByRole('dialog', { name: read.dialog });
+    const busyToast = page.getByText('Đang đọc file backup: chạy lại lệnh khi đọc xong.');
     await expect(dialog).toContainText('slow.p2cbackup');
-    await expect(page.getByText('Đang đọc file backup: chạy lại lệnh khi đọc xong.')).toBeVisible();
+    await expect(busyToast).toBeVisible();
     expect(downloads).toBe(0);
 
     await dialog.getByRole('button', { name: read.close, exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(section(page).getByRole('status')).toHaveCount(0);
+    await expect(busyToast).toBeHidden({ timeout: 8_000 });
     expect(downloads).toBe(0);
   }
 
