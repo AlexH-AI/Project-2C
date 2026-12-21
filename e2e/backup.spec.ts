@@ -5,6 +5,7 @@ import {
   createKycCustomer,
   holdSlowReads,
   markOs,
+  paletteKey,
   pastTheWindow,
   releaseRead,
   scrolls,
@@ -187,6 +188,64 @@ test('a backup file read while another section of Settings shows opens its dialo
     await expect(dialog).toBeHidden();
     await expect(section(page).getByRole('button', { name: 'Chọn file…' })).toBeVisible();
   }
+});
+
+// T-648 (DS-102, review of PR 1955): a backup file read finished while another section of Settings
+// shows leaves its dialog (10a / 10b) pending. ⌘K → "Sao lưu ngay" switches to Dữ liệu, opens that
+// dialog, reports busy as while reading, and exports nothing until the dialog closes.
+test('⌘K "Sao lưu ngay" with a pending backup read opens 10a / 10b, says busy, and exports nothing (T-648)', async ({
+  page,
+}) => {
+  await holdSlowReads(page);
+  await page.goto('/#/settings');
+  const exported = await exportFile(page);
+  const sections = page.getByRole('navigation', { name: 'Mục cài đặt' });
+  let downloads = 0;
+  page.on('download', () => {
+    downloads += 1;
+  });
+  const askBackup = async () => {
+    await page.keyboard.press(paletteKey(page));
+    const palette = page.getByRole('dialog', { name: 'Ô lệnh' });
+    await palette.getByRole('combobox', { name: 'Ô lệnh' }).fill('backup');
+    const option = palette.getByRole('option', { name: /Sao lưu ngay/ });
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(palette).toBeHidden();
+  };
+  const reads = [
+    { text: exported.text, dialog: 'Thay toàn bộ dữ liệu?', close: 'Hủy' },
+    {
+      text: '{"format":"project2-backup","tables":{}}',
+      dialog: 'Không nhập được file',
+      close: 'Đóng',
+    },
+  ];
+  for (const read of reads) {
+    await chooseFile(page, 'slow.p2cbackup', read.text);
+    await expect(section(page).getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
+    await sections.getByRole('button', { name: 'AI' }).click();
+    await expect(section(page)).toBeHidden();
+    await releaseRead(page);
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+    await askBackup();
+    const dialog = page.getByRole('dialog', { name: read.dialog });
+    await expect(dialog).toContainText('slow.p2cbackup');
+    await expect(page.getByText('Đang đọc file backup: chạy lại lệnh khi đọc xong.')).toBeVisible();
+    expect(downloads).toBe(0);
+
+    await dialog.getByRole('button', { name: read.close, exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(section(page).getByRole('status')).toHaveCount(0);
+    expect(downloads).toBe(0);
+  }
+
+  // Once the dialog closed, ⌘K → "Sao lưu ngay" exports normally again.
+  const after = page.waitForEvent('download');
+  await askBackup();
+  await after;
+  expect(downloads).toBe(1);
 });
 
 test('the data file card shows what the simulated data holds, and that web mode keeps no file', async ({

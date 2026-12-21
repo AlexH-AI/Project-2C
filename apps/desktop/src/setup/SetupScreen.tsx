@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -447,8 +448,9 @@ type Foot = 'back' | 'go';
 
 /**
  * The presses of the buttons of the foot, one step each (`pressGoesOn`): `press(foot, act)` gives
- * the props of the button that runs `act`. It notes when the step changed, and whether the pointer
- * came onto each button or left it since.
+ * the props of the button that runs `act`. It notes when the step changed, and whether a hovering
+ * pointer came onto each button or left it since (a touch screen has no hover and fires
+ * `pointerenter` / `pointerleave` around every tap, so touch waits out `DOUBLE_PRESS_MS`; DS-101).
  */
 function useFootPresses(step: SetupStep) {
   const shown = useRef(step);
@@ -459,7 +461,8 @@ function useFootPresses(step: SetupStep) {
     change.current = { at: performance.now(), moved: { back: false, go: false } };
   }, [step]);
   return (foot: Foot, act: () => void) => {
-    const moved = () => {
+    const moved = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
       if (change.current) change.current.moved[foot] = true;
     };
     return {
