@@ -200,7 +200,7 @@ Một nhịp gồm: đọc lại trạng thái từ GitHub + `C:\workspace\agy-i
    - `node tools/pr-status.mjs <N>`: trạng thái, head `H`, REVIEW mới nhất kèm SHA và mức, dòng `second` (báo cáo `REVIEW-GPT` / `REVIEW-NEON` và REVIEW cuối), dòng `files` (`docs-only yes` là **PR chỉ docs**: không chạy GPT, M22; còn lại là **PR code**);
    - `node tools/auto-wait.mjs review <N> --once`: REVIEW cho `H`. Mã `0` = PASS @`H`, mã `1` = CHANGES @`H`, mã `2` = chưa có REVIEW hợp lệ cho `H` (chưa có REVIEW, REVIEW của head khác, hoặc có `XIN XEM LẠI` cho `H` mới hơn REVIEW mới nhất);
    - `node tools/auto-wait.mjs review <N> --final --once`: **REVIEW cuối** của `H` (M22). Mã `0` = PASS cuối, mã `1` = CHANGES cuối, mã `2` = chưa có REVIEW cuối. REVIEW cuối là REVIEW hợp lệ mới nhất của `H` khi: PR chỉ docs; báo cáo `REVIEW-GPT:` của `H` ghi `Phát hiện: 0`; hoặc REVIEW có dòng ``GPT: đã kiểm REVIEW-GPT `<sha7>` …`` đăng sau báo cáo đó;
-   - **PR code:** `node tools/auto-wait.mjs neon <N> --once` (giữ tên chế độ `neon` của công cụ chung, T-579): lần chạy GPT của `H`. Mã `0` = `REVIEW-GPT:` đã đăng; mã `1` = lỗi / `stale` / `stopped`; mã `2` = đang chạy hoặc chờ hạn mức GPT; mã `3` có `no Neon run for @<sha7>` = `H` chưa có lần chạy (mã `3` dòng khác là đọc lỗi, đọc lại 1 lần); mã `4` = bất thường (có lần chạy Neon của `H` hết hạn mức — dừng hỏi Owner);
+   - **PR code:** `node tools/auto-wait.mjs neon <N> --once` (giữ tên chế độ `neon` của công cụ chung, T-579): lần chạy GPT của `H`. Mã `0` = `REVIEW-GPT:` đã đăng; mã `1` = lỗi / `stale` / `stopped`; mã `2` = đang chạy hoặc chờ hạn mức GPT; mã `3` có `no Neon run for @<sha7>` = `H` chưa có lần chạy thật (cũng gồm `done (dry-run)` chưa đăng comment, T-658; mã `3` dòng khác là đọc lỗi, đọc lại 1 lần); mã `4` = bất thường (có lần chạy Neon của `H`, dù đang chạy, chờ hạn mức, lỗi hay đã xong — dừng hỏi Owner, T-658);
    - **PR code, `neon --once` mã `1` hoặc `4`:** kiểm Owner đã chọn chạy lại / dừng lần chạy cũ để chạy GPT cho head này chưa (so `createdAt` của comment mới nhất có dòng đầu ``Quyết định Owner (<ngày>): Chạy lại GPT cho head `<sha7>` `` với `startedAt` trong `own/pr-<N>-<sha7>.json` của đúng gốc theo tên người review mà dòng `neon --once` nêu: `<NEON_REVIEW_ROOT>` cho `Neon` / mã `4`, `<GPT_REVIEW_ROOT>` cho `GPT`, như `auto-issues` §2);
    - `node tools/auto-wait.mjs ci <N> --once`: CI của `H`. Mã `0` = xanh (hoặc docs-only), mã `1` = đỏ (đã có ít nhất một check đỏ, dù check khác còn chạy), mã `2` = đang chạy / chưa có check;
    - Khi PR đã merge: `node tools/auto-wait.mjs title "record the notes of the PR <N> review" --once` cho PR sổ (mã `2` = chưa có, mã `0` = số `L` và trạng thái mở/đã merge);
@@ -209,20 +209,46 @@ Một nhịp gồm: đọc lại trạng thái từ GitHub + `C:\workspace\agy-i
      gh pr view <N> --json comments --jq '[.comments[].body] | {ds: ([.[] | select(startswith("REVIEW:"))] | last // "" | contains("đích: DS mới")), decided: any(.[]; split("\n")[0] | startswith("Quyết định Owner (") and contains("): DS mới cho review PR #<N>"))}'
      ```
 4. **Trạng thái conversation con** từ `manage_task` (`Action: "list"`) và `C:\workspace\agy-issues\state.json`:
-   - Nếu có task nền `agy -p` đang chạy → chỉ chờ (không bao giờ chạy 2 `agy -p` cùng lúc).
+   - Nếu có task nền `agy -p` đang chạy → chỉ chờ (không bao giờ chạy 2 `agy -p` cùng lúc). **Task nền giữ `Wait-Process` của GPT** (M22, T-658) không phải `agy -p`: nó chạy song song với `review-agy`, không chặn việc giao `agy -p`.
    - Nếu task nền `agy -p` vừa kết thúc → đọc file `.out.json` / `.err.txt` theo §0.2, cập nhật `state.json` (`conversation_id`, kết quả `AUTO-CHILD`, hoặc `quotaResetsAt` nếu hết hạn mức). Khi vừa kết thúc §3.2 cho head `H`, lưu `reviewConversationId = conversation_id` và `reviewHead = H` để dùng cho §3.2b nếu GPT xong sau.
 
-### Điều phối người review thứ hai GPT (M22)
+### Điều phối người review thứ hai GPT (M22, T-658)
 
 Chạy ngay sau khi đọc trạng thái, trước bảng bước (không giao `agy -p`, nên vẫn chạy được khi `review-agy` sắp chạy). Làm khi đủ ba điều:
 - Issue đang làm có PR `N` mở, là **PR code**, head `H`;
-- `neon <N> --once` ra mã `3` có dòng `no Neon run for @<sha7 của H>`;
+- `neon <N> --once` ra mã `3` có dòng `no Neon run for @<sha7 của H>` (gồm cả `done (dry-run)` chưa đăng comment, T-658);
 - không có `coding-agy` đang chạy việc của `N`, và `lastAutoChild` của `coding-agy` giữ `N` không phải `CẦN OWNER` / `KHÔNG ĐỒNG Ý` chưa chuyển câu trả lời (mọi sửa đổi thân PR / comment sau `start` làm `drift()` báo `GitHub lệch`).
 
-Từ `C:\workspace\Project-2C-auto`: chạy `node tools/neon-review.mjs stop <N>` (dừng lần chạy head cũ nếu còn — **không** `stop` khi `H` đang chạy / chờ hạn mức mã `2` hay đã xong mã `0`), rồi `node tools/neon-review.mjs start <N> --reviewer gpt`:
-- mã `0` (`started`): GPT của `H` đã chạy nền; bảng bước coi `neon --once` là mã `2` trong nhịp này;
-- mã `3` dòng `busy:`: lần chạy của PR khác còn giữ khóa chung → `H` chờ lượt (hàng "Chờ lượt GPT");
-- mã `3` lý do khác hoặc `64`: dừng hỏi Owner (§5, "GPT lỗi").
+**Giữ Windows Job Object (T14, T-658):** `run_command` của Antigravity đóng Job Object khi lệnh thoát, giết luôn tiến trình nền `worker` của `neon-review.mjs` (`failed: tiến trình nền mất`). Vì vậy trước khi chạy mới, `manage_task` (`kill`) task nền GPT cũ nếu còn, rồi chạy `stop <N>` + `start <N> --reviewer gpt` + chờ `pid` (tối đa 15s) + `Wait-Process -Id $pid` + `status <N>` trong **một** `run_command` nền riêng (`WaitMsBeforeAsync: 10000`, `NotificationTimeoutSeconds: 900`, `IsDaemon: false`), từ `C:\workspace\Project-2C-auto`:
+
+```powershell
+Set-Location C:\workspace\Project-2C-auto
+node tools/neon-review.mjs stop <N>
+if ($LASTEXITCODE -ne 0) { throw "neon-review stop failed ($LASTEXITCODE)" }
+$startOut = node tools/neon-review.mjs start <N> --reviewer gpt
+$startExit = $LASTEXITCODE
+$startOut
+if ($startExit -ne 0) { exit $startExit }
+$gptRoot = if ($env:GPT_REVIEW_ROOT) { $env:GPT_REVIEW_ROOT } else { 'C:\workspace\gpt-review' }
+$stateFile = Join-Path $gptRoot "own\pr-<N>-<sha7>.json"
+$workerPid = $null
+for ($i = 0; $i -lt 75; $i++) {
+  if (Test-Path $stateFile) {
+    $s = Get-Content $stateFile -Raw | ConvertFrom-Json
+    if ($s.pid -is [int] -and $s.pid -gt 0) { $workerPid = $s.pid; break }
+    if ($s.status -and $s.status -ne 'starting') { break }
+  }
+  Start-Sleep -Milliseconds 200
+}
+if ($workerPid) { Wait-Process -Id $workerPid -ErrorAction SilentlyContinue }
+node tools/neon-review.mjs status <N>
+exit $LASTEXITCODE
+```
+
+- Lệnh chưa kết thúc sau 10 giây (stdout đã in `started`): GPT của `H` đang chạy nền trong task `Wait-Process` (khi xong sẽ tự đánh thức); bảng bước coi `neon --once` là mã `2` trong nhịp này;
+- thoát mã `3` dòng `busy:`: lần chạy của PR khác còn giữ khóa chung → `H` chờ lượt (hàng "Chờ lượt GPT");
+- thoát mã `3` lý do khác hoặc `64`: dừng hỏi Owner (§5, "GPT lỗi / mã `4` bất thường").
+- `auto-wait neon <N>` bỏ qua `done (dry-run)` chưa đăng comment (trả mã `3` `no Neon run`) và trả mã `4` cho mọi lần chạy Neon trên PR `(agy-issues)`.
 
 ### Luật review song song với CI và GPT (M15, M22; head `H`)
 
@@ -244,8 +270,8 @@ Từ `C:\workspace\Project-2C-auto`: chạy `node tools/neon-review.mjs stop <N>
 |---|---|---|
 | Đợt này đã in dòng kết thúc | Không làm nhịp: in lại đúng dòng đó (§7) | — |
 | `activeRun` đang chờ hạn mức (`quotaResetsAt` ở tương lai) | Chưa tới giờ mở lại → đặt chờ tới `quotaResetsAt`. Đã tới giờ → kiểm rào (§0.1), chạy tiếp `agy -p --conversation <id>` (hoặc prompt đầu nếu chưa có id) theo §0.2 | `schedule` / `auto-wait sleep` (khi chưa tới giờ) hoặc chính lệnh `agy -p` nền |
-| Một lệnh `agy -p` nền đang chạy (`manage_task list`) | Không giao việc mới (mỗi lúc chỉ 1 `agy -p`) | Chờ task đó xong (tự đánh thức) |
-| PR `N` mở, PR code; **GPT lỗi — Chạy lại chờ lượt** (`neon --once` mã `1` hoặc mã `4`, Owner đã chọn chạy lại / dừng lần chạy Neon để chạy GPT cho lần chạy đó) | `stop <N>`, rồi `start <N> --reviewer gpt` từ `C:/workspace/Project-2C-auto`. `started`: GPT của `H` đã giao, kết thúc nhịp; `busy`: không hỏi lại Owner; từ chối vì lý do khác → hỏi Owner (§5, "GPT lỗi / mã `4` bất thường") | `started`: `neon <N> --timeout 15`; `busy`: `sleep --timeout 5` |
+| Một lệnh `agy -p` nền đang chạy (`manage_task list`, không tính task nền `Wait-Process` của GPT) | Không giao việc mới (mỗi lúc chỉ 1 `agy -p`; task `Wait-Process` của GPT chạy song song) | Chờ task `agy -p` đó xong (tự đánh thức) |
+| PR `N` mở, PR code; **GPT lỗi — Chạy lại chờ lượt** (`neon --once` mã `1` hoặc mã `4`, Owner đã chọn chạy lại / dừng lần chạy Neon để chạy GPT cho lần chạy đó) | `manage_task` (`kill`) task nền GPT cũ nếu còn, rồi chạy khối lệnh nền `stop <N>` + `start <N> --reviewer gpt` + `Wait-Process` ở mục "Điều phối người review thứ hai GPT". Đã in `started`: GPT của `H` đã giao, kết thúc nhịp; `busy`: không hỏi lại Owner; từ chối vì lý do khác → hỏi Owner (§5, "GPT lỗi / mã `4` bất thường") | `started`: task nền `Wait-Process` tự đánh thức; `busy`: `sleep --timeout 5` |
 | PR `N` mở, PR code; **GPT lỗi / mã `4` bất thường** (`neon --once` mã `1` hoặc mã `4` chưa có quyết định chạy lại / chuyển sang GPT, hoặc `start` từ chối ngoài `busy`) | Hỏi Owner (§5, "GPT lỗi / mã `4` bất thường"), trích dòng trạng thái và đường dẫn log ở đúng gốc (`Neon` / mã `4` ở `<NEON_REVIEW_ROOT>\own\`, `GPT` ở `<GPT_REVIEW_ROOT>\own\`) | — |
 | Lượt `agy -p` gần nhất lỗi ngoài hạn mức | Hỏi Owner (§5), trích lỗi và đường dẫn log | — |
 | Lượt `agy -p` gần nhất kết thúc với `AUTO-CHILD: … CẦN OWNER` hoặc `KHÔNG ĐỒNG Ý` mà chưa chuyển câu trả lời Owner | Hỏi Owner (§5), ghi comment quyết định, rồi kiểm rào (§0.1) và gửi câu trả lời về đúng `conversationId` bằng `--conversation` | Chính lệnh `agy -p` nền |
@@ -253,7 +279,7 @@ Từ `C:\workspace\Project-2C-auto`: chạy `node tools/neon-review.mjs stop <N>
 | Lượt `agy -p` gần nhất báo kết quả (PR, head mới, `XIN XEM LẠI`, REVIEW, PR sổ) mà GitHub chưa thấy | Không giao lại việc mới ngay. Lần đầu chờ `auto-wait` tương ứng (hoặc `sleep --timeout 1`). Lần sau vẫn chưa thấy → tìm nguyên nhân (thiếu `Closes #<I>`, chưa push, sai dòng đầu `XIN XEM LẠI`, sai tiêu đề PR sổ) và nhắc bằng `--conversation <id>`; vẫn không được → hỏi Owner. Riêng `ĐÃ PUSH @<X>` mà head PR vẫn là `H`: chạy `auto-wait fix <N> --not <H> --timeout 15` (sau 3 phút mã 3 `PR head stale` → đóng/mở lại PR theo §4) | `fix <N> --not <H> --timeout 15` hoặc `sleep --timeout 1` |
 | Chưa có PR cho `I`; `codingConversationId` chưa giữ `I` | Kiểm rào `Project-2C` (§0.1), chạy `agy -p` mới với §3.1 | Chính lệnh `agy -p` nền |
 | PR `N` mở; chưa có REVIEW hợp lệ cho `H` (`review --once` mã 2) | Kiểm rào PR `N` (§0.1 bước 0) → detach `Project-2C-review` ở `H` → kiểm rào cục bộ `Project-2C-review` (§0.1 bước 1–3) → chạy `agy -p` mới với §3.2 (xong lưu `reviewConversationId`, `reviewHead = H`) | Chính lệnh `agy -p` nền |
-| PR `N` mở, PR code; **GPT đang chạy / chờ hạn mức** (`neon --once` mã `2`) | Không giao `agy -p`; đặt lệnh chờ GPT nền (mã `2` do `quota:` không cộng vào mốc chờ lâu 60 phút) | `node tools/auto-wait.mjs neon <N> --timeout 15` |
+| PR `N` mở, PR code; **GPT đang chạy / chờ hạn mức** (`neon --once` mã `2`) | Không giao `agy -p`; nếu task nền `Wait-Process` của GPT đã chạy trong `manage_task list` thì chờ nó tự đánh thức (không cần thêm `auto-wait neon`); chỉ đặt `auto-wait neon` khi GPT được khởi chạy ngoài phiên (mã `2` do `quota:` không cộng vào mốc chờ lâu 60 phút) | Task nền `Wait-Process` tự đánh thức, hoặc `node tools/auto-wait.mjs neon <N> --timeout 15` |
 | PR `N` mở, PR code; **Chờ lượt GPT** (`neon --once` mã `3` `no Neon run`, do `start` báo `busy`) | Không giao `agy -p` | `node tools/auto-wait.mjs sleep --timeout 5` |
 | PR `N` mở, PR code; REVIEW hợp lệ @`H` chưa là REVIEW cuối (`review --once` mã `0`/`1`, `review --final --once` mã `2`); GPT xong (`neon --once` mã `0`: `REVIEW-GPT:` có phát hiện hoặc không đọc được số) | Kiểm rào PR `N` (§0.1 bước 0) → detach `Project-2C-review` ở `H` → kiểm rào cục bộ `Project-2C-review` (§0.1 bước 1–3) → nếu `reviewConversationId` còn và `reviewHead === H`, gửi §3.2b bằng `--conversation <reviewConversationId>`; ngược lại chạy `agy -p` mới với §3.2 (tự kiểm `REVIEW-GPT:`). Đã gửi §3.2b cho `H` mà vẫn chưa thành REVIEW cuối → nhắc một lần, vẫn vậy thì hỏi Owner (§5) | Chính lệnh `agy -p` nền |
 | PR `N` mở; `REVIEW cuối: PASS` @`H` (`review --final --once` mã 0); CI xanh (`ci --once` mã 0) | Merge (§4). Xong thì làm tiếp nhịp ngay. Nếu `merge-pr` từ chối → xử lý theo §4 | Theo §4 (`agy -p` nền cho §3.8, `auto-wait ci --since`, hoặc `sleep --timeout 1`) |
@@ -270,7 +296,8 @@ Từ `C:\workspace\Project-2C-auto`: chạy `node tools/neon-review.mjs stop <N>
 ### Cách chờ và luật chờ lâu
 
 - **Lệnh nền `agy -p`:** bản thân lệnh `agy -p` chạy nền là tín hiệu đánh thức (khi xong, hệ thống tự đánh thức phiên điều phối — không cần chạy thêm `auto-wait` song song trong lúc `agy -p` đang chạy).
-- **Lệnh nền `auto-wait`:** chỉ chạy từ `C:\workspace\Project-2C-auto` khi không có `agy -p` nào đang chạy (chờ GPT `neon <N> --timeout 15`, chờ `review <N> --final`, chờ CI sau `PASS cuối`, chờ head kẹt, chờ `build-mac` tạo run). Dừng lệnh chờ cũ bằng `manage_task` (`Action: "kill"`) trước khi đặt lệnh mới hoặc trước khi in dòng kết thúc.
+- **Task nền `Wait-Process` của GPT (M22, T-658):** chạy song song được với `agy -p` để giữ Windows Job Object cho worker GPT sống tới khi xong; khi xong sẽ tự đánh thức phiên điều phối. Chỉ `manage_task` (`Action: "kill"`) task này khi đổi sang head mới, chạy lại GPT, dừng vì lỗi hoặc kết thúc đợt.
+- **Lệnh nền `auto-wait`:** chỉ chạy từ `C:\workspace\Project-2C-auto` khi không có `agy -p` nào đang chạy (chờ GPT `neon <N> --timeout 15` khi không có task `Wait-Process`, chờ `review <N> --final`, chờ CI sau `PASS cuối`, chờ head kẹt, chờ `build-mac` tạo run). Dừng lệnh chờ cũ bằng `manage_task` (`Action: "kill"`) trước khi đặt lệnh mới hoặc trước khi in dòng kết thúc.
 - **Mã thoát `auto-wait`:** `0` / `1` làm nhịp như thường; `2` (hết giờ) làm nhịp và cộng thời gian chờ (trừ khi dòng cuối của `auto-wait neon` có `quota:`); `3` đọc lý do (PR đã merge → đi tiếp theo bảng; `PR head stale` → đóng/mở lại PR theo §4; `no Neon run` → điều phối GPT; `--once` lỗi đọc → đọc lại 1 lần; không rõ → hỏi Owner); `4` (lần chạy Neon bất thường) → hỏi Owner.
 - **Chờ lâu 60 phút:** cộng tổng thời gian chờ liên tục cho cùng một việc (CI, head kẹt, `sleep`, GPT đang chạy) mà không có gì đổi; **không tính thời gian chờ hạn mức Google AI Pro (`quotaResetsAt`) lẫn hạn mức GPT (`quota:`)**. Tới 60 phút → hỏi Owner (kiểm trước `Closes #<I>`, `mergeable`, check treo).
 
@@ -462,7 +489,7 @@ if ($LASTEXITCODE -ne 0) { throw "git checkout failed ($LASTEXITCODE)" }
 - xác nhận hàng đợi ở lượt đầu (§1); duyệt đề xuất gom sổ (§6);
 - một trong các bước kiểm rào (§0.1) không đạt, hoặc PR tới bước merge chạm rào (§4);
 - conversation con báo `CẦN OWNER` hoặc `KHÔNG ĐỒNG Ý`, hoặc `agy -p` lỗi ngoài hạn mức;
-- **GPT lỗi / mã `4` bất thường** (`neon --once` mã `1`, `4`, hoặc `start --reviewer gpt` từ chối ngoài `busy`): trích dòng trạng thái và đường dẫn log ở đúng gốc (`<NEON_REVIEW_ROOT>\own\` cho mã `4` / lần chạy `Neon`, `<GPT_REVIEW_ROOT>\own\` cho lần chạy `GPT`). Phương án: với lỗi `GPT`, `(Recommended) Chạy lại GPT cho head <sha7>` / `Dừng pipeline`; với mã `4` bất thường (`Neon`), `(Recommended) Dừng lần chạy Neon và chạy GPT cho head <sha7>` / `Dừng pipeline`. Nếu Owner đồng ý chạy GPT, đăng comment có dòng đầu đúng là ``Quyết định Owner (<dd/mm/yyyy>): Chạy lại GPT cho head `<sha7>` `` (như `auto-issues` §5) để hàng "GPT lỗi — Chạy lại chờ lượt" nhận diện theo giờ ở đúng gốc và chạy `stop <N>` + `start <N> --reviewer gpt`;
+- **GPT lỗi / mã `4` bất thường** (`neon --once` mã `1`, mã `4` cho mọi lần chạy Neon trên PR `(agy-issues)` dù `running`/`quota`/`done`/`failed`, hoặc `start --reviewer gpt` từ chối ngoài `busy`): trích dòng trạng thái và đường dẫn log ở đúng gốc (`<NEON_REVIEW_ROOT>\own\` cho mã `4` / lần chạy `Neon`, `<GPT_REVIEW_ROOT>\own\` cho lần chạy `GPT`). Phương án: với lỗi `GPT`, `(Recommended) Chạy lại GPT cho head <sha7>` / `Dừng pipeline`; với mã `4` bất thường (`Neon`), `(Recommended) Dừng lần chạy Neon và chạy GPT cho head <sha7>` / `Dừng pipeline`. Nếu Owner đồng ý chạy GPT, đăng comment có dòng đầu đúng là ``Quyết định Owner (<dd/mm/yyyy>): Chạy lại GPT cho head `<sha7>` `` (như `auto-issues` §5) để hàng "GPT lỗi — Chạy lại chờ lượt" nhận diện theo giờ ở đúng gốc và chạy khối `stop <N>` + `start <N> --reviewer gpt` + `Wait-Process`;
 - conversation con dừng hai lần không có dòng `AUTO-CHILD`, hoặc kết quả báo mà GitHub vẫn không thấy sau khi nhắc;
 - `merge-pr` từ chối vì lý do ngoài §4, hoặc `auto-wait` ra mã 3 không rõ cách xử lý;
 - chờ cùng một việc tới 60 phút mà không đổi (không tính thời gian chờ hạn mức);
@@ -499,7 +526,7 @@ Nối tiếp hàng "Hết hàng đợi" của §2:
 ## 8. Phiên điều phối không làm
 
 - Không sửa file trong repo, không commit, không review, không chạy `pnpm` ở checkout chính khi `coding-agy` đang làm việc ở đó.
-- Không gọi `tools/neon-review.mjs` ngoài `start <N> --reviewer gpt`, `status <N>`, `stop <N>` chạy từ `C:\workspace\Project-2C-auto` bởi chính phiên điều phối (không bao giờ chạy `start` thiếu `--reviewer gpt` hay sửa trực tiếp file trong `C:\workspace\neon-review\` / `C:\workspace\gpt-review\`; conversation con `agy -p` vẫn bị chặn ghi cả hai gốc).
+- Không gọi `tools/neon-review.mjs` ngoài `start <N> --reviewer gpt`, `status <N>`, `stop <N>` (kèm khối `Wait-Process` giữ Windows Job Object ở §2) chạy từ `C:\workspace\Project-2C-auto` bởi chính phiên điều phối (không bao giờ chạy `start` thiếu `--reviewer gpt` hay sửa trực tiếp file trong `C:\workspace\neon-review\` / `C:\workspace\gpt-review\`; conversation con `agy -p` vẫn bị chặn ghi cả hai gốc).
 - Không đổi nhánh checkout chính (`merge-pr` làm sau khi merge).
 - Không ghi HANDOFF (Owner tự cập nhật khi rời máy).
 - Không chạy `agy conversations clean` thiếu id hay kèm `--older-than` / `--min-size` / `--keep-recent`.

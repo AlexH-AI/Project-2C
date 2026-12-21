@@ -123,7 +123,8 @@ const newestOnMachine = () => {
 
 // What ciState / reviewState read. Not pr-status's loadPr: it also reads stacked PRs, the base CI
 // tested and main's commits since, 5 + k gh calls a read where one does (review #944).
-const PR_FIELDS = 'number,state,headRefOid,headRefName,statusCheckRollup,comments,changedFiles';
+const PR_FIELDS =
+  'number,state,body,headRefOid,headRefName,statusCheckRollup,comments,changedFiles';
 
 /** The PR as ciState / reviewState read it; ciState reads the files itself, when it needs them. */
 const readPr = (number) => gh(['pr', 'view', String(number), '--json', PR_FIELDS]);

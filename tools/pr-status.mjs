@@ -15,6 +15,7 @@ import {
   mergeBlockers,
   prFiles,
   prList,
+  requiredSecondLabel,
   riskLevel,
   testedBaseOf,
   verifyRunId,
@@ -131,11 +132,12 @@ function secondText(pr, { docsOnly, notesOnly }) {
   if (notesOnly) return 'not needed (review notes only)';
   if (docsOnly) return 'not needed (docs-only)';
   const head = pr.headRefOid.slice(0, 7);
-  const report = secondReport(pr.comments, pr.headRefOid);
+  const required = requiredSecondLabel(pr.body);
+  const report = secondReport(pr.comments, pr.headRefOid, required);
   const posted = report
     ? `${report.label} ${report.verdict} @${report.sha}, ${report.findings ?? '?'} finding(s): ${report.url}`
-    : `no REVIEW-NEON or REVIEW-GPT for ${head}`;
-  const final = finalReview(pr.comments, pr.headRefOid)?.verdict ?? 'none yet';
+    : `no ${required ?? 'REVIEW-NEON or REVIEW-GPT'} for ${head}`;
+  const final = finalReview(pr.comments, pr.headRefOid, { label: required })?.verdict ?? 'none yet';
   const asks = isPipelinePr(pr.body)
     ? 'pipeline PR: merge-pr needs it'
     : 'not a pipeline PR: merge-pr does not ask for it';
