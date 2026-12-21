@@ -459,6 +459,25 @@ describe('analyseCustomer (spec Phase 5 §3, §9.1)', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('saves before a second Thiết lập lại that starts a microtask after Quay về, never failing with DATA_REPLACING', async () => {
+    const reportError = vi.fn();
+    const held = heldAdapter();
+    const { app, customer, rows } = await withCustomer({ reportError, adapter: held.adapter });
+
+    const running = analyseCustomer(app, customer.id);
+    const first = await app.startOver();
+    await held.answerWithMock();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    first.back();
+    await Promise.resolve();
+    const second = await app.startOver();
+    second.back();
+
+    expect(await running).toEqual({ kind: 'saved', status: 'ACCEPTED' });
+    expect(rows()).toMatchObject([{ state: 'CURRENT' }]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it('discards the result that comes while Thiết lập lại waits, once Bắt đầu replaced the data, even by a backup of it (DR5-36)', async () => {
     const reportError = vi.fn();
     const held = heldAdapter();
@@ -763,6 +782,23 @@ describe('extractFromNote (spec Phase 5 §8)', () => {
     second.back();
 
     expect(await running).toMatchObject({ kind: 'facts', facts: expect.any(Array) });
+  });
+
+  it('settles before a second Thiết lập lại that starts a microtask after Quay về', async () => {
+    const held = heldAdapter();
+    const { app } = await withCustomer({ reportError: vi.fn(), adapter: held.adapter });
+
+    const running = extractFromNote(app, NOTE);
+    const first = await app.startOver();
+    await held.answerWithMock();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    first.back();
+    await Promise.resolve();
+    const beforeSecond = Promise.race([running, Promise.resolve('pending')]);
+    const second = await app.startOver();
+    second.back();
+
+    expect(await beforeSecond).toMatchObject({ kind: 'facts', facts: expect.any(Array) });
   });
 
   it('turns a bug into a failure the note can show, and reports it', async () => {
