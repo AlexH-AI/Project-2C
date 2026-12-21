@@ -118,17 +118,18 @@ export function testedBaseOf(annotations) {
   return /^[0-9a-f]{40}$/.test(sha ?? '') ? sha : null;
 }
 
-// The line of a PR body that names the coding session of the auto-issues pipeline (skill
-// auto-issues §3.1 pins its form): a line of its own, read also as a list item (numbered too), in
-// bold or with a full stop, since missing it would skip the check of the second reviewer's report
-// (Neon's or GPT's, T-557). Not one that quotes it: inline, after ">", or in a fence.
+// The line of a PR body that names the coding session of a pipeline (skills auto-issues §3.1,
+// agy-issues §3.1; ADR-0001 M17, M20, M22): a line of its own, read also as a list item (numbered
+// too), in bold or with a full stop, since missing it would skip the check of the second reviewer's
+// report (Neon's or GPT's, T-557). Not one that quotes it: inline, after ">", or in a fence.
 const PIPELINE_LINE =
-  /^(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\(auto-issues\)\.?(?:\*\*)?\.?\s*$/u;
+  /^(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?Phiên code:(?:\*\*)?\s+\S.*\((?:auto|agy)-issues\)\.?(?:\*\*)?\.?\s*$/u;
 
 /**
- * True when the PR was made by the auto-issues pipeline: its body names its coding session. A fence
- * never closed (CommonMark runs it to the end) quotes nothing here: the line under it still counts,
- * so a slip in the body cannot skip the check of the second reviewer's report (review of PR #1675).
+ * True when the PR was made by the auto-issues or agy-issues pipeline: its body names its coding
+ * session. A fence never closed (CommonMark runs it to the end) quotes nothing here: the line under
+ * it still counts, so a slip in the body cannot skip the check of the second reviewer's report
+ * (review of PR #1675).
  */
 export function isPipelinePr(body) {
   const lines = (body ?? '').normalize('NFC').split(/\r?\n/);
@@ -141,10 +142,10 @@ export function isPipelinePr(body) {
 }
 
 /**
- * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, M20, finalReview): a XIN
- * XEM LẠI after it, the report of the head's second reviewer (REVIEW-NEON or REVIEW-GPT) missing or
- * not checked, or checked too soon or wrong: "<name>: đã kiểm" posted before the report, or not
- * naming its label and the head (Owner, G1 of T-557).
+ * Why the latest REVIEW of the head is not its final one (ADR-0001 M17, M20, M22, finalReview): a
+ * XIN XEM LẠI after it, the report of the head's second reviewer (REVIEW-NEON or REVIEW-GPT)
+ * missing or not checked, or checked too soon or wrong: "<name>: đã kiểm" posted before the report,
+ * or not naming its label and the head (Owner, G1 of T-557).
  */
 function notFinal(comments, sha) {
   const head = sha.slice(0, 7);
@@ -162,7 +163,7 @@ function notFinal(comments, sha) {
         ? `${found}; REVIEW mới nhất ghi "${line.name}: đã kiểm" nhưng đăng trước báo cáo đó, hay không nêu đúng ${wanted}`
         : `${found}, chưa có REVIEW nào ghi ${wanted}`;
   }
-  return `REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20): ${why}.`;
+  return `REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20, M22): ${why}.`;
 }
 
 /** The higher of the PR's risk:* label and the level the REVIEW ran at (a review only raises it). */
@@ -195,8 +196,8 @@ export function mergeSteps(pr, { owner, mode }) {
 
 /**
  * Every reason merge-pr must not merge the PR; empty means it may.
- * `pr` is `gh pr view --json` output (with `body`: a PR of the auto-issues pipeline needs the
- * final REVIEW of its head, ADR-0001 M17) with `files` read in full (REST) as
+ * `pr` is `gh pr view --json` output (with `body`: a PR of auto-issues or agy-issues needs the
+ * final REVIEW of its head, ADR-0001 M17, M20, M22) with `files` read in full (REST) as
  * [{ path, previousPath }], previousPath null unless renamed; `ctx` is { owner,
  * mode: 'squash'|'merge', stacked: numbers of open PRs based on this branch, baseMerged: when
  * base is not main, testedBase: the SHA of the base CI tested (TESTED_BASE), null when unknown,
@@ -229,8 +230,8 @@ export function mergeBlockers(
     blockers.push(
       `REVIEW: PASS is for ${review.sha} but head is ${head}: review again in a clean session (P-1).`,
     );
-  // A code PR of the pipeline merges on the final REVIEW of its head only (ADR-0001 M17, M20): one
-  // that went through the check of its second reviewer's report, Neon's or GPT's. Any other PR,
+  // A code PR of a pipeline merges on the final REVIEW of its head only (ADR-0001 M17, M20, M22):
+  // one that went through the check of its second reviewer's report, Neon's or GPT's. Any other PR,
   // and a docs-only one (no second review), as before.
   else if (isPipelinePr(pr.body) && !docsOnly && !finalReview(pr.comments, pr.headRefOid))
     blockers.push(notFinal(pr.comments, pr.headRefOid));

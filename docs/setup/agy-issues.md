@@ -1,6 +1,6 @@
 # Dựng máy cho pipeline `agy-issues` của Neon
 
-> ADR-0001 phụ lục M19 (Owner quyết 06–07/12/2026, PR #1733). Skill pipeline nằm ở `.agents/skills/agy-issues/SKILL.md`. Tài liệu này ghi cách dựng máy, bảng đối chiếu cơ chế với `auto-issues`, kết quả các lần thử trên máy (`agy 1.5.25`, ngày 07/12/2026), các chỗ hở G6 để Owner duyệt, và những gì chưa thử.
+> ADR-0001 phụ lục M19 (Owner quyết 06–07/12/2026, PR #1733), M22 (thêm GPT làm người review thứ hai chạy song song, T-657 #1991). Skill pipeline nằm ở `.agents/skills/agy-issues/SKILL.md`. Tài liệu này ghi cách dựng máy, bảng đối chiếu cơ chế với `auto-issues`, kết quả các lần thử trên máy (`agy 1.5.25`, ngày 07/12/2026; T13 ngày 21/12/2026 trên `agy 1.6.1`), các chỗ hở G6 để Owner duyệt, và những gì chưa thử.
 
 ---
 
@@ -30,6 +30,7 @@ Phiên điều phối chạy không cần Owner ngồi trực (Owner quyết 07/
    - `C:\workspace\Project-2C-review` (worktree review detached, chỉ đọc; dựng theo `review-pr` §0);
    - `C:\workspace\Project-2C-auto` (worktree điều phối detached ở `origin/main`, chỉ đọc; `git worktree add --detach ../Project-2C-auto origin/main` nếu chưa có).
 3. Không chạy đồng thời với `auto-issues` của Claude hay bất kỳ phiên nào khác ở checkout chính hoặc `Project-2C-review`.
+4. **Codex CLI cho người review thứ hai GPT (ADR-0001 M22):** dựng theo `docs/setup/gpt-review.md` (`@openai/codex` ≥ 0.175.0; đã kiểm `codex-cli 0.177.3` trên Home PC). Model và mức suy luận đọc từ `~\.codex\config.toml` (M1, G6(b) của M20): đặt `model = "gpt-6.3-astra"`, `model_reasoning_effort = "medium"` khi muốn GPT Astra 6.3 Medium. Chỉ phiên điều phối gọi `node tools/neon-review.mjs start|status|stop` từ `Project-2C-auto`; conversation con `agy -p` vẫn bị chặn ghi cả hai gốc.
 
 ### 2.2 Thư mục trạng thái `C:\workspace\agy-issues\` và `--project agy-issues`
 
@@ -44,6 +45,8 @@ Phiên điều phối chạy không cần Owner ngồi trực (Owner quyết 07/
       "currentHead": "abc1234...",
       "firstPrDryRunDone": false,
       "codingConversationId": "uuid-...",
+      "reviewConversationId": "uuid-...",
+      "reviewHead": "abc1234...",
       "conversationIds": ["uuid-coding", "uuid-review-1", "uuid-docs"],
       "docsBatchConversationIds": [],
       "docsProposal": null,
@@ -78,7 +81,7 @@ Conversation con chạy **không `--sandbox`** (cần `gh` và `git push` bằng
 2. **Luật file deny (`write_file(<đường dẫn tuyệt đối có ổ đĩa, dấu />)`):**
    - **Quan trọng (bài thử G6-4, G6-5):** `write_file(...)` chỉ khớp đường dẫn file cụ thể hoặc thư mục gốc (chặn mọi file bên trong thư mục đó), **KHÔNG hỗ trợ wildcard `*`**. Vì vậy phải liệt kê động các file cụ thể trong `tools/` khớp 11 tiền tố của rào (`auto-wait`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `review-hint-core` — tại thời điểm 07/12/2026 gồm 23 file) cộng với các thư mục/file cố định:
      - `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`, `.claude/settings.json`, `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
-     - `C:/workspace/agy-issues`, `C:/workspace/Project-2C-auto`, và hai gốc của người review thứ hai của `auto-issues`: gốc Neon (`NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`) và gốc GPT (`GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review`; T-627, Owner duyệt G6 ngày 21/12/2026, https://github.com/AlexH-AI/Project-2C/issues/1864#issuecomment-7891223514, lời kể ở `docs/setup/neon-review.md` điểm (l); lần thử T13). Luật trên gốc GPT chỉ là lớp 1 như mọi luật `write_file` ở đây: lệnh terminal vẫn ghi được (T8, T13);
+     - `C:/workspace/agy-issues`, `C:/workspace/Project-2C-auto`, và hai gốc của người review thứ hai (`auto-issues` M17/M20; gốc GPT dùng cho cả `agy-issues` M22): gốc Neon (`NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`) và gốc GPT (`GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review`; T-627, Owner duyệt G6 ngày 21/12/2026, https://github.com/AlexH-AI/Project-2C/issues/1864#issuecomment-7891223514, lời kể ở `docs/setup/neon-review.md` điểm (l); lần thử T13). Luật trên gốc GPT chỉ là lớp 1 như mọi luật `write_file` ở đây: lệnh terminal vẫn ghi được (T8, T13);
      - vai trò `coding-agy`: chặn thêm `C:/workspace/Project-2C-review`;
      - vai trò `review-agy`: chặn cả `C:/workspace/Project-2C` và `C:/workspace/Project-2C-review`;
      - vai trò `docs-agy`: chặn cả `C:/workspace/Project-2C` và `C:/workspace/Project-2C-review`.
@@ -151,7 +154,7 @@ Bất kỳ bước nào throw (có kết quả khác rỗng hoặc mã thoát kh
 |---|---|---|
 | `/goal` và hai dòng kết thúc `AUTO: XONG` / `AUTO: DỪNG — …`; lượt tự đánh thức khi lệnh nền xong | Antigravity có `/goal` và **tự đánh thức tự động (reactive wakeup)** khi lệnh nền `run_command` hoặc `schedule` hoàn tất. Giữ nguyên hai dòng kết thúc và thiết kế nhịp không phụ thuộc trí nhớ. | Reactive wakeup **đã thử** 4 lần liên tiếp (T4, T6, T7, T8, T9). `/goal` trọn vòng **chưa thử** (chờ sau khi merge PR skill). |
 | `start_session`, `clear_session`, `SendMessage`, `list_sessions`, `list_events` | **Không có tương đương mở phiên sidebar.** Thay bằng `agy -p --output-format json` chạy nền: việc mới = `agy -p` mới; việc tiếp = `agy -p --conversation <id>`; đọc `AUTO-CHILD` từ trường `response` trong JSON output; quản lý chạy/dừng bằng `manage_task` + `C:\workspace\agy-issues\state.json`; dọn sau mỗi Issue bằng `agy conversations clean --yes <id…>`. | **Đã thử** toàn bộ vòng đời `agy -p` → JSON `conversation_id` → `--conversation <id>` → `clean --yes <id…>` (T2, T3, T5). |
-| Lệnh chờ nền `node tools/auto-wait.mjs … --timeout 15`, `TaskStop`; không polling dày | Giữ `node tools/auto-wait.mjs` chạy nền từ `C:\workspace\Project-2C-auto` (bỏ `neon` và `--final`); `TaskStop` thay bằng `manage_task` (`Action: "kill"`). Khi `agy -p` chạy nền, chờ chính task đó tự đánh thức thay vì đặt thêm `auto-wait`; chờ hạn mức dùng `schedule` hoặc `auto-wait sleep`. | `pr-status.mjs` và `auto-wait.mjs` từ `Project-2C-auto` **đã thử** (T11). |
+| Lệnh chờ nền `node tools/auto-wait.mjs … --timeout 15`, `TaskStop`; không polling dày | Giữ `node tools/auto-wait.mjs` chạy nền từ `C:\workspace\Project-2C-auto` (gồm `neon <N>` và `review <N> --final` cho GPT theo M22); `TaskStop` thay bằng `manage_task` (`Action: "kill"`). Khi `agy -p` chạy nền, chờ chính task đó tự đánh thức thay vì đặt thêm `auto-wait`; chờ hạn mức dùng `schedule` hoặc `auto-wait sleep`. | `pr-status.mjs` và `auto-wait.mjs` từ `Project-2C-auto` **đã thử** (T11); luồng M22 chạy song song GPT chưa thử trọn vòng. |
 | `AskUserQuestion`, `PushNotification` | `AskUserQuestion` → `ask_question`. **`PushNotification`: không có tool riêng** trong Antigravity — thay bằng cài đặt System Notifications của Antigravity Desktop App. | `ask_question` là tool dựng sẵn; System Notifications dựa vào tài liệu Antigravity (`antigravity-guide/references/app.md`), **chưa thử** đẩy thông báo thực tế lúc rời máy. |
 | Hook gợi ý `review-pr`; `.claude/rules/*.md` và `CLAUDE.md` của package tự nạp | **Không có tự nạp** trong `agy -p`. Thay bằng nhúng chỉ dẫn đọc trực tiếp vào đoạn chung §3.0 và từng brief (`coding-agy` đọc `.claude/rules/*.md` khớp vùng + `CLAUDE.md` package chạm tới + `.claude/skills/tdd/SKILL.md`; `review-agy` đọc `.claude/skills/review-pr/SKILL.md` + `docs/process/REVIEW-CHECKLIST.md`). | Xác nhận từ M17 (`docs/setup/neon-review.md` Q2, Q6): `agy` chỉ tự nạp `AGENTS.md`, `GEMINI.md`, `.agent/`, `.agents/`. |
 | `CLAUDE.md` ở gốc và hook `SessionStart` nạp HANDOFF (`.claude/hooks/handoff-context.mjs`) | **Không có tự nạp** trong `agy -p`. Thay bằng yêu cầu bắt buộc ở đầu đoạn chung §3.0: mọi conversation con đọc `CLAUDE.md` ở gốc repo trước khi làm, và chạy `node tools/handoff.mjs read` khi việc cần. | Như trên (`neon-review.md` Q2, Q6). |
@@ -205,3 +208,4 @@ Vì conversation con phải chạy **không `--sandbox`** để dùng `gh` và `
 5. **Tự động phát hiện skill `.agents/skills/agy-issues/SKILL.md`** trong một conversation Antigravity mới mở sau khi merge lên `main`.
 6. **System Notifications của Antigravity Desktop App** khi phiên điều phối dừng ở `ask_question` lúc Owner rời máy.
 7. **Hành vi tự nạp hook / quy tắc thực tế từ `_agent/` và `_agents/`** trong `agy -p 1.5.25`: đã đưa vào rào và luật deny theo tài liệu `agy-customizations/SKILL.md`, chưa chạy bài thử thực tế như `.agent/` / `.agents/` ở M17 Q2/Q8.
+8. **Chạy trọn vòng M22 (`agy-issues` + GPT song song):** đo % hạn mức cửa sổ 5 giờ / tuần của `gpt-6.3-astra` mức `medium` bằng `node tools/neon-review.mjs start <P> --reviewer gpt --dry-run` trên một PR đã merge, và kiểm `merge-pr.mjs --dry-run` trên PR đầu tiên mang dấu `(agy-issues)`.

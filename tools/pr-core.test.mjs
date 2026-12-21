@@ -737,7 +737,7 @@ describe('mergeBlockers', () => {
   });
 });
 
-describe('mergeBlockers: the second review of a PR of auto-issues (ADR-0001 M17, M20)', () => {
+describe('mergeBlockers: the second review of a PR of the pipelines (ADR-0001 M17, M20, M22)', () => {
   const SESSION = 'Phiên code: coding-ses1 (auto-issues)';
   const PIPELINE = `Closes #1\n\n## Thay đổi\n\n…\n\n${SESSION}\n`;
   const pass = (neon) => ({
@@ -751,7 +751,7 @@ describe('mergeBlockers: the second review of a PR of auto-issues (ADR-0001 M17,
     url: 'https://github.com/o/r/pull/9#issuecomment-1',
     body: `REVIEW-NEON: CHANGES\nPR #9, head \`${sha}\`. Phát hiện: ${findings} (Neon xếp chặn: 1). Thư mục: x.\n\n…`,
   });
-  const NOT_CHECKED = 'REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20)';
+  const NOT_CHECKED = 'REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20, M22)';
   const NONE = `${NOT_CHECKED}: chưa có báo cáo REVIEW-NEON hay REVIEW-GPT của head abc1234.`;
 
   it('stops a PASS of the head whose Neon report was not checked, naming the report', () => {
@@ -838,6 +838,50 @@ describe('mergeBlockers: the second review of a PR of auto-issues (ADR-0001 M17,
           ctx(),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe('with agy-issues PRs (ADR-0001 M22, T-657)', () => {
+    const AGY = 'Phiên code: coding-agy (agy-issues)';
+    const AGY_BODY = `Closes #1\n\n## Thay đổi\n\n…\n\n${AGY}\n`;
+    const G_PENDING = 'GPT: chưa có báo cáo cho `abc1234`.';
+    const G_CHECKED = 'GPT: đã kiểm REVIEW-GPT `abc1234` (link), thêm 1 mục, 0 mục sai.';
+    const gpt = (findings) => ({
+      authorAssociation: 'OWNER',
+      url: 'https://github.com/o/r/pull/9#issuecomment-3',
+      body: `REVIEW-GPT: CHANGES\nPR #9, head \`abc1234\`. Phát hiện: ${findings} (GPT xếp chặn: 1). Thư mục: x.\nModel: gpt-6.3-astra, mức medium (theo log phiên)\n\n…`,
+    });
+    const blocks = (comments, body = AGY_BODY, over = {}) =>
+      mergeBlockers(pr({ body, comments, ...over }), ctx());
+
+    it('blocks an agy-issues code PR until its second review report is final', () => {
+      expect(blocks([pass(G_PENDING)])).toEqual([NONE]);
+      expect(blocks([pass(G_PENDING), gpt(2)])).toEqual([
+        `${NOT_CHECKED}: REVIEW-GPT của head abc1234 có 2 phát hiện, chưa có REVIEW nào ghi "GPT: đã kiểm REVIEW-GPT \`abc1234\`".`,
+      ]);
+      expect(blocks([gpt(2), pass(CHECKED)])).toEqual([
+        `${NOT_CHECKED}: REVIEW-GPT của head abc1234 có 2 phát hiện; REVIEW mới nhất ghi "Neon: đã kiểm" nhưng đăng trước báo cáo đó, hay không nêu đúng "GPT: đã kiểm REVIEW-GPT \`abc1234\`".`,
+      ]);
+      const again = {
+        authorAssociation: 'OWNER',
+        body: 'XIN XEM LẠI: head `abc1234` (agy-issues). Thân PR đã sửa.',
+      };
+      expect(blocks([gpt(1), pass(G_CHECKED), again])).toEqual([
+        `${NOT_CHECKED}: XIN XEM LẠI cho head abc1234 sau REVIEW mới nhất, review lại ở phiên sạch.`,
+      ]);
+    });
+
+    it('lets through checked, zero-finding, docs-only, and quoted agy-issues lines', () => {
+      expect(blocks([pass(G_PENDING), gpt(2), pass(G_CHECKED)])).toEqual([]);
+      expect(blocks([pass(G_PENDING), gpt(0)])).toEqual([]);
+      expect(
+        blocks([pass(G_PENDING), gpt(2)], AGY_BODY, {
+          files: [{ path: 'docs/design/x.md' }],
+          statusCheckRollup: [],
+        }),
+      ).toEqual([]);
+      expect(blocks([pass(G_PENDING)], `\`\`\`text\n${AGY}\n\`\`\``)).toEqual([]);
+      expect(blocks([pass(G_PENDING)], 'Phiên code: coding-agy (other-issues)')).toEqual([]);
     });
   });
 

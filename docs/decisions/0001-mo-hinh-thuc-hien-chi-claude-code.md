@@ -545,6 +545,30 @@ Diễn biến cùng ngày:
 
 `CLAUDE.md` (Quy tắc Owner đã chốt), `.claude/commands/handoff.md` (bước 3), `docs/PROJECT-STATE.md` (Current phase, Current OWNER decisions), `docs/decisions/README.md` (dòng ADR-0001) và đầu sổ ghi chú sửa theo phụ lục này.
 
+## Phụ lục — GPT (Codex) làm người review thứ hai chạy song song cho pipeline `agy-issues` (M22 — Accepted G1 + G4 + G6, Owner quyết 21/12/2026 · T-657 #1991)
+
+Owner 21/12/2026, chat ở Home PC (phiên thường, Gemini Helium, sau khi T-627 #1864 đã merge trên `main` `ab086c31`), nguyên văn:
+
+> T-627 #1864 đã làm xong, kiểm tra agy-issue skill để thêm tính năng gọi GPT Astra 6.3 Medium làm reviewer thứ 2 cùng Neon/Helium
+
+Đổi M19 ("không có `tools/neon-review.mjs`… hay REVIEW cuối") và M20 ("Không áp cho `agy-issues`", "chưa đề xuất chạy cả Neon và GPT ở mỗi head") là cổng **G1**; mở rộng phạm vi dùng `codex exec` trên gói ChatGPT Business sang mọi PR code của `agy-issues` là cổng **G4**; sửa `PIPELINE` của `drift()` (`tools/neon-review-core.mjs`), `PIPELINE_LINE` của `isPipelinePr()` (`tools/pr-core.mjs`) và luồng gọi `tools/neon-review.mjs` trong skill `agy-issues` (đều thuộc rào "không tự sửa") là cổng **G6**. Sau khi kiểm repo (`codex-cli 0.177.3`, `agy 1.6.1`), bốn câu hỏi được trình và Owner chọn cả bốn phương án đề xuất (comment quyết định https://github.com/AlexH-AI/Project-2C/issues/1991#issuecomment-7901875449):
+
+1. **Cách chọn model và mức suy luận (`gpt-6.3-astra` / `medium`):** dùng `~\.codex\config.toml` như M20 (Owner tự đặt trên máy; giữ đúng M1 "không ghim model/effort trong repo" và G6(b) của M20). Không chọn: thêm cờ `--model` / `--effort` vào `tools/neon-review.mjs` (đổi G6(b)); ghim thẳng trong code (trái M1).
+2. **Chế độ chạy & cổng merge:** chạy **song song** với `review-agy` (Neon/Helium) và CI như M17/M20, kèm **cổng merge cứng**:
+   - `drift()` (`tools/neon-review-core.mjs`) bỏ qua thêm `REVIEW:` có `Phiên review: .+\(agy-issues\)`;
+   - `isPipelinePr()` (`tools/pr-core.mjs`) khớp thêm `Phiên code: .+\(agy-issues\)`, nên `merge-pr` chặn PR code của `agy-issues` khi `REVIEW: PASS` mới nhất chưa là REVIEW cuối (`GPT: đã kiểm REVIEW-GPT …` hoặc `REVIEW-GPT:` ghi `Phát hiện: 0`); `tools/pr-status.mjs` đổi dòng `second` sang `pipeline PR` / `not a pipeline PR`;
+   - skill `agy-issues` thêm điều phối `node tools/neon-review.mjs stop/start <N> --reviewer gpt` (chỉ phiên điều phối gọi từ `C:\workspace\Project-2C-auto`; conversation con vẫn bị chặn ghi cả hai gốc như T-627), lưu `reviewConversationId` / `reviewHead` để nối `--conversation` cho brief §3.2b khi GPT xong sau, và cập nhật §3.5 (`docs-agy` lấy thêm ghi chú `nguồn: GPT (GPT-<N>-<k>)` từ REVIEW cuối, bỏ qua `## GPT` và comment `REVIEW-GPT:` gốc).
+   Không chọn: song song nhưng chưa ép ở `merge-pr`; chạy tuần tự GPT trước `review-agy` (chậm thêm ~10–12 phút/head).
+3. **Khi GPT hết hạn mức hoặc lỗi:** giống M20 — hết hạn mức thì chờ không trần rồi `resume` cùng thread; lỗi (`failed`, `stale`, `stopped`) thì dừng hỏi Owner (`Quyết định Owner (<dd/mm/yyyy>): Chạy lại GPT cho head \`<sha7>\``); không fallback sang Neon làm reviewer thứ hai (Neon/Helium đã là reviewer thứ nhất). Không chọn: bỏ qua GPT khi hết hạn mức > 2 phút hoặc lỗi.
+4. **Triển khai:** duyệt G1 + G4 + G6, làm luôn PR riêng ngay bây giờ (T-657 #1991, làm tay ngoài pipeline vì chạm rào "không tự sửa"). Không chọn: thử khô `gpt-6.3-astra` / `medium` trước khi sửa; chỉ tạo Issue trước để làm sau/cùng T-644 #1947.
+
+- **Không đổi:** cấu hình sandbox và soát log của Codex (M20 G6 (a)–(h)), `tools/neon-review-gpt.mjs`, `tools/neon-review-prompt.txt` (giữ nguyên ca test SHA-256 của Neon; dòng "Phiên review của Claude" ở khuôn prompt không ảnh hưởng kỹ thuật), PR chỉ docs và PR sổ (không chạy GPT), `auto-issues` (vẫn mặc định Neon, chuyển GPT khi quá 2 phút như M20), luật "không tự sửa" và chỉ một `agy -p` chạy mỗi lúc.
+- **Chưa đo:** % hạn mức cửa sổ 5 giờ / tuần của `gpt-6.3-astra` mức `medium` trên một PR thật của repo (số đo cũ ở M20 là `gpt-6.2-sol` mức `xhigh`, ~13–14% cửa sổ 5 giờ / ~2% tuần). Chạy thử `--dry-run` trên một PR đã merge sau khi merge T-657 để có số đo thật.
+- **Phối hợp T-644 #1947:** T-657 không chạm §3.7 và §7 của `.agents/skills/agy-issues/SKILL.md`.
+- **Hiệu lực:** từ PR của T-657 #1991.
+
+`CLAUDE.md` (Mô hình thực hiện), `docs/decisions/README.md` (dòng ADR-0001), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `.agents/skills/agy-issues/SKILL.md`, `docs/setup/agy-issues.md`, `tools/neon-review-core.mjs`, `tools/pr-core.mjs`, `tools/pr-status.mjs` và `tools/merge-pr.mjs` (chú thích) sửa theo phụ lục này.
+
 ## Hiệu lực các phụ lục (bảng tra, T-642)
 
 Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
@@ -554,7 +578,7 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | Thân ADR | Mô hình thực hiện, cổng G1–G8, quy trình một task | Còn hiệu lực, trừ các phần sau. Mục 1: sửa bởi M1, M8, M19. Mục 2: thêm ngoại lệ ở M2; sửa bởi M8, M19. Mục 4: trong pipeline, M11 cho merge mọi mức (`agy-issues`: M19). Mục 5: thứ tự review và CI sửa bởi M15; trong pipeline không còn trần 2 vòng (M11; `agy-issues`: M19). Mục 6: ngưỡng cỡ sửa bởi P1. Bối cảnh, Phương án, Lý do: lịch sử (M3). Hệ quả "chặn cứng Agent tool": lịch sử (M8). Các chỗ khác: xem các phụ lục. |
 | P1 | Ngưỡng cỡ task | Còn hiệu lực. |
 | M1 | Model và effort do Owner chọn | Còn hiệu lực. Phần "không subagent / Agent tool" sửa bởi M8; "chỉ Claude Code": xem M19. |
-| M2 | Codex review độc lập khi đóng phase | Điều kiện (Owner chạy, chỉ đọc, không viết code, Claude kiểm từng phát hiện) còn dùng qua M16. Bên review ngoài Claude khi đóng phase: Neon thay Codex (M16). Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Phần "không subagent / Agent tool" sửa bởi M8. Câu "Claude Code vẫn làm 100% spec, code, test, review task, tài liệu": xem M19. |
+| M2 | Codex review độc lập khi đóng phase | Điều kiện (Owner chạy, chỉ đọc, không viết code, Claude kiểm từng phát hiện) còn dùng qua M16. Bên review ngoài Claude khi đóng phase: Neon thay Codex (M16). Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Phần "không subagent / Agent tool" sửa bởi M8. Câu "Claude Code vẫn làm 100% spec, code, test, review task, tài liệu": xem M19. |
 | M3 | Bỏ so sánh với Project-2 | Lý do còn hiệu lực. Câu "chỉ Claude Code viết code … giữ tới v1.0" thay bởi M19; phần "không subagent / Agent tool" sửa bởi M8. Câu "Thử mô hình đa agent ở project mới, không ở 2C": xem M19. |
 | M4 | DeepSeek và Muse khi đóng Phase 6 | Lịch sử (M7: "M4–M6 giữ làm lịch sử"). |
 | M5 | Bỏ DeepSeek, Muse dùng Muse Wonder | Lịch sử (M7). |
@@ -568,9 +592,10 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. |
 | M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực. |
 | M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
-| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
+| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
 | M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. |
-| M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. |
-| M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. |
+| M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
+| M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). |
 | M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. |
+| M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
