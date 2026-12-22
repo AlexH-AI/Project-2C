@@ -749,6 +749,26 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
     // A customer no record names with their code keeps the line as it was.
     expect(recordDetail(minhAnh, trashNames(rows))).toBe(recordDetail(minhAnh));
   });
+
+  // T-662 (review of PR 2012): two customers alike in name and stage, whom no record of the trash
+  // names, can be alike in every cell: the code their dialogs name is on their rows, masked too.
+  it('the code is on the rows of two customers of one name and stage no record names', () => {
+    const twins = (names: readonly [string, string]) =>
+      names.map((name, i) => ({ ...minhAnh, id: `c-${i}`, name, code: `K-TWN${i}` }) as TrashRow);
+    const lines = (rows: readonly TrashRow[], masked: boolean) => {
+      const names = trashNames(rows.map((row) => shownRow(row, masked)));
+      return rows.map((row) => recordDetail(shownRow(row, masked), names));
+    };
+    const back = 'khôi phục kèm 7 lịch hẹn · 0 HĐ · 5 ghi chú KYC';
+    const coded = [`K-TWN0 · ${back}`, `K-TWN1 · ${back}`];
+    const same = twins(['Đặng Thị Lan', 'Đặng Thị Lan']);
+    expect(lines(same, false)).toEqual(coded);
+    expect(lines(same, true)).toEqual(coded);
+    // Two names of one set of first letters are alike only while masked (VA6b).
+    const initials = twins(['Nguyễn Văn An', 'Ngô Văn Anh']);
+    expect(lines(initials, true)).toEqual(coded);
+    expect(lines(initials, false)).toEqual([back, back]);
+  });
 });
 
 describe('restoreLabel (DR6-43)', () => {

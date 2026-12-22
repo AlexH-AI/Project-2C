@@ -1,13 +1,17 @@
 import { readFile } from 'node:fs/promises';
+import { messageIn } from '../apps/desktop/src/i18n/message';
 import { expect, test, type Page } from './fixtures';
 import {
   asExe,
   createKycCustomer,
   holdClock,
+  markOs,
   nextFrame,
+  pastTheWindow,
   pressButton,
   scopeMenu,
   scopePill,
+  scrolls,
   teamRow,
   trackConsoleErrors,
 } from './support';
@@ -461,27 +465,37 @@ type Tables = Record<string, unknown[]>;
 
 /**
  * Exports a backup, lets `change` edit its tables, then imports it (Settings → Dữ liệu): only a file
- * brings in some records (spec Phase 3 §6).
+ * brings in some records (spec Phase 3 §6). The page is in `language`.
  */
-async function importChanged(page: Page, change: (tables: Tables) => void) {
+async function importChanged(
+  page: Page,
+  change: (tables: Tables) => void,
+  language: 'vi' | 'en' = 'vi',
+) {
   await page.goto('/#/settings');
-  const backup = page.getByRole('region', { name: 'Xuất / nhập backup' });
+  const backup = page.getByRole('region', {
+    name: messageIn(language, 'settings.backup.title'),
+  });
   const download = page.waitForEvent('download');
-  await backup.getByRole('button', { name: 'Xuất backup' }).click();
+  await backup
+    .getByRole('button', { name: messageIn(language, 'settings.backup.export'), exact: true })
+    .click();
   const file = JSON.parse(await readFile(await (await download).path(), 'utf8')) as {
     tables: Tables;
   };
   change(file.tables);
-  await backup.getByLabel('Nhập backup').setInputFiles({
+  await backup.getByLabel(messageIn(language, 'settings.backup.import')).setInputFiles({
     name: 'changed.p2cbackup',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file)),
   });
   await page
-    .getByRole('dialog', { name: 'Thay toàn bộ dữ liệu?' })
-    .getByRole('button', { name: 'Thay dữ liệu', exact: true })
+    .getByRole('dialog', { name: messageIn(language, 'settings.backup.confirmTitle') })
+    .getByRole('button', { name: messageIn(language, 'settings.backup.confirm'), exact: true })
     .click();
-  await expect(backup.getByRole('status')).toContainText('Đã nhập backup');
+  await expect(backup.getByRole('status')).toContainText(
+    language === 'vi' ? 'Đã nhập backup' : 'Imported the backup',
+  );
 }
 
 /** A deleted policy of `customer`, submitted on `submitted` (yyyy-mm-dd). */
@@ -842,6 +856,80 @@ test('namesakes: the row names the code or the second a line names it by, the no
   );
   expect(errors).toEqual([]);
 });
+
+// T-662 (review of PR 2012): past the minute "Xóa lúc" goes on under its day, so the table stays
+// within its card in the smallest window, beside the longest badge of a stage too; two customers of
+// one name and stage, whom no record names, have their codes on their rows.
+for (const [language, tableName, restore] of [
+  ['vi', 'Bản ghi đã xóa', 'Khôi phục…'],
+  ['en', 'Deleted records', 'Restore…'],
+] as const)
+  test(`the trash of namesakes deleted in one minute, in one second, fits its card at 1 100 px, ${language} (T-662)`, async ({
+    page,
+  }) => {
+    await page.addInitScript((lang) => localStorage.setItem('p2c.language', lang), language);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    const at = (second: number, ms = 0) => new Date(2026, 8, 15, 8, 31, second, ms).toISOString();
+    const codes: string[] = [];
+    const change = (tables: Tables) => {
+      const live = (rows: unknown[]) =>
+        (rows as Record<string, unknown>[]).filter((row) => row.deleted_at === null);
+      const rm = live(tables.people!).find((p) => p.role === 'RM')!;
+      const team = live(tables.teams!)[0]!;
+      for (const i of [0, 1]) {
+        const gone = { name: 'Đinh Quang Vũ', deleted_at: at(i * 40) };
+        tables.people!.push({ ...rm, id: `t662-vu-${i}`, ...gone });
+        const late = { name: 'Sao Khuê', deleted_at: at(50, 123 + i * 800) };
+        tables.teams!.push({ ...team, id: `t662-khue-${i}`, ...late });
+      }
+      const lost = live(tables.customers!).filter((c) => c.stage === 'LOST');
+      for (const customer of lost.slice(0, 2)) {
+        Object.assign(customer, { name: 'Đặng Thị Lan', deleted_at: at(0) });
+        codes.push(String(customer.code));
+      }
+      const planned = live(tables.appointments!).find((a) => a.status === 'SCHEDULED')!;
+      planned.deleted_at = at(0);
+    };
+    await importChanged(page, change, language);
+    const nav = page.getByRole('navigation', { name: messageIn(language, 'settings.nav.label') });
+    await nav
+      .getByRole('button', { name: messageIn(language, 'settings.nav.trash'), exact: true })
+      .click();
+
+    const records = page.getByRole('table', { name: tableName });
+    for (const code of codes) await expect(records).toContainText(`${code} · `);
+    for (const past of ['08:31:00', '08:31:40', '08:31:50 (123 ms)', '08:31:50 (923 ms)'])
+      await expect(
+        records.getByRole('cell', { name: `15/09/2026 ${past}`, exact: true }),
+      ).toHaveCount(1);
+    const buttons = records.getByRole('button').filter({ hasText: restore });
+    await expect(buttons).toHaveCount(7);
+    for (const width of [1100, 1280])
+      for (const os of ['win', 'mac'] as const) {
+        await page.setViewportSize({ width, height: 700 });
+        await markOs(page, os);
+        const { room, ends, lines } = await records.evaluate((table) => {
+          const card = table.closest('section')!;
+          const { paddingRight, borderRightWidth } = getComputedStyle(card);
+          const right = (node: Element) => node.getBoundingClientRect().right;
+          const text = document.createRange();
+          // The moments to the minute: each on one line.
+          const lines = [...table.querySelectorAll('td')]
+            .filter((cell) => cell.textContent === '15/09/2026 08:31')
+            .map((cell) => (text.selectNodeContents(cell), text.getClientRects().length));
+          return {
+            room: right(card) - parseFloat(paddingRight) - parseFloat(borderRightWidth),
+            ends: Math.max(right(table), ...[...table.querySelectorAll('button')].map(right)),
+            lines,
+          };
+        });
+        const place = `${width} px, ${os}`;
+        expect(ends, place).toBeLessThanOrEqual(room + 0.5);
+        expect(lines, place).toEqual([1, 1, 1]);
+        expect(await pastTheWindow(page), place).toEqual([]);
+        expect(await scrolls(page.getByRole('main')), place).toBe(false);
+      }
+  });
 
 // TR-11, 11i: while the purge runs the dialog stays, so nothing writes to the data it is replacing.
 // The exe's backup is held, as a slow disk would (DR6-128).
