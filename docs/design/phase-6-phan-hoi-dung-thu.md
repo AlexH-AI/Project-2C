@@ -1132,7 +1132,7 @@ Ngoài bảng: `numFmt` theo tiền tệ của file Excel làm trong E; AI tiế
 
 ## 12. Sổ ghi chú review: nhãn đích
 
-Mỗi mục OPEN của `docs/state/review-notes.md` mang đúng một **nhãn đích**: `[T-… #…]` (Issue đang mở sẽ sửa mục) hay một tên ở §12.1 (việc chưa có Issue). Luật ở đầu mục OPEN của sổ và ADR-0001 phụ lục M14, M23.
+Mỗi mục OPEN của `docs/state/review-notes.md` mang đúng một **nhãn đích**: `[T-… #…]` (Issue đang mở sẽ sửa mục), một tên ở §12.1 (việc chưa có Issue), hay `[khi sửa file]` (task kế tiếp sửa đúng file đó). Luật ở đầu mục OPEN của sổ và ADR-0001 phụ lục M14, M23.
 
 ### 12.1 Tên đích còn dùng
 
@@ -1142,7 +1142,7 @@ Mỗi mục OPEN của `docs/state/review-notes.md` mang đúng một **nhãn đ
 | G-rào | Issue làm tay sau G-16b: các câu "English dịch dần … tới G-16" và "`MISSING_EN`" ở `.claude/rules/i18n-ui.md`, dòng i18n của `CLAUDE.md` gốc (rào "không tự sửa" của `auto-issues`) |
 | Mac-8 | Dựng MacBook làm máy dev thứ 3 (§9.3) |
 | đóng phase | PR đóng Phase 6: số đo `docs/metrics/phase-6.md`, review đóng phase |
-| DS-… | Issue dọn sổ. Tên còn mở và tên mới chỉ ghi ở danh sách tên đích ở đầu mục OPEN của sổ |
+| DS-126, DS-127 | Hai tên dọn sổ cũ còn mục, chờ Owner quyết (đầu mục OPEN của sổ). Không đặt tên DS mới (ADR-0001 M23, luật 7) |
 
 Mọi tên khác (A1 … A7, B, C, D, E, F1, G-01 … G-16a, HD1, VA, Mac-1 … Mac-7b, AG-rào, Mac-rào, DS-1a … DS-125) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2.
 
