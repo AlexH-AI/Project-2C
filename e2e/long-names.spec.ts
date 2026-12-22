@@ -231,6 +231,33 @@ test('a TL of 160 letters keeps Sửa team and Xóa team in the card of the team
   }
 });
 
+test('a TL of 160 letters stays in the card of their team on Tổng quan, and of its RM on their page (T-663)', async ({
+  page,
+}) => {
+  await page.goto('/#/team');
+  await teamList(page)
+    .getByRole('button', { name: /^Bình Minh / })
+    .click();
+  const members = page.getByRole('region', { name: 'Thành viên team Bình Minh' });
+  const lead = unbroken('L', 160);
+  await renamePerson(page, members.getByRole('button', { name: 'Sửa Lý Gia Trang' }), lead);
+  const expectInCard = async (card: Locator, at: string) => {
+    await expect(card).toContainText(`TL ${lead}`);
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoSideways(page, `${at} at ${width}`);
+      expect(await sticksOut(card), `${at} at ${width}`).toEqual([]);
+    }
+  };
+
+  // Through links: a page load would open the simulated data again, without the new name.
+  await members.getByRole('table').getByRole('link').first().click();
+  await expectInCard(page.getByRole('region', { name: / RM$/ }), 'the page of an RM');
+  await page.getByRole('link', { name: 'Tổng quan' }).click();
+  await pickScope(page, { team: 'Bình Minh' });
+  await expectInCard(page.getByRole('region', { name: 'RM của team Bình Minh' }), 'Tổng quan');
+});
+
 test('a team of 160 letters keeps So sánh team of Tổng quan in the window', async ({ page }) => {
   await page.goto('/#/team');
   const team = unbroken('W', 160);

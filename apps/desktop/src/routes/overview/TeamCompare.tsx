@@ -78,7 +78,8 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
             {mtd && ` ${t('overview.compare.mtd')}`}
           </span>
         )}
-        <span className={`${BLOCK_NOTE} ml-auto`}>{view.hint}</span>
+        {/* It may end in the name of the TL, which breaks too (T-663). */}
+        <span className={`${BLOCK_NOTE} ml-auto min-w-0 wrap-anywhere`}>{view.hint}</span>
       </div>
       <table aria-label={view.title} className="w-full border-collapse text-sm">
         <thead>

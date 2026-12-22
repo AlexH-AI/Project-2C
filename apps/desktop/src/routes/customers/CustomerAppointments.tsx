@@ -3,7 +3,7 @@ import type { AppointmentRecord } from '@p2c/db';
 import { appointmentGroup, type CalendarDate, type StageTransition } from '@p2c/domain';
 import { DataTable, StateNote, type DataTableColumn } from '@p2c/ui';
 import { joinParts, t, tableMore } from '../../i18n';
-import { TypedText } from '../../shell/NameMask';
+import { TypedText, useMasked } from '../../shell/NameMask';
 import { dayText, isPastOrToday, withTime, writtenDay } from '../appointments/appointment-form';
 import {
   outcomeResolver,
@@ -82,6 +82,7 @@ export function CustomerAppointments({
   today: CalendarDate;
   onNext: (from: AppointmentRecord) => void;
 }) {
+  const masked = useMasked();
   const rows = useMemo(() => {
     const outcome = outcomeResolver({ appointments, transitions });
     // Latest first, so two on one day (which the date sort keeps in this order) stay newest first.
@@ -147,8 +148,12 @@ export function CustomerAppointments({
       kind: 'text',
       value: (r) => r.appointment.note,
       // A link with nowhere to break would stretch the column over the next card (DR6-117).
+      // Cut to one line, its title reads it whole, the dots while the mask is on (T-663).
       cell: (r) => (
-        <span className="line-clamp-1 wrap-anywhere text-fg-2">
+        <span
+          title={masked.text(r.appointment.note)}
+          className="line-clamp-1 wrap-anywhere text-fg-2"
+        >
           <TypedText text={r.appointment.note} />
         </span>
       ),

@@ -329,7 +329,7 @@ function RmPageBody({ id }: { id: string }) {
           <h2 id="rm-page-name" className={`${HEADING} wrap-anywhere`}>
             {rm.name} <span className={BADGE}>{t('rmPage.role')}</span>
           </h2>
-          <p className="m-0 mt-1 text-sm text-fg-2 tabular-nums">
+          <p className="m-0 mt-1 text-sm wrap-anywhere text-fg-2 tabular-nums">
             {/* The team as Team & nhân sự draws it, icon and colour (C3, mockup #rm). */}
             {team && (
               <>
