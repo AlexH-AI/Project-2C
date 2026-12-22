@@ -569,9 +569,9 @@ Owner 21/12/2026, chat ở Home PC (phiên thường, Gemini Helium, sau khi T-6
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/decisions/README.md` (dòng ADR-0001), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `.agents/skills/agy-issues/SKILL.md`, `docs/setup/agy-issues.md`, `tools/neon-review-core.mjs`, `tools/pr-core.mjs`, `tools/pr-status.mjs` và `tools/merge-pr.mjs` (chú thích) sửa theo phụ lục này.
 
-## Phụ lục — repo chỉ giữ phần đang hiệu lực, một PR sổ mỗi đợt (M23 — G1, Owner bảo làm 22/12/2026, duyệt chữ ở PR của T-666 · #2037, #2038)
+## Phụ lục — repo chỉ giữ phần đang hiệu lực, một PR sổ mỗi đợt (M23 — Accepted G1, Owner quyết 22/12/2026 · T-666 #2037, T-667 #2038)
 
-Owner 22/12/2026, chat ở Home PC, sau khi Claude đo số PR docs: "không cần phải đợi sau v1, vì giờ không xử lý luôn để tới phát hành thì lượng pr docs vẫn sẽ nở thêm nhiều". Nguyên văn đủ ở thân #2037.
+Owner 22/12/2026, chat ở Home PC, sau khi Claude đo số PR docs: "không cần phải đợi sau v1, vì giờ không xử lý luôn để tới phát hành thì lượng pr docs vẫn sẽ nở thêm nhiều". Nguyên văn đủ ở thân #2037. Owner duyệt G1 cùng ngày, trên PR #2039: "Duyệt M23" (https://github.com/AlexH-AI/Project-2C/issues/2037#issuecomment-7957403462).
 
 - **Số đo** (`main` `9ccd0bf2`, từ 01/12/2026): 279 PR đã merge, trong đó 150 PR chỉ sửa hoặc xoay vòng sổ ghi chú, 123 trong số đó chép lại ghi chú đã có trong comment REVIEW. PROJECT-STATE 300 KB, spec Phase 6 phản hồi 513 KB. Ba lần gom sổ 19, 20 và 22/12 ra 30 Issue, 6 Issue có mục Medium hoặc Low ở trục D.
 - **Nguyên nhân:** một quyết định khi ra Issue được kể ở bốn nơi (comment GitHub, PROJECT-STATE, spec §10.1, spec §12.2); mỗi review kéo theo một PR sổ; và mọi ghi chú, kể cả Nit, phải thành việc trước v1.0 (M14).
