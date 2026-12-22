@@ -193,8 +193,7 @@ export function DataTable<Row extends RowData>({
     (id) => table.getRowModel().rows.findIndex((row) => row.id === id),
   );
   if (now !== shown) setShown(now);
-  // React throws away a draw that sets its state and draws again: that one builds no row added.
-  const limit = Math.min(shown.limit, now.limit);
+  const { limit } = now;
 
   const textAlign = (column: DataTableColumn<Row>) =>
     column.align === 'end' ? 'text-right' : 'text-left';
@@ -218,7 +217,8 @@ export function DataTable<Row extends RowData>({
   const { headers, visible, foot } = tableView(
     columns,
     (id) => table.getColumn(id)?.getIsSorted() ?? false,
-    table.getRowModel().rows,
+    // React throws away a draw that sets its state and draws again: that one builds no row.
+    now === shown ? table.getRowModel().rows : [],
     limit,
   );
 

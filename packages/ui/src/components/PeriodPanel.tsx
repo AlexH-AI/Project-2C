@@ -186,7 +186,7 @@ export function PeriodPanel({
               }}
               className={`cursor-pointer rounded-control-sm text-sm tabular-nums ${kind === 'day' ? 'h-8' : 'h-8.5'} ${
                 cell.chosen
-                  ? 'bg-accent-soft font-semibold text-accent'
+                  ? 'bg-accent-soft font-semibold text-accent forced-colors:chosen-system'
                   : 'text-fg-2 hover:bg-fill-2 hover:text-fg'
               } ${cell.now ? 'inset-ring inset-ring-date-today' : ''} ${RING}`}
             >

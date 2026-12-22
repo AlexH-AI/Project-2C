@@ -611,7 +611,7 @@ function DayButton({
   // A day of the period in another month says which month, and picking it moves the calendar there.
   const otherMonth = cell.inPeriod && !cell.inMonth;
   const background = picked
-    ? 'bg-accent-soft'
+    ? 'bg-accent-soft forced-colors:chosen-system'
     : cell.inPeriod
       ? 'bg-period-band'
       : weekend

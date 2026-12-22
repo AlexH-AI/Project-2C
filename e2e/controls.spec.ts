@@ -7,9 +7,11 @@ import {
   gotoSetup,
   lowestContrast,
   markOs,
+  periodLayer,
   pickScope,
   recordMoves,
   scopePill,
+  seededCustomer,
   token,
 } from './support';
 
@@ -25,11 +27,11 @@ const BORDER_STRONG = 'rgb(52, 66, 90)';
 const HAIRLINE = 'rgba(255, 255, 255, 0.09)';
 const SHRUNK = 'matrix(0.96, 0, 0, 0.96, 0, 0)';
 
-/** The colour a token paints, as the browser writes a computed colour. */
+/** The colour a token (`--text`) or the system (`Highlight`) paints, as a browser computes it. */
 const painted = (page: Page, name: string) =>
   page.evaluate((name) => {
     const probe = document.body.appendChild(document.createElement('i'));
-    probe.style.color = `var(${name})`;
+    probe.style.color = name.startsWith('--') ? `var(${name})` : name;
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
@@ -422,6 +424,119 @@ test('under a contrast theme of Windows the choice picked stands apart from the 
 
   await page.emulateMedia({ forcedColors: 'none' });
   expect(await looks(groups[0]!)).toEqual(usual);
+});
+
+/** What says an item is the one chosen; `aria-current="date"` says today. */
+const CHOSEN =
+  '[aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-current="true"]';
+
+/**
+ * How the items chosen, and the others, are drawn once their colours have settled: each by itself,
+ * then all it holds, the gold bar of Windows 11 (`::before`) too.
+ */
+const drawn = (items: Locator) =>
+  items.evaluateAll(async (all, chosen) => {
+    const moves = all.flatMap((item) => item.getAnimations({ subtree: true }));
+    await Promise.all(moves.map((move) => move.finished.catch(() => {})));
+    const look = (item: Element) => {
+      const { backgroundColor, color, outline } = getComputedStyle(item);
+      const inside = [...item.querySelectorAll('*')];
+      const bars = [item, ...inside].map((node) => getComputedStyle(node, '::before'));
+      const held = [
+        ...inside.map((node) => getComputedStyle(node)),
+        ...bars.filter(({ content }) => content !== 'none'),
+      ].map((s) => `${s.color} ${s.borderTopColor} ${s.backgroundColor} ${s.backgroundImage}`);
+      return { fill: backgroundColor, words: color, outline, held };
+    };
+    return {
+      picked: all.filter((item) => item.matches(chosen)).map(look),
+      others: all.filter((item) => !item.matches(chosen)).map(look),
+    };
+  }, CHOSEN);
+
+/** On each screen, the lists and tables where one item is the one chosen. */
+const CHOICES: Record<string, (page: Page) => Promise<Locator[]>> = {
+  appointments: async (page) => {
+    await pickScope(page, { team: 'Bình Minh' });
+    const rows = page.getByRole('table', { name: 'Danh sách lịch hẹn' }).locator('tbody tr');
+    await rows.nth(1).getByRole('button').first().click();
+    return [
+      page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link'),
+      page.getByRole('radiogroup', { name: 'Loại kỳ' }).getByRole('radio'),
+      page.getByRole('region', { name: /^RM của team/ }).getByRole('button'),
+      // Today, with appointments still to come: their dots are rings.
+      page.getByRole('region', { name: /^Lịch tháng/ }).getByRole('button'),
+      rows,
+    ];
+  },
+  customers: async (page) => {
+    await (await seededCustomer(page, 'Phan Thanh Bình')).click();
+    return [page.getByRole('table', { name: 'Lịch sử phân tích' }).locator('tbody tr')];
+  },
+  overview: async (page) => [(await periodLayer(page)).getByRole('group').getByRole('button')],
+  reports: async (page) => {
+    const buttons = page.getByRole('button', { name: /^(Xem bản in|In…)$/ });
+    await buttons.first().click();
+    return [buttons];
+  },
+  settings: async (page) => {
+    await page.getByRole('button', { name: /^Tìm hay chạy lệnh/ }).click();
+    const sections = page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button');
+    return [sections, page.getByRole('option')];
+  },
+  team: async (page) => [
+    page.getByRole('region', { name: 'Team', exact: true }).getByRole('button'),
+  ],
+};
+
+for (const [screen, open] of Object.entries(CHOICES)) {
+  test(`under a contrast theme of Windows the item chosen stands apart on ${screen} (T-664)`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === 'webkit', 'forced-colors is emulated on Chromium only');
+    await page.goto(`/#/${screen}`);
+    for (const items of await open(page)) {
+      await expect(items.and(page.locator(CHOSEN))).toHaveCount(1);
+      const usual = await drawn(items);
+      await page.emulateMedia({ forcedColors: 'active' });
+      const fill = await painted(page, 'Highlight');
+      const words = await painted(page, 'HighlightText');
+      const { picked, others } = await drawn(items);
+      // A row of a table keeps the look of its labels and buttons: it has an edge, not a fill.
+      const row = await items.first().evaluate((item) => item.matches('tr'));
+      const marked = row ? { outline: `2px solid ${fill}` } : { fill, words };
+      expect.soft(picked, String(items)).toMatchObject([marked]);
+      const plain = `${words} ${words} rgba(0, 0, 0, 0) none`;
+      if (!row) expect.soft(picked[0]!.held.filter((one) => one !== plain)).toEqual([]);
+      expect(others.length).toBeGreaterThan(0);
+      for (const one of others) expect.soft(row ? one.outline : one.fill).not.toContain(fill);
+      await page.emulateMedia({ forcedColors: 'none' });
+      expect(await drawn(items)).toEqual(usual);
+    }
+  });
+}
+
+test('under a contrast theme the ring of the keyboard is inside the fill of the item chosen (T-664)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'forced-colors is emulated on Chromium only');
+  await page.goto('/#/overview');
+  const layer = await periodLayer(page);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const words = await painted(page, 'HighlightText');
+  // 2 px of the fill on either side of it: at its edge it would only make the item look smaller.
+  for (const item of [
+    layer.getByRole('radio', { checked: true }),
+    layer.getByRole('group').getByRole('button', { pressed: true }),
+  ]) {
+    await item.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(item).toBeFocused();
+    await expect(item).toHaveCSS('outline-color', words);
+    await expect(item).toHaveCSS('outline-offset', '-4px');
+  }
 });
 
 /** The label of a field as mockup components.html 02 draws it, its * gold. */
