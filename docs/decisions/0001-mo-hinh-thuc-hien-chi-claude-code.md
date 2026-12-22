@@ -596,6 +596,8 @@ Owner 22/12/2026, chat ở Home PC, sau khi Claude đo số PR docs: "không c�
 
 `docs/PROJECT-STATE.md`, spec Phase 6 phản hồi (§10, §12, dòng "Trạng thái", tiêu đề các bảng Issue), `docs/README.md`, `docs/decisions/README.md` (dòng ADR-0001), `CLAUDE.md` (Quy tắc Owner đã chốt) và `.claude/commands/handoff.md` sửa theo phụ lục này.
 
+**Cách làm luật 5–8 (T-667 #2038):** `tools/notes-collect.mjs` gom ghi chú từ mọi vòng REVIEW của các PR merge sau dòng mốc ở đầu sổ, dòng sai khuôn là lỗi; `tools/notes-for.mjs` in kèm ghi chú chưa vào sổ; `merge-pr` chặn PR thêm một dòng quyết định quá 300 ký tự vào PROJECT-STATE (luật 2). Skill `auto-issues`, `agy-issues` (§2, §3.5–§3.7, §6), `review-pr` (§3.A, §4), `CLAUDE.md`, mẫu Issue / PR, `docs/agents/issue-tracker.md`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/commands/session-start.md`, spec §12 và đầu sổ ghi chú sửa theo.
+
 ## Hiệu lực các phụ lục (bảng tra, T-642)
 
 Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
@@ -617,13 +619,13 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Câu "khi CI xanh" của gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15 (review chạy khi có head mới). Gạch "Giữ nguyên", câu "agent ngoài Claude không viết code": xem M19. |
 | M12 | Lượt 5 | Đã xong: chỉ áp cho lượt 5, đã chạy (tổng hợp 05/11/2026). |
 | M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. |
-| M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực tới PR của T-667 #2038; từ đó "Mọi mục làm trước v1.0" và cách gom sổ theo nhãn sửa bởi M23 (luật 5–7). |
+| M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực: mỗi mục OPEN một nhãn đích, chỉ Owner chuyển sang ACCEPTED. "Mọi mục làm trước v1.0", tên DS mới và cách gom sổ theo nhãn sửa bởi M23 (luật 5–7). |
 | M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
 | M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
 | M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
-| M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. |
-| M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
+| M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. "Issue xong khi PR sổ đã merge" và PR sổ sau từng PR của `docs-ses` sửa bởi M23 (luật 5): Issue xong khi PR đã merge, một PR sổ ở cuối đợt. |
+| M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. PR sổ: như M18, sửa bởi M23 (luật 5). Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
 | M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). |
-| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8) từ PR của T-667 #2038. |
+| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8). |
 | M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
-| M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Luật 1–4 từ PR của T-666 #2037; luật 5–9 từ PR của T-667 #2038. |
+| M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Còn hiệu lực, đủ chín luật (1–4 từ PR của T-666 #2037, 5–9 từ PR của T-667 #2038). |

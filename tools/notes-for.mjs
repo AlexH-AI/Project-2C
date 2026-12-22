@@ -8,11 +8,14 @@
 //   node tools/notes-for.mjs --pr <N>                 the PR's files
 //   node tools/notes-for.mjs --files <path|glob>...   while writing an Issue
 //
-// Reads the ledger of the checkout it runs in. The PR answers each "Trùng file" note in its
-// "Ghi chú OPEN liên quan" section; review-pr checks that with --pr. Pure part: notes-core.mjs.
+// Reads the ledger of the checkout it runs in, then from GitHub the notes of the PRs merged since
+// that the ledger does not hold yet (T-667, notes-collect-core.mjs); without GitHub it says that part
+// is missing and lists the rest. The PR answers each "Trùng file" note in its "Ghi chú OPEN liên
+// quan" section; review-pr checks that with --pr. Pure part: notes-core.mjs.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { errorLine, loadUncollected, markOf, pendingNotes } from './notes-collect-core.mjs';
 import {
   allowedPatterns,
   formatRelated,
@@ -77,6 +80,22 @@ function targetsOf(argv, root, files) {
   return null;
 }
 
+/**
+ * The notes of the PRs merged after the ledger's mark, as `openNotes` gives the ledger's, and what
+ * of them is missing: all, without GitHub or a mark, or the lines that cannot be read.
+ */
+function uncollected(ledger, files) {
+  try {
+    const mark = markOf(ledger);
+    const collected = loadUncollected({ mark, gh: (args) => JSON.parse(gh(args)) });
+    const missing = collected.flatMap((c) => c.errors.map((e) => errorLine(c, e)));
+    return { notes: pendingNotes(collected, files), missing };
+  } catch (error) {
+    const missing = [`không đọc được ghi chú của PR chưa vào sổ (${error.message}).`];
+    return { notes: [], missing };
+  }
+}
+
 function main() {
   const root = git(['rev-parse', '--show-toplevel']).trim();
   const files = lines(git(['ls-files'], root));
@@ -85,12 +104,16 @@ function main() {
     process.stderr.write(`${USAGE}\n`);
     process.exit(2);
   }
-  const notes = openNotes(readFileSync(join(root, REVIEW_NOTES), 'utf8'), files);
+  const ledger = readFileSync(join(root, REVIEW_NOTES), 'utf8');
+  const pending = uncollected(ledger, files);
+  const notes = [...openNotes(ledger, files), ...pending.notes];
   const commit = git(['rev-parse', '--short', 'HEAD'], root).trim();
-  const head = `Ghi chú OPEN của ${REVIEW_NOTES} @ ${commit}, theo ${asked.source}.`;
+  const head = `Ghi chú OPEN của ${REVIEW_NOTES} @ ${commit} và của PR chưa vào sổ, theo ${asked.source}.`;
   const related = relatedNotes(notes, asked.targets);
   const labelled = asked.issue ? labelledNotes(notes, asked.issue) : [];
   process.stdout.write(`${formatRelated({ ...related, labelled }, head, asked.hint)}\n`);
+  if (pending.missing.length)
+    process.stdout.write(`\nDANH SÁCH THIẾU:\n${pending.missing.join('\n')}\n`);
 }
 
 main();

@@ -21,8 +21,9 @@
 // without the build-mac label, a build-mac PR has no macOS build that passed on its head (only
 // skipped runs of macos.yml, or none yet; Mac-6, ADR-0019 §8), the base got code
 // since the base its CI tested (a re-run tests the old one, DR6-57) or not every commit it got
-// since was read (DR6-85), the risk is not low without --owner, the base is not main, or a PR is
-// stacked on it without --merge. The merge itself pins the head (`gh pr merge --match-head-commit`).
+// since was read (DR6-85), it adds a decision over 300 characters to docs/PROJECT-STATE.md
+// (ADR-0001 M23), the risk is not low without --owner, the base is not main, or a PR is stacked on
+// it without --merge. The merge itself pins the head (`gh pr merge --match-head-commit`).
 //
 // Clean-up, right after the merge (Owner decision 28/09/2026):
 //   1. git fetch origin --prune

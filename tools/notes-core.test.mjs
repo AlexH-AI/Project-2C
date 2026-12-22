@@ -406,6 +406,27 @@ describe('formatRelated', () => {
     expect(lines.at(-1)).toBe(hint);
   });
 
+  it('names a note the ledger does not hold yet by its PR, not by a line (T-667)', () => {
+    const line = 'chưa vào sổ, PR #9 (mục 1)';
+    const note = { line, text: '**[T-9 #77]** Low / E · `a.mjs:1`: x.', paths: ['a.mjs'] };
+    const ledgerNote = { ...note, line: 12 };
+    const text = formatRelated(
+      { exact: [ledgerNote, note], area: [note], labelled: [note] },
+      head,
+      hint,
+    );
+    expect(text.split('\n').filter((l) => l.startsWith('- '))).toEqual([
+      '- L12 `a.mjs`: **[T-9 #77]** Low / E · `a.mjs:1`: x.',
+      '- chưa vào sổ, PR #9 (mục 1) `a.mjs`: **[T-9 #77]** Low / E · `a.mjs:1`: x.',
+    ]);
+    const others = formatRelated(
+      { exact: [], area: [{ ...note, text: 'x' }], labelled: [] },
+      head,
+      hint,
+    );
+    expect(others).toContain('- chưa vào sổ, PR #9 (mục 1) `a.mjs`');
+  });
+
   it('does not cut a note inside a code span', () => {
     const text = `Mùi: ${'x'.repeat(130)} \`remove_interrupted_backups\` lặp.`;
     const [, , , line] = formatRelated(
@@ -505,6 +526,11 @@ describe('hintFor', () => {
     expect(text).toContain('[<tên việc>]');
     expect(text).not.toContain('<issue>');
     expect(text).not.toMatch(/\[T-… #/);
+  });
+
+  it('says that a task fixes the notes "[khi sửa file]" of the files it changes (M23, rule 6)', () => {
+    for (const mode of ['issue', 'files', 'diff', 'pr'])
+      expect(hintFor(mode, 77), mode).toContain('[khi sửa file]');
   });
 
   it('tells a PR how to answer each note, and review how to check it', () => {

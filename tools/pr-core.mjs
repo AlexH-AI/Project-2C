@@ -64,6 +64,36 @@ export const REVIEW_NOTES = 'docs/state/review-notes.md';
 /** True when the PR only writes the review notes ledger, so needs no REVIEW. */
 export const isNotesOnly = (paths) => paths.length > 0 && paths.every((p) => p === REVIEW_NOTES);
 
+// The file of the Owner's decisions about the product: one line each, at most this long; the story
+// stays in the comment it links to (ADR-0001 appendix M23, rules 1 and 2).
+export const PROJECT_STATE = 'docs/PROJECT-STATE.md';
+const DECISIONS = '## Current OWNER decisions';
+const DECISION_MAX = 300;
+
+/**
+ * The lines over DECISION_MAX that a PR adds to the decisions of PROJECT_STATE, by their number at
+ * the head: `patch` is GitHub's diff of the file, `text` the file at the head. Null when it cannot
+ * tell: GitHub leaves out the patch of a large diff.
+ */
+export function longDecisions({ patch, text }) {
+  const lines = text.split(/\r?\n/);
+  const start = lines.indexOf(DECISIONS);
+  if (!patch || start < 0) return null;
+  const next = lines.findIndex((line, i) => i > start && /^##/.test(line));
+  const long = [];
+  let at = 0;
+  for (const line of patch.split('\n')) {
+    const hunk = /^@@ -\S+ \+(\d+)/.exec(line);
+    if (hunk) at = Number(hunk[1]) - 1;
+    else if (/^[+ ]/.test(line)) {
+      at += 1;
+      const decision = at > start + 1 && (next < 0 || at <= next);
+      if (line[0] === '+' && decision && [...lines[at - 1]].length > DECISION_MAX) long.push(at);
+    }
+  }
+  return long;
+}
+
 /**
  * The PR's file paths, a renamed file under its old path too (code renamed to docs/ is code),
  * whether all `changedFiles` were read (one per file, renamed or not), and docs-only / notes-only:
@@ -214,7 +244,8 @@ export function mergeSteps(pr, { owner, mode }) {
  * Every reason merge-pr must not merge the PR; empty means it may.
  * `pr` is `gh pr view --json` output (with `body`: a PR of auto-issues or agy-issues needs the
  * final REVIEW of its head, ADR-0001 M17, M20, M22) with `files` read in full (REST) as
- * [{ path, previousPath }], previousPath null unless renamed; `ctx` is { owner,
+ * [{ path, previousPath }], previousPath null unless renamed, and `projectState` for longDecisions
+ * when it changes that file; `ctx` is { owner,
  * mode: 'squash'|'merge', stacked: numbers of open PRs based on this branch, baseMerged: when
  * base is not main, testedBase: the SHA of the base CI tested (TESTED_BASE), null when unknown,
  * mainSince: the base's commits read since testedBase, as [{ sha, files }], mainTotal: how many
@@ -255,6 +286,18 @@ export function mergeBlockers(
     !finalReview(pr.comments, pr.headRefOid, { label: requiredSecondLabel(pr.body) })
   )
     blockers.push(notFinal(pr.comments, pr.headRefOid, requiredSecondLabel(pr.body)));
+
+  if (pr.projectState) {
+    const long = longDecisions(pr.projectState);
+    if (!long)
+      blockers.push(
+        `Could not read what the PR adds to the decisions of ${PROJECT_STATE}: check by hand.`,
+      );
+    else if (long.length)
+      blockers.push(
+        `${PROJECT_STATE} line ${long.join(', ')}: a decision is one line of at most ${DECISION_MAX} characters (ADR-0001 M23), the story goes to the "Quyết định Owner" comment.`,
+      );
+  }
 
   if (!docsOnly) {
     const rollup = pr.statusCheckRollup ?? [];

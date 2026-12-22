@@ -37,6 +37,10 @@ const PR = {
 const JQ = {
   '.[] | {path: .filename, previousPath: .previous_filename}': (files) =>
     files.map((f) => ({ path: f.filename, previousPath: f.previous_filename ?? null })),
+  '.[] | select(.filename == "docs/PROJECT-STATE.md") | {patch}': (files) =>
+    files
+      .filter((f) => f.filename === 'docs/PROJECT-STATE.md')
+      .map(({ patch = null }) => ({ patch })),
   '.files[] | .filename, (.previous_filename // empty)': (commit) =>
     commit.files.flatMap((f) => [
       f.filename,
@@ -87,6 +91,11 @@ function fakeGh({
     if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ ...PR, ...pr });
     if (args[0] === 'pr' && args[1] === 'list') return '[]';
     const path = args.find((a) => a.startsWith('repos/'));
+    if (path.includes('/contents/')) {
+      expect(path).toMatch(new RegExp(`/docs/PROJECT-STATE\\.md\\?ref=${HEAD}$`));
+      expect(args).toContain('Accept: application/vnd.github.raw');
+      return `## Current OWNER decisions\n${'x'.repeat(301)}\n`;
+    }
     if (path.endsWith('/check-runs/77/annotations')) {
       return JSON.stringify([
         [{ annotation_level: 'notice', title: TESTED_BASE, message: TESTED }],
@@ -322,5 +331,23 @@ describe('formatStatus', () => {
     const text = formatStatus(loaded);
     expect(text).toContain('  review   PASS @1111111, level low (review notes only: not needed)\n');
     expect(text).toContain('  merge    ready: node tools/merge-pr.mjs 9');
+  });
+});
+
+describe('loadPr: the decisions of PROJECT-STATE (ADR-0001 M23, T-667)', () => {
+  const opts = { owner: false, mode: 'squash' };
+
+  it('refuses a PR that adds a decision over 300 characters', () => {
+    const patch = `@@ -1 +1,2 @@\n ## Current OWNER decisions\n+${'x'.repeat(301)}`;
+    const files = [{ filename: 'docs/PROJECT-STATE.md', patch }];
+    vi.mocked(run).mockImplementation(fakeGh({ files }));
+    expect(loadedBlockers(loadPr('9'), opts)).toEqual([
+      expect.stringMatching(/^docs\/PROJECT-STATE\.md line 2: /),
+    ]);
+  });
+
+  it('reads nothing more for a PR that leaves the file alone', () => {
+    vi.mocked(run).mockImplementation(fakeGh({}));
+    expect(loadPr('9').pr.projectState).toBeUndefined();
   });
 });

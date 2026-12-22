@@ -10,7 +10,7 @@ Closes #
 
 ## Ghi chú OPEN liên quan
 
-<!-- `node tools/notes-for.mjs --diff`: mỗi mục "Trùng file" một dòng, `L<dòng>` + đầu mục → đã sửa, hoặc để lại + lý do. Mục mang nhãn của Issue này ([T-… #<issue>], tìm cả mục không trùng file: `rg -n "#<issue>\]" docs/state/review-notes.md`) phải đã sửa; vượt cỡ hay cần cổng G… thì ghi nhãn đích mới cùng loại (PR sổ đổi nhãn). Mục mang nhãn việc khác: "để lại → <nhãn>". Không có mục nào: ghi "Không có". Thiếu dòng là mục chặn của review; mục đã sửa chuyển sang RESOLVED ở PR sổ sau review (T-261). -->
+<!-- `node tools/notes-for.mjs --diff`: mỗi mục "Trùng file" một dòng, `L<dòng>` (hay PR #N và số mục, khi chưa vào sổ) + đầu mục → đã sửa, đã hết: PR #N (PR khác đã sửa), hoặc để lại + lý do. Mục mang nhãn của Issue này ([T-… #<issue>], cả mục không trùng file: nhóm "Mang nhãn của Issue" của `node tools/notes-for.mjs <issue>`) phải đã sửa; vượt cỡ hay cần cổng G… thì ghi nhãn đích mới cùng loại. Mục mang nhãn [khi sửa file]: đã sửa, hoặc để lại + lý do. Mục mang nhãn việc khác: "để lại → <nhãn>". Không có mục nào: ghi "Không có". Thiếu dòng là mục chặn của review; PR sổ cuối đợt chuyển mục đã sửa sang RESOLVED (T-261, ADR-0001 M23). -->
 
 -
 

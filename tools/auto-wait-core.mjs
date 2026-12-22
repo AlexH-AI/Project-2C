@@ -317,8 +317,9 @@ export function fixState(pr, { not, branch = () => null }) {
 /**
  * The latest REVIEW comment, once it names `sha` (default: the head) and no XIN XEM LẠI for that
  * head came after it (askedAgain). With `final`, only once it is the final REVIEW of that head
- * (finalReview, ADR-0001 M17, M20): `files()` gives the PR's files, read only when the REVIEW is
- * not final otherwise, since a docs-only PR gets no second review.
+ * (finalReview, ADR-0001 M17, M20, M22): the report it checked is REVIEW-NEON or REVIEW-GPT, on a PR
+ * of agy-issues REVIEW-GPT alone (T-658). `files()` gives the PR's files, read only when the REVIEW
+ * is not final otherwise, since a docs-only PR gets no second review.
  */
 export function reviewState(pr, { sha = null, final = false, files = () => [] } = {}) {
   const stop = notOpen(pr);
@@ -395,7 +396,7 @@ export function reopensAt(state) {
 }
 
 /**
- * The second review of the head, or of `sha` (ADR-0001 M17, M20), as `node tools/neon-review.mjs
+ * The second review of the head, or of `sha` (ADR-0001 M17, M20, M22), as `node tools/neon-review.mjs
  * status` reads it: `status(sha)` gives its exit code, state and the reviewer of the run that
  * decides (statusLine; null when it cannot tell). Its state file decides, not the comments alone:
  * only the report its own run posted counts while this machine has a run of that head (review
@@ -403,8 +404,10 @@ export function reopensAt(state) {
  * stopped; something to look at when the head has no run (with `newest`, naming the newest run on
  * this machine, whose reviewer the orchestrator starts, auto-issues §2) or when Neon's quota gives
  * no time; switch when Neon waits for a quota that reopens more than SWITCH_AFTER_MS after `now`
- * (M20); a wait while the run goes on or waits for the quota, GPT's however long. Any other exit
- * (a read that failed) is thrown, for waitFor to count.
+ * (M20); a wait while the run goes on or waits for the quota, GPT's however long. On a PR of
+ * agy-issues, whose second reviewer is GPT alone (M22, T-658), any run of Neon is a switch,
+ * whatever its state. A dry run that posted no report counts as no run. Any other exit (a read that
+ * failed) is thrown, for waitFor to count.
  */
 function noRun(at, newest) {
   let last = '';
