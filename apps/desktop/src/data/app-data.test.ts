@@ -115,6 +115,31 @@ async function fileIn(currency: 'USD' | 'VND'): Promise<Uint8Array> {
   return db.export();
 }
 
+/**
+ * Runs `call` with the database the app opens its data on out of memory from its first query on:
+ * `call` must be refused with that error. Returns that database.
+ */
+async function refusedOutOfMemory(call: () => Promise<unknown>): Promise<Database> {
+  const { openDatabase: open } = await vi.importActual<typeof import('@p2c/db')>('@p2c/db');
+  const opened: Database[] = [];
+  vi.mocked(openDatabase).mockImplementation(async (options) => {
+    const db = await open(options);
+    if (!options?.persist) return db;
+    opened.push(db);
+    vi.spyOn(db.sqlite, 'prepare').mockImplementation(() => {
+      throw new Error('out of memory');
+    });
+    return db;
+  });
+  try {
+    await expect(call()).rejects.toThrow('out of memory');
+  } finally {
+    vi.mocked(openDatabase).mockImplementation(open);
+  }
+  expect(opened).toHaveLength(1);
+  return opened[0]!;
+}
+
 /** A promise the test settles. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -433,6 +458,17 @@ describe('openAppData', () => {
     expect((error as Error).cause).toEqual(expect.stringContaining('sqlite_autoindex_people_1'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(events).toEqual([]);
+  });
+
+  it('backs a stored file up before reading its currency, one without it included (T-661)', async () => {
+    const stored = await openDatabase();
+    stored.sqlite.run("DELETE FROM settings WHERE key = 'currency'");
+    const { storage, events } = memoryStorage(stored.export());
+
+    await expect(openAppData({ storage, today: () => TODAY })).rejects.toThrow(
+      'Not a currency of the data',
+    );
+    expect(events).toEqual(['backup']);
   });
 
   it('never backs up a file it cannot open, so a damaged file is never the newest backup', async () => {
@@ -1756,6 +1792,36 @@ describe('backup files', () => {
     ]);
   });
 
+  it.each<[string, (app: AppData, preview: BackupPreview) => Promise<unknown>]>([
+    ['Nhập backup', (app, preview) => app.importBackup(preview)],
+    ['Nạp lại', (app) => app.reloadDemoData()],
+  ])(
+    'reads the currency of the new data before writing it: unread, %s leaves the data as it was, still saving (review of PR 2001)',
+    async (_, replace) => {
+      const text = await backupOf(['Sao Mai']);
+      const { storage, events, saves } = memoryStorage();
+      const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
+      const preview = await app.readBackup(text);
+      await app.saves.idle();
+      const [before, generation] = [app.db(), app.generation()];
+      events.length = 0;
+
+      const unread = await refusedOutOfMemory(() => replace(app, preview));
+      await app.saves.idle();
+      expect(events).toEqual(['backup']);
+      expect(app.db()).toBe(before);
+      expect([app.currency, app.generation(), app.replacing()]).toEqual(['VND', generation, false]);
+      expect(() => unread.sqlite.exec('SELECT 1')).toThrow();
+
+      app.run((db) => createTeam(db, { name: 'Hừng Đông' }));
+      await app.saves.flush();
+      expect(teamNames(await openDatabase({ bytes: saves.at(-1) }))).toEqual([
+        'Hừng Đông',
+        'Seed 27/09/2026',
+      ]);
+    },
+  );
+
   it('refuses to import while the last save failed', async () => {
     const text = await backupOf(['Sao Mai']);
     const { storage, events, failSave } = memoryStorage();
@@ -1981,6 +2047,27 @@ describe('startAppData: the setup of a new database (G-08a)', () => {
 
     const app = await setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } });
     expect([events, saves.length, app.currency, appLanguage()]).toEqual([['save'], 1, 'USD', 'en']);
+  });
+
+  it('reads the currency of the new data before writing it: unread, nothing is saved and finish can be tried again (review of PR 2001)', async () => {
+    const { events, saves, language, setup } = await firstStart();
+    const finish = () =>
+      setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } });
+
+    const unread = await refusedOutOfMemory(finish);
+    expect([events, language.items.size, dataCurrency(), appLanguage()]).toEqual([
+      [],
+      0,
+      'VND',
+      'vi',
+    ]);
+    expect(() => unread.sqlite.exec('SELECT 1')).toThrow();
+
+    const app = await finish();
+    expect([events, app.currency, appLanguage()]).toEqual([['save'], 'USD', 'en']);
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+    expect(teamNames(await openDatabase({ bytes: saves.at(-1) }))).toEqual(['Sao Mai']);
   });
 
   it('closes the newly opened database and does not open the app when saving fails (review of PR 1953)', async () => {
@@ -2270,6 +2357,31 @@ describe('startOver: Thiết lập lại từ đầu (G-09a)', () => {
     expect([getCurrency(file), teamNames(file)]).toEqual([
       'VND',
       [...before, 'Sao Mai'].sort(byName),
+    ]);
+  });
+
+  it('reads the currency of the new data before writing it: unread, the file and the data are as they were (review of PR 2001)', async () => {
+    const { app, events, saves } = await onFile();
+    const before = app.db();
+    const names = teamNames(before);
+    const generation = app.generation();
+    const startOver = await app.startOver();
+
+    const unread = await refusedOutOfMemory(() =>
+      startOver.setup.finish({ language: 'en', currency: 'USD', source: { kind: 'blank' } }),
+    );
+    expect(events).toEqual(['backup']);
+    expect(app.db()).toBe(before);
+    expect([app.currency, app.generation(), app.replacing()]).toEqual(['VND', generation, true]);
+    expect(() => unread.sqlite.exec('SELECT 1')).toThrow();
+
+    startOver.back();
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    await app.saves.idle();
+    const file = await openDatabase({ bytes: saves.at(-1) });
+    expect([getCurrency(file), teamNames(file)]).toEqual([
+      'VND',
+      [...names, 'Sao Mai'].sort(byName),
     ]);
   });
 
