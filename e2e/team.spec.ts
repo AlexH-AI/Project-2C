@@ -679,6 +679,84 @@ test('both delete dialogs leave Xóa on when refused while the data is replaced 
   await page.evaluate(() => window.exe.releaseBackup());
 });
 
+/**
+ * Opens the Team screen while a reload of the simulated data is held at its backup, so that every
+ * save is refused (S2-2). Nothing in the app leaves the dialog of the reload: the address does.
+ */
+async function openTeamWhileReplacing(page: Page) {
+  await asExe(page);
+  await page.goto('/#/settings');
+  await page.reload();
+  await page.evaluate(() => window.exe.holdBackup());
+  await page.getByRole('button', { name: 'Nạp lại…' }).click();
+  await page.getByRole('textbox', { name: /^Gõ NẠP LẠI/ }).fill('NẠP LẠI');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Đang nạp lại…' })).toBeVisible();
+  await page.evaluate(() => (window.location.hash = '#/team'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team & nhân sự');
+}
+
+/** Lets the reload held end: it counts as saving, in the sidebar, until saves go through again. */
+async function endReplacing(page: Page) {
+  const saving = page.getByText('Đang lưu…', { exact: true });
+  await expect(saving).toBeVisible();
+  await page.evaluate(() => window.exe.releaseBackup());
+  await expect(saving).toHaveCount(0);
+}
+
+const REPLACING = 'Đang thay toàn bộ dữ liệu (Nạp lại / Nhập backup).';
+
+// Review of PR 1965: two saves with nothing changed between them can fail for two reasons, and a
+// dialog says the last one alone.
+test('9a saved again shows the failure of that save alone, not the one before beside it', async ({
+  page,
+}) => {
+  await openTeamWhileReplacing(page);
+  const dialog = await openPersonDialog(page);
+  const name = dialog.getByRole('textbox', { name: 'Họ tên' });
+  const save = dialog.getByRole('button', { name: 'Thêm' });
+  await save.click();
+  await expect(dialog.getByRole('alert')).toContainText(REPLACING);
+  await expect(name).not.toHaveAccessibleDescription(/Chưa nhập tên/);
+
+  await endReplacing(page);
+  await save.click();
+  await expect(name).toHaveAccessibleDescription(/Chưa nhập tên/);
+  await expect(dialog.getByText(REPLACING)).toHaveCount(0);
+});
+
+test('the team dialog saved again shows the failure of that save alone, under the name or the KPI', async ({
+  page,
+}) => {
+  await openTeamWhileReplacing(page);
+  await page.getByRole('button', { name: '+ Team' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Team mới' });
+  const name = dialog.getByRole('textbox', { name: 'Tên team' });
+  const kpi = dialog.getByRole('textbox', { name: /^KPI tháng 09\/2026/ });
+  const save = dialog.getByRole('button', { name: 'Tạo team' });
+  await name.fill('Thiên Hà');
+  // Past the cap, the one refusal of the KPI only a save tells (T-536).
+  await kpi.fill('2,000 tỷ');
+  await save.click();
+  await expect(dialog.getByText(REPLACING)).toBeVisible();
+  await expect(kpi).not.toHaveAttribute('aria-invalid');
+
+  await endReplacing(page);
+  await save.click();
+  await expect(kpi).toHaveAccessibleDescription(/KPI tháng tối đa 1,000 tỷ đồng/);
+  await expect(dialog.getByText(REPLACING)).toHaveCount(0);
+
+  // The other way round, and by a KPI the form itself refuses.
+  await name.fill('');
+  await save.click();
+  await expect(name).toHaveAccessibleDescription(/Chưa nhập tên/);
+  await expect(kpi).not.toHaveAttribute('aria-invalid');
+  await kpi.fill('0');
+  await save.click();
+  await expect(kpi).toHaveAccessibleDescription(/KPI tháng phải lớn hơn 0/);
+  await expect(name).not.toHaveAttribute('aria-invalid');
+});
+
 test('member columns: an RM open customers match the Customers screen', async ({ page }) => {
   await page.goto('/#/customers');
   const team = 'Bình Minh';
