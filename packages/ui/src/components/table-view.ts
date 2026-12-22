@@ -82,7 +82,8 @@ export function shownRows(
     return now;
   const place = at(choice.id);
   if (place < 0) return now;
-  const limit = Math.max(now.limit, Math.ceil((place + 1) / SHOW_MORE_STEP) * SHOW_MORE_STEP);
+  const limit =
+    place < now.limit ? now.limit : Math.ceil((place + 1) / SHOW_MORE_STEP) * SHOW_MORE_STEP;
   return { limit, key, reached: choice };
 }
 

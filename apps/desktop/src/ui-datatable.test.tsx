@@ -73,6 +73,29 @@ describe('DataTable', () => {
     expect(html).toMatch(/<tr[^>]*aria-current="true"[^>]*><td[^>]*>Tên 150</);
     expect(html).toContain('200 / 250');
   });
+
+  // The draw that finds the row starts over with the new count: what it built is thrown away
+  // (review of PR 1967).
+  it('builds each row it goes down to once, not again in the draw thrown away', () => {
+    const built = new Map<string, number>();
+    const cell = (row: Row) => {
+      built.set(row.id, (built.get(row.id) ?? 0) + 1);
+      return row.name;
+    };
+    renderToStaticMarkup(
+      <DataTable
+        label="Lịch"
+        columns={[{ id: 'name', header: 'Họ tên', kind: 'text', value: (row) => row.name, cell }]}
+        rows={Array.from({ length: 250 }, (_, at) => ({ id: `r${at}`, name: `Tên ${at}` }))}
+        getRowId={(row) => row.id}
+        selectedId="r150"
+        moreLabels={{ shown: () => '', more: () => '', all: () => '' }}
+      />,
+    );
+    expect(built.size).toBe(200);
+    const again = [...built].filter(([id, times]) => Number(id.slice(1)) >= 100 && times > 1);
+    expect(again).toEqual([]);
+  });
 });
 
 describe('DataTable with no row', () => {

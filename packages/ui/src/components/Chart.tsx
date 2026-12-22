@@ -148,7 +148,7 @@ export function Chart({
 }: ChartProps) {
   const box = useRef<HTMLDivElement>(null);
   // The `fadeKey` faded in for last: another fades in.
-  const drawnFor = useRef(0);
+  const fadedFor = useRef(0);
   const [, fail] = useState<unknown>();
 
   // Drawn anew for each option, in the same box: a fade under way on the box goes on.
@@ -197,15 +197,15 @@ export function Chart({
   // write, the period viewed picked again) keeps the fade it has.
   useEffect(() => {
     const element = box.current;
-    const before = drawnFor.current;
+    const before = fadedFor.current;
     if (!element || fadeKey === undefined || fadeKey === before) return;
-    drawnFor.current = fadeKey;
+    fadedFor.current = fadeKey;
     let fading: Animation | undefined;
     const cancel = whenPainted(() => (fading = fadeIn(element, getComputedStyle(element))));
     return () => {
       // A fade not run to its end (another key within 400 ms; StrictMode's second run; the first
       // frame not yet painted) is owed to the key that follows.
-      if (fading?.playState !== 'finished') drawnFor.current = before;
+      if (fading?.playState !== 'finished') fadedFor.current = before;
       cancel?.();
       fading?.cancel();
     };

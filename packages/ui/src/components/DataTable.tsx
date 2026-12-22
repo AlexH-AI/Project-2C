@@ -193,7 +193,8 @@ export function DataTable<Row extends RowData>({
     (id) => table.getRowModel().rows.findIndex((row) => row.id === id),
   );
   if (now !== shown) setShown(now);
-  const { limit } = now;
+  // React throws away a draw that sets its state and draws again: that one builds no row added.
+  const limit = Math.min(shown.limit, now.limit);
 
   const textAlign = (column: DataTableColumn<Row>) =>
     column.align === 'end' ? 'text-right' : 'text-left';
