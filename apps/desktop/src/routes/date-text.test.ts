@@ -4,6 +4,7 @@ import {
   periodOf,
   calendarDate,
   addDays,
+  customPeriod,
   type Language,
   type Weekday,
 } from '@p2c/domain';
@@ -17,7 +18,7 @@ import { appLanguage, setDataCurrency } from '../i18n/language';
 import { dateReading } from './appointments/AppointmentDialog';
 import { readScheduleDate } from './appointments/appointment-form';
 import { monthCellName } from './appointments/appointments-view';
-import { dateRead, dateReadText } from './date-text';
+import { datedRange, dateRead, dateReadText, monthWord, rangeStart } from './date-text';
 import { monthMark, periodName } from './overview/overview-view';
 import { PERIOD_LABELS } from './period-labels';
 
@@ -99,6 +100,36 @@ describe('golden dates as the app writes them (so-va-tien-te.md §7)', () => {
 
   it.each(written)('$id ($kind)', (row) => {
     (check[row.kind] as (row: WrittenRow) => void)(row);
+  });
+});
+
+// The days Forecast counts, from hôm nay on (T-659): the golden Y09 for a range across the new year.
+describe('a range that ends on a day with its year', () => {
+  const range = (from: [number, number, number], to: [number, number, number]) =>
+    customPeriod(calendarDate(...from), calendarDate(...to));
+  const across = range([2026, 12, 28], [2027, 1, 2]);
+
+  it('writes the year once, at its end, unless its two days are of two years', () => {
+    expect(datedRange(range([2026, 12, 22], [2026, 12, 31]))).toBe('22/12 – 31/12/2026');
+    expect(datedRange(across)).toBe('28/12/2026 – 02/01/2027');
+    // One day, as `dayRange` writes it: twice.
+    expect(datedRange(range([2026, 12, 31], [2026, 12, 31]))).toBe('31/12 – 31/12/2026');
+  });
+
+  it('gives its first day alone, for a sentence that names the two days itself', () => {
+    expect(rangeStart(range([2026, 12, 22], [2026, 12, 26]))).toBe('22/12');
+    expect(rangeStart(across)).toBe('28/12/2026');
+  });
+});
+
+describe('the month a sentence names', () => {
+  it('is its number in Vietnamese, its name in English, short or whole (Y10, Y13)', () => {
+    const december = calendarDate(2026, 12, 22);
+    inLanguage('vi', () => expect(monthWord(december, 'short')).toBe(12));
+    inLanguage('en', () => {
+      expect(monthWord(december, 'short')).toBe('Dec');
+      expect(monthWord(december, 'long')).toBe('December');
+    });
   });
 });
 

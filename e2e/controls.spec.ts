@@ -342,6 +342,88 @@ test('the chosen segment has a thumb of its own under its words, the others none
   await expect(other).toHaveCSS('font-weight', '550');
 });
 
+test('under a contrast theme of Windows the choice picked stands apart from the others (T-659)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'forced-colors is emulated on Chromium only');
+  await page.goto('/#/appointments');
+  await page
+    .getByRole('region', { name: /^Trong ngày/ })
+    .getByRole('listitem')
+    .filter({ hasText: 'Dự kiến' })
+    .first()
+    .getByRole('button')
+    .click();
+  await page
+    .getByRole('complementary', { name: 'Chi tiết lịch hẹn' })
+    .getByRole('button', { name: 'Ghi kết quả' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Kết quả cuộc gặp' });
+  const groups = ['Trạng thái', 'Nhóm sau cuộc gặp'].map((name) =>
+    dialog.getByRole('radiogroup', { name }),
+  );
+  await groups[0]!.getByRole('radio', { name: 'Đã gặp' }).check();
+  await groups[1]!.getByRole('radio', { disabled: false }).first().check();
+  /**
+   * How a choice picked, and each of the others, is drawn: its fill, its words, its edge, once the
+   * colours have settled (a pill changes them in --t-1).
+   */
+  const looks = (group: Locator) =>
+    group.locator('label').evaluateAll(async (labels) => {
+      await Promise.all(
+        labels
+          .flatMap((label) => label.getAnimations())
+          .map((animation) => animation.finished.catch(() => {})),
+      );
+      const look = (label: Element) => {
+        const { backgroundColor, color, borderTopColor } = getComputedStyle(label);
+        return [backgroundColor, color, borderTopColor];
+      };
+      return {
+        picked: labels.filter((label) => label.querySelector(':checked')).map(look),
+        others: labels.filter((label) => !label.querySelector(':checked')).map(look),
+      };
+    });
+
+  const usual = await looks(groups[0]!);
+  expect(usual.picked.map(([, , edge]) => edge)).toEqual([ACCENT]);
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  const system = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.cssText =
+      'forced-color-adjust: none; background: Highlight; color: HighlightText; outline-color: CanvasText';
+    const { backgroundColor, color, outlineColor } = getComputedStyle(probe);
+    probe.remove();
+    return { fill: backgroundColor, words: color, focus: outlineColor };
+  });
+  for (const group of groups) {
+    const { picked, others } = await looks(group);
+    expect(picked).toEqual([[system.fill, system.words, system.fill]]);
+    expect(others.length).toBeGreaterThan(0);
+    for (const [fill, , edge] of others) {
+      expect(fill).not.toBe(system.fill);
+      expect(edge).not.toBe(system.fill);
+    }
+  }
+  // The label of a stage in its pill too: no colour of its own is left.
+  await expect(groups[1]!.locator('label:has(:checked) *', { hasText: /./ }).last()).toHaveCSS(
+    'color',
+    system.words,
+  );
+  // The keyboard on it: a ring of the system's colour, not the gold it keeps out of forced colours.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(groups[1]!.locator('label', { has: page.locator(':checked') })).toHaveCSS(
+    'outline-color',
+    system.focus,
+  );
+
+  await page.emulateMedia({ forcedColors: 'none' });
+  expect(await looks(groups[0]!)).toEqual(usual);
+});
+
 /** The label of a field as mockup components.html 02 draws it, its * gold. */
 async function expectFieldLabel(page: Page, label: Locator, at: string, required = false) {
   await expect(label, at).toHaveCSS('font-size', '12.5px');

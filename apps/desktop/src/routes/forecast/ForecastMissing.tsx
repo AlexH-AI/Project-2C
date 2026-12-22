@@ -4,7 +4,7 @@ import { formatDayMonth } from '@p2c/domain';
 import { Button, useLayer } from '@p2c/ui';
 import { useAppData, useTables, useToday } from '../../data/AppDataContext';
 import { errorMessage, joinParts, t } from '../../i18n';
-import { CustomerName, useMasked } from '../../shell/NameMask';
+import { CutName, useMasked } from '../../shell/NameMask';
 import { useScopeState } from '../../shell/ScopeContext';
 import { useToast } from '../../shell/Toasts';
 import { personLabel } from '../appointments/appointments-view';
@@ -84,9 +84,7 @@ function Row({
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 font-semibold">
-            <span className="truncate">
-              <CustomerName name={name} />
-            </span>
+            <CutName name={name} />
             {stageBadge(stage)}
           </span>
           {/* Cut short in the narrow list: its title reads it whole. */}

@@ -60,6 +60,20 @@ export function CustomerName({ name }: { name: string }) {
 }
 
 /**
+ * `CustomerName` where it may be cut by an ellipsis: a hover reads the words as drawn, the first
+ * letters while the mask is on. On the words, not on the link or button that holds them, whose
+ * name stays (T-659). What holds it lets it be narrower than its words (`min-w-0`).
+ */
+export function CutName({ name }: { name: string }) {
+  const shown = useMasked().name(name);
+  return (
+    <span title={shown} className="block truncate">
+      {shown}
+    </span>
+  );
+}
+
+/**
  * Text a user typed, or the AI wrote, about a customer (a note, the trigger of a meeting, a KYC
  * fact in words, an analysis): it may hold a name, so while the mask is on the whole of it shows
  * as dots, which a screen reader reads as "đã ẩn", never the text. On a chosen row the gold tint

@@ -21,7 +21,7 @@ import { useTables } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
 import { isReturning } from '../../shell/useRoute';
-import { CustomerName, ReadDots, useApartLabels, useMasked } from '../../shell/NameMask';
+import { CustomerName, CutName, ReadDots, useApartLabels, useMasked } from '../../shell/NameMask';
 import { useCommand } from '../../shell/palette-commands';
 import { RmPicker } from '../../shell/RmPicker';
 import { scopeName, teamRms } from '../../shell/scope';
@@ -141,6 +141,8 @@ const columns = (named: Named): ReadonlyArray<DataTableColumn<CustomerCard>> => 
     kind: 'text',
     value: (c) => (c.customer.birthDate ? birthSortKey(c.customer.birthDate) : ''),
     cell: (c) => (c.customer.birthDate ? birthLabel(c.customer.birthDate) : ''),
+    // A column of text, for its order and its side; its figures are of even width all the same.
+    cellClass: () => 'tabular-nums',
   },
   {
     id: 'policies',
@@ -420,8 +422,8 @@ const Card = memo(function Card({ card, lit }: { card: CustomerCard; lit: boolea
       className={`press-card flex flex-col gap-1 rounded-control border bg-surface-2 px-2.5 py-2 text-sm ${lit ? 'border-accent' : 'border-border hover:border-border-strong'} ${FOCUS} ${findLook(lit)}`}
     >
       <span className="flex items-center justify-between gap-1.5">
-        <b className="truncate font-semibold">
-          <CustomerName name={card.customer.name} />
+        <b className="min-w-0 font-semibold">
+          <CutName name={card.customer.name} />
         </b>
         {card.policies > 0 && (
           <span className={`${BADGE} whitespace-nowrap ${tone(lit, 'text-issued', 'text-fg')}`}>
@@ -459,9 +461,9 @@ const Closed = memo(function Closed({ stage, cards, lit, named }: ClosedProps) {
               href={profileHref(card)}
               data-open
               aria-label={named(card)}
-              className={`truncate rounded-control-sm hover:underline ${FOCUS}`}
+              className={`min-w-0 rounded-control-sm hover:underline ${FOCUS}`}
             >
-              <CustomerName name={card.customer.name} />
+              <CutName name={card.customer.name} />
             </a>
             <span className={`ml-auto tabular-nums ${tone(on(card), 'text-fg-3', 'text-fg')}`}>
               {formatDate(card.since)}

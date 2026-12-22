@@ -161,9 +161,38 @@ test('a new period applies at once: the line under the name and the numbers chan
   await page.keyboard.press('Escape');
   await expect(layer).toBeHidden();
   await expect(periodName(page)).toBeFocused();
-  await expect(
-    page.getByRole('region', { name: 'Chỉ số của kỳ' }).getByRole('region', { name: 'Chuyển RF' }),
-  ).toContainText('so với 01/01 – 15/09/2025');
+});
+
+test('a period whose days before start before the first record is not compared, as on Báo cáo (T-659)', async ({
+  page,
+}) => {
+  const NO_DATA = 'Không so với kỳ trước: chưa có dữ liệu của kỳ đó';
+  const { kpis } = await openOverview(page);
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+  const tiles = kpis.getByRole('region');
+  const changes = page
+    .getByRole('main')
+    .getByRole('region', { name: /^(Doanh số|Chỉ số của kỳ)$/ })
+    .locator('span', { hasText: /^[▲▼=]/ });
+
+  // The month: compared as before, the simulated data being there since before August.
+  await expect(tiles).toHaveCount(6);
+  await expect(lead).toContainText('so với 01/08 – 15/08');
+  await expect(changes).not.toHaveCount(0);
+
+  // The year: the simulated data starts late in 2025, after 01/01/2025.
+  await pickPeriodKind(page, 'Năm');
+  await expect(lead).toContainText(NO_DATA);
+  for (const tile of await tiles.all()) await expect(tile).toContainText(NO_DATA);
+  await expect(changes).toHaveCount(0);
+  await expect(lead.getByRole('listitem')).toHaveText(['Năm nay', 'Dự kiến (Forecast)']);
+
+  // Báo cáo, opened on that year by a tile, says the same.
+  await tiles.first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Báo cáo');
+  await expect(periodName(page)).toHaveText('Năm 2026');
+  await reportFaces(page).getByRole('radio', { name: 'Bản tin' }).click();
+  await expect(page.getByRole('main')).toContainText(NO_DATA);
 });
 
 test('a KPI tile opens Báo cáo at the period and scope viewed; the sidebar, on the month', async ({
@@ -666,9 +695,7 @@ test('the cumulative line of Doanh số: three lines for the month in progress, 
   // labels (the 15th of each month), and is drawn with its label all the same, inside the chart.
   const kinds = await periodLayer(page);
   await kinds.getByRole('radio', { name: 'Năm' }).click();
-  await expect(line).toHaveAccessibleName(
-    'Doanh số cộng dồn theo ngày: Năm nay, phần dự kiến, Năm trước',
-  );
+  await expect(line).toHaveAccessibleName('Doanh số cộng dồn theo ngày: Năm nay, phần dự kiến');
   const yearPin = line.locator('svg text', { hasText: 'Dự kiến hết tháng 09/2026' });
   await expect(yearPin).toHaveCount(1);
   await expect

@@ -1,6 +1,8 @@
+import { maskName } from '../apps/desktop/src/shell/name-mask';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
   asExe,
+  fullNamesShown,
   lowestContrast,
   markOs,
   onBrightestGlass,
@@ -444,6 +446,120 @@ test('a dimmed card and a dimmed closed row read at AA on both systems, the macO
   await onBrightestGlass(page);
   for (const area of dimmed)
     expect(await lowestContrast(area), 'glass').toBeGreaterThanOrEqual(4.5);
+});
+
+/**
+ * The customer's name of each of `rows` (a link or a button), by what a pointer reads on it: its
+ * `title`, the words drawn, and whether they are cut short. A row has no `title` of its own.
+ */
+const hoverNames = async (rows: Locator) => {
+  await expect(rows.first()).toBeVisible();
+  return rows.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const name = node.querySelector<HTMLElement>('[title]');
+      return {
+        title: name?.title ?? '',
+        drawn: name?.textContent ?? '',
+        cut: name !== null && name.scrollWidth > name.clientWidth,
+        own: node.hasAttribute('title'),
+      };
+    }),
+  );
+};
+
+test('at 1 100 × 700 every name cut short reads whole under the pointer, its first letters while masked (T-659)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const main = page.getByRole('main');
+  const screen = (name: string) =>
+    page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name }).click();
+  const places: { where: string; open: () => Promise<Locator> }[] = [
+    ...[...OPEN, ...CLOSED].map((stage) => ({
+      where: stage,
+      open: () => Promise.resolve(column(page, stage).getByRole('link')),
+    })),
+    {
+      where: 'Trong ngày',
+      open: async () => {
+        await screen('Lịch hẹn');
+        return main
+          .getByRole('region', { name: /^Trong ngày/ })
+          .getByRole('listitem')
+          .getByRole('button');
+      },
+    },
+    {
+      where: 'the cards of a week',
+      open: async () => {
+        await screen('Forecast');
+        await main.getByRole('radio', { name: 'Tuần này' }).click();
+        return main.getByRole('region', { name: 'Tuần này theo ngày' }).getByRole('link');
+      },
+    },
+    {
+      where: 'the list of a day',
+      open: async () => {
+        await main.getByRole('button', { name: /^Thứ Ba 15\/09/ }).click();
+        return page.getByRole('dialog', { name: 'Thứ Ba 15/09/2026' }).getByRole('link');
+      },
+    },
+  ];
+
+  const names = new Set<string>();
+  const shown = new Map<string, string[]>();
+  let cut = 0;
+  for (const { where, open } of places) {
+    const rows = await open();
+    const found = await hoverNames(rows);
+    for (const { title, drawn, own } of found) {
+      expect([title, own], where).toEqual([drawn, false]);
+      expect(title, where).not.toBe('');
+      names.add(title);
+    }
+    cut += found.filter((one) => one.cut).length;
+    shown.set(
+      where,
+      found.map((one) => one.title),
+    );
+    // Its title is on the words alone: what a row is called holds the name once, as before.
+    const name = found[0]!.title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    await expect(rows.first(), where).toHaveAccessibleName(
+      new RegExp(`^(?!.*${name}.*${name}).*${name}`, 'u'),
+    );
+  }
+  // The board of the narrowest window has names cut short: what the case is about.
+  expect(cut).toBeGreaterThan(0);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
+  // The names of the RM stay: a customer called as one of them is left out.
+  await screen('Khách hàng');
+  const staff = await main.getByText(/^RM /).allTextContents();
+  const customers = [...names].filter((name) => !staff.includes(`RM ${name}`));
+  for (const { where, open } of places) {
+    const titles = (await hoverNames(await open())).map((one) => one.title);
+    expect(titles, where).toEqual(shown.get(where)!.map(maskName));
+    expect(await fullNamesShown(page, customers), where).toEqual([]);
+  }
+});
+
+test('the days of birth in the table have figures of one width (T-659)', async ({ page }) => {
+  await page.getByRole('radio', { name: 'Bảng' }).click();
+  const table = page.getByRole('table', { name: 'Khách hàng' });
+  await expect(table.getByRole('link').first()).toBeVisible();
+  const cells = await table.evaluate((node: HTMLTableElement) => {
+    const index = [...node.tHead!.rows[0]!.cells].findIndex((head) =>
+      head.textContent.startsWith('Ngày sinh'),
+    );
+    return [...node.tBodies[0]!.rows].map((row) => {
+      const { fontVariantNumeric, textAlign } = getComputedStyle(row.cells[index]!);
+      return { text: row.cells[index]!.innerText, look: `${fontVariantNumeric} ${textAlign}` };
+    });
+  });
+  // A whole date, a year alone, or nothing (`birthLabel`): some of the first rows have a date.
+  expect(cells.filter(({ text }) => /^\d{2}\/\d{2}\/\d{4}$/.test(text)).length).toBeGreaterThan(1);
+  expect([...new Set(cells.map(({ look }) => look))]).toEqual(['tabular-nums left']);
 });
 
 // Review #1483: the row of the search lies under the toolbar, so the menu of the scope opened over
