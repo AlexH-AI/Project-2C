@@ -59,6 +59,7 @@ const LIT = 'group-hover:text-fg';
 /** A lịch as a card under its day; "Mở" grows it into the profile of its customer (VA7b). */
 function Card({ entry }: { entry: DayEntry }) {
   const { appointment, role } = entry;
+  const detail = joinParts([appointment.time, cardDetail(entry)]);
   return (
     <a
       href={profile(entry)}
@@ -70,10 +71,12 @@ function Card({ entry }: { entry: DayEntry }) {
       <b className={`min-w-0 ${weight(entry)} ${LIT}`}>
         <CutName name={entry.name} />
       </b>
+      {/* Cut short in a narrow window, as the RM in the list of a day: its title reads it whole (T-663). */}
       <span
+        title={detail}
         className={`truncate tabular-nums ${role === 'missing' ? 'text-warn' : 'text-fg-2'} ${LIT}`}
       >
-        {joinParts([appointment.time, cardDetail(entry)])}
+        {detail}
       </span>
     </a>
   );
@@ -119,7 +122,10 @@ function DayList({ day, scope }: { day: ForecastDayView; scope: string }) {
                     <CutName name={entry.name} />
                     {stageBadge(entry.stage)}
                   </span>
-                  <small className="block truncate text-sm text-fg-2">
+                  <small
+                    title={joinParts([rm && personLabel(rm), team?.name])}
+                    className="block truncate text-sm text-fg-2"
+                  >
                     {rm && personLabel(rm)}
                     {team && (
                       <>

@@ -313,6 +313,29 @@ test('Overview in English at every scope and kind of period, then Forecast and a
   await expectEnglishPage(page, 'an RM page');
 });
 
+// T-663: at 1 280 px, six tiles in a row, "Policies submitted" ran under the arrow of its tile.
+test('the labels of the six tiles of Overview in English stand clear of their arrows', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/overview');
+  const metrics = page.getByRole('region', { name: 'Period metrics', exact: true });
+  await expect(metrics.getByRole('region')).toHaveCount(6);
+  for (const width of [1100, 1280, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rooms = await metrics.getByRole('region').evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        // The words, line by line, not the box of the label, as wide as the tile.
+        const words = document.createRange();
+        words.selectNodeContents(tile.querySelector('h3')!);
+        const end = Math.max(...[...words.getClientRects()].map((line) => line.right));
+        const arrow = [...tile.querySelectorAll('a *')].find((part) => part.textContent === '→')!;
+        return arrow.getBoundingClientRect().left - end;
+      }),
+    );
+    expect(Math.min(...rooms), `at ${width}`).toBeGreaterThan(3);
+  }
+});
+
 // T-659 (golden §7 Y13): the month in the words of Forecast is its short name, never its number.
 test('Forecast in English names a month short: its cards, the days after it, a KPI not set', async ({
   page,

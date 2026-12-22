@@ -590,6 +590,7 @@ function History({
           const status = statusLabel(a, today);
           // Coloured words as mockup 6a draws them; "Chưa ghi kết quả" keeps its label.
           const unrecorded = appointmentGroup(a, today) === 'unrecorded';
+          const note = a.note && t('appointmentForm.historyNote', { note: masked.text(a.note) });
           return (
             <li key={a.id} className="flex items-center gap-1 whitespace-nowrap">
               <span className="tabular-nums">{dayText(a.date, today)}</span>
@@ -613,12 +614,10 @@ function History({
                   {stageBadge(outcome.stage)}
                 </>
               )}
-              {a.note && (
-                <span className="min-w-0 truncate text-fg-3">
-                  {t('sep.dot')}{' '}
-                  <ReadDots
-                    text={t('appointmentForm.historyNote', { note: masked.text(a.note) })}
-                  />
+              {note && <span className="text-fg-3">{t('sep.dot')}</span>}
+              {note && (
+                <span title={note} className="min-w-0 truncate text-fg-3">
+                  <ReadDots text={note} />
                 </span>
               )}
             </li>

@@ -414,6 +414,7 @@ export function StageHead({
  * until the new ones are found, and those stay as they were (review of PR 1483).
  */
 const Card = memo(function Card({ card, lit }: { card: CustomerCard; lit: boolean | undefined }) {
+  const rm = t('customers.rm', { name: card.rm?.name ?? '' });
   return (
     <a
       href={profileHref(card)}
@@ -434,7 +435,10 @@ const Card = memo(function Card({ card, lit }: { card: CustomerCard; lit: boolea
       <span
         className={`flex justify-between gap-1.5 text-xs whitespace-nowrap ${tone(lit, 'text-fg-3', 'text-fg-2')}`}
       >
-        <span className="truncate">{t('customers.rm', { name: card.rm?.name ?? '' })}</span>
+        {/* Cut short in a narrow column: its title reads it whole (T-663). */}
+        <span title={rm} className="truncate">
+          {rm}
+        </span>
         <span className="tabular-nums">{personal(card)}</span>
       </span>
     </a>

@@ -6,6 +6,7 @@ import {
   lowestContrast,
   markOs,
   onBrightestGlass,
+  openProfile,
   pickFirstRm,
   pickScope,
   scopePill,
@@ -542,6 +543,72 @@ test('at 1 100 × 700 every name cut short reads whole under the pointer, its fi
     expect(titles, where).toEqual(shown.get(where)!.map(maskName));
     expect(await fullNamesShown(page, customers), where).toEqual([]);
   }
+});
+
+/**
+ * A pointer on each of `words` reads all of it: its `title` is the words drawn. Gives those words,
+ * and how many of them are cut short.
+ */
+async function readWhole(words: Locator, where: string) {
+  await expect(words.first(), where).toBeVisible();
+  const found = await words.evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      title: node.getAttribute('title'),
+      // The icon of a team, drawn between two spaces, is no word.
+      drawn: node.textContent.replace(/\s+/g, ' '),
+      cut: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight,
+    })),
+  );
+  const drawn = found.map((one) => one.drawn);
+  expect(
+    found.map((one) => one.title),
+    where,
+  ).toEqual(drawn);
+  return { drawn, cut: found.filter((one) => one.cut).length };
+}
+
+test('at 1 100 × 700 the lines under a name, on the board and in Forecast, read whole under the pointer (T-663)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const main = page.getByRole('main');
+  const cards = main.getByRole('link').filter({ hasText: /RM / });
+  expect((await readWhole(cards.getByText(/^RM /), 'the board')).cut).toBeGreaterThan(0);
+  // The title is on the words alone: the card is called by its RM once, as before.
+  await expect(cards.first()).not.toHaveAccessibleName(/RM .*RM /);
+
+  await page.getByRole('link', { name: 'Forecast' }).click();
+  await main.getByRole('radio', { name: 'Tuần này' }).click();
+  const week = main.getByRole('region', { name: 'Tuần này theo ngày' });
+  const lines = await readWhole(week.getByRole('link').locator('> span'), 'the cards of a week');
+  expect(lines.cut).toBeGreaterThan(0);
+  await week.getByRole('button', { name: /^Thứ Ba 15\/09/ }).click();
+  const day = page.getByRole('dialog', { name: 'Thứ Ba 15/09/2026' });
+  await readWhole(day.getByText(/^RM /), 'the list of a day');
+});
+
+test('at 1 100 × 700 the notes of a profile and of its new appointment read whole under the pointer, as dots while masked (T-663)', async ({
+  page,
+}) => {
+  await openProfile(page);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const table = page.getByRole('table', { name: 'Lịch hẹn', exact: true });
+  await expect(table.getByRole('columnheader').nth(2)).toHaveText(/^Ghi chú/);
+  const notes = table.locator('td:nth-child(3) > *').filter({ hasText: /\S/ });
+  const book = page.getByRole('button', { name: '+ Lịch hẹn' });
+  const past = page.getByRole('dialog').getByText(/^Ghi chú: /);
+
+  const { drawn, cut } = await readWhole(notes, 'the profile');
+  expect(cut).toBeGreaterThan(0);
+  await book.click();
+  await readWhole(past, 'the dialog');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('banner').getByRole('button', { name: 'Che tên khách hàng' }).click();
+  await expect(notes.first()).toHaveAttribute('title', '•••');
+  await book.click();
+  await expect(past.first()).toHaveAttribute('title', 'Ghi chú: •••');
+  expect(await fullNamesShown(page, drawn)).toEqual([]);
 });
 
 test('the days of birth in the table have figures of one width (T-659)', async ({ page }) => {

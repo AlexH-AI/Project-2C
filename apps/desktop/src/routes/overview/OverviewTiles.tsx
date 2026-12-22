@@ -20,7 +20,8 @@ import { CumulativeKey, CumulativeLine } from './CumulativeLine';
 import type { CumulativeView } from './cumulative-view';
 import { KPI_STEP, kpiText, strongParts, type KpiTile } from './overview-view';
 
-const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY}`;
+/** Its label, the first line, stays clear of the arrow in its corner, `GO` (T-663). */
+const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY} *:first:pr-4`;
 const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-lg font-medium text-fg-2';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
