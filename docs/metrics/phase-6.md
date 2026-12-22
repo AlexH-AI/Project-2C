@@ -726,6 +726,17 @@ Từ T-623 (PR #1915), danh sách Lịch hẹn vẽ tới trăm dòng chứa l�
 - **Kỳ Năm vượt ngưỡng ≈ 5 lần:** lịch vừa đặt nằm gần cuối danh sách năm (cũ nhất trước mà đặt hôm nay, hay mới nhất trước mà đặt đầu năm), nên bảng vẽ 7 500–8 100 dòng, 1,3–1,7 s mỗi lần đặt; bản tắt 114–118 ms. Probe exe đo `appointments.next-year` gần như cách thứ nhất ("Tạo lịch hẹn tiếp theo" ở danh sách năm cũ nhất trước, đặt vào hôm nay của máy, sau mọi lịch của dữ liệu tải), nên lịch đó cũng nằm cuối danh sách và lần chạy probe sau trên exe dự kiến vượt ngưỡng này; chưa đo trên exe.
 - **Luật giữ nguyên** theo lựa chọn của Owner 19/12; T-636 chỉ đo. Đổi cách đưa lịch đó vào tầm nhìn cho tốn ít dòng hơn (vd. ở kỳ Năm) là quyết định của Owner.
 
+**Sau T-654, trên bản web (22/12/2026).** T-654 (#1984) bỏ việc dựng phần mở rộng của bảng hai lần ở lượt vẽ mở rộng. Đo lại cùng máy, cùng dữ liệu tải (cùng sha256), cùng cách và bốn ca trên, ở nhánh T-654 (`4337c6f1`), hai bản cùng code: **một lần** (T-654) và **hai lần** (bản tạm, không commit: lượt đó dựng theo số dòng mới như trước T-654). 5 lần mỗi ô, trung vị (min–max).
+
+| Ca | Dòng vẽ | Dựng một lần | Dựng hai lần |
+|---|---:|---:|---:|
+| Tháng 10/2026, đặt 01/10 | hết (815–819) | 217 ms (215–222) | 216 ms (211–227) |
+| Tháng 10/2026, đặt 31/10 | 100 | 107 ms (104–108) | 105 ms (104–107) |
+| Năm 2026, cũ nhất trước, đặt 12/10 | 7 500 | 1 474 ms (1 199–1 581) | 1 400 ms (1 262–1 559) |
+| Năm 2026, mới nhất trước, đặt 01/01 | hết (8 112–8 116) | 1 373 ms (1 266–1 506) | 1 474 ms (1 438–1 562) |
+
+Hai ca kỳ Năm chênh trái dấu (+74 / −101 ms), nhỏ hơn khoảng min–max: phép đo này không thấy T-654 nhanh hơn. Kỳ Năm vẫn ≈ 1,4–1,5 s, vì bảng vẫn vẽ 7 500–8 100 dòng.
+
 ## Kiểm tra trên `main`
 
 _Điền cuối phase._
