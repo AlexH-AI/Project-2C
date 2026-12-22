@@ -249,6 +249,9 @@ function shorten(text) {
   return `${cut.trimEnd()}…`;
 }
 
+/** A ledger note by its line; one the ledger does not hold yet by its PR (notes-collect-core.mjs). */
+const placeOf = ({ line }) => (typeof line === 'number' ? `L${line}` : line);
+
 const pathList = (paths) => paths.map((path) => `\`${path}\``).join(', ');
 
 /**
@@ -263,15 +266,16 @@ export function labelledNotes(notes, issue) {
   return notes.filter((note) => label.test(note.text));
 }
 
-// What to do with the notes, by what the files come from. Each OPEN note carries one target label,
-// the work that fixes it (ADR-0001 appendix M14, T-419).
+// What to do with the notes, by what the files come from. Each OPEN note carries one target label:
+// the Issue or the work that fixes it, or `[khi sửa file]`, the next task that changes its file
+// (ADR-0001 appendices M14, M23).
 const HINTS = {
   issue:
-    'Gộp vào task mọi mục mang nhãn đích của task, [T-… #<issue>]: các mục "Trùng file" mang nhãn đó và nhóm "Mang nhãn của Issue" (tính vào ước lượng). Mục mang nhãn việc khác: để lại → <nhãn>. Mục vượt cỡ hay cần cổng: đổi nhãn sang việc khác cùng loại. Trước khi mở PR chạy lại với --diff.',
+    'Gộp vào task (tính vào cỡ): mọi mục mang nhãn đích của task, [T-… #<issue>], cả nhóm "Mang nhãn của Issue"; và mục "Trùng file" mang nhãn [khi sửa file]. Mục mang nhãn việc khác: để lại → <nhãn>. Mục vượt cỡ hay cần cổng: để lại, nêu lý do và nhãn đích. Mục "chưa vào sổ, PR #N" như mục của sổ (kiểm trên code: PR sau trong đợt có thể đã sửa). Trước khi mở PR chạy lại với --diff.',
   files:
-    'Viết Issue: ô "Ghi chú OPEN liên quan" chép các mục "Trùng file" và mọi mục mang nhãn của việc này, [<tên việc>] (tên đích ở spec §12; cả mục không trùng file: rg -n "\\[<tên việc>\\]" docs/state/review-notes.md), tính vào ước lượng. Mục mang nhãn việc khác: để lại → <nhãn>. Tạo Issue xong, PR sổ đổi nhãn của việc thành nhãn của Issue.',
-  diff: 'Thân PR, mục "Ghi chú OPEN liên quan": mỗi mục "Trùng file" một dòng — đã sửa (mục mang nhãn của task), hoặc để lại → <nhãn> + lý do (mục mang nhãn việc khác; mục của task vượt cỡ / cần cổng thì nêu nhãn đích mới cùng loại). Mục đã sửa chuyển sang RESOLVED ở PR sổ sau review.',
-  pr: 'review-pr (Spec): mục "Trùng file" không có dòng trong "Ghi chú OPEN liên quan" của thân PR → chặn; ghi "đã sửa" mà diff không sửa → chặn; mục mang nhãn của Issue để lại mà không nêu nhãn đích mới → chặn.',
+    'Viết Issue: ô "Ghi chú OPEN liên quan" chép mục "Trùng file" mang nhãn [khi sửa file] và mọi mục mang nhãn của việc này, [<tên việc>] (tên đích ở spec §12; cả mục không trùng file: rg -n "\\[<tên việc>\\]" docs/state/review-notes.md), tính vào ước lượng. Mục mang nhãn việc khác: để lại → <nhãn>. PR sổ cuối đợt đổi nhãn của việc thành nhãn của Issue.',
+  diff: 'Thân PR, mục "Ghi chú OPEN liên quan": mỗi mục "Trùng file" một dòng (L<dòng>, hay PR #N và số mục khi chưa vào sổ): đã sửa (mục mang nhãn của task hay [khi sửa file]), hoặc để lại → <nhãn> + lý do (mục mang nhãn việc khác; vượt cỡ; cần cổng). PR sổ cuối đợt chuyển mục đã sửa sang RESOLVED.',
+  pr: 'review-pr (Spec): mục "Trùng file" không có dòng trong "Ghi chú OPEN liên quan" của thân PR → chặn; ghi "đã sửa" mà diff không sửa → chặn; mục mang nhãn của Issue để lại mà không nêu nhãn đích mới → chặn; mục [khi sửa file] để lại phải có lý do.',
 };
 
 /**
@@ -288,7 +292,8 @@ export function hintFor(mode, issue) {
  * What `notes-for` prints: the exact notes with their opening words, the area notes by line, the
  * notes labelled for the Issue that are in neither (`labelledNotes`), then `hint` (what to do with
  * the exact and labelled ones). A labelled note shows once: with the exact ones, or in its group.
- * @param {{ exact: object[], area: object[], labelled?: object[] }} related from `relatedNotes`
+ * @param {{ exact: object[], area: object[], labelled?: object[] }} related from `relatedNotes`, the
+ *   notes the ledger does not hold yet among them (`pendingNotes` of notes-collect-core.mjs)
  * @param {string} head the first line: the ledger, its commit, what the files come from
  * @param {string} hint
  */
@@ -304,14 +309,14 @@ export function formatRelated({ exact, area: near, labelled = [] }, head, hint) 
     lines.push(
       '',
       `Trùng file (${exact.length}):`,
-      ...exact.map((note) => `- L${note.line} ${pathList(note.paths)}: ${shorten(note.text)}`),
+      ...exact.map((note) => `- ${placeOf(note)} ${pathList(note.paths)}: ${shorten(note.text)}`),
     );
   }
   if (area.length) {
     lines.push(
       '',
       `Trong vùng (${area.length}): đọc khi sửa gần đó, không bắt buộc trả lời.`,
-      ...area.map((note) => `- L${note.line} ${pathList(note.paths)}`),
+      ...area.map((note) => `- ${placeOf(note)} ${pathList(note.paths)}`),
     );
   }
   if (own.length) {
@@ -319,7 +324,7 @@ export function formatRelated({ exact, area: near, labelled = [] }, head, hint) 
     lines.push(
       '',
       `Mang nhãn của Issue #${issue}, không trùng file (${own.length}): sửa trong task.`,
-      ...own.map((note) => `- L${note.line}: ${shorten(note.text)}`),
+      ...own.map((note) => `- ${placeOf(note)}: ${shorten(note.text)}`),
     );
   }
   if (exact.length || own.length) lines.push('', hint);

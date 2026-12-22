@@ -20,6 +20,7 @@ import {
   needsExe,
   needsMac,
   isReviewWorktree,
+  longDecisions,
   mergeBlockers,
   mergeSteps,
   parseWorktrees,
@@ -360,6 +361,59 @@ describe('riskLevel', () => {
 
   it('is null when neither names a level', () => {
     expect(riskLevel([{ name: 'type:task' }], null)).toBeNull();
+  });
+});
+
+describe('longDecisions: a decision of PROJECT-STATE is one line of 300 characters (M23)', () => {
+  const long = `- 2026-12-23 · ${'ế'.repeat(286)}`;
+  const text = (...decisions) =>
+    [
+      '# State',
+      'x'.repeat(400),
+      '## Current OWNER decisions',
+      ...decisions,
+      '### Where the rule in force lives',
+      'y'.repeat(400),
+      '## Notes',
+    ].join('\n');
+  /** The patch GitHub gives when the lines `from` to `to` (1-based) of `lines` were added. */
+  const added = (lines, from, to) =>
+    [
+      `@@ -${from - 1},2 +${from - 1},${to - from + 3} @@ heading`,
+      ` ${lines[from - 2]}`,
+      '-an old line, taken out',
+      ...lines.slice(from - 1, to).map((line) => `+${line}`),
+      ` ${lines[to]}`,
+      '\\ No newline at end of file',
+    ].join('\n');
+
+  it('names the lines a PR adds there over the limit, by characters, and no other line', () => {
+    expect([...long]).toHaveLength(301);
+    const lines = text(long.slice(0, -1), long, 'short').split('\n');
+    expect(longDecisions({ patch: added(lines, 4, 6), text: lines.join('\n') })).toEqual([5]);
+    // A long line already there, and long lines added above or below the decisions.
+    expect(longDecisions({ patch: added(lines, 6, 6), text: lines.join('\r\n') })).toEqual([]);
+    expect(longDecisions({ patch: added(lines, 2, 2), text: lines.join('\n') })).toEqual([]);
+    expect(longDecisions({ patch: added(lines, 8, 8), text: lines.join('\n') })).toEqual([]);
+  });
+
+  it('cannot tell without the patch, or without the heading of the decisions', () => {
+    expect(longDecisions({ patch: null, text: text() })).toBeNull();
+    expect(longDecisions({ patch: '@@ -1 +1 @@\n+x', text: 'x' })).toBeNull();
+  });
+
+  it('blocks the merge, the Owner asking or not', () => {
+    const lines = text(long).split('\n');
+    const files = [{ path: 'docs/PROJECT-STATE.md' }];
+    const at = (projectState) =>
+      mergeBlockers(pr({ files, statusCheckRollup: [], projectState }), ctx({ owner: true }));
+    expect(at({ patch: added(lines, 4, 4), text: lines.join('\n') })).toEqual([
+      'docs/PROJECT-STATE.md line 4: a decision is one line of at most 300 characters (ADR-0001 M23), the story goes to the "Quyết định Owner" comment.',
+    ]);
+    expect(at({ patch: null, text: '' })).toEqual([
+      'Could not read what the PR adds to the decisions of docs/PROJECT-STATE.md: check by hand.',
+    ]);
+    expect(at(undefined)).toEqual([]);
   });
 });
 
