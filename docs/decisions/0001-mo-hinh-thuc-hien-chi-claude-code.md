@@ -569,6 +569,33 @@ Owner 21/12/2026, chat ở Home PC (phiên thường, Gemini Helium, sau khi T-6
 
 `CLAUDE.md` (Mô hình thực hiện), `docs/decisions/README.md` (dòng ADR-0001), `docs/PROJECT-STATE.md` (Execution model, Current OWNER decisions), `.agents/skills/agy-issues/SKILL.md`, `docs/setup/agy-issues.md`, `tools/neon-review-core.mjs`, `tools/pr-core.mjs`, `tools/pr-status.mjs` và `tools/merge-pr.mjs` (chú thích) sửa theo phụ lục này.
 
+## Phụ lục — repo chỉ giữ phần đang hiệu lực, một PR sổ mỗi đợt (M23 — Accepted G1, Owner quyết 22/12/2026 · T-666 #2037, T-667 #2038)
+
+Owner 22/12/2026, chat ở Home PC, sau khi Claude đo số PR docs: "không cần phải đợi sau v1, vì giờ không xử lý luôn để tới phát hành thì lượng pr docs vẫn sẽ nở thêm nhiều". Nguyên văn đủ ở thân #2037. Owner duyệt G1 cùng ngày, trên PR #2039: "Duyệt M23" (https://github.com/AlexH-AI/Project-2C/issues/2037#issuecomment-7957403462).
+
+- **Số đo** (`main` `9ccd0bf2`, từ 01/12/2026): 279 PR đã merge, trong đó 150 PR chỉ sửa hoặc xoay vòng sổ ghi chú, 123 trong số đó chép lại ghi chú đã có trong comment REVIEW. PROJECT-STATE 300 KB, spec Phase 6 phản hồi 513 KB. Ba lần gom sổ 19, 20 và 22/12 ra 30 Issue, 6 Issue có mục Medium hoặc Low ở trục D.
+- **Nguyên nhân:** một quyết định khi ra Issue được kể ở bốn nơi (comment GitHub, PROJECT-STATE, spec §10.1, spec §12.2); mỗi review kéo theo một PR sổ; và mọi ghi chú, kể cả Nit, phải thành việc trước v1.0 (M14).
+- **Luật có hiệu lực từ PR của T-666:**
+  1. **Lời kể ở GitHub.** Câu Owner, phương án bỏ, lý do ở comment "Quyết định Owner (<dd/mm/yyyy>): …" của Issue hay PR liên quan. Quyết định nói trong chat thì Claude đăng comment đó trước khi sửa repo. Quyết định về quy trình vẫn có phụ lục ở ADR này (M21), viết gọn: luật, số đo, phương án bỏ.
+  2. **PROJECT-STATE:** mỗi quyết định về sản phẩm hay lịch phát hành một dòng, nhiều nhất 300 ký tự. Duyệt bảng Issue, thứ tự hàng đợi, nhãn sổ, cỡ PR không ghi vào repo.
+  3. **Spec** giữ luật và hợp đồng, không giữ nhật ký đợt. Thứ tự việc đang chạy ở HANDOFF.
+  4. **Nhật ký cũ** dời nguyên văn sang ba file của `docs/state/archive/`, mỗi file có mục lục và lệnh kiểm từng byte. Tài liệu cũ ghi "PROJECT-STATE, mục <ngày>", "spec §10.1", "spec §12.2" thì đọc ở đó; không sửa lại các ADR đã duyệt.
+- **Luật có hiệu lực từ PR của T-667** (tới lúc đó, M14 và luật 3 của M21 giữ nguyên):
+  5. **Một PR sổ mỗi đợt**, ở cuối đợt, gom bằng lệnh từ comment REVIEW. Trong đợt, `notes-for` đọc thêm ghi chú chưa vào sổ. Đợt chỉ kết thúc khi lệnh báo không còn PR nào chưa vào sổ.
+  6. **Ghi chú nào thành việc:** Medium trở lên và Low ở trục D, S, G có Issue, làm trước v1.0. Low khác vào sổ, sửa khi một task sửa đúng file đó; còn lại lúc đóng phase thì sang ACCEPTED. Nit chỉ ở comment REVIEW, trừ Nit làm sai danh sách nghiệm thu.
+  7. **Không đặt tên DS mới**, không dừng hỏi Owner về tên. Mục mang nhãn Issue đang mở, tên việc của spec §12.1, hay `[khi sửa file]`.
+  8. **Xoay vòng RESOLVED** một lần khi đóng phase, thay "sau mỗi lần gom sổ" của M21.
+  9. **Dọn sổ một lần:** các mục Nit `[đóng phase]` sang ACCEPTED, trừ mục ở danh sách nghiệm thu; phần kể ở đầu nhóm rút gọn, bản trước khi dọn vào lưu trữ.
+- **Không đổi:** review phiên sạch, người review thứ hai, CI và mọi điều kiện merge của PR code; các cổng G1–G8; báo cáo gốc của review đóng phase; PR chỉ sửa sổ không cần review (T-215).
+- **Cái giá:** một câu hỏi "vì sao chốt thế" về quyết định mới phải mở GitHub, không đọc được khi mất mạng. Người review thứ hai đọc sổ trong repo nên có thể báo lại ghi chú vừa có trong đợt; phiên review loại mục trùng.
+- **Phương án đã cân nhắc:**
+  - viết lại nhật ký thành bản tóm tắt: loại, dễ làm lệch quyết định đã duyệt và phải kiểm lại từng câu; mục lục trỏ vào bản nguyên văn đủ để tra;
+  - xóa nhật ký, chỉ còn trong lịch sử git: loại như ở M21, vì nhiều ADR và spec trỏ vào theo ngày;
+  - chuyển sổ sang GitHub Issue hay một nhánh riêng: loại, người review thứ hai đọc sổ trong repo khi không có mạng (M21);
+  - tách spec theo miền ngay: để sau G7 (M21). Phần còn lại là luật mà code, test và mockup trỏ vào, và không còn phình theo đợt.
+
+`docs/PROJECT-STATE.md`, spec Phase 6 phản hồi (§10, §12, dòng "Trạng thái", tiêu đề các bảng Issue), `docs/README.md`, `docs/decisions/README.md` (dòng ADR-0001), `CLAUDE.md` (Quy tắc Owner đã chốt) và `.claude/commands/handoff.md` sửa theo phụ lục này.
+
 ## Hiệu lực các phụ lục (bảng tra, T-642)
 
 Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
@@ -590,12 +617,13 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Câu "khi CI xanh" của gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15 (review chạy khi có head mới). Gạch "Giữ nguyên", câu "agent ngoài Claude không viết code": xem M19. |
 | M12 | Lượt 5 | Đã xong: chỉ áp cho lượt 5, đã chạy (tổng hợp 05/11/2026). |
 | M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. |
-| M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực. |
+| M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực tới PR của T-667 #2038; từ đó "Mọi mục làm trước v1.0" và cách gom sổ theo nhãn sửa bởi M23 (luật 5–7). |
 | M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
 | M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
 | M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. |
 | M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
 | M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). |
-| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. |
+| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8) từ PR của T-667 #2038. |
 | M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
+| M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Luật 1–4 từ PR của T-666 #2037; luật 5–9 từ PR của T-667 #2038. |
