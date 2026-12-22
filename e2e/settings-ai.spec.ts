@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './fixtures';
-import { asExe } from './support';
+import { asExe, nextFrame } from './support';
 
 // Cài đặt → AI (spec Phase 5 §4, §9.3; mockup ai.html 1a–1g, 4a–4c). The web build has no Rust,
 // so OpenCode is off there; `asExe` stands in for the exe and its AI commands (key, ai_complete).
@@ -471,7 +471,7 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   await card.getByLabel('Key', { exact: true }).press('Enter');
   await expect(save).toBeDisabled();
   // Past the next frame, when Chromium lets go of a button turned off (DS-52, T-621).
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await nextFrame(page);
   await expect(save).toBeFocused();
   await page.evaluate(() => (window as unknown as { releaseKeySet(): void }).releaseKeySet());
   await expect(card.getByRole('status')).toHaveText('Đã lưu key.');
@@ -483,7 +483,7 @@ test('exe: Lưu key by Enter in the field and Kiểm tra kết nối keep the fo
   await check.press('Enter');
   await expect(checkCard(page).getByRole('status')).toHaveText('Đang kiểm tra…');
   await expect(check).toBeDisabled();
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await nextFrame(page);
   await expect(check).toBeFocused();
   // Pressed again while it runs, it runs nothing more.
   await check.press('Enter');
