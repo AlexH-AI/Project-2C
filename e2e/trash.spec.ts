@@ -783,6 +783,65 @@ test('two deleted teams of one name: the line and "Thuộc" of the RM each keeps
   }
 });
 
+// T-652 (review of PR 1961): a blocked row opens no dialog, so what the line of another row names it
+// by, a code or a second, is on the row itself; the notice names a record as the list told it.
+test('namesakes: the row names the code or the second a line names it by, the notice too (T-652)', async ({
+  page,
+}) => {
+  const errors = trackConsoleErrors(page);
+  const lan: Record<string, unknown>[] = [];
+  await importChanged(page, (tables) => {
+    const at = (second: number) => new Date(2026, 8, 15, 8, 31, second).toISOString();
+    const people = tables.people as Record<string, unknown>[];
+    const rms = people.filter((p) => p.role === 'RM' && p.deleted_at === null);
+    const other = rms.find((p) => p.team_id !== rms[0]!.team_id)!;
+    const vu = [rms[0]!, other].map((p, i) => ({
+      ...p,
+      id: `t652-vu-${i}`,
+      name: 'Đinh Quang Vũ',
+      deleted_at: at(i * 40),
+    }));
+    people.push(...vu);
+    const customers = tables.customers as Record<string, unknown>[];
+    for (const [i, stage] of ['N2', 'N3'].entries()) {
+      const customer = customers.find((c) => c.stage === stage && c.deleted_at === null)!;
+      Object.assign(customer, { name: 'Đặng Thị Lan', deleted_at: at(50) });
+      // The RM of the first is deleted too, which keeps that customer in the trash.
+      if (i === 0) customer.rm_id = vu[0]!.id;
+      lan.push(customer);
+      const row = customer as unknown as BackupRow;
+      tables.policies!.push(deletedPolicy(`t652-${i}`, row, '2026-09-01', at(0)));
+    }
+  });
+
+  await settingsNav(page).getByRole('button', { name: 'Thùng rác' }).click();
+  const rows = table(page).getByRole('row');
+  const restore = (label: string) => page.getByRole('button', { name: `Khôi phục ${label}` });
+  const blocked = rows.filter({ has: restore('KH Đặng Thị Lan · N2') });
+  await expect(restore('KH Đặng Thị Lan · N2')).toBeDisabled();
+  await expect(blocked).toContainText('RM Đinh Quang Vũ đã xóa lúc 15/09/2026 08:31:00');
+  await expect(blocked).toContainText(`${String(lan[0]!.code)} · khôi phục kèm`);
+  for (const { code } of lan)
+    await expect(table(page)).toContainText(`Khôi phục KH Đặng Thị Lan (${String(code)}) trước.`);
+  const vuRow = (second: string) =>
+    rows.filter({ has: restore('nhân sự Đinh Quang Vũ') }).filter({ hasText: `08:31:${second}` });
+  for (const second of ['00', '40'])
+    await expect(vuRow(second).getByRole('cell').nth(3)).toHaveText(`15/09/2026 08:31:${second}`);
+
+  const back = async (button: ReturnType<typeof restore>) => {
+    await button.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Khôi phục', exact: true }).click();
+  };
+  const notice = trash(page).getByRole('status');
+  await back(restore('KH Đặng Thị Lan · N3'));
+  await expect(notice).toContainText(`Đã khôi phục KH Đặng Thị Lan (${String(lan[1]!.code)}) · N3`);
+  await back(vuRow('40').getByRole('button'));
+  await expect(notice).toContainText(
+    /Đã khôi phục nhân sự Đinh Quang Vũ · RM · .+ · xóa lúc 15\/09\/2026 08:31:40/,
+  );
+  expect(errors).toEqual([]);
+});
+
 // TR-11, 11i: while the purge runs the dialog stays, so nothing writes to the data it is replacing.
 // The exe's backup is held, as a slow disk would (DR6-128).
 test('the dialog of a purge that runs stays: Escape does not close it, Hủy is off (TR-11; 11i)', async ({

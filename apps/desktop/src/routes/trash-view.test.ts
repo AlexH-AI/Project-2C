@@ -30,6 +30,7 @@ import {
   blockedReason,
   canPurge,
   deletedAtText,
+  deletedCell,
   filterParts,
   filterTrash,
   goneText,
@@ -475,6 +476,7 @@ describe('trashNames: teams of one name (review of PR 1072, PR 1088)', () => {
     expect(restoreLabel(team, names, TODAY)).toBe(
       when ? `Khôi phục team Bình Minh · xóa lúc ${when}` : 'Khôi phục team Bình Minh',
     );
+    expect(deletedCell(team, names)).toBe(when ?? '05/10/2026 08:33');
     expect(blockedReason(maiOf(id), mai.blocked!, names)).toBe(
       when
         ? `Khôi phục team Bình Minh (xóa lúc ${when}) trước.`
@@ -671,17 +673,28 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
       'Nhân sự · xóa lúc 05/10/2026 08:31:00',
       'Nhân sự · xóa lúc 05/10/2026 08:31:40',
     ]);
+    // A row whose button is off opens no dialog: "Xóa lúc" says it on the row (T-652).
+    const blocked = { ...people[0]!, blocked: mai.blocked! } as TrashRow;
+    expect([blocked, people[1]!].map((row) => deletedCell(row, names))).toEqual([
+      '05/10/2026 08:31:00',
+      '05/10/2026 08:31:40',
+    ]);
     // In other minutes "Xóa lúc" tells them apart: their buttons name their role and team alone.
     const apart = trashNames(vuRows);
     expect(vu.map((row) => restoreLabel(row, apart, TODAY))).toEqual([
       'Khôi phục nhân sự Đinh Quang Vũ · RM · Bình Minh',
       'Khôi phục nhân sự Đinh Quang Vũ · RM · Sao Mai',
     ]);
+    expect(vu.map((row) => deletedCell(row, apart))).toEqual([
+      '05/10/2026 08:31',
+      '04/10/2026 17:05',
+    ]);
   });
 
   // T-633 (review of PR 1905): two customers of one name in other stages keep buttons without their
   // code (Q3 (a)); the dialog of each names the code the line of its record names, masked too.
-  it('the code the line of a record names is in the dialog of its customer, masked too', () => {
+  // T-652: and on the row of each, which opens no dialog while its RM keeps it blocked.
+  it('the code the line of a record names is on the row and in the dialog of its customer, masked too', () => {
     const lan = (n: number, stage: CustomerStage) => {
       const code = `K-LAN${n}`;
       const customer = { ...minhAnh, id: `c-lan-${n}`, name: 'Đặng Thị Lan', code, stage };
@@ -693,11 +706,14 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
       ];
     };
     const pairs = [lan(1, 'N2'), lan(2, 'N3')] as [TrashRow, TrashRow][];
+    const params = { name: 'Đỗ Khánh Linh', as: 'rm', id: 'rm-1' };
+    pairs[0]![0] = { ...pairs[0]![0], blocked: { code: 'PERSON_NOT_FOUND', params } } as TrashRow;
     const rows = [...ROWS, ...pairs.flat()];
     const told = (masked: boolean) => {
       const names = trashNames(rows.map((row) => shownRow(row, masked)));
       return pairs.map(([customer, meeting]) => [
         line(meeting, rows, masked),
+        recordDetail(shownRow(customer, masked), names),
         restoreView(shownRow(customer, masked), TODAY, names).title,
         restoreLabel(shownRow(customer, masked), names, TODAY),
       ]);
@@ -705,11 +721,13 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
     expect(told(false)).toEqual([
       [
         'Khôi phục KH Đặng Thị Lan (K-LAN1) trước.',
+        'K-LAN1 · khôi phục kèm 7 lịch hẹn · 0 HĐ · 5 ghi chú KYC',
         'Khôi phục Đặng Thị Lan (K-LAN1)?',
         'Khôi phục KH Đặng Thị Lan · N2',
       ],
       [
         'Khôi phục KH Đặng Thị Lan (K-LAN2) trước.',
+        'K-LAN2 · khôi phục kèm 7 lịch hẹn · 0 HĐ · 5 ghi chú KYC',
         'Khôi phục Đặng Thị Lan (K-LAN2)?',
         'Khôi phục KH Đặng Thị Lan · N3',
       ],
@@ -717,15 +735,19 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
     expect(told(true)).toEqual([
       [
         'Khôi phục KH Đ. T. L. (K-LAN1) trước.',
+        'K-LAN1 · khôi phục kèm 7 lịch hẹn · 0 HĐ · 5 ghi chú KYC',
         'Khôi phục Đ. T. L. (K-LAN1)?',
         'Khôi phục KH Đ. T. L. · N2',
       ],
       [
         'Khôi phục KH Đ. T. L. (K-LAN2) trước.',
+        'K-LAN2 · khôi phục kèm 7 lịch hẹn · 0 HĐ · 5 ghi chú KYC',
         'Khôi phục Đ. T. L. (K-LAN2)?',
         'Khôi phục KH Đ. T. L. · N3',
       ],
     ]);
+    // A customer no record names with their code keeps the line as it was.
+    expect(recordDetail(minhAnh, trashNames(rows))).toBe(recordDetail(minhAnh));
   });
 });
 
@@ -1505,6 +1527,47 @@ describe('restoredNotice (mockup 11e)', () => {
     expect(restoredNotice(minhAnh, restoredNames(ROWS, minhAnh)).title).toBe(
       'Đã khôi phục KH Trịnh Minh Anh',
     );
+    // Two names of one set of first letters are told apart too, only while masked (VA6b, T-652).
+    const an = { ...minhAnh, id: 'c6', name: 'Nguyễn Văn An', code: 'K-1NVA' } as TrashRow;
+    const anh = { ...minhAnh, id: 'c7', name: 'Ngô Văn Anh', code: 'K-2NVA' } as TrashRow;
+    const title = (masked: boolean) =>
+      restoredNotice(shownRow(an, masked), restoredNames([anh], an, masked)).title;
+    expect(title(true)).toBe('Đã khôi phục KH N. V. A. (K-1NVA)');
+    expect(title(false)).toBe('Đã khôi phục KH Nguyễn Văn An');
+  });
+
+  // T-652 (review of PR 1961): by what tells the rows of the trash apart, while a namesake is left.
+  /** The title of the notice of `row`, restored from a trash that keeps `left`. */
+  const title = (row: TrashRow, left: readonly TrashRow[], masked = false) =>
+    restoredNotice(shownRow(row, masked), restoredNames([...ROWS, ...left], row, masked)).title;
+
+  it('names the stage of the customer while a namesake of another stage is left', () => {
+    const lan = (n: number, stage: CustomerStage) =>
+      ({ ...minhAnh, id: `lan-${n}`, name: 'Đặng Thị Lan', code: `K-LAN${n}`, stage }) as TrashRow;
+    const [n2, held, n2Too] = [lan(1, 'N2'), lan(2, 'ON_HOLD'), lan(3, 'N2')];
+    expect(title(n2, [held])).toBe('Đã khôi phục KH Đặng Thị Lan · N2');
+    expect(title(held, [n2], true)).toBe('Đã khôi phục KH Đ. T. L. · Tạm hoãn');
+    expect(title(n2, [held, n2Too])).toBe('Đã khôi phục KH Đặng Thị Lan (K-LAN1) · N2');
+    expect(title(n2, [])).toBe('Đã khôi phục KH Đặng Thị Lan');
+    // A meeting of a customer in use of the name, whom its row names with their code.
+    const customer = customerRef('Đặng Thị Lan', 'K-LIVE');
+    const meeting = { ...met, id: 'a-lan', owner: { ...met.owner, customer } } as TrashRow;
+    expect(title(n2, [meeting])).toBe('Đã khôi phục KH Đặng Thị Lan (K-LAN1)');
+    expect(title(n2, [meeting, held])).toBe('Đã khôi phục KH Đặng Thị Lan (K-LAN1) · N2');
+  });
+
+  it('names a person with their role and team, a team with its deletion, while a namesake is left', () => {
+    const lead = { ...bao, id: 'r3', name: 'Vương Thị Mai' } as TrashRow;
+    expect(title(mai, [lead])).toBe('Đã khôi phục nhân sự Vương Thị Mai · RM · Bình Minh');
+    expect(title(lead, [])).toBe('Đã khôi phục nhân sự Vương Thị Mai · TL · Sao Mai');
+    // Alike in role and team too, as their buttons: when each was deleted.
+    expect(title(maiTwin, [])).toBe(
+      'Đã khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 04/10/2026 17:05',
+    );
+    expect(title(remade, [])).toBe('Đã khôi phục team Bình Minh · xóa lúc 09/10/2026 14:20');
+    // No namesake left: the name alone.
+    expect(title(bao, [])).toBe('Đã khôi phục nhân sự Lý Quốc Bảo');
+    expect(title(binhMinh, [])).toBe('Đã khôi phục team Bình Minh');
   });
 });
 

@@ -22,7 +22,7 @@ import {
   TRASH_MORE,
   blockedReason,
   canPurge,
-  deletedAtText,
+  deletedCell,
   filterParts,
   filterTrash,
   goneText,
@@ -69,7 +69,7 @@ function RecordCell({
   today: CalendarDate;
 }) {
   const badge = recordBadge(row);
-  const detail = recordDetail(row);
+  const detail = recordDetail(row, names);
   return (
     <>
       <b className="flex flex-wrap items-center gap-1.5 font-semibold">
@@ -154,7 +154,7 @@ const trashColumns = (
     header: t('trash.col.deletedAt'),
     kind: 'number',
     value: (row) => Date.parse(row.deletedAt),
-    cell: deletedAtText,
+    cell: (row) => deletedCell(row, names),
     cellClass: () => 'whitespace-nowrap',
   },
   {
