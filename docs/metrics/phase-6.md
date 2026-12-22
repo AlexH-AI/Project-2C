@@ -737,6 +737,16 @@ Từ T-623 (PR #1915), danh sách Lịch hẹn vẽ tới trăm dòng chứa l�
 
 Hai ca kỳ Năm chênh trái dấu (+74 / −101 ms), nhỏ hơn khoảng min–max: phép đo này không thấy T-654 nhanh hơn. Kỳ Năm vẫn ≈ 1,4–1,5 s, vì bảng vẫn vẽ 7 500–8 100 dòng.
 
+**Sau T-654, trên exe (22/12/2026).** Cùng máy, exe release build ở `4337c6f1` (5 917 184 byte), cửa sổ 1 440 × 900 giữ trên cùng, profile WebView2 riêng, cùng dữ liệu tải. Probe `e2e/perf` ở `e0cc3c8b` (bỏ `reports.table-re`), 5 lần; trong lúc đo không chạy việc nặng khác, các phiên `auto-issues` vẫn mở.
+
+| Thao tác | Từng lần | Trung vị (min–max) | Ngưỡng 13/10 |
+|---|---|---:|---|
+| `appointments.next-month` | 121 · 111 · 106 · 110 · 108 ms | 110 ms (106–121) | ≤ 300 ms ✅ |
+| `appointments.next-year` | 1 208 · 542 · 540 · 537 · 540 ms | 540 ms (537–1 208) | ≤ 300 ms ❌; Năm − Tháng ≤ 50 ms ❌ (+430 ms) |
+
+- **Năm lần không cùng một việc.** Đếm số dòng quanh mỗi lần đặt (cùng exe, làm lại đúng các bước của probe): lần đầu bảng mở từ 100 lên ≈ 8 100 dòng; từ lần thứ hai màn vẫn mở, danh sách vẫn sắp cũ nhất trước, nên đổi sang kỳ Năm đã vẽ sẵn ≈ 8 100 dòng (không đo) và lần đặt chỉ cập nhật bảng đó. Trung vị là số của việc sau. Mở lại màn Lịch hẹn rồi đặt thì lần nào cũng mở từ 100 dòng, như lần đầu.
+- Các thao tác màn khác của lần chạy đều dưới 200 ms (Nhóm C).
+
 ## Kiểm tra trên `main`
 
 _Điền cuối phase._
