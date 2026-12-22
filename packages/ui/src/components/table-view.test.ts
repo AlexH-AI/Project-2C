@@ -98,6 +98,21 @@ describe('shownRows', () => {
     }
   });
 
+  // Only `initialLimit` gives a count that is no whole hundred (review of PR 1967).
+  it('keeps a count of 150 for a row among the rows shown, the last too, and goes to 200 for the next one', () => {
+    const shown = { ...first('may'), limit: 150 };
+    for (const [place, limit] of [
+      [149, 150],
+      [150, 200],
+    ] as const) {
+      expect(shownRows(shown, 'may', chose('x'), at({ x: place })), String(place)).toEqual({
+        limit,
+        key: 'may',
+        reached: chose('x'),
+      });
+    }
+  });
+
   it('keeps the count, without looking for the row, once its choice is reached: "Hiện thêm", then a sort', () => {
     const reached = shownRows(first('may'), 'may', chose('x', 1), at({ x: 150 }));
     const more = { ...reached, limit: reached.limit + SHOW_MORE_STEP };

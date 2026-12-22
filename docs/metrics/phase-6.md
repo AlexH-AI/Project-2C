@@ -57,7 +57,7 @@ Trung vị (min–max) của 5 lần, trừ khi ghi khác. Cột Ngưỡng: `< 2
 | Tổng quan, Lọc kỳ Tháng | `overview.filter-month` | (như trên) | 16 ms (15–17) | < 200 ms ✅ | ≈ |
 | Báo cáo, Lọc kỳ Năm | `reports.filter-year` | 9–14 ms | 10 ms (10–11) | < 200 ms ✅ | ≈ |
 | Báo cáo, Lọc kỳ Tháng | `reports.filter-month` | 9–14 ms | 9 ms (8–10) | < 200 ms ✅ | ≈ |
-| Báo cáo, bảng Theo RE | `reports.table-re` | — | 17 ms (15–17) | < 200 ms ✅ | mới |
+| Báo cáo, bảng Theo RE | `reports.table-re` | — | 17 ms (15–17) | < 200 ms ✅; không còn đo từ T-654, bảng này không còn trên app ([Owner 22/12](https://github.com/AlexH-AI/Project-2C/issues/1984#issuecomment-7948306162)) | mới |
 | Thùng rác, mở | `trash.open` | — | 89 ms (85–97) | < 200 ms (Nhóm C) (Owner chốt 13/10) | mới |
 | Thùng rác, lọc Lịch hẹn | `trash.kind-appointments` | — | 8 ms (7–22) | < 200 ms (Nhóm C) (Owner chốt 13/10) | mới |
 | Nhập backup: chọn file → hộp xác nhận (không debugger) | `backup.read` | 1 197–1 241 ms | 1 035 ms (1 006–1 496) | ≤ 2 000 ms (Owner chốt 13/10) | tốt hơn |
@@ -65,7 +65,7 @@ Trung vị (min–max) của 5 lần, trừ khi ghi khác. Cột Ngưỡng: `< 2
 | Xuất backup (không debugger) | `backup.export` | — | 481 ms (467–486) | ≤ 1 000 ms (Owner chốt 13/10) | mới |
 | Xuất Excel ở Báo cáo (không debugger) | `reports.export-excel` | — | 35 ms (34–86) | ≤ 500 ms (Owner chốt 13/10) | mới |
 | Tạo lịch hẹn tiếp theo, chọn ở kỳ Tháng (không debugger) | `appointments.next-month` | 211–217 ms | 116 ms (113–118) | ≤ 300 ms (Owner chốt 13/10) | tốt hơn |
-| Tạo lịch hẹn tiếp theo, chọn ở kỳ Năm (không debugger) | `appointments.next-year` | 177–206 ms | 134 ms (120–141) | Năm không chậm hơn Tháng quá 50 ms ✅ (+18 ms); ≤ 300 ms (Owner chốt 13/10) | tốt hơn |
+| Tạo lịch hẹn tiếp theo, chọn ở kỳ Năm (không debugger) | `appointments.next-year` | 177–206 ms | 134 ms (120–141) | ≤ 1 300 ms ✅ ([Owner chốt 22/12](https://github.com/AlexH-AI/Project-2C/issues/1984#issuecomment-7949125857): "≤ 1.300 ms"; luật Năm không chậm hơn Tháng quá 50 ms: "Bỏ luật"), thay hai luật Owner chốt 13/10 (Năm − Tháng ≤ 50 ms; ≤ 300 ms). Theo hướng (a) [Owner chọn 20/12](https://github.com/AlexH-AI/Project-2C/pull/1974#issuecomment-7889995157): giữ luật vẽ tới dòng đang chọn, đổi ngưỡng theo số đo exe (mục "Đặt lịch khi danh sách vẽ tới dòng đang chọn") | tốt hơn |
 | Lưu file DB (15 lần: 5 lần nhập backup + 10 lần tạo lịch hẹn) | `db.save` | — | 162 ms (157–210) | ≤ 400 ms (Owner chốt 13/10) | mới |
 | Dọn sạch Thùng rác: bấm "Backup rồi dọn sạch" → thông báo 11j (exe, dữ liệu tải, đo tay) | — | — | — (chưa có ở `b139d8a`; lượt 3 Home PC ≈ 150 ms, mục "Số đo deep review lượt 3") | ≤ 500 ms (Owner chốt 21/10) | mới |
 
@@ -725,6 +725,27 @@ Từ T-623 (PR #1915), danh sách Lịch hẹn vẽ tới trăm dòng chứa l�
 - **Kỳ Tháng:** đặt lịch đầu tháng hiện tại vẽ cả tháng (≈ 815 dòng), gấp đôi thời gian (+112 ms), vẫn dưới ngưỡng. Lịch nằm trong trăm dòng đầu thì hai bản như nhau.
 - **Kỳ Năm vượt ngưỡng ≈ 5 lần:** lịch vừa đặt nằm gần cuối danh sách năm (cũ nhất trước mà đặt hôm nay, hay mới nhất trước mà đặt đầu năm), nên bảng vẽ 7 500–8 100 dòng, 1,3–1,7 s mỗi lần đặt; bản tắt 114–118 ms. Probe exe đo `appointments.next-year` gần như cách thứ nhất ("Tạo lịch hẹn tiếp theo" ở danh sách năm cũ nhất trước, đặt vào hôm nay của máy, sau mọi lịch của dữ liệu tải), nên lịch đó cũng nằm cuối danh sách và lần chạy probe sau trên exe dự kiến vượt ngưỡng này; chưa đo trên exe.
 - **Luật giữ nguyên** theo lựa chọn của Owner 19/12; T-636 chỉ đo. Đổi cách đưa lịch đó vào tầm nhìn cho tốn ít dòng hơn (vd. ở kỳ Năm) là quyết định của Owner.
+
+**Sau T-654, trên bản web (22/12/2026).** T-654 (#1984) bỏ việc dựng phần mở rộng của bảng hai lần ở lượt vẽ mở rộng. Đo lại cùng máy, cùng dữ liệu tải (cùng sha256), cùng cách và bốn ca trên, ở nhánh T-654 (`4337c6f1`), hai bản cùng code: **một lần** (T-654) và **hai lần** (bản tạm, không commit: lượt đó dựng theo số dòng mới như trước T-654). 5 lần mỗi ô, trung vị (min–max).
+
+| Ca | Dòng vẽ | Dựng một lần | Dựng hai lần |
+|---|---:|---:|---:|
+| Tháng 10/2026, đặt 01/10 | hết (815–819) | 217 ms (215–222) | 216 ms (211–227) |
+| Tháng 10/2026, đặt 31/10 | 100 | 107 ms (104–108) | 105 ms (104–107) |
+| Năm 2026, cũ nhất trước, đặt 12/10 | 7 500 | 1 474 ms (1 199–1 581) | 1 400 ms (1 262–1 559) |
+| Năm 2026, mới nhất trước, đặt 01/01 | hết (8 112–8 116) | 1 373 ms (1 266–1 506) | 1 474 ms (1 438–1 562) |
+
+Hai ca kỳ Năm chênh trái dấu (+74 / −101 ms), nhỏ hơn khoảng min–max: phép đo này không thấy T-654 nhanh hơn. Kỳ Năm vẫn ≈ 1,4–1,5 s, vì bảng vẫn vẽ 7 500–8 100 dòng.
+
+**Sau T-654, trên exe (22/12/2026).** Cùng máy, exe release build ở `4337c6f1` (5 917 184 byte), cửa sổ 1 440 × 900 giữ trên cùng, profile WebView2 riêng, cùng dữ liệu tải. Probe `e2e/perf` ở `e0cc3c8b` (bỏ `reports.table-re`), 5 lần; trong lúc đo không chạy việc nặng khác, các phiên `auto-issues` vẫn mở.
+
+| Thao tác | Từng lần | Trung vị (min–max) | Ngưỡng |
+|---|---|---:|---|
+| `appointments.next-month` | 121 · 111 · 106 · 110 · 108 ms | 110 ms (106–121) | ≤ 300 ms ✅ |
+| `appointments.next-year` | 1 208 · 542 · 540 · 537 · 540 ms | 540 ms (537–1 208) | ≤ 1 300 ms ✅ (Owner chốt 22/12 theo số này; hai luật 13/10 không đạt: ≤ 300 ms, Năm − Tháng +430 ms) |
+
+- **Năm lần không cùng một việc.** Đếm số dòng quanh mỗi lần đặt (cùng exe, làm lại đúng các bước của probe): lần đầu bảng mở từ 100 lên ≈ 8 100 dòng; từ lần thứ hai màn vẫn mở, danh sách vẫn sắp cũ nhất trước, nên đổi sang kỳ Năm đã vẽ sẵn ≈ 8 100 dòng (không đo) và lần đặt chỉ cập nhật bảng đó. Trung vị là số của việc sau. Mở lại màn Lịch hẹn rồi đặt thì lần nào cũng mở từ 100 dòng, như lần đầu.
+- Các thao tác màn khác của lần chạy đều dưới 200 ms (Nhóm C).
 
 ## Kiểm tra trên `main`
 

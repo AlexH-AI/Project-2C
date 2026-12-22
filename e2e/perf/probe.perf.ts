@@ -541,7 +541,7 @@ async function customers(aiId: string) {
 /**
  * Tổng quan and Báo cáo: the period Năm then Tháng, picked in the layer of the period pill and
  * applied at once (there is no "Lọc" since VA4b; the names of the measures stay, to compare with
- * the runs before); Báo cáo by RM.
+ * the runs before).
  */
 async function filters() {
   for (const screen of ['overview', 'reports']) {
@@ -553,9 +553,6 @@ async function filters() {
     await click(`${screen}.filter-month`, kind('Tháng'));
     await page.keyboard.press('Escape');
   }
-  const tables = page.getByRole('radiogroup', { name: 'Bảng báo cáo' });
-  await click('reports.table-re', tables.getByRole('radio', { name: 'Theo RM' }));
-  await tables.getByRole('radio', { name: 'Theo team' }).click();
 }
 
 const trashButton = () =>
