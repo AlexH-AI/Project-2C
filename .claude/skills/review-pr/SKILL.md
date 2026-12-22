@@ -85,13 +85,13 @@ Review chạy song song với CI (Owner quyết 25/11/2026, ADR-0001 phụ lục
 - (b) làm ngoài phạm vi, hoặc sửa file không được phép;
 - (c) có làm nhưng làm sai.
 
-**Ghi chú OPEN liên quan** (Owner quyết 17/10/2026, T-261): trong worktree review (đã ở head, sổ là bản của PR) chạy `node tools/notes-for.mjs --pr <N>`. Mỗi mục "Trùng file" phải có một dòng trong mục "Ghi chú OPEN liên quan" của thân PR (khớp theo `L<dòng>` hoặc đầu mục):
+**Ghi chú OPEN liên quan** (Owner quyết 17/10/2026, T-261): trong worktree review (đã ở head, sổ là bản của PR) chạy `node tools/notes-for.mjs --pr <N>`. Lệnh in cả ghi chú của PR đã merge mà sổ chưa có, ghi "chưa vào sổ, PR #N" (ADR-0001 phụ lục M23): xét như mục của sổ. Cuối lệnh có "DANH SÁCH THIẾU" vì không đọc được GitHub thì chạy lại. Mỗi mục "Trùng file" phải có một dòng trong mục "Ghi chú OPEN liên quan" của thân PR (khớp theo `L<dòng>`, số PR hoặc đầu mục):
 
 - thiếu dòng, kể cả khi thân PR không có mục này → **chặn**, loại (a);
 - ghi "đã sửa" mà diff không sửa → **chặn**, loại (c);
-- lý do "để lại" yếu (mục nhỏ, đúng file, vừa phạm vi) → không chặn, ghi gợi ý;
-- mục mang nhãn đích của việc khác ghi "để lại → <nhãn>" → lý do đủ, không gợi ý gộp (luật nhãn đích: đầu mục OPEN của sổ, `CLAUDE.md` "Quy trình một task" bước 2, ADR-0001 phụ lục M14);
-- mục mang nhãn của chính Issue (`[T-… #<issue>]`) phải "đã sửa". Để lại mà không nêu nhãn đích mới cùng loại (vượt cỡ, cần cổng) → **chặn**, loại (a). `notes-for` chỉ in mục trùng file: tìm cả mục nhãn của Issue mà không trùng file bằng `rg -n "#<issue>\]" docs/state/review-notes.md`, áp cùng luật.
+- mục mang nhãn `[khi sửa file]` (M23) phải "đã sửa", hay "để lại" kèm lý do (vượt cỡ, cần cổng, khác hẳn phần code đang sửa). Không nêu lý do → **chặn**, loại (a); lý do yếu (mục nhỏ, vừa phạm vi) → không chặn, ghi gợi ý;
+- mục mang nhãn đích của việc khác ghi "để lại → <nhãn>" → lý do đủ, không gợi ý gộp (luật nhãn đích: đầu mục OPEN của sổ, `CLAUDE.md` "Quy trình một task" bước 2, ADR-0001 phụ lục M14, M23);
+- mục mang nhãn của chính Issue (`[T-… #<issue>]`) phải "đã sửa". Để lại mà không nêu nhãn đích mới cùng loại (vượt cỡ, cần cổng) → **chặn**, loại (a). Mục của Issue mà không trùng file: nhóm "Mang nhãn của Issue" của `node tools/notes-for.mjs <issue>`, áp cùng luật.
 
 Head chưa có `tools/notes-for.mjs` (nhánh cắt trước khi T-261 merge) → vẫn đứng trong worktree review, chạy bản của checkout chính: `node C:/workspace/Project-2C/tools/notes-for.mjs --pr <N>` (dấu `/` chạy được cả trong Bash lẫn PowerShell). Lệnh đọc sổ và danh sách file của thư mục đang đứng, tức của head.
 
@@ -143,13 +143,18 @@ Mọi mức gọi Skill `code-review` (Owner quyết 21/10/2026, ADR-0017 phụ 
 ## 4. Kết luận và comment
 
 - **Chặn** = sai spec (A), vi phạm checklist (B), bug được xác nhận (C). **Không chặn** = mùi code, NIT, gợi ý.
-- Mục không chặn sẽ được PR sổ ghi vào `docs/state/review-notes.md`: đối chiếu sổ (OPEN / ACCEPTED) trước khi ghi một mục là MỚI, và mỗi mục nêu ít nhất một đường dẫn file trong backtick để `notes-for` khớp nó với task sau.
-- **Đề xuất nhãn đích** cho mỗi mục không chặn (Owner quyết 12/11/2026, ADR-0001 phụ lục M14; luật ở đầu mục OPEN của sổ). Ghi mức theo thước §4.3 của kế hoạch deep review `docs/process/deep-review-phase-1-6.md` (Critical / High / Medium / Low / Nit) và trục chính theo §4.1 (E, C, D, G, S, P, B, T, A), để xếp thứ tự: Medium trở lên, và Low ở trục D (dữ liệu), S (an toàn ở ranh giới), G (guardrail AI) làm trước; Low có hậu quả lên dữ liệu đã lưu, backup, key hay output AI thì xếp D / S / G, dù trục khác cũng hợp. Rồi đề xuất nhãn, lấy bậc đầu tiên có:
+- **Mục không chặn** nằm ở comment này cho tới cuối đợt pipeline, rồi `node tools/notes-collect.mjs` gom từ mọi vòng REVIEW vào một PR sổ (ADR-0001 phụ lục M23). Lệnh đọc đúng khuôn của mẫu dưới, dòng sai khuôn là lỗi: mỗi mục một gạch đầu dòng không thụt, không đánh số, không in đậm phần trong ngoặc; chi tiết thụt vào dưới mục đó. Mỗi mục nêu ít nhất một đường dẫn file trong backtick để `notes-for` khớp nó với task sau. Trước khi ghi một mục là MỚI, đối chiếu sổ (OPEN / ACCEPTED) và các mục "chưa vào sổ" mà `notes-for` in.
+- **Mức và trục** của mỗi mục không chặn: mức theo thước §4.3 của kế hoạch deep review `docs/process/deep-review-phase-1-6.md` (Critical / High / Medium / Low / Nit), trục chính theo §4.1 (E, C, D, G, S, P, B, T, A). Low có hậu quả lên dữ liệu đã lưu, backup, key hay output AI thì xếp D (dữ liệu) / S (an toàn ở ranh giới) / G (guardrail AI), dù trục khác cũng hợp. Mức quyết định mục đi đâu (M23, luật 6):
+  - **Nit** chỉ ở comment này, không vào sổ, không cần nhãn đích. Trừ Nit làm sai danh sách nghiệm thu: mục nêu đường dẫn `docs/testing/nghiem-thu-v1.md` (lệnh gom nhận theo đường dẫn đó) và có nhãn đích;
+  - **Low** ở trục khác D, S, G vào sổ, sửa khi một task sửa đúng file đó;
+  - **Medium trở lên, và Low ở trục D, S, G** phải có Issue, làm trước v1.0. Lệnh gom tự đánh dấu theo mức, pipeline đề xuất Issue ở cuối đợt;
+  - mục chỉ nói về thân PR, không có gì để sửa trong repo: `không vào sổ: <lý do>` thay cho `đích: …`.
+- **Nhãn đích** cho mỗi mục từ Low trở lên (luật ở đầu mục OPEN của sổ), lấy bậc đầu tiên có:
   1. Issue đang mở phụ trách file đó → `[T-… #…]`;
-  2. việc dự kiến cùng loại trong spec (danh sách tên đích, `docs/design/phase-6-phan-hoi-dung-thu.md` §12) → `[<tên việc>]`;
-  3. Issue dọn sổ cùng loại → `[DS-…]`; không DS nào cùng loại thì đề xuất một DS mới, viết đúng dạng `đích: DS mới — <loại>`, thêm `; thay: [<nhãn>]` khi có một nhãn sẵn có gần nhất mà Owner có thể chọn thay. Không đánh số: `auto-issues` lấy số kế tiếp từ sổ trên `main` và hỏi Owner ngay khi merge (`auto-issues` §5, "DS mới lúc merge"; Owner quyết 26/11/2026, T-513 #1520). Các mục cùng loại viết cùng một `<loại>`.
+  2. việc dự kiến cùng loại ở spec `docs/design/phase-6-phan-hoi-dung-thu.md` §12.1 → `[<tên việc>]`;
+  3. còn lại → `[khi sửa file]`, kể cả mục phải có Issue mà chưa có. Không đặt tên việc mới.
 
-  Mọi mục làm trước v1.0; chỉ Owner chuyển một mục sang ACCEPTED (không sửa). Đề xuất không đổi kết luận PASS / CHANGES của PR. PR sổ gắn nhãn theo nó (`auto-issues` §3.5).
+  Chỉ Owner chuyển một mục sang ACCEPTED (không sửa). Nhãn không đổi kết luận PASS / CHANGES của PR.
 - Có ít nhất một mục chặn → `REVIEW: CHANGES`. Ngược lại → `REVIEW: PASS` (có thể "kèm ghi chú").
 - Không gộp và không xếp hạng lẫn nhau giữa các trục.
 
@@ -167,15 +172,16 @@ GPT: <chưa có báo cáo cho `<sha7>` | đã kiểm REVIEW-GPT `<sha7>` (<link>
 
 ## Standards
 - [chặn] `file:line`: … (checklist §…)
-- [không chặn · Nit / C · đích: [DS-1b]] `file:line`: … (checklist §…)
+- [không chặn · Nit / C] `file:line`: … (checklist §…)
 
 ## Correctness
 - [chặn] `file:line`: … (tái hiện: …)
 - [chặn · nguồn: Neon (NEON-<N>-<k>)] `file:line`: … (tái hiện: …)
 - [chặn · nguồn: GPT (GPT-<N>-<k>)] `file:line`: … (tái hiện: …)
 - [không chặn · Low / D · đích: [T-… #…]] `file:line`: …
-- [không chặn · Low / C · nguồn: Neon (NEON-<N>-<k>) · đích: [DS-…]] `file:line`: …
-- [không chặn · Low / T · đích: DS mới — e2e đọc đúng lúc; thay: [T-… #…]] `file:line`: …
+- [không chặn · Low / C · nguồn: Neon (NEON-<N>-<k>) · đích: [khi sửa file]] `file:line`: …
+- [không chặn · Low / T · nguồn: GPT (GPT-<N>-<k>) · đích: [<tên việc>]] `file:line`: …
+- [không chặn · Nit / C · không vào sổ: chỉ là thân PR] …
 
 ## Neon
 - NEON-<N>-<k>: sai — <lý do, bằng chứng>
@@ -189,9 +195,9 @@ GPT: <chưa có báo cáo cho `<sha7>` | đã kiểm REVIEW-GPT `<sha7>` (<link>
 Spec: n mục (nặng nhất: …) · Standards: n · Correctness: n
 ```
 
-Trục nào không có mục thì ghi "Không có phát hiện". Mục không chặn ở trục nào cũng ghi mức / trục và đề xuất nhãn đích như các dòng mẫu trên.
+Trục nào không có mục thì ghi "Không có phát hiện". Mục không chặn ở trục nào cũng ghi mức / trục và nhãn đích (từ Low trở lên) như các dòng mẫu trên.
 
-Dòng của người review thứ hai (`Neon:` hay `GPT:`, ADR-0001 phụ lục M17, M20, M22) chỉ có ở REVIEW của PR của pipeline `auto-issues` hoặc `agy-issues`, do phiên con của pipeline viết hay do phiên thường viết khi làm tay PR đó (§5). Mẫu trên ghi cả hai dạng; mỗi REVIEW chỉ có đúng một dòng như vậy và nhiều nhất một trong hai mục "## Neon", "## GPT", theo người review thứ hai của head: Neon hay GPT (brief nêu tên khi chưa có báo cáo; khi đã có, tên của báo cáo: `REVIEW-NEON` là Neon, `REVIEW-GPT` là GPT). Với PR `agy-issues` (M22, T-658), người review thứ hai luôn là GPT (`GPT:` / `REVIEW-GPT`; PR chỉ docs: `GPT: không áp dụng (PR chỉ docs)`), và `merge-pr` chỉ chấp nhận `REVIEW-GPT:`. Ở PR chỉ docs của `auto-issues`, dòng đó là `Neon: không áp dụng (PR chỉ docs)`. Mục "## Neon" hay "## GPT" chỉ có ở REVIEW của PR code. Dòng đó đứng riêng một dòng ở đoạn mở đầu, trên mục đầu tiên: công cụ đọc dòng đầu tiên mở đầu bằng `Neon:` hay `GPT:` ở đó (`latestReview`, `finalReview` của `tools/session-core.mjs`), và `merge-pr` chặn PR code của pipeline khi `REVIEW: PASS` chưa là REVIEW cuối. REVIEW ghi `đã kiểm` chỉ là REVIEW cuối khi nó đăng sau báo cáo mới nhất của head, SHA trong dòng là head đó (Owner quyết 05/12/2026, G1 của T-557), và tên, nhãn trong dòng là của báo cáo đó: ``GPT: đã kiểm REVIEW-GPT `<sha7>` …`` cho một `REVIEW-GPT:`, ``Neon: đã kiểm REVIEW-NEON `<sha7>` …`` cho một `REVIEW-NEON:`. Tên trong dòng `chưa có báo cáo` không tính: head chuyển sang GPT sau khi REVIEW đã ghi `Neon: chưa có báo cáo` thì vẫn chờ báo cáo `REVIEW-GPT:`. Mục "## Neon" / "## GPT" chỉ có khi đã kiểm báo cáo, và chỉ ghi phát hiện sai hay không kiểm được; mục đúng nằm ở trục của nó, ghi `nguồn: Neon (…)` hay `nguồn: GPT (…)` trước `đích:` để dạng `đích: DS mới — <loại>` vẫn ở cuối ngoặc.
+Dòng của người review thứ hai (`Neon:` hay `GPT:`, ADR-0001 phụ lục M17, M20, M22) chỉ có ở REVIEW của PR của pipeline `auto-issues` hoặc `agy-issues`, do phiên con của pipeline viết hay do phiên thường viết khi làm tay PR đó (§5). Mẫu trên ghi cả hai dạng; mỗi REVIEW chỉ có đúng một dòng như vậy và nhiều nhất một trong hai mục "## Neon", "## GPT", theo người review thứ hai của head: Neon hay GPT (brief nêu tên khi chưa có báo cáo; khi đã có, tên của báo cáo: `REVIEW-NEON` là Neon, `REVIEW-GPT` là GPT). Với PR `agy-issues` (M22, T-658), người review thứ hai luôn là GPT (`GPT:` / `REVIEW-GPT`; PR chỉ docs: `GPT: không áp dụng (PR chỉ docs)`), và `merge-pr` chỉ chấp nhận `REVIEW-GPT:`. Ở PR chỉ docs của `auto-issues`, dòng đó là `Neon: không áp dụng (PR chỉ docs)`. Mục "## Neon" hay "## GPT" chỉ có ở REVIEW của PR code. Dòng đó đứng riêng một dòng ở đoạn mở đầu, trên mục đầu tiên: công cụ đọc dòng đầu tiên mở đầu bằng `Neon:` hay `GPT:` ở đó (`latestReview`, `finalReview` của `tools/session-core.mjs`), và `merge-pr` chặn PR code của pipeline khi `REVIEW: PASS` chưa là REVIEW cuối. REVIEW ghi `đã kiểm` chỉ là REVIEW cuối khi nó đăng sau báo cáo mới nhất của head, SHA trong dòng là head đó (Owner quyết 05/12/2026, G1 của T-557), và tên, nhãn trong dòng là của báo cáo đó: ``GPT: đã kiểm REVIEW-GPT `<sha7>` …`` cho một `REVIEW-GPT:`, ``Neon: đã kiểm REVIEW-NEON `<sha7>` …`` cho một `REVIEW-NEON:`. Tên trong dòng `chưa có báo cáo` không tính: head chuyển sang GPT sau khi REVIEW đã ghi `Neon: chưa có báo cáo` thì vẫn chờ báo cáo `REVIEW-GPT:`. Mục "## Neon" / "## GPT" chỉ có khi đã kiểm báo cáo, và chỉ ghi phát hiện sai hay không kiểm được; mục đúng nằm ở trục của nó, ghi `nguồn: Neon (…)` hay `nguồn: GPT (…)` trước `đích:`.
 
 ## 5. Sau comment
 
@@ -229,7 +235,7 @@ Dòng của người review thứ hai (`Neon:` hay `GPT:`, ADR-0001 phụ lục 
 4. Đọc hết thân báo cáo, không coi số ở dòng `Phát hiện: <n>` là đủ (ghi chú L307 của sổ): bộ đếm chỉ đếm mã `<mã>-<N>-<k>`, nên phát hiện viết không có mã vẫn là phát hiện. Mục không có mã thì gọi theo tiêu đề của nó.
 5. Bỏ mục đã có trong REVIEW của mình (cùng chỗ, cùng lỗi). Kiểm từng mục còn lại trên code ở head: đọc code, chạy được thì chạy (test, probe ở thư mục tạm hay worktree riêng như §C, không sửa worktree review).
 6. Chốt mức · trục · chặn theo thước của dự án (§4; mức theo §4.3, trục theo §4.1 của `docs/process/deep-review-phase-1-6.md`), không theo dòng `Chặn:` của báo cáo: thước chặn của người review thứ hai lệch (bài thử: Neon xếp chặn 7 mục, Claude 1; GPT 3, Claude 1).
-7. Mục đúng vào trục của nó như mọi mục, ghi `nguồn: <tên> (<mã>-<N>-<k>)`; mục không chặn có mức / trục và đề xuất nhãn đích như mọi ghi chú (§4), để PR sổ ghi. Mục sai hay không kiểm được: một dòng ở "## <tên>" (mã, lý do).
+7. Mục đúng vào trục của nó như mọi mục, ghi `nguồn: <tên> (<mã>-<N>-<k>)`; mục không chặn có mức / trục và nhãn đích như mọi ghi chú (§4), để PR sổ cuối đợt gom. Mục sai hay không kiểm được: một dòng ở "## <tên>" (mã, lý do).
 8. Bước này chỉ thêm mục: không gỡ, không hạ mục chặn nào của mình. Có ít nhất một mục chặn (của mình hay của người review thứ hai) → `REVIEW: CHANGES`.
 9. REVIEW cuối là một comment REVIEW đầy đủ cho head đó, đúng mẫu §4: mọi mục của REVIEW trước của mình cùng mục đã kiểm, dòng ``<tên>: đã kiểm <nhãn> `<sha7>` (<link>), thêm <k> mục, <j> mục sai / không kiểm được`` (`k` mục đúng đã thêm, `j` dòng ở "## <tên>"; mục trùng REVIEW không tính). Tên và nhãn là của báo cáo đã kiểm, kể cả khi REVIEW trước của mình ghi `Neon: chưa có báo cáo` (head đã chuyển sang GPT): ``Neon: đã kiểm …`` không tính cho một báo cáo `REVIEW-GPT:`, và ngược lại.
 - **Phiên review không commit, không push, không sửa code** — kể cả sửa "nhỏ" cho mục vừa báo (P-1). Sửa là việc của phiên code; comment không bao giờ ghi "đã sửa trong PR" thay cho một vòng review mới.
