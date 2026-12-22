@@ -7,7 +7,7 @@ Quy tắc làm việc nằm ở `CLAUDE.md` (gốc repo) và `.claude/rules/` (n
 | Tài liệu | Dùng để | Khi nào đọc | Ai sửa |
 |---|---|---|---|
 | `PROJECT-PLAN.md` | Kế hoạch tổng: quy trình làm việc (§4.1; một agent tới 06/12/2026, từ 07/12/2026 Claude Code và Neon, ADR-0001 M19), liên tục giữa 2 máy (§4.2), tech stack (§4.4), lộ trình phase (§5) | Viết Issue / mở phase mới | Claude, qua G1 |
-| `PROJECT-STATE.md` | Phase hiện tại + "Current OWNER decisions" (quyết định bền theo ngày) | Khi cần biết Owner đã chốt gì | Claude ghi lại quyết định Owner |
+| `PROJECT-STATE.md` | Phase hiện tại, bảng "luật đang hiệu lực nằm ở đâu", một dòng cho mỗi quyết định Owner từ 22/12/2026 (ADR-0001 M23) | Khi cần biết Owner đã chốt gì, đọc ở đâu | Claude ghi một dòng, lời kể ở comment GitHub |
 | `decisions/README.md` + `decisions/00xx-*.md` | ADR: kiến trúc, stack, quy trình (kèm phụ lục) | Khi task đụng vùng ADR quản lý | Claude, qua G1 |
 | `COMPARISON.md` | Giao thức so sánh 2C ↔ Project-2 — **hết hiệu lực 11/10/2026** (ADR-0002 Superseded); bảng chỉ số vẫn là mẫu đo cuối phase | Đóng phase (viết `metrics/`) | Lịch sử; không còn phải giống hệt Project-2 |
 
@@ -19,7 +19,7 @@ Quy tắc làm việc nằm ở `CLAUDE.md` (gốc repo) và `.claude/rules/` (n
 | `design/phase-4-chi-so.md` | Spec G2 Phase 4: đếm lịch hẹn, KH theo nhóm, miền năm, chỉ số Tổng quan / Báo cáo (§4.5 quyết định G3) | Task Phase 4 |
 | `design/phase-5-ai.md` | Spec G1 / G2 Phase 5: luồng AI, Settings, lệnh Rust, schema output, validator, mức bằng chứng, `ai_analyses`, AI trích xuất | Task Phase 5 |
 | `design/phase-6-hoan-thien.md` | Spec G1 Phase 6: việc còn lại, tính năng tới v1.0, kiểm thử phát hành, 4 lượt deep review Phase 1–6 × 6 gói (lượt 1 ba agent; lượt 2 và 3 Claude + Codex; lượt 4 Claude + Codex + DeepSeek; gồm phân tích bloat / hiệu năng), tiêu chí v1.0 | Task Phase 6 |
-| `design/phase-6-phan-hoi-dung-thu.md` | Spec và kế hoạch đợt phản hồi dùng thử exe `5215b2e` (10/11/2026): phản hồi nguyên văn, phạm vi và thứ tự A–F trước v1.0 (Owner mở K49 cho các việc này), nội dung đã chốt của A (vai trò đổi tên thành RM), B (HĐ hủy), C (tìm kiếm), D (Forecast, một phần); điểm còn mở; vòng ý tưởng UI/UX; đề xuất bản macOS song song Windows 11; chưa tạo Issue | Task từ phản hồi dùng thử; khi bàn bản macOS |
+| `design/phase-6-phan-hoi-dung-thu.md` | Spec đợt phản hồi dùng thử exe `5215b2e`: luật và hợp đồng của A (đổi tên RM), B (HĐ hủy), C (tìm kiếm), D (Forecast), E (Báo cáo, Excel), F (icon), G (song ngữ, tiền tệ), vỏ app, bản macOS; việc còn lại trước nghiệm thu (§10.1); tên đích của sổ ghi chú (§12) | Task từ phản hồi dùng thử; chỉ đọc mục Issue nêu |
 | `design/nen-tang-mac-va-thuong-mai-hoa.md` | Phân tích để Owner chọn (G1): bản Mac chung mã Tauri hay viết riêng SwiftUI; desktop, web hay kết hợp khi thương mại hóa; bảo mật, cập nhật, macOS tương lai, chi phí, đa ngôn ngữ, rủi ro, điểm xét lại | Khi bàn bản macOS, thương mại hóa, đa ngôn ngữ |
 | `design/phase-5-prompts.md` | G5 Phase 5: chữ prompt (nay `analysis@7` / `discovery@7` / `extraction@2`; §10, §11, §12, §14, §15, §16 là sáu đợt G5 sau, §13 là luật T-291 không đổi version), message thử lại, danh sách chặn V3–V6 + ca kiểm | Task validator / prompt Phase 5 |
 | `design/phase-6-ai-tieng-anh.md` | Thiết kế G5 của A8, AI trả lời tiếng Anh khi app ở English (T-616 #1825; **Owner duyệt G5 đủ chín điểm ngày 13/12/2026**, PR #1827): AI theo ngôn ngữ nào, chữ bốn prompt tiếng Anh (`analysis-en@1`…), danh sách chặn V3–V6 tiếng Anh + ca kiểm, câu lý do, Mock và phân tích AI mẫu tiếng Anh, eval tiếng Anh, bảng Issue code A8a … A8h | Task A8 (prompt, bộ lọc chặn, Mock, eval tiếng Anh); G-16b |
@@ -44,7 +44,7 @@ Quy tắc làm việc nằm ở `CLAUDE.md` (gốc repo) và `.claude/rules/` (n
 | Tài liệu | Dùng để | Khi nào đọc |
 |---|---|---|
 | `state/review-notes.md` | Ghi chú review không chặn: OPEN / RESOLVED / ACCEPTED | Review, hoặc task sửa đúng vùng có ghi chú OPEN |
-| `state/archive/` | Lưu trữ ghi một lần của sổ: các mục RESOLVED đã dời ra, nguyên văn (T-640) | Review đóng phase; tra một mục đã sửa |
+| `state/archive/` | Lưu trữ ghi một lần, nguyên văn, không sửa: các mục RESOLVED của sổ (T-640); quyết định Owner 26/09 – 22/12/2026 của PROJECT-STATE, §10 và §12 cũ của spec phản hồi, mỗi file có mục lục (T-666) | Review đóng phase; tra một mục đã sửa, một quyết định hay một đợt cũ. Tìm rộng bỏ qua thư mục này (`.ignore`): gọi đúng tên nó |
 | `state/HANDOFF.md` | Chỉ còn con trỏ sang Issue ghim | Không cần đọc |
 | `reviews/<ngày>-*.md` | Tổng hợp review đóng phase, phản hồi Owner sau kiểm exe | Task sửa phát hiện review / phản hồi Owner |
 | `reviews/raw/<ngày>/` | Báo cáo gốc nguyên văn (Claude và bên review ngoài: Codex tới lượt 6, Neon từ ADR-0001 M16; GPT qua Codex từ ADR-0001 M20, bài thử 09/12/2026) | Chỉ khi cần đối chiếu bản tổng hợp |

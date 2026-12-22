@@ -28,11 +28,12 @@ Memory của Claude chỉ nằm trên từng máy, nên quy tắc dùng chung ch
 
 - **Nhãn UI hiểu theo nghĩa thường** (PR #163, 29/09): danh sách / bộ lọc / số đếm phải khớp đúng nghĩa của nhãn tiếng Việt (trước / sau / đã qua / sắp tới / hôm nay…) và dòng mẫu trong mockup. Ví dụ "Các lần hẹn trước" = hôm nay trở về trước, không gồm lịch tương lai. Kết quả trái nhãn là lỗi, không phải phương án để hỏi Owner. Chỉ hỏi khi nhãn và mockup thật sự mâu thuẫn.
 - **Dữ liệu hiện là giả lập** (R2-02, 02/10): khi siết một luật mà dữ liệu cũ có thể vi phạm, áp luật ở mọi nơi (lệnh + kiểm khi nhập backup) và để Owner nạp lại dữ liệu giả lập. Không viết migration, cảnh báo hay UI để hiện / sửa dữ liệu cũ sai. Xem lại quy tắc này khi có đồng bộ Phase 6 hoặc dữ liệu khách hàng thật.
-- **Một nơi cho mỗi quyết định** (ADR-0001 M21):
-  - Lời kể của một quyết định Owner (câu Owner nói, phương án bỏ, lý do) ghi đúng một lần: quy trình ở phụ lục ADR; thiết kế ở ADR của vùng; sản phẩm, lịch đợt, phương án chọn khi ra Issue ở "Current OWNER decisions" của `docs/PROJECT-STATE.md`.
+- **Một nơi cho mỗi quyết định** (ADR-0001 M21, M23):
+  - Lời kể của một quyết định Owner (câu Owner nói, phương án bỏ, lý do) ở comment "Quyết định Owner (<dd/mm/yyyy>): …" của Issue hay PR liên quan; quyết định nói trong chat thì Claude đăng comment đó trước. Repo chỉ giữ luật: quy trình ở phụ lục ADR-0001; thiết kế ở ADR hay spec của vùng; quyết định sản phẩm, lịch phát hành thêm một dòng (≤ 300 ký tự, kèm link) ở `docs/PROJECT-STATE.md`.
+  - Duyệt bảng Issue, thứ tự hàng đợi, nhãn sổ, cỡ PR: không ghi vào repo. Spec không giữ nhật ký đợt.
   - Spec, `CLAUDE.md`, rules và skill chỉ đổi phần luật hay bảng mà quyết định làm đổi. Nơi khác chỉ trỏ mã phụ lục, hay ngày kèm link comment quyết định.
   - Chữ mới ở file nạp mỗi phiên ghi luật đang hiệu lực kèm mã, không kể xuất xứ.
-  - Không mở Issue riêng chỉ để ghi quyết định Owner: lời kể và chỗ luật hay bảng đổi theo đi trong PR của Issue đầu tiên cần quyết định đó.
+  - Không mở Issue riêng chỉ để ghi quyết định Owner: chỗ luật hay bảng đổi theo đi trong PR của Issue đầu tiên cần quyết định đó.
   - Sau mỗi lần gom sổ, phần RESOLVED của sổ ghi chú dời nguyên văn sang một file lưu trữ mới ở `docs/state/archive/` (PR docs có review).
 
 ## Nghi thức phiên (ADR-0003)
