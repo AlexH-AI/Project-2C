@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { t } from '../../i18n';
-import { BELOW_ZERO, FOCUS, HEADING, PANEL } from '../classes';
+import { BELOW_ZERO, BLOCK_HEAD, BLOCK_NOTE, BLOCK_TITLE, FOCUS, PANEL } from '../classes';
 import { TEAM_RM_CELLS, TOTAL, useOpenTeams } from '../team-rm-table';
 import type { CompareCell, CompareRow, TeamCompareView } from './team-compare-view';
 
@@ -69,16 +69,16 @@ export function TeamCompare({ view, mtd }: { view: TeamCompareView; mtd: boolean
 
   return (
     <section aria-label={view.title} className={PANEL}>
-      <div className="flex flex-wrap items-baseline gap-2">
+      <div className={BLOCK_HEAD}>
         {/* The name of a team breaks, even one with no space (DR6-148). */}
-        <h2 className={`${HEADING} min-w-0 wrap-anywhere`}>{view.title}</h2>
+        <h2 className={`${BLOCK_TITLE} min-w-0 wrap-anywhere`}>{view.title}</h2>
         {view.range && (
-          <span className="text-xs text-fg-3 tabular-nums">
+          <span className={BLOCK_NOTE}>
             {view.range}
             {mtd && ` ${t('overview.compare.mtd')}`}
           </span>
         )}
-        <span className="ml-auto text-xs text-fg-3 tabular-nums">{view.hint}</span>
+        <span className={`${BLOCK_NOTE} ml-auto`}>{view.hint}</span>
       </div>
       <table aria-label={view.title} className="w-full border-collapse text-sm">
         <thead>

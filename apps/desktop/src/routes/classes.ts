@@ -48,8 +48,16 @@ export function lightCard({ clientX, clientY, target }: PointerOver) {
   card.style.setProperty('--my', `${((clientY - box.top) / box.height) * 100}%`);
 }
 
-/** The heading of a card, a section or a block: "Dữ kiện KYC", "Thùng rác", "So sánh team". */
+/** The heading of a card or a section: "Dữ kiện KYC", "Thùng rác"; on Tổng quan, `BLOCK_TITLE`. */
 export const HEADING = 'm-0 text-sm font-medium text-heading';
+
+/**
+ * The head of a block of Tổng quan as the mockup draws a card's (tong-quan.html, ui2.css
+ * `.card-head`): its title in the colour of text, bold, then what it is of, small and grey.
+ */
+export const BLOCK_HEAD = 'flex flex-wrap items-baseline gap-x-2.5';
+export const BLOCK_TITLE = 'm-0 text-md font-semibold text-fg';
+export const BLOCK_NOTE = 'text-sm text-fg-3 tabular-nums';
 
 /**
  * What every pill of the app is: its words on one line, on a fill of their own colour mixed into
