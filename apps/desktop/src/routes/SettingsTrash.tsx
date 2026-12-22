@@ -22,6 +22,7 @@ import {
   TRASH_MORE,
   blockedReason,
   canPurge,
+  deletedAtText,
   deletedCell,
   filterParts,
   filterTrash,
@@ -155,7 +156,8 @@ const trashColumns = (
     kind: 'number',
     value: (row) => Date.parse(row.deletedAt),
     cell: (row) => deletedCell(row, names),
-    cellClass: () => 'whitespace-nowrap',
+    // Past the minute it takes a second line: the table stays in its card (T-662).
+    cellClass: (row) => (deletedCell(row, names) === deletedAtText(row) ? 'whitespace-nowrap' : ''),
   },
   {
     id: 'actions',
@@ -177,6 +179,12 @@ const trashColumns = (
     ),
   },
 ];
+
+/**
+ * Under `xl` the cells are 6 px from their edges (`compact` of DataTable), as those of a team's
+ * members: in English, beside "Lost opportunity", the table ran past its card at 1 100 px (T-662).
+ */
+const SMALL_WINDOW = 'max-xl:[&_:is(td,th)]:px-1.5';
 
 /** The line at the head of the card: what was restored (11e) or purged (11j), or a purge refused. */
 type Notice =
@@ -370,7 +378,7 @@ export function TrashSection() {
     label: t('trash.kindCount', { label: t(`trash.kind.${kind}`), count: counts[kind] }),
   }));
   return (
-    <section aria-labelledby="trash-title" className={SETTINGS_SECTION}>
+    <section aria-labelledby="trash-title" className={`${SETTINGS_SECTION} ${SMALL_WINDOW}`}>
       <div className="mb-1 flex items-baseline gap-2">
         <h2 id="trash-title" className={HEADING}>
           {t('trash.title')}

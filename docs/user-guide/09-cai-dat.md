@@ -156,7 +156,7 @@ Bảng **Bản ghi đã xóa**, mới xóa nhất ở trên:
 | Cột | Ghi gì |
 |---|---|
 | **Loại** | KH, Lịch hẹn, HĐ, Nhân sự, Team |
-| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp … · FYP". Nhân sự: tên, vai trò. Team: tên |
+| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi Thùng rác còn một KH khác cùng tên, cùng nhóm, hoặc khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp … · FYP". Nhân sự: tên, vai trò. Team: tên |
 | **Thuộc** | KH, RM, team của bản ghi; bản ghi cha cũng đã xóa thì ghi "(đã xóa)" |
 | **Xóa lúc** | Ngày giờ xóa, tới giây khi các bản ghi trùng tên xóa trong cùng một phút |
 
