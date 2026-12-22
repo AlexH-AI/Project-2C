@@ -10,11 +10,12 @@ import {
 import { Mark, useLayer } from '@p2c/ui';
 import { useTables } from '../../data/AppDataContext';
 import { joinParts, t } from '../../i18n';
-import { CustomerName } from '../../shell/NameMask';
+import { CutName } from '../../shell/NameMask';
 import { routeToHash } from '../../shell/routes';
 import { personLabel } from '../appointments/appointments-view';
 import { BADGE, CARD_SKIN, FOCUS, HEADING } from '../classes';
 import { dayRange } from '../date-range';
+import { monthWord } from '../date-text';
 import { withNode } from '../i18n-node';
 import { formatAmountCompact as money } from '../money-view';
 import { dayParts, dayText } from '../overview/overview-view';
@@ -66,8 +67,8 @@ function Card({ entry }: { entry: DayEntry }) {
       data-role={role}
       className={`group press-card ${STAGE_CARD[entry.stage]} grid min-w-0 gap-px rounded-control-sm py-1.75 pr-2.25 pl-3 text-sm ${FOCUS}`}
     >
-      <b className={`truncate ${weight(entry)} ${LIT}`}>
-        <CustomerName name={entry.name} />
+      <b className={`min-w-0 ${weight(entry)} ${LIT}`}>
+        <CutName name={entry.name} />
       </b>
       <span
         className={`truncate tabular-nums ${role === 'missing' ? 'text-warn' : 'text-fg-2'} ${LIT}`}
@@ -115,9 +116,7 @@ function DayList({ day, scope }: { day: ForecastDayView; scope: string }) {
                 <span className="w-10.5 flex-none font-semibold">{appointment.time}</span>
                 <span className="min-w-0 flex-1">
                   <span className={`flex items-center gap-1.5 ${faded}`}>
-                    <span className="truncate">
-                      <CustomerName name={entry.name} />
-                    </span>
+                    <CutName name={entry.name} />
                     {stageBadge(entry.stage)}
                   </span>
                   <small className="block truncate text-sm text-fg-2">
@@ -364,7 +363,9 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
           <span key={formatDayMonth(first)} className="flex items-center gap-1.5">
             <span className={SIDE}>
               <b className="block font-semibold text-fg">{dayRange(first, last)}</b>
-              {week.tag ? t(`forecast.row.${week.tag}`, { month: last.month }) : '\u00a0'}
+              {week.tag
+                ? t(`forecast.row.${week.tag}`, { month: monthWord(last, 'short') })
+                : '\u00a0'}
             </span>
             {week.days.map((day, index) => (
               <span key={day.date.day} data-day className="relative min-w-0 flex-1 basis-0">
@@ -427,13 +428,12 @@ function Grid({ weeks, list, scope }: OfDays & { weeks: readonly ForecastWeekRow
 export function ForecastDays({
   view,
   scope,
-  month,
+  today,
 }: {
   view: ForecastView;
   /** The góc nhìn as the toolbar names it. */
   scope: string;
-  /** The month of hôm nay. */
-  month: number;
+  today: CalendarDate;
 }) {
   // Esc, a press outside the list and the focus going elsewhere close it, the focus back on its
   // day (`useLayer`, whose box is that of the day pressed); a press on another day moves it there.
@@ -463,7 +463,7 @@ export function ForecastDays({
         <h2 id="forecast-days" tabIndex={-1} className={HEADING}>
           {week
             ? t(view.sunday ? 'forecast.days.nextWeek' : 'forecast.days.week')
-            : t('forecast.days.month', { month })}
+            : t('forecast.days.month', { month: monthWord(today, 'short') })}
         </h2>
         <span className="text-xs text-fg-3">
           {t(week ? 'forecast.days.week.meta' : 'forecast.days.month.meta')}

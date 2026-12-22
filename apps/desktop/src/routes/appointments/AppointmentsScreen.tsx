@@ -29,7 +29,7 @@ import {
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t, tableMore } from '../../i18n';
 import { routeToHash } from '../../shell/routes';
-import { CustomerName, TypedText, useApartLabels, useMasked } from '../../shell/NameMask';
+import { CustomerName, CutName, TypedText, useApartLabels, useMasked } from '../../shell/NameMask';
 import { useCommand } from '../../shell/palette-commands';
 import { RmPicker } from '../../shell/RmPicker';
 import { teamRms } from '../../shell/scope';
@@ -745,9 +745,9 @@ function DayTable({
                       type="button"
                       onClick={() => onSelect(row.appointment.id)}
                       aria-label={named(row)}
-                      className={`cursor-pointer truncate rounded-control-sm hover:underline ${FOCUS}`}
+                      className={`min-w-0 cursor-pointer rounded-control-sm hover:underline ${FOCUS}`}
                     >
-                      <CustomerName name={row.customer?.name ?? ''} />
+                      <CutName name={row.customer?.name ?? ''} />
                     </button>
                     <span className="ml-auto text-xs text-fg-3">
                       <Status label={statusLabel(row.appointment, today)} />

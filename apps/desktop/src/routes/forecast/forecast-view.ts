@@ -38,6 +38,7 @@ import {
 import { joinParts, t } from '../../i18n';
 import { teamRms } from '../../shell/scope';
 import { boldSlot, type ToastSpec } from '../../shell/toast-queue';
+import { monthWord, rangeStart } from '../date-text';
 import { formatAmountCompact } from '../money-view';
 import { dayText } from '../overview/overview-view';
 
@@ -88,22 +89,23 @@ export const weekLabel = (sunday: boolean): string =>
 /**
  * Beside the switch (mockup forecast.html, the note of `.fc-bar`): the range of the side shown,
  * from hôm nay, then the days it leaves out. Tuần này, "Hôm nay Thứ Ba 10/11 → Thứ Bảy 14/11/2026"
- * and the days of the week gone by; Tháng này, "Hôm nay 10/11 → 30/11/2026" and its Sundays from
- * hôm nay. No days to name, no note: on a Monday, on a Sunday (Tuần sau, from the Monday after),
- * in a month left with no Sunday.
+ * (each day with its year in a week across two, golden Y09) and the days of the week gone by;
+ * Tháng này, "Hôm nay 10/11 → 30/11/2026" and its Sundays from hôm nay. No days to name, no note:
+ * on a Monday, on a Sunday (Tuần sau, from the Monday after), in a month left with no Sunday.
  */
 export function switchLine(mode: ForecastMode, today: CalendarDate): string {
   const weekday = weekdayOf(today);
   if (mode === 'week') {
-    const { start, end } = forecastWeek(today);
+    const week = forecastWeek(today);
+    const first = dayText(week.start, rangeStart(week));
     // From a Tuesday to a Saturday, the last day of the week gone by: by its weekday alone, as the
     // day before the first day of the app has no date.
     const last = weekday > 1 && weekday < 7 ? ((weekday - 1) as Weekday) : null;
     return joinParts([
       joinParts(
         [
-          weekday === 7 ? dayText(start) : t('forecast.today', { date: dayText(start) }),
-          dayText(end, formatDate(end)),
+          weekday === 7 ? first : t('forecast.today', { date: first }),
+          dayText(week.end, formatDate(week.end)),
         ],
         'arrow',
       ),
@@ -518,7 +520,7 @@ export function filledToast(
 /** What a day sums to, or why it has no sum (mockup `stripCard`, `gridCard`). */
 export function daySumText(day: ForecastDayView): string {
   if (day.off === 'past') return t('forecast.day.past');
-  if (day.off === 'after') return t('forecast.day.after', { month: day.date.month });
+  if (day.off === 'after') return t('forecast.day.after', { month: monthWord(day.date, 'short') });
   if (day.entries.length === 0) return t('forecast.day.none');
   return day.expected > 0 ? formatAmountCompact(day.expected) : t('forecast.day.noNumber');
 }
@@ -576,9 +578,12 @@ function kpiState(
  * The teams the KPI of the whole is short of, in a sentence (F34); none when no team has its own,
  * which "Chưa đặt KPI" says alone.
  */
-export const kpiMissingNote = (kpi: KpiState, month: number): string | undefined =>
+export const kpiMissingNote = (kpi: KpiState, today: CalendarDate): string | undefined =>
   kpi.kind === 'incomplete'
-    ? t('forecast.kpi.missing', { name: kpi.missing.join(t('sep.list')), month })
+    ? t('forecast.kpi.missing', {
+        name: kpi.missing.join(t('sep.list')),
+        month: monthWord(today, 'short'),
+      })
     : undefined;
 
 /**

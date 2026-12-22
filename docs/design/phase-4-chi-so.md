@@ -127,8 +127,8 @@ Hàng cuối: kỳ Tùy chọn dời nguyên độ dài; nếu kỳ dời ra **m
 1. **Kỳ đã hết** (hôm nay **sau** ngày cuối kỳ) → so với **cả** kỳ liền trước cùng loại.
 2. **Kỳ chưa hết** (hôm nay nằm trong kỳ, **kể cả ngày cuối kỳ**) → cửa sổ hiện tại = ngày đầu kỳ → hôm nay (n ngày); so với n ngày đầu của kỳ liền trước, **cắt** ở ngày cuối của kỳ trước nếu kỳ trước ngắn hơn. Áp cho Ngày, Tuần, Tháng; kỳ Năm theo mục 3. Ngày cuối tháng vẫn là MTD nên so cùng số ngày (C10, C11; Owner duyệt G2 04/10/2026, review đóng Phase 4 P1).
 3. **Năm chưa hết — ngoại lệ của mục 2:** so theo **cùng ngày tháng**, không theo số ngày: 01/01 → hôm nay so với 01/01 → cùng ngày tháng năm trước; hôm nay 29/02 → so tới 28/02. Vì vậy hai cửa sổ có thể lệch một ngày quanh năm nhuận (C07: 60 ngày so với 59 ngày; theo mục 2 sẽ là 01/01 – 01/03/2027).
-4. **Tùy chọn** và **kỳ chưa bắt đầu** → không so. Kỳ trước ra ngoài miền năm → không so.
-5. Hiển thị: số và tiền → chênh lệch có dấu (▲ / ▼ / "="); tỉ lệ chốt → chênh lệch **điểm %**; kỳ trước "—" (0 RF) hoặc hiện tại "—" → không so ("—").
+4. **Tùy chọn** và **kỳ chưa bắt đầu** → không so. Kỳ trước ra ngoài miền năm → không so. **Kỳ trước chưa có dữ liệu** → không so (Owner 22/12/2026, `docs/PROJECT-STATE.md`; T-659 #2010): khoảng đem so bắt đầu trước ngày có bản ghi đầu (lịch hẹn, ngày nộp HĐ, chuyển nhóm) của **mọi** dữ liệu, không theo góc nhìn; bắt đầu đúng ngày đó thì vẫn so. Một luật cho Tổng quan, Báo cáo và Điểm nhấn: `previousWithData` của `packages/domain`. Nhiều lý do cùng lúc thì ghi lý do đứng trước: chưa bắt đầu, Tùy chọn, ngoài miền năm, chưa có dữ liệu.
+5. Hiển thị: số và tiền → chênh lệch có dấu (▲ / ▼ / "="); tỉ lệ chốt → chênh lệch **điểm %**; kỳ trước "—" (0 RF) hoặc hiện tại "—" → không so ("—"). Kỳ trước chưa có dữ liệu: số chủ đạo Doanh số và cả sáu ô, kể cả hai tỷ lệ, không có chênh lệch và ghi "Không so với kỳ trước: chưa có dữ liệu của kỳ đó"; đường lũy kế không có nét mờ của kỳ trước, chú giải không có mục của nó.
 
 | Mã | Hôm nay | Kỳ đang xem | Cửa sổ hiện tại | So với |
 |---|---|---|---|---|

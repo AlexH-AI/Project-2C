@@ -58,6 +58,24 @@ const GOLDEN_B: MetricsData = {
   appointments: APPOINTMENTS_B,
   transitions: STAGE_TRANSITIONS_B,
 };
+/**
+ * `data` with one record years before, a move that counts nowhere: the days a period is compared
+ * with then have data, whatever they hold (T-659).
+ */
+const recorded = (data: MetricsData): MetricsData => ({
+  ...data,
+  transitions: [
+    {
+      id: 'tr-first',
+      customerId: 'kh-first',
+      from: 'N4',
+      to: 'N3',
+      date: calendarDate(1990, 1, 1),
+      appointmentId: null,
+    },
+    ...data.transitions,
+  ],
+});
 /** After every day of golden B: each of its periods is counted whole. */
 const AFTER_B = calendarDate(2028, 3, 15);
 const ALL: Scope = { kind: 'all' };
@@ -66,7 +84,7 @@ const d = calendarDate;
 /** The six tiles and Doanh số for the period and scope of a golden B row. */
 function tilesOfB(id: string) {
   const golden = GOLDEN_B_CASES.find((row) => row.id === id)!;
-  return byKey(kpiTiles(GOLDEN_B, golden.period, golden.scope, AFTER_B));
+  return byKey(kpiTiles(recorded(GOLDEN_B), golden.period, golden.scope, AFTER_B));
 }
 
 /** A tile with its number as the card writes it: `kpiText` of its kind and amount. */
@@ -300,7 +318,9 @@ describe('kpiTiles', () => {
       ],
     };
     const today = d(2027, 4, 30);
-    const tiles = byKey(kpiTiles(submittedOn31March, periodOf('month', today), ALL, today));
+    const tiles = byKey(
+      kpiTiles(recorded(submittedOn31March), periodOf('month', today), ALL, today),
+    );
     const compared = 'so với 01/03 – 30/03';
 
     expect(tiles.submitted).toMatchObject({ value: '0', delta: { text: '=' }, note: compared });
@@ -322,7 +342,7 @@ describe('kpiTiles', () => {
     const tiles = (fyp: number) =>
       byKey(
         kpiTiles(
-          { ...EMPTY, policies: [submitted('hd', fyp)] },
+          recorded({ ...EMPTY, policies: [submitted('hd', fyp)] }),
           periodOf('month', today),
           ALL,
           today,
@@ -340,7 +360,8 @@ describe('kpiTiles', () => {
   });
 
   it('the close rate changes in percentage points (G20 vs G19)', () => {
-    const tiles = byKey(kpiTiles(GOLDEN, periodOf('year', d(2027, 1, 1)), ALL, d(2028, 1, 10)));
+    const year = periodOf('year', d(2027, 1, 1));
+    const tiles = byKey(kpiTiles(recorded(GOLDEN), year, ALL, d(2028, 1, 10)));
 
     expect(tiles.closeRate).toMatchObject({
       value: '120',
@@ -364,23 +385,18 @@ describe('kpiTiles', () => {
   });
 
   it('names the one-day window before with its year only when it is another year', () => {
-    const newYear = d(2027, 1, 1);
-    const firstOfFeb = d(2027, 2, 1);
-    expect(kpiTiles(EMPTY, periodOf('month', newYear), ALL, newYear)[1]!.note).toBe(
-      'so với 01/12/2026',
-    );
-    expect(kpiTiles(EMPTY, periodOf('day', newYear), ALL, newYear)[1]!.note).toBe(
-      'so với 31/12/2026',
-    );
-    expect(kpiTiles(EMPTY, periodOf('month', firstOfFeb), ALL, firstOfFeb)[1]!.note).toBe(
-      'so với 01/01',
-    );
+    const note = (kind: 'day' | 'month', today: CalendarDate) =>
+      kpiTiles(recorded(EMPTY), periodOf(kind, today), ALL, today)[1]!.note;
+    expect(note('month', d(2027, 1, 1))).toBe('so với 01/12/2026');
+    expect(note('day', d(2027, 1, 1))).toBe('so với 31/12/2026');
+    expect(note('month', d(2027, 2, 1))).toBe('so với 01/01');
   });
 
   it('a close rate that moved less than 0.05 point reads "=", not "▲ 0 điểm %"', () => {
     // 1 ÷ 46 RF = 2.17% against 1 ÷ 45 RF = 2.22%: -0.048 point.
     const data = together(closing(d(2027, 1, 10), 45, 1), closing(d(2027, 2, 10), 46, 1));
-    const tiles = byKey(kpiTiles(data, periodOf('month', d(2027, 2, 1)), ALL, d(2027, 3, 15)));
+    const february = periodOf('month', d(2027, 2, 1));
+    const tiles = byKey(kpiTiles(recorded(data), february, ALL, d(2027, 3, 15)));
     expect(tiles.closeRate).toMatchObject({ value: '2.2', delta: { tone: 'same', text: '=' } });
   });
 
@@ -401,7 +417,8 @@ describe('kpiTiles', () => {
   });
 
   it('no change reads "="', () => {
-    const tiles = byKey(kpiTiles(EMPTY, periodOf('year', d(2000, 1, 1)), ALL, d(2026, 10, 15)));
+    const year = periodOf('year', d(2000, 1, 1));
+    const tiles = byKey(kpiTiles(recorded(EMPTY), year, ALL, d(2026, 10, 15)));
 
     expect(tiles.submitted).toMatchObject({ value: '0', delta: { tone: 'same', text: '=' } });
     expect(tiles.caseSize).toMatchObject({ value: '0', unit: 'VNĐ', delta: { text: '=' } });
@@ -434,6 +451,61 @@ describe('kpiTiles', () => {
       delta: null,
       note: 'kỳ trước ngoài miền 1900–2100 · không so',
     });
+  });
+
+  it('is not compared while the days before start before the first record, as Báo cáo says it (T-659)', () => {
+    const today = d(2026, 12, 22);
+    const year = periodOf('year', today);
+    const noData = 'Không so với kỳ trước: chưa có dữ liệu của kỳ đó';
+    // Records from `first` on, both rates with something to divide by in either year.
+    const from = (first: CalendarDate) =>
+      together(closing(first, 2, 1), closing(d(2026, 6, 1), 3, 2));
+
+    // One day after 01/01/2025, the first of the days compared: that window is not whole.
+    const tiles = kpiTiles(from(d(2025, 1, 2)), year, ALL, today);
+    expect(tiles.map(({ key, delta, note }) => [key, delta, note])).toEqual(
+      ['revenue', 'net', 'cancelRate', 'closeRate', 'rf', 'submitted', 'caseSize'].map((key) => [
+        key,
+        null,
+        noData,
+      ]),
+    );
+    // The numbers themselves stay, how they are worked out too.
+    expect(byKey(tiles).closeRate).toMatchObject({
+      value: '66.7',
+      formula: '2 HĐ phát hành ÷ 3 RF',
+    });
+
+    // From the very day of the first record on, it is compared.
+    const whole = kpiTiles(from(d(2025, 1, 1)), year, ALL, today);
+    expect(whole[0].note).toBe('so với 01/01 – 22/12/2025, cùng ngày tháng của năm trước');
+    expect(whole.map((tile) => tile.delta?.text)).toEqual([
+      '▲ 1 tr',
+      '▲ 1',
+      '=',
+      '▲ 16.7 điểm %',
+      '▲ 1',
+      '▲ 1',
+      '▲ 1 tr',
+    ]);
+  });
+
+  it('counts the first record of any scope, and says no data before a rate of "—" (T-659)', () => {
+    const today = d(2026, 12, 22);
+    const month = periodOf('month', today);
+    const elsewhere = closing(d(2026, 10, 5), 1, 1);
+    const other: Scope = { kind: 'rm', rmId: 're-chi' };
+    // An RM with no record of their own is compared: the app had data of the month before.
+    expect(byKey(kpiTiles(elsewhere, month, other, today)).rf).toMatchObject({
+      delta: { text: '=' },
+      note: 'so với 01/11 – 22/11',
+    });
+    // Nothing to divide by in the period either: the days before are what is missing first.
+    const late = byKey(kpiTiles(EMPTY, month, ALL, today));
+    expect([late.closeRate, late.cancelRate]).toMatchObject([
+      { value: '—', note: 'Không so với kỳ trước: chưa có dữ liệu của kỳ đó' },
+      { value: '—', note: 'Không so với kỳ trước: chưa có dữ liệu của kỳ đó' },
+    ]);
   });
 
   it('a custom period not started yet says so, not that custom is never compared (mockup 1e)', () => {
@@ -606,7 +678,7 @@ describe('viewingLine (the line under the name of the screen)', () => {
 
 describe('the lead number, Doanh số (mockup tong-quan.html #hero)', () => {
   const lead = (period: Period, today: CalendarDate) =>
-    written(kpiTiles(GOLDEN, period, ALL, today)[0]!);
+    written(kpiTiles(recorded(GOLDEN), period, ALL, today)[0]!);
 
   it('a period that is over is compared with the whole period before, by its name (C03)', () => {
     const today = d(2027, 3, 15);

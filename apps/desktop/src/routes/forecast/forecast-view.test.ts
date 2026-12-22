@@ -19,6 +19,7 @@ import {
   TEAM_TARGETS_D,
 } from '../../../../../packages/domain/src/golden/forecast.fixture';
 import { PEOPLE, TEAMS } from '../../../../../packages/domain/src/golden/metrics.fixture';
+import { setDataCurrency } from '../../i18n/language';
 import { namesApart } from '../../shell/name-mask';
 import { apartLabel } from '../../shell/NameMask';
 import {
@@ -121,6 +122,19 @@ describe('switchLine, beside the switch: its range and the days it leaves out (m
 
   it('Tuần sau, on a Sunday: Monday to Saturday after it, no day left out', () => {
     expect(switchLine('week', d(18, 3))).toBe('Thứ Hai 19/03 → Thứ Bảy 24/03/2029');
+  });
+
+  it('a week across the new year has the year at both its ends (golden Y09, T-659)', () => {
+    expect(switchLine('week', calendarDate(2026, 12, 28))).toBe(
+      'Hôm nay Thứ Hai 28/12/2026 → Thứ Bảy 02/01/2027',
+    );
+    // On a Sunday, the week after.
+    expect(switchLine('week', calendarDate(2026, 12, 27))).toBe(
+      'Thứ Hai 28/12/2026 → Thứ Bảy 02/01/2027',
+    );
+    expect(switchLine('week', calendarDate(2026, 12, 22))).toBe(
+      'Hôm nay Thứ Ba 22/12 → Thứ Bảy 26/12/2026 · Thứ Hai đã qua không tính',
+    );
   });
 
   it('Tháng này: from hôm nay to the last day, its Sundays, hôm nay too; none in a month left with no Sunday', () => {
@@ -323,6 +337,18 @@ describe('the words of a day and of a lịch (mockup `stripCard`, `gridCard`, `d
     ]);
     const april = forecastView(DATA, ALL, 'month', d(23, 4)).weeks.at(-1)!.days.at(-1)!;
     expect(daySumText(april)).toBe('tháng 5');
+  });
+
+  it('names a month short in English: on a day after it, and by the teams with no KPI (Y13, T-659)', () => {
+    const may = forecastView(DATA, ALL, 'month', d(23, 4)).weeks.at(-1)!.days.at(-1)!;
+    const kpi = { kind: 'incomplete', missing: ['Team B'], setAt: 'team-b' } as const;
+    setDataCurrency('VND', 'en');
+    try {
+      expect(daySumText(may)).toBe('May');
+      expect(kpiMissingNote(kpi, FORECAST_TODAY)).toBe('Team B: no KPI set for Mar');
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 
   it('a card reads its number, that it has none, or the day its customer counts at', () => {
@@ -566,13 +592,13 @@ describe('forecastView, the month against its KPI (golden D mục 2.2)', () => {
   });
 
   it('says which teams are short of their KPI only when some team has its own', () => {
-    expect(kpiMissingNote(unordered(TEAM_TARGETS_D.slice(0, 1)), 3)).toBe(
+    expect(kpiMissingNote(unordered(TEAM_TARGETS_D.slice(0, 1)), FORECAST_TODAY)).toBe(
       'An Khang, Team B chưa đặt KPI tháng 3',
     );
     // No team has one: "Chưa đặt KPI" says it all, with no sentence missing its subject.
-    expect(kpiMissingNote(unordered([]), 3)).toBeUndefined();
-    expect(kpiMissingNote(progressView('F29').kpi, 3)).toBeUndefined();
-    expect(kpiMissingNote(progressView('F32').kpi, 3)).toBeUndefined();
+    expect(kpiMissingNote(unordered([]), FORECAST_TODAY)).toBeUndefined();
+    expect(kpiMissingNote(progressView('F29').kpi, FORECAST_TODAY)).toBeUndefined();
+    expect(kpiMissingNote(progressView('F32').kpi, FORECAST_TODAY)).toBeUndefined();
   });
 
   it('counts the lịch mang số to the end of the month, on both sides of the switch', () => {

@@ -11,11 +11,11 @@ import {
   formatDate,
   formatDayMonth,
   formatPercentage,
-  formatMonthName,
   formatPeriodValue,
   isInPeriod,
   metricDeltas,
   periodMetrics,
+  previousWithData,
   weekdayOf,
   type CalendarDate,
   type MetricDeltas,
@@ -29,10 +29,9 @@ import {
   type CountStep,
 } from '@p2c/domain';
 import { joinParts, t } from '../../i18n';
-import { appLanguage } from '../../i18n/language';
 import { scopeName } from '../../shell/scope';
 import { dayRange } from '../date-range';
-import { dateRead, dayMonthText, periodText, type Room } from '../date-text';
+import { dateRead, dayMonthText, monthWord, periodText, type Room } from '../date-text';
 import type { PeriodScope } from '../period-scope';
 import { amountCompactParts, formatAmountCompact } from '../money-view';
 
@@ -168,10 +167,8 @@ export const dayParts = (date: CalendarDate) => ({
  * The month of `date` under a year chart, where there is little room: `T11`; English names it
  * short, `Nov` (golden so-va-tien-te.md §7 Y13), as the period pill writes a month.
  */
-export function monthMark(date: CalendarDate): string {
-  const month = appLanguage() === 'vi' ? date.month : formatMonthName(date, 'short');
-  return t('overview.stages.yearMark', { month });
-}
+export const monthMark = (date: CalendarDate): string =>
+  t('overview.stages.yearMark', { month: monthWord(date, 'short') });
 
 /**
  * As the period picker names it: `Tháng 01/2027`, `Năm 2026`, other kinds by their dates; in English
@@ -230,17 +227,20 @@ export function periodFlag(period: Period, today: CalendarDate): string {
   return t(period.kind === 'day' ? 'overview.flag.today' : 'overview.flag.toToday');
 }
 
-function notComparedReason(period: Period, today: CalendarDate): string {
+/** Why `period` is not compared: `outOfRange`, no days before in 1900–2100; else no data in them. */
+function notComparedReason(period: Period, today: CalendarDate, outOfRange: boolean): string {
   if (compareDates(today, period.start) < 0) return t('overview.notCompared.notStarted');
   if (period.kind === 'custom') return t('overview.notCompared.custom');
-  return t('overview.notCompared.outOfRange', { from: MIN_YEAR, to: MAX_YEAR });
+  return outOfRange
+    ? t('overview.notCompared.outOfRange', { from: MIN_YEAR, to: MAX_YEAR })
+    : t('reports.brief.notCompared');
 }
 
 /**
  * Doanh số, the lead number, and the six tiles of `#tiles` for `period` and `scope` viewed on
  * `today` (spec Phase 4 §4.1, §4.2; Phase 6 §4.4): counted up to today, each against the previous
- * window when there is one (C01 – C11: the whole period before once this one is over), each with
- * how it is worked out or what it counts.
+ * window when there is one (C01 – C11: the whole period before once this one is over) with data,
+ * by the rule of Báo cáo (`previousWithData`), each with how it is worked out or what it counts.
  */
 export function kpiTiles(
   data: MetricsData,
@@ -251,18 +251,17 @@ export function kpiTiles(
   const counted = countedWindow(period, today);
   const windows = comparisonWindows(period, today);
   const current = counted && periodMetrics(data, counted, scope);
-  const previous = windows && periodMetrics(data, windows.previous, scope);
+  const before = previousWithData(data, windows);
+  const previous = before && periodMetrics(data, before, scope);
   const deltas = current && previous && metricDeltas(current, previous);
   const over = compareDates(today, period.end) > 0;
-  const note = windows
-    ? t('overview.comparedWith', { value: comparedText(windows.previous, period, over) })
-    : notComparedReason(period, today);
+  const note = before
+    ? t('overview.comparedWith', { value: comparedText(before, period, over) })
+    : notComparedReason(period, today, windows === null);
   // The lead number says what the days before are (mockup `cmpText`): "cùng số ngày của tháng trước".
   const leadNote =
-    windows && !over && period.kind !== 'custom'
-      ? t(`overview.compared.${period.kind}`, {
-          value: comparedText(windows.previous, period, false),
-        })
+    before && !over && period.kind !== 'custom'
+      ? t(`overview.compared.${period.kind}`, { value: comparedText(before, period, false) })
       : note;
   const met =
     counted && appointmentCounts(data.appointments, counted, scope, data.people, today).met;

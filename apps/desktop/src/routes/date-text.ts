@@ -1,6 +1,9 @@
 import {
+  formatDate,
   formatDateRead,
+  formatDayMonth,
   formatDayMonthIn,
+  formatMonthName,
   formatPeriodIn,
   weekdayOf,
   type CalendarDate,
@@ -37,3 +40,21 @@ export const periodText = (period: Period, room: Room): string =>
 
 /** A day whose year is clear around it, in the language of this run: `12/11`, `12 Nov` (Y03). */
 export const dayMonthText = (date: CalendarDate): string => formatDayMonthIn(date, appLanguage());
+
+/**
+ * The month of `date` as a sentence, a cell or a chart names it, the words around it from i18n
+ * (golden §7 Y10, Y13): Vietnamese its number ("Tháng 9"), English its name, `Sep` or `September`.
+ */
+export const monthWord = (date: CalendarDate, form: 'long' | 'short'): string | number =>
+  appLanguage() === 'vi' ? date.month : formatMonthName(date, form);
+
+/**
+ * The first day of a range whose last day is written with its year: `22/12`, or `28/12/2026` when
+ * that year is another (golden §7 Y09).
+ */
+export const rangeStart = ({ start, end }: Period): string =>
+  start.year === end.year ? formatDayMonth(start) : formatDate(start);
+
+/** A range with its year, in numbers: `22/12 – 31/12/2026`, `28/12/2026 – 02/01/2027` (Y09). */
+export const datedRange = (range: Period): string =>
+  t('sep.range', { from: rangeStart(range), to: formatDate(range.end) });

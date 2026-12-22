@@ -1,8 +1,8 @@
 import {
   addDays,
   addMoney,
-  canShift,
   compareDates,
+  comparisonWindows,
   daysBetween,
   forecast,
   forecastMonth,
@@ -12,6 +12,7 @@ import {
   isInPeriod,
   periodMetricsByMark,
   periodOf,
+  previousWithData,
   shift,
   type CalendarDate,
   type ForecastAppointment,
@@ -45,7 +46,10 @@ export interface CumulativeView {
    * the last counted day, no appointment with a case size.
    */
   readonly expected: readonly Money[] | null;
-  /** The whole period before, day by day; null for a custom range or before 1900. */
+  /**
+   * The whole period before, day by day; null while the period is not compared (`kpiTiles`): a
+   * custom range, before 1900, or a period before with no data yet.
+   */
   readonly previous: { readonly start: CalendarDate; readonly values: readonly Money[] } | null;
   /** The lines as the key names them: "Tháng này", "Tháng trước" in progress, else by name. */
   readonly names: { readonly current: string; readonly previous: string | null };
@@ -104,7 +108,7 @@ export function cumulativeView(
   const last = inProgress ? today : period.end;
   const current = running(data, period.start, daysBetween(period.start, last) + 1, scope);
 
-  const before = kind !== null && canShift(period, -1) ? shift(period, -1) : null;
+  const before = previousWithData(data, comparisonWindows(period, today)) && shift(period, -1);
   const previous = before && {
     start: before.start,
     values: running(data, before.start, daysBetween(before.start, before.end) + 1, scope),

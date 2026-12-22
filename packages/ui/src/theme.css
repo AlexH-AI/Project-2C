@@ -452,6 +452,22 @@
     background-color: var(--accent-soft);
     color: var(--accent);
     font-weight: 650;
+    /* Forced colours (Windows contrast themes) paint every pill alike: the one chosen takes the
+       system's pair for a selection, a label in it too, and no backplate behind its words */
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      box-shadow: none;
+      background-color: Highlight;
+      color: HighlightText;
+      & * {
+        background-color: transparent;
+        color: inherit;
+      }
+      &:has(:focus-visible) {
+        outline-color: CanvasText;
+      }
+    }
   }
 }
 

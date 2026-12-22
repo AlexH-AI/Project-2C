@@ -546,6 +546,10 @@ test('with the names masked, neither the cards nor a list of the screen show a f
   await expect(missing.getByRole('listitem').first()).toBeVisible();
   expect(await fullNamesShown(page, names)).toEqual([]);
   await expect(missing.getByRole('textbox').first()).toHaveAccessibleName(initials);
+  await expect(missing.getByRole('listitem').first().locator('[title]').first()).toHaveAttribute(
+    'title',
+    initials,
+  );
   // Saved, its toast names the customer by the first letters too.
   await missing.getByRole('textbox').first().fill('45 tr');
   await missing.getByRole('textbox').first().press('Enter');
@@ -614,6 +618,13 @@ test('the lịch thiếu case size are listed from the card of dự kiến: one 
   for (const row of await rows.all()) {
     const when = row.getByText(/ · RM /);
     await expect(when).toHaveAttribute('title', await when.innerText());
+  }
+  // The name over them too (T-659), by the words drawn: cut short, a pointer reads it whole.
+  const nameOf = (row: Locator) => row.locator('[title]').first();
+  for (const row of await rows.all()) {
+    const name = (await nameOf(row).textContent())!;
+    expect(name).toMatch(/^\p{Lu}\p{Ll}* \p{L}/u);
+    await expect(nameOf(row)).toHaveAttribute('title', name);
   }
 
   // Lưu with nothing typed says what to do (mockup forecast.html `#states`): nothing is sent.

@@ -313,6 +313,41 @@ test('Overview in English at every scope and kind of period, then Forecast and a
   await expectEnglishPage(page, 'an RM page');
 });
 
+// T-659 (golden §7 Y13): the month in the words of Forecast is its short name, never its number.
+test('Forecast in English names a month short: its cards, the days after it, a KPI not set', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/forecast');
+  const main = page.getByRole('main');
+  const region = (name: string) => main.getByRole('region', { name, exact: true });
+  /** "Month 9", "month 09/2026"; not "month 15/09 – 30/09", the days of the table's head. */
+  const numbered = /\bmonth \d{1,2}(\/\d{4}|(?![\d/]))/i;
+  await expect(region('Forecast · Sep, from today')).toBeVisible();
+  await expect(region('Runway of Sep 2026')).toBeVisible();
+  const days = region('Sep by week');
+  // The week of 28/09 runs into October: its row, and its days after the month.
+  await expect(days).toContainText('into Oct');
+  await expect(days.getByText('Oct', { exact: true })).toHaveCount(3);
+  expect(await main.innerText()).not.toMatch(numbered);
+
+  // A team with no KPI: the button that sets it.
+  await main.getByTitle('Change the monthly target (KPI) of team Horizon').click();
+  const dialog = page.getByRole('dialog', { name: 'Edit team' });
+  await dialog.getByRole('textbox', { name: /^Monthly target \(KPI\)/ }).fill('');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(region('Runway of Sep 2026')).toContainText('Horizon: no KPI set for Sep');
+  await page.getByRole('button', { name: /^View: / }).click();
+  const menu = page.getByRole('menu', { name: 'View' });
+  await menu
+    .getByRole('menuitem')
+    .filter({ has: page.getByText('Team Horizon', { exact: true }) })
+    .click();
+  await menu.getByRole('menuitemradio', { name: 'All of the team', exact: true }).click();
+  await expect(main.getByRole('button', { name: 'Set the KPI of Sep' })).toBeVisible();
+  expect(await main.innerText()).not.toMatch(numbered);
+});
+
 // G-16a: the one command of Forecast refused in English: a case size over the cap of USD in the
 // list of those missing, which the field lets by and the command refuses (forecast.spec.ts).
 test('Forecast in English: a case size over the cap refused in the list of those missing', async ({

@@ -78,7 +78,7 @@ HĐ hủy tính vào kỳ chứa **ngày hủy**, không phải kỳ phát hành
 
 Với kỳ chưa hết, các chỉ số tính **tới hôm nay**.
 
-Dòng nhỏ dưới Doanh số và cuối mỗi ô so với kỳ trước. Kỳ đang diễn ra so **cùng số ngày**: ví dụ hôm nay 15/09, Tháng 09 (MTD) so với 01/08 – 15/08; dưới Doanh số câu ghi đủ "so với 01/08 – 15/08, cùng số ngày của tháng trước" (kỳ Ngày: "so với hôm qua 14/09"), chênh lệch nằm trong một viên màu. Kỳ đã qua so với **cả** kỳ liền trước ("so với cả Tháng 08/2026"). ▲ là tăng, ▼ là giảm, "=" là bằng; chữ xanh là tốt hơn, chữ đỏ là kém đi, nên **Tỷ lệ hủy tăng là đỏ**. Hai tỷ lệ so bằng **điểm %**. Không so khi kỳ là Tùy chọn, kỳ chưa bắt đầu, hoặc khi một tỷ lệ không có số để chia ở kỳ này hay kỳ trước (0 RF với Tỷ lệ chốt, 0 HĐ phát hành với Tỷ lệ hủy): dòng nhỏ ghi "không so".
+Dòng nhỏ dưới Doanh số và cuối mỗi ô so với kỳ trước. Kỳ đang diễn ra so **cùng số ngày**: ví dụ hôm nay 15/09, Tháng 09 (MTD) so với 01/08 – 15/08; dưới Doanh số câu ghi đủ "so với 01/08 – 15/08, cùng số ngày của tháng trước" (kỳ Ngày: "so với hôm qua 14/09"), chênh lệch nằm trong một viên màu. Kỳ đã qua so với **cả** kỳ liền trước ("so với cả Tháng 08/2026"). ▲ là tăng, ▼ là giảm, "=" là bằng; chữ xanh là tốt hơn, chữ đỏ là kém đi, nên **Tỷ lệ hủy tăng là đỏ**. Hai tỷ lệ so bằng **điểm %**. Kỳ trước bắt đầu trước ngày có bản ghi đầu tiên của app (ví dụ xem Năm 2026 khi dữ liệu chỉ có từ cuối 2025) thì không so: Doanh số và cả 6 ô ghi "Không so với kỳ trước: chưa có dữ liệu của kỳ đó", như ở Báo cáo. Cũng không so khi kỳ là Tùy chọn, kỳ chưa bắt đầu, hoặc khi một tỷ lệ không có số để chia ở kỳ này hay kỳ trước (0 RF với Tỷ lệ chốt, 0 HĐ phát hành với Tỷ lệ hủy): dòng nhỏ ghi "không so".
 
 Kỳ chưa bắt đầu: Doanh số và 6 ô ghi "—", dưới Doanh số có nút **Về kỳ đang chạy**; ô Lịch hẹn vẫn đếm lịch đã đặt trong kỳ.
 
@@ -92,7 +92,7 @@ Dưới số Doanh số là biểu đồ Doanh số **cộng dồn theo ngày** 
 |---|---|
 | Nét liền, màu champagne ("Tháng này") | Kỳ đang xem, cộng dồn tới hôm nay; chấm đặc là hôm nay. Ngày có HĐ hủy thì đường đi xuống |
 | Nét chấm ("Dự kiến (Forecast)") | Từ số đã đạt hôm nay, cộng dần case size dự kiến của các lịch hẹn sắp tới (xem [12. Forecast](12-forecast.md)). Chấm rỗng ở cuối có nhãn, ví dụ "Dự kiến cuối tháng 2.7 tỷ" |
-| Nét mờ ("Tháng trước") | Kỳ liền trước, vẽ cả kỳ để thấy kỳ trước về đâu |
+| Nét mờ ("Tháng trước") | Kỳ liền trước, vẽ cả kỳ để thấy kỳ trước về đâu. Không có nét này khi kỳ trước chưa có dữ liệu (đoạn so kỳ trước ở trên) |
 
 Nét chấm theo loại kỳ: **Tuần** tới hết Thứ Bảy (bằng Forecast tuần), **Tháng** tới cuối tháng (bằng Forecast tháng), **Năm** chỉ tới hết tháng đang chạy. Kỳ đã qua không có nét chấm; kỳ **Tùy chọn** chỉ có nét liền; kỳ **Ngày** không vẽ đường (chỉ có một điểm); kỳ **Tùy chọn** chỉ một ngày cũng vậy, thẻ ghi "Kỳ chỉ có một ngày nên không vẽ đường lũy kế.". Không có lịch nào có case size dự kiến thì cũng không có nét chấm. Rê chuột lên biểu đồ để đọc số của từng ngày.
 

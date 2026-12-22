@@ -15,7 +15,7 @@ const ALL: Scope = { kind: 'all' };
 
 // Scenario D as the app reads it (golden D): nothing issued or cancelled from 14/03/2029 on.
 const customers = CUSTOMER_ROWS_D.filter((row) => !row.deleted).map((row) => row.customer);
-const DATA: CumulativeData = {
+const SCENARIO_D: CumulativeData = {
   people: PEOPLE,
   customers,
   appointments: APPOINTMENT_ROWS_D.filter(
@@ -23,6 +23,21 @@ const DATA: CumulativeData = {
   ).map((row) => row.appointment),
   policies: POLICIES_D,
   transitions: [],
+};
+// With records since 2028, so that each period before below has data (T-659): scenario D itself
+// starts on 12/02/2029. A move to N3 counts nowhere in Doanh số.
+const DATA: CumulativeData = {
+  ...SCENARIO_D,
+  transitions: [
+    {
+      id: 'tr-first',
+      customerId: customers[0]!.id,
+      appointmentId: 'lh-first',
+      from: 'N4',
+      to: 'N3',
+      date: d(1, 1, 2028),
+    },
+  ],
 };
 const MARCH = periodOf('month', FORECAST_TODAY);
 const WEEK = periodOf('week', FORECAST_TODAY);
@@ -142,6 +157,20 @@ describe('cumulativeView', () => {
     expect(lines.names).toEqual({ current: 'Tháng 02/2029', previous: 'Tháng 01/2029' });
     // The last number of the period before is on the screen nowhere else.
     expect(lines.numbers).toBe('Tháng 02/2029 · 180 tr, Tháng 01/2029 · 0 VNĐ');
+  });
+
+  it('leaves out the period before while it starts before the first record (T-659)', () => {
+    const year = periodOf('year', FORECAST_TODAY);
+    const lines = cumulativeView(SCENARIO_D, year, ALL, FORECAST_TODAY)!;
+
+    expect(lines.previous).toBeNull();
+    expect(lines.names).toEqual({ current: 'Năm nay', previous: null });
+    expect(lines.label).toBe('Doanh số cộng dồn theo ngày: Năm nay, phần dự kiến');
+    expect(lines.numbers).toBe('Năm nay · 1.48 tỷ, Dự kiến hết tháng 03/2029 · 2.9 tỷ');
+    // The axis is the year viewed, not 2028, a day longer.
+    expect(lines.length).toBe(365);
+    // A first record on the very day the year before starts: it is drawn.
+    expect(view(year)!.previous?.start).toEqual(d(1, 1, 2028));
   });
 
   it('has nothing expected when no appointment to come has a case size, nor a period before 1900', () => {

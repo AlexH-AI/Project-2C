@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import {
-  FORECAST_STAGES,
-  formatDate,
-  formatDayMonth,
-  formatPeriodValue,
-  periodOf,
-  type CalendarDate,
-  type Money,
-} from '@p2c/domain';
+import { FORECAST_STAGES, formatDate, periodOf, type CalendarDate, type Money } from '@p2c/domain';
 import { Button, Count, DialogFocusFallback, Mark, Segmented, StateNote } from '@p2c/ui';
 import { useTables, useToday } from '../../data/AppDataContext';
 import { joinParts, t } from '../../i18n';
@@ -20,7 +12,7 @@ import { useToast } from '../../shell/Toasts';
 import { navigate } from '../../shell/useRoute';
 import { CARD_SKIN, CHANGE_PILL, FLAG, HEADING } from '../classes';
 import { dayRange } from '../date-range';
-import { dateRead } from '../date-text';
+import { dateRead, datedRange, monthWord, periodText } from '../date-text';
 import { formatAmountCompact } from '../money-view';
 import { KPI_STEP, kpiText } from '../overview/overview-view';
 import { ExportButton, useExport } from '../reports/ReportExport';
@@ -112,7 +104,7 @@ function Lead({
 }) {
   const { lead, range } = view;
   const side = view.mode === 'month' ? 'month' : view.sunday ? 'nextWeek' : 'week';
-  const label = t(`forecast.lead.${side}`, { month: today.month });
+  const label = t(`forecast.lead.${side}`, { month: monthWord(today, 'short') });
   const stages = FORECAST_STAGES.map((key) => ({ key, amount: lead.byStage[key] }));
   const listed = lead.carrying + lead.missing + lead.other;
   // The last lịch thiếu filled in: its list went with the focus in it, which this line takes. Not
@@ -138,7 +130,7 @@ function Lead({
       </p>
       <p className="m-0 mt-2 text-md text-fg-2 tabular-nums">
         {joinParts([
-          t('sep.range', { from: formatDayMonth(range.start), to: formatDate(range.end) }),
+          datedRange(range),
           t('forecast.lead.carrying', { count: lead.carrying }),
           lead.other > 0 && t('forecast.lead.other', { count: lead.other }),
         ])}
@@ -205,7 +197,7 @@ interface OfKpi {
  * What stands at "KPI tháng": the KPI, or why the góc nhìn has none and the button that sets the
  * one missing (mockup `#kpi`).
  */
-function Kpi({ view, scope, month, onKpi }: OfKpi & { scope: string; month: number }) {
+function Kpi({ view, scope, today, onKpi }: OfKpi & { scope: string; today: CalendarDate }) {
   const { kpi } = view;
   if (kpi.kind === 'set') {
     return (
@@ -223,7 +215,7 @@ function Kpi({ view, scope, month, onKpi }: OfKpi & { scope: string; month: numb
     );
   }
   const { setAt } = kpi.kind === 'rm' ? { setAt: null } : kpi;
-  const missing = kpiMissingNote(kpi, month);
+  const missing = kpiMissingNote(kpi, today);
   return (
     <>
       <b className="block text-lg leading-8 font-control text-fg-2">
@@ -233,7 +225,9 @@ function Kpi({ view, scope, month, onKpi }: OfKpi & { scope: string; month: numb
       {missing && <span className={SUB}>{missing}</span>}
       {setAt && (
         <Button size="sm" className="mt-1" onClick={() => onKpi(setAt)}>
-          {kpi.kind === 'unset' ? t('forecast.kpi.set', { month }) : t('forecast.table.setKpi')}
+          {kpi.kind === 'unset'
+            ? t('forecast.kpi.set', { month: monthWord(today, 'short') })
+            : t('forecast.table.setKpi')}
         </Button>
       )}
     </>
@@ -284,7 +278,7 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
     <section aria-labelledby="forecast-runway" className={`${CARD_SKIN} px-5.5 py-4.5`}>
       <div className={`${CARD_HEAD} mb-3.5`}>
         <h2 id="forecast-runway" tabIndex={-1} className={HEADING}>
-          {t('forecast.runway', { month: formatPeriodValue(month) })}
+          {t('forecast.runway', { month: periodText(month, 'narrow') })}
         </h2>
         <span className="text-xs text-fg-3">{t('forecast.runway.meta')}</span>
         <span className="ml-auto text-sm text-fg-2 tabular-nums">
@@ -321,7 +315,7 @@ function Runway({ view, today, scope, onKpi }: OfKpi & { today: CalendarDate; sc
           </span>
         </Figure>
         <Figure label={t('forecast.kpi')}>
-          <Kpi view={view} scope={scope} month={today.month} onKpi={onKpi} />
+          <Kpi view={view} scope={scope} today={today} onKpi={onKpi} />
         </Figure>
       </div>
       <div className="relative pt-6">
@@ -521,7 +515,7 @@ function ForecastBody() {
       ) : (
         <>
           {/* Its list of a day closes as the switch turns: each side has its own days. */}
-          <ForecastDays key={mode} view={view} scope={scope} month={today.month} />
+          <ForecastDays key={mode} view={view} scope={scope} today={today} />
           <ForecastTable view={view} whole={picked.kind === 'all'} onKpi={setKpiTeam} />
         </>
       )}

@@ -229,7 +229,7 @@ function TeamTable({ view, table, whole, onKpi }: TeamTableProps) {
                 ) : view.kpi.kind === 'set' ? (
                   kpiCell(table.total)
                 ) : view.kpi.kind !== 'rm' ? (
-                  <span title={kpiMissingNote(view.kpi, today.month)}>
+                  <span title={kpiMissingNote(view.kpi, today)}>
                     {t(`forecast.kpi.${view.kpi.kind}`)}
                   </span>
                 ) : undefined
