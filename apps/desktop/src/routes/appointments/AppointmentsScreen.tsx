@@ -62,6 +62,7 @@ import {
   DOT_ORDER,
   GROUP_LABEL,
   groupTotal,
+  inDataOrder,
   monthGrid,
   outcomeText,
   personLabel,
@@ -92,16 +93,6 @@ const coordinatorText = (row: AppointmentRow) =>
 /** The day shown when the period changes: today if it is in the period, else its first day. */
 const dayIn = (period: Period, today: CalendarDate) =>
   isInPeriod(today, period) ? today : period.start;
-
-/**
- * The rows of `some` in the order of `all`, the data's: the list (latest first) and Trong ngày (by
- * team, RM) number appointments alike in every word in it, so "số 1" opens one in both (review of
- * PR 1963).
- */
-function inDataOrder(all: readonly AppointmentRow[], some: readonly AppointmentRow[]) {
-  const kept = new Set(some);
-  return all.filter((row) => kept.has(row));
-}
 
 /** Appointments (mockup appointments.html): month calendar, the day by team → RM, the list, a detail. */
 export function AppointmentsScreen() {

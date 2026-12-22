@@ -126,7 +126,7 @@ describe('formatMonthName', () => {
     expect(formatMonthName(d(29, 2, 2028), 'short')).toBe('Feb');
   });
 
-  it('writes a name of four letters or fewer the same whole and short', () => {
+  it('keeps a name of three letters whole and short, cuts a longer one to three', () => {
     expect(formatMonthName(d(15, 5, 2027), 'long')).toBe('May');
     expect(formatMonthName(d(15, 5, 2027), 'short')).toBe('May');
     expect(formatMonthName(d(1, 6, 2027), 'long')).toBe('June');

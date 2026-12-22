@@ -154,6 +154,19 @@ export const rowTells = (today: CalendarDate) => [
   (row: AppointmentRow) => statusLabel(row.appointment, today).text,
 ];
 
+/**
+ * The rows of `some` in the order of `all`, the data's: the list (latest first) and Trong ngày (by
+ * team, RM) number appointments alike in every word in it, so "số 1" opens one in both (review of
+ * PR 1963).
+ */
+export function inDataOrder(
+  all: readonly AppointmentRow[],
+  some: readonly AppointmentRow[],
+): AppointmentRow[] {
+  const kept = new Set(some);
+  return all.filter((row) => kept.has(row));
+}
+
 /** The count line of a period or a month: "172 lịch · 64 đã gặp", then "· 5 chưa ghi kết quả" if any. */
 export function summaryText(counts: {
   readonly total: number;
