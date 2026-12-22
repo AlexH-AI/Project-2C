@@ -1,5 +1,13 @@
 import { expect, pasteAsIs, test, type Locator, type Page } from './fixtures';
-import { asExe, createKycCustomer, gotoScreen, openProfile, pressButton, tabKey } from './support';
+import {
+  asExe,
+  createKycCustomer,
+  gotoScreen,
+  nextFrame,
+  openProfile,
+  pressButton,
+  tabKey,
+} from './support';
 
 // Keyboard paths of the shared dialog and segmented control (DR-58, 59, 02, 76). The e2e build pins
 // today to the demo anchor, Tuesday 15/09/2026 (playwright.config.ts).
@@ -433,9 +441,6 @@ test('the save warning and the close question name the cause of a failed save th
   }
   expect(await page.evaluate(() => window.exe.destroyed)).toBe(false);
 });
-
-/** Lets the page draw a frame: the focus a dialog gives back is read after it. */
-const nextFrame = (page: Page) => page.evaluate(() => new Promise(requestAnimationFrame));
 
 /**
  * Clicks `button` as on macOS, which gives a button no focus: on WebKit itself. Chromium focuses what

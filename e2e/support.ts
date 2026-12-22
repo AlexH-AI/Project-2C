@@ -830,6 +830,25 @@ export async function recordMoves(
 }
 
 /**
+ * Waits until the page has drawn a frame: Chromium takes the focus from a button turned off only as
+ * it draws, so a focus read before that proves nothing. Not by `requestAnimationFrame`, which the
+ * page clock of every test (`fixtures.ts`) runs as a timer of its own, nor by
+ * `document.timeline`, whose time moves between frames too: a `ResizeObserver` first reports
+ * inside the next frame drawn, and what the test reads after it comes after that frame.
+ */
+export const nextFrame = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const drawn = new ResizeObserver(() => {
+          drawn.disconnect();
+          resolve();
+        });
+        drawn.observe(document.documentElement);
+      }),
+  );
+
+/**
  * The names of the CSS animations there now on the elements `select` finds and inside them, a loop
  * too: what a listener of `recordMoves` leaves out, as it was there before the listener (review
  * #1511). Read as the listener starts, it leaves no move out between them.

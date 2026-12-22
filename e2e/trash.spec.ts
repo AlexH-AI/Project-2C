@@ -4,6 +4,7 @@ import {
   asExe,
   createKycCustomer,
   holdClock,
+  nextFrame,
   pressButton,
   scopeMenu,
   scopePill,
@@ -860,7 +861,7 @@ test('the dialog of a purge that runs stays: Escape does not close it, Hủy is 
   const running = dialog.getByRole('button', { name: 'Đang dọn…' });
   await expect(running).toBeDisabled();
   // Past the next frame, when Chromium lets go of a button turned off (DS-87, as DS-52).
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await nextFrame(page);
   await expect(running).toBeFocused();
   await expect(dialog.getByRole('button', { name: 'Hủy' })).toBeDisabled();
   await expect(purgeWord(page)).toBeDisabled();

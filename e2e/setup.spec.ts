@@ -697,17 +697,8 @@ test('the exe: a failed export of Báo cáo is not told on the data Thiết lậ
   page,
 }) => {
   await asExe(page);
-  await page.addInitScript(() => {
-    type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
-      .__TAURI_INTERNALS__;
-    const invoke = internals.invoke;
-    internals.invoke = async (command, ...rest) => {
-      if (command === 'export_write') throw 'There is not enough space on the disk. (os error 112)';
-      return invoke(command, ...rest);
-    };
-  });
   await gotoScreen(page, '/#/reports');
+  await page.evaluate(() => (window.exe.failExports = true));
   const exportButton = page.getByRole('button', { name: 'Xuất Excel', exact: true });
   await exportButton.click();
   const failure = page.getByText('Không xuất được báo cáo', { exact: true });

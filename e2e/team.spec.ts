@@ -8,6 +8,7 @@ import {
   gotoScreen,
   lowestContrast,
   markOs,
+  nextFrame,
   pastTheWindow,
   pickCustomPeriod,
   pickFirstRm,
@@ -173,7 +174,7 @@ test('refuses to delete a team that still has people', async ({ page }) => {
   // Off, the focus is not left to the page (DR6-186): the refusal takes it, as every dialog's
   // failure does (DR6-189, DS-89), past the frame where Chromium lets go of a button turned off.
   await expect(remove).toBeDisabled();
-  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await nextFrame(page);
   await expect(alert).toBeFocused();
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(teamButton(page, 'Bình Minh')).toBeVisible();
@@ -656,13 +657,7 @@ test('both delete dialogs leave Xóa on when refused while the data is replaced 
 
   // A reload of the simulated data held at its backup, the Team screen opened meanwhile.
   await goTo(page, 'Cài đặt');
-  await page.evaluate(() => window.exe.holdBackup());
-  await page.getByRole('button', { name: 'Nạp lại…' }).click();
-  await page.getByRole('textbox', { name: /^Gõ NẠP LẠI/ }).fill('NẠP LẠI');
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Đang nạp lại…' })).toBeVisible();
-  await page.evaluate(() => (window.location.hash = '#/team'));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team & nhân sự');
+  await toTeamWhileReplacing(page);
 
   const tryDelete = async (dialog: Locator) => {
     await dialog.getByRole('button', { name: 'Xóa', exact: true }).click();
@@ -687,6 +682,11 @@ async function openTeamWhileReplacing(page: Page) {
   await asExe(page);
   await page.goto('/#/settings');
   await page.reload();
+  await toTeamWhileReplacing(page);
+}
+
+/** The steps of `openTeamWhileReplacing` once the exe shows Cài đặt. */
+async function toTeamWhileReplacing(page: Page) {
   await page.evaluate(() => window.exe.holdBackup());
   await page.getByRole('button', { name: 'Nạp lại…' }).click();
   await page.getByRole('textbox', { name: /^Gõ NẠP LẠI/ }).fill('NẠP LẠI');
