@@ -16,8 +16,10 @@ import { t } from '../i18n';
 import { appLanguage, setDataCurrency } from '../i18n/language';
 import { dateReading } from './appointments/AppointmentDialog';
 import { readScheduleDate } from './appointments/appointment-form';
+import { monthCellName } from './appointments/appointments-view';
 import { dateRead, dateReadText } from './date-text';
-import { periodName } from './overview/overview-view';
+import { monthMark, periodName } from './overview/overview-view';
+import { PERIOD_LABELS } from './period-labels';
 
 /** Runs `check` with the interface in `language`, then back to Vietnamese. */
 function inLanguage(language: Language, check: () => void) {
@@ -82,11 +84,13 @@ describe('golden dates as the app writes them (so-va-tien-te.md §7)', () => {
       });
     },
     months: (row) => {
+      inLanguage('vi', () => expect(PERIOD_LABELS.monthCell).toBeUndefined());
       inLanguage('en', () => {
-        const months = row.en.map((_, index) =>
-          periodOf('month', calendarDate(2026, index + 1, 1)),
-        );
-        expect(months.map((month) => periodName(month, 'narrow').split(' ')[0])).toEqual(row.en);
+        const days = row.en.map((_, index) => calendarDate(2026, index + 1, 1));
+        const months = days.map((day) => periodOf('month', day));
+        expect(days.map((day) => monthMark(day))).toEqual(row.en);
+        expect(days.map((day) => monthCellName(day.month, day.year))).toEqual(row.en);
+        expect(months.map((month) => PERIOD_LABELS.monthCell?.(month))).toEqual(row.en);
       });
     },
   };

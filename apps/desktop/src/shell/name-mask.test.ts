@@ -98,20 +98,24 @@ describe('namesApart', () => {
     ]);
   });
 
-  // DS-86: two rows alike in every word still read apart, by their number among the rows alike.
-  it('numbers the rows alike in every word, in the order of the rows, after every word', () => {
+  // DS-86: rows alike in every word still read apart, each group numbered from 1 in row order.
+  it('numbers each group of rows alike in every word from 1, in the order of the rows, after every word', () => {
     const rows = [
       { name: 'An', code: 'K-1', day: '17/09' },
       { name: 'Bình', code: 'K-2', day: '17/09' },
       { name: 'an', code: 'K-1', day: '17/09' },
       { name: 'An', code: 'K-1', day: '14/09' },
+      { name: 'Chi', code: 'K-3', day: '17/09' },
+      { name: 'Bình', code: 'K-2', day: '17/09' },
       { name: 'AN', code: 'K-1', day: '17/09' },
     ];
     expect(words(rows, [(row) => row.day!, (row) => row.code])).toEqual([
       ['17/09', 'K-1', 'số 1'],
-      [],
+      ['17/09', 'K-2', 'số 1'],
       ['17/09', 'K-1', 'số 2'],
       ['14/09'],
+      [],
+      ['17/09', 'K-2', 'số 2'],
       ['17/09', 'K-1', 'số 3'],
     ]);
   });

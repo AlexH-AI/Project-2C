@@ -24,6 +24,7 @@ import {
   dayBoard,
   dayLabel,
   groupTotal,
+  inDataOrder,
   monthCellName,
   monthGrid,
   monthLabel,
@@ -808,6 +809,27 @@ describe('rowTells, the buttons of two rows of one customer name (DR6-184)', () 
       const [row] = appointmentRows(data([a]), { kind: 'all' }, 'any');
       expect(when!(row!)).toBe(withTime(formatDate(a.date), a.time));
     }
+  });
+});
+
+describe('inDataOrder', () => {
+  it('returns a subset in the order of all and ignores copies that are not the same reference', () => {
+    const [a, b, c] = appointmentRows(
+      data([
+        appointment('a', 're1', day(9, 16)),
+        appointment('b', 're1', day(9, 15)),
+        appointment('c', 're1', day(9, 14)),
+      ]),
+      { kind: 'all' },
+      'any',
+    );
+    const copyOfB = { ...b! };
+    const ordered = inDataOrder([a!, b!, c!], [c!, a!, copyOfB]);
+
+    expect(ordered).toHaveLength(2);
+    expect(ordered[0]).toBe(a);
+    expect(ordered[1]).toBe(c);
+    expect(inDataOrder([a!, b!, c!], [])).toEqual([]);
   });
 });
 

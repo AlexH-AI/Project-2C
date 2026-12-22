@@ -459,7 +459,7 @@ describe('kycTimeline', () => {
     expect(shown('APPOINTMENTS')).toEqual(['meeting:a1']);
   });
 
-  it('puts a stage change of one day among its KYC as it was saved, the meetings first (DR6-190)', () => {
+  it('puts a stage change of one day among its KYC as it was saved, a meeting under the change it led to, the others first (DR6-190)', () => {
     // On 05/09 the customer was created (t1), then n1, a change by hand (t2), then n2.
     const day5 = kyc({
       notes: [note('n1', day(9, 5)), note('n2', day(9, 5))],
@@ -519,6 +519,39 @@ describe('kycTimeline', () => {
       'meeting:m2',
       'stage:t3',
       'meeting:m1',
+    ]);
+  });
+
+  it('keeps a meeting with no stage change at the foot of its day when an earlier day had one saved later', () => {
+    const events = kycTimeline(
+      [{ ...move('t1', day(9, 4)), appointmentId: 'm1' }],
+      kyc({
+        notes: [note('n2', day(9, 5))],
+        recordingOrder: ['n2', 't1'],
+      }),
+      [meeting('m1', day(9, 4), 'MET'), meeting('m2', day(9, 5), 'NO_SHOW')],
+    );
+
+    expect(shape(events)).toEqual(['note:n2', 'meeting:m2', 'stage:t1', 'meeting:m1']);
+  });
+
+  it('puts a meeting with no stage change above both stage changes of earlier meetings that day, whatever order those were saved in', () => {
+    const moves = [
+      { ...move('t1', day(9, 5)), from: 'N4' as const, to: 'N3' as const, appointmentId: 'm1' },
+      { ...move('t2', day(9, 5)), from: 'N3' as const, to: 'N2' as const, appointmentId: 'm2' },
+    ];
+    const events = kycTimeline(moves, kyc({ recordingOrder: ['t2', 't1'] }), [
+      meeting('m1', day(9, 5), 'MET'),
+      meeting('m2', day(9, 5), 'MET'),
+      meeting('m3', day(9, 5), 'NO_SHOW'),
+    ]);
+
+    expect(shape(events)).toEqual([
+      'meeting:m3',
+      'stage:t1',
+      'meeting:m1',
+      'stage:t2',
+      'meeting:m2',
     ]);
   });
 
