@@ -39,6 +39,7 @@ import {
 } from '../forecast/forecast-view';
 import { highlightText } from '../overview/highlight-text';
 import {
+  addHeadings,
   addPaperSheet,
   newPaperWorkbook,
   PAPER,
@@ -927,13 +928,15 @@ describe('buildReportWorkbook', () => {
       subtitle: '',
       widths: [40],
     });
-    const height = (y: number, text: string) => {
-      setText(page, y, [1, 1], [{ text }]);
+    const height = (y: number, text: string, bold = false) => {
+      setText(page, y, [1, 1], [{ text, font: { bold } }]);
       return page.getRow(y).height;
     };
     expect([height(4, 'Một'), height(5, 'Một\r\nHai'), height(6, 'Một\nHai\r\nBa')]).toEqual([
       16, 31, 47,
     ]);
+    // 39 characters in 40 units, but in bold 312 pixels where 275 fit (review of PR 1957).
+    expect(height(7, 'MONTHLY PREMIUM TARGET AND PROGRESS MTD', true)).toBe(31);
   });
 });
 
@@ -1463,6 +1466,7 @@ describe('exportReport', () => {
       'p7.87 q7.87 r5.21 s5.85 t5.08 u7.87 v6.94 w10.93 x6.74 y6.95 z5.83 A8.89 B8.22 C7.76 D9.25',
       'E7.15 F6.73 G9.35 H9.25 I3.91 J4.86 K8.02 L6.2 M12.82 N9.66 O9.92 P7.81 Q10.06 R8.26 S6.93',
       'T7.26 U9.57 V8.67 W13.29 X8.08 Y7.62 Z7.01 (4.57 )4.57 /6.3 –7.3 -4.49 %10.69 .3.92 ,3.78',
+      'đ8.34 Đ9.37 \u031b1.63',
     ]
       .join(' ')
       .split(' ')
@@ -1472,12 +1476,15 @@ describe('exportReport', () => {
   /**
    * The lines Excel wraps a heading in at its spaces, in a column `width` wide (7 px a unit, 5 of
    * them margins), and whether a word is wider than the column, so broken inside. A character not
-   * in `BOLD_PX` counts as too wide.
+   * in `BOLD_PX` counts as too wide. An accent takes no room, but the horn of ơ and ư (U+031B).
    */
   function headingLines(text: string, width: number) {
     const room = 7 * width - 5;
     const px = (part: string) =>
-      [...part].reduce((sum, char) => sum + (BOLD_PX.get(char) ?? Number.NaN), 0);
+      [...part.normalize('NFD').replace(/(?!\u031b)\p{M}/gu, '')].reduce(
+        (sum, char) => sum + (BOLD_PX.get(char) ?? Number.NaN),
+        0,
+      );
     let lines = 1;
     let line = '';
     for (const word of text.split(' ')) {
@@ -1491,11 +1498,15 @@ describe('exportReport', () => {
 
   // Review of PR 1901: "Rescheduled – cancelled – no-show" took three lines in the heading row of
   // Team – RM and By interval, which holds two (32 points, 15 a line); Summary broke "Cancellation".
-  it('fits each English heading in the lines of its row, never breaking a word', async () => {
-    setDataCurrency('USD', 'vi');
+  // AUD has the longest label of a currency (review of PR 1957).
+  it('fits each heading in the lines of its row, never breaking a word, in English and Vietnamese', async () => {
+    const runs = (['VND', 'USD', 'AUD'] as const).flatMap((currency) =>
+      [report.period, periodOf('week', today)].map((period) => ({ currency, period })),
+    );
     try {
       const over: string[] = [];
-      for (const period of [report.period, periodOf('week', today)]) {
+      for (const { currency, period } of runs) {
+        setDataCurrency(currency, 'vi');
         for (const sheet of (await exported({ period })).worksheets) {
           sheet.eachRow((row) =>
             row.eachCell((cell, column) => {
@@ -1504,7 +1515,8 @@ describe('exportReport', () => {
               if (!heading || cell.isMerged || !cell.text) return;
               const { lines, broken } = headingLines(cell.text, sheet.getColumn(column).width!);
               if (broken || lines * 15 > (row.height ?? 15)) {
-                over.push(`${sheet.name}!${cell.address} "${cell.text}": ${lines}, ${broken}`);
+                const at = `${currency} ${sheet.name}!${cell.address}`;
+                over.push(`${at} "${cell.text}": ${lines}, ${broken}`);
               }
             }),
           );
@@ -1514,6 +1526,23 @@ describe('exportReport', () => {
     } finally {
       setDataCurrency('VND', 'vi');
     }
+  });
+
+  // Review of PR 1957: counted in characters, the O and m of "Outcome not" left its column too
+  // narrow for two lines, once it starts narrower than the 16 of Team – RM (as those of Summary).
+  it('widens a narrow column until its heading fits two lines, wide letters and all', async () => {
+    const headings = ['Outcome not recorded', 'Month', 'Cancelled FYP ($ AUD)', 'Chuyển RF'];
+    const { workbook, logo } = await newPaperWorkbook();
+    const page = { name: 'X', title: '', subtitle: '', widths: [10, 4, 4, 4] };
+    const sheet = addPaperSheet(workbook, logo, page);
+    addHeadings(sheet, [], headings);
+    const over = headings.filter((heading, index) => {
+      const { lines, broken } = headingLines(heading, sheet.getColumn(index + 1).width!);
+      return lines > 2 || broken;
+    });
+    expect(over).toEqual([]);
+    // No wider than the 16 of Team – RM, which keeps its width.
+    expect(sheet.getColumn(1).width).toBeLessThanOrEqual(16);
   });
 });
 

@@ -195,9 +195,24 @@ export interface TextRun {
 /** The height of a line of text in points, for each point of its size (Calibri). */
 const LINE = 1.4;
 
+/** The widest of each group in bold Calibri 11, pixels at 96 dpi; any other letter is under 8. */
+const BOLD_PX = [
+  [/[\u031b ijlI.,]/, 4], // \u031b: the horn of ơ and ư
+  [/\p{M}/u, 0], // any other accent
+  [/[cfrstzJL()/-]/, 6.3],
+  [/[ABDGHKNOQRUVXĐđ]/, 10.1],
+  [/[mwMW%&]/, 13.3],
+] as const;
+
+/** Units of 7 pixels text takes in bold: one a character, more for wide letters ("Outcome not"). */
+function boldWidth(text: string): number {
+  const px = [...text.normalize('NFD')].map((c) => BOLD_PX.find(([of]) => of.test(c))?.[1] ?? 8);
+  return Math.max(text.length, px.reduce<number>((sum, one) => sum + one, 0) / 7);
+}
+
 /**
  * Text over columns `from` … `to` of row `y`, wrapped, the row as high as its lines: Excel sizes
- * no row by a merged cell. Its lines are counted from the width of the columns, in characters; a
+ * no row by a merged cell. Its lines are counted by the width of the columns (`boldWidth` in bold); a
  * row of several such cells (the four numbers of Tóm tắt) is as high as the tallest.
  */
 export function setText(
@@ -221,13 +236,14 @@ export function setText(
   let width = 0;
   for (let column = from; column <= to; column++) width += worksheet.getColumn(column).width ?? 9;
   const size = Math.max(...written.map(({ font }) => font.size ?? FONT.size));
+  const length = written.some(({ font }) => font.bold) ? boldWidth : (text: string) => text.length;
   // Each paragraph wraps on its own: a line break starts a line.
   const paragraphs = written
     .map(({ text }) => text)
     .join('')
     .split(/\r?\n/);
   const lines = paragraphs.reduce(
-    (sum, text) => sum + Math.max(1, Math.ceil((text.length * size) / (width * FONT.size))),
+    (sum, text) => sum + Math.max(1, Math.ceil((length(text) * size) / (width * FONT.size))),
     0,
   );
   const row = worksheet.getRow(y);
@@ -243,17 +259,16 @@ export interface ColumnBand {
 
 /**
  * The width a heading needs to wrap at its spaces in two lines, never inside a word: its longer line
- * at best, in characters, a character of bold Calibri 11 about a unit of width, and one unit more
- * for the margins of the cell.
+ * at best (`boldWidth`) and the margins of the cell, 5 pixels of 7 a unit, in whole units.
  */
 function headingWidth(heading: string): number {
   const words = heading.split(' ');
-  const length = (part: readonly string[]) => part.join(' ').length;
-  let longer = heading.length;
+  const length = (part: readonly string[]) => boldWidth(part.join(' '));
+  let longer = length(words);
   for (let at = 1; at < words.length; at++) {
     longer = Math.min(longer, Math.max(length(words.slice(0, at)), length(words.slice(at))));
   }
-  return longer + 1;
+  return Math.ceil(longer + 5 / 7);
 }
 
 /** Navy, its text in champagne, as every heading of a table. */
