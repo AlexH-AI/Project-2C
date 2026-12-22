@@ -16,7 +16,7 @@ import {
   type Database,
   type KycNoteRecord,
 } from '@p2c/db';
-import { formatDate, type KycField, type Policy } from '@p2c/domain';
+import { periodOf, type KycField, type Policy } from '@p2c/domain';
 import { Button, DialogFocusFallback, StateNote } from '@p2c/ui';
 import { useQuery, useTables, useToday } from '../../data/AppDataContext';
 import { sortedByName } from '../../data/tables';
@@ -29,6 +29,7 @@ import { openedFrom } from '../../shell/useRoute';
 import { AppointmentDialog } from '../appointments/AppointmentDialog';
 import { createdToast } from '../appointments/appointment-form';
 import { LINK } from '../classes';
+import { periodText } from '../date-text';
 import { stageBadge } from '../stage-badge';
 import { CustomerAppointments } from './CustomerAppointments';
 import { CustomerPolicies } from './CustomerPolicies';
@@ -186,7 +187,7 @@ export function CustomerProfile({ id }: { id: string }) {
           </h2>
           {stageBadge(customer.stage)}
           <span className="text-xs text-fg-3 tabular-nums">
-            {t('customer.since', { date: formatDate(since) })}
+            {t('customer.since', { date: periodText(periodOf('day', since), 'wide') })}
           </span>
           <div className="flex-1" />
           <Button onClick={() => setEditing('profile')}>{t('customer.edit')}</Button>

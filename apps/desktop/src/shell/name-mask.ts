@@ -1,10 +1,8 @@
 import { formatNumber, searchText } from '@p2c/domain';
 import { notify } from '../data/listeners';
-// Not `t`: e2e loads this module, which must not reach `@p2c/db`; the dots are alike in each
-// language, the number of rows alike (`alikeNumber`) read in the language of the run.
-import { en } from '../i18n/en';
 import { appLanguage } from '../i18n/language';
-import { vi } from '../i18n/vi';
+// Not `t`: e2e loads this module, which must not reach `@p2c/db`.
+import { messageIn } from '../i18n/message';
 
 /**
  * Where this machine keeps whether customer names are masked (mockup app-shell.html `#privacy`,
@@ -34,7 +32,7 @@ export function maskName(name: string): string {
     .flatMap((word) => word.match(FIRST) ?? [])
     .map((letter) => `${letter.toLocaleUpperCase('vi')}.`)
     .join(' ');
-  return letters === '' && name.trim() !== '' ? vi['nameMask.dots'] : letters;
+  return letters === '' && name.trim() !== '' ? messageIn(appLanguage(), 'nameMask.dots') : letters;
 }
 
 /**
@@ -103,11 +101,8 @@ function apart<R>(
 }
 
 /** "số 2": the last word of a row alike in every word with another, in the language of the run. */
-function alikeNumber(n: number): string {
-  const english = appLanguage() === 'en' ? en['nameMask.alikeNumber'] : undefined;
-  const message = typeof english === 'string' ? english : vi['nameMask.alikeNumber'];
-  return message.replace('{number}', formatNumber(n));
-}
+const alikeNumber = (n: number): string =>
+  messageIn(appLanguage(), 'nameMask.alikeNumber', { number: formatNumber(n) });
 
 /** Whether names are masked, for the run of the app; every screen listens to it. */
 export interface NameMask {

@@ -614,6 +614,7 @@ test('Customers, a new customer and its profile, its stage and its policies in E
   // The profile: its head, its timeline, its policies.
   await main.getByRole('link', { name: /Quinn Harlow/ }).click();
   const head = main.locator('section[aria-labelledby="customer-name"]');
+  await expect(head).toContainText('since 15 Sep 2026');
   await expect(head).toContainText('Female · 3 Apr 1984 (age 42)');
   await expect(head).toContainText('No policy yet');
   await expectEnglishIn(page, head, 'the head of a profile');
