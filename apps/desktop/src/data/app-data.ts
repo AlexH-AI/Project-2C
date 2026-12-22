@@ -451,8 +451,11 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   let opens = 0;
   let current = 0;
   let opening: number | undefined;
-  // `migrated`: the migration saved it while it opened, the only save then.
-  const open = async (bytes: Uint8Array, check?: (db: Database) => void) => {
+  type Read<T> = (db: Database) => T;
+  type OpenedData = { readonly db: Database; readonly currency: CurrencyCode };
+  // `migrated`: the migration saved it while it opened, the only save then. New data gives its
+  // currency here, before its file is written, or closes; the stored file once it is backed up.
+  const open = async <T>(bytes: Uint8Array, currencyOf: Read<T>, check?: Read<void>) => {
     const mine = ++opens;
     opening = mine;
     let migrated = false;
@@ -470,8 +473,15 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
         now,
         check,
       });
+      let currency: T;
+      try {
+        currency = currencyOf(db);
+      } catch (error) {
+        db.sqlite.close();
+        throw error;
+      }
       current = mine;
-      return { db, migrated };
+      return { db, currency, migrated };
     } finally {
       if (opening === mine) opening = undefined;
     }
@@ -506,16 +516,16 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
 
   // Saves the database as it opened, migrated: never the bytes it was opened from (DR6-08), and
   // once, as a migration saved it already (review of PR 620).
-  const openFrom = async (bytes: Uint8Array): Promise<Database> => {
-    const { db, migrated } = await open(bytes);
+  const openFrom = async (bytes: Uint8Array): Promise<OpenedData> => {
+    const { db, currency, migrated } = await open(bytes, getCurrency);
     if (storage && !migrated) saves.persist(db.export());
-    return db;
+    return { db, currency };
   };
   const openNew = async (
     anchor: CalendarDate,
     currency: CurrencyCode,
     aiSettings?: string,
-  ): Promise<Database> => openFrom(await demoData(anchor, currency, aiSettings));
+  ): Promise<OpenedData> => openFrom(await demoData(anchor, currency, aiSettings));
 
   // A backup file read for data in `expected`, in a database closed once read: the app's day, as
   // the commands check theirs (DR-86).
@@ -557,13 +567,13 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   // the next try's file. Web mode saves nothing.
   const firstData = async (bytes: Uint8Array): Promise<void> => {
     const before = current;
-    const { db: next } = await open(bytes);
+    const next = await open(bytes, getCurrency);
     if (storage) {
       saves.persist(bytes);
       await saves.idle();
       if (saves.failed()) {
         current = before;
-        next.sqlite.close();
+        next.db.sqlite.close();
         throw saves.status().error;
       }
     }
@@ -633,13 +643,13 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
       writing = true;
       const before = current;
       try {
-        const { db: next } = await open(bytes);
+        const next = await open(bytes, getCurrency);
         try {
           await storage?.save(bytes);
         } catch (error) {
           // The data in use saves again; the new database never shows.
           current = before;
-          next.sqlite.close();
+          next.db.sqlite.close();
           throw error;
         }
         if (storage) saves.recordSave({ at: clock(), size: bytes.byteLength });
@@ -674,9 +684,9 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   const folder = await storage?.dataFolder();
   let db!: Database;
   let currency!: CurrencyCode;
-  const withData = (first: Database): StartedApp => {
+  const withData = ({ db: first, currency: itsCurrency }: OpenedData): StartedApp => {
     db = first;
-    currency = getCurrency(first);
+    currency = itsCurrency;
     return { kind: 'data', data: app };
   };
   const listeners = new Set<() => void>();
@@ -735,14 +745,14 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     return storage?.backup();
   };
 
-  const replace = (next: () => Promise<Database>): Promise<string | undefined> =>
+  const replace = (next: () => Promise<OpenedData>): Promise<string | undefined> =>
     inTurn(async (backup) => {
       await swapIn(await next());
       return backup;
     });
 
   // Puts a database just opened in place of the data and tells the screens.
-  const swapIn = async (next: Database) => {
+  const swapIn = async (next: OpenedData) => {
     const previous = db;
     withData(next);
     generation++;
@@ -831,14 +841,14 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   if (stored && storage) {
     let release!: () => void;
     backedUp = new Promise<void>((resolve) => (release = resolve));
-    const { db: first } = await open(stored, refuseDamaged);
+    const { db: first } = await open(stored, () => undefined, refuseDamaged);
     try {
       await storage.backup();
     } catch (cause) {
       throw new Error(STARTUP_BACKUP_FAILED, { cause });
     }
     release();
-    return withData(first);
+    return withData({ db: first, currency: getCurrency(first) });
   }
   // The data at once, its first save queued as before: one that fails shows the save warning (Owner
   // 16/12/2026, T-603: web mode, and the exe's stand-in of an e2e build).
