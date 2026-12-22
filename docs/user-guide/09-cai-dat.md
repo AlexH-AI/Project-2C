@@ -156,9 +156,9 @@ Bảng **Bản ghi đã xóa**, mới xóa nhất ở trên:
 | Cột | Ghi gì |
 |---|---|
 | **Loại** | KH, Lịch hẹn, HĐ, Nhân sự, Team |
-| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp … · FYP". Nhân sự: tên, vai trò. Team: tên |
+| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp … · FYP". Nhân sự: tên, vai trò. Team: tên |
 | **Thuộc** | KH, RM, team của bản ghi; bản ghi cha cũng đã xóa thì ghi "(đã xóa)" |
-| **Xóa lúc** | Ngày giờ xóa |
+| **Xóa lúc** | Ngày giờ xóa, tới giây khi các bản ghi trùng tên xóa trong cùng một phút |
 
 Thùng rác trống thì bảng chỉ còn dòng tiêu đề cột, dưới ghi "Thùng rác trống". Lọc hay tìm mà không ra dòng nào thì bảng ghi "Không có bản ghi đã xóa nào khớp." kèm điều kiện đang lọc; bấm **Bỏ lọc** để thấy lại mọi bản ghi.
 
@@ -176,7 +176,7 @@ Thùng rác trống thì bảng chỉ còn dòng tiêu đề cột, dưới ghi 
    - **Nhân sự**, **Team**: vai trò, team. Khôi phục team chưa kèm thành viên: khôi phục từng người sau.
 3. Bấm **Khôi phục**.
 
-Xong, dòng biến khỏi bảng và app báo "Đã khôi phục …" kèm nút **Mở hồ sơ** (KH, lịch hẹn, HĐ) hoặc **Mở Team & nhân sự** (nhân sự, team).
+Xong, dòng biến khỏi bảng và app báo "Đã khôi phục …" kèm nút **Mở hồ sơ** (KH, lịch hẹn, HĐ) hoặc **Mở Team & nhân sự** (nhân sự, team). Thùng rác còn bản ghi trùng tên thì câu này nêu thêm điều phân biệt: mã hay nhóm của KH, vai trò · team của nhân sự, lúc xóa của team.
 
 Khôi phục không kéo theo bản ghi khác: mỗi bản ghi khôi phục riêng.
 

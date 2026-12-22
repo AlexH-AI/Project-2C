@@ -16,6 +16,7 @@ import {
 } from '@p2c/db';
 import { calendarDate } from '@p2c/domain';
 import { openAppData } from '../data/app-data';
+import { nameMask } from './name-mask';
 import type { ToastSpec } from './toast-queue';
 import { deletedToast } from './trash-undo';
 
@@ -123,6 +124,37 @@ describe('deletedToast', () => {
     expect(undo('customer', ids[0]!)).toEqual([
       { text: `Đã khôi phục KH Lâm Thị Trùng (${codes.get(ids[0]!)})` },
     ]);
+  });
+
+  // T-652 (review of PR 1961): the names as shown, "N. V. A." both while names are masked (VA6b).
+  it('names two customers of one set of first letters with their code while names are masked', async () => {
+    const ids: string[] = [];
+    const app = await openAppData({
+      today: () => TODAY,
+      seed: (db) => {
+        const teamId = createTeam(db, { name: 'Sao Mai' }).id;
+        const rmId = createPerson(db, { name: 'Đỗ Khánh Linh', role: 'RM', teamId }).id;
+        for (const name of ['Nguyễn Văn An', 'Ngô Văn Anh', 'Nông Văn Ánh']) {
+          const { id } = createCustomer(db, { name, rmId, stage: 'N3', date: TODAY });
+          softDeleteCustomer(db, id);
+          ids.push(id);
+        }
+      },
+    });
+    const codes = new Map(listTrash(app.db()).map((row) => [row.id, 'code' in row && row.code]));
+    const undo = (id: string) => {
+      const shown: ToastSpec[] = [];
+      deletedToast(app, { show: (toast) => void shown.push(toast) }, 'customer', id).action!.run();
+      return shown;
+    };
+    nameMask.set(true);
+    try {
+      expect(undo(ids[0]!)).toEqual([{ text: `Đã khôi phục KH N. V. A. (${codes.get(ids[0]!)})` }]);
+    } finally {
+      nameMask.set(false);
+    }
+    // Shown, the names tell them apart.
+    expect(undo(ids[1]!)).toEqual([{ text: 'Đã khôi phục KH Ngô Văn Anh' }]);
   });
 
   it('a record no longer in the trash is told in red, nothing changed', async () => {
