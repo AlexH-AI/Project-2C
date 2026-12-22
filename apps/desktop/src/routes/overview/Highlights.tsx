@@ -3,7 +3,7 @@ import { Mark, NavIcon, StateNote } from '@p2c/ui';
 import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 import { isPlainPress, routeToHash } from '../../shell/routes';
-import { CARD_SKIN, FOCUS, HEADING } from '../classes';
+import { BLOCK_HEAD, BLOCK_NOTE, BLOCK_TITLE, CARD_SKIN, FOCUS } from '../classes';
 import { HIGHLIGHT_SCREEN, openHighlight } from './highlight-links';
 import { highlightText, noHighlightText, type HighlightView } from './highlight-text';
 
@@ -48,9 +48,9 @@ export function Highlights({
   const title = t('highlights.title');
   return (
     <section aria-label={title} className={`${CARD_SKIN} flex flex-col px-3 pt-4.5 pb-3`}>
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-2 px-2">
-        <h2 className={HEADING}>{title}</h2>
-        <span className="text-xs text-fg-3">{t('highlights.meta')}</span>
+      <div className={`${BLOCK_HEAD} mb-2 px-2`}>
+        <h2 className={BLOCK_TITLE}>{title}</h2>
+        <span className={BLOCK_NOTE}>{t('highlights.meta')}</span>
       </div>
       {list && list.length > 0 ? (
         <ul className="m-0 grid list-none gap-0.5 p-0 max-xl:grid-cols-2 max-xl:gap-x-3">

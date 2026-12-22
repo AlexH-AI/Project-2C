@@ -4,7 +4,17 @@ import type { ReactNode, Ref } from 'react';
 import { t } from '../../i18n';
 import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
-import { CARD_SKIN, CHANGE_PILL, FLAG, FOCUS, PANEL, ROOMY } from '../classes';
+import {
+  BLOCK_HEAD,
+  BLOCK_NOTE,
+  BLOCK_TITLE,
+  CARD_SKIN,
+  CHANGE_PILL,
+  FLAG,
+  FOCUS,
+  PANEL,
+  ROOMY,
+} from '../classes';
 import { KpiFigure } from '../KpiFigure';
 import { CumulativeKey, CumulativeLine } from './CumulativeLine';
 import type { CumulativeView } from './cumulative-view';
@@ -14,13 +24,6 @@ const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY}`;
 const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-lg font-medium text-fg-2';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
-/**
- * The head of a block of Tổng quan as the mockup draws a card's (tong-quan.html `#blocks`,
- * ui2.css `.card-head`): its title in the colour of text, bold, then what it is of, small and grey.
- */
-export const BLOCK_HEAD = 'flex flex-wrap items-baseline gap-x-2.5';
-export const BLOCK_TITLE = 'm-0 text-md font-semibold text-fg';
-export const BLOCK_NOTE = 'text-sm text-fg-3 tabular-nums';
 /** The colour of a change: the better, the worse, none. Bản tin writes its changes so too. */
 export const CHANGE_TONE = { good: 'text-ok', bad: 'text-danger', same: 'text-fg-2' } as const;
 /** `text`, its pieces `strong` bold (`strongParts`): the lead number, the sentences of Bản tin. */

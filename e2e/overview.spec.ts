@@ -468,6 +468,33 @@ test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card ti
   }
 });
 
+// Review notes, DS-110 (T-655): every card of Tổng quan has the one head of mockup tong-quan.html
+// (`.card-head`), as Lịch hẹn above.
+test('Điểm nhấn and So sánh team have the head of Lịch hẹn: its title, its small grey words', async ({
+  page,
+}) => {
+  await openOverview(page);
+  const look = (part: Locator) =>
+    part.evaluate((node) => {
+      const { fontSize, fontWeight, color } = getComputedStyle(node);
+      return { fontSize, fontWeight, color };
+    });
+  const booked = page.getByRole('region', { name: 'Lịch hẹn · cả tháng' });
+  const title = await look(booked.getByRole('heading', { level: 2 }));
+  const note = await look(booked.getByText('cả tháng', { exact: true }));
+
+  for (const [name, ...notes] of [
+    ['Điểm nhấn', 'app viết từ số của kỳ, theo luật'],
+    ['So sánh team', '01/09 – 15/09/2026 (MTD)', 'bấm một team để xem RM'],
+  ] as const) {
+    const card = page.getByRole('region', { name });
+    expect.soft(await look(card.getByRole('heading', { level: 2 })), name).toEqual(title);
+    for (const words of notes) {
+      expect.soft(await look(card.getByText(words, { exact: true })), words).toEqual(note);
+    }
+  }
+});
+
 test('customers by stage: four tiles over the chart, a stage hidden and shown again', async ({
   page,
 }) => {

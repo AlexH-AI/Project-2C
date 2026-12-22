@@ -2,10 +2,9 @@ import { useId, useMemo, useState } from 'react';
 import { formatNumber } from '@p2c/domain';
 import { Chart } from '@p2c/ui';
 import { t } from '../../i18n';
-import { PANEL } from '../classes';
+import { BLOCK_HEAD, BLOCK_NOTE, BLOCK_TITLE, PANEL } from '../classes';
 import { stageBadge } from '../stage-badge';
 import { ChartBoundary } from './ChartBoundary';
-import { BLOCK_HEAD, BLOCK_NOTE, BLOCK_TITLE } from './OverviewTiles';
 import {
   stageChartOption,
   stageChartSummary,
