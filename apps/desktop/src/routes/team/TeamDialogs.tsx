@@ -126,6 +126,9 @@ export function TeamDialog({
   const toast = useToast();
 
   const save = () => {
+    // Only the failure of this save shows, under the name or the KPI, as in `PersonDialog`.
+    setError(undefined);
+    setTargetError(undefined);
     if (!kpi.ok) return;
     try {
       const input = { name, color, icon };

@@ -74,15 +74,18 @@ export function PersonDialog({
   };
 
   const save = () => {
+    // Saved again with nothing changed, it can fail for another reason: only the last one shows.
+    setErrors({});
+    setFailure(undefined);
     const input = { name, role, teamId: teamId || null };
     try {
       onSaved(
         data.run((db) => (person ? updatePerson(db, person.id, input) : createPerson(db, input))),
       );
-    } catch (failure) {
-      const code = failure instanceof DbError ? failure.code : undefined;
-      const params = failure instanceof DbError ? failure.params : undefined;
-      const message = errorMessage(failure, { role, ...params });
+    } catch (error) {
+      const code = error instanceof DbError ? error.code : undefined;
+      const params = error instanceof DbError ? error.params : undefined;
+      const message = errorMessage(error, { role, ...params });
       // A name another of the team has (C2b) is the name's to change, as one left empty.
       if (code === 'NAME_REQUIRED' || code === 'PERSON_NAME_TAKEN') setErrors({ name: message });
       else if (code === 'TEAM_REQUIRED' || code === 'TEAM_NOT_FOUND' || code === 'TEAM_NOT_ALLOWED')

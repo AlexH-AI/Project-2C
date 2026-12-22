@@ -605,18 +605,26 @@ test('a refusal of Dời lịch saved again comes into view and takes the focus 
 // The refusal comes into view, then the field holding the focus, which its scroll no longer pushes
 // out. Where both do not fit (1280 × 440: 330 px from the top of the refusal to the foot of
 // "Lý do dời", in a body of 259), the field wins, whole; a window with room shows both (Owner
-// 20/12/2026, (a)).
+// 20/12/2026, (a)). At 580 px the body has that room and still scrolls: saved from its foot, the
+// refusal is above what shows until its own scroll (review of PR 1965).
 test('a refusal saved by Enter in a field comes into view, the field kept whole and focused, a low window too', async ({
   page,
 }) => {
   const details = await openPlanned(page);
-  for (const height of [440, 800]) {
+  for (const height of [440, 580, 800]) {
     await page.setViewportSize({ width: 1280, height });
     await details.getByRole('button', { name: 'Dời lịch' }).click();
     const dialog = page.getByRole('dialog', { name: 'Dời lịch' });
     const reason = dialog.getByRole('textbox', { name: /^Lý do dời/ });
     await dialog.getByRole('textbox', { name: /^Ngày mới/ }).fill('1/10');
     await pasteAsIs(reason, 'Bận\u0000 tuần này');
+    if (height === 580) {
+      const scrolled = await dialog.locator('[data-dialog-head] + *').evaluate((body) => {
+        body.scrollTop = body.scrollHeight;
+        return body.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+    }
     await reason.press('Enter');
     const alert = dialog.getByRole('alert');
     await nextFrame(page);
@@ -625,7 +633,7 @@ test('a refusal saved by Enter in a field comes into view, the field kept whole 
     );
     await expect(reason, `${height} px`).toBeInViewport({ ratio: 1 });
     await expect(reason, `${height} px`).toBeFocused();
-    if (height === 800) await expect(alert).toBeInViewport({ ratio: 1 });
+    if (height > 440) await expect(alert, `${height} px`).toBeInViewport({ ratio: 1 });
     await dialog.getByRole('button', { name: 'Hủy' }).click();
     await expect(dialog).toHaveCount(0);
   }
