@@ -65,7 +65,7 @@ Trung vị (min–max) của 5 lần, trừ khi ghi khác. Cột Ngưỡng: `< 2
 | Xuất backup (không debugger) | `backup.export` | — | 481 ms (467–486) | ≤ 1 000 ms (Owner chốt 13/10) | mới |
 | Xuất Excel ở Báo cáo (không debugger) | `reports.export-excel` | — | 35 ms (34–86) | ≤ 500 ms (Owner chốt 13/10) | mới |
 | Tạo lịch hẹn tiếp theo, chọn ở kỳ Tháng (không debugger) | `appointments.next-month` | 211–217 ms | 116 ms (113–118) | ≤ 300 ms (Owner chốt 13/10) | tốt hơn |
-| Tạo lịch hẹn tiếp theo, chọn ở kỳ Năm (không debugger) | `appointments.next-year` | 177–206 ms | 134 ms (120–141) | Năm không chậm hơn Tháng quá 50 ms ✅ (+18 ms); ≤ 300 ms (Owner chốt 13/10) | tốt hơn |
+| Tạo lịch hẹn tiếp theo, chọn ở kỳ Năm (không debugger) | `appointments.next-year` | 177–206 ms | 134 ms (120–141) | ≤ 1 300 ms ✅ ([Owner chốt 22/12](https://github.com/AlexH-AI/Project-2C/issues/1984#issuecomment-7949125857): "≤ 1.300 ms"; luật Năm không chậm hơn Tháng quá 50 ms: "Bỏ luật"), thay hai luật Owner chốt 13/10 (Năm − Tháng ≤ 50 ms; ≤ 300 ms). Theo hướng (a) [Owner chọn 20/12](https://github.com/AlexH-AI/Project-2C/pull/1974#issuecomment-7889995157): giữ luật vẽ tới dòng đang chọn, đổi ngưỡng theo số đo exe (mục "Đặt lịch khi danh sách vẽ tới dòng đang chọn") | tốt hơn |
 | Lưu file DB (15 lần: 5 lần nhập backup + 10 lần tạo lịch hẹn) | `db.save` | — | 162 ms (157–210) | ≤ 400 ms (Owner chốt 13/10) | mới |
 | Dọn sạch Thùng rác: bấm "Backup rồi dọn sạch" → thông báo 11j (exe, dữ liệu tải, đo tay) | — | — | — (chưa có ở `b139d8a`; lượt 3 Home PC ≈ 150 ms, mục "Số đo deep review lượt 3") | ≤ 500 ms (Owner chốt 21/10) | mới |
 
@@ -739,10 +739,10 @@ Hai ca kỳ Năm chênh trái dấu (+74 / −101 ms), nhỏ hơn khoảng min�
 
 **Sau T-654, trên exe (22/12/2026).** Cùng máy, exe release build ở `4337c6f1` (5 917 184 byte), cửa sổ 1 440 × 900 giữ trên cùng, profile WebView2 riêng, cùng dữ liệu tải. Probe `e2e/perf` ở `e0cc3c8b` (bỏ `reports.table-re`), 5 lần; trong lúc đo không chạy việc nặng khác, các phiên `auto-issues` vẫn mở.
 
-| Thao tác | Từng lần | Trung vị (min–max) | Ngưỡng 13/10 |
+| Thao tác | Từng lần | Trung vị (min–max) | Ngưỡng |
 |---|---|---:|---|
 | `appointments.next-month` | 121 · 111 · 106 · 110 · 108 ms | 110 ms (106–121) | ≤ 300 ms ✅ |
-| `appointments.next-year` | 1 208 · 542 · 540 · 537 · 540 ms | 540 ms (537–1 208) | ≤ 300 ms ❌; Năm − Tháng ≤ 50 ms ❌ (+430 ms) |
+| `appointments.next-year` | 1 208 · 542 · 540 · 537 · 540 ms | 540 ms (537–1 208) | ≤ 1 300 ms ✅ (Owner chốt 22/12 theo số này; hai luật 13/10 không đạt: ≤ 300 ms, Năm − Tháng +430 ms) |
 
 - **Năm lần không cùng một việc.** Đếm số dòng quanh mỗi lần đặt (cùng exe, làm lại đúng các bước của probe): lần đầu bảng mở từ 100 lên ≈ 8 100 dòng; từ lần thứ hai màn vẫn mở, danh sách vẫn sắp cũ nhất trước, nên đổi sang kỳ Năm đã vẽ sẵn ≈ 8 100 dòng (không đo) và lần đặt chỉ cập nhật bảng đó. Trung vị là số của việc sau. Mở lại màn Lịch hẹn rồi đặt thì lần nào cũng mở từ 100 dòng, như lần đầu.
 - Các thao tác màn khác của lần chạy đều dưới 200 ms (Nhóm C).
