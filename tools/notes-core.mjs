@@ -271,11 +271,11 @@ export function labelledNotes(notes, issue) {
 // (ADR-0001 appendices M14, M23).
 const HINTS = {
   issue:
-    'Gộp vào task (tính vào cỡ): mọi mục mang nhãn đích của task, [T-… #<issue>], cả nhóm "Mang nhãn của Issue"; và mục "Trùng file" mang nhãn [khi sửa file]. Mục mang nhãn việc khác: để lại → <nhãn>. Mục vượt cỡ hay cần cổng: để lại, nêu lý do và nhãn đích. Mục "chưa vào sổ, PR #N" như mục của sổ (kiểm trên code: PR sau trong đợt có thể đã sửa). Trước khi mở PR chạy lại với --diff.',
+    'Gộp vào task (tính vào cỡ): mọi mục mang nhãn đích của task, [T-… #<issue>], cả nhóm "Mang nhãn của Issue"; và mục "Trùng file" mang nhãn [khi sửa file]. Mục mang nhãn việc khác: để lại → <nhãn>. Mục vượt cỡ hay cần cổng: để lại, nêu lý do và nhãn đích. Mục "chưa vào sổ, PR #N" như mục của sổ: đọc đủ chữ bằng `node tools/notes-collect.mjs <N>`, kiểm trên code vì có thể đã sửa. Trước khi mở PR chạy lại với --diff.',
   files:
-    'Viết Issue: ô "Ghi chú OPEN liên quan" chép mục "Trùng file" mang nhãn [khi sửa file] và mọi mục mang nhãn của việc này, [<tên việc>] (tên đích ở spec §12; cả mục không trùng file: rg -n "\\[<tên việc>\\]" docs/state/review-notes.md), tính vào ước lượng. Mục mang nhãn việc khác: để lại → <nhãn>. PR sổ cuối đợt đổi nhãn của việc thành nhãn của Issue.',
-  diff: 'Thân PR, mục "Ghi chú OPEN liên quan": mỗi mục "Trùng file" một dòng (L<dòng>, hay PR #N và số mục khi chưa vào sổ): đã sửa (mục mang nhãn của task hay [khi sửa file]), hoặc để lại → <nhãn> + lý do (mục mang nhãn việc khác; vượt cỡ; cần cổng). PR sổ cuối đợt chuyển mục đã sửa sang RESOLVED.',
-  pr: 'review-pr (Spec): mục "Trùng file" không có dòng trong "Ghi chú OPEN liên quan" của thân PR → chặn; ghi "đã sửa" mà diff không sửa → chặn; mục mang nhãn của Issue để lại mà không nêu nhãn đích mới → chặn; mục [khi sửa file] để lại phải có lý do.',
+    'Viết Issue: ô "Ghi chú OPEN liên quan" chép mục "Trùng file" mang nhãn [khi sửa file] và mọi mục mang nhãn của việc này, [<tên việc>] (tên đích ở spec §12; cả mục không trùng file: rg -n "\\[<tên việc>\\]" docs/state/review-notes.md), tính vào ước lượng. Mục mang nhãn việc khác: để lại → <nhãn>. Nhãn của việc đổi thành nhãn của Issue ở PR sổ cuối đợt; Issue tạo ngoài cuối đợt thì đổi ngay bằng một PR sổ, để task thấy mục của mình.',
+  diff: 'Thân PR, mục "Ghi chú OPEN liên quan": mỗi mục "Trùng file" một dòng (L<dòng>, hay PR #N và số mục khi chưa vào sổ): đã sửa (mục mang nhãn của task hay [khi sửa file]), đã hết: PR #N (PR khác đã sửa), hoặc để lại → <nhãn> + lý do (mục mang nhãn việc khác; vượt cỡ; cần cổng). PR sổ cuối đợt chuyển mục đã sửa sang RESOLVED.',
+  pr: 'review-pr (Spec): mục "Trùng file" không có dòng trong "Ghi chú OPEN liên quan" của thân PR → chặn; ghi "đã sửa" mà diff không sửa → chặn; "đã hết: PR #N" → kiểm trên code; mục mang nhãn của Issue để lại mà không nêu nhãn đích mới → chặn; mục [khi sửa file] để lại phải có lý do.',
 };
 
 /**

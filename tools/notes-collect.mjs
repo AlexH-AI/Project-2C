@@ -7,8 +7,8 @@
 //
 // Prints each note as the ledger holds it, for the one ledger PR at the end of a pipeline batch.
 // Exit 0 no PR left to record (the batch may end), 1 a line or comment it cannot read (each printed
-// with its PR, REVIEW and line; the other notes are printed too) or GitHub not read, 2 PRs left,
-// 64 usage. Reads the ledger of the checkout it runs in. Pure part: notes-collect-core.mjs.
+// with its PR, REVIEW and line; the other notes are printed too) or GitHub not read, 2 PRs left (not
+// for PRs named), 64 usage. Reads the ledger of the checkout it runs in. Pure part: notes-collect-core.mjs.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

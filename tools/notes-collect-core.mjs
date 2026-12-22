@@ -23,14 +23,13 @@ export function markOf(ledger) {
   return Number(found[0][1]);
 }
 
+// Merge order, by number within one second.
+const byMerge = (a, b) => a.mergedAt.localeCompare(b.mergedAt) || a.number - b.number;
+
 /** Of `pulls`, those merged after the marked one, once each, in merge order. */
 export function afterMark(pulls, marked) {
-  const since = pulls.filter(
-    (p) => p.mergedAt && p.mergedAt >= marked.mergedAt && p.number !== marked.number,
-  );
-  return [...new Map(since.map((p) => [p.number, p])).values()].sort(
-    (a, b) => a.mergedAt.localeCompare(b.mergedAt) || a.number - b.number,
-  );
+  const since = pulls.filter((p) => p.mergedAt && byMerge(p, marked) > 0);
+  return [...new Map(since.map((p) => [p.number, p])).values()].sort(byMerge);
 }
 
 const LEVEL = '(Critical|High|Medium|Low|Nit) / ([ECDGSPBTA])';
@@ -41,10 +40,16 @@ const NOTE = new RegExp(
 );
 // About the PR body alone, so nothing to fix in the repo.
 const BODY_ONLY = /^- \[không chặn · .+? · không vào sổ: .+?\] ./u;
-// What says it is a non-blocking note, in any form; set in and without a bracket it only says why the
-// item above does not block.
-const LIKE_NOTE = /^\s*(?:[-*+]|\d+[.)])\s+\**(?:\[[^\]]*)?không chặn/iu;
-const REASON = /^\s+(?:[-*+]|\d+[.)])\s+\**không chặn/iu;
+/**
+ * Whether a line is meant as a non-blocking note, in whatever form: the bracket anywhere but in a
+ * code span, which quotes it, or an item that opens with the words. Set in, those words only say why
+ * the item above does not block.
+ */
+const likeNote = (line) =>
+  /\[\s*không chặn/iu.test(line.replace(/`[^`]*`/g, '')) ||
+  /^(?:[-*+]|\d+[.)])\s+\**không chặn/iu.test(line);
+// A path, with or without its line: `tools/a.mjs:12`, `CLAUDE.md`.
+const PATH = /`[^`\s]*[/.]\w[^`]*`/;
 const HEADINGS = ['## Spec', '## Standards', '## Correctness', '## Tóm tắt'];
 const ACCEPTANCE = 'nghiem-thu-v1.md';
 
@@ -79,7 +84,7 @@ function readReview({ body, url = null }) {
   let open = null;
   lines.forEach((line, i) => {
     const code = marks[i].inside || marks[i].fence;
-    const like = !code && LIKE_NOTE.test(line) && !REASON.test(line);
+    const like = !code && likeNote(line);
     if (open && !like && (/^\s/.test(line) || line === '')) {
       open.text = `${open.text} ${line.trim().replace(/^[-*+] /, '')}`.trimEnd();
       return;
@@ -98,7 +103,7 @@ function readReview({ body, url = null }) {
     else fail(line.trim(), i + 1);
   });
   // A note of the ledger names a file, or notes-for never shows it to a task.
-  const lost = (note) => !note.nit && !/`[^`]+`/.test(note.text);
+  const lost = (note) => !note.nit && !PATH.test(note.text);
   for (const { line } of notes.filter(lost)) fail(lines[line - 1], line);
   return { sha, notes: notes.filter((note) => !lost(note)), errors, bodyOnly };
 }
@@ -158,12 +163,20 @@ const groupOf = ({ number, sha, mergeSha, notes }) => [
 
 const numbers = (prs) => prs.map((p) => `#${p.number}`).join(', ');
 
-/** What the command prints for the PRs after the mark (null: PRs named by hand), and its exit code. */
+/**
+ * What the command prints for the PRs after the mark, and its exit code; `mark` is null for PRs named
+ * by hand, which say nothing of what the ledger holds.
+ */
 export function collectReport({ mark, collected }) {
-  const after = mark === null ? '' : `, sau mốc PR #${mark}`;
-  if (!collected.length)
-    return { text: `Không còn PR nào chưa vào sổ (mốc PR #${mark}).`, code: EXIT.done };
-  const out = [`Chưa vào sổ: ${collected.length} PR (${numbers(collected)})${after}.`];
+  const named = mark === null;
+  if (!collected.length) {
+    const text = named
+      ? 'PR đã nêu chỉ sửa sổ: không có REVIEW để đọc.'
+      : `Không còn PR nào chưa vào sổ (mốc PR #${mark}).`;
+    return { text, code: EXIT.done };
+  }
+  const prs = `${collected.length} PR (${numbers(collected)})`;
+  const out = [named ? `Ghi chú của ${prs}:` : `Chưa vào sổ: ${prs}, sau mốc PR #${mark}.`];
   for (const one of collected.filter((c) => c.notes.length)) out.push('', ...groupOf(one));
   out.push('');
   const left = collected.filter((c) => c.leftOut.nit || c.leftOut.body);
@@ -180,11 +193,12 @@ export function collectReport({ mark, collected }) {
       `Phải có Issue (Medium trở lên, Low / D, S, G): ${count} mục, ở PR ${numbers(issues)}.`,
     );
   }
-  if (mark !== null)
+  if (!named)
     out.push(`PR sổ ghi xong thì đổi dòng mốc của sổ thành: ${markLine(collected.at(-1).number)}`);
   const errors = collected.flatMap((c) => c.errors.map((e) => errorLine(c, e)));
   if (errors.length) out.push('', ...errors);
-  return { text: out.join('\n'), code: errors.length ? EXIT.error : EXIT.pending };
+  const read = named ? EXIT.done : EXIT.pending;
+  return { text: out.join('\n'), code: errors.length ? EXIT.error : read };
 }
 
 /** An error with the place to look at. */
@@ -193,22 +207,27 @@ export function errorLine({ number }, { sha, url, line, what }) {
   return `LỖI ${at.filter(Boolean).join(', ')}${url ? ` (${url})` : ''}: ${what}`;
 }
 
-/** The notes as `openNotes` reads the ledger's, `line` naming their PR. */
+/**
+ * The notes as `openNotes` reads the ledger's, `line` naming their PR, and the head of a note only an
+ * earlier REVIEW has: the PR may have fixed it before it merged.
+ */
 export function pendingNotes(collected, repoFiles) {
+  const from = ({ earlier }) =>
+    earlier ? `, chỉ ở REVIEW trước @\`${earlier}\`: có thể đã sửa, kiểm trên code` : '';
   return collected.flatMap((one) =>
     openNotes(['## OPEN', ...groupOf(one)].join('\n'), repoFiles)
       .filter(() => one.notes.length)
       .map((note, i) => ({
         ...note,
         text: noteLine(one.notes[i]),
-        line: `chưa vào sổ, PR #${one.number} (mục ${i + 1})`,
+        line: `chưa vào sổ, PR #${one.number} (mục ${i + 1}${from(one.notes[i])})`,
       })),
   );
 }
 
 const PULL = '{number, mergedAt: .merged_at, updatedAt: .updated_at}';
 const PAGE = 100;
-const FIELDS = 'comments,files,changedFiles,mergeCommit';
+const FIELDS = 'comments,files,mergeCommit';
 
 /**
  * The PRs merged after the one of `mark`, or those named in `prs`, each as `collectPr` reads it.
@@ -218,8 +237,7 @@ const FIELDS = 'comments,files,changedFiles,mergeCommit';
 export function loadUncollected({ mark, prs, gh }) {
   const collect = (number) => {
     const pr = gh(['pr', 'view', String(number), '--json', FIELDS]);
-    // gh lists 100 files at most: with more, it is no PR of the ledger alone.
-    const files = pr.files.length === pr.changedFiles ? pr.files.map((f) => f.path) : [];
+    const files = pr.files.map((f) => f.path);
     return collectPr({ number, mergeSha: pr.mergeCommit?.oid, files, comments: pr.comments });
   };
   if (prs) return prs.map(collect).filter(Boolean);

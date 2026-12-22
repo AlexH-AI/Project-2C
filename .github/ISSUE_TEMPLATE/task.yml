@@ -40,10 +40,11 @@ body:
       description: >-
         `node tools/notes-for.mjs --files <các đường dẫn ở ô trên>`: chép các mục "Trùng file" của
         `docs/state/review-notes.md` (cả ghi chú "chưa vào sổ, PR #N"), và mọi mục mang nhãn đích của
-        việc này (`[<tên việc>]` của spec; PR sổ cuối đợt đổi thành `[T-… #…]`). Task gộp mọi mục
-        mang nhãn của mình và mục `[khi sửa file]` ở file mình sửa (tính vào cỡ); mục mang nhãn việc
-        khác: để lại → <nhãn>. Phiên làm task chạy lại `notes-for <issue>` lúc bắt đầu, vì ghi chú có
-        thể thêm sau khi viết Issue.
+        việc này (`[<tên việc>]` của spec; đổi thành `[T-… #…]` ở PR sổ cuối đợt, hay ở một PR sổ
+        ngay lúc đó khi tạo Issue ngoài cuối đợt). Task gộp mọi mục mang nhãn của mình và mục
+        `[khi sửa file]` ở file mình sửa (tính vào cỡ); mục mang nhãn việc khác: để lại → <nhãn>.
+        Phiên làm task chạy lại `notes-for <issue>` lúc bắt đầu, vì ghi chú có thể thêm sau khi viết
+        Issue.
   - type: textarea
     id: budget
     attributes:

@@ -82,9 +82,10 @@ describe('afterMark', () => {
     expect(afterMark(pulls, pull(2039, '2026-12-22T15:56:33Z'))).toEqual([next, late]);
   });
 
-  it('keeps another PR merged in the very second of the mark', () => {
-    const twin = pull(2038, '2026-12-22T15:56:33Z');
-    expect(afterMark([twin], pull(2039, '2026-12-22T15:56:33Z'))).toEqual([twin]);
+  it('goes by number within one second, so the last PR of a batch can be the mark', () => {
+    const [first, last] = [pull(2038, '2026-12-22T15:56:33Z'), pull(2040, '2026-12-22T15:56:33Z')];
+    expect(afterMark([last, first], pull(2039, '2026-12-22T15:56:33Z'))).toEqual([last]);
+    expect(afterMark([last, first], last)).toEqual([]);
   });
 });
 
@@ -160,10 +161,17 @@ describe('collectPr', () => {
       '- [không chặn · Low / E] `tools/a.mjs:1`: không nhãn đích.',
       '- [không chặn · Low / E · đích: [A8] `tools/a.mjs:1`: thiếu ngoặc.',
       '- [không chặn · Low / E · đích: [A8]] không nêu file nào.',
+      '- [không chặn · Low / E · đích: [A8]] `REACHABLE` không phải một file.',
       '  - [không chặn · Low / E · đích: [A8]] `tools/a.mjs:1`: thụt vào.',
       '1. [không chặn · Low / E · đích: [A8]] `tools/a.mjs:1`: đánh số.',
       '- **[không chặn · Low / E · đích: [A8]]** `tools/a.mjs:1`: in đậm.',
       '- Không chặn: ca giảm chưa có test.',
+      // PR #1505, then other places for the bracket (review #2042).
+      '- Có thể là *Duplicated Code* [không chặn · Nit / B · đích: [A8]] `tools/a.mjs:1`: lặp.',
+      '- `tools/a.mjs:1` [không chặn · Low / D · đích: [A8]]: mất dữ liệu.',
+      '**[không chặn · Low / D · đích: [A8]]** `tools/a.mjs:1`: mất dữ liệu.',
+      '### [không chặn · Low / D · đích: [A8]] `tools/a.mjs:1`',
+      '> - [không chặn · Low / D · đích: [A8]] `tools/a.mjs:1`: mất dữ liệu.',
     ];
     for (const line of wrong) {
       const { notes, errors } = notesOf('Không có gì khác.', line);
@@ -180,6 +188,22 @@ describe('collectPr', () => {
       '`tools/a.mjs:12`: sai. Sửa: đúng. Không chặn: hiếm gặp.',
     ]);
     expect(errors).toEqual([expect.objectContaining({ line: 14, what: LOW })]);
+  });
+
+  it('takes the form quoted in a code span for no note', () => {
+    const { notes, errors } = notesOf('Hai mục `[không chặn]` của vòng trước đã sửa.', LOW);
+    expect([notes.length, errors]).toEqual([1, []]);
+  });
+
+  it('reads a comment typed with CRLF, or with its accents apart', () => {
+    const comment = review({ correctness: [LOW] });
+    for (const body of [comment.body.replaceAll('\n', '\r\n'), comment.body.normalize('NFD')]) {
+      const { notes, errors } = collectPr(pr([{ ...comment, body }]));
+      expect([notes.map((note) => note.text), errors]).toEqual([
+        ['`tools/a.mjs:12`: sai. Sửa: đúng.'],
+        [],
+      ]);
+    }
   });
 
   it('leaves out what the second reviewer got wrong, and lines quoted in a fence', () => {
@@ -210,6 +234,18 @@ describe('collectPr', () => {
       [`\`tools/a.mjs:12\`: ${words}, mới. Sửa: đúng.`, null],
       ['`tools/a.mjs:12`: chỉ vòng đầu. Sửa: đúng.', A],
     ]);
+  });
+
+  it('gives the errors of every round, and counts what only concerns the body in the last', () => {
+    const body = '- [không chặn · Nit / C · không vào sổ: chỉ là thân PR] thiếu số.';
+    const { errors, leftOut } = collectPr(
+      pr([
+        review({ sha: A, correctness: ['- [không chặn] x', body, body] }),
+        review({ correctness: [body] }),
+      ]),
+    );
+    expect(errors).toEqual([expect.objectContaining({ sha: A, what: '- [không chặn] x' })]);
+    expect(leftOut.body).toBe(1);
   });
 
   it('gives an error for a REVIEW it cannot read whole', () => {
@@ -296,14 +332,33 @@ describe('collectReport', () => {
     expect(text).toContain('**[T-1 #2]**');
   });
 
-  it('gives no mark for PRs named by hand', () => {
-    expect(collectReport({ mark: null, collected }).text).not.toContain('Đã vào sổ tới');
+  it('says nothing of the ledger for PRs named by hand', () => {
+    const { text, code } = collectReport({ mark: null, collected });
+    expect(text.split('\n')[0]).toBe('Ghi chú của 2 PR (#9, #11):');
+    expect(text).not.toContain('vào sổ tới');
+    expect(code).toBe(EXIT.done);
+    expect(collectReport({ mark: null, collected: [] }).text).toBe(
+      'PR đã nêu chỉ sửa sổ: không có REVIEW để đọc.',
+    );
   });
 });
 
 describe('pendingNotes', () => {
+  it('says which note comes from an earlier round, so may be fixed already (review #2042)', () => {
+    const gone = LOW.replace('sai.', 'chỉ vòng đầu.');
+    const rounds = [review({ sha: A, correctness: [gone] }), review({ correctness: [LOW] })];
+    const lines = pendingNotes([collectPr(pr(rounds))], []).map((note) => note.line);
+    expect(lines).toEqual([
+      'chưa vào sổ, PR #9 (mục 1)',
+      'chưa vào sổ, PR #9 (mục 2, chỉ ở REVIEW trước @`aaaaaaa`: có thể đã sửa, kiểm trên code)',
+    ]);
+  });
+
   it('gives the notes as notes-for reads those of the ledger, named by their PR', () => {
-    const collected = [collectPr(pr([review({ correctness: [LOW, LOW.replace('sai', 'x')] })]))];
+    const collected = [
+      collectPr(pr([review()], { number: 8 })),
+      collectPr(pr([review({ correctness: [LOW, LOW.replace('sai', 'x')] })])),
+    ];
     expect(pendingNotes(collected, ['tools/a.mjs'])).toEqual([
       {
         line: 'chưa vào sổ, PR #9 (mục 1)',
@@ -336,7 +391,6 @@ describe('loadUncollected', () => {
       const none = bare.includes(number);
       return {
         comments: none ? [] : [review({ correctness: [LOW] })],
-        changedFiles: 1,
         mergeCommit: { oid: 'c0ffee00c0ffee00' },
         files: [{ path: none ? 'docs/state/review-notes.md' : 'tools/a.mjs' }],
       };

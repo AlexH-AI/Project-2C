@@ -6,7 +6,7 @@ Ghi chú không chặn của các REVIEW, phần còn phải làm. Luật: ADR-0
 
 - **Ba phần:** **OPEN** còn phải làm; **RESOLVED** đã sửa, ghi PR; **ACCEPTED** Owner hoặc spec chấp nhận, không sửa.
 - **Dòng mốc** ở trên: mọi PR merge tới PR đó, kể cả nó, đã vào sổ. Ghi chú của PR merge sau nằm ở comment REVIEW trên GitHub: `node tools/notes-for.mjs` in kèm ("chưa vào sổ, PR #N"), `node tools/notes-collect.mjs` gom.
-- **Một PR sổ cho cả đợt pipeline**, ở cuối đợt: ghi chú mới vào OPEN theo dòng lệnh gom in, mục đã sửa sang RESOLVED, mục Owner không sửa sang ACCEPTED, đổi dòng mốc. PR code không chuyển mục của sổ. PR chỉ sửa file này không cần review, `node tools/merge-pr.mjs <N>` merge ngay (T-215). PR làm tay ngoài đợt chờ lần gom kế.
+- **Một PR sổ cho cả đợt pipeline**, ở cuối đợt: ghi chú mới vào OPEN theo dòng lệnh gom in, mục đã sửa sang RESOLVED, mục Owner không sửa sang ACCEPTED, đổi dòng mốc. PR code không chuyển mục của sổ. PR chỉ sửa file này không cần review, `node tools/merge-pr.mjs <N>` merge ngay (T-215). PR làm tay ngoài đợt chờ lần gom kế. Riêng Issue tạo ngoài cuối đợt: đổi nhãn các mục của nó bằng một PR sổ ngay lúc đó, không dời dòng mốc.
 - **Ghi chú nào vào sổ** (M23, luật 6), mức theo §4.3 và trục theo §4.1 của `docs/process/deep-review-phase-1-6.md`:
   - Medium trở lên, và Low ở trục D, S, G: có Issue, làm trước v1.0;
   - Low khác: sửa khi một task sửa đúng file đó; còn lại lúc đóng phase thì sang ACCEPTED;

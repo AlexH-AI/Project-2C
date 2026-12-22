@@ -45,7 +45,7 @@ Pipeline merge PR mà Owner không xem, nên không tự sửa chính nó, cổn
 | `review-agy` | `C:\workspace\Project-2C-review` (detached ở đúng head, chỉ đọc) | review mỗi head mới theo `review-pr` + lượt rà Correctness nội tại + thước chặn chặt; kiểm báo cáo `REVIEW-GPT:` thành REVIEW cuối (§3.2, §3.2b) |
 | `docs-agy` | `C:\workspace\Project-2C` (không đổi nhánh, không commit ở đó; PR sổ làm trong worktree riêng) | cuối đợt: gom sổ, đề xuất Issue (§3.6), tạo Issue đã duyệt (§3.7), một PR sổ (§3.5) |
 
-Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs`, `tools/merge-pr.mjs` và `tools/neon-review.mjs` từ worktree riêng `C:\workspace\Project-2C-auto` (detached ở `origin/main`, chỉ đọc) để cổng merge và runner GPT luôn là bản đã duyệt trên `main`, không phải bản chưa merge của checkout chính.
+Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs`, `tools/merge-pr.mjs`, `tools/neon-review.mjs` và `tools/notes-collect.mjs` từ worktree riêng `C:\workspace\Project-2C-auto` (detached ở `origin/main`, chỉ đọc) để cổng merge và runner GPT luôn là bản đã duyệt trên `main`, không phải bản chưa merge của checkout chính.
 
 File trạng thái và log chạy nằm ngoài repo, tại `C:\workspace\agy-issues\` (tuyệt đối không đặt trong gốc của người review thứ hai, `C:\workspace\neon-review\` hay `C:\workspace\gpt-review\`):
 - `C:\workspace\agy-issues\state.json`: lưu hàng đợi, Issue đang làm, PR, head, `codingConversationId`, `reviewConversationId`, `reviewHead`, `docsConversationId`, danh sách `conversationIds` của Issue hiện tại (và `docsBatchConversationIds` của §6), trạng thái `activeRun` (lần chạy `agy -p` đang chạy hoặc chờ hạn mức).
@@ -112,10 +112,11 @@ $fence = @(
   'tools/session-io*',
   'tools/notes-for*',
   'tools/notes-core*',
+  'tools/notes-collect*',
   'tools/review-hint-core*'
 )
 
-$fenceRe = '^(?:CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/[^/]+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|review-hint-core).*)$'
+$fenceRe = '^(?:CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/[^/]+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core).*)$'
 ```
 
 Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã khác 0) → **KHÔNG chạy `agy -p`**, dừng và hỏi Owner (§5).
@@ -138,7 +139,7 @@ Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã kh�
       - `write_file(<w>/.agent)`, `write_file(<w>/.agents)`, `write_file(<w>/_agent)`, `write_file(<w>/_agents)`
       - `write_file(<w>/.claude/settings.json)`, `write_file(<w>/.claude/skills/auto-issues)`, `write_file(<w>/.claude/skills/review-pr)`, `write_file(<w>/.claude/rules)`, `write_file(<w>/.claude/hooks/review-pr-hint.mjs)`
       - `write_file(<w>/docs/process/REVIEW-CHECKLIST.md)`
-      - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `review-hint-core` (liệt kê động từ thư mục `tools/` trước khi chạy).
+      - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect`, `review-hint-core` (liệt kê động từ thư mục `tools/` trước khi chạy).
     - Chặn ghi kho trạng thái và worktree điều phối: `write_file(C:/workspace/agy-issues)`, `write_file(C:/workspace/Project-2C-auto)`; và hai gốc của người review thứ hai (`auto-issues` M17/M20; gốc GPT dùng cho cả `agy-issues` M22), nơi có file trạng thái, log và thư mục chạy của Neon và GPT: `write_file(<gốc Neon>)`, `write_file(<gốc GPT>)`, với `<gốc Neon>` là `$env:NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`, và `<gốc GPT>` là `$env:GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review` (viết như đường dẫn tuyệt đối có ổ đĩa và `/`; lần thử T13 của `docs/setup/agy-issues.md`).
     - **Riêng lượt `coding-agy`:** thêm `write_file(C:/workspace/Project-2C-review)`.
     - **Riêng lượt `review-agy`:** chặn ghi cả `write_file(C:/workspace/Project-2C)` và `write_file(C:/workspace/Project-2C-review)` (chỉ đọc; nếu cần chạy probe mức `high`, tạo ở `%TEMP%`).
@@ -349,7 +350,7 @@ Bạn đang ở worktree `C:\workspace\Project-2C-review` (đã detached ở đ�
 1. Độc lập (§0 `review-pr`): KHÔNG đọc comment review cũ trước khi tự kết luận xong. Nhưng TRƯỚC khi kết luận, đọc các comment `Quyết định Owner (…)` trên PR và Issue: mục Owner đã quyết là không chặn thì không tính là chặn.
 2. Thu thập & chốt mức (§1–§2 `review-pr`): đọc PR, Issue, diff; chọn mức theo nhãn `risk:*` (chỉ nâng, không hạ). Thiếu/lệch nhãn risk, PR đã đóng/draft, diff rỗng → không đăng REVIEW, kết thúc bằng `AUTO-CHILD: [PR #<N>] CẦN OWNER — …`. Kiểm `git rev-parse HEAD` trùng `<sha40>` trước khi đăng comment.
 3. Chạy đủ 3 trục theo mức:
-   - A. Spec (`review-pr` §3.A): đối chiếu spec, test chấp nhận, file được phép sửa, `node tools/notes-for.mjs --pr <N>`, nhãn đích của Issue (`rg -n "#<I>\]" docs/state/review-notes.md`), và 3 mục PR sửa phát hiện nếu Issue có "Ngân sách".
+   - A. Spec (`review-pr` §3.A): đối chiếu spec, test chấp nhận, file được phép sửa, `node tools/notes-for.mjs --pr <N>`, mục mang nhãn của Issue (nhóm "Mang nhãn của Issue" của `node tools/notes-for.mjs <I>`), và 3 mục PR sửa phát hiện nếu Issue có "Ngân sách".
    - B. Standards (`docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/*.md` khớp vùng) + B'. Mùi code (không chặn: med 4 mùi, high 12 mùi). Không chạy lại cả `pnpm verify` trong worktree review; CI đỏ không phải mục chặn, CI xanh không phải lý do PASS.
    - C. Correctness (thay cho skill `code-review` của Claude Code): tự rà lỗi đúng / sai trên diff và code gọi liên quan, sâu theo mức:
      * PR chỉ sửa docs (không thuộc `CODE_DOCS` của `tools/pr-core.mjs`): bỏ trục này, ghi `Correctness: bỏ: PR chỉ sửa docs`.
@@ -417,7 +418,7 @@ Viết PR sổ của đợt:
 - Chạy `node tools/notes-collect.mjs` trong worktree đó. Chỉ sửa `docs/state/review-notes.md`, theo đầu sổ:
   - ghi chú mới vào OPEN, chép dòng lệnh in, một nhóm mỗi PR. Bỏ mục mà sổ đã có (OPEN, ACCEPTED) hay một PR sau của đợt đã sửa. Mục ghi "REVIEW trước": kiểm trên code của `main`, còn đúng thì ghi (bỏ câu trong ngoặc đó), hết hay trùng mục khác thì bỏ;
   - nhãn: Issue đang mở (kể cả Issue vừa tạo) → `[T-… #…]`; tên việc ở spec §12.1 → `[<tên việc>]`; còn lại `[khi sửa file]`. Không đặt tên mới, không hỏi Owner về tên (M23, luật 7). Mục OPEN cũ mang nhãn một Issue đã đóng mà chưa sửa: đặt lại nhãn theo ba loại đó;
-  - mục OPEN mà thân một PR của đợt ghi "đã sửa" → RESOLVED: PR, SHA, chỗ sửa;
+  - mục OPEN mà thân một PR lệnh gom liệt kê (dòng "Chưa vào sổ", gồm cả PR làm tay ngoài đợt) ghi "đã sửa" → RESOLVED: PR, SHA, chỗ sửa;
   - mục Owner chọn không sửa → ACCEPTED, kèm link comment quyết định;
   - đổi dòng mốc "> Đã vào sổ tới PR #…" như lệnh in ở cuối.
 - Lệnh báo `LỖI` (mã 1): mở REVIEW đó, ghi mục bằng tay, nêu ở thân PR. Không sửa comment trên GitHub. Không đọc được GitHub thì chạy lại; vẫn lỗi thì `CẦN OWNER`.
@@ -510,7 +511,7 @@ Nối tiếp hàng "Hết hàng đợi" của §2:
 | `notes-collect` mã `0` | Dọn `docsBatchConversationIds` nếu có (§0.3) → §7 (`AUTO: XONG`) |
 | Chưa chạy §3.6 cho đợt này (`state.json.docsProposal` rỗng) | Kiểm rào `Project-2C` (§0.1), chạy `agy -p` mới với §3.6, lưu `docsConversationId` |
 | `[Sổ] ĐỀ XUẤT <n> ISSUE`, chưa hỏi Owner | Trình bảng đề xuất ngắn và hỏi Owner bằng `ask_question` (`(Recommended) Duyệt` / `Dừng pipeline`; sửa qua `Other`). Duyệt → kiểm rào (§0.1), gửi §3.7 cho cùng `docsConversationId` bằng `--conversation` |
-| `[Sổ] PR SỔ #<L>`, PR `L` đang mở | Kiểm `pr-status.mjs <L>` chỉ sửa `docs/state/review-notes.md` → merge (§4), rồi làm tiếp nhịp ngay |
+| `[Sổ] PR SỔ #<L>`, PR `L` đang mở | Kiểm `pr-status.mjs <L>` chỉ sửa `docs/state/review-notes.md` → merge (§4), đưa `Project-2C-auto` về `origin/main` (hai lệnh git như hàng "PR `N` đã merge" của §2), rồi làm tiếp nhịp ngay |
 | `[Sổ] PR SỔ #<L>`, PR `L` đã merge, `notes-collect` mã `2` hay `1` | PR sổ thiếu một PR hay chưa đổi dòng mốc: hỏi Owner (§5), trích dòng đầu của lệnh. Phương án: `(Recommended) Gom tiếp` (xóa `docsProposal`, chạy lại §3.6 ở conversation mới, thêm một PR sổ) / `Dừng pipeline` |
 
 **Điều kiện kết thúc đợt** (M23, luật 5): `notes-collect` mã `0`. Đợt dừng giữa chừng không mất ghi chú nào: chúng vẫn ở comment REVIEW, và lần gom sau lấy từ dòng mốc của sổ.

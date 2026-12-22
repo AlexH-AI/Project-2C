@@ -46,11 +46,11 @@ Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, re
 
 Mỗi loại việc chỉ có một phiên, nên việc mới luôn `/clear` đúng phiên của loại đó (§2, "Chọn và `/clear` phiên con"). Issue trong hàng đợi, kể cả Issue chỉ sửa docs, là việc của `coding-ses`; `docs-ses` chỉ làm PR sổ và Issue của chính pipeline, ở cuối đợt (§3.5–§3.7, §6). Pipeline không dùng worktree `Project-2C-review-2`.
 
-Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs`, `tools/merge-pr.mjs` và `tools/neon-review.mjs` từ worktree riêng `C:\workspace\Project-2C-auto`. Worktree này detached ở `origin/main` và chỉ đọc, như worktree review. Lý do:
+Phiên điều phối chạy `tools/auto-wait.mjs`, `tools/pr-status.mjs`, `tools/merge-pr.mjs`, `tools/neon-review.mjs` và `tools/notes-collect.mjs` từ worktree riêng `C:\workspace\Project-2C-auto`. Worktree này detached ở `origin/main` và chỉ đọc, như worktree review. Lý do:
 - phiên code sửa file ngay trên checkout chính, kể cả `tools/`;
 - lúc merge, checkout chính còn ở nhánh của PR. Chạy `merge-pr` từ đó thì cổng merge là bản chưa merge của chính PR.
 
-`merge-pr` vẫn dọn đúng checkout chính, vì nó lấy checkout chính từ `git worktree list`. Bốn công cụ chỉ dùng module có sẵn của Node, nên worktree này không cần `pnpm install` (`neon-review` cài dependency trong thư mục chạy của nó, ngoài repo).
+`merge-pr` vẫn dọn đúng checkout chính, vì nó lấy checkout chính từ `git worktree list`. Các công cụ này chỉ dùng module có sẵn của Node, nên worktree này không cần `pnpm install` (`neon-review` cài dependency trong thư mục chạy của nó, ngoài repo).
 
 ## Owner chạy thế nào
 
@@ -370,7 +370,7 @@ Viết PR sổ của đợt:
 - Chạy `node tools/notes-collect.mjs` trong worktree đó. Chỉ sửa `docs/state/review-notes.md`, theo đầu sổ:
   - ghi chú mới vào OPEN, chép dòng lệnh in, một nhóm mỗi PR. Bỏ mục mà sổ đã có (OPEN, ACCEPTED) hay một PR sau của đợt đã sửa. Mục ghi "REVIEW trước": kiểm trên code của `main`, còn đúng thì ghi (bỏ câu trong ngoặc đó), hết hay trùng mục khác thì bỏ;
   - nhãn: Issue đang mở (kể cả Issue vừa tạo) → `[T-… #…]`; tên việc ở spec §12.1 → `[<tên việc>]`; còn lại `[khi sửa file]`. Không đặt tên mới, không hỏi Owner về tên (M23, luật 7). Mục OPEN cũ mang nhãn một Issue đã đóng mà chưa sửa: đặt lại nhãn theo ba loại đó;
-  - mục OPEN mà thân một PR của đợt ghi "đã sửa" → RESOLVED: PR, SHA, chỗ sửa;
+  - mục OPEN mà thân một PR lệnh gom liệt kê (dòng "Chưa vào sổ", gồm cả PR làm tay ngoài đợt) ghi "đã sửa" → RESOLVED: PR, SHA, chỗ sửa;
   - mục Owner chọn không sửa → ACCEPTED, kèm link comment quyết định;
   - đổi dòng mốc "> Đã vào sổ tới PR #…" như lệnh in ở cuối.
 - Lệnh báo `LỖI` (mã 1): mở REVIEW đó, ghi mục bằng tay, nêu ở thân PR. Không sửa comment trên GitHub. Không đọc được GitHub thì chạy lại; vẫn lỗi thì `CẦN OWNER`.
@@ -488,7 +488,7 @@ Bảng này nối tiếp hàng "Hết hàng đợi" của §2. Các hàng đầu
 | `notes-collect` mã 0 | §7, dòng kết thúc XONG | — |
 | `docs-ses` không có dòng `AUTO-CHILD` cuối mang thẻ `[Sổ]` | `/clear` `docs-ses`, gửi §3.6 | `sleep --timeout 5` |
 | `[Sổ] ĐỀ XUẤT <n> ISSUE`, sau dòng đó chưa có tin nhắn nào của phiên điều phối | Hỏi Owner (§5) như dưới; duyệt thì gửi §3.7 cho cùng phiên, không `/clear` | `sleep --timeout 5` |
-| `[Sổ] PR SỔ #<L>`, PR `<L>` đang mở | Kiểm rồi merge (§4), như dưới; rồi làm tiếp nhịp ngay | — |
+| `[Sổ] PR SỔ #<L>`, PR `<L>` đang mở | Kiểm rồi merge (§4), như dưới; đưa `Project-2C-auto` về `origin/main` (hai lệnh git như hàng "PR đã merge" của §2), rồi làm tiếp nhịp ngay | — |
 | `[Sổ] PR SỔ #<L>`, PR `<L>` đã merge, `notes-collect` mã 2 hay 1 | PR sổ thiếu một PR hay chưa đổi dòng mốc: hỏi Owner (§5), trích dòng đầu của lệnh. Phương án: "Gom tiếp" (gửi lại §3.6 sau `/clear`, thêm một PR sổ) / "Dừng pipeline" | `sleep --timeout 5` |
 
 - **Điều kiện kết thúc đợt** (M23, luật 5): `notes-collect` mã 0. Đợt dừng giữa chừng không mất ghi chú nào: chúng vẫn ở comment REVIEW, và lần gom sau lấy từ dòng mốc của sổ.

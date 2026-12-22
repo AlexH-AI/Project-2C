@@ -89,6 +89,8 @@ Review chạy song song với CI (Owner quyết 25/11/2026, ADR-0001 phụ lục
 
 - thiếu dòng, kể cả khi thân PR không có mục này → **chặn**, loại (a);
 - ghi "đã sửa" mà diff không sửa → **chặn**, loại (c);
+- ghi "đã hết: PR #N" (một PR trước đã sửa, hay chính PR đó sửa sau vòng REVIEW có ghi chú; sổ chỉ cập nhật cuối đợt) → kiểm trên code ở head: hết thật thì đủ, còn lỗi thì **chặn**, loại (c);
+- mục "chưa vào sổ" của một PR merge sau commit cuối của nhánh mà thân PR chưa có dòng → không chặn, ghi gợi ý;
 - mục mang nhãn `[khi sửa file]` (M23) phải "đã sửa", hay "để lại" kèm lý do (vượt cỡ, cần cổng, khác hẳn phần code đang sửa). Không nêu lý do → **chặn**, loại (a); lý do yếu (mục nhỏ, vừa phạm vi) → không chặn, ghi gợi ý;
 - mục mang nhãn đích của việc khác ghi "để lại → <nhãn>" → lý do đủ, không gợi ý gộp (luật nhãn đích: đầu mục OPEN của sổ, `CLAUDE.md` "Quy trình một task" bước 2, ADR-0001 phụ lục M14, M23);
 - mục mang nhãn của chính Issue (`[T-… #<issue>]`) phải "đã sửa". Để lại mà không nêu nhãn đích mới cùng loại (vượt cỡ, cần cổng) → **chặn**, loại (a). Mục của Issue mà không trùng file: nhóm "Mang nhãn của Issue" của `node tools/notes-for.mjs <issue>`, áp cùng luật.
