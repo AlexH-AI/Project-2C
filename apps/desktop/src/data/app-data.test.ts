@@ -115,20 +115,51 @@ async function fileIn(currency: 'USD' | 'VND'): Promise<Uint8Array> {
   return db.export();
 }
 
+function outOfMemory(): never {
+  throw new Error('out of memory');
+}
+
+/** Where a database just opened runs out of memory: from its first query on. */
+const atItsQueries = (db: Database) => {
+  vi.spyOn(db.sqlite, 'prepare').mockImplementation(outOfMemory);
+};
+
+/** Before its file is copied: the database is still open. */
+const beforeTheCopy = (db: Database) => {
+  vi.spyOn(db, 'export').mockImplementation(outOfMemory);
+};
+
 /**
- * Runs `call` with the database the app opens its data on out of memory from its first query on:
+ * At the copy of its file, as sql.js really fails there: it closes the database to copy the file
+ * and opens it again after, so the database stays closed and closing it again throws.
+ */
+const atTheCopy = (db: Database) => {
+  const exported = db.sqlite.export.bind(db.sqlite);
+  vi.spyOn(db.sqlite, 'export').mockImplementation(() => {
+    vi.stubGlobal('Uint8Array', outOfMemory);
+    try {
+      return exported();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+};
+
+/**
+ * Runs `call` with the database the app opens its data on out of memory where `breaks` says:
  * `call` must be refused with that error. Returns that database.
  */
-async function refusedOutOfMemory(call: () => Promise<unknown>): Promise<Database> {
+async function refusedOutOfMemory(
+  call: () => Promise<unknown>,
+  breaks: (db: Database) => void = atItsQueries,
+): Promise<Database> {
   const { openDatabase: open } = await vi.importActual<typeof import('@p2c/db')>('@p2c/db');
   const opened: Database[] = [];
   vi.mocked(openDatabase).mockImplementation(async (options) => {
     const db = await open(options);
     if (!options?.persist) return db;
     opened.push(db);
-    vi.spyOn(db.sqlite, 'prepare').mockImplementation(() => {
-      throw new Error('out of memory');
-    });
+    breaks(db);
     return db;
   });
   try {
@@ -468,6 +499,19 @@ describe('openAppData', () => {
     await expect(openAppData({ storage, today: () => TODAY })).rejects.toThrow(
       'Not a currency of the data',
     );
+    expect(events).toEqual(['backup']);
+  });
+
+  it('leaves a stored file of an older schema as it was when its currency cannot be read (T-668)', async () => {
+    const older = await openAtVersion(LATEST_SCHEMA_VERSION - 1);
+    older.sqlite.run("DELETE FROM settings WHERE key = 'currency'");
+    const { storage, events } = memoryStorage(older.export());
+
+    await expect(openAppData({ storage, today: () => TODAY })).rejects.toThrow(
+      'Not a currency of the data',
+    );
+    // The save of the migration, had it been let go, would run by then.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(events).toEqual(['backup']);
   });
 
@@ -1792,12 +1836,19 @@ describe('backup files', () => {
     ]);
   });
 
-  it.each<[string, (app: AppData, preview: BackupPreview) => Promise<unknown>]>([
-    ['Nhập backup', (app, preview) => app.importBackup(preview)],
-    ['Nạp lại', (app) => app.reloadDemoData()],
+  type Replace = (app: AppData, preview: BackupPreview) => Promise<unknown>;
+  const importing: Replace = (app, preview) => app.importBackup(preview);
+  const reloading: Replace = (app) => app.reloadDemoData();
+  it.each<[string, string, Replace, (db: Database) => void]>([
+    ['Nhập backup', 'its currency unread', importing, atItsQueries],
+    ['Nạp lại', 'its currency unread', reloading, atItsQueries],
+    ['Nhập backup', 'its file not exported', importing, beforeTheCopy],
+    ['Nạp lại', 'its file not exported', reloading, beforeTheCopy],
+    ['Nhập backup', 'its file not copied', importing, atTheCopy],
+    ['Nạp lại', 'its file not copied', reloading, atTheCopy],
   ])(
-    'reads the currency of the new data before writing it: unread, %s leaves the data as it was, still saving (review of PR 2001)',
-    async (_, replace) => {
+    'takes what it needs of the new data before writing it: %s with %s leaves the data as it was, still saving (review of PR 2001, T-668)',
+    async (_, __, replace, breaks) => {
       const text = await backupOf(['Sao Mai']);
       const { storage, events, saves } = memoryStorage();
       const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
@@ -1806,15 +1857,17 @@ describe('backup files', () => {
       const [before, generation] = [app.db(), app.generation()];
       events.length = 0;
 
-      const unread = await refusedOutOfMemory(() => replace(app, preview));
+      const refused = await refusedOutOfMemory(() => replace(app, preview), breaks);
       await app.saves.idle();
       expect(events).toEqual(['backup']);
       expect(app.db()).toBe(before);
       expect([app.currency, app.generation(), app.replacing()]).toEqual(['VND', generation, false]);
-      expect(() => unread.sqlite.exec('SELECT 1')).toThrow();
+      expect(app.saves.failed()).toBe(false);
+      expect(() => refused.sqlite.exec('SELECT 1')).toThrow();
 
       app.run((db) => createTeam(db, { name: 'Hừng Đông' }));
       await app.saves.flush();
+      expect(events).toEqual(['backup', 'save']);
       expect(teamNames(await openDatabase({ bytes: saves.at(-1) }))).toEqual([
         'Hừng Đông',
         'Seed 27/09/2026',
