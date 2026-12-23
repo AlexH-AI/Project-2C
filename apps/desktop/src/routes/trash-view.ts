@@ -190,12 +190,11 @@ function detailOf(row: TrashRow): string | null {
 }
 
 /**
- * `detailOf`, after the code of a customer whose dialog says it (`namedCustomer`; T-662): on the
- * row itself, a blocked one opening no dialog (T-652).
+ * `detailOf`, after the code of a customer whose dialog says it (`saysCode`; T-662): on the row
+ * itself, a blocked one opening no dialog (T-652).
  */
 export function recordDetail(row: TrashRow, names?: TrashNames): string | null {
-  const told = names?.get(rowKey(row));
-  const coded = row.kind === 'customer' && (told?.code ?? told?.cited);
+  const coded = row.kind === 'customer' && saysCode(names?.get(rowKey(row)));
   return joinParts([coded && row.code, detailOf(row)]) || null;
 }
 
@@ -364,12 +363,16 @@ export function trashNames(rows: readonly TrashRow[]): TrashNames {
   // A deleted customer a record names with their code, their own button kept as Q3 (a) has it.
   const cited = new Set(codedRecords.map((row) => row.owner.customer!.id));
   // The names a record gives with a code, and those the rows have at several stages (T-652).
-  const quoted = new Set([...cited].map((id) => named.get(id)!));
+  const citedNames = new Set([...cited].map((id) => named.get(id)!));
   const pairs = new Map(customers.map((r) => [`${r.stage}|${named.get(r.id)}`, named.get(r.id)!]));
   const staged = new Set(alike([...pairs.values()], (name) => name));
   for (const row of customers) {
     const name = named.get(row.id)!;
-    const own = { cited: cited.has(row.id), nameCited: quoted.has(name), staged: staged.has(name) };
+    const own = {
+      cited: cited.has(row.id),
+      nameCited: citedNames.has(name),
+      staged: staged.has(name),
+    };
     names.set(rowKey(row), { ...names.get(rowKey(row)), ...own });
   }
   const teamsApart = byDeletion(teams, (row) => row.name);
@@ -553,11 +556,14 @@ export interface RestoreView {
 }
 
 /**
- * A customer as their restore dialog names them: with their code where their button says it, or a
- * record of the trash does (T-633).
+ * Whether the row of a customer and their restore dialog say their code, always both: where their
+ * button says it, or a record of the trash does (T-633, T-662).
  */
+const saysCode = (told: Told | undefined) => told?.code ?? told?.cited;
+
+/** A customer as their restore dialog names them. */
 const namedCustomer = (row: CustomerRow, told: Told | undefined) =>
-  customerNamed(row, told?.code ?? told?.cited);
+  customerNamed(row, saysCode(told));
 
 /** "KH · xóa lúc …": to the minute, or as far as the restore button says it (`Told.when`). */
 const deletedSubtitle = (row: TrashRow, names: TrashNames | undefined) =>
