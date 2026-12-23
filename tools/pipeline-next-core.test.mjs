@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  STEPS,
+  endedStep,
   fenceHits,
   formatStep,
   ledgerStep,
   nextStep,
   parseArgs,
   parseChild,
+  remember,
   rerunOf,
   resultSeen,
 } from './pipeline-next-core.mjs';
@@ -35,6 +36,7 @@ const pr = (over = {}) => ({
 const state = ({ coding, reviewer, docs, ...over } = {}) => ({
   pipeline: 'auto',
   issue: 5,
+  issueState: 'OPEN',
   pr: pr(),
   review: 'pass',
   final: 'pass',
@@ -53,12 +55,28 @@ const agy = (over = {}) =>
 const noPr = { pr: null, review: null, final: null, second: null, ci: null };
 const fresh = { review: null, final: null, second: second('none'), ci: 'running' };
 
-/** The step, one `--last` takes back. */
-const step = (s) => {
-  const given = nextStep(s).step;
-  expect(STEPS).toContain(given);
-  return given;
-};
+const step = (s) => nextStep(s).step;
+/**
+ * The steps of beat after beat, each given what the one before says to pass back. The child a step
+ * wakes runs for one beat, then is idle again as `after` leaves it.
+ */
+function beats(s, after, count = 12) {
+  const steps = [];
+  let last = s.last ?? [];
+  let running = null;
+  while (steps.length < count) {
+    const children = { ...s.children };
+    for (const role of Object.keys(after)) children[role] = after[role];
+    if (running) children[running] = { ...children[running], running: true };
+    const given = nextStep({ ...s, children, last });
+    steps.push(given.step);
+    if (given.step.startsWith('ask-')) break;
+    ({ last } = given);
+    const wakes = { 'coding-ses': 'coding', 'review-ses': 'review' }[given.child];
+    running = running ? null : (wakes ?? null);
+  }
+  return steps;
+}
 
 describe('parseChild: the last line of a child session', () => {
   it.each([
@@ -185,6 +203,26 @@ describe('nextStep, rows before the PR is judged', () => {
     expect(step({ ...s, secondStart: 'refused' })).toBe('ask-second');
   });
 
+  it('names GPT when it did not start: Neon was stopped for it, whatever start said', () => {
+    // After `stop` the run of the head reads "NEON … stopped": failed, no switch any more.
+    const stopped = second('failed', { text: '@abc1234 Neon stopped', stopped: true });
+    for (const secondStart of [null, 'refused']) {
+      const s = nextStep(state({ final: null, second: stopped, secondStart }));
+      expect(s.step).toBe('ask-second');
+      expect(s.do).toContain('"Chạy lại GPT cho head này"');
+    }
+    const failed = nextStep(state({ final: null, second: second('failed') }));
+    expect(failed.do).toContain('"Chạy lại Neon cho head này"');
+  });
+
+  it('names the reviewer that start refused for a head with no run', () => {
+    const refused = { ...fresh, secondStart: 'refused' };
+    expect(nextStep(state({ ...refused, newest: 'gpt' })).do).toContain('Chạy lại GPT');
+    expect(nextStep(state({ ...refused, newest: 'gpt', first: 'neon' })).do).toContain(
+      'Chạy lại Neon',
+    );
+  });
+
   it('switches to GPT when the quota of Neon reopens too far on (V19), in one command', () => {
     const s = state({ review: 'pass', final: null, second: second('switch') });
     expect(nextStep(s)).toMatchObject({
@@ -192,7 +230,7 @@ describe('nextStep, rows before the PR is judged', () => {
       run: 'node tools/neon-review.mjs stop 9 && node tools/neon-review.mjs start 9 --reviewer gpt',
       wait: 'neon 9 --timeout 15',
     });
-    // Any refusal, busy too: Neon is stopped by then, so nothing runs for the head.
+    // `stop` itself refused: Neon still holds the head.
     for (const secondStart of ['busy', 'refused'])
       expect(step({ ...s, secondStart })).toBe('ask-second');
     // The coding session may still write to the PR: not before it is idle.
@@ -225,19 +263,50 @@ describe('nextStep, rows before the PR is judged', () => {
     expect(waits({}, 'docs')).toBe('sleep --timeout 5');
   });
 
+  it('waits for the fix of a head with no REVIEW when the child works on an answer of the Owner', () => {
+    const answered = says('[PR #9] CẦN OWNER — x', { answered: true, running: true });
+    const s = state({ ...fresh, second: second('running'), coding: answered });
+    expect(nextStep(s).wait).toBe(`fix 9 --not ${H7} --timeout 15`);
+    // XIN XEM LẠI is there: that wait would end at once.
+    expect(nextStep({ ...s, again: true }).wait).toBe('sleep --timeout 1');
+  });
+
+  it('never waits on a PR that is over: that wait would end at once', () => {
+    const over = { review: null, final: null, second: null, ci: null };
+    const waits = (prState, issueState, role) => {
+      const s = state({ ...over, issueState, pr: pr({ state: prState }) });
+      s.children[role] = child({ running: true });
+      return nextStep(s).wait;
+    };
+    expect(waits('MERGED', 'CLOSED', 'review')).toBe('sleep --timeout 1');
+    expect(waits('MERGED', 'CLOSED', 'coding')).toBe('sleep --timeout 1');
+    // The Owner had the Issue done again: the next PR of it.
+    expect(waits('CLOSED', 'OPEN', 'coding')).toBe('pr 5 --timeout 15');
+    expect(waits('MERGED', 'OPEN', 'coding')).toBe('pr 5 --timeout 15');
+  });
+
   it('waits once for a result GitHub does not show, then looks for the cause, then asks', () => {
     const s = state({ ...noPr, coding: says(`[Issue #5] PR #9 @${H7}`, { seen: false }) });
     expect(nextStep(s)).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
-    expect(step({ ...s, last: 'wait-github' })).toBe('find-cause');
-    expect(step({ ...s, last: 'find-cause' })).toBe('ask-unseen');
+    expect(step({ ...s, last: ['wait-github'] })).toBe('find-cause');
+    expect(step({ ...s, last: ['wait-github', 'find-cause'] })).toBe('ask-unseen');
   });
 
-  it('keeps waiting for a push GitHub missed: the wait itself says the head is stale', () => {
+  it('a push that never reached the branch: finds the cause, then asks', () => {
+    const coding = says('[PR #9] ĐÃ PUSH @fffffff', { seen: false });
+    const s = state({ review: 'changes', final: 'changes', last: ['fix-review'] });
+    expect(beats(s, { coding })).toEqual(['wait-github', 'find-cause', 'wait-child', 'ask-unseen']);
+    const cause = nextStep({ ...s, children: { ...s.children, coding }, last: ['wait-github'] });
+    expect(cause.do).toContain('push chưa lên');
+  });
+
+  it('a push on the branch that the PR does not follow: only waits, the wait says the head is stale', () => {
     const s = state({
       coding: says('[PR #9] ĐÃ PUSH @fffffff', { seen: false }),
       final: 'changes',
+      branchAhead: true,
     });
-    for (const last of [null, 'wait-github'])
+    for (const last of [[], ['wait-github'], ['wait-github', 'find-cause']])
       expect(nextStep({ ...s, last })).toMatchObject({
         step: 'wait-github',
         wait: `fix 9 --not ${H7} --timeout 15`,
@@ -284,6 +353,43 @@ describe('nextStep, one row per state of the PR', () => {
         ).toMatchObject({ step: 'wait-second', wait: 'neon 9 --timeout 15' });
   });
 
+  it('a final REVIEW does not go past the second reviewer: running, not started, waiting its turn (T-556)', () => {
+    for (const verdict of ['pass', 'changes']) {
+      const final = { review: verdict, final: verdict };
+      expect(step(state({ ...final, second: second('running') }))).toBe('wait-second');
+      // The REVIEW-NEON on the PR is of no run of this machine: the head gets its run.
+      expect(nextStep(state({ ...final, second: second('none') }))).toMatchObject({
+        before: 'node tools/neon-review.mjs stop 9 && node tools/neon-review.mjs start 9',
+        step: 'wait-second',
+      });
+      const busy = { ...final, second: second('none'), secondStart: 'busy' };
+      expect(step(state(busy))).toBe('wait-turn');
+    }
+  });
+
+  it('merges a code PR in one state only, and sends a fix in one more', () => {
+    const verdicts = [null, 'pass', 'changes'];
+    const seconds = ['done', 'failed', 'running', 'none', 'switch'];
+    for (const make of [state, agy])
+      for (const review of verdicts)
+        for (const final of [null, review])
+          for (const code of seconds)
+            for (const ci of ['green', 'red', 'running'])
+              for (const secondStart of [null, 'busy', 'refused']) {
+                const s = { review, final, second: second(code), ci, secondStart };
+                const given = step(make(s));
+                const judged = code === 'done' && final !== null;
+                expect([s, given === 'merge']).toEqual([
+                  s,
+                  judged && final === 'pass' && ci === 'green',
+                ]);
+                expect([s, given.startsWith('fix-')]).toEqual([
+                  s,
+                  judged && (final === 'changes' || ci === 'red'),
+                ]);
+              }
+  });
+
   it('another run holds the machine: the head waits its turn', () => {
     const s = state({ final: null, second: second('none'), secondStart: 'busy' });
     expect(nextStep(s)).toMatchObject({
@@ -305,8 +411,21 @@ describe('nextStep, one row per state of the PR', () => {
       brief: '§3.2b',
       wait: 'review 9 --final --timeout 15',
     });
-    expect(step({ ...s, last: 'check-report' })).toBe('nudge-final');
-    expect(step({ ...s, last: 'nudge-final' })).toBe('ask-final');
+    expect(step({ ...s, last: ['check-report'] })).toBe('nudge-final');
+    expect(step({ ...s, last: ['check-report', 'nudge-final'] })).toBe('ask-final');
+  });
+
+  it('reaches the Owner over the beats a running child puts in between', () => {
+    const report = state({ final: null, last: ['assign-review'] });
+    expect(beats(report, { review: reviewed('PASS') })).toEqual([
+      ...['check-report', 'wait-child', 'nudge-final', 'wait-child', 'ask-final'],
+    ]);
+    const silent = { review: child({ line: '' }) };
+    expect(beats(report, silent)).toEqual(['nudge', 'wait-child', 'ask-silent']);
+    // A silent child is nudged once for its review, once for the report it checks.
+    expect(beats({ ...report, last: ['check-report'] }, silent)).toEqual([
+      ...['nudge', 'wait-child', 'ask-silent'],
+    ]);
   });
 
   it('that session gone: the review is given again, to a cleared one', () => {
@@ -318,7 +437,13 @@ describe('nextStep, one row per state of the PR', () => {
     for (const review of gone) {
       const s = state({ final: null });
       s.children.review = review;
-      expect(nextStep(s)).toMatchObject({ step: 'assign-review', clear: true, brief: '§3.2' });
+      expect(nextStep(s)).toMatchObject({
+        step: 'assign-review',
+        clear: true,
+        brief: '§3.2',
+        // The head has a REVIEW: without --final the wait would end at once.
+        wait: 'review 9 --final --timeout 15',
+      });
     }
   });
 
@@ -373,9 +498,24 @@ describe('nextStep, one row per state of the PR', () => {
   });
 
   it('a merged PR ends the Issue; one closed unmerged goes to the Owner', () => {
-    const over = { review: null, final: null, second: null, ci: null };
+    const over = { review: null, final: null, second: null, ci: null, issueState: 'CLOSED' };
     expect(step(state({ ...over, pr: pr({ state: 'MERGED' }) }))).toBe('next-issue');
     expect(step(state({ ...over, pr: pr({ state: 'CLOSED' }) }))).toBe('ask-closed');
+    // Closed by hand: nothing to give out.
+    expect(step(state({ ...noPr, coding: child(), issueState: 'CLOSED' }))).toBe('ask-closed');
+  });
+
+  it('an Issue open after its PR merged is not done: GitHub closes it, or the Owner is asked', () => {
+    const over = { review: null, final: null, second: null, ci: null };
+    const s = state({ ...over, pr: pr({ state: 'MERGED' }), last: ['merge'] });
+    expect(nextStep(s)).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
+    expect(step({ ...s, last: ['merge', 'wait-github'] })).toBe('ask-reopened');
+  });
+
+  it('several open PRs of the Issue: the Owner says which', () => {
+    const s = nextStep(state({ ...noPr, severalPrs: [9, 11] }));
+    expect(s).toMatchObject({ step: 'ask-several', wait: null });
+    expect(s.do).toContain('#9, #11');
   });
 
   it('a docs-only PR never waits for a second reviewer', () => {
@@ -391,9 +531,39 @@ describe('nextStep, one row per state of the PR', () => {
   it('nudges a child that ended without its line instead of giving the same work again, then asks', () => {
     const s = state({ ...noPr, coding: child({ line: '' }) });
     expect(nextStep(s)).toMatchObject({ step: 'nudge', child: 'coding-ses', clear: false });
-    expect(step({ ...s, last: 'nudge' })).toBe('ask-silent');
+    expect(step({ ...s, last: ['nudge'] })).toBe('ask-silent');
     // Silent, but its result is on GitHub and the next work is another session's.
     expect(step(state({ coding: child({ line: '' }) }))).toBe('merge');
+  });
+
+  it('gives new work to a child silent about work that is over', () => {
+    const silent = child({ line: '' });
+    // It posted CHANGES, the coding session fixed them: a new head to review.
+    expect(step(state({ ...fresh, reviewer: silent, last: ['fix-review'] }))).toBe('assign-review');
+    expect(step(state({ ...fresh, reviewer: silent, last: ['assign-review'] }))).toBe('nudge');
+    // It opened the PR, then the review asked for changes.
+    const changes = { review: 'changes', final: 'changes', coding: silent };
+    expect(step(state({ ...changes, last: ['assign-review'] }))).toBe('fix-review');
+    expect(step(state({ ...changes, last: ['fix-review'] }))).toBe('nudge');
+    expect(step(state({ ...noPr, coding: silent, last: ['merge'] }))).toBe('assign-issue');
+  });
+});
+
+describe('remember: what one beat passes to the next', () => {
+  it('starts again at each piece of work, keeps what was tried, passes over waits and questions', () => {
+    expect(remember(['fix-review', 'nudge'], 'assign-review')).toEqual(['assign-review']);
+    expect(remember(['assign-review'], 'nudge')).toEqual(['assign-review', 'nudge']);
+    expect(remember(['assign-review', 'nudge'], 'nudge')).toEqual(['assign-review', 'nudge']);
+    for (const step of ['wait-child', 'wait-second', 'ask-second', 'rerun-second', 'next-issue'])
+      expect(remember(['assign-review', 'nudge'], step)).toEqual(['assign-review', 'nudge']);
+  });
+
+  it('is printed as the option it goes back in', () => {
+    const s = state({ reviewer: child({ running: true }), last: ['assign-review', 'nudge'] });
+    const printed = formatStep(nextStep(s), 'x').split('\n').at(-1);
+    expect(printed).toBe('nhịp sau: --last assign-review,nudge');
+    const [flag, value] = printed.replace('nhịp sau: ', '').split(' ');
+    expect(parseArgs(['auto', '5', flag, value]).last).toEqual(['assign-review', 'nudge']);
   });
 });
 
@@ -420,6 +590,18 @@ describe('the reviewer of a new head (M20, V20, V21, V24)', () => {
     expect(nextStep(s)).toMatchObject({ step: 'wait-child', before: null });
     const asked = state({ ...fresh, coding: says('[PR #9] CẦN OWNER — x') });
     expect(nextStep(asked)).toMatchObject({ step: 'ask-child', before: null });
+  });
+
+  it('is not started while GitHub lacks what the coding session reported: more writes come', () => {
+    for (const [text, last] of [
+      ['ĐÃ PUSH @fffffff', []],
+      ['ĐÃ PUSH @fffffff', ['wait-github']],
+      [`XIN XEM LẠI @${H7}`, ['wait-github']],
+    ]) {
+      const coding = says(`[PR #9] ${text}`, { seen: false });
+      const s = nextStep(state({ ...fresh, coding, last }));
+      expect(s).toMatchObject({ step: last.length ? 'find-cause' : 'wait-github', before: null });
+    }
   });
 
   it('is started beside a review that runs already (V18: a new head under it)', () => {
@@ -458,6 +640,12 @@ describe('nextStep for agy-issues (M19, M22)', () => {
     expect(nextStep(agy({ quota: 'open' }))).toMatchObject({ step: 'resume-run' });
   });
 
+  it('names GPT to the review when another PR holds the machine', () => {
+    expect(nextStep(agy({ ...fresh, secondStart: 'busy' })).do).toContain(
+      'Người review thứ hai: GPT.',
+    );
+  });
+
   it('asks the Owner when agy -p failed for another reason', () => {
     expect(step(agy({ runFailed: true }))).toBe('ask-run');
   });
@@ -472,7 +660,7 @@ describe('nextStep for agy-issues (M19, M22)', () => {
   });
 });
 
-describe('ledgerStep: the end of a batch (V25–V27, M23)', () => {
+describe('ledgerStep: the end of a batch (V25, V26, M23)', () => {
   const batch = (docs, over = {}) => ({
     pipeline: 'auto',
     collect: 'left',
@@ -483,7 +671,7 @@ describe('ledgerStep: the end of a batch (V25–V27, M23)', () => {
   });
   const at = (s) => ledgerStep(s).step;
 
-  it('collects, asks about the Issues proposed, merges the ledger PR, ends', () => {
+  it('collects, asks about the Issues proposed, merges the ledger PR, ends (V25, V26)', () => {
     expect(ledgerStep(batch(child()))).toMatchObject({
       step: 'gather',
       child: 'docs-ses',
@@ -510,7 +698,14 @@ describe('ledgerStep: the end of a batch (V25–V27, M23)', () => {
         'ask-ledger-left',
       );
     expect(at(batch(done, { ledger: { number: 12, state: 'CLOSED' } }))).toBe('ask-closed');
-    expect(at(batch(done, { ledger: null }))).toBe('wait-github');
+  });
+
+  it('waits once for a ledger PR GitHub does not show, looks for the cause, asks', () => {
+    const s = batch(says('[Sổ] PR SỔ #12', { seen: false }));
+    expect(ledgerStep(s)).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
+    expect(ledgerStep(s).do).not.toContain('PR head stale');
+    expect(at({ ...s, last: ['gather', 'wait-github'] })).toBe('find-cause');
+    expect(at({ ...s, last: ['gather', 'wait-github', 'find-cause'] })).toBe('ask-unseen');
   });
 
   it('finishes a ledger PR an earlier batch left open before writing another', () => {
@@ -527,7 +722,28 @@ describe('ledgerStep: the end of a batch (V25–V27, M23)', () => {
       wait: 'sleep --timeout 5',
     });
     expect(at(batch(child({ line: '' })))).toBe('nudge');
-    expect(at({ ...batch(child({ line: '' })), last: 'nudge' })).toBe('ask-silent');
+    expect(at({ ...batch(child({ line: '' })), last: ['nudge'] })).toBe('ask-silent');
+    const coding = child({ running: true });
+    expect(
+      ledgerStep(batch(child(), { children: { ...batch(child()).children, coding } })),
+    ).toEqual(expect.objectContaining({ step: 'wait-child', wait: 'sleep --timeout 5' }));
+  });
+
+  it('keeps the rows of agy-issues about its own runs: the quota, a run that failed', () => {
+    const s = (over, docs = child()) => at(batch(docs, { pipeline: 'agy', ...over }));
+    for (const docs of [child(), child({ line: '' })]) {
+      expect(s({ quota: 'waiting' }, docs)).toBe('wait-quota');
+      expect(s({ quota: 'open' }, docs)).toBe('resume-run');
+      expect(s({ runFailed: true }, docs)).toBe('ask-run');
+    }
+    expect(s({ runFailed: true }, child({ running: true }))).toBe('wait-child');
+    expect(s({})).toBe('gather');
+  });
+});
+
+describe('endedStep: the batch printed its last line (V27)', () => {
+  it('gives nothing to do but that line', () => {
+    expect(endedStep()).toMatchObject({ step: 'ended', run: null, before: null, wait: null });
   });
 });
 
@@ -608,7 +824,7 @@ describe('parseArgs and formatStep', () => {
         '--answered',
         'coding',
         '--last',
-        'nudge',
+        'fix-review,nudge',
         '--first',
         'gpt',
         '--second',
@@ -620,16 +836,19 @@ describe('parseArgs and formatStep', () => {
       lines: { coding: line, review: '', docs: null },
       running: 'docs',
       answered: 'coding',
-      last: 'nudge',
+      last: ['fix-review', 'nudge'],
       first: 'gpt',
       secondStart: 'busy',
       quota: null,
       runFailed: false,
+      ended: false,
     });
-    expect(parseArgs(['agy', 'so', '--quota', 'open', '--run-failed'])).toMatchObject({
+    expect(parseArgs(['agy', 'so', '--quota', 'open', '--run-failed', '--ended'])).toMatchObject({
       target: 'so',
+      last: [],
       quota: 'open',
       runFailed: true,
+      ended: true,
     });
   });
 
@@ -642,6 +861,8 @@ describe('parseArgs and formatStep', () => {
     [['auto', '5', '--coding']],
     [['auto', '5', '--second', 'maybe']],
     [['auto', '5', '--last', 'x']],
+    [['auto', '5', '--last', 'wait-child']],
+    [['auto', '5', '--last', 'nudge,ask-second']],
     [['auto', '5', '--what', 'x']],
   ])('refuses %j', (argv) => {
     expect(parseArgs(argv)).toEqual({ error: expect.any(String) });
@@ -656,6 +877,8 @@ describe('parseArgs and formatStep', () => {
       expect.stringMatching(/^làm: \/clear review-ses, gửi mẫu §3\.2\. .*Neon/),
       'chờ: node tools/auto-wait.mjs review 9 --timeout 15',
       expect.stringMatching(/^vì: /),
+      'nhịp sau: --last assign-review',
     ]);
+    expect(formatStep(nextStep(state({ ci: 'running' })), 'x')).not.toContain('nhịp sau');
   });
 });

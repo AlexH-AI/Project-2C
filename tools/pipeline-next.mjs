@@ -16,8 +16,9 @@
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { EXIT, ciState, reviewState, secondReviewState } from './auto-wait-core.mjs';
+import { EXIT, ciState, readBranch, reviewState, secondReviewState } from './auto-wait-core.mjs';
 import {
+  branchSha,
   gh,
   newestOnMachine,
   readPr,
@@ -27,6 +28,7 @@ import {
 } from './auto-wait-io.mjs';
 import {
   USAGE,
+  endedStep,
   fenceHits,
   formatStep,
   ledgerStep,
@@ -36,17 +38,39 @@ import {
   rerunOf,
   resultSeen,
 } from './pipeline-next-core.mjs';
-import { prFiles, riskLevel } from './pr-core.mjs';
+import { prFiles, prList, riskLevel } from './pr-core.mjs';
 import { loadPrFiles } from './pr-status.mjs';
-import { latestReview } from './session-core.mjs';
-
-const LOOK = 3;
+import { askedAgain, latestReview, sameSha } from './session-core.mjs';
 
 /** `verdict` of auto-wait-core as one of `names`, by its exit code; null while it waits. */
 function read(verdict, names) {
   if (!verdict.done) return names.waiting ?? null;
   if (names[verdict.code] === undefined) throw new Error(verdict.text);
   return names[verdict.code];
+}
+
+// The repo is public: anyone may open a PR from a fork that closes the Issue, or is named as a
+// ledger PR, which merge-pr asks no REVIEW of. The pipeline works on PRs of the repo itself only.
+const fromFork = (pr) => pr.isCrossRepository;
+
+// Not `gh issue view`: it leaves out a PR closed unmerged.
+const ISSUE_QUERY = `query($owner: String!, $name: String!, $issue: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $issue) {
+    state
+    closedByPullRequestsReferences(first: 100, includeClosedPrs: true) {
+      nodes { number state isCrossRepository }
+    }
+  } }
+}`;
+
+/** The state of the Issue and every PR that closes it. */
+function readIssue(issue) {
+  const said = gh([
+    ...['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `issue=${issue}`],
+    ...['-f', `query=${ISSUE_QUERY}`],
+  ]);
+  const { state, closedByPullRequestsReferences: refs } = said.data.repository.issue;
+  return { state, prs: refs.nodes };
 }
 
 const NEWEST_FIRST = (a, b) => b.number - a.number;
@@ -71,16 +95,13 @@ function readOpen(pr, pipeline) {
     review: read(review, verdict),
     final: read(final, verdict),
     ci: read(ci, { [EXIT.done]: 'green', [EXIT.bad]: 'red', waiting: 'running' }),
+    again: askedAgain(pr.comments, pr.headRefOid),
     second: null,
     rerun: null,
   };
   if (!docsOnly) {
-    let reviewer = null;
-    const status = (sha) => {
-      const said = secondReviewStatus(pr.number)(sha);
-      reviewer = said.reviewer;
-      return said;
-    };
+    let said = null;
+    const status = (sha) => (said = secondReviewStatus(pr.number)(sha));
     const second = secondReviewState(pr, { status, newest: newestOnMachine });
     const none = second.code === EXIT.look && second.text.startsWith('no Neon run');
     const code = none
@@ -91,7 +112,8 @@ function readOpen(pr, pipeline) {
           [EXIT.switch]: 'switch',
           waiting: 'running',
         });
-    state.second = { code, reviewer, text: second.text };
+    const { reviewer } = said;
+    state.second = { code, reviewer, text: second.text, stopped: /^stopped\b/.test(said.text) };
     if (['failed', 'switch'].includes(code) && reviewer)
       state.rerun = rerunOf(
         pr.comments,
@@ -122,14 +144,12 @@ const childrenOf = ({ lines, running, answered }, seen) =>
 /** The step of the Issue at work, and what was read of it in one line. */
 export function issueStep(options) {
   const { target: issue, pipeline } = options;
-  const { closedByPullRequestsReferences: refs } = gh([
-    'issue',
-    'view',
-    String(issue),
-    '--json',
-    'state,closedByPullRequestsReferences',
-  ]);
-  const pr = pickPr(refs.map(({ number }) => readPr(number, ',labels,commits')));
+  const { state: issueState, prs } = readIssue(issue);
+  const own = prs.filter((p) => !fromFork(p));
+  const openPrs = own.filter((p) => p.state === 'OPEN').map((p) => p.number);
+  const severalPrs = openPrs.length > 1 ? openPrs.sort((a, b) => a - b) : null;
+  const picked = severalPrs ? null : pickPr(own);
+  const pr = picked && readPr(picked.number, ',labels,commits');
   const open = pr?.state === 'OPEN' ? readOpen(pr, pipeline) : null;
   const { facts = [], pr: judged = {}, ...rest } = open ?? {};
   const known = pr && {
@@ -137,6 +157,12 @@ export function issueStep(options) {
     commits: pr.commits.map((c) => c.oid),
     comments: pr.comments,
   };
+  const seen = (child) => resultSeen(child, { issue, pr: known });
+  const coding = parseChild(options.lines.coding);
+  const branch =
+    open && coding.result === 'pushed' && !seen(coding)
+      ? readBranch(() => branchSha(pr.headRefName))
+      : null;
   const step = nextStep({
     review: null,
     final: null,
@@ -146,17 +172,33 @@ export function issueStep(options) {
     ...rest,
     ...options,
     issue,
+    issueState,
+    severalPrs,
+    branchAhead: branch !== null && !sameSha(branch, pr.headRefOid),
     newest: newestOnMachine()?.reviewer ?? null,
     pr: pr && { number: pr.number, state: pr.state, head: pr.headRefOid, ...judged },
-    children: childrenOf(options, (line) => resultSeen(parseChild(line), { issue, pr: known })),
+    children: childrenOf(options, (line) => seen(parseChild(line))),
   });
   const what = pr
     ? `PR #${pr.number} ${pr.state} @${pr.headRefOid.slice(0, 7)}${open ? ` (${judged.code ? 'code' : 'chỉ docs'}, ${judged.risk ?? 'không rõ mức'})` : ''}`
-    : `Issue #${issue}: chưa có PR`;
+    : `Issue #${issue} ${issueState}: ${severalPrs ? `${prList(severalPrs)} cùng mở` : 'chưa có PR'}`;
+  const forks = prs.filter(fromFork).map((p) => p.number);
+  if (forks.length) facts.push(`bỏ qua PR từ fork: ${prList(forks)}`);
   return { step, facts: [what, ...facts].join(' · ') };
 }
 
 const NOTES_COLLECT = fileURLToPath(new URL('./notes-collect.mjs', import.meta.url));
+
+/** The ledger PR the docs session named; null when GitHub has none of the repo by that number. */
+function readLedger(number) {
+  try {
+    const pr = gh(['pr', 'view', String(number), '--json', 'number,state,isCrossRepository']);
+    return fromFork(pr) ? null : pr;
+  } catch (error) {
+    if (/Could not resolve to a PullRequest/.test(error.message)) return null;
+    throw error;
+  }
+}
 
 /** The step once the queue is done. */
 export function endStep(options) {
@@ -169,19 +211,26 @@ export function endStep(options) {
   if (!collect || !r.stdout.trim())
     throw new Error(`notes-collect: ${r.stderr?.trim() || r.error?.message || 'no output'}`);
   const { result, number } = parseChild(options.lines.docs);
+  const ledger = result === 'ledger' ? readLedger(number) : null;
   const prs = gh([
     ...['pr', 'list', '--state', 'open', '--limit', '100'],
-    ...['--json', 'number,headRefName'],
+    ...['--json', 'number,headRefName,isCrossRepository'],
   ]);
+  const left = prs.find((p) => !fromFork(p) && p.headRefName.startsWith('docs/review-notes-'));
   const step = ledgerStep({
     ...options,
     collect,
-    ledger:
-      result === 'ledger' ? gh(['pr', 'view', String(number), '--json', 'number,state']) : null,
-    openLedger: prs.find((p) => p.headRefName.startsWith('docs/review-notes-'))?.number ?? null,
-    children: childrenOf(options, () => true),
+    ledger,
+    openLedger: left?.number ?? null,
+    children: childrenOf(options, (line) => parseChild(line).result !== 'ledger' || !!ledger),
   });
   return { step, facts: `notes-collect mã ${r.status}: ${r.stdout.trim().split(/\r?\n/)[0]}` };
+}
+
+/** The step of this beat, with one line of what was read for it. */
+export function stepFor(options) {
+  if (options.ended) return { step: endedStep(), facts: 'đợt đã in dòng kết thúc' };
+  return options.target === 'so' ? endStep(options) : issueStep(options);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -191,11 +240,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     process.exitCode = EXIT.usage;
   } else {
     try {
-      const { step, facts } = options.target === 'so' ? endStep(options) : issueStep(options);
+      const { step, facts } = stepFor(options);
       process.stdout.write(`${formatStep(step, facts)}\n`);
     } catch (error) {
       process.stderr.write(`ĐỌC LỖI, chưa có bước nào: ${error.message}. Chạy lại lệnh này.\n`);
-      process.exitCode = LOOK;
+      process.exitCode = EXIT.look;
     }
   }
 }

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  branchSha,
   gh,
   newestOnMachine,
   readPr,
@@ -9,7 +10,7 @@ import {
   startedAt,
 } from './auto-wait-io.mjs';
 import { parseArgs } from './pipeline-next-core.mjs';
-import { endStep, issueStep, pickPr } from './pipeline-next.mjs';
+import { endStep, issueStep, pickPr, stepFor } from './pipeline-next.mjs';
 import { loadPrFiles } from './pr-status.mjs';
 
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
@@ -50,12 +51,25 @@ const review = (line = '') =>
     '2026-12-23T11:00:00Z',
   );
 
+const node = (number, state = 'OPEN', isCrossRepository = false) => ({
+  number,
+  state,
+  isCrossRepository,
+});
 /** GitHub and this machine as the command reads them. */
-function world({ pr = {}, files = ['tools/a.mjs'], prs = [9], second = [RUN.none, 'none'] } = {}) {
+function world({
+  pr = {},
+  files = ['tools/a.mjs'],
+  prs = [node(9)],
+  issue = 'OPEN',
+  second = [RUN.none, 'none'],
+} = {}) {
   vi.mocked(gh).mockImplementation((args) => {
-    if (args[0] === 'issue')
-      return { state: 'OPEN', closedByPullRequestsReferences: prs.map((number) => ({ number })) };
-    throw new Error(`fake gh: ${args.join(' ')}`);
+    // `gh issue view` leaves out a PR closed unmerged; only this query gives it.
+    if (args[1] !== 'graphql' || !args.at(-1).includes('includeClosedPrs: true'))
+      throw new Error(`fake gh: ${args.join(' ')}`);
+    const closedByPullRequestsReferences = { nodes: prs };
+    return { data: { repository: { issue: { state: issue, closedByPullRequestsReferences } } } };
   });
   vi.mocked(readPr).mockImplementation((number) => ({ ...PR, number, ...pr }));
   vi.mocked(loadPrFiles).mockReturnValue(files.map((path) => ({ path, previousPath: null })));
@@ -73,8 +87,58 @@ describe('issueStep: from GitHub and this machine to one step', () => {
     world({ prs: [] });
     expect(at()).toMatchObject({
       step: { step: 'assign-issue' },
-      facts: 'Issue #5: chưa có PR',
+      facts: 'Issue #5 OPEN: chưa có PR',
     });
+  });
+
+  it('a PR closed unmerged is the Owner to ask about, not an Issue to give out again', () => {
+    world({ prs: [node(9, 'CLOSED')], pr: { state: 'CLOSED' } });
+    const said = at('--coding', `AUTO-CHILD: [PR #9] ĐÃ PUSH @${H7}`);
+    expect(said.step.step).toBe('ask-closed');
+  });
+
+  it('takes no PR from a fork for the one of the Issue, and says so', () => {
+    world({ prs: [node(8, 'OPEN', true)] });
+    expect(at()).toMatchObject({
+      step: { step: 'assign-issue' },
+      facts: 'Issue #5 OPEN: chưa có PR · bỏ qua PR từ fork: #8',
+    });
+    world({ prs: [node(8, 'OPEN', true), node(9)] });
+    expect(at().facts).toContain('PR #9 OPEN');
+    expect(readPr).toHaveBeenLastCalledWith(9, expect.any(String));
+  });
+
+  it('several open PRs of the Issue: asks, reads none of them', () => {
+    world({ prs: [node(9), node(11), node(12, 'OPEN', true)] });
+    const { step } = at();
+    expect(step.step).toBe('ask-several');
+    expect(step.do).toContain('#9, #11 ');
+    expect(readPr).not.toHaveBeenCalled();
+  });
+
+  it('the Issue is done when it is closed and its PR merged', () => {
+    const merged = { prs: [node(9, 'MERGED')], pr: { state: 'MERGED' } };
+    world({ ...merged, issue: 'CLOSED' });
+    expect(at().step.step).toBe('next-issue');
+    world(merged);
+    expect(at('--last', 'merge').step.step).toBe('wait-github');
+  });
+
+  it('a push GitHub does not show: reads whether the branch has it', () => {
+    const pushed = ['--coding', 'AUTO-CHILD: [PR #9] ĐÃ PUSH @fffffff', '--last', 'wait-github'];
+    world();
+    vi.mocked(branchSha).mockReturnValue('f'.repeat(40));
+    expect(at(...pushed).step.step).toBe('wait-github');
+    vi.mocked(branchSha).mockReturnValue(H);
+    expect(at(...pushed).step.step).toBe('find-cause');
+    vi.mocked(branchSha).mockImplementation(() => {
+      throw new Error('gh api failed: Not Found (HTTP 404)');
+    });
+    expect(at(...pushed).step.step).toBe('find-cause');
+    vi.mocked(branchSha).mockImplementation(() => {
+      throw new Error('gh api failed: HTTP 502');
+    });
+    expect(() => at(...pushed)).toThrow('HTTP 502');
   });
 
   it('a new head: the second reviewer to start, the review to give', () => {
@@ -128,6 +192,13 @@ describe('issueStep: from GitHub and this machine to one step', () => {
     expect(startedAt).toHaveBeenCalledWith('neon', 9, H);
   });
 
+  it('Neon stopped for GPT that did not start: asks to run GPT', () => {
+    world({ second: [RUN.failed, 'stopped'] });
+    expect(at('--second', 'refused').step.do).toContain('Chạy lại GPT');
+    world({ second: [RUN.failed, 'stale: head đã đổi'] });
+    expect(at().step.do).toContain('Chạy lại Neon');
+  });
+
   it('gives no step when a reading failed: files missing, a state nobody knows, gh down', () => {
     world({ pr: { changedFiles: 3 } });
     expect(() => at()).toThrow('read 1 of the 3 files');
@@ -157,13 +228,15 @@ describe('endStep: the ledger', () => {
   const collect = (status, stdout = 'dòng đầu\ndòng hai') =>
     vi.mocked(spawnSync).mockReturnValue({ status, stdout, stderr: 'hỏng' });
   const open = (...branches) =>
-    vi
-      .mocked(gh)
-      .mockImplementation((args) =>
-        args[1] === 'list'
-          ? branches.map((headRefName, i) => ({ number: 20 + i, headRefName }))
-          : { number: Number(args[2]), state: 'OPEN' },
-      );
+    vi.mocked(gh).mockImplementation((args) =>
+      args[1] === 'list'
+        ? branches.map((headRefName, i) => ({
+            number: 20 + i,
+            headRefName: headRefName.replace('fork:', ''),
+            isCrossRepository: headRefName.startsWith('fork:'),
+          }))
+        : { number: Number(args[2]), state: 'OPEN', isCrossRepository: args[2] === '66' },
+    );
 
   it('ends once notes-collect has nothing left, else collects', () => {
     open();
@@ -182,11 +255,43 @@ describe('endStep: the ledger', () => {
     expect(end('--docs', 'AUTO-CHILD: [Sổ] PR SỔ #12').step.run).toBe('node tools/merge-pr.mjs 12');
   });
 
+  it('never merges a ledger PR from a fork: merge-pr asks no REVIEW of it', () => {
+    collect(2);
+    open('fork:docs/review-notes-20261220');
+    expect(end().step.step).toBe('gather');
+    open('fork:docs/review-notes-20261220', 'docs/review-notes-20261221');
+    expect(end().step.run).toBe('node tools/merge-pr.mjs 21');
+    expect(end('--docs', 'AUTO-CHILD: [Sổ] PR SỔ #66').step.step).toBe('wait-github');
+  });
+
+  it('waits for a ledger PR GitHub does not have yet, gives no step when gh is down', () => {
+    collect(2);
+    const view = (message) =>
+      vi.mocked(gh).mockImplementation((args) => {
+        if (args[1] === 'list') return [];
+        throw new Error(message);
+      });
+    const docs = ['--docs', 'AUTO-CHILD: [Sổ] PR SỔ #12'];
+    view('gh pr view failed: GraphQL: Could not resolve to a PullRequest with the number of 12.');
+    expect(end(...docs).step).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
+    view('gh pr view failed: HTTP 502');
+    expect(() => end(...docs)).toThrow('HTTP 502');
+  });
+
   it('gives no step when notes-collect could not read GitHub', () => {
     open();
     collect(1, '');
     expect(() => end()).toThrow('notes-collect: hỏng');
     collect(null, '');
     expect(() => end()).toThrow('notes-collect');
+  });
+});
+
+describe('stepFor: after the line that ends the batch', () => {
+  it('reads nothing and collects nothing, stopped halfway too (V27)', () => {
+    for (const target of ['5', 'so'])
+      expect(stepFor(parseArgs(['auto', target, '--ended'])).step.step).toBe('ended');
+    expect(gh).not.toHaveBeenCalled();
+    expect(spawnSync).not.toHaveBeenCalled();
   });
 });

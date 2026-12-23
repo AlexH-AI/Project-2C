@@ -3,7 +3,8 @@
 // ADR-0001 appendix M11). Its orchestrating session runs this in the background, so /goal does not
 // judge the goal while a child session works, and reads one line when the wait is over:
 //
-//   node tools/auto-wait.mjs pr <issue>                an open PR closes the Issue
+//   node tools/auto-wait.mjs pr <issue>                an open PR of the repo closes the Issue
+//                                                      (never one from a fork)
 //   node tools/auto-wait.mjs ci <N> [--not <sha>]      CI finished on the PR's head, or one check
 //                         [--since <time>]             of it red (not with --since); with --not,
 //                                                      first a head other than that SHA (a push),
@@ -94,7 +95,7 @@ const READS = {
         '--limit',
         '100',
         '--json',
-        'number,headRefOid,closingIssuesReferences',
+        'number,headRefOid,isCrossRepository,closingIssuesReferences',
       ]),
       target,
     ),
