@@ -27,6 +27,7 @@ import {
   pipelineOf,
   requiredSecondLabel,
   riskLevel,
+  sizeLimit,
   testedBaseOf,
   verifyRunId,
 } from './pr-core.mjs';
@@ -418,20 +419,39 @@ describe('longDecisions: a decision of PROJECT-STATE is one line of 300 characte
   });
 });
 
-describe('mergeBlockers: the root CLAUDE.md stays small (T-682)', () => {
-  const files = [{ path: 'CLAUDE.md' }];
-  const at = (rootGuide) =>
-    mergeBlockers(pr({ files, statusCheckRollup: [], rootGuide }), ctx({ owner: true }));
+describe('mergeBlockers: the files loaded on their own stay small (T-682, T-686)', () => {
+  const at = (...guides) =>
+    mergeBlockers(
+      pr({ files: guides.map(({ path }) => ({ path })), statusCheckRollup: [], guides }),
+      ctx({ owner: true }),
+    );
+  const long = (path, length) => ({ path, text: 'ế'.repeat(length) });
 
-  it('blocks a PR that leaves it over 12 000 characters, the Owner asking or not', () => {
-    expect(at('ế'.repeat(12000))).toEqual([]);
-    expect(at('ế'.repeat(12001))).toEqual([
-      'CLAUDE.md is 12001 characters at the head, at most 12000: a rule of one area or one role goes to its rules file, skill or doc, CLAUDE.md only points there (T-682).',
+  it.each([
+    ['CLAUDE.md', 12000],
+    ['.claude/skills/review-pr/SKILL.md', 20000],
+    ['.agents/skills/agy-issues/SKILL.md', 20000],
+    ['.claude/rules/ci.md', 9000],
+  ])('%s: blocks over %i characters at the head, the Owner asking or not', (path, max) => {
+    expect(sizeLimit(path)).toBe(max);
+    expect(at(long(path, max))).toEqual([]);
+    expect(at(long(path, max + 1))).toEqual([
+      `${path} is ${max + 1} characters at the head, at most ${max}: a rule of one area, role or rare case goes to its rules file, a skill's references/ or a doc, and this file points there (ADR-0001 M24, M25).`,
     ]);
   });
 
-  it('asks nothing of a PR that leaves it alone', () => {
-    expect(at(undefined)).toEqual([]);
+  it('names every file over its limit, and none a session opens only when told to', () => {
+    expect(at(long('CLAUDE.md', 12001), long('.claude/rules/ci.md', 9001))).toHaveLength(2);
+    for (const path of [
+      'packages/db/CLAUDE.md',
+      '.claude/skills/review-pr/references/pr-cua-pipeline.md',
+      'docs/design/phase-5-prompts.md',
+    ])
+      expect(sizeLimit(path)).toBeNull();
+  });
+
+  it('asks nothing of a PR that leaves them alone', () => {
+    expect(mergeBlockers(pr(), ctx({ owner: true }))).toEqual([]);
   });
 });
 
