@@ -146,8 +146,12 @@ async function appointmentsTile(page: Page) {
 test('a new period applies at once: the line under the name and the numbers change', async ({
   page,
 }) => {
-  const { viewing } = await openOverview(page);
+  const { viewing, kpis } = await openOverview(page);
   await expect(page.getByRole('region', { name: 'Lịch hẹn · cả tháng' })).toBeVisible();
+  const rf = kpis.getByRole('region', { name: 'Chuyển RF' });
+  const number = rf.getByRole('paragraph').first();
+  await expect(rf).toContainText('so với 01/08 – 15/08');
+  const ofMonth = (await number.textContent()) ?? '';
 
   // The name of the period opens the kinds; one picked applies while the layer is still open.
   const layer = await periodLayer(page);
@@ -157,6 +161,8 @@ test('a new period applies at once: the line under the name and the numbers chan
   await expect(periodName(page)).toHaveText('Năm 2026');
   await expect(viewing).toHaveText('Năm 2026 · tới hôm nay 15/09 · Toàn bộ');
   await expect(page.getByRole('region', { name: 'Lịch hẹn · cả năm' })).toBeVisible();
+  await expect(rf).toContainText('Không so với kỳ trước: chưa có dữ liệu của kỳ đó');
+  await expect(number).not.toHaveText(ofMonth);
   // Esc closes the layer, the focus back on the name of the period.
   await page.keyboard.press('Escape');
   await expect(layer).toBeHidden();

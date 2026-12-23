@@ -540,18 +540,27 @@ describe('kycTimeline', () => {
       { ...move('t1', day(9, 5)), from: 'N4' as const, to: 'N3' as const, appointmentId: 'm1' },
       { ...move('t2', day(9, 5)), from: 'N3' as const, to: 'N2' as const, appointmentId: 'm2' },
     ];
-    const events = kycTimeline(moves, kyc({ recordingOrder: ['t2', 't1'] }), [
+    const held = [
       meeting('m1', day(9, 5), 'MET'),
       meeting('m2', day(9, 5), 'MET'),
       meeting('m3', day(9, 5), 'NO_SHOW'),
-    ]);
+    ];
+    const shown = (recordingOrder: string[]) =>
+      shape(kycTimeline(moves, kyc({ recordingOrder }), held));
 
-    expect(shape(events)).toEqual([
+    expect(shown(['t2', 't1'])).toEqual([
       'meeting:m3',
       'stage:t1',
       'meeting:m1',
       'stage:t2',
       'meeting:m2',
+    ]);
+    expect(shown(['t1', 't2'])).toEqual([
+      'meeting:m3',
+      'stage:t2',
+      'meeting:m2',
+      'stage:t1',
+      'meeting:m1',
     ]);
   });
 

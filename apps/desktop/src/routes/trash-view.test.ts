@@ -752,7 +752,8 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
 
   // T-662 (review of PR 2012): two customers alike in name and stage, whom no record of the trash
   // names, can be alike in every cell: the code their dialogs name is on their rows, masked too.
-  it('the code is on the rows of two customers of one name and stage no record names', () => {
+  // Two of one name in other stages have their badges to tell them apart, and no code (PR 2035).
+  it('the code is on the rows of two customers of one name and stage no record names, not of other stages', () => {
     const twins = (names: readonly [string, string]) =>
       names.map((name, i) => ({ ...minhAnh, id: `c-${i}`, name, code: `K-TWN${i}` }) as TrashRow);
     const lines = (rows: readonly TrashRow[], masked: boolean) => {
@@ -768,6 +769,14 @@ describe('trashNames: the customer or person in the way, told from a namesake (D
     const initials = twins(['Nguyễn Văn An', 'Ngô Văn Anh']);
     expect(lines(initials, true)).toEqual(coded);
     expect(lines(initials, false)).toEqual([back, back]);
+    const stages = (['N2', 'N3'] as const).map((stage, i) => ({ ...same[i]!, stage }) as TrashRow);
+    expect(lines(stages, false)).toEqual([back, back]);
+    expect(lines(stages, true)).toEqual([back, back]);
+    const names = trashNames(stages);
+    expect(stages.map((row) => restoreView(row, TODAY, names).title)).toEqual([
+      'Khôi phục Đặng Thị Lan?',
+      'Khôi phục Đặng Thị Lan?',
+    ]);
   });
 });
 

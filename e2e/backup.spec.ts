@@ -3,6 +3,7 @@ import { expect, test, type Page } from './fixtures';
 import {
   addKycNote,
   createKycCustomer,
+  gotoScreen,
   holdSlowReads,
   markOs,
   paletteKey,
@@ -190,16 +191,15 @@ test('a backup file read while another section of Settings shows opens its dialo
   }
 });
 
-// T-648 (DS-102, review of PR 1955): a backup file read finished while another section of Settings
-// shows leaves its dialog (10a / 10b) pending. ⌘K → "Sao lưu ngay" switches to Dữ liệu, opens that
-// dialog, reports busy as while reading, and exports nothing until the dialog closes.
+// T-648 (DS-102, review of PR 1955): the dialog (10a / 10b) of a backup file read is pending once
+// another section of Settings shows. ⌘K → "Sao lưu ngay" switches to Dữ liệu, opens that dialog,
+// reports busy as while reading, and exports nothing until the dialog closes.
 test('⌘K "Sao lưu ngay" with a pending backup read opens 10a / 10b, says busy, and exports nothing (T-648)', async ({
   page,
 }) => {
   await holdSlowReads(page);
   await page.goto('/#/settings');
   const exported = await exportFile(page);
-  const sections = page.getByRole('navigation', { name: 'Mục cài đặt' });
   let downloads = 0;
   page.on('download', () => {
     downloads += 1;
@@ -222,15 +222,19 @@ test('⌘K "Sao lưu ngay" with a pending backup read opens 10a / 10b, says busy
     },
   ];
   for (const read of reads) {
+    await gotoScreen(page, '/#/settings');
     await chooseFile(page, 'slow.p2cbackup', read.text);
     await expect(section(page).getByRole('button', { name: 'Đang đọc file…' })).toBeVisible();
-    await sections.getByRole('button', { name: 'AI' }).click();
-    await expect(section(page)).toBeHidden();
     await releaseRead(page);
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    // Its dialog says the read is over, however long it took (review of PR 2003): from here on only
+    // the dialog is pending. Left by the address, since the dialog keeps the rest of the page off.
+    const dialog = page.getByRole('dialog', { name: read.dialog });
+    await expect(dialog).toContainText('slow.p2cbackup');
+    await gotoScreen(page, '/#/settings/ai');
+    await expect(section(page)).toBeHidden();
+    await expect(dialog).toBeHidden();
 
     await askBackup();
-    const dialog = page.getByRole('dialog', { name: read.dialog });
     const busyToast = page.getByText('Đang đọc file backup: chạy lại lệnh khi đọc xong.');
     await expect(dialog).toContainText('slow.p2cbackup');
     await expect(busyToast).toBeVisible();
