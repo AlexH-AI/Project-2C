@@ -10,6 +10,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
+      // Left out: the messages of i18n (`vi.ts`, `en.ts`: data), a React hook (`use-ai-job.ts`: no
+      // DOM in Vitest), what only tests use, and the scripts and tool config run by hand.
       include: [
         'packages/domain/src/**/*.ts',
         'packages/db/src/**/*.ts',
@@ -23,6 +25,7 @@ export default defineConfig({
         'apps/desktop/src/routes/date-range.ts',
         'apps/desktop/src/routes/date-text.ts',
         'apps/desktop/src/routes/i18n-node.ts',
+        'apps/desktop/src/routes/period-labels.ts',
         'apps/desktop/src/routes/search-rank.ts',
         // Its hook useOpenTeams runs in no unit test (no DOM in Vitest); its sets do (toggledTeams).
         'apps/desktop/src/routes/team-rm-table.ts',
@@ -36,6 +39,8 @@ export default defineConfig({
         'apps/desktop/src/routes/**/*-chart.ts',
         'apps/desktop/src/i18n/index.ts',
         'apps/desktop/src/i18n/language.ts',
+        'apps/desktop/src/i18n/message.ts',
+        'apps/desktop/src/setup/setup-view.ts',
         'packages/ui/src/**/*.ts',
         'packages/ui/scripts/token-guard.ts',
       ],
@@ -82,7 +87,14 @@ export default defineConfig({
           functions: 99,
           lines: 99,
         },
-        // The message lookup; the catalogue `vi.ts` is data.
+        // The message lookup, out of index.ts since T-650 (review of PR 2007).
+        'apps/desktop/src/i18n/message.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
+        // `t()` and the sentences of a `DbError`.
         'apps/desktop/src/i18n/index.ts': {
           statements: 100,
           branches: 100,
@@ -96,6 +108,13 @@ export default defineConfig({
           branches: 90,
           functions: 87,
           lines: 94,
+        },
+        // The steps of the first setup; its screen is covered by e2e.
+        'apps/desktop/src/setup/setup-view.ts': {
+          statements: 100,
+          branches: 98,
+          functions: 100,
+          lines: 100,
         },
         // The .ts helpers of the UI kit (DR6-62); its components (.tsx) are covered by e2e.
         'packages/ui/src/**': {

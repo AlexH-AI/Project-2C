@@ -216,7 +216,7 @@ describe('checkRotation', () => {
     expect(checkRotation({ ...input, archive: null })[4].ok).toBe(false);
   });
 
-  it('fails the archive header when it is missing, replaced, or lacks the blank line before `---`', () => {
+  it('fails the archive header when it is missing, replaced, names another SHA, or lacks the blank line before `---`', () => {
     const one = ledger('- entry 1\n');
     const { ledger: next, archive } = rotate(one, { sha: SHA, date: '2026-12-20' });
     const base = { source: one, ledger: next, sha: SHA, date: '2026-12-20' };
@@ -228,6 +228,12 @@ describe('checkRotation', () => {
 
     const fake = checkRotation({ ...base, archive: Buffer.from('# anything\n\n---\n- entry 1\n') });
     expect(fake.filter((c) => !c.ok).map((c) => c.label)).toEqual([fake[4].label]);
+
+    // One character of the SHA for another: the `---` line and the body stay in place.
+    const other = Buffer.from(archive.toString('utf8').replace('@`abcdef12`', '@`abcdef13`'));
+    expect(other).toHaveLength(archive.length);
+    const renamed = checkRotation({ ...base, archive: other });
+    expect(renamed.filter((c) => !c.ok).map((c) => c.label)).toEqual([renamed[4].label]);
 
     const tight = Buffer.from(archive.toString('utf8').replace('\n\n---\n', '\n---\n'));
     expect(checkRotation({ ...base, archive: tight })[4].ok).toBe(false);

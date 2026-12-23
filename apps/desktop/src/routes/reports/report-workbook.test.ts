@@ -937,6 +937,8 @@ describe('buildReportWorkbook', () => {
     ]);
     // 39 characters in 40 units, but in bold 312 pixels where 275 fit (review of PR 1957).
     expect(height(7, 'MONTHLY PREMIUM TARGET AND PROGRESS MTD', true)).toBe(31);
+    // Not in bold, its characters alone count: one line (review of PR 2009).
+    expect(height(8, 'MONTHLY PREMIUM TARGET AND PROGRESS MTD')).toBe(16);
   });
 });
 
@@ -1530,17 +1532,30 @@ describe('exportReport', () => {
 
   // Review of PR 1957: counted in characters, the O and m of "Outcome not" left its column too
   // narrow for two lines, once it starts narrower than the 16 of Team – RM (as those of Summary).
+  // "Nhóm" breaks with its m counted as any other letter, "N1" with its N (review of PR 2009).
   it('widens a narrow column until its heading fits two lines, wide letters and all', async () => {
-    const headings = ['Outcome not recorded', 'Month', 'Cancelled FYP ($ AUD)', 'Chuyển RF'];
+    const start = {
+      'Outcome not recorded': 10,
+      Month: 4,
+      'Cancelled FYP ($ AUD)': 4,
+      'Chuyển RF': 4,
+      Nhóm: 1,
+      N1: 1,
+    };
+    const headings = Object.keys(start);
     const { workbook, logo } = await newPaperWorkbook();
-    const page = { name: 'X', title: '', subtitle: '', widths: [10, 4, 4, 4] };
+    const page = { name: 'X', title: '', subtitle: '', widths: Object.values(start) };
     const sheet = addPaperSheet(workbook, logo, page);
     addHeadings(sheet, [], headings);
-    const over = headings.filter((heading, index) => {
-      const { lines, broken } = headingLines(heading, sheet.getColumn(index + 1).width!);
-      return lines > 2 || broken;
-    });
-    expect(over).toEqual([]);
+    /** Whether `heading` fits its column, `less` units narrower than it is. */
+    const fits = (heading: string, less = 0) => {
+      const { width } = sheet.getColumn(headings.indexOf(heading) + 1);
+      const { lines, broken } = headingLines(heading, width! - less);
+      return lines <= 2 && !broken;
+    };
+    expect(headings.filter((heading) => !fits(heading))).toEqual([]);
+    // Nor wider than they need, their narrow letters and accents counted as such.
+    expect(['Outcome not recorded', 'Chuyển RF'].filter((heading) => fits(heading, 1))).toEqual([]);
     // No wider than the 16 of Team – RM, which keeps its width.
     expect(sheet.getColumn(1).width).toBeLessThanOrEqual(16);
   });
