@@ -4,7 +4,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     # Docs-only PRs skip CI entirely (ADR-0015).
-    # Package CLAUDE.md files are code: pnpm verify checks their codemap block (DR-74).
+    # Package CLAUDE.md files are code: pnpm verify checks their size (DR-74, T-682).
     # The G5 docs are code too: unit tests compare code with them word for word (DR5-57).
     # So is ui2.css: a unit test compares its block B with tokens.css (review #1398).
     # And ui2.js: tools/notes-line-tags.test.mjs scans its comments (review #1513).
@@ -26,7 +26,7 @@ on:
   push:
     branches: [main]
     # Docs-only pushes to main skip CI too (ADR-0015, Actions minutes addendum).
-    # Package CLAUDE.md files are code: pnpm verify checks their codemap block (DR-74).
+    # Package CLAUDE.md files are code: pnpm verify checks their size (DR-74, T-682).
     # The G5 docs are code too: unit tests compare code with them word for word (DR5-57).
     # So is ui2.css: a unit test compares its block B with tokens.css (review #1398).
     # And ui2.js: tools/notes-line-tags.test.mjs scans its comments (review #1513).

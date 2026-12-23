@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   listExports,
+  longGuides,
   parseSource,
   renderExportMap,
   renderRouteTable,
-  replaceBlock,
   screenComponents,
   sectionsOf,
   viewImports,
@@ -133,43 +133,22 @@ describe('renderExportMap', () => {
       ].join('\n'),
     );
   });
+});
 
-  it('groups files by directory, without names, when the full map is over the limit', () => {
-    const full = renderExportMap(files);
-    expect(renderExportMap(files, full.length)).toBe(full);
-    expect(renderExportMap(files, full.length - 1)).toBe(
-      [
-        '- `src/` — index.ts, main.tsx, period.ts',
-        '- `src/a/` — x.ts',
-        '- `src/z/` — a.ts, b.ts',
-      ].join('\n'),
-    );
+describe('longGuides: the hand-written CLAUDE.md of a package stays small (T-682)', () => {
+  const guide = (path, length) => ({ path, text: 'x'.repeat(length) });
+
+  it('names the files over 8 000 characters, with their length', () => {
+    expect(
+      longGuides([guide('a/CLAUDE.md', 8001), guide('b/CLAUDE.md', 8000), guide('c/CLAUDE.md', 9)]),
+    ).toEqual([{ path: 'a/CLAUDE.md', length: 8001 }]);
+  });
+
+  it('counts a CRLF checkout as the LF file git holds', () => {
+    expect(longGuides([{ path: 'a/CLAUDE.md', text: 'x\r\n'.repeat(4000) }])).toEqual([]);
   });
 });
-describe('replaceBlock', () => {
-  const start = '<!-- codemap:start -->';
-  const end = '<!-- codemap:end -->';
 
-  it('replaces only the text between the markers', () => {
-    const content = `# Hand\n\nintro\n\n${start}\nold\nlines\n${end}\n\nfooter\n`;
-    expect(replaceBlock(content, 'new')).toBe(
-      `# Hand\n\nintro\n\n${start}\nnew\n${end}\n\nfooter\n`,
-    );
-  });
-
-  it('is idempotent and writes LF even when the file has CRLF', () => {
-    const once = replaceBlock(`a\r\n${start}\r\n${end}\r\nb\r\n`, 'x');
-    expect(once).toBe(`a\n${start}\nx\n${end}\nb\n`);
-    expect(replaceBlock(once, 'x')).toBe(once);
-  });
-
-  it('refuses a file with a missing, repeated or reversed marker', () => {
-    expect(() => replaceBlock('no markers', 'x')).toThrow(/codemap:start/);
-    expect(() => replaceBlock(`${start}\n`, 'x')).toThrow(/codemap:end/);
-    expect(() => replaceBlock(`${start}\n${start}\n${end}`, 'x')).toThrow(/once/);
-    expect(() => replaceBlock(`${end}\n${start}`, 'x')).toThrow(/before/);
-  });
-});
 describe('route table', () => {
   const routes = parseSource(
     'src/shell/routes.ts',

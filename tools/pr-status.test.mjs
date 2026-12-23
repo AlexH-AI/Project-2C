@@ -66,6 +66,9 @@ function fakeGh({
   since = [],
   listed = since.length,
   total = since.length,
+  contents = {
+    'docs/PROJECT-STATE.md': `## Current OWNER decisions\n${'x'.repeat(301)}\n`,
+  },
 }) {
   // An empty list is still one page.
   const pages = (path, all) => {
@@ -92,9 +95,11 @@ function fakeGh({
     if (args[0] === 'pr' && args[1] === 'list') return '[]';
     const path = args.find((a) => a.startsWith('repos/'));
     if (path.includes('/contents/')) {
-      expect(path).toMatch(new RegExp(`/docs/PROJECT-STATE\\.md\\?ref=${HEAD}$`));
+      const [, file, ref] = path.match(/\/contents\/(.+)\?ref=(\w+)$/);
+      expect(Object.keys(contents)).toContain(file);
+      expect(ref).toBe(HEAD);
       expect(args).toContain('Accept: application/vnd.github.raw');
-      return `## Current OWNER decisions\n${'x'.repeat(301)}\n`;
+      return contents[file];
     }
     if (path.endsWith('/check-runs/77/annotations')) {
       return JSON.stringify([
@@ -349,5 +354,25 @@ describe('loadPr: the decisions of PROJECT-STATE (ADR-0001 M23, T-667)', () => {
   it('reads nothing more for a PR that leaves the file alone', () => {
     vi.mocked(run).mockImplementation(fakeGh({}));
     expect(loadPr('9').pr.projectState).toBeUndefined();
+  });
+});
+
+describe('loadPr: the size of the root CLAUDE.md (T-682)', () => {
+  const opts = { owner: true, mode: 'squash' };
+  const sized = (length) => ({ 'CLAUDE.md': 'x'.repeat(length) });
+
+  it('refuses a PR that leaves it over the limit at the head', () => {
+    const files = ['CLAUDE.md'];
+    vi.mocked(run).mockImplementation(fakeGh({ files, contents: sized(12001) }));
+    expect(loadedBlockers(loadPr('9'), opts)).toEqual([
+      expect.stringMatching(/^CLAUDE\.md is 12001 characters at the head, at most 12000: /),
+    ]);
+    vi.mocked(run).mockImplementation(fakeGh({ files, contents: sized(12000) }));
+    expect(loadedBlockers(loadPr('9'), opts)).toEqual([]);
+  });
+
+  it('reads it only for a PR that changes it, not for the CLAUDE.md of a package', () => {
+    vi.mocked(run).mockImplementation(fakeGh({ files: ['packages/db/CLAUDE.md'], contents: {} }));
+    expect(loadPr('9').pr.rootGuide).toBeUndefined();
   });
 });

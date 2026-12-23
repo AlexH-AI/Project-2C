@@ -18,7 +18,7 @@ Phase 5 (`docs/design/phase-5-ai.md`, ADR-0009): kiểu dữ liệu, mã lỗi, 
 - Mã lỗi: `src/errors.ts` (spec §5.3; mã chỉ `ai` sinh: `AI_TOO_LARGE`) · model: `src/models.ts` (spec §4; cờ `reasoningEffort` theo lần gọi thật 09/10/2026, T-179); danh sách provider / reasoning và hằng của `ai_analyses` nằm ở `src/schema.ts` để `db` dùng chung (T-163, T-288; `AI_ANALYSIS_PROVIDERS` = Settings + `CHATGPT_WEB`, spec §4.1). Dạng `prompt_version` (`<mode>@<n>`, thêm `+web@<n>` cho ChatGPT web) do `db` kiểm (`analysisLabelsFit`, T-192).
 - Adapter: `src/adapter.ts` · Mock: `src/mock-adapter.ts` (message `user` đầu tiên, G5 §1.1 / §4.1); trả lời: `mockAnalysisOutput` / `mockDiscoveryOutput` ở `schema.ts`, `mockExtractionOutput` ở `mock-extraction.ts`.
 - Validator (spec §6.4): `src/validator.ts` — `validateOutput` (V1 cả ba chế độ, `detail` nêu dạng đúng; V2–V6 analysis / discovery), `filterExtraction` (V7 bỏ riêng từng dữ kiện trích xuất). Danh sách chặn V3–V6 chép nguyên từ G5 §8 (en: A8 §3): `src/blocklists.ts`; cách so khớp G5 §7 (bước 0, bản không dấu, danh sách đóng): `src/text-match.ts`. V1 (`schema.ts`, G5 §11.5): chuỗi gốc ≤ 1 000 ký tự; phần thấy được (`normalizeText`) 1–300, `text` analysis / discovery có chữ cái. Đổi danh sách = qua G5 lại.
-- Prompt (G5 §2–§6, nguyên văn): `src/prompts/<mode>.ts` (mỗi file một `version`, `maxTokens`), message thử lại `src/prompts/retry.ts`, Kiểm tra kết nối `src/prompts/connection.ts`. `prompts.test.ts` so chữ với `docs/design/phase-5-prompts.md`; đổi một chữ = tăng version + qua G5.
+- Prompt (G5 §2–§6, nguyên văn): `src/prompts/<mode>.ts` (mỗi file một `version`, `maxTokens`), message thử lại `src/prompts/retry.ts`, Kiểm tra kết nối `src/prompts/connection.ts`. Bản tiếng Anh `<mode>PromptEn` ở cùng file (A8). `prompts.test.ts` so chữ với `docs/design/phase-5-prompts.md` và `docs/design/phase-6-ai-tieng-anh.md`; đổi một chữ = tăng version + qua G5.
 - Dựng đầu vào (spec §6.1, G5 §1.1 / §4.1): analysis — `buildAnalysisInput` ở `src/schema.ts` (dữ kiện `active` / `conflict`, năm sinh thành tuổi); trích xuất — `src/input.ts`. Nhãn `KYC_*_LABELS`, `buildAnalysisInput`, câu Mock ở `schema.ts` cho seed `db` dùng chung (I-10); test i18n của app giữ nhãn khớp `vi.ts`.
 - Điều phối (spec §3, §5.2, §8): `src/run.ts` — `runAnalysis` trả `row` cho `recordAiAnalysis` của `db` (app lưu, `ai` không import `db`), `runExtraction` trả đề xuất đã lọc V7, `checkConnection`. Mọi yêu cầu qua **một** `AiRunner` chung cả app (`createAiRunner`): `busy` tới khi adapter trả thật, kể cả sau Hủy (P5), luôn tắt khi job kết thúc; lỗi runner không trả được cho người gọi (listener ném, bug của job sau Hủy) đi qua `reportError` của app, không nuốt im. REJECTED với trả lời rỗng lưu `EMPTY_RAW_OUTPUT` (`db` không nhận `raw_output` rỗng). Vượt trần 200 000 ký tự → `AI_TOO_LARGE` trước Rust.
 - Luật lần thử (tối đa 2, một lần thử lại kèm message G5 §5) và lấy JSON + kiểm một câu trả lời: `src/attempts.ts`; phần phân tích `run.ts` và `web.ts` cùng dùng (đầu vào, kiểm, `analysisOutcome`): `src/analysis-steps.ts`. Cả hai nội bộ, không qua `index.ts` (T-288).
@@ -26,33 +26,4 @@ Phase 5 (`docs/design/phase-5-ai.md`, ADR-0009): kiểu dữ liệu, mã lỗi, 
 
 ## Bản đồ export
 
-Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `pnpm verify` báo đỏ khi lệch code.
-
-<!-- codemap:start -->
-- `src/`
-  - `adapter.ts` — types AiMessage, AiCompleteRequest, AiCompletion, AiAdapter
-  - `analysis-steps.ts` — subjectOf, ANALYSIS_PROMPTS, ANALYSIS_PROMPTS_BY_LANGUAGE, takeAnalysisInput, checkAnalysisAnswer, analysisOutcome, EMPTY_RAW_OUTPUT, NO_MODEL; types AnalysisSubject, AnalysisOutcome
-  - `attempts.ts` — MAX_ATTEMPTS, checkAnswer, lastAnswer, nextRetry; types CheckedAnswer
-  - `blocklists.ts` — ENGLISH_ROWS, BLOCKLISTS
-  - `code-points.ts` — codePointCount, codePointsOver, cutCodePoints
-  - `errors.ts` — AI_ERROR_CODES, errorDetails, isAiErrorCode, AiError; types AiErrorCode, AiErrorDetails, AiErrorResult
-  - `extract-json.ts` — extractJson; types ExtractedJson, ExtractOptions
-  - `index.ts` — re-exports ./errors, ./models, ./adapter, ./extract-json, ./schema, ./mock-adapter, ./validator, ./input, ./run, ./settings, ./web
-  - `input.ts` — buildExtractionInput; types ExtractionInput
-  - `mock-adapter.ts` — createMockAdapter
-  - `mock-extraction.ts` — mockExtractionOutput
-  - `models.ts` — AI_MODELS, DEFAULT_AI_MODEL; types AiReasoningEffort, AiModel, AiModelId
-  - `run.ts` — createAiRunner, runAnalysis, runExtraction, checkConnection; types AiAbortSignal, AiRunner, RequestLocale, AnalysisSource, AnalysisRequest, AnalysisRow, AnalysisResult, ExtractionRequest, ExtractionResult, ConnectionResult
-  - `schema.ts` — AI_MODES, AI_PROVIDERS, AI_ANALYSIS_PROVIDERS, AI_ANALYSIS_NO_MODEL, MAX_AI_RAW_OUTPUT, AI_REASONING_LEVELS, FACT_CODE, factCode, analysisInputSchema, PERSONALITY_SYSTEMS, analysisOutputSchema, discoveryOutputSchema, extractionOutputSchema, AI_OUTPUT_SCHEMAS, KYC_CATEGORY_LABELS, KYC_FIELD_LABELS, KYC_LABELS, buildAnalysisInput, PROMPT_VERSIONS, PROMPT_VERSIONS_BY_LANGUAGE, mockAnalysisOutput, mockDiscoveryOutput; types AiMode, AiProvider, AiAnalysisProvider, AiReasoningLevel, AnalysisInput, AnalysisOutput, DiscoveryOutput, ExtractionOutput, AnalysisLocale, AnalysisFact, AnalysisProfile
-  - `settings.ts` — AI_OPENCODE_PLANS, DEFAULT_AI_SETTINGS, readAiSettings; types AiOpencodePlan, AiSettings, AiSettingsProblem, StoredAiSettings
-  - `test-support.ts` — ZWSP, NUL, NEL, nfdZw, lettersAround, TODAY, g5Blocks, mockRequest, completeMock, fact, PRIVATE, ANALYSIS_FACTS, PROFILE
-  - `text-match.ts` — cleanText, matchText, WORD_START, WORD_END, char, phrase, pattern; types MatchText, Span, Matcher
-  - `validator.ts` — VALIDATION_CODES, CUT_ANSWERS, CUT_ANSWER, validateOutput, EXTRACTION_FIELDS, filterExtraction; types ValidationCode, ValidationIssue, OutputCheckInput, ExtractionCheckInput, ExtractedFact
-  - `web.ts` — WEB_WRAPPER, WEB_WRAPPERS, webPromptVersion, buildWebMessage, startWebAnalysis, isBlankWebAnswer, checkWebAnswer; types WebSession, WebAnalysisRequest, WebStart, WebAnswerResult
-- `src/prompts/`
-  - `analysis.ts` — analysisPrompt, analysisPromptEn
-  - `connection.ts` — connectionCheck
-  - `discovery.ts` — discoveryPrompt, discoveryPromptEn
-  - `extraction.ts` — extractionPrompt, extractionPromptEn
-  - `retry.ts` — RETRY_TEMPLATES, retryMessage
-<!-- codemap:end -->
+Trước khi viết hàm hay kiểu mới, xem đã có chưa: `node tools/codemap.mjs ai` in mọi file và export của package, đọc thẳng từ code.

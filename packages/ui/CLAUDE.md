@@ -27,42 +27,4 @@ Component React thuần trình bày (ADR-0013): nhận dữ liệu và nhãn qua
 
 ## Bản đồ export
 
-Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `pnpm verify` báo đỏ khi lệch code.
-
-<!-- codemap:start -->
-- `src/`
-  - `index.ts` — re-exports ./components/NavIcon, ./components/Segmented, ./components/PeriodPicker, ./components/PeriodPicker.label, ./components/PeriodPanel, ./components/PeriodPill, ./components/Menu, ./components/FieldMarks, ./components/motion, ./components/motion-hooks, ./components/DataTable, ./components/Chart, ./components/Button, ./components/Dialog, ./components/Toast, ./components/StateNote, ./components/TextField, ./components/SelectField, ./components/StageBadge, ./components/PolicyBadge, ./components/Choices, ./components/PickCards
-- `src/components/`
-  - `Button.tsx` — Button, IconButton; types ButtonVariant
-  - `Chart.tsx` — encodeHtml, DRAW_LATE_MS, afterPaint, chartsAfterFirstFrame, Chart; types ChartOption
-  - `Choices.tsx` — Choices; types Choice
-  - `DataTable.tsx` — DataTable; types DataTableColumn, DataTableSort, DataTableView, DataTableMoreLabels
-  - `Dialog.tsx` — DialogFocusFallback, useLeaveBehind, Dialog
-  - `FieldMarks.tsx` — MARKS, Mark, ErrorMark, ListArrow
-  - `Menu.tsx` — useLayerState, useLayer, LAYER, MenuRows, MenuButton; types MenuRow
-  - `NavIcon.tsx` — navIconShapes, NavIcon; types NavIconName
-  - `PeriodPanel.tsx` — PeriodPanel; types PeriodPanelLabels
-  - `PeriodPicker.label.ts` — periodLabel; types PeriodLabelTemplates
-  - `PeriodPicker.tsx` — PeriodStep, CustomDates, PeriodKinds, PeriodPicker; types PeriodPickerLabels
-  - `PeriodPill.tsx` — PeriodPill
-  - `PickCards.tsx` — PickCards; types PickCard
-  - `PolicyBadge.tsx` — PolicyBadge
-  - `Segmented.tsx` — Segmented; types SegmentedOption
-  - `SelectField.tsx` — SelectField; types SelectOption
-  - `StageBadge.tsx` — StageBadge
-  - `StateNote.tsx` — StateNote; types StateNoteIcon
-  - `TextField.tsx` — TextField
-  - `Toast.tsx` — Toast
-  - `button-press.ts` — offByAria, pressWhenOn
-  - `chart-theme.ts` — SERIES_TOKENS, chartTheme
-  - `compare-cells.ts` — compareCells, compareCellsThen; types CellValues, CellKind
-  - `css-time.ts` — cssTimeMs
-  - `dialog-focus.ts` — openingFocus, focusBack
-  - `field-notes.ts` — fieldNotes, describedBy; types FieldNote
-  - `menu-keys.ts` — menuMove
-  - `motion-hooks.tsx` — useGlide, useCount, Count
-  - `motion.ts` — RISE_STEPS, riseStep, RISE_MS, calmMotion, layerState, GONE_MS, glide, COUNT_MS, counter, openFrom; types LayerState, CountClock, Counter
-  - `period-panel.ts` — panelAnchor, panelPage, gridMove; types PanelCell, PanelPage
-  - `show-more.ts` — SHOW_MORE_STEP, showMore; types ShowMoreFoot
-  - `table-view.ts` — sorts, rowState, shownRows, tableView; types ColumnSorting, RowChoice, ShownRows
-<!-- codemap:end -->
+Trước khi viết component hay hàm mới, xem đã có chưa: `node tools/codemap.mjs ui` in mọi file và export của package, đọc thẳng từ code.
