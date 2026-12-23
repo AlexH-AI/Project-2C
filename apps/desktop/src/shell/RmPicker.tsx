@@ -4,7 +4,7 @@ import { CARD_SKIN } from '../routes/classes';
 
 const CHIP =
   'flex min-w-0 cursor-pointer items-center gap-1.5 rounded-control-sm border px-2.5 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-const ON = 'border-accent bg-accent-soft font-semibold text-accent';
+const ON = 'border-accent bg-accent-soft font-semibold text-accent forced-colors:chosen-system';
 const OFF = 'border-border bg-surface-2 text-fg-2 hover:border-border-strong hover:text-fg';
 
 /**

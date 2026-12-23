@@ -72,7 +72,7 @@ export function AnalysisHistory({
             <tr
               key={row.id}
               aria-current={row.id === selected ? 'true' : undefined}
-              className={`cursor-pointer hover:bg-surface-2 ${row.id === selected ? 'bg-surface-2' : ''}`}
+              className={`cursor-pointer hover:bg-surface-2 ${row.id === selected ? 'bg-surface-2 forced-colors:chosen-edge' : ''}`}
               onClick={() => onPick(row.id)}
             >
               <td className={CELL}>

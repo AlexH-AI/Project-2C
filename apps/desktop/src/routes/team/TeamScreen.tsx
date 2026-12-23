@@ -272,7 +272,7 @@ export function TeamScreen() {
                     aria-pressed={on}
                     onClick={() => setSelectedId(entry.team.id)}
                     className={`flex w-full cursor-pointer items-baseline gap-2 rounded-control-sm px-2 py-2 text-left text-sm font-semibold wrap-anywhere ${FOCUS} ${
-                      on ? 'chosen-tint' : 'hover:bg-surface-2'
+                      on ? 'chosen-tint forced-colors:chosen-system' : 'hover:bg-surface-2'
                     }`}
                   >
                     <TeamMark team={entry.team} className="self-start" />

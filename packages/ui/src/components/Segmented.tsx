@@ -65,7 +65,7 @@ export function Segmented<T extends string>({
             tabIndex={checked ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={`relative h-7 cursor-pointer rounded-control-sm px-3 text-sm font-control whitespace-nowrap transition-colors duration-(--t-2) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-              checked ? 'text-fg' : 'text-fg-2 hover:text-fg'
+              checked ? 'text-fg forced-colors:chosen-system' : 'text-fg-2 hover:text-fg'
             }`}
           >
             {checked && (

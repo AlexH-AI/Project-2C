@@ -67,7 +67,7 @@ export function Settings({ section: linked }: { section?: SettingsSection }) {
             type="button"
             aria-current={item === section ? 'page' : undefined}
             onClick={() => setSection(item)}
-            className={`${NAV_ITEM} ${item === section ? 'bg-fill-2' : 'hover:bg-fill-1'}`}
+            className={`${NAV_ITEM} ${item === section ? 'bg-fill-2 forced-colors:chosen-system' : 'hover:bg-fill-1'}`}
           >
             <span
               aria-hidden="true"

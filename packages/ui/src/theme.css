@@ -153,11 +153,43 @@
   background-color: var(--accent-soft);
 }
 
+/* What is chosen, under forced colours (`forced-colors:`, a contrast theme of Windows): they paint
+   every item alike, with no tint and no shadow, so the one chosen takes the system's pair for a
+   selection. All it holds is in the colour of its words, nothing painted behind them, whatever it is
+   without the theme (`!important`): under the pointer, or with the gold bar of Windows 11. The ring of
+   the keyboard is of that colour too, inside the fill, 2 px of it on either side: at its edge, or
+   around it with no gap, a ring only makes the item look smaller or larger. */
+@utility chosen-system {
+  forced-color-adjust: none;
+  border-color: Highlight !important;
+  box-shadow: none !important;
+  background: Highlight !important;
+  color: HighlightText !important;
+  & *,
+  &::before,
+  & *::before {
+    box-shadow: none !important;
+    border-color: currentcolor !important;
+    background: none !important;
+    color: inherit !important;
+  }
+  &:focus-visible {
+    outline-color: HighlightText;
+    outline-offset: -4px;
+  }
+}
+
+/* The same for the chosen row of a table: an edge, as its labels and buttons keep their own look. */
+@utility chosen-edge {
+  outline: 2px solid Highlight;
+  outline-offset: -2px;
+}
+
 /* The chosen row of a table (ui2.css `.tbl tr.is-sel`): the tint, and a missed appointment, which
    the row writes in --appt-missed, --text too. Only where that colour is text: the part of a bar
    and the dot of a legend keep it. */
 @utility row-selected {
-  @apply chosen-tint;
+  @apply chosen-tint forced-colors:chosen-edge;
   --appt-missed: var(--text);
 }
 
@@ -452,18 +484,9 @@
     background-color: var(--accent-soft);
     color: var(--accent);
     font-weight: 650;
-    /* Forced colours (Windows contrast themes) paint every pill alike: the one chosen takes the
-       system's pair for a selection, a label in it too, and no backplate behind its words */
+    @apply forced-colors:chosen-system;
+    /* Its focus is on the radio it holds: the ring is around the pill, on the ground of the theme */
     @media (forced-colors: active) {
-      forced-color-adjust: none;
-      border-color: Highlight;
-      box-shadow: none;
-      background-color: Highlight;
-      color: HighlightText;
-      & * {
-        background-color: transparent;
-        color: inherit;
-      }
       &:has(:focus-visible) {
         outline-color: CanvasText;
       }
@@ -817,6 +840,7 @@
     background-color: transparent;
     color: var(--text);
     font-weight: 650;
+    @apply forced-colors:chosen-system;
   }
   & svg {
     transition:

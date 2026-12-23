@@ -23,7 +23,7 @@ const OPTION =
   'relative flex shrink-0 cursor-pointer items-center gap-2.5 rounded-control-sm px-2.5 text-md whitespace-nowrap';
 /** The option picked: lighter, and on Windows 11 a gold bar at its left (mockup `.pal-o.sel`). */
 const PICKED =
-  'bg-fill-2 win:before:absolute win:before:inset-y-2.5 win:before:left-0 win:before:w-0.75 win:before:rounded-full win:before:bg-accent';
+  'bg-fill-2 forced-colors:chosen-system win:before:absolute win:before:inset-y-2.5 win:before:left-0 win:before:w-0.75 win:before:rounded-full win:before:bg-accent';
 
 /**
  * An option; under the pointer, one not picked lights, the one picked keeps --fill-2 (ui2.css).
