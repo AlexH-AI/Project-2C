@@ -474,6 +474,12 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
               if (mine === current || mine === opening) saves.persist(snapshot);
             }
           : undefined,
+        // The file could not be exported: a migration's refuses the new data, as the export below
+        // does; a change's to the current data is a failed save, the change stays made (T-670).
+        saveFailed: (error) => {
+          if (mine === opening) throw error;
+          if (mine === current) saves.exportFailed(error, () => db.export());
+        },
         locateFile,
         now,
         check,
@@ -484,11 +490,7 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
         currency = currencyOf(db);
         if (save && storage && !migrated) file = db.export();
       } catch (error) {
-        try {
-          db.sqlite.close();
-        } catch {
-          // An export that failed left it closed (sql.js): report that failure, not this one.
-        }
+        db.sqlite.close();
         throw error;
       }
       current = mine;

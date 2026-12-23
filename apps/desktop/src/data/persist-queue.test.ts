@@ -409,6 +409,67 @@ describe('createPersistQueue', () => {
     expect(queue.status()).toMatchObject({ saving: false, failed: true });
   });
 
+  // T-670: the snapshots taken before it miss the change that could not be exported.
+  it('exportFailed() is a failed save, which no older snapshot written ends; flush() exports again', async () => {
+    const disk = fakeDisk();
+    const at = new Date(2026, 9, 25, 7, 42, 13);
+    const queue = createPersistQueue(disk.write, () => at);
+    queue.persist(bytes('v1'));
+    queue.persist(bytes('v22'));
+    const listener = vi.fn();
+    queue.subscribe(listener);
+
+    queue.exportFailed('no room', () => bytes('v333'));
+    expect(listener).toHaveBeenCalledTimes(1);
+    await disk.finishAll();
+    const failed = { saving: false, failed: true, error: 'no room' };
+    expect(queue.status()).toEqual({ ...failed, lastSave: { at, size: 3 } });
+
+    const flushed = queue.flush();
+    await disk.finishAll();
+    await flushed;
+    expect(disk.started).toEqual(['v1', 'v22', 'v333']);
+    expect(queue.status()).toEqual({ ...NOTHING_YET, lastSave: { at, size: 4 } });
+  });
+
+  it('flush() exports again while an older snapshot is written, and only the new one ends the failure (T-670)', async () => {
+    const disk = fakeDisk();
+    const queue = createPersistQueue(disk.write);
+    queue.persist(bytes('v1'));
+    queue.exportFailed('no room', () => bytes('v2'));
+
+    const flushed = queue.flush();
+    disk.next().finish();
+    await tick();
+    expect(queue.status()).toMatchObject({ saving: true, failed: true });
+    await disk.finishAll();
+    await flushed;
+    expect(disk.started).toEqual(['v1', 'v2']);
+    expect(queue.failed()).toBe(false);
+  });
+
+  it('flush() rejects while the export still fails, never writing the older snapshot that failed instead (T-670)', async () => {
+    const disk = fakeDisk();
+    const queue = createPersistQueue(disk.write);
+    const exportAgain = vi
+      .fn(() => bytes('v2'))
+      .mockImplementationOnce(() => {
+        throw new Error('still no room');
+      });
+    queue.persist(bytes('v1'));
+    queue.exportFailed('no room', exportAgain);
+    disk.next().fail();
+    await queue.idle();
+
+    await expect(queue.flush()).rejects.toThrow('SAVE_FAILED');
+    expect(queue.status()).toMatchObject({ failed: true, error: new Error('still no room') });
+    const flushed = queue.flush();
+    await disk.finishAll();
+    await flushed;
+    expect(disk.started).toEqual(['v1', 'v2']);
+    expect(queue.failed()).toBe(false);
+  });
+
   it('stops notifying a listener after it unsubscribes', async () => {
     const disk = fakeDisk();
     const queue = createPersistQueue(disk.write);

@@ -1,6 +1,6 @@
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import initSqlJs, { type Database as SqlJsDatabase } from 'sql.js';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import journal from '../migrations/meta/_journal.json';
 import { listAppointments } from './appointments';
 import { listCustomers } from './customers';
@@ -229,6 +229,81 @@ describe('openDatabase', () => {
         "INSERT INTO people (id, name, role, team_id, created_at, updated_at) VALUES ('p', 'A', 'RM', 'missing', 'x', 'x')",
       ),
     ).toThrow(/FOREIGN KEY/);
+  });
+});
+
+const OUT_OF_MEMORY = new Error('out of memory');
+
+/** No array the size of a database file fits in memory from here on, until `unstubAllGlobals`. */
+function noRoomForAFile() {
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const construct = (type: typeof Uint8Array, args: [number]) => {
+    if (args[0] > 50_000) throw OUT_OF_MEMORY;
+    return Reflect.construct(type, args) as Uint8Array;
+  };
+  vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
+}
+
+/** Memory runs out once sql.js copies the file of `db`, not before; `then` runs as it failed. */
+function failTheCopy(db: Database, then?: () => void) {
+  const copy = db.sqlite.export.bind(db.sqlite);
+  return vi.spyOn(db.sqlite, 'export').mockImplementationOnce(() => {
+    noRoomForAFile();
+    try {
+      return copy();
+    } finally {
+      then?.();
+    }
+  });
+}
+
+// sql.js closes the database to copy its file and leaves it closed when the copy fails (T-670).
+describe('an export out of memory', () => {
+  it.each([
+    ['before the copy, which it does not start', 0],
+    ['at the copy', 1],
+  ])(
+    '%s: transaction() throws that error, the change stays, the database open',
+    async (_, copies) => {
+      const persist = vi.fn();
+      const db = await openDatabase({ persist });
+      const copy = copies ? failTheCopy(db) : vi.spyOn(db.sqlite, 'export');
+      if (!copies) noRoomForAFile();
+
+      const created = Promise.resolve().then(() => createTeam(db, { name: 'Sao Mai' }));
+      await expect(created).rejects.toBe(OUT_OF_MEMORY);
+      expect(copy).toHaveBeenCalledTimes(copies);
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(listTeams(db)).toHaveLength(1);
+      const pragmas = 'SELECT * FROM pragma_foreign_keys, pragma_recursive_triggers';
+      expect(db.sqlite.exec(pragmas)[0]!.values).toEqual([[1, 1]]);
+
+      vi.unstubAllGlobals();
+      createTeam(db, { name: 'Hừng Đông' });
+      const saved = await openDatabase({ bytes: persist.mock.lastCall![0] as Uint8Array });
+      expect(listTeams(saved)).toHaveLength(2);
+    },
+  );
+
+  it('is the error to report when the database cannot open again either, and stays closed', async () => {
+    const staysClosed = (db: Database) => {
+      const handle = db.sqlite as unknown as { handleError(): void };
+      failTheCopy(db, () =>
+        vi.spyOn(handle, 'handleError').mockImplementationOnce(() => {
+          throw new Error('unable to open database file');
+        }),
+      );
+    };
+    const older = (await openDatabase({ migrations: MIGRATIONS.slice(0, -1) })).export();
+    const migrated = openDatabase({ bytes: older, persist: vi.fn(), check: staysClosed });
+    await expect(migrated).rejects.toBe(OUT_OF_MEMORY);
+
+    vi.unstubAllGlobals();
+    const db = await openDatabase();
+    staysClosed(db);
+    expect(() => db.export()).toThrow(OUT_OF_MEMORY);
+    // Never through its freed pointer, which a database opened since may have got.
+    expect(() => db.sqlite.exec('SELECT 1')).toThrow();
   });
 });
 

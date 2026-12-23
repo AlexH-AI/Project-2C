@@ -28,7 +28,7 @@ import {
   type CalendarDate,
   type CurrencyCode,
 } from '@p2c/domain';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { errorMessage, t } from '../i18n';
 import { appLanguage, dataCurrency, setDataCurrency } from '../i18n/language';
 import {
@@ -115,8 +115,21 @@ async function fileIn(currency: 'USD' | 'VND'): Promise<Uint8Array> {
   return db.export();
 }
 
+const OUT_OF_MEMORY = new Error('out of memory');
+
 function outOfMemory(): never {
-  throw new Error('out of memory');
+  throw OUT_OF_MEMORY;
+}
+
+/**
+ * No array the size of a database file fits in memory from here on, until `unstubAllGlobals`. As in
+ * the test of `openDatabase` (packages/db), whose code no app test may import.
+ */
+function noRoomForAFile() {
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const construct = (type: typeof Uint8Array, args: [number]) =>
+    args[0] > 50_000 ? outOfMemory() : (Reflect.construct(type, args) as Uint8Array);
+  vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
 }
 
 /** Where a database just opened runs out of memory: from its first query on. */
@@ -130,18 +143,14 @@ const beforeTheCopy = (db: Database) => {
 };
 
 /**
- * At the copy of its file, as sql.js really fails there: it closes the database to copy the file
- * and opens it again after, so the database stays closed and closing it again throws.
+ * At the copy of its file, as sql.js really fails there: it closes the database to copy the file,
+ * and opens it again only after.
  */
 const atTheCopy = (db: Database) => {
   const exported = db.sqlite.export.bind(db.sqlite);
-  vi.spyOn(db.sqlite, 'export').mockImplementation(() => {
-    vi.stubGlobal('Uint8Array', outOfMemory);
-    try {
-      return exported();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  vi.spyOn(db.sqlite, 'export').mockImplementationOnce(() => {
+    noRoomForAFile();
+    return exported();
   });
 };
 
@@ -163,9 +172,10 @@ async function refusedOutOfMemory(
     return db;
   });
   try {
-    await expect(call()).rejects.toThrow('out of memory');
+    await expect(call()).rejects.toBe(OUT_OF_MEMORY);
   } finally {
     vi.mocked(openDatabase).mockImplementation(open);
+    vi.unstubAllGlobals();
   }
   expect(opened).toHaveLength(1);
   return opened[0]!;
@@ -513,6 +523,19 @@ describe('openAppData', () => {
     // The save of the migration, had it been let go, would run by then.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(events).toEqual(['backup']);
+  });
+
+  it('does not start, nor write, when the file of a migration cannot be exported (T-670)', async () => {
+    const older = await openAtVersion(LATEST_SCHEMA_VERSION - 1);
+    const { storage, events } = memoryStorage(older.export());
+    const { openDatabase: open } = await vi.importActual<typeof import('@p2c/db')>('@p2c/db');
+    vi.mocked(openDatabase).mockImplementationOnce((options) =>
+      open({ ...options, check: atTheCopy }),
+    );
+
+    await expect(openAppData({ storage, today: () => TODAY })).rejects.toBe(OUT_OF_MEMORY);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual([]);
   });
 
   it('never backs up a file it cannot open, so a damaged file is never the newest backup', async () => {
@@ -1459,6 +1482,60 @@ describe('the data file card', () => {
     await app.saves.flush();
     expect(app.saves.status()).toMatchObject({ failed: false, error: undefined });
     expect(saves).toHaveLength(2);
+  });
+
+  it.each([
+    ['before sql.js copies it', noRoomForAFile],
+    ['as sql.js copies it', atTheCopy],
+  ])(
+    'a change whose file has no room in memory, %s, is a save that failed: it stays, in open data, and "Thử lại" saves it once there is room (T-670)',
+    async (_, breaks) => {
+      const { storage, saves } = memoryStorage();
+      const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
+      await app.saves.idle();
+      const { lastSave } = app.saves.status();
+      const revision = app.revision();
+      breaks(app.db());
+
+      const team = app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+      expect(listTeams(app.db())).toContainEqual(team);
+      expect(app.revision()).toBe(revision + 1);
+      expect(app.saves.status()).toEqual({
+        saving: false,
+        failed: true,
+        error: OUT_OF_MEMORY,
+        lastSave,
+      });
+
+      await expect(app.saves.flush()).rejects.toThrow('SAVE_FAILED');
+      expect(app.saves.status().error).toBe(OUT_OF_MEMORY);
+      expect(saves).toHaveLength(1);
+      const orphan = "INSERT INTO team_targets VALUES ('none', '2026-09', 1, 'x', 'x')";
+      expect(() => app.db().sqlite.run(orphan)).toThrow(/FOREIGN KEY/);
+
+      vi.unstubAllGlobals();
+      await app.saves.flush();
+      expect(app.saves.failed()).toBe(false);
+      const saved = await openDatabase({ bytes: saves[1] });
+      expect(teamNames(saved)).toEqual(['Sao Mai', 'Seed 27/09/2026']);
+    },
+  );
+
+  it('saves a change that could not be exported with the next one (T-670)', async () => {
+    const { storage, saves } = memoryStorage();
+    const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
+    noRoomForAFile();
+    app.run((db) => createTeam(db, { name: 'Sao Mai' }));
+    // The save of the data as it opened, queued before, misses that change.
+    await app.saves.idle();
+    expect([saves.length, app.saves.failed()]).toEqual([1, true]);
+
+    vi.unstubAllGlobals();
+    app.run((db) => createTeam(db, { name: 'Hừng Đông' }));
+    await app.saves.idle();
+    expect([saves.length, app.saves.failed()]).toEqual([2, false]);
+    const saved = await openDatabase({ bytes: saves[1] });
+    expect(teamNames(saved)).toEqual(['Hừng Đông', 'Sao Mai', 'Seed 27/09/2026']);
   });
 
   it('counts a replace as saving until the new data is saved, so a flush waits for it (review of PR 125)', async () => {
