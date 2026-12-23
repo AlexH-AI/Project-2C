@@ -140,12 +140,12 @@ describe('isDocsOnly', () => {
     expect(isDocsOnly(['docs/a/b.png', 'CLAUDE.md', 'packages/db/README.md'])).toBe(true);
   });
 
-  it('treats a package CLAUDE.md as code: pnpm verify checks its codemap block (DR-74)', () => {
+  it('treats a package CLAUDE.md as code: pnpm verify checks its size (DR-74, T-682)', () => {
     expect(CODEMAP_DOCS).toContain('packages/ai/CLAUDE.md');
     for (const path of CODEMAP_DOCS) expect(isDocsOnly(['docs/a.md', path])).toBe(false);
   });
 
-  it('lists the CLAUDE.md of every package that tools/codemap.mjs writes', () => {
+  it('lists the CLAUDE.md of every package that tools/codemap.mjs checks', () => {
     expect(CODEMAP_DOCS).toEqual(CODEMAP_PACKAGES.map((pkg) => `${pkg}/CLAUDE.md`));
   });
 
@@ -414,6 +414,23 @@ describe('longDecisions: a decision of PROJECT-STATE is one line of 300 characte
     expect(at({ patch: null, text: '' })).toEqual([
       'Could not read what the PR adds to the decisions of docs/PROJECT-STATE.md: check by hand.',
     ]);
+    expect(at(undefined)).toEqual([]);
+  });
+});
+
+describe('mergeBlockers: the root CLAUDE.md stays small (T-682)', () => {
+  const files = [{ path: 'CLAUDE.md' }];
+  const at = (rootGuide) =>
+    mergeBlockers(pr({ files, statusCheckRollup: [], rootGuide }), ctx({ owner: true }));
+
+  it('blocks a PR that leaves it over 12 000 characters, the Owner asking or not', () => {
+    expect(at('ế'.repeat(12000))).toEqual([]);
+    expect(at('ế'.repeat(12001))).toEqual([
+      'CLAUDE.md is 12001 characters at the head, at most 12000: a rule of one area or one role goes to its rules file, skill or doc, CLAUDE.md only points there (T-682).',
+    ]);
+  });
+
+  it('asks nothing of a PR that leaves it alone', () => {
     expect(at(undefined)).toEqual([]);
   });
 });

@@ -23,7 +23,7 @@ const EXE_CHECK = 'Build portable exe';
 export const VERIFY_CHECK = 'Verify (lint, typecheck, unit, boundaries)';
 export const TESTED_BASE = 'Tested base';
 
-// Package CLAUDE.md files hold the export map that `pnpm verify` checks (tools/codemap.mjs),
+// `pnpm verify` checks the size of the package CLAUDE.md files (tools/codemap.mjs --check),
 // so a change to them is code (part of CODE_DOCS below). Same order as
 // CODEMAP_PACKAGES of tools/codemap-core.mjs (a test checks), not imported: merge-pr would load
 // TypeScript for it.
@@ -95,6 +95,11 @@ export function longDecisions({ patch, text }) {
   }
   return long;
 }
+
+// The rules every session loads. It grew from 5 500 to 26 000 characters in three months with
+// nothing to stop it (T-682), and a PR that only writes it runs no CI, so merge-pr holds its size.
+export const ROOT_GUIDE = 'CLAUDE.md';
+const ROOT_GUIDE_MAX = 12000;
 
 /**
  * The PR's file paths, a renamed file under its old path too (code renamed to docs/ is code),
@@ -246,8 +251,9 @@ export function mergeSteps(pr, { owner, mode }) {
  * Every reason merge-pr must not merge the PR; empty means it may.
  * `pr` is `gh pr view --json` output (with `body`: a PR of auto-issues or agy-issues needs the
  * final REVIEW of its head, ADR-0001 M17, M20, M22) with `files` read in full (REST) as
- * [{ path, previousPath }], previousPath null unless renamed, and `projectState` for longDecisions
- * when it changes that file; `ctx` is { owner,
+ * [{ path, previousPath }], previousPath null unless renamed, `projectState` for longDecisions when
+ * it changes that file, and `rootGuide`, the text of ROOT_GUIDE at the head, when it changes that
+ * one; `ctx` is { owner,
  * mode: 'squash'|'merge', stacked: numbers of open PRs based on this branch, baseMerged: when
  * base is not main, testedBase: the SHA of the base CI tested (TESTED_BASE), null when unknown,
  * mainSince: the base's commits read since testedBase, as [{ sha, files }], mainTotal: how many
@@ -300,6 +306,12 @@ export function mergeBlockers(
         `${PROJECT_STATE} line ${long.join(', ')}: a decision is one line of at most ${DECISION_MAX} characters (ADR-0001 M23), the story goes to the "Quyết định Owner" comment.`,
       );
   }
+
+  const guide = pr.rootGuide?.length ?? 0;
+  if (guide > ROOT_GUIDE_MAX)
+    blockers.push(
+      `${ROOT_GUIDE} is ${guide} characters at the head, at most ${ROOT_GUIDE_MAX}: a rule of one area or one role goes to its rules file, skill or doc, ${ROOT_GUIDE} only points there (T-682).`,
+    );
 
   if (!docsOnly) {
     const rollup = pr.statusCheckRollup ?? [];

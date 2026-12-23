@@ -11,7 +11,7 @@ Thư mục dữ liệu của app (`platform::data_dir`, module `src-tauri/src/pl
 
 ## File hay tìm
 
-- Màn hình: `src/routes/` (không có `src/screens/`); màn lớn có thư mục con; route → màn: bảng dưới, chọn màn ở `src/routes/Screen.tsx`, hash / thứ tự sidebar ở `src/shell/routes.ts`.
+- Màn hình: `src/routes/` (không có `src/screens/`); màn lớn có thư mục con; route → màn: `node tools/codemap.mjs desktop`, chọn màn ở `src/routes/Screen.tsx`, hash / thứ tự sidebar ở `src/shell/routes.ts`.
 - Logic thuần của màn (có unit test): `*-view.ts`, `*-form.ts` cạnh component.
 - Thiết lập ban đầu (G-08b): `src/setup/SetupScreen.tsx` (ba màn, đứng ngoài `App` như trang lỗi khởi động; `main.tsx` vẽ khi `startAppData` trả `setup`) + `setup-view.ts`; chữ theo ngôn ngữ của bước 1 qua `tIn` của `src/i18n/index.ts`.
 - Vỏ: `src/shell/` (`AppShell`, `Sidebar`, góc nhìn `scope.ts` + `ScopeContext`, `ErrorBoundary`, `CloseGuard`).
@@ -27,35 +27,4 @@ Thư mục dữ liệu của app (`platform::data_dir`, module `src-tauri/src/pl
 
 ## Bản đồ route và export
 
-Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `pnpm verify` báo đỏ khi lệch code. Cột view: file `*-view.ts` mà màn import trực tiếp.
-
-<!-- codemap:start -->
-### Route
-
-| route | screen | view |
-|---|---|---|
-| `overview` | `src/routes/Overview.tsx` | `src/routes/overview/cumulative-view.ts`, `src/routes/overview/overview-view.ts`, `src/routes/overview/stage-view.ts`, `src/routes/overview/team-compare-view.ts`, `src/routes/reports/reports-view.ts` |
-| `appointments` | `src/routes/appointments/AppointmentsScreen.tsx` | `src/routes/customers/kyc-view.ts`, `src/routes/appointments/appointments-view.ts` |
-| `customers` | `src/routes/customers/CustomersScreen.tsx` | `src/routes/customers/customers-view.ts` |
-| `forecast` | `src/routes/forecast/ForecastScreen.tsx` | `src/routes/money-view.ts`, `src/routes/overview/overview-view.ts`, `src/routes/team/team-view.ts`, `src/routes/forecast/forecast-view.ts` |
-| `reports` | `src/routes/reports/ReportsScreen.tsx` | `src/routes/overview/overview-view.ts`, `src/routes/reports/brief-view.ts`, `src/routes/reports/ledger-view.ts`, `src/routes/reports/reports-view.ts` |
-| `team` | `src/routes/team/TeamScreen.tsx` | `src/routes/money-view.ts`, `src/routes/team/team-view.ts` |
-| `settings` | `src/routes/Settings.tsx` | `src/routes/money-view.ts` |
-| `customer` | `src/routes/customers/CustomerProfile.tsx` | `src/routes/customers/customers-view.ts`, `src/routes/customers/kyc-view.ts` |
-| `rm` | `src/routes/team/RmPage.tsx` | `src/routes/overview/overview-view.ts`, `src/routes/team/rm-view.ts` |
-
-### Export
-
-- `src/` — App.tsx, main.tsx
-- `src/data/` — AppDataContext.tsx, ai-analysis.ts, ai-jobs.ts, ai-tauri.ts, app-data.ts, demo-snapshot.ts, listeners.ts, persist-queue.ts, tables.ts, tauri-storage.ts, today.ts
-- `src/i18n/` — en.ts, index.ts, language.ts, message.ts, vi.ts
-- `src/routes/` — ConfirmWordDialog.tsx, KpiFigure.tsx, MoneyField.tsx, Overview.tsx, RestoreDialog.tsx, Screen.tsx, Settings.tsx, SettingsAi.tsx, SettingsBackup.tsx, SettingsDataFile.tsx, SettingsTrash.tsx, ViewingBar.tsx, ai-error-view.ts, backup-file-view.ts, classes.ts, date-range.ts, date-text.ts, i18n-node.ts, money-view.ts, period-labels.ts, period-scope.ts, search-list.tsx, search-rank.ts, settings-ai-view.ts, stage-badge.tsx, team-rm-table.ts, trash-view.ts
-- `src/routes/appointments/` — AppointmentAi.tsx, AppointmentDialog.tsx, AppointmentsScreen.tsx, DeleteAppointmentDialog.tsx, EditOutcomeDialog.tsx, MetFields.tsx, OutcomeDialog.tsx, RescheduleDialog.tsx, RescheduleFields.tsx, YearGrid.tsx, appointment-ai-view.ts, appointment-form.ts, appointments-view.ts, outcome-form.ts
-- `src/routes/customers/` — CustomerAppointments.tsx, CustomerDialogs.tsx, CustomerKyc.tsx, CustomerPolicies.tsx, CustomerProfile.tsx, CustomerSearch.tsx, CustomersScreen.tsx, KycDialogs.tsx, KycExtraction.tsx, KycHistory.tsx, KycIntelligence.tsx, KycWebSession.tsx, PolicyDialogs.tsx, ai-panel-view.ts, customer-search.ts, customers-view.ts, extraction-view.ts, kyc-view.ts, policy-form.ts, use-ai-job.ts
-- `src/routes/forecast/` — ForecastDays.tsx, ForecastMissing.tsx, ForecastScreen.tsx, ForecastTable.tsx, forecast-file.ts, forecast-view.ts
-- `src/routes/overview/` — ChartBoundary.tsx, CumulativeLine.tsx, Highlights.tsx, OverviewTiles.tsx, StageBlock.tsx, TeamCompare.tsx, cumulative-chart.ts, cumulative-view.ts, highlight-links.ts, highlight-text.ts, overview-view.ts, stage-chart.ts, stage-view.ts, team-compare-view.ts
-- `src/routes/reports/` — BriefPages.tsx, LedgerView.tsx, ReportExport.tsx, ReportsScreen.tsx, brief-view.ts, forecast-workbook.ts, ledger-view.ts, paper-workbook.ts, print-brief.ts, report-export-view.ts, report-workbook.ts, reports-view.ts, test-support.ts, trend-view.ts
-- `src/routes/team/` — Boundary.tsx, PersonDialogs.tsx, RmPage.tsx, RmSearch.tsx, TeamDialogs.tsx, TeamLook.tsx, TeamScreen.tsx, rm-search.ts, rm-view.ts, team-view.ts
-- `src/setup/` — SetupScreen.tsx, setup-view.ts
-- `src/shell/` — AppShell.tsx, Brand.tsx, CloseGuard.tsx, CommandPalette.tsx, ErrorBoundary.tsx, HeadsUp.tsx, NameMask.tsx, RmPicker.tsx, SaveWarning.tsx, ScopeContext.tsx, ScopePicker.tsx, ScreenBar.tsx, Sidebar.tsx, StartupError.tsx, Toasts.tsx, background-jobs.ts, block-reload.ts, close-guard.ts, command-palette.ts, heads-up.ts, name-mask.ts, open-link.ts, palette-commands.ts, platform.ts, routes.ts, scope-menu.ts, scope.ts, screen-bar.ts, screen-error.ts, startup-error.ts, toast-queue.ts, trash-undo.ts, useRoute.ts
-<!-- codemap:end -->
+Trước khi viết màn, component hay hàm mới, xem đã có chưa: `node tools/codemap.mjs desktop` in bảng route → màn → file `*-view.ts` mà màn import trực tiếp, rồi mọi file và export, đọc thẳng từ code.

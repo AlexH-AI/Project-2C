@@ -1,20 +1,34 @@
-// Pure helpers for tools/codemap.mjs: the export map written into each package's CLAUDE.md
-// (#287). No file I/O here, so they are unit-tested in codemap-core.test.mjs.
+// Pure helpers for tools/codemap.mjs: the export map of a package, printed on demand (#287, T-682),
+// and the size limit of its CLAUDE.md. No file I/O here, so they are unit-tested in
+// codemap-core.test.mjs.
 
 import ts from 'typescript';
 
+/** The packages the command takes, by the name it takes them by. */
+export const PACKAGE_DIRS = new Map([
+  ['domain', 'packages/domain'],
+  ['db', 'packages/db'],
+  ['ai', 'packages/ai'],
+  ['ui', 'packages/ui'],
+  ['desktop', 'apps/desktop'],
+]);
+
 /**
- * Packages whose CLAUDE.md holds a codemap block. Their CLAUDE.md is code: keep CODEMAP_DOCS (part
- * of CODE_DOCS) in tools/pr-core.mjs and the `paths` filter of .github/workflows/ci.yml in step
- * (tests check both).
+ * Packages with a CLAUDE.md of their own, whose size `pnpm verify` checks. Those files are code:
+ * keep CODEMAP_DOCS (part of CODE_DOCS) in tools/pr-core.mjs and the `paths` filter of
+ * .github/workflows/ci.yml in step (tests check both).
  */
-export const CODEMAP_PACKAGES = [
-  'packages/domain',
-  'packages/db',
-  'packages/ai',
-  'packages/ui',
-  'apps/desktop',
-];
+export const CODEMAP_PACKAGES = [...PACKAGE_DIRS.values()];
+
+// Claude Code loads the whole CLAUDE.md of a package into context at the first file it reads
+// there, so the file holds only what someone wrote by hand and nothing that grows with the code.
+export const GUIDE_MAX = 8000;
+
+/** The guides `[{ path, text }]` over GUIDE_MAX characters (LF, as git holds them). */
+export const longGuides = (guides) =>
+  guides
+    .map(({ path, text }) => ({ path, length: text.replace(/\r\n/g, '\n').length }))
+    .filter(({ length }) => length > GUIDE_MAX);
 
 export function parseSource(fileName, text) {
   const kind = fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
@@ -92,42 +106,15 @@ function byDirectory(files) {
 
 /**
  * Markdown list of the files and what they export: a line per directory, under it one line per
- * file with its values, then its types after one "types" (T-617: shorter than a path and a
- * "type" on every line, so the map keeps room for new exports). Over `limit` characters, it
- * falls back to one line per directory listing file names only, so the CLAUDE.md that Claude
- * Code loads into context stays small.
+ * file with its values, then its types after one "types" (T-617).
  */
-export function renderExportMap(files, limit = Infinity) {
-  const dirs = byDirectory(files);
-  const full = dirs
+export function renderExportMap(files) {
+  return byDirectory(files)
     .flatMap(([dir, list]) => [
       `- \`${dir}\``,
       ...list.map((f) => `  - \`${f.name}\` — ${describeFile(f)}`),
     ])
     .join('\n');
-  if (full.length <= limit) return full;
-  return dirs
-    .map(([dir, list]) => `- \`${dir}\` — ${list.map((f) => f.name).join(', ')}`)
-    .join('\n');
-}
-
-export const START = '<!-- codemap:start -->';
-export const END = '<!-- codemap:end -->';
-
-const count = (text, marker) => text.split(marker).length - 1;
-
-/** `content` (made LF) with `block` between the markers; the hand-written rest is kept. */
-export function replaceBlock(content, block) {
-  const text = content.replace(/\r\n/g, '\n');
-  for (const marker of [START, END]) {
-    const n = count(text, marker);
-    if (n === 0) throw new Error(`missing ${marker}`);
-    if (n > 1) throw new Error(`${marker} must appear once (found ${n})`);
-  }
-  const from = text.indexOf(START);
-  const to = text.indexOf(END);
-  if (to < from) throw new Error(`${START} must come before ${END}`);
-  return `${text.slice(0, from)}${START}\n${block}\n${text.slice(to)}`;
 }
 
 /** The `SECTIONS` array of shell/routes.ts: sidebar screens in sidebar order. */

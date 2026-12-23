@@ -28,32 +28,4 @@ Drizzle trên sql.js ở mọi nơi (ADR-0016): một DB SQLite trong bộ nhớ
 
 ## Bản đồ export
 
-Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `pnpm verify` báo đỏ khi lệch code.
-
-<!-- codemap:start -->
-- `src/`
-  - `ai-analyses.ts` — recordAiAnalysis, analysisLabelsFit, analysisContentFits, listAiAnalyses; types NewAiAnalysis, AiAnalysisRecord, AiAnalysisState, AiAnalysisReminder, AiAnalysisView, AnalysisFields
-  - `appointments.ts` — listAppointments, scheduleAppointment, recordMeetingOutcome, recordOutcomeWithNext, editMeetingOutcome, rescheduleAppointment, setExpectedCaseSize, softDeleteAppointment, restoreAppointment, checkRestoreAppointment, restoreStageMove; types AppointmentTrigger, AppointmentRecord, NewAppointment, Rescheduling, MeetingOutcome, NextAppointment, AppointmentDetails
-  - `backup-validation.ts` — validateBackupValues, validateBackupInvariants, checkCodeIsText, storedKycHash, dataTables
-  - `backup.ts` — BACKUP_FORMAT, MAX_BACKUP_BYTES, MAX_BACKUP_MB, backupTooLarge, exportBackup, importBackup; types ImportedBackup, ImportBackupOptions
-  - `common.ts` — cleanText, cleanNote, storable, requireChoice, requireName, optionalText, sqlTexts, readsBackAsIs, isLabel, stampDeleted, storedDate, today, storedPastDate, nextSeq, isFee, requireAmount, requireRm, selectRows, prepared, rowInsert, findRow, requireRow, liveRow, updateRow, liveCustomer, lastSeq
-  - `counts.ts` — countRecords, countCustomerRecords; types RecordCounts, CustomerRecordCounts
-  - `customers.ts` — listCustomers, getCustomer, listStageTransitions, createCustomer, updateCustomerProfile, previewHandover, previewCustomerProfile, changeStageManually, softDeleteCustomer, restoreCustomer, checkRestoreCustomer, appendTransition, checkTransition, requireStage, stagesOfDay, withdrawAppointmentTransition, meetingKeepingMove, transitionWithdrawnAt, reinstateTransition; types Gender, BirthDate, CustomerRecord, CustomerProfile, NewCustomer
-  - `database.ts` — openDatabase, assertSupported, migrate; types OpenDatabaseOptions, Sources, Database
-  - `errors.ts` — DB_ERROR_CODES, DbError; types DbErrorCode
-  - `ids.ts` — cryptoFill, ulid, encodeBase32; types RandomFill
-  - `index.ts` — re-exports ./database, ./migrations, ./backup, ./counts, ./errors, ./team, ./customers, ./appointments, ./policies, ./kyc, ./seed, ./schema, ./ai-analyses, ./trash, ./purge, ./settings
-  - `kyc.ts` — getKycProfile, listKycVersions, listKycVersionFacts, listKycRecordingOrder, addKycNote, recordKycNote, confirmKycFact, markKycConflict, resolveKycConflict, recordProfileFacts, previewProfileFacts, profileFactValue, normalizeKycValue; types KycSource, KycNoteRecord, KycFactRecord, KycProfileRecord, KycVersionRecord, KycFactCommand, KycChange, KycNoteFact, ProfileFields, ProfileKycPreview
-  - `migrations.ts` — MIGRATIONS, latestVersion, LATEST_SCHEMA_VERSION; types Migration
-  - `person-references.ts` — PERSON_REFERENCE_KINDS, POINTS_TO, quotedKinds, PERSON_REFERENCES; types PersonReferenceKind
-  - `policies.ts` — listPolicies, submitPolicy, issuePolicy, updatePolicy, cancelPolicy, softDeletePolicy, restorePolicy, checkRestorePolicy; types NewPolicy, PolicyChanges
-  - `purge.ts` — previewPurge, purgeTrash, keptRecords; types KeptBy, KeptRecord, PurgeCounts, PurgePlan
-  - `schema.ts` — teams, people, settings, schemaMigrations, CUSTOMER_STAGES, GENDERS, APPOINTMENT_TRIGGERS, customers, appointments, appointmentCoordinators, stageTransitions, policies, teamTargets, KYC_NOTE_SOURCES, kycNotes, kycFacts, kycVersions, AI_ANALYSIS_MODES, AI_ANALYSIS_GATES, AI_ANALYSIS_STATUSES, AI_ANALYSIS_PROVIDERS, AI_ANALYSIS_REASONING, aiAnalyses
-  - `seed-data-en.ts` — ENGLISH_SAMPLE
-  - `seed-data.ts` — STARTING_STAGES, BIRTH_DATE_KINDS, OUTCOMES, MOVES, TRIGGERS, TEAM_LOOKS, APPOINTMENT_TIMES, KYC_TOPICS, VIETNAMESE_SAMPLE; types Weighted, NoteField, SampleSet
-  - `seed.ts` — seedDemoData; types SeedOptions, SeedScale
-  - `settings.ts` — getSetting, putSetting, getCurrency, setCurrency
-  - `team.ts` — listTeams, listPeople, personUsage, ownsRecords, isPersonInUse, createTeam, updateTeam, isTeamLook, softDeleteTeam, restoreTeam, checkRestoreTeam, listTeamTargets, setTeamTarget, isTargetMonth, checkTargetAmount, createPerson, updatePerson, softDeletePerson, restorePerson, checkRestorePerson; types PersonUsage, TeamInput, PersonInput
-  - `test-support.ts` — setup, clockSetBack, errorOf, codeOf, d, byId, stageAtEndOfDay
-  - `trash.ts` — listTrash; types TrashRef, TrashOwner, TrashEffect, TrashBlock, TrashRow
-<!-- codemap:end -->
+Trước khi viết hàm hay kiểu mới, xem đã có chưa: `node tools/codemap.mjs db` in mọi file và export của package, đọc thẳng từ code.
