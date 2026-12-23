@@ -521,7 +521,7 @@ Diễn biến cùng ngày:
      - **Khi nào:** sau mỗi lần gom sổ.
      - **Cách làm:** một PR docs có review dời nguyên văn các mục RESOLVED của sổ sang một file lưu trữ mới `docs/state/archive/review-notes-resolved-<ngày>.md`, như T-640 (#1939). Phần đầu file ghi SHA nguồn và khoảng dòng; phần dưới dòng `---` đúng byte của các mục; thân PR có script kiểm.
      - File lưu trữ không sửa sau khi merge. Review đóng phase đọc phần RESOLVED của sổ và mọi file lưu trữ.
-  4. **File nạp mỗi phiên** (`CLAUDE.md`, `.claude/rules/*.md`, skill): chữ viết mới ghi luật đang hiệu lực kèm mã (ví dụ "(M14)"). Xuất xứ, ngày, câu Owner và "trước đó…" ghi ở phụ lục theo luật 1. Chữ có sẵn viết lại sau G7, có bảng đối chiếu từng luật (kế hoạch 19/12/2026).
+  4. **File nạp mỗi phiên** (`CLAUDE.md`, `.claude/rules/*.md`, skill): chữ viết mới ghi luật đang hiệu lực kèm mã (ví dụ "(M14)"). Xuất xứ, ngày, câu Owner và "trước đó…" ghi ở phụ lục theo luật 1. Chữ có sẵn viết lại, có bảng đối chiếu từng luật (kế hoạch 19/12/2026 là sau G7; làm từ 23/12/2026, M24).
 - **Không đổi:**
   - PR sổ chỉ sửa file sổ vẫn không cần review (T-215);
   - báo cáo gốc của review đóng phase lưu nguyên văn ở `docs/reviews/raw/` (`CLAUDE.md`, M16);
@@ -534,7 +534,7 @@ Diễn biến cùng ngày:
   - Đưa báo cáo gốc ra khỏi `main` (nhánh lưu trữ, hay tệp nén ở GitHub Release): loại, trái luật lưu nguyên văn trong repo (`CLAUDE.md`, M16).
   - Ghi sổ thành GitHub Issue: loại. Người review thứ hai đọc sổ trong repo khi không có mạng; đổi chỗ đó là cổng G6.
   - Dời cả phần ACCEPTED: loại, vì `review-pr` đối chiếu OPEN và ACCEPTED trước khi ghi một mục là mới.
-- **Sau G7** (kế hoạch đã chốt, chưa có Issue; Owner đổi ngày 23/12/2026: làm trước G7, xem M24):
+- **Sau G7** (kế hoạch đã chốt; Owner đổi ngày 23/12/2026: làm trước G7. Phần `CLAUDE.md` và trần cỡ: M24; phần còn lại: #2075 spec theo miền, #2076 lệnh chọn bước, #2077, #2078, #2079 skill mỏng):
   - viết lại `CLAUDE.md` có bảng đối chiếu, dời luật theo vùng sang `.claude/rules/`. `agy` và người review thứ hai không tự nạp `.claude/rules/` theo `paths:` (Neon nêu ngày 19/12/2026): skill `agy-issues` liệt kê tên từng file rules phải đọc, nên thêm file rules thì sửa cả danh sách đó, hay giữ một bảng định tuyến "vùng file → file rules" ở `CLAUDE.md`;
   - skill mỏng, phần ngoại lệ tách ra `references/`;
   - lệnh chọn bước tiếp của pipeline viết thành code có test;
@@ -598,9 +598,9 @@ Owner 22/12/2026, chat ở Home PC, sau khi Claude đo số PR docs: "không c�
 
 **Cách làm luật 5–8 (T-667 #2038):** `tools/notes-collect.mjs` gom ghi chú từ mọi vòng REVIEW của các PR merge sau dòng mốc ở đầu sổ, dòng sai khuôn là lỗi; `tools/notes-for.mjs` in kèm ghi chú chưa vào sổ; `merge-pr` chặn PR thêm một dòng quyết định quá 300 ký tự vào PROJECT-STATE (luật 2). Skill `auto-issues`, `agy-issues` (§2, §3.5–§3.7, §6), `review-pr` (§3.A, §4), `CLAUDE.md`, mẫu Issue / PR, `docs/agents/issue-tracker.md`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/commands/session-start.md`, spec §12 và đầu sổ ghi chú sửa theo.
 
-## Phụ lục — file nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ (M24 — G1, Owner quyết 23/12/2026 · T-682 #2071, T-683 #2072)
+## Phụ lục — file nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ (M24 — Accepted G1, Owner duyệt 23/12/2026 · T-682 #2071, T-683 #2072)
 
-Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2072. Phụ lục này làm phần `CLAUDE.md` và phần trần cỡ của gạch "Sau G7" (M21), trước G7.
+Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2072; Owner duyệt G1: https://github.com/AlexH-AI/Project-2C/pull/2074#issuecomment-7999498380. Phụ lục này làm phần `CLAUDE.md` và phần trần cỡ của gạch "Sau G7" (M21), trước G7.
 
 - **Số đo** (`main` `1701f9d0`): `CLAUDE.md` gốc 26.232 ký tự (26/09/2026: khoảng 5.500), nạp ở mọi phiên; `CLAUDE.md` của năm package 7.781–7.991 trên trần 8.000, trong đó 33–75% là bản đồ export sinh từ code. Thêm một export ở `packages/ai` là bản đồ rút gọn mà `pnpm verify` vẫn xanh; một hàm test của `packages/db` bị chép hai bản để tránh thêm export.
 - **Luật:**

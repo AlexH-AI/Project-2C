@@ -10,7 +10,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
 | Bản đồ tài liệu · kế hoạch · quyết định | `docs/README.md` · `docs/PROJECT-PLAN.md` · `docs/decisions/` (ADR), `docs/PROJECT-STATE.md` |
 | Ghi chú review chưa sửa | `docs/state/review-notes.md` (sổ) |
 
-**Quy ước theo vùng**, đọc trước khi sửa hay review. Claude Code tự nạp; Neon, GPT tự mở:
+**Quy ước theo vùng**, đọc trước khi sửa hay review. Claude Code tự nạp file rules và `CLAUDE.md` của package khi đọc file trong vùng; `README.md` của mockup, `ci.md` cho nhãn build thì tự mở. Neon và GPT tự mở mọi file:
 
 | Vùng | File |
 |---|---|
@@ -37,6 +37,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
 
 ## Quy tắc Owner đã chốt
 
+- **Code đóng băng tới khi phát hành v1.0** (M13, K49): code chỉ đổi để sửa vấn đề chặn phát hành; không thêm hành vi, refactor hay công cụ pipeline. Owner đã mở cho đợt phản hồi dùng thử, bản Mac và các việc tài liệu, pipeline của M21; việc khác phải được Owner duyệt (G1).
 - **Nhãn UI hiểu theo nghĩa thường:** danh sách, bộ lọc, số đếm khớp đúng nghĩa của nhãn tiếng Việt và dòng mẫu trong mockup ("Các lần hẹn trước" = hôm nay trở về trước, không gồm lịch tương lai). Trái nhãn là lỗi, không phải phương án để hỏi; chỉ hỏi khi nhãn và mockup thật sự mâu thuẫn.
 - **Dữ liệu hiện là giả lập:** siết một luật thì áp ở mọi nơi (lệnh + kiểm khi nhập backup), Owner nạp lại dữ liệu. Không viết migration, cảnh báo hay UI cho dữ liệu cũ sai. Xem lại khi có đồng bộ hoặc dữ liệu khách hàng thật.
 - **Một nơi cho mỗi quyết định** (M21, M23): lời kể ở comment "Quyết định Owner (<dd/mm/yyyy>): …" của Issue / PR liên quan (quyết định nói trong chat thì Claude đăng trước). Repo chỉ giữ luật: quy trình ở phụ lục ADR-0001, thiết kế ở ADR hay spec của vùng, sản phẩm và lịch phát hành một dòng ≤ 300 ký tự ở `docs/PROJECT-STATE.md`. Nơi khác chỉ trỏ mã. Duyệt bảng Issue, thứ tự hàng, nhãn sổ, cỡ PR: không ghi vào repo. Không mở Issue chỉ để ghi quyết định.
@@ -59,7 +60,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
    - Cần `REVIEW: PASS` và CI xanh trên **đúng head**; head đổi thì review lại. `risk:low` → Claude tự merge; mức khác chờ Owner. Sửa tối đa 2 vòng rồi G8.
    - Nhãn `build-exe` + `build-mac` gắn **lúc tạo PR** khi đụng `apps/desktop/src-tauri/**`, Cargo, `rust-toolchain.toml`, `package.json`, `pnpm-lock.yaml`, `vite.config.*`, `tauri.conf.json`; riêng `build-mac` cả khi đụng `.github/workflows/macos.yml`.
    - PR chỉ sửa docs không chạy CI, trừ file trong `CODE_DOCS` của `tools/pr-core.mjs`. PR chỉ sửa sổ không cần review.
-   - `main` đi trước bản đã test → `gh pr update-branch <N>`, rồi CI và review lại.
+   - `main` có commit code sau bản mà CI đã test → `gh pr update-branch <N>`, rồi CI và review lại.
    - **Không bao giờ** push thẳng `main`, dùng `--no-verify`, bật auto-merge, hay merge PR code khi CI chưa xanh: server không ép CI, mình phải tự giữ.
    - Lệnh merge báo thay vì dọn (thay đổi chưa commit, commit chưa push) → báo Owner. Nhánh của PR cùng task đã đóng không merge → tự xóa cả remote lẫn local.
 6. Mỗi task một phiên mới (hoặc `/clear`).
