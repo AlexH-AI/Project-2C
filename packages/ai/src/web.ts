@@ -180,7 +180,7 @@ export function checkWebAnswer(session: WebSession, pasted: string): WebAnswerRe
   if (isBlankWebAnswer(pasted)) return { kind: 'unusable', reason: 'EMPTY' };
   if (codePointsOver(pasted, MAX_AI_RAW_OUTPUT)) return { kind: 'unusable', reason: 'TOO_LONG' };
   const { input, language = 'vi' } = session;
-  const attempts = [...session.attempts, checkAnalysisAnswer(input, pasted)];
+  const attempts = [...session.attempts, checkAnalysisAnswer(input, pasted, false, language)];
   const retry = nextRetry(attempts, language);
   if (retry !== null) {
     const { issues } = attempts.at(-1)!;

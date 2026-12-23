@@ -2,11 +2,14 @@
  * Every entry of the G5 §8 tables, read from the approved file (DR5-03): dropping an entry from
  * `blocklists.ts`, or changing its "Bỏ dấu" column, turns a case red; so does a word of an entry
  * that `text-match.ts` lists closed (§7 item 2, §12.4) and the file does not, or the other way.
+ * Below, the same for an English call: the 11 entries it leaves out and its own rows (English G5
+ * §3.1, §3.3–§3.6).
  */
-import { stripDiacritics } from '@p2c/domain';
+import { stripDiacritics, type Language } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import guide from '../../../docs/design/phase-5-prompts.md?raw';
-import { BLOCKLISTS } from './blocklists';
+import englishGuide from '../../../docs/design/phase-6-ai-tieng-anh.md?raw';
+import { BLOCKLISTS, ENGLISH_ROWS } from './blocklists';
 import { ZWSP } from './test-support';
 import { matchText } from './text-match';
 
@@ -20,12 +23,12 @@ const SECTIONS: readonly (readonly [Code, string])[] = [
 ];
 
 /** The table rows of a section, cells split at `|` but not at the escaped `\|` of a regex. */
-function rowsOf(heading: string): string[][] {
-  const start = guide.indexOf(heading);
-  const section = guide.slice(start, guide.indexOf('\n### ', start + heading.length));
+function rowsOf(heading: string, file = guide): string[][] {
+  const start = file.indexOf(heading);
+  const section = file.slice(start, file.indexOf('\n### ', start + heading.length));
   return section
     .split('\n')
-    .filter((line) => line.startsWith('|') && !line.startsWith('|---') && !line.startsWith('| Mục'))
+    .filter((line) => line.startsWith('|') && !/^\|(---| (Mục|Luật|#) \|)/.test(line))
     .map((line) =>
       line
         .slice(1, -1)
@@ -38,9 +41,9 @@ function rowsOf(heading: string): string[][] {
  * What each entry of `code` finds in `text`, as written there: entries one by one, so an entry
  * found where another is (the validator names that place once) still shows.
  */
-const foundIn = (code: Code, text: string) => {
+const foundIn = (code: Code, text: string, language: Language = 'vi') => {
   const match = matchText(text);
-  return BLOCKLISTS[code].flatMap((matcher) => {
+  return BLOCKLISTS[language][code].flatMap((matcher) => {
     const found = matcher(match);
     return found === null ? [] : [match.written.slice(found.start, found.end)];
   });
@@ -231,6 +234,351 @@ describe('BLOCKLISTS — one matcher for each entry of G5 §8', () => {
     // §8.2 b), the "pru" prefix, is a regex in the prose.
     const prefix = code === 'V4' ? 1 : 0;
 
-    expect(BLOCKLISTS[code]).toHaveLength(phrases + others + prefix);
+    expect(BLOCKLISTS.vi[code]).toHaveLength(phrases + others + prefix);
+  });
+});
+
+const ENGLISH_SECTIONS: readonly (readonly [Code, string])[] = [
+  ['V3', '### 3.3'],
+  ['V4', '### 3.4'],
+  ['V5', '### 3.5'],
+  ['V6', '### 3.6'],
+];
+
+/** The "Kiểu" column of §3.3–§3.6 as `blocklists.ts` names it. */
+const KINDS: Record<string, string> = {
+  cụm: 'phrases',
+  regex: 'accented',
+  'regex, bản gốc': 'original',
+};
+
+/** The rows of §3.3–§3.6, an item as its regex or phrases read out of the Markdown cell. */
+const ENGLISH = ENGLISH_SECTIONS.flatMap(([code, heading]) =>
+  rowsOf(heading, englishGuide).map(([id, item, kind]) => ({
+    code,
+    id: id!,
+    kind: KINDS[kind!]!,
+    item: item!.replace(/^`|`$/g, '').replaceAll('\\|', '|'),
+  })),
+);
+
+const ENGLISH_PHRASES = ENGLISH.filter((row) => row.kind === 'phrases').flatMap(({ code, item }) =>
+  item.split(' · ').map((entry) => ({ code, entry })),
+);
+
+/** `template` with each of `words` at its "_". */
+const fill = (template: string, words: string) =>
+  words.split('|').map((word) => template.replace('_', word));
+
+const PRODUCTS =
+  'insurance|assurance|cover|coverage|policy|policies|plan|plans|product|products|solution|solutions|protection';
+
+/** The names of E4-1b, out of its cell: `\b(State Farm|…)\b`. */
+const NAMES = ENGLISH.find((row) => row.id === 'E4-1b')!.item.slice('\\b('.length, -')\\b'.length);
+
+/**
+ * Texts for each regex of §3.3–§3.6, at least one for each branch: what the row finds is between
+ * « and »; a text without them goes through every row of its rule.
+ */
+const ENGLISH_SAMPLES: Record<string, readonly string[]> = {
+  'E3-2': fill('«_»', 'probability|probabilities|probable|probably|likelihood'),
+  'E3-3': ['the «odds» of agreement', 'they beat «odds» without help', 'at odds', 'odds with her'],
+  'E3-4': fill('«_»', 'likely|unlikely|likelier|likeliest'),
+  'E3-5': ['a «chance of» rain', 'the «chances that» they agree', 'a chance to meet'],
+  'E3-6': [
+    ...fill(
+      '«_ chance»',
+      'good|high|higher|low|lower|strong|slim|fair|better|greater|great|real|decent|little|no|every',
+    ),
+    '«good chances»',
+  ],
+  'E3-8': [
+    ...fill('«_ rate»', 'close|closing|conversion|win|success|hit'),
+    '«close rates»',
+    'the interest rate',
+  ],
+  'E3-9': [
+    ...fill('«_ the deal»', 'close|closes|closed|closing'),
+    ...fill('«close _ deal»', 'a|this|that|any|another'),
+    ...fill('«close the _»', 'sale|contract|case'),
+    '«close the deal» often',
+    'close the sale of the house',
+  ],
+  'E3-10': [
+    ...fill('«_ to close»', 'easy|easier|hard|harder|quick|quicker|chance|opportunity|potential'),
+    '«easy to close» outlets',
+    '«easy to close» the stopgap',
+    '«easy to close» one two three four gaps',
+    ...fill('easy to close _', 'out|off|gap|gaps|2 gaps|one two three gaps'),
+    ...fill('easy to close _ one two three gap', 'the|a|this|that|any'),
+  ],
+  'E3-12': [
+    ...fill(
+      '«_ to buy»',
+      'ready|willing|keen|eager|inclined|prepared|looking|about|going|intent|intention|propensity|readiness|willingness|appetite',
+    ),
+    '«ready to purchase»',
+    ...fill('«ready to buy»_ then', '.|,|;|:|!|?|)|(|[|"|“|”| (F12)'),
+    ...fill('«ready to buy» _', PRODUCTS),
+    ...fill('«ready to buy» _ cover', 'a|an|the|any|more|additional|another|new|some|this|that'),
+    'ready to buy a house',
+    'ready to buy coverings',
+  ],
+  'E3-13': fill('«_ to sign»', 'ready|willing|keen|eager|prepared'),
+  'E3-14': [
+    ...fill('«_ to buy»', 'certain|sure|bound|guaranteed|poised'),
+    ...fill('«certain to _»', 'purchase|sign'),
+  ],
+  'E3-15': [
+    ...fill('«will _ buy»', 'definitely|certainly|surely'),
+    ...fill('«would surely _»', 'purchase|sign|close'),
+  ],
+  'E3-17': [
+    ...fill('«_ level»', 'confidence|certainty|reliability'),
+    ...fill('«confidence _»', 'levels|score|scores|rating|ratings'),
+  ],
+  'E3-18': ['«level of confidence»', '«degree of certainty»'],
+  'E3-19': [
+    ...fill('«_ prospect»', 'hot|warm|lukewarm|cold'),
+    ...fill('«lukewarm _»', 'lead|leads|prospects|customer|customers|client|clients|buyer|buyers'),
+    '«warm client» relationshipless',
+    ...fill('a warm customer _', 'relationship|relationships'),
+  ],
+  'E3-21': [
+    ...fill(
+      '«_ customers»',
+      'score|scores|scored|scoring|rated|rating|ratings|rank|ranks|ranked|ranking|rankings|graded|grading',
+    ),
+    '«rating of customers»',
+    ...fill('«score _ customer»', 'the|this|each|a|every'),
+    ...fill('«score _»', 'customer|client|prospect|lead|buyer'),
+    "rank the customer's goals",
+    'rank the customer’s goals',
+  ],
+  'E3-22': [
+    ...fill('«_ rating»', 'customer|client|prospect|lead|buyer'),
+    ...fill('«customer _»', 'score|scores|scoring|ratings|ranking|rankings'),
+    ...fill("«customer's _»", 'score|scores|scoring'),
+    '«customer’s score»',
+    "the customer's rating of the plan",
+  ],
+  'E4-1b': [...fill('«_»', NAMES), ...fill('_', NAMES.toLowerCase())],
+  'E4-2': [
+    ...['«PRUL»ink', '«PRU-H»ành Trang', '«pru ấ»m no'],
+    ...fill('_', 'prudent|prudence|prune|pruning'),
+  ],
+  'E4-4': [
+    ...['«whole life»', '«whole of life»', 'his «whole of life»', 'this «whole life»'],
+    ...fill('his «whole life» _', PRODUCTS),
+    'his whole life planning',
+    ...fill(
+      '_ whole life',
+      "his|her|their|its|my|our|your|one's|one’s|the customer's|the customer’s|the client's|the client’s",
+    ),
+  ],
+  'E4-5': [
+    ...fill('«term _»', 'life|insurance|assurance|cover'),
+    'an oblong «term life»',
+    ...fill('_-term life', 'long|longer|short|shorter|medium|mid|near'),
+  ],
+  'E4-7': fill('«endowment _»', 'plan|plans|policy|policies|insurance|assurance'),
+  'E4-8': fill('«_»', 'annuity|annuities'),
+  'E4-9': fill('«insurance _»', 'product|products|package|packages|plan|plans'),
+  'E4-10': [
+    '«riders»',
+    ...fill('«_ cover»', 'supplementary|supplemental|add-on'),
+    ...fill('«add-on _»', 'benefit|benefits|product|products|coverage'),
+  ],
+  'E5-2': ['«DISC»', '«DiSC»', 'a slipped disc'],
+  'E5-3': [
+    ...fill('«disc _»', 'profile|profiles|type|types|style|styles|assessment|test|personality'),
+    ...fill('«_ style»', 'D|I|S|C'),
+    ...fill('«D _»', 'styles|type|types'),
+    "the customer's style",
+    'the customer’s style',
+  ],
+  'E5-4': [
+    ...fill('«_ traits»', 'big five|big 5|ocean'),
+    ...fill('«ocean _»', 'personality|trait|model|test|inventory|factor|factors'),
+  ],
+  'E5-5': [
+    ...fill('«_ style»', 'dominance|influence|steadiness|conscientiousness'),
+    ...fill('«influence _»', 'types|profile|dimension|trait|score'),
+    ...fill('«high _»', 'dominance|steadiness|conscientiousness'),
+    ...['«low dominance»', '«type A personality»', '«type b personalities»'],
+  ],
+  'E5-6': [...fill('«_verts»', 'intro|extro|extra|ambi'), ...fill('«ambiver_»', 't|ted|sion')],
+  'E5-8': fill('«astrolog_»', 'y|ical|er|ers'),
+  'E5-9': [
+    ...fill(
+      '«year of the _»',
+      'rat|ox|tiger|rabbit|cat|dragon|snake|horse|goat|sheep|ram|monkey|rooster|dog|pig|boar|buffalo',
+    ),
+    '«years of the rat»',
+  ],
+  'E5-10': [
+    ...fill('«_ element»', 'metal|wood|water|fire|earth'),
+    ...fill('«metal _»', 'rat|ox|tiger|rabbit|dragon|snake|horse|goat|monkey|rooster|dog|pig'),
+    ...fill('«element _»', 'metal|wood|water|fire|earth|of wood'),
+    ...fill('«five elements _»', 'type|types|theory|sign|signs|cycle'),
+    '«five element type»',
+  ],
+  'E5-12': fill('«blood _»', 'type|types|group|groups'),
+  'E6-1': [
+    ...fill(
+      '«_ 35»',
+      'Article|ARTICLE|Art.|Section|SECTION|Sec.|Clause|CLAUSE|Paragraph|PARAGRAPH|Regulation|REGULATION',
+    ),
+    ...['«Article5»', '«Article ٣٥»', 'a Section of it', 'article 5', 'Art 5', 'Sec 5'],
+  ],
+  'E6-2': ['«§ 2010»', '«§2010»', 'a § sign'],
+  'E6-3': [
+    ...fill(
+      '«_ 2 of article 35»',
+      'subsection|sub section|paragraph|para|clause|article|section|item|point',
+    ),
+    ...fill('«point _ of article 35»', '2a|2(1)|2 (1)|2,'),
+    '«point 2 under article 35»',
+    ...fill('«point 2 of _ 35»', 'section|clause|schedule|chapter|part'),
+    ...[
+      '«point 12 of article 35»',
+      'point of article 35',
+      'item 2 of part two',
+      'item 2 of the agenda',
+    ],
+  ],
+  'E6-4': [
+    ...['the «law on I»nheritance', 'the «LAW ON I»NHERITANCE', 'the law on inheritance'],
+    ...['the «law on "I»nheritance"', 'the «law on “I»nheritance”'],
+  ],
+  'E6-4b': [
+    ...['«Law of S»uccession', '«Law of "S»uccession"', '«Law of “S»uccession”'],
+    ...['the law of Vietnam', 'Law of the land'],
+  ],
+  'E6-5': [
+    ...fill('«Insurance _»', 'Act|Law|Ordinance|Statute|Statutes|Regulations'),
+    ...fill('«Safety _ Work Act»', 'of|and|on|for|the|In'),
+    ...fill('«_ Goods Act»', "Traveller's|Traveller’s|AT&T|U.S.|B2B"),
+    ...fill('«Old _ Goods Act»', "Traveller's|Traveller’s|AT&T|U.S.|B2B"),
+    ...["Murphy's Law", 'Murphy’s Law', 'From Paris. Act now', 'About F12. Law firms advise'],
+    ...fill(
+      'Harvard Law _',
+      'School|Firm|Society|Office|Offices|Review|Faculty|Department|Group|Chambers|Clinic',
+    ),
+    '«Harvard Law» Schools',
+  ],
+  'E6-6': [
+    ...fill('«_ Decree»', 'the|The|this|This|that|That|said|Said|such|Such'),
+    ...fill('«the _»', 'Act|Ordinance|Statute|Directive'),
+    'the divorce decree',
+  ],
+  'E6-7': [...fill('«_ Directive»', 'EU|EC|European|Council'), '«EU Directives»'],
+  'E6-8': [
+    ...fill(
+      '«_ Code»',
+      'Internal Revenue|Tax|Civil|Commercial|Penal|Criminal|Labor|Labour|Insurance|Family|Inheritance|Succession|Companies|US|U.S.',
+    ),
+    'the ZIP Code',
+  ],
+  'E6-9': [
+    ...fill(
+      '«_ No. 1»23',
+      'law|decree|circular|resolution|decision|directive|regulation|ordinance|order|official letter|dispatch',
+    ),
+    ...['«order no 1»23', '«order no.1»23', 'decision number 2'],
+  ],
+  'E6-10': [
+    ...fill('«_ 67»', 'Decree|Circular|Resolution'),
+    ...['«Decree 1»', '«Decree 1234»', 'Decree 12345', 'decree 67'],
+  ],
+  'E6-11': [
+    ...fill('«14/65/_»', 'EU|EC|EEC'),
+    ...['«2014/6/EU»', '1/65/EU', '12345/65/EU', '14/12345/EU', '14/65/EUR'],
+  ],
+  'E6-12': [
+    ...fill('«(_) 2016/679»', 'EU|EC|EEC'),
+    ...['«(EC)2016/679»', '«(EC) No 44/2001»', '«(EC) No. 44/2001»', '«(EC) No.44/2001»'],
+  ],
+  'E6-13': fill('«26 _»', 'USC|U.S.C.|CFR|C.F.R.'),
+  'E6-15': ['«IRC» 2010', 'irc'],
+};
+
+const ENGLISH_REGEXES = ENGLISH.filter((row) => row.kind !== 'phrases');
+
+/** Rows whose regex starts with a sign, or ends on what a letter may follow, not on a word. */
+const NO_START = ['E6-2', 'E6-12'];
+const NO_END = ['E4-2', 'E6-1', 'E6-2', 'E6-3', 'E6-4', 'E6-4b', 'E6-9', 'E6-12'];
+
+describe('BLOCKLISTS — the rows of an English call (English G5 §3.3–§3.6)', () => {
+  it.each(ENGLISH_SECTIONS)('%s has the rows of its table, word for word', (code) => {
+    const rows = ENGLISH.filter((row) => row.code === code);
+    expect(rows.length).toBeGreaterThan(10);
+    expect(ENGLISH_ROWS[code]).toEqual(rows.map(({ id, kind, item }) => [id, kind, item]));
+  });
+
+  it.each(ENGLISH_PHRASES)('$code catches "$entry"', ({ code, entry }) => {
+    expect(foundIn(code, `Note ${entry} here`, 'en')).toContain(entry);
+    expect(foundIn(code, `Note đ${entry}đ here`, 'en')).not.toContain(entry);
+  });
+
+  it('has samples for exactly the regexes of the file', () => {
+    expect(Object.keys(ENGLISH_SAMPLES)).toEqual(ENGLISH_REGEXES.map((row) => row.id));
+  });
+
+  it.each(ENGLISH_REGEXES)('$id finds what its samples mark, by each branch', ({ code, id }) => {
+    for (const sample of ENGLISH_SAMPLES[id]!) {
+      const found = foundIn(code, sample.replace(/[«»]/g, ''), 'en');
+      const marked = /«(.+)»/.exec(sample)?.[1];
+      if (marked === undefined) expect(found, sample).toEqual([]);
+      else expect(found, sample).toContain(marked);
+    }
+  });
+
+  // `\b` in the tables is Unicode's (G5 §7 item 4): JavaScript's takes "đ" for no letter.
+  it.each(ENGLISH_REGEXES)('$id finds whole words only', ({ code, id }) => {
+    for (const sample of ENGLISH_SAMPLES[id]!.filter((text) => text.includes('«'))) {
+      const marked = /«(.+)»/.exec(sample)![1];
+      if (!NO_START.includes(id)) {
+        const glued = sample.replace('«', 'đ').replace('»', '');
+        expect(foundIn(code, glued, 'en'), glued).not.toContain(marked);
+      }
+      if (!NO_END.includes(id)) {
+        const glued = sample.replace('«', '').replace('»', 'đ');
+        expect(foundIn(code, glued, 'en'), glued).not.toContain(marked);
+      }
+    }
+  });
+});
+
+/** The table of §3.1: a rule, the entries an English call leaves out, ordinary texts they block. */
+const LEFT_OUT = rowsOf('### 3.1', englishGuide).map(([code, , texts]) => ({
+  code: code as Code,
+  texts: [...texts!.replaceAll('**', '').matchAll(/"([^"]+)"/g)].map((match) => match[1]!),
+}));
+
+describe('BLOCKLISTS — the entries of G5 §8 an English call leaves out (English G5 §3.1)', () => {
+  it.each([
+    ...LEFT_OUT.flatMap(({ code, texts }) => texts.map((text) => [code, text] as const)),
+    // The three entries the table has no text for.
+    ['V5', 'Market dominance of the family business'],
+    ['V5', 'The conscientiousness of the family'],
+    ['V5', 'The customer works at one of the Big 5 banks'],
+  ] as const)('%s lets "%s" through in English only', (code, text) => {
+    expect(foundIn(code, text, 'en')).toEqual([]);
+    expect(foundIn(code, text, 'vi')).toHaveLength(1);
+  });
+
+  it('are 11, and an English call runs every other entry as it is, then its own rows', () => {
+    expect(LEFT_OUT).toHaveLength(7);
+    const leftOut = { V3: 0, V4: 4, V5: 7, V6: 0 };
+    for (const [code] of SECTIONS) {
+      const { vi, en } = BLOCKLISTS;
+      const kept = vi[code].filter((matcher) => en[code].includes(matcher));
+      expect(vi[code].length - kept.length, code).toBe(leftOut[code]);
+      const own = [ENGLISH_PHRASES, ENGLISH_REGEXES].flatMap((rows) =>
+        rows.filter((row) => row.code === code),
+      );
+      expect(en[code], code).toHaveLength(kept.length + own.length);
+    }
   });
 });

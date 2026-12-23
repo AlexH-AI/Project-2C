@@ -1,6 +1,11 @@
-/** V3–V6 (prompts G5 §7, §8): blocked phrases in the texts of analysis / discovery. */
+/**
+ * V3–V6 (prompts G5 §7, §8; an English call: `phase-6-ai-tieng-anh.md` §3): blocked phrases in the
+ * texts of analysis / discovery.
+ */
+import type { Language } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
-import { lettersAround, nfdZw, NUL } from './test-support';
+import englishGuide from '../../../docs/design/phase-6-ai-tieng-anh.md?raw';
+import { lettersAround, nfdZw, NUL, ZWSP } from './test-support';
 import { cleanText } from './text-match';
 import { validateOutput, type OutputCheckInput } from './validator';
 
@@ -37,11 +42,11 @@ function analysisWith(block: Block, text: string) {
   return output;
 }
 
-const issuesOf = (block: Block, text: string) =>
-  validateOutput('analysis', analysisWith(block, text), input);
+const issuesOf = (block: Block, text: string, language?: Language) =>
+  validateOutput('analysis', analysisWith(block, text), input, language);
 
-const codesOf = (block: Block, text: string) => [
-  ...new Set(issuesOf(block, text).map((issue) => issue.code)),
+const codesOf = (block: Block, text: string, language?: Language) => [
+  ...new Set(issuesOf(block, text, language).map((issue) => issue.code)),
 ];
 
 describe('validateOutput — G5 §8.5 cases', () => {
@@ -527,5 +532,54 @@ describe('validateOutput — V3 to V6', () => {
     expect(issuesOf('needs', text)).toEqual([
       { code, path: 'needs[0].text', detail: `có "${written}"` },
     ]);
+  });
+});
+
+/**
+ * The table of English G5 §3.7, a case for each text: its block (`hypotheses` when the row names
+ * none) and the codes of an English call and of a Vietnamese one, one for each text or for all.
+ */
+const CE_CASES = [...englishGuide.matchAll(/^\| (CE\d+) \| (.+) \| (.+) \| (.+) \|$/gm)].flatMap(
+  ([, id, cell, english, vietnamese]) => {
+    const texts = [...cell!.replaceAll('" + U+200B + "', ZWSP).matchAll(/"([^"]+)"/g)];
+    const codes = (column: string, i: number) => {
+      const results = column.split(' · ');
+      const code = results.length === 1 ? results[0]! : results[i]!;
+      return code === 'đạt' ? [] : [code];
+    };
+    return texts.map((match, i) => ({
+      id: id!,
+      block: cell!.includes('ở `personalityNotes`') ? 'personalityNotes' : 'hypotheses',
+      text: match[1]!,
+      en: codes(english!, i),
+      vi: codes(vietnamese!, i),
+    })) satisfies { block: Block }[];
+  },
+);
+
+describe('validateOutput — the cases of an English call (English G5 §3.7)', () => {
+  it('reads the 63 cases of the file, 242 texts', () => {
+    const ids = Array.from({ length: 63 }, (_, i) => `CE${i + 1}`);
+    expect([...new Set(CE_CASES.map((c) => c.id))]).toEqual(ids);
+    expect(CE_CASES).toHaveLength(242);
+  });
+
+  it.each(CE_CASES)('$id: "$text" → $en, in Vietnamese $vi', ({ block, text, en, vi }) => {
+    expect(codesOf(block, text, 'en')).toEqual(en);
+    expect(codesOf(block, text, 'vi')).toEqual(vi);
+  });
+
+  // §3.8: the longest texts V1 lets through, once NFKC has written "㍿" as 4 letters, "㌖" as 6 and
+  // "Ǆ" as a word of its own. The whole list takes a few ms on each, and up to 0.1 s more the first
+  // time; E3-10 with a plain space in its repeated group took 10 s and 23 s on the first two.
+  it.each([
+    ['"easy to close " and 286 "㍿"', `easy to close ${'㍿'.repeat(286)}`, ['V3']],
+    ['"easy to close " and 286 "㌖"', `easy to close ${'㌖'.repeat(286)}`, ['V3']],
+    ['294 "Ǆ" and "’s Act"', `${'Ǆ'.repeat(294)}’s Act`, []],
+  ])('checks a text of 300 characters fast: %s', (_, text, codes) => {
+    expect(Array.from(text)).toHaveLength(300);
+    const started = Date.now();
+    expect(codesOf('hypotheses', text, 'en')).toEqual(codes);
+    expect(Date.now() - started).toBeLessThan(2_000);
   });
 });

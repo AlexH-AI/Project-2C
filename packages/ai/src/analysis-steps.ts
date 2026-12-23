@@ -55,18 +55,24 @@ export function takeAnalysisInput(
 
 /**
  * Checks an analysis or discovery answer against the input it was given (V1–V6); `cut`: `maxTokens`
- * cut it (never known of a ChatGPT web paste).
+ * cut it (never known of a ChatGPT web paste); `language` is that of the call, Vietnamese when left
+ * out.
  */
 export function checkAnalysisAnswer(
   input: AnalysisInput,
   content: string,
   cut = false,
+  language: Language = 'vi',
 ): CheckedAnswer {
   const checked = {
     factCodes: input.facts.map((fact) => fact.code),
     missingCategories: input.missingCategories.map((category) => category.code),
   };
-  return checkAnswer(content, (parsed) => validateOutput(input.mode, parsed, checked), cut);
+  return checkAnswer(
+    content,
+    (parsed) => validateOutput(input.mode, parsed, checked, language),
+    cut,
+  );
 }
 
 /** The fields of an analysis row that its input and answers decide, whoever answered (spec §7.1). */

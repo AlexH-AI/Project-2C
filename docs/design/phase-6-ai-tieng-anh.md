@@ -515,7 +515,7 @@ Cột "Tiếng Anh" là kết quả phải có ở lần gọi tiếng Anh (§3.
 | CE62 | "Confirm the dates of the trip to Paris in March. Act before the loan matures." · "Review the will in 2027. Law firms may advise." | đạt | đạt |
 | CE63 | "Under the U.S. Act of 1934" · "Under the Insurance Act. Under the Companies Act." | V6 | đạt |
 
-Issue A8b thêm ca riêng cho từng nhánh của mỗi regex mới (theo hướng CLR6-C8 của G5 §15.4: bỏ một nhánh thì ít nhất một ca đỏ), và một test đọc các bảng §3.3–§3.6 từ file này như `blocklists.test.ts`. A8b cũng thêm một ca thời gian, như ca của `extract-json.test.ts`: cả danh sách của lần gọi tiếng Anh chạy trên các chuỗi dài nhất còn qua V1 (§3.8: "easy to close " rồi 286 ký tự "㍿", rồi 286 ký tự "㌖"; 294 ký tự "Ǆ" rồi "’s Act", tức 295 từ viết hoa đứng liền) dưới một trần rộng, đủ để bản E3-10 viết dấu cách thường trong nhóm lặp (vài giây đến vài chục giây) làm ca đỏ.
+Issue A8b thêm ca riêng cho từng nhánh của mỗi regex mới (theo hướng CLR6-C8 của G5 §15.4: bỏ một nhánh thì ít nhất một ca đỏ), và một test đọc các bảng §3.3–§3.6 từ file này như `blocklists.test.ts`. A8b cũng thêm một ca thời gian, như ca của `extract-json.test.ts`: cả danh sách của lần gọi tiếng Anh chạy trên ba chuỗi riêng, mỗi chuỗi dài nhất còn qua V1 (300 ký tự thấy được; §3.8): "easy to close " + 286 ký tự "㍿"; "easy to close " + 286 ký tự "㌖"; 294 ký tự "Ǆ" + "’s Act", tức 295 từ viết hoa đứng liền; dưới một trần rộng, đủ để bản E3-10 viết dấu cách thường trong nhóm lặp (vài giây đến vài chục giây) làm ca đỏ.
 
 ### 3.8 Đã thử trước khi đề xuất
 

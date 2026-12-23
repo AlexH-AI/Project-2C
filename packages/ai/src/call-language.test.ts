@@ -278,3 +278,35 @@ describe('an English call', () => {
     },
   );
 });
+
+// A8b (T-673): the lists of V3–V6 go with the language of the call (§3.1).
+describe('the blocked phrases of a call', () => {
+  const saying = (text: string) =>
+    JSON.stringify({ ...JSON.parse(GOOD), hypotheses: [item(text, 'F12')] });
+  const LIKELY = 'The customer is likely to agree';
+  const PRUDENT = 'A prudent approach to risk';
+  const LOCALES = { en: ENGLISH, vi: { language: 'vi', currency: 'VND' } } as const;
+
+  it.each([
+    ['en', LIKELY, 'V3'],
+    ['en', PRUDENT, null],
+    ['vi', LIKELY, null],
+    ['vi', PRUDENT, 'V4'],
+  ] as const)('are those of its language: %s, "%s" → %s', async (language, text, code) => {
+    const answer = saying(text);
+    const validator = [
+      { attempt: 1, errors: code === null ? [] : [{ code, path: 'hypotheses[0].text' }] },
+      ...(code === null ? [] : [{ attempt: 2, errors: [] }]),
+    ];
+    const locale = LOCALES[language];
+    const { call } = scripted(answer, GOOD);
+    const result = await runAnalysis({ ...call, ...REQUEST, ...locale });
+    expect(result).toMatchObject({ row: { status: 'ACCEPTED', validator } });
+
+    const started = startWebAnalysis({ ...REQUEST, ...locale });
+    if (started.kind !== 'session') throw new Error(`blocked: ${started.state}`);
+    const first = checkWebAnswer(started.session, answer);
+    const done = first.kind === 'retry' ? checkWebAnswer(first.session, GOOD) : first;
+    expect(done).toMatchObject({ row: { status: 'ACCEPTED', validator } });
+  });
+});
