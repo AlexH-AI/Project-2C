@@ -151,6 +151,7 @@ describe('isDocsOnly', () => {
 
   it('treats the G5 docs as code: unit tests compare code with them word for word (DR5-57)', () => {
     expect(isDocsOnly(['docs/design/phase-5-prompts.md'])).toBe(false);
+    expect(isDocsOnly(['docs/design/phase-6-ai-tieng-anh.md'])).toBe(false);
     expect(isDocsOnly(['docs/golden/ai-eval.md'])).toBe(false);
     expect(isDocsOnly(['docs/reviews/x.md'])).toBe(true);
     expect(CODE_DOCS).toEqual(expect.arrayContaining(CODEMAP_DOCS));
