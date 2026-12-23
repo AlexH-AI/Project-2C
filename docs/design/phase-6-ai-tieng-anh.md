@@ -821,7 +821,7 @@ Tên sáu khối ("Behavioral Hypotheses", "Needs", "Pain points", "Opportunity 
 
 ## 8. Bảng Issue code đề xuất
 
-Đã tạo ngày 23/12/2026 (quyết định: comment của #2053). Cỡ ước: dòng sản phẩm / dòng tổng. Số dòng của mục sổ tính ở `e97fff55`; năm mục thêm sau ngày thiết kế (A8b, A8d) tính ở `c61049de`.
+Đã tạo ngày 23/12/2026 (quyết định: comment của #2053). Cỡ ước: dòng sản phẩm / dòng tổng. Số dòng của mục sổ tính ở `e97fff55`; năm mục thêm sau ngày thiết kế tính theo SHA đầu nhóm của sổ (A8b: `4ce97a42`, A8d: `00dcbb48`).
 
 | Issue | Nội dung | File chính | Mục sổ `[A8]` | Cỡ ước | Rủi ro | Cổng | Bị chặn bởi |
 |---|---|---|---|---|---|---|---|
