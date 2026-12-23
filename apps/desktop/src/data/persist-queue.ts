@@ -1,7 +1,7 @@
 /**
  * Serial save queue behind the `persist(bytes)` port (ADR-0016, spec §5): one write at a time.
  * Every snapshot is the whole file, so snapshots waiting behind a running write collapse into
- * the newest. A failed write raises `failed()`; the data stays in memory and the next save, or
+ * the newest. A failed write or export raises `failed()`; the data stays, and the next save, or
  * `flush()`, writes everything again. Its `status()` is the one store of the save state: the save
  * warning, the close question and the sidebar's indicator read it (mockup settings-data 10d).
  */
@@ -9,6 +9,11 @@ import { notify } from './listeners';
 
 export interface PersistQueue {
   persist(bytes: Uint8Array): void;
+  /**
+   * Records that `error` stopped the export of the newest data (T-670): a failed save until a later
+   * snapshot is written, as the older ones miss a change. `flush()` takes one by `exportAgain`.
+   */
+  exportFailed(error: unknown, exportAgain: () => Uint8Array): void;
   /**
    * Counts `work` as saving until it settles: work that ends by persisting the data it changed (a
    * replace of the data, S2-1). `flush()` waits for it; `idle()` does not, so the work may.
@@ -21,7 +26,7 @@ export interface PersistQueue {
   recordSave(save: LastSave): void;
   /** Resolves once no write is running or waiting. */
   idle(): Promise<void>;
-  /** True from a failed write until the next successful one. */
+  /** True from a failed write or export until a snapshot not older than it is written. */
   failed(): boolean;
   /**
    * Waits for the work tracked, then writes everything still unsaved, retrying the newest snapshot
@@ -41,9 +46,9 @@ export interface PersistQueue {
 export interface SaveStatus {
   /** A write runs or waits, or work tracked has not settled. */
   readonly saving: boolean;
-  /** True from a failed write until the next successful one. */
+  /** `PersistQueue.failed()`. */
   readonly failed: boolean;
-  /** What the failed write threw: the storage's error (`DISK_FULL`…); `undefined` if not failed. */
+  /** What the failed write or export threw (`DISK_FULL` of the storage…); else `undefined`. */
   readonly error: unknown;
   /** The last write that succeeded in this session; `undefined` before the first. */
   readonly lastSave: LastSave | undefined;
@@ -61,7 +66,11 @@ export function createPersistQueue(
   write: (bytes: Uint8Array) => Promise<void>,
   clock: () => Date = () => new Date(),
 ): PersistQueue {
-  let waiting: Uint8Array | undefined;
+  // `after`: how many exports had failed when it was taken; the change of a later one is not in it.
+  let waiting: { readonly bytes: Uint8Array; readonly after: number } | undefined;
+  let failedExports = 0;
+  // Set while the newest data has no snapshot.
+  let exportNewest: (() => Uint8Array) | undefined;
   let running: Promise<void> | undefined;
   // The newest snapshot that failed to write; kept so `flush()` can retry it.
   let lost: Uint8Array | undefined;
@@ -87,7 +96,7 @@ export function createPersistQueue(
 
   const drain = async () => {
     while (waiting) {
-      const bytes = waiting;
+      const { bytes, after } = waiting;
       waiting = undefined;
       try {
         // A write that throws instead of rejecting must still yield here: finishing drain()
@@ -95,7 +104,10 @@ export function createPersistQueue(
         await new Promise<void>((resolve) => resolve(write(bytes)));
         lost = undefined;
         const lastSave = { at: clock(), size: bytes.byteLength };
-        outcome = { failed: false, error: undefined, lastSave };
+        outcome =
+          after === failedExports
+            ? { failed: false, error: undefined, lastSave }
+            : { ...outcome, lastSave };
       } catch (error) {
         lost = bytes;
         outcome = { ...outcome, failed: true, error };
@@ -112,9 +124,16 @@ export function createPersistQueue(
   };
 
   const persist = (bytes: Uint8Array) => {
-    waiting = bytes;
+    waiting = { bytes, after: failedExports };
+    exportNewest = undefined;
     if (running) return;
     running = drain();
+    changed();
+  };
+  const exportFailed = (error: unknown, exportAgain: () => Uint8Array) => {
+    failedExports++;
+    exportNewest = exportAgain;
+    outcome = { ...outcome, failed: true, error };
     changed();
   };
   const idle = async () => {
@@ -124,6 +143,7 @@ export function createPersistQueue(
 
   return {
     persist,
+    exportFailed,
     track(work) {
       tracked.add(work);
       changed();
@@ -144,8 +164,14 @@ export function createPersistQueue(
       // Work that ends in a snapshot persists it first, work tracked meanwhile too.
       while (tracked.size > 0) await Promise.allSettled(tracked);
       // A write already running (and anything queued behind it) decides the outcome; only an
-      // idle queue holding a failed snapshot writes it again.
-      if (!running && lost) persist(lost);
+      // idle queue holding a failed snapshot writes it again. Data not exported is in none of them.
+      if (exportNewest) {
+        try {
+          persist(exportNewest());
+        } catch (error) {
+          exportFailed(error, exportNewest);
+        }
+      } else if (!running && lost) persist(lost);
       // Work tracked while a write runs is waited for too, and what it persists: a replace
       // confirmed after the window's X, before the save it waits for ends (DR6-139, S2-6).
       while (running || tracked.size > 0) await (running ?? Promise.allSettled(tracked));

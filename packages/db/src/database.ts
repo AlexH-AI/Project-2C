@@ -14,6 +14,11 @@ export interface OpenDatabaseOptions {
   readonly bytes?: Uint8Array;
   /** Save port, called with the whole file after each successful transaction. */
   readonly persist?: (bytes: Uint8Array) => void;
+  /**
+   * Told why the file of a transaction, committed by then, did not get to `persist`: no memory to
+   * export it, say. The transaction returns as usual, unless this throws; omitted, it throws that.
+   */
+  readonly saveFailed?: (error: unknown) => void;
   /** Where sql.js finds its wasm file (browser builds); Node resolves it on its own. */
   readonly locateFile?: (file: string) => string;
   /** Clock for timestamps and ids; tests pin it. */
@@ -101,11 +106,20 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   const statements = cacheStatements(sqlite);
 
   const exportBytes = (): Uint8Array => {
+    // No room for the copy must show here: sql.js would close the database before it finds out, and
+    // never free what it read of the file (T-670).
+    const size = 'SELECT page_count * page_size FROM pragma_page_count, pragma_page_size';
+    new Uint8Array(Number(sqlite.exec(size)[0]?.values[0]?.[0]));
     statements.clear();
-    const bytes = sqlite.export();
-    // sql.js reopens the database on export, which resets connection pragmas.
-    enableConnectionPragmas(sqlite);
-    return bytes;
+    try {
+      const bytes = sqlite.export();
+      // sql.js reopens the database on export, which resets connection pragmas.
+      enableConnectionPragmas(sqlite);
+      return bytes;
+    } catch (error) {
+      reopen(sqlite);
+      throw error;
+    }
   };
 
   return {
@@ -132,7 +146,12 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
         sqlite.run('RELEASE nested');
       } else {
         commit(sqlite);
-        persist?.(exportBytes());
+        try {
+          persist?.(exportBytes());
+        } catch (error) {
+          if (!options.saveFailed) throw error;
+          options.saveFailed(error);
+        }
       }
       return result;
     },
@@ -167,6 +186,28 @@ function steadyClock(clock: () => Date): () => Date {
     last = Math.max(clock().getTime(), last + 1);
     return new Date(last);
   };
+}
+
+/** What sql.js keeps of a database: its file, and SQLite's pointer to it, 0 for none. */
+const handleOf = (sqlite: SqlJsDatabase) => sqlite as unknown as { filename: string; db: number };
+
+/**
+ * Opens the database again after `export` of sql.js closed it and failed. The constructor opens the
+ * file it names, kept here as it was, and needs no room for another copy. When that fails too, the
+ * database stays closed: the failed export is the error to report.
+ */
+function reopen(sqlite: SqlJsDatabase): void {
+  const handle = handleOf(sqlite);
+  const { filename } = handle;
+  Object.defineProperty(handle, 'filename', { get: () => filename, set: () => undefined });
+  // Freed by now: a database opened later may get this pointer.
+  handle.db = 0;
+  try {
+    (sqlite.constructor as () => void).call(sqlite);
+    enableConnectionPragmas(sqlite);
+  } catch {
+    // Closed: every query says so.
+  }
 }
 
 /** A newer app wrote this schema version: opening it could lose what this app does not know. */
@@ -271,7 +312,8 @@ export function migrate(db: Database, migrations: readonly Migration[]): void {
       }
     });
   } finally {
-    enableConnectionPragmas(db.sqlite);
+    // Not on one that a failed export left closed: this would throw in place of that error.
+    if (handleOf(db.sqlite).db) enableConnectionPragmas(db.sqlite);
   }
 }
 
