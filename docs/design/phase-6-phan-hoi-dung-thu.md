@@ -121,7 +121,7 @@ A2, A3, A4 là đổi tên hàng loạt theo cùng một mẫu; mỗi PR có th�
 | A5 | Tài liệu, chữ của hướng dẫn sử dụng (ảnh chụp lại một lần ở HD1 sau E: Owner 14/11/2026, §8.1 câu 5) | low | A4 |
 | A6 | Prompt, bộ lọc chặn, tài liệu G5 / eval | med | #1309 (T-444, ghi quyết định 15/11/2026; đợt 2, §10.1). Chỉ đụng `packages/ai`, tài liệu G5 / eval, chỗ ghi phiên bản prompt |
 | A7 | Eval AI thật NT-EV-01 trên prompt mới | low | A6 |
-| A8 (thêm 15/11/2026) | AI trả lời tiếng Anh khi app ở English (ADR-0018 §10, phụ lục 15/11/2026): thiết kế G5 (prompt tiếng Anh riêng, bộ lọc chặn tiếng Anh, eval tiếng Anh; nơi chốn và tiền tệ trong prompt tiếng Anh) rồi Issue code; không đổi chữ prompt tiếng Việt; trước G-16. Từ 13/12/2026 (ra Issue đợt 7, §10.1): thiết kế G5 là **A8-TK · #1825 (T-616)**, làm tay ở phiên thường; AI giả lập (Mock) tiếng Anh và phân tích AI mẫu của bộ mẫu tiếng Anh thuộc A8, không ở G-06 (Owner: "Chuyển sang A8 (khuyên)"). Owner duyệt G5 đủ chín điểm cùng ngày (`docs/design/phase-6-ai-tieng-anh.md`, PR #1827, #1832); Issue code A8a … A8h (§8 của thiết kế) tạo khi Owner bảo "ra issue A8", trước G-16b | high (Claude đề xuất, chốt ở thiết kế G5 của A8) | G-14: cần nhãn KYC / AI tiếng Anh của lượt dịch đó (Claude đề xuất, chốt ở thiết kế G5 của A8) |
+| A8 (thêm 15/11/2026) | AI trả lời tiếng Anh khi app ở English (ADR-0018 §10, phụ lục 15/11/2026): thiết kế G5 (prompt tiếng Anh riêng, bộ lọc chặn tiếng Anh, eval tiếng Anh; nơi chốn và tiền tệ trong prompt tiếng Anh) rồi Issue code; không đổi chữ prompt tiếng Việt; trước G-16. Từ 13/12/2026 (ra Issue đợt 7, §10.1): thiết kế G5 là **A8-TK · #1825 (T-616)**, làm tay ở phiên thường; AI giả lập (Mock) tiếng Anh và phân tích AI mẫu của bộ mẫu tiếng Anh thuộc A8, không ở G-06 (Owner: "Chuyển sang A8 (khuyên)"). Owner duyệt G5 đủ chín điểm cùng ngày (`docs/design/phase-6-ai-tieng-anh.md`, PR #1827, #1832); Issue code: A8-rào #2053, A8a … A8h #2054 … #2061 (§8 của thiết kế), trước G-16b | high (Claude đề xuất, chốt ở thiết kế G5 của A8) | G-14: cần nhãn KYC / AI tiếng Anh của lượt dịch đó (Claude đề xuất, chốt ở thiết kế G5 của A8) |
 
 **A8, AI tiếng Anh (Owner 15/11/2026).** Khi ra Issue đợt 2, Claude hỏi trong hộp câu hỏi; Owner chọn phương án đề xuất, nhãn nguyên văn "Tách ra A8 (Recommended)". ADR-0018 §10 trước đó gộp "AI trả lời theo ngôn ngữ của app" vào A6 (phụ lục 15/11/2026 của ADR ghi quyết định này):
 
@@ -696,9 +696,9 @@ Ngoài bảng: tự cập nhật, ký Developer ID, Store và mở `.p2cbackup` 
 
 Nhật ký các đợt 1 … 7 (câu trả lời của Owner khi ra Issue, bảng hàng đợi, model từng đợt, các lần gom sổ) nằm nguyên văn, kèm mục lục, ở `docs/state/archive/spec-phan-hoi-lich-dot-2026-12-22.md`. Chỗ nào ghi "§10.1, đoạn …" hay "đợt N" thì đọc ở đó. Spec không ghi thêm nhật ký đợt (ADR-0001 phụ lục M23): thứ tự đang chạy ở HANDOFF, câu trả lời của Owner ở comment của Issue.
 
-| Việc | Trạng thái ngày 22/12/2026 | Đọc |
+| Việc | Trạng thái ngày 23/12/2026 | Đọc |
 |---|---|---|
-| A8: AI tiếng Anh | Owner duyệt G5 ngày 13/12/2026; Issue code A8a … A8h tạo khi Owner bảo "ra issue A8" | §3.6; `docs/design/phase-6-ai-tieng-anh.md` §8 |
+| A8: AI tiếng Anh | Owner duyệt G5 ngày 13/12/2026; Issue code đã tạo: A8-rào #2053 (làm tay) → A8a … A8g #2054 … #2060 → A8h #2061 (làm tay, G4) | §3.6; `docs/design/phase-6-ai-tieng-anh.md` §8 |
 | G-16b · #1824: mở lựa chọn English | sau A8 | §11.7 |
 | G-rào: câu "dịch dần" ở `.claude/rules/i18n-ui.md` và `CLAUDE.md` gốc | Issue làm tay, tạo khi G-16b sắp chạy | §12.1 |
 | Mac-8: MacBook làm máy dev thứ 3 | khi Owner bảo dựng máy | §9.3 |
@@ -1126,7 +1126,7 @@ Khi ra Issue đợt 7 (13/12/2026), G-06 … G-16 đã tạo, thành 16 dòng c�
 | G-14b · #1820 (T-611) | Dịch English: KYC, KYC Intelligence (AI) trong hồ sơ KH, 225 khóa. Nhãn `build-mac` | low | #1809 (G-06b), #1811 (G-10) |
 | G-15 · #1821 (T-612) | Dịch English: Báo cáo, Team & nhân sự, 96 khóa. Mục sổ: 1. Nhãn `build-mac` | low | #1809 (G-06b) |
 | G-16a · #1822 (T-613) | Dịch English: Cài đặt (Dữ liệu, AI, Thùng rác) và các câu lỗi, 316 khóa. Mục sổ: 1. Nhãn `build-mac` | low | #1809 (G-06b), #1816 (G-09b) |
-| G-16b · #1824 (T-615) | Issue cuối, mở lựa chọn English: mục "Ngôn ngữ / Language" của Cài đặt (đầu danh sách, hai thẻ, bấm là đổi và tải lại; dữ liệu khác VND thì thẻ Tiếng Việt mờ kèm lý do); chưa đổi được khi còn thay đổi chưa ghi vào file hay còn việc chạy nền, khối báo nêu tên việc (Owner 13/12/2026, "Chặn, nói lý do (khuyên)"); `MISSING_EN` = 0; chụp lại ảnh Cài đặt của hướng dẫn. Mục sổ: 1. Nhãn `build-mac`; chưa `ready-for-agent` | med | #1822 (G-16a), #1823 (HD1), #1825 (A8-TK) và các Issue code của A8 (ghi số khi tạo) |
+| G-16b · #1824 (T-615) | Issue cuối, mở lựa chọn English: mục "Ngôn ngữ / Language" của Cài đặt (đầu danh sách, hai thẻ, bấm là đổi và tải lại; dữ liệu khác VND thì thẻ Tiếng Việt mờ kèm lý do); chưa đổi được khi còn thay đổi chưa ghi vào file hay còn việc chạy nền, khối báo nêu tên việc (Owner 13/12/2026, "Chặn, nói lý do (khuyên)"); `MISSING_EN` = 0; chụp lại ảnh Cài đặt của hướng dẫn. Mục sổ: 1. Nhãn `build-mac` | med | #1822 (G-16a), #1823 (HD1), #1825 (A8-TK), #2053 … #2061 (Issue code của A8) |
 
 Ngoài bảng: `numFmt` theo tiền tệ của file Excel làm trong E; AI tiếng Việt làm trong A6 (prompt giữ câu "tại Việt Nam", không báo tiền tệ cho AI), AI tiếng Anh làm trong A8 (Owner 15/11/2026, §3.6), cả AI giả lập với bộ mẫu tiếng Anh và phân tích AI mẫu của bộ đó (Owner 13/12/2026, "Chuyển sang A8 (khuyên)"); ngôn ngữ của gói macOS làm ở một Issue Mac. Mục sổ ghi chú nhãn `[G-03]` về các chuỗi i18n ghi cứng VND hay dạy luật nhập cũ (`apps/desktop/src/i18n/vi.ts`, review PR #1222): G-03 sửa các câu dạy cách gõ; câu lỗi trần theo tiền tệ (`error.AMOUNT_TOO_LARGE`, cần một chỗ điền trần) làm cùng G-04, nơi trần theo tiền tệ. Từ 14/11/2026 mục đó tách ba: câu dạy cách gõ ở G-03b, tiêu đề cột tiền của file Excel ở G-03a, câu lỗi trần ở G-04. Cả phần G ước 16 Issue; từ 14/11/2026 là 17 (G-02, G-03 tách đôi, G-05 bỏ); từ 13/12/2026 là 22 (G-06, G-09, G-14, G-16 tách đôi, G-08 tách ba, G-11 bỏ).
 
@@ -1138,12 +1138,11 @@ Mỗi mục OPEN của `docs/state/review-notes.md` mang đúng một **nhãn đ
 
 | Tên đích | Việc |
 |---|---|
-| A8 | AI tiếng Anh, Issue code A8a … A8h (§3.6, §10.1) |
 | G-rào | Issue làm tay sau G-16b: các câu "English dịch dần … tới G-16" và "`MISSING_EN`" ở `.claude/rules/i18n-ui.md`, dòng i18n của `CLAUDE.md` gốc (rào "không tự sửa" của `auto-issues`) |
 | Mac-8 | Dựng MacBook làm máy dev thứ 3 (§9.3) |
 | đóng phase | PR đóng Phase 6: số đo `docs/metrics/phase-6.md`, review đóng phase |
 
-Mọi tên khác (A1 … A7, B, C, D, E, F1, G-01 … G-16a, HD1, VA, Mac-1 … Mac-7b, AG-rào, Mac-rào, DS-1a … DS-127) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2; DS-126 là #2043, DS-127 là #2044.
+Mọi tên khác (A1 … A8, B, C, D, E, F1, G-01 … G-16a, HD1, VA, Mac-1 … Mac-7b, AG-rào, Mac-rào, DS-1a … DS-127) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2; A8 là #2053 … #2061, DS-126 là #2043, DS-127 là #2044.
 
 ### 12.2 Issue dọn sổ đã tạo
 
