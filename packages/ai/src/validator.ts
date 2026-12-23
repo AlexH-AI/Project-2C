@@ -11,6 +11,7 @@ import {
   type KycCategory,
   type KycField,
   type KycValue,
+  type Language,
 } from '@p2c/domain';
 import type * as z from 'zod/mini';
 import { BLOCKLISTS } from './blocklists';
@@ -61,12 +62,15 @@ export const CUT_ANSWER: ValidationIssue = {
  * JSON block. Extraction is checked for V1 only here: V7 drops single facts (`filterExtraction`),
  * never the whole answer, so it takes no `input`. Any other mode needs it, also a mode typed
  * `AiMode` (`[M]` keeps the condition from distributing over the union, review #420); without it,
- * the call throws rather than skip V2–V6.
+ * the call throws rather than skip V2–V6. `language` is that of the call, whose lists V3–V6 run
+ * (English G5 §3.1); Vietnamese when left out, until A8f.
  */
 export function validateOutput<M extends AiMode>(
   mode: M,
   parsed: unknown,
-  ...[input]: [M] extends ['extraction'] ? [] : [input: OutputCheckInput]
+  ...[input, language = 'vi']: [M] extends ['extraction']
+    ? []
+    : [input: OutputCheckInput, language?: Language]
 ): ValidationIssue[] {
   if (parsed == null) return [NO_JSON];
   const result = AI_OUTPUT_SCHEMAS[mode].safeParse(parsed);
@@ -76,7 +80,10 @@ export function validateOutput<M extends AiMode>(
   if (mode === 'extraction') return [];
   if (input === undefined) throw new TypeError(`validateOutput needs the input in ${mode} mode`);
   const items = itemsOf(result.data as AnalysisOutput | DiscoveryOutput);
-  return capped([...evidenceIssues(items, input), ...items.flatMap(phraseIssues)]);
+  return capped([
+    ...evidenceIssues(items, input),
+    ...items.flatMap((item) => phraseIssues(item, language)),
+  ]);
 }
 
 /** The most issues one check lists; the retry message has one line for each (prompts §5). */
@@ -227,14 +234,14 @@ function quoted(phrase: string): string {
  * allowed in `personalityNotes` (V5 only, Owner Q5); the codes of `evidence`, `missingCategory` and
  * `system` are not text.
  */
-function phraseIssues(item: OutputItem): ValidationIssue[] {
+function phraseIssues(item: OutputItem, language: Language): ValidationIssue[] {
   const text = matchText(item.text);
   const path = `${item.path}.text`;
   const rules = (['V3', 'V4', 'V5', 'V6'] as const).filter(
     (code) => !(code === 'V5' && item.block === 'personalityNotes'),
   );
   return rules.flatMap((code) =>
-    placesOf(BLOCKLISTS[code], text).map(({ start, end }) => ({
+    placesOf(BLOCKLISTS[language][code], text).map(({ start, end }) => ({
       code,
       path,
       detail: `có "${quoted(text.written.slice(start, end))}"`,

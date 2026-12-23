@@ -265,7 +265,7 @@ export async function runAnalysis(request: AnalysisRequest): Promise<AnalysisRes
   const prompt = ANALYSIS_PROMPTS_BY_LANGUAGE[language][input.mode];
   return request.runner.run(async () => {
     const attempts = await converse(request, language, prompt, input, (content, cut) =>
-      checkAnalysisAnswer(input, content, cut),
+      checkAnalysisAnswer(input, content, cut, language),
     );
     if ('kind' in attempts) return attempts;
     const { provider, model, reasoning } = request.settings;

@@ -263,6 +263,7 @@ Chạy trên output đã parse; báo cáo = danh sách `{ code, path, detail }`.
 | V6 | Không trích dẫn văn bản pháp lý: "Điều <số>", "khoản <số> Điều <số>" ("khoản <số>" đứng riêng là cách nói tiền, không chặn — G5 Q4), "Luật …", "Nghị định", "Thông tư", số hiệu văn bản (G5) | analysis, discovery |
 | V7 | `field` được phép (không `birthYear` / `gender` — lấy từ hồ sơ, D2); `value` qua `normalizeKycValue`; `quote` là chuỗi con của ghi chú (so sau khi đọc cả hai như app lưu chữ, `normalizeText`: bỏ ký tự vô hình, gộp khoảng trắng; G5 §16.4, DR6-199, Owner duyệt G5 15/11/2026, PR #1315) | extraction |
 
+- **V3–V6 theo ngôn ngữ của lần gọi** (A8b, T-673 #2055; Owner duyệt G5 13/12/2026): bảng trên là danh sách của lần gọi tiếng Việt. Lần gọi tiếng Anh chạy danh sách đó trừ 11 mục trùng chữ thường của tiếng Anh, cộng các dòng tiếng Anh ở `phase-6-ai-tieng-anh.md` §3.1–§3.6; phạm vi áp như nhau. `validateOutput` nhận ngôn ngữ, để trống là tiếng Việt (tới A8f).
 - Phần tử trích xuất sai V7 bị **bỏ riêng phần tử đó**, phần còn lại vẫn hiện (không cần thử lại cả lần); V1 sai → thử lại như phân tích. Trích xuất không qua V3–V6: giá trị lấy nguyên văn lời KH (vd. tên HĐ bảo hiểm đang có là dữ kiện hợp lệ).
 - `normalizeKycValue` chuyển từ `db` sang `domain` để `ai` dùng được (ranh giới ADR-0006).
 - Thử lại: thêm message `user` liệt kê lỗi (mã + đường dẫn + chi tiết) và yêu cầu trả lại JSON đầy đủ.
