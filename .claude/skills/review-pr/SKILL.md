@@ -99,7 +99,7 @@ Review chạy song song với CI (M15): không chờ CI xanh mới review. Merge
 ### B. Trục Standards
 
 Đi hết `docs/process/REVIEW-CHECKLIST.md`. Quy chuẩn repo luôn thắng. Không review lại những gì tooling đã kiểm (`pnpm verify`: lint, typecheck, `lint:deps`, coverage), dù CI đang chạy, xanh hay đỏ:
-- không chạy lại cả `pnpm verify` trong worktree review: phần đó là việc của CI, và `merge-pr` chặn khi CI chưa xanh trên head;
+- không chạy lại cả `pnpm verify` trong worktree review: đó là việc của CI, `merge-pr` chặn khi CI chưa xanh;
 - CI đỏ không phải mục chặn của review, CI xanh không phải lý do PASS. Kết luận chỉ dựa trên ba trục. Check đỏ (nếu có) ghi vào đoạn mở đầu; phiên code sửa nó theo luồng CI đỏ, cùng lần với các mục chặn nếu có;
 - vẫn chạy riêng test liên quan tới một phát hiện khi cần bằng chứng (§C).
 
