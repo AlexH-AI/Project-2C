@@ -95,11 +95,14 @@ interface DataTableProps<Row extends RowData> {
    * (`table-layout: fixed`), as in a narrow card of the mockups; else columns fit their content.
    */
   fixed?: boolean;
-  /** Cells 6 px from the column's edges instead of 12, as in a narrow card of the mockups. */
-  compact?: boolean;
   /**
-   * Cells 10 px from the column's edges instead of 12: a table that would run past a narrow card
-   * (the members of a team from 1 280 px; under it they take `compact`).
+   * Cells 6 px from the column's edges instead of 12, as in a narrow card of the mockups; with
+   * `under-xl` in a window under 1 280 px only (Thùng rác, the members of a team).
+   */
+  compact?: boolean | 'under-xl';
+  /**
+   * Cells 10 px from the column's edges instead of 12: a table that would run past a narrow card.
+   * Where the cells are `compact` too, those 6 px hold.
    */
   narrow?: boolean;
   /**
@@ -200,7 +203,8 @@ export function DataTable<Row extends RowData>({
   const align = (column: DataTableColumn<Row>) =>
     `${textAlign(column)} ${column.kind === 'text' ? '' : 'tabular-nums'}`;
   // A heading 8 × 12 px, a cell 10 × 12 px (components.html 05).
-  const inset = compact ? 'px-1.5' : narrow ? 'px-2.5' : 'px-3';
+  const wide = narrow ? 'px-2.5' : 'px-3';
+  const inset = compact === 'under-xl' ? `${wide} max-xl:px-1.5` : compact ? 'px-1.5' : wide;
   // A zero of a number column is written lighter, so the figures stand out (components.html 05).
   const zero = (column: DataTableColumn<Row>, row: Row) =>
     column.kind === 'number' && column.value(row) === 0 ? 'text-fg-3' : '';

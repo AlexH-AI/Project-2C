@@ -125,6 +125,42 @@ describe('DataTable with no row', () => {
   });
 });
 
+// T-669 (review of PR 2035): the one place that puts the cells 6 px from their edges under `xl`.
+describe('DataTable, the sides of its cells', () => {
+  /** The classes at the sides of the header and of the cell, of a row and of the note of none. */
+  const sides = (props: { compact?: boolean | 'under-xl'; narrow?: boolean }) =>
+    [[{ id: 'an', name: 'An' }], []].map((rows) => {
+      const html = renderToStaticMarkup(
+        <DataTable
+          label="Thành viên"
+          columns={columns.slice(0, 1)}
+          rows={rows}
+          empty="Team chưa có RM."
+          moreLabels={{ shown: () => '', more: () => '', all: () => '' }}
+          {...props}
+        />,
+      );
+      return [...html.matchAll(/<t[hd] [^>]*class="([^"]*)"/g)].map(([, classes]) =>
+        classes!.split(/\s+/).filter((one) => /(^|:)px-/.test(one)),
+      );
+    });
+  const all = (...classes: string[]) => [
+    [classes, classes],
+    [classes, classes],
+  ];
+
+  it('puts them at 6 px under 1 280 px only, at 12 px from it, or at 10 px with `narrow`', () => {
+    expect(sides({ compact: 'under-xl' })).toEqual(all('px-3', 'max-xl:px-1.5'));
+    expect(sides({ compact: 'under-xl', narrow: true })).toEqual(all('px-2.5', 'max-xl:px-1.5'));
+  });
+
+  it('keeps one distance at every width for the other tables', () => {
+    expect(sides({})).toEqual(all('px-3'));
+    expect(sides({ narrow: true })).toEqual(all('px-2.5'));
+    expect(sides({ compact: true })).toEqual(all('px-1.5'));
+  });
+});
+
 describe('DataTable numbers', () => {
   interface Count {
     id: string;

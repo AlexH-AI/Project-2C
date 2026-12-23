@@ -155,8 +155,9 @@ function memberColumns(
  * The window under 1 280 px, the narrow rule of the mockup (`#team`, @container 1240): the list of
  * teams 220 px wide, the three numbers of the top of a team 20 px, the cells of the member table
  * 6 px from their edges. With cells of 10 px it still ran past its card at 1 100 px on WebKit, by
- * about 5 px with the tokens of Windows and 13 px with those of macOS (review of PR 1408). The one
- * mark of the three, read here and nowhere in the classes, so the list and the cells never part.
+ * about 5 px with the tokens of Windows and 13 px with those of macOS (review of PR 1408). The mark
+ * of the three is `max-xl:` in their classes, so none parts from the others. Read here too, only to
+ * keep the team shown in sight as the list changes width (T-669).
  */
 const XL = 1280;
 const onResize = (change: () => void) => {
@@ -245,7 +246,7 @@ export function TeamScreen() {
       </div>
       <div className="flex items-start gap-4">
         {/* 220 px under 1 280 (mockup @container 1240): the member table fits 1 100 (review of PR 1408). */}
-        <div className={`flex shrink-0 flex-col gap-4 ${smallWindow ? 'w-55' : 'w-64'}`}>
+        <div className="flex w-64 shrink-0 flex-col gap-4 max-xl:w-55">
           <section aria-labelledby={LIST_TITLE} className={CARD}>
             <h2 id={LIST_TITLE} tabIndex={-1} className={`${HEADING} mb-2`}>
               {t('team.list')}
@@ -296,7 +297,6 @@ export function TeamScreen() {
             entry={selected}
             brief={brief!}
             today={today}
-            smallWindow={smallWindow}
             columns={columns}
             back={back?.table}
             onEditLead={editPerson}
@@ -394,7 +394,7 @@ function SharedSupport({
  * Doanh số and Số HĐ of the month running, then Forecast tuần of this week, bold in champagne
  * (mockup `#team` `.brief`), each over the days it is of.
  */
-function Brief({ brief, today, small }: { brief: TeamBrief; today: CalendarDate; small: boolean }) {
+function Brief({ brief, today }: { brief: TeamBrief; today: CalendarDate }) {
   const when = t('team.brief.when', { month: today.month, date: formatDayMonth(today) });
   const week = dayRange(brief.week);
   const numbers = [
@@ -408,7 +408,7 @@ function Brief({ brief, today, small }: { brief: TeamBrief; today: CalendarDate;
         <div key={label} className="flex flex-col">
           <dt className="text-sm text-fg-2">{label}</dt>
           <dd
-            className={`order-first m-0 leading-tight font-bold tracking-tight whitespace-nowrap ${small ? 'text-xl' : 'text-2xl'} ${negative ? 'text-danger' : 'text-accent'}`}
+            className={`order-first m-0 text-2xl leading-tight font-bold tracking-tight whitespace-nowrap max-xl:text-xl ${negative ? 'text-danger' : 'text-accent'}`}
           >
             {value}
           </dd>
@@ -423,7 +423,6 @@ function Members({
   entry,
   brief,
   today,
-  smallWindow,
   columns,
   back,
   onEditLead,
@@ -434,8 +433,6 @@ function Members({
   entry: TeamEntry;
   brief: TeamBrief;
   today: CalendarDate;
-  /** The window under 1 280 px: the cells of the table 6 px from their edges, not 10. */
-  smallWindow: boolean;
   columns: ReadonlyArray<DataTableColumn<Person>>;
   /** The sort and rows of the table as left, drawn again by the way back of "Mở". */
   back: DataTableView | undefined;
@@ -471,7 +468,7 @@ function Members({
           </div>
         </TeamTop>
       </div>
-      <Brief brief={brief} today={today} small={smallWindow} />
+      <Brief brief={brief} today={today} />
       {/* Kept for a team without RM, its headers over the note: the sort holds for the team shown
           after. */}
       <div className="overflow-x-auto">
@@ -489,8 +486,8 @@ function Members({
           resetKey={entry.team.id}
           // Cells 10 px from their edges, 6 px under 1 280 px: the table fits its card at 1 100 px,
           // every Sửa whole (review of PR 1408; e2e team.spec.ts).
-          narrow={!smallWindow}
-          compact={smallWindow}
+          narrow
+          compact="under-xl"
           empty={
             <StateNote
               size="table"
