@@ -72,6 +72,7 @@ export function checkAnalysisAnswer(
     content,
     (parsed) => validateOutput(input.mode, parsed, checked, language),
     cut,
+    language,
   );
 }
 

@@ -6,7 +6,7 @@ import {
   AI_MODELS,
   analysisInputSchema,
   analysisOutputSchema,
-  CUT_ANSWER,
+  CUT_ANSWERS,
   discoveryOutputSchema,
   factCode,
   VALIDATION_CODES,
@@ -187,14 +187,17 @@ const ISSUE_PLACES: readonly string[] = [
   'personalityNotes',
 ] satisfies AiPanelIssuePlace[];
 
+/** What a cut answer's issue says, in the language of its call, not of the interface (A8c). */
+const CUT_DETAILS: readonly string[] = Object.values(CUT_ANSWERS).map((cut) => cut.detail);
+
 /**
  * @param noJson The answer had no JSON block: its one issue is V1 on the whole output, or says the
- *   answer was cut by `maxTokens` before its block ended (`CUT_ANSWER`, DR5-05).
+ *   answer was cut by `maxTokens` before its block ended (`CUT_ANSWERS`, DR5-05).
  */
 export function issueLine(issue: ValidationIssue, noJson: boolean): AiPanelIssue {
   const { code, path, detail } = issue;
   if (noJson && code === 'V1' && path === '$') {
-    const cut = detail === CUT_ANSWER.detail;
+    const cut = CUT_DETAILS.includes(detail);
     return { code, place: null, detail: cut ? t('aiPanel.issueCut') : null };
   }
   const [, key = '', index] = /^(\w+)(?:\[(\d+)\])?/.exec(path) ?? [];

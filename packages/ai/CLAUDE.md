@@ -45,14 +45,14 @@ Phần dưới do `pnpm codemap` sinh (`tools/codemap.mjs`), không sửa tay; `
   - `run.ts` — createAiRunner, runAnalysis, runExtraction, checkConnection; types AiAbortSignal, AiRunner, RequestLocale, AnalysisSource, AnalysisRequest, AnalysisRow, AnalysisResult, ExtractionRequest, ExtractionResult, ConnectionResult
   - `schema.ts` — AI_MODES, AI_PROVIDERS, AI_ANALYSIS_PROVIDERS, AI_ANALYSIS_NO_MODEL, MAX_AI_RAW_OUTPUT, AI_REASONING_LEVELS, FACT_CODE, factCode, analysisInputSchema, PERSONALITY_SYSTEMS, analysisOutputSchema, discoveryOutputSchema, extractionOutputSchema, AI_OUTPUT_SCHEMAS, KYC_CATEGORY_LABELS, KYC_FIELD_LABELS, KYC_LABELS, buildAnalysisInput, PROMPT_VERSIONS, PROMPT_VERSIONS_BY_LANGUAGE, mockAnalysisOutput, mockDiscoveryOutput; types AiMode, AiProvider, AiAnalysisProvider, AiReasoningLevel, AnalysisInput, AnalysisOutput, DiscoveryOutput, ExtractionOutput, AnalysisLocale, AnalysisFact, AnalysisProfile
   - `settings.ts` — AI_OPENCODE_PLANS, DEFAULT_AI_SETTINGS, readAiSettings; types AiOpencodePlan, AiSettings, AiSettingsProblem, StoredAiSettings
-  - `test-support.ts` — ZWSP, NUL, nfdZw, lettersAround, TODAY, g5Blocks, mockRequest, completeMock, fact, PRIVATE, ANALYSIS_FACTS, PROFILE
+  - `test-support.ts` — ZWSP, NUL, NEL, nfdZw, lettersAround, TODAY, g5Blocks, mockRequest, completeMock, fact, PRIVATE, ANALYSIS_FACTS, PROFILE
   - `text-match.ts` — cleanText, matchText, WORD_START, WORD_END, char, phrase, pattern; types MatchText, Span, Matcher
-  - `validator.ts` — VALIDATION_CODES, CUT_ANSWER, validateOutput, EXTRACTION_FIELDS, filterExtraction; types ValidationCode, ValidationIssue, OutputCheckInput, ExtractionCheckInput, ExtractedFact
+  - `validator.ts` — VALIDATION_CODES, CUT_ANSWERS, CUT_ANSWER, validateOutput, EXTRACTION_FIELDS, filterExtraction; types ValidationCode, ValidationIssue, OutputCheckInput, ExtractionCheckInput, ExtractedFact
   - `web.ts` — WEB_WRAPPER, WEB_WRAPPERS, webPromptVersion, buildWebMessage, startWebAnalysis, isBlankWebAnswer, checkWebAnswer; types WebSession, WebAnalysisRequest, WebStart, WebAnswerResult
 - `src/prompts/`
   - `analysis.ts` — analysisPrompt, analysisPromptEn
   - `connection.ts` — connectionCheck
   - `discovery.ts` — discoveryPrompt, discoveryPromptEn
   - `extraction.ts` — extractionPrompt, extractionPromptEn
-  - `retry.ts` — RETRY_TEMPLATE, RETRY_TEMPLATES, retryMessage
+  - `retry.ts` — RETRY_TEMPLATES, retryMessage
 <!-- codemap:end -->

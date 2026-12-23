@@ -17,7 +17,7 @@ import {
 } from './analysis-steps';
 import { MAX_ATTEMPTS, nextRetry, type CheckedAnswer } from './attempts';
 import { codePointsOver } from './code-points';
-import { RETRY_TEMPLATE } from './prompts/retry';
+import { RETRY_TEMPLATES } from './prompts/retry';
 import type { AnalysisRow, AnalysisSource } from './run';
 import { MAX_AI_RAW_OUTPUT, type AnalysisInput } from './schema';
 import { cleanText } from './text-match';
@@ -115,15 +115,25 @@ const ownLine = (line: string) =>
     .trim();
 
 /**
- * Lines only the app writes: the frame lines of `web@1` (`=== HƯỚNG DẪN ===`, `=== ĐẦU VÀO ===`) and
- * the first and last lines of the retry message (G5 §5). A paste with one of them on a line of its
- * own is the app's message, all or part of it, never ChatGPT's answer (DR5-49, R2-04). The lines of
- * an English session come with A8c (T-674).
+ * Lines only the app writes in a language: the frame lines of its wrapper (`=== HƯỚNG DẪN ===`,
+ * `=== ĐẦU VÀO ===`) and the first and last lines of its retry message (G5 §5).
  */
-const OWN_LINES = [
-  ...WEB_WRAPPER.template.split('\n').filter((line) => /^=== .+ ===$/.test(line)),
-  ...RETRY_TEMPLATE.split('\n').filter((line) => !line.includes('{issues}')),
-].map(ownLine);
+const linesIn = (language: Language) =>
+  [
+    ...WEB_WRAPPERS[language].template.split('\n').filter((line) => /^=== .+ ===$/.test(line)),
+    ...RETRY_TEMPLATES[language].split('\n').filter((line) => !line.includes('{issues}')),
+  ].map(ownLine);
+
+/**
+ * The lines of the app by the language of the session. A paste with one of them on a line of its own
+ * is the app's message, all or part of it, never ChatGPT's answer (DR5-49, R2-04). An English
+ * session knows the Vietnamese ones too, as the message of a session before it may be pasted by
+ * mistake; a Vietnamese session knows its own only (English G5 §2.7).
+ */
+const OWN_LINES: Readonly<Record<Language, readonly string[]>> = {
+  vi: linesIn('vi'),
+  en: [...linesIn('en'), ...linesIn('vi')],
+};
 
 /**
  * More code units than twice the limit is too long whatever the paste holds (a code point is at
@@ -132,16 +142,16 @@ const OWN_LINES = [
 const MAX_READ = 2 * MAX_AI_RAW_OUTPUT;
 
 /**
- * Whether a line of the paste is one of the app's own. A line ends where a KYC note's does
- * (`LINE_BREAK` of `domain`: G5 §6a, §12.3, §13.4, DR6-123), so the two never part. Only the first
- * `MAX_READ` code units are read, so a huge paste is never split nor normalized whole (DR5-09),
- * and the app's message pasted back is named for what it is however long (review #521); a line
- * they cut is left out.
+ * Whether a line of the paste is one of the app's own, in a session in `language`. A line ends where
+ * a KYC note's does (`LINE_BREAK` of `domain`: G5 §6a, §12.3, §13.4, DR6-123), so the two never
+ * part. Only the first `MAX_READ` code units are read, so a huge paste is never split nor normalized
+ * whole (DR5-09), and the app's message pasted back is named for what it is however long (review
+ * #521); a line they cut is left out.
  */
-function isOwnMessage(pasted: string): boolean {
+function isOwnMessage(pasted: string, language: Language): boolean {
   const lines = pasted.slice(0, MAX_READ).split(LINE_BREAK);
   if (pasted.length > MAX_READ) lines.pop();
-  return lines.some((line) => OWN_LINES.includes(ownLine(line)));
+  return lines.some((line) => OWN_LINES[language].includes(ownLine(line)));
 }
 
 /**
@@ -174,12 +184,12 @@ export type WebAnswerResult =
 /** Checks one pasted answer; `session` is left as it was. */
 export function checkWebAnswer(session: WebSession, pasted: string): WebAnswerResult {
   if (session.attempts.length >= MAX_ATTEMPTS) throw new RangeError('The web session is over');
-  if (isOwnMessage(pasted)) return { kind: 'unusable', reason: 'OWN_MESSAGE' };
+  const { input, language = 'vi' } = session;
+  if (isOwnMessage(pasted, language)) return { kind: 'unusable', reason: 'OWN_MESSAGE' };
   // A huge paste is never normalized nor counted whole either (DR5-09).
   if (pasted.length > MAX_READ) return { kind: 'unusable', reason: 'TOO_LONG' };
   if (isBlankWebAnswer(pasted)) return { kind: 'unusable', reason: 'EMPTY' };
   if (codePointsOver(pasted, MAX_AI_RAW_OUTPUT)) return { kind: 'unusable', reason: 'TOO_LONG' };
-  const { input, language = 'vi' } = session;
   const attempts = [...session.attempts, checkAnalysisAnswer(input, pasted, false, language)];
   const retry = nextRetry(attempts, language);
   if (retry !== null) {

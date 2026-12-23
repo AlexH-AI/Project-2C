@@ -115,7 +115,8 @@ export const analysisInputSchema = z.strictObject({
 export type AnalysisInput = z.infer<typeof analysisInputSchema>;
 
 // Refinement, pattern and union messages are Vietnamese: the validator puts them in a V1 detail,
-// which goes back to the model in the retry message (prompts §5).
+// which goes back to the model in the retry message (prompts §5). An English call has them in
+// English: each needs its line in `SCHEMA_MESSAGES_EN` of `validator.ts`.
 
 /**
  * What a string shows, read as K20 reads a name (`normalizeText`): no invisible character (format,

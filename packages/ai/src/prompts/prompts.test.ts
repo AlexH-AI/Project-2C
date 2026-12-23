@@ -8,7 +8,7 @@ import { analysisPrompt, analysisPromptEn } from './analysis';
 import { connectionCheck } from './connection';
 import { discoveryPrompt, discoveryPromptEn } from './discovery';
 import { extractionPrompt, extractionPromptEn } from './extraction';
-import { RETRY_TEMPLATE, RETRY_TEMPLATES, retryMessage } from './retry';
+import { RETRY_TEMPLATES, retryMessage } from './retry';
 
 /** The ````text blocks of the G5 file, in order: analysis, discovery, extraction, retry. */
 const blocks = [...guide.replaceAll('\r\n', '\n').matchAll(/^````text\n([\s\S]*?)\n````$/gm)].map(
@@ -21,7 +21,7 @@ describe('prompts', () => {
       analysisPrompt.system,
       discoveryPrompt.system,
       extractionPrompt.system,
-      RETRY_TEMPLATE,
+      RETRY_TEMPLATES.vi,
     ]);
   });
 

@@ -1,6 +1,6 @@
 // ChatGPT web (spec Phase 5 §3.1, P7): the one message to paste, and the answers pasted back.
 import guide from '../../../docs/design/phase-5-prompts.md?raw';
-import { evaluateKycGate } from '@p2c/domain';
+import { evaluateKycGate, type Language } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import { checkAnalysisAnswer } from './analysis-steps';
 import { analysisPrompt } from './prompts/analysis';
@@ -12,7 +12,7 @@ import {
   PROMPT_VERSIONS,
   type AnalysisProfile,
 } from './schema';
-import { fact, nfdZw, NUL, PROFILE, TODAY, ZWSP } from './test-support';
+import { fact, NEL, nfdZw, NUL, PROFILE, TODAY, ZWSP } from './test-support';
 import {
   buildWebMessage,
   checkWebAnswer,
@@ -93,7 +93,7 @@ const ACUTE = String.fromCodePoint(0x301);
 
 /** The Unicode line separators: a line of a paste ends there too, as a KYC note's (G5 §12.3). */
 const SEPARATORS = [
-  ['U+0085', String.fromCodePoint(0x85)],
+  ['U+0085', NEL],
   ['U+2028', String.fromCodePoint(0x2028)],
   ['U+2029', String.fromCodePoint(0x2029)],
 ] as const;
@@ -469,6 +469,85 @@ describe('checkWebAnswer', () => {
     });
   });
 
+  // A8c (T-674; English G5 §2.7): an English session knows its own lines and the Vietnamese ones, of
+  // a session before it; a Vietnamese session knows its own only, as before A8.
+  describe("the app's own message pasted by the language of the session", () => {
+    const open = (language: Language) => {
+      const started = startWebAnalysis({
+        customerId: 'customer-1',
+        kycVersionId: 'version-7',
+        profile: PROFILE,
+        today: TODAY,
+        language,
+        currency: 'VND',
+      });
+      if (started.kind !== 'session') throw new Error(`blocked: ${started.state}`);
+      const retry = checkWebAnswer(started.session, BAD);
+      if (retry.kind !== 'retry') throw new Error(`no retry: ${retry.kind}`);
+      const { message, session: first } = started;
+      return { message, first, retryMessage: retry.retryMessage, second: retry.session };
+    };
+
+    /** What of the app's a user may paste back, by the language of the session it comes from. */
+    const pastes = (language: Language, lines: readonly string[]): [Language, string, string][] => {
+      const { message, retryMessage: retry } = open(language);
+      return [
+        [language, 'the message', message],
+        [language, 'the message quoted', message.replace(/^/gm, '> ')],
+        [language, 'the retry message', retry],
+        ...lines.map((line): [Language, string, string] => [language, `"${line}"`, line]),
+      ];
+    };
+    const ENGLISH = pastes('en', [
+      '=== INSTRUCTIONS ===',
+      '=== INPUT ===',
+      'The last result did not pass the automatic check, with these issues:',
+      'Return the whole result again as exactly one JSON block in the required format, fix every issue above and still follow all the mandatory rules. Do not add any explanation.',
+    ]);
+    const VIETNAMESE = pastes('vi', [
+      '=== HƯỚNG DẪN ===',
+      '=== ĐẦU VÀO ===',
+      'Kết quả vừa rồi chưa đạt kiểm tra tự động với các lỗi sau:',
+      'Hãy trả lại toàn bộ kết quả dưới dạng đúng một khối JSON theo định dạng đã yêu cầu, sửa hết các lỗi trên và vẫn tuân thủ mọi quy tắc bắt buộc. Không thêm lời giải thích.',
+    ]);
+
+    const own = { kind: 'unusable', reason: 'OWN_MESSAGE' };
+
+    it.each([...ENGLISH, ...VIETNAMESE])(
+      'does not count, in an English session, from one in "%s": %s',
+      (_, __, text) => {
+        const { first, second } = open('en');
+        expect(checkWebAnswer(first, text)).toEqual(own);
+        expect(checkWebAnswer(second, text)).toEqual(own);
+      },
+    );
+
+    it.each(VIETNAMESE)(
+      'does not count, in a Vietnamese session, from one in "%s": %s',
+      (_, __, text) => {
+        const { first, second } = open('vi');
+        expect(checkWebAnswer(first, text)).toEqual(own);
+        expect(checkWebAnswer(second, text)).toEqual(own);
+      },
+    );
+
+    it.each(ENGLISH)(
+      'checks as an answer, in a Vietnamese session, from "%s": %s',
+      (_, __, text) => {
+        const { first, second } = open('vi');
+        expect(checkWebAnswer(first, text).kind).toBe('retry');
+        expect(checkWebAnswer(second, text).kind).toBe('record');
+      },
+    );
+
+    it('checks an English answer that only names a frame in its text as an answer', () => {
+      const answer = `I have read the === INPUT === part.\n${GOOD_ANSWER}`;
+      expect(checkWebAnswer(open('en').first, answer)).toMatchObject({
+        row: { status: 'ACCEPTED', attempts: 1 },
+      });
+    });
+  });
+
   it('counts 20 000 characters by code point, as `raw_output` is cut', () => {
     const { session } = start();
     const emoji = '😀'.repeat(20_000);
@@ -555,7 +634,7 @@ describe('isBlankWebAnswer', () => {
     ['empty', ''],
     ['only white space', ' \n\t\r '],
     // Blank as every other box of the app reads it (K20, DR6-168).
-    ['only invisible characters', `${ZWSP}${String.fromCodePoint(0x2060)}\u{85}`],
+    ['only invisible characters', `${ZWSP}${String.fromCodePoint(0x2060)}${NEL}`],
     ['white space as long as is read', ' '.repeat(read)],
   ])('takes a paste that is %s as blank', (_, text) => {
     expect(isBlankWebAnswer(text)).toBe(true);

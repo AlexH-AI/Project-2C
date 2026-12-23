@@ -329,14 +329,19 @@ export async function runExtraction(request: ExtractionRequest): Promise<Extract
   const prompt = EXTRACTION_PROMPTS[language];
   return request.runner.run(async () => {
     const attempts = await converse(request, language, prompt, input, (content, cut) =>
-      checkAnswer(content, (parsed) => validateOutput('extraction', parsed), cut),
+      checkAnswer(
+        content,
+        (parsed) => validateOutput('extraction', parsed, undefined, language),
+        cut,
+        language,
+      ),
     );
     if ('kind' in attempts) return attempts;
     const last = attempts.at(-1)!;
     if (last.issues.length > 0) return { kind: 'invalid' as const };
     const output = AI_OUTPUT_SCHEMAS.extraction.parse(last.parsed);
     const fields = input.fields.map((sent) => sent.field);
-    const { kept, dropped } = filterExtraction(output, { note, fields });
+    const { kept, dropped } = filterExtraction(output, { note, fields }, language);
     return { kind: 'facts' as const, facts: kept, dropped };
   }, request.signal);
 }
