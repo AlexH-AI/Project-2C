@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ANALYSIS_PROMPTS } from './analysis-steps';
-import { extractionPrompt } from './prompts/extraction';
+import { ANALYSIS_PROMPTS, ANALYSIS_PROMPTS_BY_LANGUAGE } from './analysis-steps';
+import { extractionPrompt, extractionPromptEn } from './prompts/extraction';
 import {
   analysisInputSchema,
   analysisOutputSchema,
@@ -8,6 +8,7 @@ import {
   extractionOutputSchema,
   factCode,
   PROMPT_VERSIONS,
+  PROMPT_VERSIONS_BY_LANGUAGE,
 } from './schema';
 import { lettersAround, ZWSP } from './test-support';
 
@@ -359,6 +360,17 @@ describe('analysisInputSchema', () => {
     expect(analysisInputSchema.safeParse({ ...input(), mode: 'discovery' }).success).toBe(true);
   });
 
+  // Only an English input names the currency of the data (English G5 §2.2).
+  it('takes a currency of the app, or none', () => {
+    const english = { ...input(), currency: 'USD' };
+    expect(analysisInputSchema.parse(english)).toEqual(english);
+    for (const currency of ['JPY', 'usd', '', null, 1]) {
+      expect(analysisInputSchema.safeParse({ ...input(), currency }).success, `${currency}`).toBe(
+        false,
+      );
+    }
+  });
+
   it.each([
     ['analysisDate', '07/10/2026'],
     ['analysisDate', '2026-02-30'],
@@ -406,6 +418,23 @@ describe('PROMPT_VERSIONS', () => {
       discovery: ANALYSIS_PROMPTS.discovery.version,
       extraction: extractionPrompt.version,
     });
+  });
+
+  it('has the version of each prompt in both languages', () => {
+    const { vi, en } = ANALYSIS_PROMPTS_BY_LANGUAGE;
+    expect(PROMPT_VERSIONS_BY_LANGUAGE).toEqual({
+      vi: {
+        analysis: vi.analysis.version,
+        discovery: vi.discovery.version,
+        extraction: extractionPrompt.version,
+      },
+      en: {
+        analysis: en.analysis.version,
+        discovery: en.discovery.version,
+        extraction: extractionPromptEn.version,
+      },
+    });
+    expect(PROMPT_VERSIONS_BY_LANGUAGE.vi).toBe(PROMPT_VERSIONS);
   });
 });
 

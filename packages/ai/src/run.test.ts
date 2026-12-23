@@ -490,7 +490,7 @@ describe('analysisOutcome and nextRetry', () => {
   it('refuse a conversation with no answer by saying so (MS-A8, #455)', () => {
     const input = buildAnalysisInput(PROFILE, evaluateKycGate(PROFILE.facts), TODAY)!;
     expect(() => analysisOutcome(input, [])).toThrow(/no answer/);
-    expect(() => nextRetry([])).toThrow(/no answer/);
+    expect(() => nextRetry([], 'vi')).toThrow(/no answer/);
   });
 });
 

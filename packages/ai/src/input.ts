@@ -3,8 +3,8 @@
  * the trường it may propose. The analysis input, which `db` builds too for its seed, is
  * `buildAnalysisInput` of `schema.ts`.
  */
-import { kycFieldType, type KycField, type KycFieldType } from '@p2c/domain';
-import { KYC_FIELD_LABELS } from './schema';
+import { kycFieldType, type KycField, type KycFieldType, type Language } from '@p2c/domain';
+import { KYC_LABELS } from './schema';
 import { EXTRACTION_FIELDS } from './validator';
 
 export interface ExtractionInput {
@@ -16,13 +16,16 @@ export interface ExtractionInput {
   }[];
 }
 
-/** One KYC note as the RM wrote it, and every trường but those from the hồ sơ KH (D2). */
-export function buildExtractionInput(note: string): ExtractionInput {
+/**
+ * One KYC note as the RM wrote it, and every trường but those from the hồ sơ KH (D2), labelled in
+ * the language of the call.
+ */
+export function buildExtractionInput(note: string, language: Language): ExtractionInput {
   return {
     note,
     fields: EXTRACTION_FIELDS.map((field) => ({
       field,
-      label: KYC_FIELD_LABELS[field],
+      label: KYC_LABELS[language].field[field],
       type: kycFieldType(field),
     })),
   };

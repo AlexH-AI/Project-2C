@@ -1,4 +1,5 @@
-import { calendarDate, evaluateKycGate } from '@p2c/domain';
+import guide from '../../../docs/design/phase-6-ai-tieng-anh.md?raw';
+import { calendarDate, CURRENCY_CODES, evaluateKycGate, type KycGateResult } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
 import { buildExtractionInput } from './input';
 import { analysisInputSchema, buildAnalysisInput } from './schema';
@@ -152,10 +153,80 @@ describe('buildAnalysisInput', () => {
   });
 });
 
+describe('buildAnalysisInput for an English call (A8a, English G5 §2.2, §7)', () => {
+  /** The one ```json block of the file: the example input of §2.2. */
+  const example = /^```json\n([\s\S]*?)\n```$/m.exec(guide.replaceAll('\r\n', '\n'))![1]!;
+
+  it('gives the example of §2.2, key by key in its order', () => {
+    const confirmed = (month: number, day: number) => calendarDate(2026, month, day);
+    const goal = 'University fees for the elder child';
+    const liquidity = 'Liquidity when cash is needed at short notice';
+    const facts = [
+      fact(13, 'mainConcern', 'Long-term returns', 'conflict', confirmed(9, 14)),
+      fact(12, 'primaryGoal', goal, 'active', confirmed(9, 14)),
+      fact(9, 'maritalStatus', 'Married', 'active', confirmed(6, 1)),
+      fact(10, 'mainConcern', liquidity, 'conflict', confirmed(7, 12)),
+      fact(3, 'birthYear', 1984, 'active', confirmed(6, 1)),
+    ];
+    // The example shows five facts of a fuller profile, so its gate is given, not worked out.
+    const gate: KycGateResult = {
+      state: 'PAIN_POINT_ANALYSIS',
+      presentCategories: [],
+      missingCategories: ['RISK_APPETITE'],
+      coreConflictFields: [],
+      warningFields: ['mainConcern'],
+      aiAllowed: true,
+    };
+    const today = calendarDate(2026, 12, 13);
+    const input = buildAnalysisInput({ facts }, gate, today, { language: 'en', currency: 'USD' });
+    expect(JSON.stringify(input)).toBe(JSON.stringify(JSON.parse(example)));
+  });
+
+  it.each([
+    [true, 'Yes'],
+    [false, 'No'],
+  ])('sends a protection of %s as "%s", and fact values as they were typed', (value, sent) => {
+    const facts = [
+      fact(1, 'birthYear', 1990),
+      fact(2, 'maritalStatus', 'Độc thân'),
+      fact(3, 'childrenCount', 0),
+      fact(4, 'occupation', 'Bác sĩ'),
+      fact(5, 'hasProtection', value),
+    ];
+    const english = { language: 'en', currency: 'VND' } as const;
+    const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY, english);
+    expect(input).toMatchObject({ mode: 'discovery', currency: 'VND' });
+    expect(input?.facts.map((one) => [one.category, one.field, one.value])).toEqual([
+      ['Identity / age', 'Age', '36'],
+      ['Family', 'Marital status', 'Độc thân'],
+      ['Family', 'Number of children', '0'],
+      ['Occupation / income', 'Occupation', 'Bác sĩ'],
+      ['Existing protection', 'Has protection', sent],
+    ]);
+  });
+
+  it('passes the input schema of db with each of the seven currencies', () => {
+    for (const currency of CURRENCY_CODES) {
+      const gate = evaluateKycGate(ANALYSIS_FACTS);
+      const input = buildAnalysisInput(PROFILE, gate, TODAY, { language: 'en', currency });
+      expect(input?.currency).toBe(currency);
+      expect(analysisInputSchema.parse(input)).toEqual(input);
+    }
+  });
+
+  it('names no currency in a Vietnamese input, even when given one (§9)', () => {
+    const gate = evaluateKycGate(ANALYSIS_FACTS);
+    const given = { language: 'vi', currency: 'VND' } as const;
+    const input = buildAnalysisInput(PROFILE, gate, TODAY, given);
+    expect(input).not.toHaveProperty('currency');
+    expect(JSON.stringify(input)).toBe(JSON.stringify(buildAnalysisInput(PROFILE, gate, TODAY)));
+  });
+});
+
 describe('buildExtractionInput', () => {
   it('sends the note and every trường but birth year and gender (G5 §4.1)', () => {
     const note = 'Chị nói hai vợ chồng có 2 bé.';
-    const input = buildExtractionInput(note);
+    const input = buildExtractionInput(note, 'vi');
     expect(input.note).toBe(note);
     expect(input.fields.slice(0, 3)).toEqual([
       { field: 'residence', label: 'Nơi sinh sống', type: 'text' },
@@ -170,5 +241,21 @@ describe('buildExtractionInput', () => {
     expect(input.fields.map((sent) => sent.field)).not.toContain('birthYear');
     expect(input.fields.map((sent) => sent.field)).not.toContain('gender');
     expect(input.fields).toHaveLength(19);
+  });
+
+  it('only changes the labels of an English call, and names no currency (English G5 §2.2)', () => {
+    const note = 'They have 2 children.';
+    const input = buildExtractionInput(note, 'en');
+    expect(Object.keys(input)).toEqual(['note', 'fields']);
+    expect(input.note).toBe(note);
+    expect(input.fields.slice(0, 3)).toEqual([
+      { field: 'residence', label: 'Residence', type: 'text' },
+      { field: 'maritalStatus', label: 'Marital status', type: 'text' },
+      { field: 'childrenCount', label: 'Number of children', type: 'integer' },
+    ]);
+    const vietnamese = buildExtractionInput(note, 'vi');
+    expect(input.fields.map(({ field, type }) => [field, type])).toEqual(
+      vietnamese.fields.map(({ field, type }) => [field, type]),
+    );
   });
 });

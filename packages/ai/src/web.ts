@@ -5,9 +5,9 @@
  * (`attempts.ts`). Nothing here calls the network: no adapter, no `AiRunner` (§3.1 item 5).
  * The session is a value the panel keeps; it is never stored (item 4).
  */
-import { LINE_BREAK, normalizeText, type CalendarDate, type KycGateState } from '@p2c/domain';
+import { LINE_BREAK, normalizeText, type KycGateState, type Language } from '@p2c/domain';
 import {
-  ANALYSIS_PROMPTS,
+  ANALYSIS_PROMPTS_BY_LANGUAGE,
   analysisOutcome,
   checkAnalysisAnswer,
   NO_MODEL,
@@ -18,8 +18,8 @@ import {
 import { MAX_ATTEMPTS, nextRetry, type CheckedAnswer } from './attempts';
 import { codePointsOver } from './code-points';
 import { RETRY_TEMPLATE } from './prompts/retry';
-import type { AnalysisRow } from './run';
-import { MAX_AI_RAW_OUTPUT, type AnalysisInput, type AnalysisProfile } from './schema';
+import type { AnalysisRow, AnalysisSource } from './run';
+import { MAX_AI_RAW_OUTPUT, type AnalysisInput } from './schema';
 import { cleanText } from './text-match';
 import type { ValidationIssue } from './validator';
 
@@ -38,16 +38,39 @@ export const WEB_WRAPPER = {
 {input}`,
 } as const;
 
-/** The `prompt_version` of a ChatGPT web analysis (§7.1): the mode's prompt, then the wrapper's. */
-export function webPromptVersion(mode: AnalysisInput['mode']): string {
-  return `${ANALYSIS_PROMPTS[mode].version}+${WEB_WRAPPER.version}`;
+/** The wrapper in the language of the session; `web-en@1` word for word from the English G5 §2.7. */
+export const WEB_WRAPPERS = {
+  vi: WEB_WRAPPER,
+  en: {
+    version: 'web-en@1',
+    template: `This message has two parts. The INSTRUCTIONS part is the guidance for the whole conversation; the INPUT part is the JSON block that the instructions call "the next message". Use only the information in INPUT: do not search the web, do not use outside sources, do not use information from other conversations. Answer with exactly one JSON block in the format the instructions give, with no explanation.
+
+=== INSTRUCTIONS ===
+{prompt}
+
+=== INPUT ===
+{input}`,
+  },
+} as const satisfies Record<Language, { readonly version: string; readonly template: string }>;
+
+/**
+ * The `prompt_version` of a ChatGPT web analysis (§7.1): the mode's prompt, then the wrapper's, both
+ * in the language of the session (Vietnamese when left out, until A8f).
+ */
+export function webPromptVersion(mode: AnalysisInput['mode'], language: Language = 'vi'): string {
+  const prompt = ANALYSIS_PROMPTS_BY_LANGUAGE[language][mode];
+  return `${prompt.version}+${WEB_WRAPPERS[language].version}`;
 }
 
-/** The message to paste: the mode prompt and the input JSON (as sent to OpenCode) in the wrapper. */
-export function buildWebMessage(input: AnalysisInput): string {
-  const parts = { prompt: ANALYSIS_PROMPTS[input.mode].system, input: JSON.stringify(input) };
+/**
+ * The message to paste: the mode prompt and the input JSON (as sent to OpenCode) in the wrapper, both
+ * in the language `input` was built in (Vietnamese when left out, until A8f).
+ */
+export function buildWebMessage(input: AnalysisInput, language: Language = 'vi'): string {
+  const { system } = ANALYSIS_PROMPTS_BY_LANGUAGE[language][input.mode];
+  const parts = { prompt: system, input: JSON.stringify(input) };
   // One pass, so a `{input}` in the prompt or a `$` anywhere is left as it is.
-  return WEB_WRAPPER.template.replace(
+  return WEB_WRAPPERS[language].template.replace(
     /\{(prompt|input)\}/g,
     (_, key: keyof typeof parts) => parts[key],
   );
@@ -56,14 +79,13 @@ export function buildWebMessage(input: AnalysisInput): string {
 /** One customer's ChatGPT web analysis, from the click to the row to record. */
 export interface WebSession extends AnalysisSubject {
   readonly input: AnalysisInput;
+  /** The language of the click, kept to the row; Vietnamese when none was given, until A8f. */
+  readonly language?: Language | undefined;
   /** The pastes checked so far, all wrong: none before the first one. */
   readonly attempts: readonly CheckedAnswer[];
 }
 
-export interface WebAnalysisRequest extends AnalysisSubject {
-  readonly profile: AnalysisProfile;
-  readonly today: CalendarDate;
-}
+export type WebAnalysisRequest = AnalysisSource;
 
 export type WebStart =
   | { readonly kind: 'session'; readonly session: WebSession; readonly message: string }
@@ -72,12 +94,13 @@ export type WebStart =
 
 /** Takes the input now (§3.1) and gives the message to copy. */
 export function startWebAnalysis(request: WebAnalysisRequest): WebStart {
-  const input = takeAnalysisInput(request.profile, request.today);
+  const { profile, today, language } = request;
+  const input = takeAnalysisInput(profile, today, language && request);
   if ('kind' in input) return input;
   return {
     kind: 'session',
-    session: { ...subjectOf(request), input, attempts: [] },
-    message: buildWebMessage(input),
+    session: { ...subjectOf(request), input, language, attempts: [] },
+    message: buildWebMessage(input, language),
   };
 }
 
@@ -94,7 +117,8 @@ const ownLine = (line: string) =>
 /**
  * Lines only the app writes: the frame lines of `web@1` (`=== HƯỚNG DẪN ===`, `=== ĐẦU VÀO ===`) and
  * the first and last lines of the retry message (G5 §5). A paste with one of them on a line of its
- * own is the app's message, all or part of it, never ChatGPT's answer (DR5-49, R2-04).
+ * own is the app's message, all or part of it, never ChatGPT's answer (DR5-49, R2-04). The lines of
+ * an English session come with A8c (T-674).
  */
 const OWN_LINES = [
   ...WEB_WRAPPER.template.split('\n').filter((line) => /^=== .+ ===$/.test(line)),
@@ -155,19 +179,19 @@ export function checkWebAnswer(session: WebSession, pasted: string): WebAnswerRe
   if (pasted.length > MAX_READ) return { kind: 'unusable', reason: 'TOO_LONG' };
   if (isBlankWebAnswer(pasted)) return { kind: 'unusable', reason: 'EMPTY' };
   if (codePointsOver(pasted, MAX_AI_RAW_OUTPUT)) return { kind: 'unusable', reason: 'TOO_LONG' };
-  const attempts = [...session.attempts, checkAnalysisAnswer(session.input, pasted)];
-  const retry = nextRetry(attempts);
+  const { input, language = 'vi' } = session;
+  const attempts = [...session.attempts, checkAnalysisAnswer(input, pasted)];
+  const retry = nextRetry(attempts, language);
   if (retry !== null) {
     const { issues } = attempts.at(-1)!;
     return { kind: 'retry', session: { ...session, attempts }, issues, retryMessage: retry };
   }
-  const { input } = session;
   const row: AnalysisRow = {
     ...subjectOf(session),
     ...analysisOutcome(input, attempts),
     provider: 'CHATGPT_WEB',
     ...NO_MODEL,
-    promptVersion: webPromptVersion(input.mode),
+    promptVersion: webPromptVersion(input.mode, language),
   };
   return { kind: 'record', row };
 }

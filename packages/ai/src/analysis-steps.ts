@@ -3,16 +3,17 @@
  * the prompt of each mode, the input taken at the click, the check of an answer and the fields of
  * the row its answers decide (§7.1). Not part of `@p2c/ai`: `index.ts` does not export it.
  */
-import { evaluateKycGate, type CalendarDate, type KycGateState } from '@p2c/domain';
+import { evaluateKycGate, type CalendarDate, type KycGateState, type Language } from '@p2c/domain';
 import { checkAnswer, lastAnswer, type CheckedAnswer } from './attempts';
 import { codePointsOver, cutCodePoints } from './code-points';
-import { analysisPrompt } from './prompts/analysis';
-import { discoveryPrompt } from './prompts/discovery';
+import { analysisPrompt, analysisPromptEn } from './prompts/analysis';
+import { discoveryPrompt, discoveryPromptEn } from './prompts/discovery';
 import {
   AI_OUTPUT_SCHEMAS,
   buildAnalysisInput,
   MAX_AI_RAW_OUTPUT,
   type AnalysisInput,
+  type AnalysisLocale,
   type AnalysisProfile,
 } from './schema';
 import { validateOutput, type ValidationIssue } from './validator';
@@ -29,19 +30,27 @@ export function subjectOf({ customerId, kycVersionId }: AnalysisSubject): Analys
   return { customerId, kycVersionId };
 }
 
-/** The prompt of each mode that keeps a history (G5 §2, §3). */
+/** The Vietnamese prompt of each mode that keeps a history (G5 §2, §3). */
 export const ANALYSIS_PROMPTS = { analysis: analysisPrompt, discovery: discoveryPrompt } as const;
+
+/** Those prompts by the language of the call (English G5 §2.3, §2.4). */
+export const ANALYSIS_PROMPTS_BY_LANGUAGE = {
+  vi: ANALYSIS_PROMPTS,
+  en: { analysis: analysisPromptEn, discovery: discoveryPromptEn },
+} as const satisfies Record<Language, Record<AnalysisInput['mode'], object>>;
 
 /**
  * The input of an analysis taken from the profile now (spec §3, §6.1), or the gate state when the
  * gate lets no AI through (P2). The AI calls and ChatGPT web (§3.1) take it the same way.
+ * `locale` is that of `buildAnalysisInput`, Vietnamese when left out.
  */
 export function takeAnalysisInput(
   profile: AnalysisProfile,
   today: CalendarDate,
+  locale?: AnalysisLocale,
 ): AnalysisInput | { readonly kind: 'blocked'; readonly state: KycGateState } {
   const gate = evaluateKycGate(profile.facts);
-  return buildAnalysisInput(profile, gate, today) ?? { kind: 'blocked', state: gate.state };
+  return buildAnalysisInput(profile, gate, today, locale) ?? { kind: 'blocked', state: gate.state };
 }
 
 /**

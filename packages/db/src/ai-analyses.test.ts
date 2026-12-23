@@ -366,6 +366,29 @@ describe('recordAiAnalysis', () => {
     expect(persist).toHaveBeenCalledTimes(1);
   });
 
+  // English G5 §2.1 (A8a): the prompt of an English call, wrapped in English by ChatGPT web.
+  it('records the prompt versions of an English call, and its currency, as a backup brings them back', async () => {
+    const { db: database, customer } = await withCustomer();
+    const version = latestVersionId(database, customer.id);
+    const discovery = { mode: 'discovery', gateState: 'PROFILE_DISCOVERY' } as const;
+    const web = { provider: 'CHATGPT_WEB' } as const;
+    const english = (mode: 'analysis' | 'discovery') => ({
+      input: { ...sentInput(mode), currency: 'USD' as const },
+    });
+    const recorded = [
+      { ...english('analysis'), promptVersion: 'analysis-en@1' },
+      { ...english('analysis'), ...web, promptVersion: 'analysis-en@1+web-en@1' },
+      { ...english('discovery'), ...discovery, promptVersion: 'discovery-en@1' },
+      { ...english('discovery'), ...discovery, ...web, promptVersion: 'discovery-en@12+web-en@3' },
+    ].map((one) => recordAiAnalysis(database, analysis(customer.id, version, one)));
+
+    const kept = recorded.reverse().map(({ promptVersion, input }) => ({ promptVersion, input }));
+    expect(kept[0]).toMatchObject({ input: { currency: 'USD' } });
+    expect(listAiAnalyses(database, customer.id)).toMatchObject(kept);
+    const imported = await importBackup(exportBackup(database), { now: database.now });
+    expect(listAiAnalyses(imported.db, customer.id)).toMatchObject(kept);
+  });
+
   it('refuses an analysis whose provider, attempts or outcome do not fit together', async () => {
     const { db: database, customer } = await withCustomer();
     const version = latestVersionId(database, customer.id);
@@ -411,6 +434,23 @@ describe('recordAiAnalysis', () => {
       { promptVersion: 'analysis@1+web@1' },
       { ...live, promptVersion: 'analysis@1+web@1' },
       { ...web, promptVersion: 'discovery@1+web@1' },
+      // English (A8a): one language for both parts, still the prompt of its own mode.
+      { ...web, promptVersion: 'analysis-en@1+web@1' },
+      { ...web, promptVersion: 'analysis@7+web-en@1' },
+      { ...web, promptVersion: 'discovery-en@1+web-en@1' },
+      { ...web, promptVersion: 'analysis-en@1' },
+      { ...web, promptVersion: 'analysis-en@1+web-en@0' },
+      { ...web, promptVersion: 'analysis-en@1+web-en-en@1' },
+      { promptVersion: 'discovery-en@1' },
+      { promptVersion: 'extraction-en@1' },
+      { promptVersion: 'analysis-en@0' },
+      { promptVersion: 'analysis-en' },
+      { promptVersion: 'analysis-fr@1' },
+      { promptVersion: 'analysis-en-en@1' },
+      { promptVersion: 'analysis-EN@1' },
+      { promptVersion: 'analysis-en@1+web-en@1' },
+      // The currency of the data, one the app has (English G5 §2.2).
+      { input: { ...sentInput('analysis'), currency: 'JPY' } },
       { ...live, model: 'g'.repeat(MAX_MODEL + 1) },
       // An accepted output passes the schema of its mode and cites only the input's facts (DR5-13).
       { output: { summary: 'Tóm tắt' } },

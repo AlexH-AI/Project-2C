@@ -53,7 +53,10 @@ export interface NewAiAnalysis {
   readonly model: string | null;
   /** Null with Mock and ChatGPT web, set otherwise. */
   readonly reasoning: AiAnalysisReasoning | null;
-  /** E.g. `analysis@1`; ChatGPT web adds its wrapper's, `analysis@1+web@1` (spec §3.1). */
+  /**
+   * E.g. `analysis@1`; ChatGPT web adds its wrapper's, `analysis@1+web@1` (spec §3.1). In English
+   * `analysis-en@1`, `analysis-en@1+web-en@1`.
+   */
   readonly promptVersion: string;
   /** 1 or 2. */
   readonly attempts: number;
@@ -226,8 +229,11 @@ export interface AnalysisFields {
 /** The longest model name kept (DR5-16): the app's own are far shorter. */
 const MAX_MODEL = 100;
 
-/** `<mode>@<n>`, and `+web@<n>` for ChatGPT web (§7.1). */
-const PROMPT_VERSION = /^(\w+)@[1-9]\d*(\+web@[1-9]\d*)?$/;
+/**
+ * `<mode>@<n>`, and `+web@<n>` for ChatGPT web (§7.1). An English call has `-en` before each `@`
+ * (English G5 §2.1): `\2` is the `-en` of the mode, or nothing, so both parts are in one language.
+ */
+const PROMPT_VERSION = /^(\w+)(-en)?@[1-9]\d*(\+web\2@[1-9]\d*)?$/;
 
 /**
  * Rule 12: the model and prompt version are labels as the app writes them, the prompt of the
@@ -238,7 +244,7 @@ export function analysisLabelsFit(a: AnalysisFields): boolean {
   return (
     version !== null &&
     version[1] === a.mode &&
-    (version[2] !== undefined) === (a.provider === 'CHATGPT_WEB') &&
+    (version[3] !== undefined) === (a.provider === 'CHATGPT_WEB') &&
     (a.model === null || (isLabel(a.model) && a.model.length <= MAX_MODEL)) &&
     (a.status === 'REJECTED' ? a.attempts === 2 : a.attempts === 1 || a.attempts === 2)
   );

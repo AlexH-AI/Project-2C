@@ -1155,14 +1155,14 @@ Owner duyệt ở thân PR của T-392 (câu trích và ngày ở đó); PR khô
   | "Chị si" + U+200B + "nh năm 1984" (trong một chữ) | bỏ | giữ |
   | "Chị sinh" + U+200B + " năm 1984" (cạnh dấu cách) | bỏ | giữ |
   | "Chị sinh" + U+0085 + "năm 1984" | bỏ | giữ |
-  | "năm 1984 " (dấu cách thừa ở cuối, ghi chú có "1984.") | bỏ | giữ |
+  | "năm 1984" + U+0085 · "năm 1984 " + U+200B (khoảng trắng thừa ở cuối, ghi chú có "1984.") | bỏ · bỏ | giữ · giữ |
   | "Chị sinh" + U+200B + "năm 1984" (thay dấu cách) | bỏ | bỏ |
   | "Chị sinh" + U+FEFF + "năm 1984" (thay dấu cách) | giữ | bỏ |
   | NBSP thay dấu cách · viết NFD · "Chị sinh năm 1985" | giữ · giữ · bỏ | như trước |
 
   Ghi chú gõ có U+200B / U+0085 cũng được đọc như vậy (ghi chú gửi đi là chữ RM gõ, spec §6.1).
 - **Tác dụng phụ:** U+FEFF đứng thay dấu cách trước được giữ (`\s` của JavaScript tính U+FEFF là khoảng trắng), nay bị bỏ như U+200B: ký tự vô hình không tạo dấu cách, hai chữ dính nhau ("sinhnăm"), đúng như app lưu một ghi chú gõ như vậy. Chiều an toàn (mất một đề xuất của output suy biến).
-- **Nới:** khoảng trắng ở hai đầu trích dẫn không còn phải có trong ghi chú. Phần chữ thấy được vẫn phải có nguyên trong ghi chú.
+- **Nới:** khoảng trắng ở hai đầu trích dẫn không còn phải có trong ghi chú. Trong app, phần nới thật chỉ là khoảng trắng mà V1 không cắt: U+0085, hay dấu cách kèm ký tự vô hình (dòng thứ tư của bảng). Dấu cách thường ở hai đầu ("năm 1984 ") không thuộc phần nới: V1 cắt hai đầu mọi chuỗi trước V7 (spec `phase-5-ai.md` §6.2), nên trích dẫn đó trước đợt này đã được giữ; chỉ khi gọi thẳng `filterExtraction`, không qua V1, mới thấy nó đổi từ bỏ sang giữ. Phần chữ thấy được vẫn phải có nguyên trong ghi chú.
 - Báo cáo eval không lưu `quote`, nên không đo được trên output thật; mọi test V7 cũ vẫn xanh. A7 chạy lại eval.
 
 ### 16.5 Ca kiểm mới (thêm vào §8.5)
@@ -1185,3 +1185,11 @@ Owner duyệt ở thân PR của T-392 (câu trích và ngày ở đó); PR khô
 - [x] V6 "luật <Tên>": miễn "RM" thay "RE"; tác dụng phụ và phần "Mất", gồm phần ghi thêm cho §15.2, §15.3 (§16.3)
 - [x] V7: trích dẫn và ghi chú đọc như app lưu chữ; tác dụng phụ (U+FEFF thay dấu cách nay bị bỏ) và phần nới (khoảng trắng hai đầu trích dẫn) (§16.4)
 - [x] Ca kiểm C87–C88 (§16.5)
+
+## 17. Prompt tiếng Anh (A8) — chữ ở tài liệu riêng
+
+Từ T-672 (#2054), lần gọi tiếng Anh dùng bốn prompt riêng, Owner duyệt G5 13/12/2026: `analysis-en@1`, `discovery-en@1`, `extraction-en@1`, `web-en@1`, cùng message thử lại tiếng Anh. Chữ, đầu vào và nhãn của chúng chỉ có ở `phase-6-ai-tieng-anh.md` (§2, §7), không chép sang đây; đổi một chữ thì sửa file đó, tăng version tiếng Anh và qua G5.
+
+- File này giữ chữ của lần gọi tiếng Việt: §2–§5, §6a và bốn version `analysis@7`, `discovery@7`, `extraction@2`, `web@1` không đổi. Version hai ngôn ngữ đếm riêng.
+- Dùng chung cho cả hai ngôn ngữ: cách dựng messages, trần ký tự và `maxTokens` (§1), Kiểm tra kết nối (§6).
+- Code: `packages/ai/src/prompts/<mode>.ts` (`…PromptEn`, cạnh bản tiếng Việt), `RETRY_TEMPLATES` (`prompts/retry.ts`), `WEB_WRAPPERS` (`web.ts`); `prompts.test.ts` so từng chữ với file tiếng Anh.

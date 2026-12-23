@@ -6,19 +6,22 @@
  * means reloading the simulated data (R2-02), not keeping old schemas.
  *
  * The seed of `db` writes Mock analyses as the app does, so what makes one is here too, one copy for
- * both (I-10): the Vietnamese labels sent, `buildAnalysisInput` and the Mock's answers.
+ * both (I-10): the labels sent, `buildAnalysisInput` and the Mock's answers.
  */
 import {
+  CURRENCY_CODES,
   formatIsoDate,
   isIsoDate,
   KYC_CATEGORIES,
   KYC_FIELDS,
   normalizeText,
   type CalendarDate,
+  type CurrencyCode,
   type KycCategory,
   type KycFact,
   type KycField,
   type KycGateResult,
+  type Language,
 } from '@p2c/domain';
 // `zod/mini` for its size (DR6-25): the checks of `zod`, but no English messages, only "Invalid
 // input". No V1 detail shows one: the validator words it from the issue, or takes our message.
@@ -86,6 +89,8 @@ const factCodeString = z
 export const analysisInputSchema = z.strictObject({
   analysisDate: isoDate,
   mode: z.enum(AI_MODES.filter((mode) => mode !== 'extraction')),
+  /** The currency of the data, in the input of an English call only (English G5 §2.2). */
+  currency: z.optional(z.enum(CURRENCY_CODES)),
   facts: z
     .array(
       z.strictObject({
@@ -277,6 +282,76 @@ export const KYC_FIELD_LABELS: Readonly<Record<KycField, string>> = {
   otherConcerns: 'Mối quan tâm khác',
 };
 
+/** What an input is labelled with, in one language. */
+interface KycLabels {
+  readonly category: Readonly<Record<KycCategory, string>>;
+  readonly field: Readonly<Record<KycField, string>>;
+  /** The label of the birth year, sent as an age (G5 §1.1); the app has no such label. */
+  readonly age: string;
+  readonly yes: string;
+  readonly no: string;
+}
+
+/**
+ * The labels sent to the model by the language of the call (English G5 §7): the app's i18n
+ * `kycCategory.*`, `kycField.*`, `kyc.yes` and `kyc.no` (a test of the app keeps them the same).
+ */
+export const KYC_LABELS: Readonly<Record<Language, KycLabels>> = {
+  vi: {
+    category: KYC_CATEGORY_LABELS,
+    field: KYC_FIELD_LABELS,
+    age: 'Tuổi',
+    yes: 'Có',
+    no: 'Không',
+  },
+  en: {
+    category: {
+      IDENTITY: 'Identity / age',
+      FAMILY: 'Family',
+      OCCUPATION_INCOME: 'Occupation / income',
+      ASSETS: 'Assets / AUM',
+      GOALS: 'Goals & timeline',
+      RISK_APPETITE: 'Risk appetite',
+      EXISTING_PROTECTION: 'Existing protection',
+      CONCERNS: 'Concerns',
+    },
+    field: {
+      birthYear: 'Birth year',
+      gender: 'Gender',
+      residence: 'Residence',
+      maritalStatus: 'Marital status',
+      childrenCount: 'Number of children',
+      dependents: 'Dependents',
+      occupation: 'Occupation',
+      annualIncome: 'Annual income',
+      incomeSources: 'Income sources',
+      totalAssets: 'Total assets',
+      assetAllocation: 'Asset allocation',
+      liabilities: 'Liabilities',
+      primaryGoal: 'Primary goal',
+      goalHorizon: 'Goal horizon',
+      otherGoals: 'Other goals',
+      riskProfile: 'Risk appetite',
+      investmentExperience: 'Investment experience',
+      hasProtection: 'Has protection',
+      protectionDetails: 'Protection details',
+      mainConcern: 'Main concern',
+      otherConcerns: 'Other concerns',
+    },
+    age: 'Age',
+    yes: 'Yes',
+    no: 'No',
+  },
+};
+
+/**
+ * The language of an analysis and the currency of the data (English G5 §1.1, §2.2). An English
+ * input names the currency, so it needs one; a Vietnamese one, which goes with VND only, never does.
+ */
+export type AnalysisLocale =
+  | { readonly language: 'vi'; readonly currency?: CurrencyCode | undefined }
+  | { readonly language: 'en'; readonly currency: CurrencyCode };
+
 /** A confirmed fact with its `seq` in `kyc_facts` (by KH), which gives its code. */
 export interface AnalysisFact extends KycFact {
   readonly seq: number;
@@ -289,11 +364,12 @@ export interface AnalysisProfile {
 const FIELD_ORDER = Object.keys(KYC_FIELDS) as KycField[];
 
 /** The birth year goes as an age (G5 §1.1). */
-const sentLabel = (field: KycField) => (field === 'birthYear' ? 'Tuổi' : KYC_FIELD_LABELS[field]);
+const sentLabel = (field: KycField, labels: KycLabels) =>
+  field === 'birthYear' ? labels.age : labels.field[field];
 
-function sentValue(fact: KycFact, today: CalendarDate): string {
+function sentValue(fact: KycFact, today: CalendarDate, labels: KycLabels): string {
   if (fact.field === 'birthYear') return String(today.year - Number(fact.value));
-  if (typeof fact.value === 'boolean') return fact.value ? 'Có' : 'Không';
+  if (typeof fact.value === 'boolean') return fact.value ? labels.yes : labels.no;
   return String(fact.value);
 }
 
@@ -302,48 +378,62 @@ function sentValue(fact: KycFact, today: CalendarDate): string {
  * `conflict`) with their code `F{seq}`, in catalog order then by seq, the birth year as an age, and
  * the gate; never the name, codes, RM, notes, appointments or contracts of the KH. `null` when the
  * gate lets no AI through (`CONFLICT_RESOLUTION`, `KYC_INSUFFICIENT` — P2, the panel offers no
- * analysis then).
+ * analysis then). `locale` picks the labels, Vietnamese when left out; a fact's value goes as the
+ * user typed it, whatever the language.
  */
 export function buildAnalysisInput(
   profile: AnalysisProfile,
   gate: KycGateResult,
   today: CalendarDate,
+  locale: AnalysisLocale = { language: 'vi' },
 ): AnalysisInput | null {
   if (gate.state !== 'PAIN_POINT_ANALYSIS' && gate.state !== 'PROFILE_DISCOVERY') return null;
+  const labels = KYC_LABELS[locale.language];
   const facts = profile.facts
     .filter((fact) => fact.status !== 'superseded')
     .sort((a, b) => FIELD_ORDER.indexOf(a.field) - FIELD_ORDER.indexOf(b.field) || a.seq - b.seq);
   return {
     analysisDate: formatIsoDate(today),
     mode: gate.state === 'PAIN_POINT_ANALYSIS' ? 'analysis' : 'discovery',
+    ...(locale.language === 'en' && { currency: locale.currency }),
     facts: facts.map((fact) => ({
       code: factCode(fact.seq),
-      category: KYC_CATEGORY_LABELS[fact.category],
-      field: sentLabel(fact.field),
-      value: sentValue(fact, today),
+      category: labels.category[fact.category],
+      field: sentLabel(fact.field, labels),
+      value: sentValue(fact, today, labels),
       confirmedAt: formatIsoDate(fact.confirmedDate),
       conflict: fact.status === 'conflict',
     })),
     missingCategories: gate.missingCategories.map((code) => ({
       code,
-      label: KYC_CATEGORY_LABELS[code],
+      label: labels.category[code],
     })),
-    conflictWarnings: gate.warningFields.map(sentLabel),
+    conflictWarnings: gate.warningFields.map((field) => sentLabel(field, labels)),
   };
 }
 
 // ---- the Mock's answers (spec §10) -------------------------------------------
 
 /**
- * The version of each prompt (`prompts/<mode>.ts`), here too for the seed of `db`, which may import
- * only this module: its Mock analyses carry the version the app writes (DR6-18). A test keeps both
- * the same.
+ * The version of each Vietnamese prompt (`prompts/<mode>.ts`), here too for the seed of `db`, which
+ * may import only this module: its Mock analyses carry the version the app writes (DR6-18). A test
+ * keeps both the same.
  */
 export const PROMPT_VERSIONS = {
   analysis: 'analysis@7',
   discovery: 'discovery@7',
   extraction: 'extraction@2',
 } as const satisfies Record<AiMode, string>;
+
+/** `PROMPT_VERSIONS` by the language of the call: the English prompts count on their own (§2.1). */
+export const PROMPT_VERSIONS_BY_LANGUAGE = {
+  vi: PROMPT_VERSIONS,
+  en: {
+    analysis: 'analysis-en@1',
+    discovery: 'discovery-en@1',
+    extraction: 'extraction-en@1',
+  },
+} as const satisfies Record<Language, Record<AiMode, string>>;
 
 /** `count` distinct codes from position `start`, wrapping round. */
 function cite(codes: readonly string[], start: number, count: number): string[] {
