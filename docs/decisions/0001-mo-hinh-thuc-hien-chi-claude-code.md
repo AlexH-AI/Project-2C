@@ -534,7 +534,7 @@ Diễn biến cùng ngày:
   - Đưa báo cáo gốc ra khỏi `main` (nhánh lưu trữ, hay tệp nén ở GitHub Release): loại, trái luật lưu nguyên văn trong repo (`CLAUDE.md`, M16).
   - Ghi sổ thành GitHub Issue: loại. Người review thứ hai đọc sổ trong repo khi không có mạng; đổi chỗ đó là cổng G6.
   - Dời cả phần ACCEPTED: loại, vì `review-pr` đối chiếu OPEN và ACCEPTED trước khi ghi một mục là mới.
-- **Sau G7** (kế hoạch đã chốt, chưa có Issue):
+- **Sau G7** (kế hoạch đã chốt, chưa có Issue; Owner đổi ngày 23/12/2026: làm trước G7, xem M24):
   - viết lại `CLAUDE.md` có bảng đối chiếu, dời luật theo vùng sang `.claude/rules/`. `agy` và người review thứ hai không tự nạp `.claude/rules/` theo `paths:` (Neon nêu ngày 19/12/2026): skill `agy-issues` liệt kê tên từng file rules phải đọc, nên thêm file rules thì sửa cả danh sách đó, hay giữ một bảng định tuyến "vùng file → file rules" ở `CLAUDE.md`;
   - skill mỏng, phần ngoại lệ tách ra `references/`;
   - lệnh chọn bước tiếp của pipeline viết thành code có test;
@@ -598,6 +598,25 @@ Owner 22/12/2026, chat ở Home PC, sau khi Claude đo số PR docs: "không c�
 
 **Cách làm luật 5–8 (T-667 #2038):** `tools/notes-collect.mjs` gom ghi chú từ mọi vòng REVIEW của các PR merge sau dòng mốc ở đầu sổ, dòng sai khuôn là lỗi; `tools/notes-for.mjs` in kèm ghi chú chưa vào sổ; `merge-pr` chặn PR thêm một dòng quyết định quá 300 ký tự vào PROJECT-STATE (luật 2). Skill `auto-issues`, `agy-issues` (§2, §3.5–§3.7, §6), `review-pr` (§3.A, §4), `CLAUDE.md`, mẫu Issue / PR, `docs/agents/issue-tracker.md`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/commands/session-start.md`, spec §12 và đầu sổ ghi chú sửa theo.
 
+## Phụ lục — file nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ (M24 — G1, Owner quyết 23/12/2026 · T-682 #2071, T-683 #2072)
+
+Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2072. Phụ lục này làm phần `CLAUDE.md` và phần trần cỡ của gạch "Sau G7" (M21), trước G7.
+
+- **Số đo** (`main` `1701f9d0`): `CLAUDE.md` gốc 26.232 ký tự (26/09/2026: khoảng 5.500), nạp ở mọi phiên; `CLAUDE.md` của năm package 7.781–7.991 trên trần 8.000, trong đó 33–75% là bản đồ export sinh từ code. Thêm một export ở `packages/ai` là bản đồ rút gọn mà `pnpm verify` vẫn xanh; một hàm test của `packages/db` bị chép hai bản để tránh thêm export.
+- **Luật:**
+  1. **`CLAUDE.md` gốc** chỉ ghi luật đang hiệu lực mà mọi phiên cần, kèm mã. Luật của một vùng, một vai hay một công cụ ở rules, skill, tài liệu vùng hay đầu file công cụ; `CLAUDE.md` trỏ tới. Trần **12.000 ký tự** ở head của PR: `merge-pr` chặn, kể cả khi Owner bảo merge.
+  2. **`CLAUDE.md` của package** chỉ có chữ viết tay. Trần **8.000 ký tự** mỗi file: `pnpm verify` đỏ khi quá. Không có dạng rút gọn âm thầm.
+  3. **Thứ sinh được từ code thì không lưu ở file nạp tự động.** Bản đồ export và bảng route in bằng `node tools/codemap.mjs <package>`.
+  4. **Bảng "vùng → file phải đọc"** ở đầu `CLAUDE.md` gốc thay cho việc tự nạp theo `paths:` mà Neon và GPT không có. Thêm một file ở `.claude/rules/` thì thêm dòng ở bảng đó.
+  5. Chạm trần thì dời hay bỏ chữ. Nâng trần là đổi phụ lục này (G1).
+- **Cái giá:** phiên thường không thấy sẵn mức review, ngoại lệ CI và tên export; phải mở skill, rules hay chạy lệnh. Điều kiện merge vẫn do `merge-pr` kiểm.
+- **Phương án đã cân nhắc:**
+  - nâng trần, hay cắt bớt chữ mỗi lần chạm: loại, đã làm ở T-442 và T-617 rồi vẫn đầy lại;
+  - ghi bản đồ ra file riêng có bước kiểm: loại, năm file phải giữ khớp với code và xung đột giữa các PR;
+  - tính `CLAUDE.md` gốc là code để CI kiểm cỡ: loại, mỗi lần sửa luật sẽ bắt mọi PR đang mở chạy lại CI và review.
+
+`CLAUDE.md`, `CLAUDE.md` của năm package, `tools/codemap*`, `tools/pr-core.mjs`, `tools/pr-status.mjs`, `.claude/rules/ci.md`, skill `auto-issues` (đầu file) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
+
 ## Hiệu lực các phụ lục (bảng tra, T-642)
 
 Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
@@ -626,6 +645,7 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. "Issue xong khi PR sổ đã merge" và PR sổ sau từng PR của `docs-ses` sửa bởi M23 (luật 5): Issue xong khi PR đã merge, một PR sổ ở cuối đợt. |
 | M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. PR sổ: như M18, sửa bởi M23 (luật 5). Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
 | M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). |
-| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8). |
+| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8). Gạch "Sau G7": Owner đổi thành trước G7; phần `CLAUDE.md` và trần cỡ làm ở M24. |
 | M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
 | M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Còn hiệu lực, đủ chín luật (1–4 từ PR của T-666 #2037, 5–9 từ PR của T-667 #2038). |
+| M24 | File nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ; bản đồ export là lệnh | Còn hiệu lực (từ PR của T-682 #2071, T-683 #2072). |
