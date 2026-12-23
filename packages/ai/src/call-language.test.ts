@@ -189,15 +189,9 @@ const GOOD_DISCOVERY = JSON.stringify({
   nextBestActions: [item('Prepare questions', 'F4')],
 });
 
-/** The first and last lines of the English retry message, which frame the issues (§2.6). */
-const [RETRY_FIRST, , RETRY_LAST] = EN.prompts[3]!.split('\n') as [string, string, string];
-
-const isEnglishRetry = (message: string) => {
-  const lines = message.split('\n');
-  expect([lines[0], lines.at(-1)]).toEqual([RETRY_FIRST, RETRY_LAST]);
-  // One line an issue; its words are A8c's (T-674).
-  expect(lines).toHaveLength(3);
-};
+/** The English retry message (§2.6) with these lines of issues. */
+const englishRetry = (...lines: string[]) =>
+  EN.prompts[3]!.replace('{issues}', () => lines.join('\n'));
 
 describe('an English call', () => {
   it('keeps the English prompt, labels and currency at both attempts', async () => {
@@ -211,7 +205,9 @@ describe('an English call', () => {
     ]);
     expect(sent[1]!.slice(0, 3)).toEqual([...sent[0]!, { role: 'assistant', content: BAD }]);
     expect(sent[1]).toHaveLength(4);
-    isEnglishRetry(sent[1]![3]!.content);
+    expect(sent[1]![3]!.content).toBe(
+      englishRetry('- V2 at painPoints[0].evidence[0]: F99 not in the input'),
+    );
     expect(result).toMatchObject({
       kind: 'record',
       row: {
@@ -249,7 +245,7 @@ describe('an English call', () => {
       type: 'text',
     });
     expect(sent[1]!.slice(0, 2)).toEqual(sent[0]);
-    isEnglishRetry(sent[1]![3]!.content);
+    expect(sent[1]![3]!.content).toBe(englishRetry('- V1 at $: no JSON block'));
     expect(result).toMatchObject({ kind: 'facts', facts: [{ field: 'childrenCount', value: 2 }] });
   });
 
@@ -270,7 +266,7 @@ describe('an English call', () => {
 
       const first = checkWebAnswer(started.session, 'no JSON');
       if (first.kind !== 'retry') throw new Error(`no retry: ${first.kind}`);
-      isEnglishRetry(first.retryMessage);
+      expect(first.retryMessage).toBe(englishRetry('- V1 at $: no JSON block'));
       expect(checkWebAnswer(first.session, good)).toMatchObject({
         kind: 'record',
         row: { mode, status: 'ACCEPTED', attempts: 2, promptVersion: `${mode}-en@1+web-en@1` },
@@ -308,5 +304,115 @@ describe('the blocked phrases of a call', () => {
     const first = checkWebAnswer(started.session, answer);
     const done = first.kind === 'retry' ? checkWebAnswer(first.session, GOOD) : first;
     expect(done).toMatchObject({ row: { status: 'ACCEPTED', validator } });
+  });
+});
+
+// A8c (T-674): what an English call says of a wrong answer is English (§4.1), at both attempts.
+describe('the reasons of a rejected English call', () => {
+  /** The letters only Vietnamese has, đ included. */
+  const VIETNAMESE_LETTER = /[đĐ]|\p{L}\p{M}/u;
+  const isEnglish = (text: string) => expect(text.normalize('NFD')).not.toMatch(VIETNAMESE_LETTER);
+
+  const MODES = [
+    ['analysis', PROFILE, GOOD],
+    ['discovery', DISCOVERY, GOOD_DISCOVERY],
+  ] as const;
+
+  /** `good` with its first next best action reading `text`. */
+  const acting = (good: string, text: string, ...evidence: string[]) =>
+    JSON.stringify({ ...JSON.parse(good), nextBestActions: [item(text, ...evidence)] });
+
+  const LIKELY = { code: 'V3', path: 'nextBestActions[0].text', detail: 'contains "likely"' };
+
+  // The list too is that of the call at both attempts: "likely" is on the English one alone.
+  it.each(MODES)('are English in the %s report and its retry message', async (_, profile, good) => {
+    const wrong = acting(good, 'The customer is likely to buy', 'F4', 'F99');
+    const errors = [
+      { code: 'V2', path: 'nextBestActions[0].evidence[1]', detail: 'F99 not in the input' },
+      LIKELY,
+    ];
+    const validator = [
+      { attempt: 1, errors },
+      { attempt: 2, errors },
+    ];
+    const retry = englishRetry(
+      '- V2 at nextBestActions[0].evidence[1]: F99 not in the input',
+      '- V3 at nextBestActions[0].text: contains "likely"',
+    );
+    const { sent, call } = scripted(wrong, wrong);
+    const result = await runAnalysis({ ...call, ...REQUEST, profile, ...ENGLISH });
+    expect(sent[1]![3]!.content).toBe(retry);
+    expect(result).toMatchObject({ row: { status: 'REJECTED', validator } });
+
+    const started = startWebAnalysis({ ...REQUEST, profile, ...ENGLISH });
+    if (started.kind !== 'session') throw new Error(`blocked: ${started.state}`);
+    const first = checkWebAnswer(started.session, wrong);
+    if (first.kind !== 'retry') throw new Error(`no retry: ${first.kind}`);
+    expect(first).toMatchObject({ issues: errors, retryMessage: retry });
+    expect(checkWebAnswer(first.session, wrong)).toMatchObject({
+      row: { status: 'REJECTED', validator },
+    });
+  });
+
+  // One answer for each kind of V1 a call can meet; the phrases quoted here have no accent.
+  it.each([
+    ['no JSON', 'Sorry, I cannot help.', null],
+    ['a cut answer', '{"needs": [', 'length'],
+    ['wrong blocks', '{"needs": 1, "themes": [], "hypotheses": [{"text": "…"}]}', null],
+    [
+      'wrong elements',
+      acting(GOOD, 'a'.repeat(301), 'X1', 'F4', 'F4').replace('"F9"', '"F9","F9"'),
+      null,
+    ],
+    ['a wrong action', JSON.stringify({ nextBestActions: [{ text: ' ' }, item('A')] }), null],
+  ] as const)('hold no Vietnamese letter after %s', async (_, content, finishReason) => {
+    const { sent, call } = scripted();
+    const adapter: AiAdapter = {
+      complete: async ({ messages }) => {
+        sent.push(messages);
+        return { content, promptTokens: 1, completionTokens: 1, finishReason };
+      },
+    };
+    const result = await runAnalysis({ ...call, adapter, ...REQUEST, ...ENGLISH });
+    if (!('row' in result)) throw new Error(`no row: ${result.kind}`);
+    const details = result.row.validator.flatMap(({ errors }) => errors.map((e) => e.detail));
+    expect(details.length).toBeGreaterThan(1);
+    details.forEach(isEnglish);
+    isEnglish(sent[1]![3]!.content);
+  });
+
+  it('are English for an extraction: a cut answer, then the facts V7 drops', async () => {
+    const note = 'They have 2 children.';
+    const facts = [
+      { field: 'birthYear', value: '1984', quote: '2 children' },
+      { field: 'childrenCount', value: 'two', quote: '2 children' },
+      { field: 'childrenCount', value: '3', quote: '3 children' },
+    ];
+    const sent: AiCompleteRequest['messages'][] = [];
+    const adapter: AiAdapter = {
+      complete: async ({ messages }) => {
+        const cut = sent.push(messages) === 1;
+        return {
+          content: cut ? '{"facts": [' : JSON.stringify({ facts }),
+          promptTokens: 1,
+          completionTokens: 1,
+          finishReason: cut ? 'length' : 'stop',
+        };
+      },
+    };
+    const { call } = scripted();
+    const result = await runExtraction({ ...call, adapter, note, language: 'en' });
+    expect(sent[1]![3]!.content).toBe(
+      englishRetry('- V1 at $: the answer was cut (maxTokens reached) before the JSON block ended'),
+    );
+    expect(result).toMatchObject({
+      kind: 'facts',
+      facts: [],
+      dropped: [
+        { detail: 'field "birthYear" is not allowed' },
+        { detail: 'value does not fit field "childrenCount"' },
+        { detail: 'quote is not in the note' },
+      ],
+    });
   });
 });

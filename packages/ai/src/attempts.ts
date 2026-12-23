@@ -6,7 +6,7 @@
 import type { Language } from '@p2c/domain';
 import { extractJson } from './extract-json';
 import { retryMessage } from './prompts/retry';
-import { CUT_ANSWER, type ValidationIssue } from './validator';
+import { CUT_ANSWERS, type ValidationIssue } from './validator';
 
 /** Attempts of one conversation: the first answer and one retry (spec §3). */
 export const MAX_ATTEMPTS = 2;
@@ -21,15 +21,17 @@ export interface CheckedAnswer {
 
 /**
  * Takes the first JSON block of `content` and checks it; no JSON is `null` for `check` (V1). An
- * answer `maxTokens` cut (`cut`) with no whole block is `CUT_ANSWER` instead (spec §6.1).
+ * answer `maxTokens` cut (`cut`) with no whole block is `CUT_ANSWERS` instead (spec §6.1), in the
+ * language of the call: that of `check`, Vietnamese when left out, until A8f.
  */
 export function checkAnswer(
   content: string,
   check: (parsed: unknown) => readonly ValidationIssue[],
   cut = false,
+  language: Language = 'vi',
 ): CheckedAnswer {
   const json = extractJson(content, { cut });
-  if (!json.found && cut) return { content, parsed: null, issues: [CUT_ANSWER] };
+  if (!json.found && cut) return { content, parsed: null, issues: [CUT_ANSWERS[language]] };
   const parsed = json.found ? json.value : null;
   return { content, parsed, issues: check(parsed) };
 }

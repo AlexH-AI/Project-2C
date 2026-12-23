@@ -22,6 +22,9 @@ export const ZWSP = String.fromCodePoint(0x200b);
  */
 export const NUL = String.fromCodePoint(0);
 
+/** U+0085, next line: white space, and the end of a line of a note or a paste (K25, G5 §12.3). */
+export const NEL = String.fromCodePoint(0x85);
+
 /** `text` written NFD with a ZWSP before each combining mark (DR6-17). */
 export const nfdZw = (text: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, (mark) => ZWSP + mark);

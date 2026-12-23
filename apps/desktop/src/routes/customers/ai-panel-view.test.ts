@@ -15,8 +15,9 @@ import {
   type KycGateResult,
   type KycGateState,
 } from '@p2c/domain';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
+import { setDataCurrency } from '../../i18n/language';
 import { namesApart } from '../../shell/name-mask';
 import { errorText } from '../ai-error-view';
 import {
@@ -366,6 +367,31 @@ describe('issueLine (mockups 2k, 4g)', () => {
       code: 'V1',
       place: null,
       detail: 'Trả lời bị cắt vì hết giới hạn token, khối JSON chưa xong',
+    });
+  });
+
+  // A8c (T-674): a report keeps the words of its call, so either may show in either interface.
+  describe.each([
+    ['vi', 'Trả lời bị cắt vì hết giới hạn token, khối JSON chưa xong'],
+    ['en', 'The answer was cut off at the token limit, before the end of its JSON block'],
+  ] as const)('in the interface in %s', (language, sentence) => {
+    beforeEach(() => setDataCurrency('VND', language));
+    afterEach(() => setDataCurrency('VND', 'vi'));
+
+    it.each([
+      ['a Vietnamese call', 'trả lời bị cắt (hết maxTokens) trước khi khối JSON kết thúc'],
+      ['an English call', 'the answer was cut (maxTokens reached) before the JSON block ended'],
+    ])('says an answer cut in %s was cut', (_, detail) => {
+      expect(issueLine({ code: 'V1', path: '$', detail }, true)).toEqual({
+        code: 'V1',
+        place: null,
+        detail: sentence,
+      });
+    });
+
+    it('gives no detail for an English answer with no JSON', () => {
+      const issue = { code: 'V1', path: '$', detail: 'no JSON block' } as const;
+      expect(issueLine(issue, true)).toEqual({ code: 'V1', place: null, detail: null });
     });
   });
 });
