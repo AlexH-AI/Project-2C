@@ -617,9 +617,9 @@ Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2072; Owner duyệ
 
 `CLAUDE.md`, `CLAUDE.md` của năm package, `tools/codemap*`, `tools/pr-core.mjs`, `tools/pr-status.mjs`, `.claude/rules/ci.md`, skill `auto-issues` (đầu file) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
-## Phụ lục — skill mỏng có trần cỡ, lệnh chọn bước của pipeline, spec theo miền (M25 — G1, chờ Owner duyệt · T-684 #2075, T-685 #2076, T-686 #2077, T-687 #2078, T-688 #2079)
+## Phụ lục — skill mỏng có trần cỡ, lệnh chọn bước của pipeline, spec theo miền (M25 — Accepted G1, Owner duyệt 23/12/2026 · T-684 #2075, T-685 #2076, T-686 #2077, T-687 #2078, T-688 #2079)
 
-Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2075. Phụ lục này làm nốt gạch "Sau G7" của M21, trước G7.
+Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2075; Owner duyệt G1: https://github.com/AlexH-AI/Project-2C/issues/2077#issuecomment-8000055826. Phụ lục này làm nốt gạch "Sau G7" của M21, trước G7.
 
 - **Số đo** (`main` `1701f9d0`, ký tự): skill `auto-issues` 79.634, `agy-issues` 66.324, `review-pr` 27.065; riêng mục chọn bước của `auto-issues` 33.000. Spec phản hồi dùng thử 206.756, một file cho mười miền.
 - **Luật:**
