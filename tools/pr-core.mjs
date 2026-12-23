@@ -362,7 +362,7 @@ export function mergeBlockers(
     }
 
     // The exe job needs verify, so its check only appears once verify is done; and it is
-    // skipped when the label was added after the run (CLAUDE.md, build-exe).
+    // skipped when the label was added after the run (.claude/rules/ci.md, build-exe).
     if (labelled) {
       const exe = rollup.find((c) => c.name === EXE_CHECK);
       if (!exe) blockers.push(`Label build-exe but no ${EXE_CHECK} check on head ${head} yet.`);
