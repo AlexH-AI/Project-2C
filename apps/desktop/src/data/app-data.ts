@@ -426,8 +426,8 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     : clock;
   // The stored file is backed up only once it opened and passed its check, before any migration
   // (a file damaged inside never becomes the newest backup, DR-51, DR6-06); saves wait for that
-  // copy, so the migration's save never lands first, and nothing is saved when the check or the
-  // copy fails (the app then does not start). A failed save keeps the storage's error as it came
+  // copy and the currency, so the migration's save never lands first, and nothing is saved when one
+  // of the three fails (the app then does not start). A failed save keeps the storage's error as is
   // (DR6-07). Only a database with storage saves (`persist` of `open`, `openFrom`): web mode keeps
   // the queue for its status alone, so nothing here checks for storage (DR6-163).
   let backedUp = Promise.resolve();
@@ -453,9 +453,14 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   let opening: number | undefined;
   type Read<T> = (db: Database) => T;
   type OpenedData = { readonly db: Database; readonly currency: CurrencyCode };
-  // `migrated`: the migration saved it while it opened, the only save then. New data gives its
-  // currency here, before its file is written, or closes; the stored file once it is backed up.
-  const open = async <T>(bytes: Uint8Array, currencyOf: Read<T>, check?: Read<void>) => {
+  // New data gives its currency here, and with `save` its file, before `current` moves and that file
+  // is written; when either fails it closes. The stored file gives its currency once it is backed
+  // up. `migrated`: the migration saved it while it opened, the only save then.
+  const open = async <T>(
+    bytes: Uint8Array,
+    currencyOf: Read<T>,
+    { check, save }: { check?: Read<void>; save?: boolean } = {},
+  ) => {
     const mine = ++opens;
     opening = mine;
     let migrated = false;
@@ -474,14 +479,21 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
         check,
       });
       let currency: T;
+      let file: Uint8Array | undefined;
       try {
         currency = currencyOf(db);
+        if (save && storage && !migrated) file = db.export();
       } catch (error) {
-        db.sqlite.close();
+        try {
+          db.sqlite.close();
+        } catch {
+          // An export that failed left it closed (sql.js): report that failure, not this one.
+        }
         throw error;
       }
       current = mine;
-      return { db, currency, migrated };
+      if (file) saves.persist(file);
+      return { db, currency };
     } finally {
       if (opening === mine) opening = undefined;
     }
@@ -516,11 +528,8 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
 
   // Saves the database as it opened, migrated: never the bytes it was opened from (DR6-08), and
   // once, as a migration saved it already (review of PR 620).
-  const openFrom = async (bytes: Uint8Array): Promise<OpenedData> => {
-    const { db, currency, migrated } = await open(bytes, getCurrency);
-    if (storage && !migrated) saves.persist(db.export());
-    return { db, currency };
-  };
+  const openFrom = (bytes: Uint8Array): Promise<OpenedData> =>
+    open(bytes, getCurrency, { save: true });
   const openNew = async (
     anchor: CalendarDate,
     currency: CurrencyCode,
@@ -841,14 +850,15 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
   if (stored && storage) {
     let release!: () => void;
     backedUp = new Promise<void>((resolve) => (release = resolve));
-    const { db: first } = await open(stored, () => undefined, refuseDamaged);
+    const { db: first } = await open(stored, () => undefined, { check: refuseDamaged });
     try {
       await storage.backup();
     } catch (cause) {
       throw new Error(STARTUP_BACKUP_FAILED, { cause });
     }
+    const opened = { db: first, currency: getCurrency(first) };
     release();
-    return withData({ db: first, currency: getCurrency(first) });
+    return withData(opened);
   }
   // The data at once, its first save queued as before: one that fails shows the save warning (Owner
   // 16/12/2026, T-603: web mode, and the exe's stand-in of an e2e build).

@@ -1142,9 +1142,8 @@ Mỗi mục OPEN của `docs/state/review-notes.md` mang đúng một **nhãn đ
 | G-rào | Issue làm tay sau G-16b: các câu "English dịch dần … tới G-16" và "`MISSING_EN`" ở `.claude/rules/i18n-ui.md`, dòng i18n của `CLAUDE.md` gốc (rào "không tự sửa" của `auto-issues`) |
 | Mac-8 | Dựng MacBook làm máy dev thứ 3 (§9.3) |
 | đóng phase | PR đóng Phase 6: số đo `docs/metrics/phase-6.md`, review đóng phase |
-| DS-126, DS-127 | Hai tên dọn sổ cũ còn mục, chờ Owner quyết (đầu mục OPEN của sổ). Không đặt tên DS mới (ADR-0001 M23, luật 7) |
 
-Mọi tên khác (A1 … A7, B, C, D, E, F1, G-01 … G-16a, HD1, VA, Mac-1 … Mac-7b, AG-rào, Mac-rào, DS-1a … DS-125) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2.
+Mọi tên khác (A1 … A7, B, C, D, E, F1, G-01 … G-16a, HD1, VA, Mac-1 … Mac-7b, AG-rào, Mac-rào, DS-1a … DS-127) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2; DS-126 là #2043, DS-127 là #2044.
 
 ### 12.2 Issue dọn sổ đã tạo
 
