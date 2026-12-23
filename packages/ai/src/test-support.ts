@@ -2,8 +2,8 @@
  * A KYC profile for the tests of the input and the orchestration: six hạng mục "đã có" with
  * GOALS and EXISTING_PROTECTION, so `PAIN_POINT_ANALYSIS`; a superseded fact; a conflict on a
  * trường that is not cốt lõi (a warning only). Notes and the extra fields hold what must never
- * reach the model. Also the invisible texts and NUL the tests of V1 and V3–V6 share, and how the
- * tests of the Mock ask it.
+ * reach the model. Also the invisible texts and NUL the tests of V1 and V3–V6 share, how the
+ * tests of the Mock ask it, and how a test reads the texts of a G5 file.
  */
 import { calendarDate, type KycFact, type KycField, type KycValue } from '@p2c/domain';
 import { KYC_FIELDS } from '@p2c/domain';
@@ -31,6 +31,17 @@ export const lettersAround = (count: number) =>
   `${'a'.repeat(150)}${ZWSP.repeat(count)}${'a'.repeat(150)}`;
 
 export const TODAY = calendarDate(2026, 10, 7);
+
+/**
+ * The ````<kind> blocks of a G5 file, in order: `text` the prompts (analysis, discovery, extraction,
+ * retry), `plaintext` the ChatGPT web wrapper.
+ */
+export const g5Blocks = (guide: string, kind: 'text' | 'plaintext') =>
+  [
+    ...guide
+      .replaceAll('\r\n', '\n')
+      .matchAll(new RegExp(`^\`\`\`\`${kind}\n([\\s\\S]*?)\n\`\`\`\`$`, 'gm')),
+  ].map((match) => match[1]!);
 
 /** A request to the Mock, `input` as the JSON of its first `user` message (prompts §1.1, §4.1). */
 export const mockRequest = (input: unknown): AiCompleteRequest => ({
@@ -76,7 +87,7 @@ export function fact(
 export const PRIVATE = {
   name: 'Nguyễn Thị Lan',
   code: 'KH-00042',
-  re: 'Trần Minh Quân',
+  rm: 'Trần Minh Quân',
   note: 'Chị Lan kể chuyện riêng ở quán cà phê Hòa Bình',
   appointment: 'Hẹn 14:00 ở văn phòng Lê Lợi',
   policy: 'HĐ-778899',
@@ -105,7 +116,7 @@ export const ANALYSIS_FACTS: readonly AnalysisFact[] = [
 export const PROFILE = {
   facts: ANALYSIS_FACTS,
   notes: [{ id: 'note-1', text: PRIVATE.note, createdDate: calendarDate(2026, 6, 1) }],
-  customer: { name: PRIVATE.name, code: PRIVATE.code, re: PRIVATE.re },
+  customer: { name: PRIVATE.name, code: PRIVATE.code, rm: PRIVATE.rm },
   appointments: [PRIVATE.appointment],
   policies: [PRIVATE.policy],
 };

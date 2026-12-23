@@ -3,6 +3,7 @@
  * user drives by hand): one retry after a wrong answer, with the G5 §5 message (`prompts/retry.ts`),
  * then the conversation is over. Not part of `@p2c/ai`: `index.ts` does not export it.
  */
+import type { Language } from '@p2c/domain';
 import { extractJson } from './extract-json';
 import { retryMessage } from './prompts/retry';
 import { CUT_ANSWER, type ValidationIssue } from './validator';
@@ -41,11 +42,11 @@ export function lastAnswer(attempts: readonly CheckedAnswer[]): CheckedAnswer {
 }
 
 /**
- * The retry message to send after `attempts`, with the issues of the last one; `null` when the
- * conversation is over: the last answer passed, or it was the last attempt.
+ * The retry message to send after `attempts`, with the issues of the last one, in the language of
+ * the conversation; `null` when it is over: the last answer passed, or it was the last attempt.
  */
-export function nextRetry(attempts: readonly CheckedAnswer[]): string | null {
+export function nextRetry(attempts: readonly CheckedAnswer[], language: Language): string | null {
   const last = lastAnswer(attempts);
   if (last.issues.length === 0 || attempts.length >= MAX_ATTEMPTS) return null;
-  return retryMessage(last.issues);
+  return retryMessage(last.issues, language);
 }

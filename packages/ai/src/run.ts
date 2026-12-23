@@ -7,10 +7,10 @@
  * One request at a time in the whole app (P5): every call goes through the app's single
  * `AiRunner`, which stays busy until the adapter has really answered, also after Hủy.
  */
-import { toHex, type CalendarDate, type KycGateState } from '@p2c/domain';
+import { toHex, type CalendarDate, type KycGateState, type Language } from '@p2c/domain';
 import type { AiAdapter, AiCompleteRequest, AiMessage } from './adapter';
 import {
-  ANALYSIS_PROMPTS,
+  ANALYSIS_PROMPTS_BY_LANGUAGE,
   analysisOutcome,
   checkAnalysisAnswer,
   NO_MODEL,
@@ -25,12 +25,13 @@ import { AiError, errorDetails, type AiErrorResult } from './errors';
 import { buildExtractionInput } from './input';
 import type { AiModelId } from './models';
 import { connectionCheck } from './prompts/connection';
-import { extractionPrompt } from './prompts/extraction';
+import { extractionPrompt, extractionPromptEn } from './prompts/extraction';
 import {
   AI_ANALYSIS_NO_MODEL,
   AI_OUTPUT_SCHEMAS,
   type AiAnalysisProvider,
   type AiReasoningLevel,
+  type AnalysisLocale,
   type AnalysisProfile,
 } from './schema';
 import type { AiSettings } from './settings';
@@ -187,10 +188,11 @@ const charsOf = (messages: readonly AiMessage[]) =>
  * under one `sessionId`. An error at either attempt ends it with nothing to keep (spec §3 item 3).
  * Messages over the Rust limit are `AI_TOO_LARGE`, never sent (MS-A1): the input, or a retry whose
  * prompt, input and issues leave no room. The wrong answer in a retry is cut to the room left
- * (prompts §1, Owner 11/10/2026); one that fits goes whole.
+ * (prompts §1, Owner 11/10/2026); one that fits goes whole. `language` is that of `prompt`.
  */
 async function converse(
   call: AiCall,
+  language: Language,
   prompt: { readonly system: string; readonly maxTokens: number },
   input: unknown,
   check: (content: string, cut: boolean) => CheckedAnswer,
@@ -211,7 +213,7 @@ async function converse(
     if (call.signal?.aborted) return CANCELLED;
     if ('kind' in answer) return answer;
     attempts.push({ ...answer, ...check(answer.content, answer.finishReason === 'length') });
-    const retry = nextRetry(attempts);
+    const retry = nextRetry(attempts, language);
     if (retry === null) return attempts;
     const room = MAX_MESSAGE_CHARS - charsOf(asked) - codePointCount(retry);
     if (room < 0) return TOO_LARGE;
@@ -225,10 +227,19 @@ async function converse(
 
 // ---- analysis -----------------------------------------------------------------
 
-export interface AnalysisRequest extends AiCall, AnalysisSubject {
-  readonly profile: AnalysisProfile;
-  readonly today: CalendarDate;
-}
+/**
+ * The language of a request and the currency of its data, taken at the click (English G5 §1.1):
+ * they decide the prompt, the labels and the retry message. Without a language the call is
+ * Vietnamese, until A8f (T-677) has the app give both.
+ */
+export type RequestLocale =
+  AnalysisLocale | { readonly language?: undefined; readonly currency?: undefined };
+
+/** What an analysis is taken from, by an AI call or ChatGPT web. */
+export type AnalysisSource = AnalysisSubject &
+  RequestLocale & { readonly profile: AnalysisProfile; readonly today: CalendarDate };
+
+export type AnalysisRequest = AiCall & AnalysisSource;
 
 /** A row for `recordAiAnalysis` (spec §7.1): all but the id, seq and date `db` gives it. */
 export interface AnalysisRow extends AnalysisSubject, AnalysisOutcome {
@@ -248,11 +259,12 @@ export type AnalysisResult =
   | Cancelled;
 
 export async function runAnalysis(request: AnalysisRequest): Promise<AnalysisResult> {
-  const input = takeAnalysisInput(request.profile, request.today);
+  const { profile, today, language = 'vi' } = request;
+  const input = takeAnalysisInput(profile, today, request.language && request);
   if ('kind' in input) return input;
-  const prompt = ANALYSIS_PROMPTS[input.mode];
+  const prompt = ANALYSIS_PROMPTS_BY_LANGUAGE[language][input.mode];
   return request.runner.run(async () => {
-    const attempts = await converse(request, prompt, input, (content, cut) =>
+    const attempts = await converse(request, language, prompt, input, (content, cut) =>
       checkAnalysisAnswer(input, content, cut),
     );
     if ('kind' in attempts) return attempts;
@@ -287,9 +299,16 @@ export async function runAnalysis(request: AnalysisRequest): Promise<AnalysisRes
 
 // ---- extraction ---------------------------------------------------------------
 
+const EXTRACTION_PROMPTS = {
+  vi: extractionPrompt,
+  en: extractionPromptEn,
+} as const satisfies Record<Language, object>;
+
 export interface ExtractionRequest extends AiCall {
   /** One KYC note as the RM wrote it (spec §8). */
   readonly note: string;
+  /** That of `RequestLocale`; an extraction sends no currency (English G5 §2.2). */
+  readonly language?: Language | undefined;
 }
 
 export type ExtractionResult =
@@ -305,9 +324,11 @@ export type ExtractionResult =
   | Cancelled;
 
 export async function runExtraction(request: ExtractionRequest): Promise<ExtractionResult> {
-  const input = buildExtractionInput(request.note);
+  const { note, language = 'vi' } = request;
+  const input = buildExtractionInput(note, language);
+  const prompt = EXTRACTION_PROMPTS[language];
   return request.runner.run(async () => {
-    const attempts = await converse(request, extractionPrompt, input, (content, cut) =>
+    const attempts = await converse(request, language, prompt, input, (content, cut) =>
       checkAnswer(content, (parsed) => validateOutput('extraction', parsed), cut),
     );
     if ('kind' in attempts) return attempts;
@@ -315,7 +336,7 @@ export async function runExtraction(request: ExtractionRequest): Promise<Extract
     if (last.issues.length > 0) return { kind: 'invalid' as const };
     const output = AI_OUTPUT_SCHEMAS.extraction.parse(last.parsed);
     const fields = input.fields.map((sent) => sent.field);
-    const { kept, dropped } = filterExtraction(output, { note: request.note, fields });
+    const { kept, dropped } = filterExtraction(output, { note, fields });
     return { kind: 'facts' as const, facts: kept, dropped };
   }, request.signal);
 }

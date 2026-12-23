@@ -476,6 +476,33 @@ describe('importBackup — rules across tables', () => {
         });
       },
     ],
+    // Rule 12 in English (A8a, English G5 §2.1).
+    [
+      'the prompt versions of English calls, one a ChatGPT web analysis',
+      (b, ids) => {
+        analysis(b, ids.accepted).prompt_version = 'analysis-en@1';
+        analysis(b, ids.web).prompt_version = 'analysis-en@1+web-en@1';
+      },
+    ],
+    [
+      'the prompt versions of English discoveries, one a ChatGPT web one',
+      (b, ids) => {
+        const discovery = { mode: 'discovery', gate_state: 'PROFILE_DISCOVERY' };
+        const ask = { text: 'Ask about goals', evidence: [], missingCategory: 'GOALS' };
+        const output = { hypotheses: [], discoveryStrategy: [ask, ask], nextBestActions: [ask] };
+        for (const [id, prompt_version] of [
+          [ids.accepted, 'discovery-en@1'],
+          [ids.web, 'discovery-en@1+web-en@1'],
+        ] as const) {
+          Object.assign(analysis(b, id), {
+            ...discovery,
+            prompt_version,
+            input_json: JSON.stringify({ ...INPUT, mode: 'discovery', currency: 'USD' }),
+            output_json: JSON.stringify({ ...output, personalityNotes: [] }),
+          });
+        }
+      },
+    ],
     [
       'a rejected analysis whose output could not be read',
       (b, ids) => (analysis(b, ids.rejected).output_json = null),
@@ -1066,6 +1093,23 @@ describe('importBackup — rules across tables', () => {
     [
       '12: a ChatGPT web prompt version on an OpenCode analysis',
       (b, ids) => (analysis(b, ids.rejected).prompt_version = 'analysis@1+web@1'),
+    ],
+    // English (A8a): both parts in one language, still the prompt of the analysis's own mode.
+    [
+      '12: an English prompt in the Vietnamese ChatGPT web wrapper',
+      (b, ids) => (analysis(b, ids.web).prompt_version = 'analysis-en@1+web@1'),
+    ],
+    [
+      '12: a Vietnamese prompt in the English ChatGPT web wrapper',
+      (b, ids) => (analysis(b, ids.web).prompt_version = 'analysis@7+web-en@1'),
+    ],
+    [
+      '12: an English prompt version of another mode',
+      (b, ids) => (analysis(b, ids.accepted).prompt_version = 'discovery-en@1'),
+    ],
+    [
+      '12: the English extraction prompt, which no analysis has',
+      (b, ids) => (analysis(b, ids.accepted).prompt_version = 'extraction-en@1'),
     ],
     ['12: a model name too long', (b, ids) => (analysis(b, ids.rejected).model = 'g'.repeat(101))],
     [

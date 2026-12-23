@@ -1,11 +1,14 @@
 // The prompt texts are the ones the Owner approved at G5, word for word (prompts §2–§5).
 import guide from '../../../../docs/design/phase-5-prompts.md?raw';
+import englishGuide from '../../../../docs/design/phase-6-ai-tieng-anh.md?raw';
 import { describe, expect, it } from 'vitest';
-import { analysisPrompt } from './analysis';
+import { g5Blocks } from '../test-support';
+import { WEB_WRAPPERS } from '../web';
+import { analysisPrompt, analysisPromptEn } from './analysis';
 import { connectionCheck } from './connection';
-import { discoveryPrompt } from './discovery';
-import { extractionPrompt } from './extraction';
-import { RETRY_TEMPLATE, retryMessage } from './retry';
+import { discoveryPrompt, discoveryPromptEn } from './discovery';
+import { extractionPrompt, extractionPromptEn } from './extraction';
+import { RETRY_TEMPLATE, RETRY_TEMPLATES, retryMessage } from './retry';
 
 /** The ````text blocks of the G5 file, in order: analysis, discovery, extraction, retry. */
 const blocks = [...guide.replaceAll('\r\n', '\n').matchAll(/^````text\n([\s\S]*?)\n````$/gm)].map(
@@ -65,5 +68,27 @@ describe('prompts', () => {
       ],
       maxTokens: 1_024,
     });
+  });
+});
+
+// The English texts, approved at G5 on 13/12/2026, live in their own file (its §2.1).
+describe('the English prompts (A8a)', () => {
+  it('copies the texts of §2.3–§2.7 word for word', () => {
+    expect(g5Blocks(englishGuide, 'text')).toEqual([
+      analysisPromptEn.system,
+      discoveryPromptEn.system,
+      extractionPromptEn.system,
+      RETRY_TEMPLATES.en,
+    ]);
+    expect(g5Blocks(englishGuide, 'plaintext')).toEqual([WEB_WRAPPERS.en.template]);
+  });
+
+  it('versions each prompt and gives it the maxTokens of §2.1', () => {
+    expect([analysisPromptEn, discoveryPromptEn, extractionPromptEn]).toMatchObject([
+      { version: 'analysis-en@1', maxTokens: 24_000 },
+      { version: 'discovery-en@1', maxTokens: 24_000 },
+      { version: 'extraction-en@1', maxTokens: 12_000 },
+    ]);
+    expect(WEB_WRAPPERS.en.version).toBe('web-en@1');
   });
 });

@@ -1,4 +1,4 @@
-import { KYC_CATEGORY_LABELS, KYC_FIELD_LABELS } from '@p2c/ai';
+import { KYC_CATEGORY_LABELS, KYC_FIELD_LABELS, KYC_LABELS } from '@p2c/ai';
 import { DB_ERROR_CODES, DbError } from '@p2c/db';
 import {
   CURRENCY_CODES,
@@ -260,6 +260,28 @@ describe('the KYC labels of @p2c/ai', () => {
         (Object.keys(KYC_FIELDS) as KycField[]).map((field) => [field, vi[`kycField.${field}`]]),
       ),
     );
+  });
+
+  // English G5 §7.1: the wording of en.ts wins, so a label changed there is changed here too.
+  it.each([
+    ['vi', vi, 'Tuổi'],
+    ['en', en, 'Age'],
+  ] as const)('are those of the app in the language of the call: %s', (language, messages, age) => {
+    expect(KYC_LABELS[language]).toEqual({
+      category: Object.fromEntries(
+        KYC_CATEGORIES.map((code) => [code, messages[`kycCategory.${code}`]]),
+      ),
+      field: Object.fromEntries(
+        (Object.keys(KYC_FIELDS) as KycField[]).map((field) => [
+          field,
+          messages[`kycField.${field}`],
+        ]),
+      ),
+      // The birth year goes as an age, a label the app does not have (§7.2).
+      age,
+      yes: messages['kyc.yes'],
+      no: messages['kyc.no'],
+    });
   });
 });
 
