@@ -617,6 +617,23 @@ Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2072; Owner duyệ
 
 `CLAUDE.md`, `CLAUDE.md` của năm package, `tools/codemap*`, `tools/pr-core.mjs`, `tools/pr-status.mjs`, `.claude/rules/ci.md`, skill `auto-issues` (đầu file) và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
+## Phụ lục — skill mỏng có trần cỡ, lệnh chọn bước của pipeline, spec theo miền (M25 — G1, chờ Owner duyệt · T-684 #2075, T-685 #2076, T-686 #2077, T-687 #2078, T-688 #2079)
+
+Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2075. Phụ lục này làm nốt gạch "Sau G7" của M21, trước G7.
+
+- **Số đo** (`main` `1701f9d0`, ký tự): skill `auto-issues` 79.634, `agy-issues` 66.324, `review-pr` 27.065; riêng mục chọn bước của `auto-issues` 33.000. Spec phản hồi dùng thử 206.756, một file cho mười miền.
+- **Luật:**
+  1. **`SKILL.md`** chỉ giữ đường đi của mọi lần chạy. Phần chỉ dùng cho một loại việc hay một ca hiếm ở `references/` của skill đó; `SKILL.md` nêu lúc nào phải đọc file nào. Trần **20.000 ký tự** mỗi `SKILL.md`, **9.000** mỗi file `.claude/rules/`: `merge-pr` chặn ở head của PR (`SIZE_LIMITS` của `tools/pr-core.mjs`), kể cả khi Owner bảo merge. Chạm trần thì dời hay bỏ chữ, nâng trần là đổi phụ lục này (như M24).
+  2. **Bước tiếp của pipeline** do `node tools/pipeline-next.mjs` quyết. Đổi luật chọn bước là đổi code có test, không thêm hàng bảng hay ví dụ vào skill. Lệnh thuộc rào "không tự sửa" của hai pipeline.
+  3. **Spec theo miền:** đợt phản hồi dùng thử ở `docs/design/phan-hoi/`, mỗi miền một file, số mục giữ của spec chung; file cũ là bảng tra "mục → file". Miền mới là file mới, không nối dài file chung.
+  4. **Cách làm mỏng:** dời nguyên văn trước, kiểm bằng script rằng không mất dòng nào, rồi mới viết gọn phần còn lại, có bảng đối chiếu. Một luật còn hiệu lực có thể nằm cuối một đoạn lịch sử (review #2074).
+- **Cái giá:** phiên review PR của pipeline mở thêm một file; phiên điều phối phải đưa trạng thái phiên con vào lệnh, vì script không đọc được phiên của app.
+- **Phương án đã cân nhắc:**
+  - giữ bảng bước trong skill, chỉ cắt ví dụ: loại, luật vẫn không có test và vẫn dài thêm sau mỗi ca lạ;
+  - dời phần cũ của spec vào `docs/state/archive/`: loại, bảng Issue còn là hợp đồng và code, ADR, mockup trỏ vào.
+
+Skill `review-pr`, `auto-issues`, `agy-issues`, `tools/pr-core.mjs`, `tools/pr-status.mjs`, `tools/pipeline-next*`, `.claude/rules/ci.md`, `docs/README.md` và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
+
 ## Hiệu lực các phụ lục (bảng tra, T-642)
 
 Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
@@ -649,3 +666,4 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
 | M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Còn hiệu lực, đủ chín luật (1–4 từ PR của T-666 #2037, 5–9 từ PR của T-667 #2038). |
 | M24 | File nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ; bản đồ export là lệnh | Còn hiệu lực (từ PR của T-682 #2071, T-683 #2072). |
+| M25 | Skill mỏng có trần cỡ; lệnh chọn bước của pipeline; spec theo miền | Còn hiệu lực. Luật 2 áp cho từng pipeline từ PR làm mỏng skill của nó (T-687 #2078, T-688 #2079). |
