@@ -32,7 +32,7 @@ import {
   softDeletePerson,
   softDeleteTeam,
 } from './team';
-import { codeOf, d, setup } from './test-support';
+import { codeOf, d, runBeforeA3, setup } from './test-support';
 import { listTrash } from './trash';
 
 // Spec Phase 6 §4.2: the examples D1–D13 are dated as of 11/10/2026.
@@ -775,26 +775,6 @@ function withKyc(db: Database, rmId: string, name: string) {
   });
   recordAiAnalysis(db, analysis(customer.id, version!.id));
   return customer;
-}
-
-/**
- * Runs `commands` on a database saved before A3 (migration 0015), whose column of the RM is still
- * re_id: the commands read and write rm_id, so the column has that name while they run, and re_id
- * again after, as such a file holds it. A copy is in ai-analyses.test.ts: the codemap of
- * packages/db/CLAUDE.md has no room for one more export of test-support.ts.
- */
-function runBeforeA3<T>(db: Database, commands: () => T): T {
-  const rename = (from: string, to: string) => {
-    for (const table of ['customers', 'appointments', 'policies']) {
-      db.sqlite.run(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`);
-    }
-  };
-  rename('re_id', 'rm_id');
-  try {
-    return commands();
-  } finally {
-    rename('rm_id', 're_id');
-  }
 }
 
 /** Runs one SQL statement on the KYC and AI rows of a customer. */

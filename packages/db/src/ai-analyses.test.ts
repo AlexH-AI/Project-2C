@@ -14,7 +14,7 @@ import { addKycNote, confirmKycFact, listKycVersions } from './kyc';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS } from './migrations';
 import { seedDemoData } from './seed';
 import { createPerson } from './team';
-import { codeOf, d, setup } from './test-support';
+import { codeOf, d, runBeforeA3, setup } from './test-support';
 import type { Database } from './database';
 import type { KycField } from '@p2c/domain';
 
@@ -812,26 +812,6 @@ const SLOW = 180_000;
 
 /** The columns that held RE before A2 (migration 0013) and hold RM since, by table. */
 const RE_BEFORE_A2: Record<string, string> = { people: 'role', kyc_notes: 'source' };
-
-/**
- * Runs `commands` on a database saved before A3 (migration 0015), whose column of the RM is still
- * re_id: the commands read and write rm_id, so the column has that name while they run, and re_id
- * again after, as such a file holds it. A copy is in purge.test.ts: the codemap of
- * packages/db/CLAUDE.md has no room for one more export of test-support.ts.
- */
-function runBeforeA3<T>(db: Database, commands: () => T): T {
-  const rename = (from: string, to: string) => {
-    for (const table of ['customers', 'appointments', 'policies']) {
-      db.sqlite.run(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`);
-    }
-  };
-  rename('re_id', 'rm_id');
-  try {
-    return commands();
-  } finally {
-    rename('rm_id', 're_id');
-  }
-}
 
 /**
  * Copies the rows of `from` into the tables of `to`, the columns `to` has, foreign keys off. `to` is

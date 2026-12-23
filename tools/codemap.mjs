@@ -1,26 +1,28 @@
 /* global process */
-// Writes the generated export map of each package's CLAUDE.md (#287), between
-// <!-- codemap:start --> and <!-- codemap:end -->; the hand-written rest is kept.
-// `--check` writes nothing and exits 1 when a map is out of date (part of pnpm verify).
+// Prints the export map of a package from the code as it is (#287, T-682): every file of its src/
+// with what it exports, and for the app the route → screen → view table first.
+//
+//   node tools/codemap.mjs <domain|db|ai|ui|desktop>...
+//   node tools/codemap.mjs --check   exits 1 when the CLAUDE.md of a package is over its size limit
+//                                    (part of pnpm verify)
+//
+// The map is not kept in the CLAUDE.md files: it grows with the code and they are loaded whole.
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import {
   CODEMAP_PACKAGES,
-  END,
-  START,
+  GUIDE_MAX,
+  PACKAGE_DIRS,
   listExports,
+  longGuides,
   parseSource,
   renderExportMap,
   renderRouteTable,
-  replaceBlock,
   screenComponents,
   sectionsOf,
   viewImports,
 } from './codemap-core.mjs';
-
-// Claude Code loads the whole CLAUDE.md into context.
-const MAX_CHARS = 8000;
 
 const read = (path) => readFileSync(path, 'utf8');
 const isSource = (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$|\.d\.ts$/.test(name);
@@ -51,45 +53,35 @@ function routeTable(pkg) {
   return renderRouteTable(sectionsOf(parse('src/shell/routes.ts')), rows);
 }
 
-function generate(pkg, current) {
+function codemap(pkg) {
   const files = sourceFiles(pkg).map((path) => ({
     path,
     ...listExports(parseSource(path, read(join(pkg, path)))),
   }));
-  const head = pkg === 'apps/desktop' ? `### Route\n\n${routeTable(pkg)}\n\n### Export\n\n` : '';
-  const outside = current.length - (current.indexOf(END) - current.indexOf(START));
-  const room = MAX_CHARS - outside - head.length - START.length - 2;
-  return replaceBlock(current, head + renderExportMap(files, room));
+  const routes = pkg === PACKAGE_DIRS.get('desktop') ? `${routeTable(pkg)}\n\n` : '';
+  return `## ${pkg}\n\n${routes}${renderExportMap(files)}\n`;
 }
 
-const check = process.argv.includes('--check');
-const stale = [];
-for (const pkg of CODEMAP_PACKAGES) {
-  const path = join(pkg, 'CLAUDE.md');
-  const current = read(path);
-  let next;
-  try {
-    next = generate(pkg, current);
-  } catch (error) {
-    process.stderr.write(`${path}: ${error.message}\n`);
-    process.exit(1);
+function check() {
+  const paths = CODEMAP_PACKAGES.map((pkg) => `${pkg}/CLAUDE.md`);
+  const long = longGuides(paths.map((path) => ({ path, text: read(path) })));
+  for (const { path, length } of long) {
+    process.stderr.write(
+      `${path}: ${length} characters (max ${GUIDE_MAX}). Keep rules and pointers; what a spec says goes to the spec, what one file does to its comment.\n`,
+    );
   }
-  if (next.length > MAX_CHARS) {
-    process.stderr.write(`${path}: ${next.length} characters (max ${MAX_CHARS})\n`);
-    process.exit(1);
-  }
-  if (next === current) continue;
-  stale.push(path);
-  if (!check) writeFileSync(path, next);
+  return long.length ? 1 : 0;
 }
 
-if (check && stale.length) {
+const args = process.argv.slice(2);
+if (args.length === 1 && args[0] === '--check') {
+  process.exitCode = check();
+} else if (args.length && args.every((name) => PACKAGE_DIRS.has(name))) {
+  process.stdout.write(args.map((name) => codemap(PACKAGE_DIRS.get(name))).join('\n'));
+} else {
+  const names = [...PACKAGE_DIRS.keys()].join('|');
   process.stderr.write(
-    `Export map out of date in:\n${stale.map((p) => `  ${p}\n`).join('')}` +
-      'Run pnpm codemap and commit the result.\n',
+    `Usage: node tools/codemap.mjs <${names}>...\n       node tools/codemap.mjs --check\n`,
   );
-  process.exit(1);
+  process.exitCode = 2;
 }
-process.stdout.write(
-  stale.length ? `Updated: ${stale.join(', ')}\n` : 'Export maps are up to date.\n',
-);

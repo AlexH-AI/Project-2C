@@ -12,6 +12,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   PROJECT_STATE,
+  ROOT_GUIDE,
   isPipelinePr,
   mergeBlockers,
   prFiles,
@@ -90,13 +91,20 @@ export const loadPrFiles = (number) =>
     '.[] | {path: .filename, previousPath: .previous_filename}',
   ).map((line) => JSON.parse(line));
 
+/** The text of `path` at the head of the PR. */
+const loadAtHead = (pr, path) =>
+  ghText([
+    'api',
+    '-H',
+    'Accept: application/vnd.github.raw',
+    `repos/{owner}/{repo}/contents/${path}?ref=${pr.headRefOid}`,
+  ]);
+
 /** What the PR does to PROJECT_STATE, for longDecisions: GitHub's diff of it and it at the head. */
 function loadProjectState(pr) {
   const files = `repos/{owner}/{repo}/pulls/${pr.number}/files?per_page=100`;
   const [row] = ghLines(files, `.[] | select(.filename == "${PROJECT_STATE}") | {patch}`);
-  const raw = ['-H', 'Accept: application/vnd.github.raw'];
-  const path = `repos/{owner}/{repo}/contents/${PROJECT_STATE}?ref=${pr.headRefOid}`;
-  return { patch: JSON.parse(row).patch, text: ghText(['api', ...raw, path]) };
+  return { patch: JSON.parse(row).patch, text: loadAtHead(pr, PROJECT_STATE) };
 }
 
 /**
@@ -109,6 +117,7 @@ export function loadPr(number) {
   // m files" and blocks (run again); any other push is caught by the merge, pinned to this head.
   pr.files = loadPrFiles(number);
   if (pr.files.some((f) => f.path === PROJECT_STATE)) pr.projectState = loadProjectState(pr);
+  if (pr.files.some((f) => f.path === ROOT_GUIDE)) pr.rootGuide = loadAtHead(pr, ROOT_GUIDE);
   const stacked = gh([
     'pr',
     'list',

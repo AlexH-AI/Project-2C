@@ -12,7 +12,7 @@ import {
 } from '@p2c/domain';
 import { vi } from 'vitest';
 import { createCustomer } from './customers';
-import { openDatabase } from './database';
+import { openDatabase, type Database } from './database';
 import { DbError } from './errors';
 import { createPerson, createTeam } from './team';
 
@@ -62,6 +62,25 @@ export function errorOf(fn: () => unknown): DbError | undefined {
 
 export function codeOf(fn: () => unknown): string | undefined {
   return errorOf(fn)?.code;
+}
+
+/**
+ * Runs `commands` on a database saved before A3 (migration 0015), whose column of the RM is still
+ * re_id: the commands read and write rm_id, so the column has that name while they run, and re_id
+ * again after, as such a file holds it.
+ */
+export function runBeforeA3<T>(db: Database, commands: () => T): T {
+  const rename = (from: string, to: string) => {
+    for (const table of ['customers', 'appointments', 'policies']) {
+      db.sqlite.run(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`);
+    }
+  };
+  rename('re_id', 'rm_id');
+  try {
+    return commands();
+  } finally {
+    rename('rm_id', 're_id');
+  }
 }
 
 /** A day; the default year is the test clock's (26/09/2026), by which past records are dated. */
