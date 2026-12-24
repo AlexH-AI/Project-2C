@@ -76,8 +76,49 @@ export interface Database {
   integrityCheck(): string[];
 }
 
+let engine: ReturnType<typeof initSqlJs> | undefined;
+
+/** What the files of sql.js threw first in this call of SQLite, which only answers this code. */
+let fileError: unknown;
+const SQLITE_IOERR = 10;
+
+/**
+ * Loads sql.js, once. It keeps its files in arrays, and the error of one it cannot make would stop
+ * SQLite half way, its locks and part of a transaction left (T-681). So each function it hands
+ * WebAssembly for SQLite answers -1 for what it throws, a file operation that failed: SQLite undoes
+ * the transaction, at once or, when that takes memory too, before the next read.
+ */
+async function loadEngine(config: Parameters<typeof initSqlJs>[0]) {
+  const { instantiate, instantiateStreaming } = WebAssembly;
+  const guard =
+    (load: (source: never, imports: WebAssembly.Imports) => unknown) =>
+    (source: never, imports: WebAssembly.Imports = {}) => {
+      for (const calls of Object.values(imports)) {
+        for (const [name, call] of Object.entries(calls)) {
+          calls[name] = (...args: unknown[]): unknown => {
+            try {
+              return (call as (...args: unknown[]) => unknown)(...args);
+            } catch (error) {
+              fileError ??= error;
+              return -1;
+            }
+          };
+        }
+      }
+      return load(source, imports);
+    };
+  const streaming = guard(instantiateStreaming);
+  Object.assign(WebAssembly, { instantiate: guard(instantiate), instantiateStreaming: streaming });
+  try {
+    return await initSqlJs(config);
+  } finally {
+    Object.assign(WebAssembly, { instantiate, instantiateStreaming });
+  }
+}
+
 export async function openDatabase(options: OpenDatabaseOptions = {}): Promise<Database> {
-  const SQL = await initSqlJs(options.locateFile ? { locateFile: options.locateFile } : {});
+  engine ??= loadEngine(options.locateFile ? { locateFile: options.locateFile } : {});
+  const SQL = await engine;
   const sqlite = new SQL.Database(options.bytes);
   const migrations = options.migrations ?? MIGRATIONS;
   try {
@@ -102,6 +143,21 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   let sources = own;
   const persist = options.persist;
   let depth = 0;
+  // Why SQLite undid the whole transaction, nested or not, while its `fn` still runs.
+  let lost: { readonly error: unknown } | undefined;
+  const handle = handleOf(sqlite);
+  const throwFor = handle.handleError.bind(sqlite);
+  handle.handleError = (code) => {
+    const error = fileError;
+    fileError = undefined;
+    if (code !== SQLITE_IOERR || error === undefined) return throwFor(code);
+    if (depth > 0 && !lost) {
+      lost = { error };
+      // For what `fn` may still write, should it go on: outside a transaction it would stay.
+      attempt(sqlite, 'BEGIN');
+    }
+    throw error;
+  };
   enableConnectionPragmas(sqlite);
   const statements = cacheStatements(sqlite);
 
@@ -111,13 +167,15 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     const size = 'SELECT page_count * page_size FROM pragma_page_count, pragma_page_size';
     assertRoomFor(Number(sqlite.exec(size)[0]?.values[0]?.[0]));
     statements.clear();
+    let copied = false;
     try {
       const bytes = sqlite.export();
+      copied = true;
       // sql.js reopens the database on export, which resets connection pragmas.
       enableConnectionPragmas(sqlite);
       return bytes;
     } catch (error) {
-      reopen(sqlite);
+      reopen(sqlite, copied);
       throw error;
     }
   };
@@ -131,17 +189,19 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     schemaVersion: () => schemaVersion(sqlite),
     transaction<T>(fn: () => T): T {
       const nested = depth > 0;
+      if (!nested) lost = undefined;
       sqlite.run(nested ? 'SAVEPOINT nested' : 'BEGIN');
       depth++;
       let result: T;
       try {
         result = fn();
+        if (lost) throw lost.error;
       } catch (error) {
-        sqlite.exec(nested ? 'ROLLBACK TO nested; RELEASE nested' : 'ROLLBACK');
-        throw error;
-      } finally {
         depth--;
+        attempt(sqlite, nested ? 'ROLLBACK TO nested; RELEASE nested' : 'ROLLBACK');
+        throw lost ? lost.error : error;
       }
+      depth--;
       if (nested) {
         sqlite.run('RELEASE nested');
       } else {
@@ -182,10 +242,10 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
 /**
  * Throws when memory has no room for `bytes` more. sql.js keeps its files in arrays, and one it
  * cannot make stops it half way, past what SQLite can undo: ask first. Nothing uses the array made
- * here, on purpose: making it is the question.
+ * here, on purpose: making it is the question; `transfer` (ES2024) gives its memory back at once.
  */
 export function assertRoomFor(bytes: number): void {
-  new Uint8Array(bytes);
+  (new Uint8Array(bytes).buffer as { transfer?: (length: number) => unknown }).transfer?.(0);
 }
 
 /** `clock`, but 1 ms after its last instant when it stands or goes back (DR6-178). */
@@ -197,26 +257,27 @@ function steadyClock(clock: () => Date): () => Date {
   };
 }
 
-/** What sql.js keeps of a database: its file, and SQLite's pointer to it, 0 for none. */
-const handleOf = (sqlite: SqlJsDatabase) => sqlite as unknown as { filename: string; db: number };
+/** What sql.js keeps of a database: its file, SQLite's pointer to it, and what throws for a code. */
+const handleOf = (sqlite: SqlJsDatabase) =>
+  sqlite as unknown as { filename: string; db: number; handleError: (code: number) => null };
 
 /**
  * Opens the database again after `export` of sql.js closed it and failed. The constructor opens the
  * file it names, kept here as it was, and needs no room for another copy. When that fails too, or
  * a pragma of the connection, the database is closed for good: the failed export is the error to
- * report.
+ * report. Once the file is `copied`, sql.js has opened it again itself.
  */
-function reopen(sqlite: SqlJsDatabase): void {
+function reopen(sqlite: SqlJsDatabase, copied: boolean): void {
   const handle = handleOf(sqlite);
   const { filename } = handle;
   Object.defineProperty(handle, 'filename', { get: () => filename, set: () => undefined });
   // Freed by now: a database opened later may get this pointer.
-  handle.db = 0;
+  if (!copied) handle.db = 0;
   try {
-    (sqlite.constructor as () => void).call(sqlite);
+    if (!copied) (sqlite.constructor as () => void).call(sqlite);
     enableConnectionPragmas(sqlite);
   } catch {
-    // Every query says so. Open without its pragmas, it would take rows no foreign key checks.
+    // Closed, as every query says: without its pragmas it would take rows no foreign key checks.
     sqlite.close();
   }
 }
@@ -265,12 +326,17 @@ function commit(sqlite: SqlJsDatabase): void {
   try {
     sqlite.run('COMMIT');
   } catch (error) {
-    try {
-      sqlite.run('ROLLBACK');
-    } catch {
-      // SQLite already ended the transaction; the COMMIT error is the one to report.
-    }
+    attempt(sqlite, 'ROLLBACK');
     throw error;
+  }
+}
+
+/** Starts or ends a transaction, unless SQLite did; what failed before is the error to report. */
+function attempt(sqlite: SqlJsDatabase, statements: string): void {
+  try {
+    sqlite.exec(statements);
+  } catch {
+    // Already so.
   }
 }
 

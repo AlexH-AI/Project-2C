@@ -1,6 +1,6 @@
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import initSqlJs, { type Database as SqlJsDatabase } from 'sql.js';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi, type Mock } from 'vitest';
 import journal from '../migrations/meta/_journal.json';
 import { listAppointments } from './appointments';
 import { listCustomers } from './customers';
@@ -25,7 +25,7 @@ import {
   teams,
   teamTargets,
 } from './schema';
-import { createTeam, listTeams } from './team';
+import { createTeam, listTeams, updateTeam } from './team';
 
 function tableNames(db: Awaited<ReturnType<typeof openDatabase>>): string[] {
   const rows = db.sqlite.exec(
@@ -234,14 +234,22 @@ describe('openDatabase', () => {
 
 const OUT_OF_MEMORY = new Error('out of memory');
 
-/** No array the size of a database file fits in memory from here on, until `unstubAllGlobals`. */
-function noRoomForAFile() {
+/**
+ * Memory has no room for the arrays whose size `refused` picks, those of a database file unless
+ * given, from here on until `unstubAllGlobals`. The first of them throws `OUT_OF_MEMORY`.
+ */
+function noRoomForAFile(refused = (bytes: number) => bytes > 50_000) {
   onTestFinished(() => void vi.unstubAllGlobals());
+  const errors = [OUT_OF_MEMORY];
+  const ask = (bytes: number) => {
+    if (refused(bytes)) throw errors.pop() ?? new Error('still out of memory');
+  };
   const construct = (type: typeof Uint8Array, args: [number]) => {
-    if (args[0] > 50_000) throw OUT_OF_MEMORY;
+    if (typeof args[0] === 'number') ask(args[0]);
     return Reflect.construct(type, args) as Uint8Array;
   };
   vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
+  return ask;
 }
 
 /** Memory runs out once sql.js copies the file of `db`, not before; `then` runs as it failed. */
@@ -344,6 +352,181 @@ describe('an export out of memory', () => {
       expect(() => db.sqlite.close()).not.toThrow();
     },
   );
+
+  it('frees the array it asks for room with before it copies the file', async () => {
+    const db = await openDatabase();
+    const made: Uint8Array[] = [];
+    const construct = (type: typeof Uint8Array, args: [number]) => {
+      made.push(Reflect.construct(type, args) as Uint8Array);
+      return made.at(-1)!;
+    };
+    vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { length } = db.export();
+
+    expect(made.map((array) => array.length)).toEqual([0, length]);
+  });
+
+  // It opened the file a second time, and never closed the first connection (review of #2096).
+  it.each([
+    ['once, stays open with it on', 1],
+    ['twice, is closed', 2],
+  ])('when a pragma fails after the copy, %s, on one connection', async (_, failures) => {
+    const db = await openDatabase();
+    const handle = db.sqlite as unknown as { db: number | null };
+    const run = db.sqlite.run.bind(db.sqlite);
+    const connections: unknown[] = [];
+    vi.spyOn(db.sqlite, 'run').mockImplementation((sql, params) => {
+      const pragma = sql === 'PRAGMA foreign_keys = ON';
+      if (pragma && connections.push(handle.db) <= failures) throw OUT_OF_MEMORY;
+      return run(sql, params);
+    });
+
+    expect(() => db.export()).toThrow(OUT_OF_MEMORY);
+
+    expect(connections).toEqual([connections[0], connections[0]]);
+    if (failures > 1) expect(() => db.sqlite.exec('SELECT 1')).toThrow('Database closed');
+    else expect(db.sqlite.exec('PRAGMA foreign_keys')[0]!.values).toEqual([[1]]);
+  });
+});
+
+// sql.js grows a file into a new array; one it could not make used to stop SQLite half way (T-681).
+describe('a write out of memory', () => {
+  const teamNames = (db: Database) => listTeams(db).map((team) => team.name);
+  const errorFrom = (write: () => unknown): unknown => {
+    try {
+      write();
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
+  /** A database of the team A, its file in an array with no room to spare. */
+  async function opened(prepare?: (db: Database) => void) {
+    const first = await openDatabase();
+    createTeam(first, { name: 'A' });
+    prepare?.(first);
+    const bytes = first.export();
+    const persist = vi.fn<(bytes: Uint8Array) => void>();
+    const saveFailed = vi.fn();
+    const db = await openDatabase({ bytes, persist, saveFailed });
+    return { db, persist, saveFailed, size: bytes.length };
+  }
+
+  /** With room again, `db` holds the teams `names`, takes three writes one by one, and saves them. */
+  async function goesOn(db: Database, persist: Mock<(bytes: Uint8Array) => void>, names: string[]) {
+    vi.unstubAllGlobals();
+    expect(teamNames(db)).toEqual(names);
+    for (const name of ['X', 'Y', 'Z']) createTeam(db, { name });
+    const saved = await openDatabase({ bytes: persist.mock.lastCall![0] });
+    expect(teamNames(saved)).toEqual([...names, 'X', 'Y', 'Z']);
+    expect(saved.integrityCheck()).toEqual([]);
+    const pragmas = 'SELECT * FROM pragma_foreign_keys, pragma_recursive_triggers';
+    expect(db.sqlite.exec(pragmas)[0]!.values).toEqual([[1, 1]]);
+  }
+
+  it('at COMMIT, where the file must grow, throws that error and changes nothing', async () => {
+    const { db, persist, size } = await opened();
+    // Room for the copy to save, not for the file to grow.
+    noRoomForAFile((bytes) => bytes > 1.06 * size);
+    const names = ['A'];
+    const fill = () => {
+      for (let n = 100; n < 200; n++) {
+        const { name } = createTeam(db, { name: `B${n} ${'x'.repeat(90)}` });
+        names.push(name);
+      }
+    };
+
+    expect(errorFrom(fill)).toBe(OUT_OF_MEMORY);
+
+    expect(persist).toHaveBeenCalledTimes(names.length - 1);
+    await goesOn(db, persist, names);
+  });
+
+  it.each([
+    ['it alone', (n: number, at: number) => n === at],
+    ['it and all after it', (n: number, at: number) => n >= at],
+  ])('at any one array, %s: throws that error, or the change is in', async (_, refused) => {
+    // sql.js takes the first write of a file as a slice of its memory.
+    const { slice } = Int8Array.prototype;
+    onTestFinished(() => void Reflect.deleteProperty(Int8Array.prototype, 'slice'));
+    const outcomes = new Set<string>();
+    let asked = 0;
+    for (let at = 1; asked >= at - 1; at++) {
+      const { db, persist, saveFailed } = await opened();
+      const [team] = listTeams(db);
+      asked = 0;
+      const ask = noRoomForAFile(() => refused(++asked, at));
+      Int8Array.prototype.slice = function (this: Int8Array, start = 0, end = this.length) {
+        ask(end - start);
+        return slice.call(this, start, end);
+      };
+      const error = errorFrom(() => updateTeam(db, team!.id, { name: 'B' }));
+      Reflect.deleteProperty(Int8Array.prototype, 'slice');
+
+      if (error) expect(error).toBe(OUT_OF_MEMORY);
+      expect(persist.mock.calls.length + saveFailed.mock.calls.length).toBe(error ? 0 : 1);
+      outcomes.add(error ? 'thrown' : persist.mock.lastCall ? 'saved' : 'not saved');
+      await goesOn(db, persist, [error ? 'A' : 'B']);
+    }
+    expect([...outcomes]).toEqual(['thrown', 'not saved', 'saved']);
+  });
+
+  it.each([0.6, 3, 6])('of %s MB is in whole or not at all, whatever the room', async (mb) => {
+    const fill = (db: Database, rows: number) =>
+      db.sqlite.run(`INSERT INTO filler WITH RECURSIVE n(i) AS
+        (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${rows}) SELECT randomblob(1000) FROM n`);
+    const content = (db: Database) =>
+      db.sqlite.exec('SELECT count(*), group_concat(hex(substr(bytes, 1, 4))) FROM filler');
+    const outcomes = new Set<string>();
+    for (const room of [0, 0.1, 0.3, 0.5, 0.8, 1, 1.2, 1.4, 1.8, 2.5, 4, 6, 9]) {
+      const { db, persist, saveFailed } = await opened((first) => {
+        first.sqlite.run('CREATE TABLE filler (bytes BLOB)');
+        fill(first, 1000);
+      });
+      let expected = content(db);
+      let out = false;
+      noRoomForAFile((size) => (out ||= size > room * 1e6));
+      let written: typeof expected = [];
+      const error = errorFrom(() =>
+        db.transaction(() => {
+          db.sqlite.run('UPDATE filler SET bytes = randomblob(1000)');
+          fill(db, mb * 1000);
+          written = content(db);
+        }),
+      );
+      if (error) expect(error).toBe(OUT_OF_MEMORY);
+      else expected = written;
+      expect(persist.mock.calls.length + saveFailed.mock.calls.length).toBe(error ? 0 : 1);
+      // No part of it is read either, not even while there is no room to undo it.
+      const refused = errorFrom(() => expect(content(db)).toEqual(expected));
+      if (refused) expect(String(refused)).toMatch('Error: still out of memory');
+      outcomes.add(error ? 'thrown' : 'in');
+      await goesOn(db, persist, ['A']);
+      expect(content(db)).toEqual(expected);
+      db.sqlite.close();
+    }
+    expect([...outcomes]).toEqual(['thrown', 'in']);
+  });
+
+  it('in a nested transaction undoes the outer one too, whatever that goes on to do', async () => {
+    const { db, persist } = await opened();
+    const outer = () =>
+      db.transaction(() => {
+        createTeam(db, { name: 'B' });
+        noRoomForAFile(() => true);
+        errorFrom(() => db.transaction(() => db.sqlite.run('CREATE TABLE t AS SELECT 1')));
+        vi.unstubAllGlobals();
+        db.sqlite.run("UPDATE teams SET name = 'C' WHERE name = 'A'");
+      });
+
+    expect(errorFrom(outer)).toBe(OUT_OF_MEMORY);
+
+    expect(persist).not.toHaveBeenCalled();
+    await goesOn(db, persist, ['A']);
+  });
 });
 
 describe('integrityCheck', () => {
