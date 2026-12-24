@@ -399,6 +399,10 @@ const TO_MAIN = [
   'git -C C:/workspace/Project-2C fetch origin',
   'git -C C:/workspace/Project-2C-auto checkout --detach origin/main',
 ];
+/** Brings the worktree of the gates to main, so a merge runs the merge-pr of main. */
+const toMain = (auto) =>
+  // agy runs it in Windows PowerShell 5.1 on a machine with no PowerShell 7: it has no &&.
+  auto ? TO_MAIN.join(' && ') : `${TO_MAIN[0]}; if ($?) { ${TO_MAIN[1]} }`;
 
 function closed({ issue, issueState, pr }, { auto, tried }) {
   if (pr.state === 'MERGED' && issueState === 'OPEN') {
@@ -415,8 +419,7 @@ function closed({ issue, issueState, pr }, { auto, tried }) {
   if (pr.state === 'MERGED')
     return {
       step: 'next-issue',
-      // agy runs it in Windows PowerShell 5.1 on a machine with no PowerShell 7: it has no &&.
-      run: auto ? TO_MAIN.join(' && ') : `${TO_MAIN[0]}; if ($?) { ${TO_MAIN[1]} }`,
+      run: toMain(auto),
       do: `Issue #${issue} xong${auto ? '' : ', dọn conversation và trạng thái của nó'}. Làm tiếp nhịp cho Issue kế; hết hàng thì gọi lệnh này với \`so\`.`,
       wait: null,
       why: `PR #${pr.number} đã merge`,
@@ -537,8 +540,9 @@ function openPr(state, ctx, started) {
     return fix('sync-main', '§3.8', '`merge-pr` từ chối: `main` có commit code sau bản CI đã test');
   return {
     step: 'merge',
+    before: toMain(ctx.auto),
     run: `node tools/merge-pr.mjs ${n}${pr.risk === 'low' ? '' : ' --owner'}`,
-    do: 'Merge từ C:/workspace/Project-2C-auto vừa đưa về origin/main (§4), rồi làm tiếp nhịp ngay. `merge-pr` từ chối vì `main` có commit code mới thì gọi lại lệnh này với --behind; lý do khác thì theo §4.',
+    do: 'Merge xong thì làm tiếp nhịp ngay (§4). `merge-pr` từ chối vì `main` có commit code mới thì gọi lại lệnh này với --behind; lý do khác thì theo §4.',
     wait: null,
     why: `REVIEW cuối PASS ${at}, CI xanh`,
   };
@@ -653,8 +657,9 @@ function ledgerRow({ collect, ledger, openLedger }, { children, send, auto }) {
   const { docs } = children;
   const merge = (number, why) => ({
     step: 'merge-ledger',
+    before: `${toMain(auto)}; rồi \`node tools/pr-status.mjs ${number}\`: PR phải đang mở và chỉ sửa docs/state/review-notes.md, khác thì không merge, hỏi Owner`,
     run: `node tools/merge-pr.mjs ${number}`,
-    do: 'Kiểm bằng `pr-status`: đang mở, chỉ sửa docs/state/review-notes.md. Merge, đưa Project-2C-auto về origin/main, làm tiếp nhịp ngay. PR sửa thêm file khác, hay `merge-pr` từ chối: hỏi Owner.',
+    do: 'Merge xong thì đưa Project-2C-auto về origin/main lần nữa, rồi làm tiếp nhịp ngay. `merge-pr` từ chối: hỏi Owner.',
     wait: null,
     why,
   });
