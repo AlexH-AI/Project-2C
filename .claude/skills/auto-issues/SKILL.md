@@ -29,11 +29,11 @@ Pipeline có hai quyền riêng (M11):
 
 Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, review phiên sạch bằng `review-pr`, merge qua `tools/merge-pr.mjs`, cổng G1–G7.
 
-**Rào "không tự sửa".** Pipeline merge PR mà Owner không xem, nên nó không tự sửa chính nó, cổng merge, cổng review hay luật chung của các cổng đó. Issue hay PR chạm một file dưới đây do Owner làm, review và merge theo cách thường (§1, §4). Danh sách trong code: `FENCE` của `tools/pipeline-next-core.mjs`; đổi thì đổi cả hai nơi, §3.0 và rào của `agy-issues`.
+**Rào "không tự sửa".** Pipeline merge PR mà Owner không xem, nên nó không tự sửa chính nó, cổng merge, cổng review hay luật chung của các cổng đó. Issue hay PR chạm một file dưới đây do Owner làm, review và merge theo cách thường (§1, §4). Danh sách trong code: `FENCE` của `tools/pipeline-next-core.mjs`; đổi thì đổi cả hai nơi, §3.0 và rào của `agy-issues`. So đường dẫn không phân biệt hoa thường, như Windows mở file.
 - pipeline: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/pipeline-next*`, `tools/neon-review*` (gồm khuôn prompt `tools/neon-review-prompt.txt`), `tools/git-files*` (`gitEnv`, môi trường của mọi lệnh `git` của `neon-review`);
 - cổng merge, tức công cụ phiên điều phối chạy cùng các module chúng import: `tools/merge-pr*`, `tools/pr-status*`, `tools/pr-core*`, `tools/session-core*`, `tools/session-io*`;
-- cổng review, tức những gì phiên review chạy hay đọc làm luật: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/**/*.md` (cả thư mục con: Claude Code tự nạp), `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, hook `.claude/hooks/review-pr-hint.mjs` và `tools/review-hint-core*`;
-- luật chung mọi phiên nạp: `CLAUDE.md`, `CLAUDE.local.md` ở gốc repo, `.claude/CLAUDE.md` (`CLAUDE.md` của package không tính); `.claude/settings.json`, nơi đăng ký hook ở trên, và `.claude/settings.local.json`.
+- cổng review, tức những gì phiên review chạy hay đọc làm luật: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/**/*.md` (cả thư mục con: Claude Code tự nạp), `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, `tools/review-hint-core*` (hook gợi ý review gọi);
+- luật chung và cấu hình mọi phiên nạp: `CLAUDE.md`, `CLAUDE.local.md` ở gốc repo, `.claude/CLAUDE.md` (`CLAUDE.md` của package không tính); `.claude/settings.json`, nơi đăng ký hook, và `.claude/settings.local.json`; mọi hook `.claude/hooks/**`, và `tools/handoff*` mà hook nạp HANDOFF gọi; `.claude/agents/**`; `.mcp.json` ở gốc repo.
 
 `.github/workflows/**` cố ý nằm ngoài rào: kết quả CI phụ thuộc cả chuỗi build, nên rào riêng file workflow không bảo đảm gì. Review vẫn xét các diff đó, và `review-pr` nâng PR chạm `.github/workflows/**` lên mức med.
 

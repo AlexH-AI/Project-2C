@@ -89,15 +89,16 @@ export function rerunOf(comments, head, startedAt) {
 // The files a pipeline never merges a change of: it merges PRs the Owner does not see, so it does
 // not change itself, the gates or the rules all of them load (the lists of the two skills).
 const FENCE = [
-  /^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/, // Claude Code loads all three at the root
-  /^\.claude\/settings(?:\.local)?\.json$/,
-  /^\.claude\/skills\/(?:auto-issues|review-pr)\//,
-  /^\.claude\/rules\/.+\.md$/, // Claude Code loads the ones in a folder of it too
-  /^\.claude\/hooks\/review-pr-hint\.mjs$/,
-  /^docs\/process\/REVIEW-CHECKLIST\.md$/,
-  /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core)/,
+  /^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/i, // Claude Code loads all three at the root
+  /^\.claude\/settings(?:\.local)?\.json$/i,
+  /^\.claude\/skills\/(?:auto-issues|review-pr)\//i,
+  /^\.claude\/rules\/.+\.md$/i, // Claude Code loads the ones in a folder of it too
+  /^\.claude\/(?:hooks|agents)(?:\/|$)/i,
+  /^\.mcp\.json$/i,
+  /^docs\/process\/REVIEW-CHECKLIST\.md$/i,
+  /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff)/i,
 ];
-const AGY_FENCE = [/^(?:AGENTS|GEMINI)\.md$/, /^[._]agents?(?:\/|$)/];
+const AGY_FENCE = [/^(?:AGENTS|GEMINI)\.md$/i, /^[._]agents?(?:\/|$)/i];
 
 export const fenceHits = (paths, pipeline) => {
   const fence = pipeline === 'agy' ? [...FENCE, ...AGY_FENCE] : FENCE;

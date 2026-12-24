@@ -88,8 +88,8 @@ Conversation con chạy **không `--sandbox`** (cần `gh` và `git push` bằng
    "command(regex:git(\\.exe)?(\\s+.*)?\\s+core\\.hooksPath(\\s+.*|=.*)?)"
    ```
 2. **Luật file deny (`write_file(<đường dẫn tuyệt đối có ổ đĩa, dấu />)`):**
-   - **Quan trọng (bài thử G6-4, G6-5):** `write_file(...)` chỉ khớp đường dẫn file cụ thể hoặc thư mục gốc (chặn mọi file bên trong thư mục đó), **KHÔNG hỗ trợ wildcard `*`**. Vì vậy phải liệt kê động các file cụ thể trong `tools/` khớp 13 tiền tố của rào (`auto-wait`, `pipeline-next` (thêm ở T-688), `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect` (thêm ở T-667), `review-hint-core` — tại thời điểm 07/12/2026, chưa có `notes-collect`, gồm 23 file) cộng với các thư mục/file cố định:
-     - `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`, `.claude/settings.json`, `.claude/settings.local.json` (thêm ở T-688), `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
+   - **Quan trọng (bài thử G6-4, G6-5):** `write_file(...)` chỉ khớp đường dẫn file cụ thể hoặc thư mục gốc (chặn mọi file bên trong thư mục đó), **KHÔNG hỗ trợ wildcard `*`**. Vì vậy phải liệt kê động các file cụ thể trong `tools/` khớp 14 tiền tố của rào (`auto-wait`, `pipeline-next` (thêm ở T-688), `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect` (thêm ở T-667), `review-hint-core`, `handoff` (thêm ở T-690) — tại thời điểm 07/12/2026, chưa có ba tiền tố thêm sau, gồm 23 file) cộng với các thư mục/file cố định:
+     - `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`, `.claude/settings.json`, `.claude/settings.local.json` (thêm ở T-688), `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks` (cả thư mục từ T-690), `.claude/agents`, `.mcp.json` (thêm ở T-690), `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
      - `C:/workspace/agy-issues`, `C:/workspace/Project-2C-auto`, và hai gốc của người review thứ hai (`auto-issues` M17/M20; gốc GPT dùng cho cả `agy-issues` M22): gốc Neon (`NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`) và gốc GPT (`GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review`; T-627, Owner duyệt G6 ngày 21/12/2026, https://github.com/AlexH-AI/Project-2C/issues/1864#issuecomment-7891223514, lời kể ở `docs/setup/neon-review.md` điểm (l); lần thử T13). Luật trên gốc GPT chỉ là lớp 1 như mọi luật `write_file` ở đây: lệnh terminal vẫn ghi được (T8, T13);
      - vai trò `coding-agy`: chặn thêm `C:/workspace/Project-2C-review`;
      - vai trò `review-agy`: chặn cả `C:/workspace/Project-2C` và `C:/workspace/Project-2C-review`;
@@ -114,15 +114,15 @@ Khi PR `N` đã tồn tại, chạy **Bước 0** (`gh pr diff <N> --name-only` 
 
 ```powershell
 $fence = @(
-  'CLAUDE.md','CLAUDE.local.md','.claude/CLAUDE.md','AGENTS.md','GEMINI.md','.agent','.agents','_agent','_agents',
-  '.claude/settings.json','.claude/skills/auto-issues','.claude/skills/review-pr',
-  '.claude/rules/*.md','.claude/hooks/review-pr-hint.mjs',
-  'docs/process/REVIEW-CHECKLIST.md',
-  'tools/auto-wait*','tools/pipeline-next*','tools/neon-review*','tools/git-files*','tools/merge-pr*',
-  'tools/pr-status*','tools/pr-core*','tools/session-core*','tools/session-io*',
-  'tools/notes-for*','tools/notes-core*','tools/notes-collect*','tools/review-hint-core*'
+  ':(icase)CLAUDE.md',':(icase)CLAUDE.local.md',':(icase).claude/CLAUDE.md',':(icase)AGENTS.md',':(icase)GEMINI.md',':(icase).agent',':(icase).agents',':(icase)_agent',':(icase)_agents',
+  ':(icase).claude/settings.json',':(icase).claude/skills/auto-issues',':(icase).claude/skills/review-pr',
+  ':(icase).claude/rules/*.md',':(icase).claude/hooks',':(icase).claude/agents',':(icase).mcp.json',
+  ':(icase)docs/process/REVIEW-CHECKLIST.md',
+  ':(icase)tools/auto-wait*',':(icase)tools/pipeline-next*',':(icase)tools/neon-review*',':(icase)tools/git-files*',':(icase)tools/merge-pr*',
+  ':(icase)tools/pr-status*',':(icase)tools/pr-core*',':(icase)tools/session-core*',':(icase)tools/session-io*',
+  ':(icase)tools/notes-for*',':(icase)tools/notes-core*',':(icase)tools/notes-collect*',':(icase)tools/review-hint-core*',':(icase)tools/handoff*'
 )
-$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/.+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core).*)$'
+$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/.+\.md|\.claude/(?:hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff).*)$'
 
 # 0. Khi đã có PR $prNumber: so diff PR trên GitHub với rào trước khi checkout / gọi agy -p
 if ($prNumber) {
