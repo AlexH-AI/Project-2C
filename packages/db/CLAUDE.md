@@ -18,7 +18,7 @@ Drizzle trên sql.js ở mọi nơi (ADR-0016): một DB SQLite trong bộ nhớ
 - Lệnh: mỗi thực thể một file; helper chung `common.ts`.
 - Dữ liệu cho chỉ số: app đọc các bảng một lần mỗi revision (`apps/desktop/src/data/tables.ts`), chỉ số tính trong bộ nhớ bằng `domain`.
 - Sao lưu `.p2cbackup`: `src/backup.ts` + kiểm khi nhập `src/backup-validation.ts`.
-- Dữ liệu giả lập: `src/seed.ts`; danh sách, trọng số, bộ tiếng Việt (VND) ở `src/seed-data.ts`, bộ tiếng Anh (tiền có cent) ở `src/seed-data-en.ts`. Không có `tools/seed*`.
+- Dữ liệu giả lập: `src/seed.ts`; danh sách, trọng số, bộ tiếng Việt (VND) ở `src/seed-data.ts`, bộ tiếng Anh (tiền có cent) ở `src/seed-data-en.ts`, mỗi bộ có phân tích AI mẫu bằng ngôn ngữ của nó. Không có `tools/seed*`.
 
 ## Quy ước
 

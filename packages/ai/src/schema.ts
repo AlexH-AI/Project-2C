@@ -442,45 +442,68 @@ function cite(codes: readonly string[], start: number, count: number): string[] 
   return [...new Set(picked.filter((code) => code !== undefined))];
 }
 
-function askAbout(missing: readonly KycCategory[]) {
-  return missing.map((category) => ({
-    text: 'Tìm hiểu thêm hạng mục còn thiếu trong buổi gặp tới',
-    evidence: [],
-    missingCategory: category,
-  }));
-}
+/** The fixed sentences of the Mock by the language of the call (English G5 §5.1). */
+const MOCK_SENTENCES = {
+  vi: {
+    familyFirst: 'Khách hàng đặt sự ổn định của gia đình lên trước',
+    carefulDecisions: 'Khách hàng cân nhắc kỹ trước các quyết định dài hạn',
+    need: 'Một kế hoạch tài chính cho các mục tiêu đã nêu',
+    painPoint: 'Băn khoăn giữa nhu cầu hiện tại và mục tiêu xa',
+    theme: 'Gia đình và sự an tâm lâu dài',
+    priorities: 'Làm rõ thứ tự ưu tiên giữa các mục tiêu',
+    askMissing: 'Tìm hiểu thêm hạng mục còn thiếu trong buổi gặp tới',
+    goalMeeting: 'Hẹn buổi trao đổi về mục tiêu chính',
+    personality: 'KH có thể thiên về hướng nội, cần thời gian suy nghĩ trước khi quyết định',
+    openToTalk: 'Khách hàng sẵn lòng chia sẻ về gia đình',
+    askMore: 'Hỏi sâu thêm về điều khách hàng đã chia sẻ',
+    nextMeeting: 'Hẹn buổi gặp tiếp để tìm hiểu thêm',
+  },
+  en: {
+    familyFirst: "The customer may put the family's stability first",
+    carefulDecisions: 'The customer may weigh long-term decisions carefully',
+    need: 'A financial plan for the goals already stated',
+    painPoint: 'Torn between present needs and long-term goals',
+    theme: 'Family and long-term peace of mind',
+    priorities: 'Clarify the order of priority among the goals',
+    askMissing: 'Find out more about the missing category at the next meeting',
+    goalMeeting: 'Arrange a conversation about the primary goal',
+    personality:
+      'The customer may lean towards introversion and need time to think before deciding',
+    openToTalk: 'The customer may be open to talking about the family',
+    askMore: 'Ask more about what the customer has already shared',
+    nextMeeting: 'Arrange the next meeting to find out more',
+  },
+} as const satisfies Record<Language, Record<string, string>>;
+
+const askAbout = (missing: readonly KycCategory[], text: string) =>
+  missing.map((category) => ({ text, evidence: [], missingCategory: category }));
 
 /**
  * The Mock's analysis of the facts `codes` with the `missing` hạng mục: fixed sentences citing only
- * those, so the same input always gives the same answer.
+ * those, so the same input always gives the same answer. `language` is that of the call, Vietnamese
+ * when left out.
  */
 export function mockAnalysisOutput(
   codes: readonly string[],
   missing: readonly KycCategory[],
+  language: Language = 'vi',
 ): AnalysisOutput {
+  const say = MOCK_SENTENCES[language];
   return {
     hypotheses: [
-      { text: 'Khách hàng đặt sự ổn định của gia đình lên trước', evidence: cite(codes, 0, 2) },
-      { text: 'Khách hàng cân nhắc kỹ trước các quyết định dài hạn', evidence: cite(codes, 2, 1) },
+      { text: say.familyFirst, evidence: cite(codes, 0, 2) },
+      { text: say.carefulDecisions, evidence: cite(codes, 2, 1) },
     ],
-    needs: [
-      { text: 'Một kế hoạch tài chính cho các mục tiêu đã nêu', evidence: cite(codes, 1, 2) },
-    ],
-    painPoints: [
-      { text: 'Băn khoăn giữa nhu cầu hiện tại và mục tiêu xa', evidence: cite(codes, 3, 1) },
-    ],
-    themes: [{ text: 'Gia đình và sự an tâm lâu dài', evidence: cite(codes, 4, 3) }],
+    needs: [{ text: say.need, evidence: cite(codes, 1, 2) }],
+    painPoints: [{ text: say.painPoint, evidence: cite(codes, 3, 1) }],
+    themes: [{ text: say.theme, evidence: cite(codes, 4, 3) }],
     discoveryStrategy: [
-      { text: 'Làm rõ thứ tự ưu tiên giữa các mục tiêu', evidence: cite(codes, 0, 1) },
-      ...askAbout(missing),
+      { text: say.priorities, evidence: cite(codes, 0, 1) },
+      ...askAbout(missing, say.askMissing),
     ].slice(0, 6),
-    nextBestActions: [{ text: 'Hẹn buổi trao đổi về mục tiêu chính', evidence: cite(codes, 1, 1) }],
+    nextBestActions: [{ text: say.goalMeeting, evidence: cite(codes, 1, 1) }],
     personalityNotes: [
-      {
-        system: 'PSYCHOLOGY',
-        text: 'KH có thể thiên về hướng nội, cần thời gian suy nghĩ trước khi quyết định',
-        evidence: cite(codes, 2, 1),
-      },
+      { system: 'PSYCHOLOGY', text: say.personality, evidence: cite(codes, 2, 1) },
     ],
   };
 }
@@ -489,21 +512,19 @@ export function mockAnalysisOutput(
 export function mockDiscoveryOutput(
   codes: readonly string[],
   missing: readonly KycCategory[],
+  language: Language = 'vi',
 ): DiscoveryOutput {
+  const say = MOCK_SENTENCES[language];
   const known = codes.length > 0;
   return {
-    hypotheses: known
-      ? [{ text: 'Khách hàng sẵn lòng chia sẻ về gia đình', evidence: cite(codes, 0, 2) }]
-      : [],
+    hypotheses: known ? [{ text: say.openToTalk, evidence: cite(codes, 0, 2) }] : [],
     discoveryStrategy: [
-      ...askAbout(missing),
-      ...(known
-        ? [{ text: 'Hỏi sâu thêm về điều khách hàng đã chia sẻ', evidence: cite(codes, 1, 1) }]
-        : []),
+      ...askAbout(missing, say.askMissing),
+      ...(known ? [{ text: say.askMore, evidence: cite(codes, 1, 1) }] : []),
     ].slice(0, 6),
     nextBestActions: known
-      ? [{ text: 'Hẹn buổi gặp tiếp để tìm hiểu thêm', evidence: cite(codes, 0, 1) }]
-      : askAbout(missing.slice(0, 1)),
+      ? [{ text: say.nextMeeting, evidence: cite(codes, 0, 1) }]
+      : askAbout(missing.slice(0, 1), say.askMissing),
     personalityNotes: [],
   };
 }

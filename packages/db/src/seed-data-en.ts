@@ -1,8 +1,8 @@
 /**
  * The English sample set (ADR-0018 §8, G-06a): one set of words and numbers for the six currencies
  * with cents, so no currency sign in the words. The money is at the scale of the Vietnamese set's,
- * 250 units here for a million VND there; a third of the case sizes have cents. ASCII only, and no
- * Mock analyses until A8. Data only, no logic.
+ * 250 units here for a million VND there; a third of the case sizes have cents. ASCII only. Data
+ * only, no logic.
  */
 import type { SampleSet } from './seed-data';
 
@@ -61,20 +61,16 @@ const MIDDLE_INITIALS = [
   'S.',
 ] as const;
 
+/** None makes a well-known name with a given name above (Henry Lawson, Thomas Mitchell). */
 const FAMILY_NAMES = [
   'Barker',
   'Bramley',
   'Calder',
-  'Clarke',
   'Ellis',
   'Fletcher',
   'Foster',
   'Hadley',
   'Harper',
-  'Hughes',
-  'Lawson',
-  'Mitchell',
-  'Prescott',
   'Rowe',
   'Shaw',
   'Walsh',
@@ -131,7 +127,7 @@ export const ENGLISH_SAMPLE: SampleSet = {
     },
     annualIncome: {
       label: 'Annual income',
-      values: ['250K-500K', '500K-1.25M', '1.25M-2.5M', 'Over 2.5M'],
+      values: ['250K-500K', '500K-1.25 Mil', '1.25-2.5 Mil', 'Over 2.5 Mil'],
     },
     incomeSources: {
       label: 'Income sources',
@@ -139,7 +135,7 @@ export const ENGLISH_SAMPLE: SampleSet = {
     },
     totalAssets: {
       label: 'Total assets',
-      values: ['2.5M-7.5M', '7.5M-25M', '25M-75M', 'Over 75M'],
+      values: ['2.5-7.5 Mil', '7.5-25 Mil', '25-75 Mil', 'Over 75 Mil'],
     },
     assetAllocation: {
       label: 'Asset allocation',
@@ -192,5 +188,4 @@ export const ENGLISH_SAMPLE: SampleSet = {
   ],
   // 25,000.00: a KPI tháng of 250,000.00 to 400,000.00.
   targetStep: 2_500_000,
-  aiAnalyses: false,
 };

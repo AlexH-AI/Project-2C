@@ -1,10 +1,11 @@
 import {
   buildAnalysisInput,
-  KYC_CATEGORY_LABELS,
-  KYC_FIELD_LABELS,
+  KYC_LABELS,
   mockAnalysisOutput,
   mockDiscoveryOutput,
-  PROMPT_VERSIONS,
+  PROMPT_VERSIONS_BY_LANGUAGE,
+  type AnalysisInput,
+  type AnalysisLocale,
 } from '@p2c/ai/schema';
 import {
   APPOINTMENT_STATUSES,
@@ -23,7 +24,7 @@ import {
   type KycField,
 } from '@p2c/domain';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { listAiAnalyses } from './ai-analyses';
+import { listAiAnalyses, type AiAnalysisView } from './ai-analyses';
 import { listAppointments } from './appointments';
 import { isFee } from './common';
 import { listCustomers, listStageTransitions } from './customers';
@@ -32,6 +33,7 @@ import { getKycProfile } from './kyc';
 import { listPolicies } from './policies';
 import { APPOINTMENT_TRIGGERS } from './schema';
 import { seedDemoData, type SeedOptions } from './seed';
+import { ENGLISH_SAMPLE } from './seed-data-en';
 import { getCurrency } from './settings';
 import { createTeam, listPeople, listTeams, listTeamTargets } from './team';
 import { codeOf } from './test-support';
@@ -151,6 +153,55 @@ async function inTimeZone<T>(zone: string, fn: () => Promise<T>): Promise<T> {
     return await fn();
   } finally {
     vi.unstubAllEnvs();
+  }
+}
+
+/** Each of the Mock `analyses` is what the app writes in a call of `locale`. */
+function expectMockAnalyses(
+  db: Database,
+  analyses: readonly AiAnalysisView[],
+  locale: AnalysisLocale,
+) {
+  const labels = KYC_LABELS[locale.language];
+  for (const analysis of analyses) {
+    expect(analysis).toMatchObject({ status: 'ACCEPTED', provider: 'MOCK', attempts: 1 });
+    // The version the app's prompt has now, as its own analyses carry it (DR6-18).
+    expect(analysis.promptVersion).toBe(
+      PROMPT_VERSIONS_BY_LANGUAGE[locale.language][analysis.mode],
+    );
+    expect(formatIsoDate(analysis.date) < '2026-09-15').toBe(true);
+    // Each code is `F{seq}` of a fact of the customer, sent under the app's label (prompts §1.1).
+    const fieldOf = new Map(
+      db.sqlite
+        .exec(`SELECT seq, field FROM kyc_facts WHERE customer_id = '${analysis.customerId}'`)[0]!
+        .values.map(([seq, field]) => [`F${String(seq)}`, field as KycField]),
+    );
+    const input = analysis.input as {
+      facts: { code: string; field: string }[];
+      missingCategories: { code: KycCategory; label: string }[];
+    };
+    for (const fact of input.facts) {
+      const field = fieldOf.get(fact.code)!;
+      expect(fact.field).toBe(field === 'birthYear' ? labels.age : labels.field[field]);
+    }
+    for (const missing of input.missingCategories) {
+      expect(missing.label).toBe(labels.category[missing.code]);
+    }
+    const sent = input.facts.map((f) => f.code);
+    const cited = Object.values(analysis.output as Record<string, { evidence: string[] }[]>)
+      .flat()
+      .flatMap((item) => item.evidence);
+    expect(cited.length).toBeGreaterThan(0);
+    expect(cited.every((code) => sent.includes(code))).toBe(true);
+    // The answer of the app's Mock to that input, word for word (DR5-18).
+    const mock = analysis.mode === 'analysis' ? mockAnalysisOutput : mockDiscoveryOutput;
+    const missing = input.missingCategories.map((category) => category.code);
+    expect(analysis.output).toEqual(mock(sent, missing, locale.language));
+    if (analysis.state !== 'CURRENT') continue;
+    // KYC unchanged since: the input the app would send for that day (DR5-18).
+    const profile = getKycProfile(db, analysis.customerId);
+    const gate = evaluateKycGate(profile.facts);
+    expect(analysis.input).toEqual(buildAnalysisInput(profile, gate, analysis.date, locale));
   }
 }
 
@@ -321,46 +372,7 @@ describe('seedDemoData', () => {
       expect(analyses.some((a) => a.state === 'CURRENT')).toBe(true);
       // The latest of a customer whose KYC changed since: the panel shows the reminder (§7.2).
       expect(analyses.some((a) => a.state === 'STALE' && a.reminder !== null)).toBe(true);
-      for (const analysis of analyses) {
-        expect(analysis).toMatchObject({ status: 'ACCEPTED', provider: 'MOCK', attempts: 1 });
-        // The version the app's prompt has now, as its own analyses carry it (DR6-18).
-        expect(analysis.promptVersion).toBe(PROMPT_VERSIONS[analysis.mode]);
-        expect(formatIsoDate(analysis.date) < '2026-09-15').toBe(true);
-        // Each code is `F{seq}` of a fact of the customer, sent under the app's label (prompts §1.1).
-        const fieldOf = new Map(
-          db.sqlite
-            .exec(
-              `SELECT seq, field FROM kyc_facts WHERE customer_id = '${analysis.customerId}'`,
-            )[0]!
-            .values.map(([seq, field]) => [`F${String(seq)}`, field as KycField]),
-        );
-        const input = analysis.input as {
-          facts: { code: string; field: string }[];
-          missingCategories: { code: KycCategory; label: string }[];
-        };
-        for (const fact of input.facts) {
-          const field = fieldOf.get(fact.code)!;
-          expect(fact.field).toBe(field === 'birthYear' ? 'Tuổi' : KYC_FIELD_LABELS[field]);
-        }
-        for (const missing of input.missingCategories) {
-          expect(missing.label).toBe(KYC_CATEGORY_LABELS[missing.code]);
-        }
-        const sent = input.facts.map((f) => f.code);
-        const cited = Object.values(analysis.output as Record<string, { evidence: string[] }[]>)
-          .flat()
-          .flatMap((item) => item.evidence);
-        expect(cited.length).toBeGreaterThan(0);
-        expect(cited.every((code) => sent.includes(code))).toBe(true);
-        // The answer of the app's Mock to that input, word for word (DR5-18).
-        const mock = analysis.mode === 'analysis' ? mockAnalysisOutput : mockDiscoveryOutput;
-        const missing = input.missingCategories.map((category) => category.code);
-        expect(analysis.output).toEqual(mock(sent, missing));
-        if (analysis.state !== 'CURRENT') continue;
-        // KYC unchanged since: the input the app would send for that day (DR5-18).
-        const profile = getKycProfile(db, analysis.customerId);
-        const gate = evaluateKycGate(profile.facts);
-        expect(analysis.input).toEqual(buildAnalysisInput(profile, gate, analysis.date));
-      }
+      expectMockAnalyses(db, analyses, { language: 'vi' });
       // The demo shows the block "Thông tin tham khảo" (P6) as the app's Mock gives it (DS-B2).
       const notes = (a: (typeof analyses)[number]) =>
         (a.output as { personalityNotes: [] }).personalityNotes;
@@ -498,22 +510,34 @@ const amounts = (db: Database, sql: string) =>
 /** Whether a fee in cents has any (`$12,480.50`), not a whole number of dollars. */
 const hasCents = (amount: number) => amount % 100 !== 0;
 
-// G-06a (ADR-0018 §8): the set of the six currencies with cents, in English, until A8 without the
-// Mock analyses.
+// G-06a (ADR-0018 §8): the set of the six currencies with cents, in English, its Mock analyses too
+// (A8d, English G5 §5.4).
 describe('the English sample data', () => {
   let db: Database;
   beforeAll(async () => {
     ({ db } = await seeded(1, ANCHOR, { currency: 'USD' }));
   }, SLOW);
 
-  it('writes its currency, and the records of the Vietnamese demo of the seed but its AI analyses', () => {
+  it('writes its currency, and the records of the Vietnamese demo of the seed', () => {
     expect(getCurrency(db)).toBe('USD');
     // The same simulation draws the same records, in other words and at another scale of money.
-    expect(rowCounts(db)).toEqual({ ...DEMO_ROW_COUNTS, ai_analyses: 0 });
+    expect(rowCounts(db)).toEqual(DEMO_ROW_COUNTS);
+  });
+
+  it('has the Mock analyses of an English call on data in dollars, of both modes, current and stale', () => {
+    const analyses = listCustomers(db).flatMap((c) => listAiAnalyses(db, c.id));
+    expect(analyses).toHaveLength(63);
+    expect(new Set(analyses.map((a) => a.mode))).toEqual(new Set(['analysis', 'discovery']));
+    expect(new Set(analyses.map((a) => a.state))).toEqual(new Set(['CURRENT', 'STALE']));
+    expect(new Set(analyses.map((a) => a.promptVersion))).toEqual(
+      new Set(['analysis-en@1', 'discovery-en@1']),
+    );
+    expect(analyses.every((a) => (a.input as AnalysisInput).currency === 'USD')).toBe(true);
+    expectMockAnalyses(db, analyses, { language: 'en', currency: 'USD' });
   });
 
   it(
-    'writes no Vietnamese letter in its names, notes or facts, only ASCII, the deleted rows too',
+    'writes no Vietnamese letter in its names, notes, facts or analyses, only ASCII, the deleted rows too',
     async () => {
       // Thùng rác has the team the load data closes and the deleted rows: raw SQL reads them all.
       const { db: trash } = await seeded(1, ANCHOR, { scale: SMALL, trash: true, currency: 'USD' });
@@ -525,7 +549,8 @@ describe('the English sample data', () => {
              UNION ALL SELECT trigger_note FROM appointments WHERE trigger_note IS NOT NULL
              UNION ALL SELECT next_step FROM appointments WHERE next_step IS NOT NULL
              UNION ALL SELECT note FROM appointments
-             UNION ALL SELECT text FROM kyc_notes UNION ALL SELECT value_json FROM kyc_facts`,
+             UNION ALL SELECT text FROM kyc_notes UNION ALL SELECT value_json FROM kyc_facts
+             UNION ALL SELECT input_json FROM ai_analyses UNION ALL SELECT output_json FROM ai_analyses`,
           )[0]!
           .values.map(([text]) => String(text));
       const closed = trash.sqlite.exec('SELECT name FROM teams WHERE deleted_at IS NOT NULL');
@@ -566,7 +591,7 @@ describe('the English sample data', () => {
   });
 
   it(
-    'writes the same data for the same anchor day and seed, in every currency with cents but its key',
+    'writes the same data for the same anchor day and seed, in every currency with cents but its code',
     async () => {
       const usd = await seeded(5, ANCHOR, { scale: SMALL, currency: 'USD' });
       const again = await seeded(5, ANCHOR, { scale: SMALL, currency: 'USD' });
@@ -577,8 +602,15 @@ describe('the English sample data', () => {
       for (const currency of others) {
         const { db: other } = await seeded(5, ANCHOR, { scale: SMALL, currency });
         expect(getCurrency(other)).toBe(currency);
-        // Every row, its stamps too, but the value of the key.
-        other.sqlite.run(`UPDATE settings SET value_json = '"USD"' WHERE key = 'currency'`);
+        // Every row, its stamps too, but the value of the key and the currency each analysis was
+        // sent with (a row of `ai_analyses` takes no update: its trigger goes first).
+        const sent = `"currency":"${currency}"`;
+        const named = amounts(other, `SELECT instr(input_json, '${sent}') > 0 FROM ai_analyses`);
+        expect(named.length, currency).toBeGreaterThan(0);
+        expect(named.every(Boolean), currency).toBe(true);
+        other.sqlite.run(`UPDATE settings SET value_json = '"USD"' WHERE key = 'currency';
+          DROP TRIGGER ai_analyses_no_update;
+          UPDATE ai_analyses SET input_json = replace(input_json, '${sent}', '"currency":"USD"')`);
         expect(await contentHash(other), currency).toBe(hash);
       }
     },
@@ -588,17 +620,20 @@ describe('the English sample data', () => {
 
 /**
  * A number written as the app read a money field before the rule of the two marks (ADR-0018 §5):
- * groups by `.` (`500.000.000`) or a decimal `,` before a unit (`1,5 tỷ`). The field now refuses
- * both, so the sample data never shows one (G-05, kept as a test by G-03b).
+ * groups by `.` (`500.000.000`) or a decimal `,` before a unit (`1,5 tỷ`, `1,5 Mil`); or a million
+ * as `M` (`1.25M`), a unit of neither language (golden so-va-tien-te.md §6). The field refuses them
+ * all, so the sample data never shows one (G-05, kept as a test by G-03b).
  */
-const OLD_NUMBER = /\d{1,3}(?:\.\d{3})+|\d,\d{1,2} ?(?:tr|tỷ)/u;
+const OLD_NUMBER = /\d{1,3}(?:\.\d{3})+|\d,\d{1,2} ?(?:tr|tỷ|K|Mil|Bil)|\d ?M(?![\p{L}\p{N}])/u;
 
 describe('the words of the sample data', () => {
   it('know the numbers written the old way', () => {
-    for (const old of ['1,5 tỷ', '1,25tr', '500.000.000', '1.500']) {
+    const vietnamese = ['1,5 tỷ', '1,25tr', '500.000.000', '1.500'];
+    for (const old of [...vietnamese, '1,5 Mil', '1,25K', '1,5 Bil', '1.25M', '2.5M-7.5M']) {
       expect(OLD_NUMBER.test(`'Thu nhập ${old}'`), old).toBe(true);
     }
-    for (const written of ['1.5 tỷ', '1–2 tỷ', '500,000,000', '1 tỷ', '0.5']) {
+    const right = ['1.5 tỷ', '1–2 tỷ', '500,000,000', '1 tỷ', '0.5'];
+    for (const written of [...right, '500K-1.25 Mil', '1,250 Mil', 'Over 2.5 Mil', '250K']) {
       expect(OLD_NUMBER.test(`'Thu nhập ${written}'`), written).toBe(false);
     }
   });
@@ -608,5 +643,21 @@ describe('the words of the sample data', () => {
       .flatMap((source: string) => source.split('\n'))
       .filter((line) => OLD_NUMBER.test(line));
     expect(lines).toEqual([]);
+  });
+
+  // Any given name may come with any family name, the initial between them aside.
+  it('make no known name in English', () => {
+    const [given, , family] = ENGLISH_SAMPLE.nameParts;
+    const known = [
+      ['Henry', 'Lawson'],
+      ['Thomas', 'Mitchell'],
+      ['Edward', 'Prescott'],
+      ['William', 'Prescott'],
+      ['Thomas', 'Hughes'],
+      ['Sarah', 'Hughes'],
+      ['Thomas', 'Clarke'],
+      ['Samuel', 'Clarke'],
+    ] as const;
+    expect(known.filter(([a, b]) => given.includes(a) && family.includes(b))).toEqual([]);
   });
 });
