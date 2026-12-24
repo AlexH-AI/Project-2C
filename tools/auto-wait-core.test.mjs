@@ -1247,6 +1247,12 @@ describe('prForIssue', () => {
     });
   });
 
+  it('takes no PR from a fork for the one of the Issue', () => {
+    const fork = { ...open(945, [932]), isCrossRepository: true };
+    expect(prForIssue([fork], 932)).toMatchObject({ done: false });
+    expect(prForIssue([open(941, [932]), fork], 932).text).toBe('PR #941 @abc1234 closes #932');
+  });
+
   it('stops when several do', () => {
     expect(prForIssue([open(941, [932]), open(945, [932, 933])], 932)).toEqual({
       done: true,

@@ -1,9 +1,10 @@
-/* global process, setTimeout, URL */
+/* global process, setTimeout */
 // Wait for the next thing the auto-issues pipeline needs (T-335; .claude/skills/auto-issues,
 // ADR-0001 appendix M11). Its orchestrating session runs this in the background, so /goal does not
 // judge the goal while a child session works, and reads one line when the wait is over:
 //
-//   node tools/auto-wait.mjs pr <issue>                an open PR closes the Issue
+//   node tools/auto-wait.mjs pr <issue>                an open PR of the repo closes the Issue
+//                                                      (never one from a fork)
 //   node tools/auto-wait.mjs ci <N> [--not <sha>]      CI finished on the PR's head, or one check
 //                         [--since <time>]             of it red (not with --since); with --not,
 //                                                      first a head other than that SHA (a push),
@@ -46,110 +47,32 @@
 // quota of Neon with no time), 4 switch the second reviewer to GPT (neon only), 64 usage. The last
 // stdout line is "AUTO-WAIT <mode> <target>: <result>". It polls GitHub, which
 // the app asks sessions not to do for CI: the app sends no event when CI turns green or a REVIEW
-// comment lands (ADR-0001 M11). Pure part: auto-wait-core.mjs.
+// comment lands (ADR-0001 M11). Pure part: auto-wait-core.mjs;
+// what it reads: auto-wait-io.mjs.
 
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   EXIT,
   USAGE,
   ciState,
   fixState,
   heldFor,
-  newestRealRun,
   parseArgs,
   prForIssue,
   report,
   reviewState,
   secondReviewState,
-  statusLine,
   titleState,
   waitFor,
 } from './auto-wait-core.mjs';
-import { runRoots } from './neon-review-core.mjs';
+import {
+  branchSha,
+  gh,
+  newestOnMachine,
+  readPr,
+  runsOf,
+  secondReviewStatus,
+} from './auto-wait-io.mjs';
 import { loadPrFiles } from './pr-status.mjs';
-import { run } from './session-io.mjs';
-
-const gh = (args) => JSON.parse(run('gh', args, { timeout: 30000 }));
-
-// The command that reads a run of the second reviewer (ADR-0001 M17, M20), next to this script:
-// its state file decides.
-const NEON_REVIEW = fileURLToPath(new URL('./neon-review.mjs', import.meta.url));
-
-/**
- * One `node tools/neon-review.mjs status <N> --sha <sha>`: its exit code, and the reviewer and the
- * state its last line gives ("NEON #<N> @<sha7>: <state>", "GPT #…"; statusLine). A run that did
- * not end (timed out) has no code: -1.
- */
-const secondReviewStatus = (number) => (sha) => {
-  const r = spawnSync(process.execPath, [NEON_REVIEW, 'status', String(number), '--sha', sha], {
-    encoding: 'utf8',
-    timeout: 120000,
-    windowsHide: true,
-  });
-  const { reviewer, state } = statusLine(r.stdout ?? '');
-  return {
-    code: r.status ?? -1,
-    reviewer,
-    text: state || r.error?.message || r.stderr?.trim() || 'no output',
-  };
-};
-
-/**
- * The newest run on this machine that is not a dry run (newestRealRun): the state files
- * `own\pr-<N>-<sha7>.json` of the roots of both reviewers, as `neon-review` lists its runs. A file
- * it cannot read is left out.
- */
-const newestOnMachine = () => {
-  const roots = runRoots({ env: process.env, win: process.platform === 'win32', home: homedir() });
-  const states = Object.entries(roots).flatMap(([reviewer, root]) => {
-    const own = join(root, 'own');
-    if (!existsSync(own)) return [];
-    return readdirSync(own)
-      .filter((file) => /^pr-\d+-[0-9a-f]{7}\.json$/.test(file))
-      .map((file) => {
-        try {
-          return { ...JSON.parse(readFileSync(join(own, file), 'utf8')), reviewer };
-        } catch {
-          return null;
-        }
-      });
-  });
-  return newestRealRun(states);
-};
-
-// What ciState / reviewState read. Not pr-status's loadPr: it also reads stacked PRs, the base CI
-// tested and main's commits since, 5 + k gh calls a read where one does (review #944).
-const PR_FIELDS =
-  'number,state,body,headRefOid,headRefName,statusCheckRollup,comments,changedFiles';
-
-/** The PR as ciState / reviewState read it; ciState reads the files itself, when it needs them. */
-const readPr = (number) => gh(['pr', 'view', String(number), '--json', PR_FIELDS]);
-
-/**
- * The workflow runs of a commit: CI is over only when they all ended, and with --since the verdict
- * is that of the PR's own run (see ciState).
- */
-const runsOf = (sha) =>
-  gh([
-    'api',
-    `repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`,
-    '--jq',
-    '[.workflow_runs[] | {id, name, path, event, head_branch, status, conclusion, created_at}]',
-  ]);
-
-/**
- * The SHA of a branch on GitHub: ahead of the PR's head when GitHub missed a push (ciState). A
- * branch GitHub does not have fails with gh's "(HTTP 404)", which ciState takes for no news.
- */
-const branchSha = (name) =>
-  gh([
-    'api',
-    `repos/{owner}/{repo}/git/ref/heads/${name.split('/').map(encodeURIComponent).join('/')}`,
-  ]).object.sha;
 
 // Since when this wait has seen the PR's branch at the SHA it reads now.
 const branchHeld = heldFor(Date.now);
@@ -172,7 +95,7 @@ const READS = {
         '--limit',
         '100',
         '--json',
-        'number,headRefOid,closingIssuesReferences',
+        'number,headRefOid,isCrossRepository,closingIssuesReferences',
       ]),
       target,
     ),
