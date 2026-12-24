@@ -976,6 +976,7 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       '.claude/skills/auto-issues/references/giao-viec.md',
       '.claude/skills/review-pr/SKILL.md',
       '.claude/rules/ci.md',
+      '.claude/rules/frontend/forms.md',
       '.claude/hooks/review-pr-hint.mjs',
       'docs/process/REVIEW-CHECKLIST.md',
       'tools/auto-wait-io.mjs',
