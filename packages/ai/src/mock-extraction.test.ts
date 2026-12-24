@@ -1272,7 +1272,11 @@ describe('Mock extraction', () => {
     ['KH có 2 con. Con út, bé út, đã mất.', []],
     ['KH có 2 con. Đã mất năm 2020, con út.', []],
     ['KH có 2 con. Con út, không mất con nào khác, đã mất.', []],
-    // Not a child of someone else, nor the children counted.
+    ['KH có 2 con. Con út, bé út, mất năm 2020.', []],
+    ['KH mất việc, KH có 2 con, con út, bé út, mất vì bệnh.', []],
+    // Not a child of someone else, nor the children counted; nor "mất" of something else.
+    ['KH có 2 con. Con đang học lớp 5, KH vừa mất việc.', [TWO]],
+    ['KH có 2 con. Lo cho con, sợ mất tiền.', [TWO]],
     ['KH có 2 con. Bố KH kể, con út, đã mất.', [TWO]],
     ['KH có 2 con, KH mất việc.', [TWO]],
     ['KH có 2 con. Con út đi học. Ông nội đã mất.', [TWO]],
@@ -1286,6 +1290,8 @@ describe('Mock extraction', () => {
     ['Chị nói số con: 2', []],
     ['Số con: 2?', []],
     ['Số con: 2 hoặc 3', []],
+    ['Số con: 2, hay 3.', []],
+    ['Số con: 2, bố mẹ đã mất.', []],
     ['Số con: 2 của em gái', []],
     ['Số con: 2, và 1 con riêng', []],
     ['Số con: 2020', []],
@@ -1297,6 +1303,12 @@ describe('Mock extraction', () => {
     // "Nên" opening a new sentence is advice, not "so" (NER6-C4).
     ['KH đã kết hôn. Nên ly hôn.', [MARRIED]],
     ['KH có 2 con.\n- Nên có thêm 3 con.', [TWO]],
+    ['1) KH đã kết hôn\n2) Nên ly hôn', [MARRIED]],
+    ['KH có 2 con. Nên sống cùng 3 con.', [TWO]],
+    // But "Nên đã / nay / …" tells what came of it (the review of PR #2093).
+    ['KH đã kết hôn. Nên đã ly hôn.', [DIVORCED]],
+    ['KH đã kết hôn. Vợ chồng không hợp. Nên đã ly hôn năm 2020.', []],
+    ['KH có 2 con. Nên nay có 3 con.', [{ ...TWO, value: '3', quote: '3 con' }]],
     ['KH đã kết hôn, nên có 2 con.', [MARRIED, TWO]],
     ['KH đã kết hôn. Và có 2 con.', [MARRIED, TWO]],
     // "em / cậu / cô / cháu bé" is a child who died too (NER6-C5); "em trai", "cháu ngoại" are not.

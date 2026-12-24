@@ -26,12 +26,7 @@ import { mockExtractionOutputEn } from './mock-extraction-en';
 import { analysisPromptEn } from './prompts/analysis';
 import { discoveryPromptEn } from './prompts/discovery';
 import { extractionPromptEn } from './prompts/extraction';
-import {
-  FACT_CODE,
-  mockAnalysisOutput,
-  mockDiscoveryOutput,
-  type ExtractionOutput,
-} from './schema';
+import { FACT_CODE, mockAnalysisOutput, mockDiscoveryOutput } from './schema';
 
 const ENGLISH_PROMPTS: readonly string[] = [
   analysisPromptEn.system,
@@ -67,7 +62,7 @@ function answer(request: AiCompleteRequest): AiCompletion {
  * read from (English G5 §1.3, §5.2); a trường both propose, in a note in both languages, is
  * proposed by neither.
  */
-function extractionOutput(note: string, fields: readonly string[]): ExtractionOutput {
+function extractionOutput(note: string, fields: readonly string[]) {
   const facts = [mockExtractionOutput, mockExtractionOutputEn].flatMap(
     (rules) => rules(note, fields).facts,
   );

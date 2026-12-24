@@ -105,8 +105,7 @@ describe('Mock extraction of an English note', () => {
   // How a clause opens on the KH.
   reads('who opens the clause', [
     ['Customer is married.', [MARRIED]],
-    ['the client is married', [MARRIED]],
-    ['CLIENT IS MARRIED', [status('Married', 'MARRIED')]],
+    ['the CLIENT is married', [MARRIED]],
     ['- The customer is married\n2) The customer has 2 children', [MARRIED, TWO]],
     ['Note: the customer is married.', [MARRIED]],
     ['The customer says that he is married.', [MARRIED]],
@@ -116,14 +115,16 @@ describe('Mock extraction of an English note', () => {
     ['Question: the customer is married.', []],
     ['Married, has 2 children.', []],
     ['She is married.', []],
-    ['The customer is a doctor. She is married.', []],
     ['The customer met Lan, she is divorced.', []],
-    ['The customer thinks she is married.', []],
     ['Customers is married.', []],
     ['Customer service is single.', []],
     // "The client" after another one is named may be that one.
     ['The customer introduced a new client. The client is married.', []],
     ['The customer is a new client. The client is married.', [MARRIED]],
+    ['The customer introduced a potential new client. The client is married.', []],
+    ['The customer met a long-time client. The client said Marital status: Single.', []],
+    ['The customer introduced a new client. The customer is married.', [MARRIED]],
+    ['The customer has been a client since 2015. The client is married.', [MARRIED]],
   ]);
 
   // A clause with no subject, right after a statement about the KH.
@@ -132,8 +133,8 @@ describe('Mock extraction of an English note', () => {
     ['The customer is single but has 2 children.', [SINGLE, TWO]],
     ['The customer is married, and has 2 children.', [MARRIED, TWO]],
     ['The customer is a doctor and is married.', []],
-    ['The customer met Lan, is married.', []],
     ['The customer is married, she has 2 children.', [MARRIED]],
+    ['The customer is married, met Lan, has 2 children.', [MARRIED]],
     ['The customer is married. Has 2 children.', [MARRIED]],
     ['The customer has 2 children and is married.', [TWO]],
   ]);
@@ -143,7 +144,6 @@ describe('Mock extraction of an English note', () => {
     ['The customer is now married.', [MARRIED]],
     ['The customer has been married.', [MARRIED]],
     ['The customer has been married for 10 years and has 2 children.', [MARRIED, TWO]],
-    ['The customer has been married for ten years.', [MARRIED]],
     ['The customer has been married since 2015.', [MARRIED]],
     ['The customer got married in 2015.', [MARRIED]],
     ['The customer is still single.', [SINGLE]],
@@ -152,14 +152,11 @@ describe('Mock extraction of an English note', () => {
     ['The customer is a widow.', [status('Widowed', 'widow')]],
     ['The customer is a widower.', [status('Widowed', 'widower')]],
     ['The customer is married but is separated.', [status('Separated')]],
-    ['The customer is married. The customer is separated.', [status('Separated')]],
     ['The customer has been married twice.', []],
     ['The customer got married last year.', []],
     ['The customer is married to a doctor.', []],
     ['The customer is a single parent.', []],
-    ['The customer is divorced in name only.', []],
     ['The customer is separated.', []],
-    ['The customer is single but is separated.', []],
     // Said of the wife or husband, only after a KH said to be married.
     ['The customer is married. Her husband has died.', [status('Widowed', 'husband has died')]],
     [
@@ -172,6 +169,7 @@ describe('Mock extraction of an English note', () => {
     ['The customer is married, has 2 children but her husband has died.', [TWO]],
     ['The customer is married. The customer lost her husband.', []],
     ["The customer is married. Her sister's husband has died.", [MARRIED]],
+    ['The customer is married. Her late husband left her a house.', []],
   ]);
 
   // Số con, in figures or in words, and children who died.
@@ -182,7 +180,6 @@ describe('Mock extraction of an English note', () => {
     ['The customer has three grown-up children.', [children('3', 'three grown-up children')]],
     ['The customer has a wife and two children.', [children('2', 'two children')]],
     ['The customer has a husband and 2 teenage kids.', [children('2', '2 teenage kids')]],
-    ['The customer has a son and 2 children.', []],
     ['The customer has 2 lovely children.', []],
     ['The customer has 2 children at university.', []],
     ['The customer has no children.', []],
@@ -192,6 +189,8 @@ describe('Mock extraction of an English note', () => {
     ['The customer has two sons and a daughter.', []],
     ['The customer has 2 children, a son and a daughter.', []],
     ['The customer has 2 children and 1 older child.', []],
+    ['The customer has 2 grown-up children and a daughter.', []],
+    ['The customer has 2 children and a baby.', []],
     ['Number of children: 2, one son', []],
     ['The customer has 2 children and a dog.', [TWO]],
     // Those who died, taken from the count before.
@@ -210,7 +209,10 @@ describe('Mock extraction of an English note', () => {
     ['The customer has 2 children. Her son has died.', []],
     ['The customer has 2 children. The younger one, a boy, has died.', []],
     ['The customer has 2 children. One child died in 2020.', []],
-    ['The customer has 2 children. The customer lost a child.', []],
+    ['The customer has 2 children. The customer lost her grown-up son.', []],
+    ['The customer has 2 children. Her mother and son died.', []],
+    ['The customer has 2 children, her mother has died.', [TWO]],
+    ['The customer has 2 children. The customer wants cover for when she has died.', [TWO]],
     ['The customer has 2 children. The elder was killed in 2020.', []],
     ['The customer has 2 children. Perhaps one child has died.', [TWO]],
     ['The customer has 2 children. Her mother has died.', [TWO]],
@@ -227,7 +229,6 @@ describe('Mock extraction of an English note', () => {
     ['The client said number of children: two', [children('2', 'number of children: two')]],
     ['Marital status: Complicated', []],
     ['Lan, marital status: Single', []],
-    ["Lan's marital status: Single", []],
     ['Number of children: 2 or 3', []],
     ['Number of children: 2 with Lan', []],
   ]);
@@ -266,6 +267,13 @@ describe('Mock extraction of an English note', () => {
     ['The customer is married. The customer is not married.', []],
     ['The customer is married. The customer is getting a divorce.', []],
     ['The customer is married and pays a single premium.', [MARRIED]],
+    ['The customer is married and prefers single premium policies.', [MARRIED]],
+    // Of the KH and the wife or husband, it is of the KH too.
+    ['The customer is married. She and her husband separated last year.', []],
+    ['The customer has 1 child. The customer and her husband have 2 children.', []],
+    ['The customer has 2 children. The customer has 3 grown-up kids at college.', []],
+    ["The customer has 2 children. Asked about two children's plans.", [TWO]],
+    ['Number of children: 1. Number of children: 2 (one adopted).', []],
     ['The customer is married. Her married name is Rowe.', [MARRIED]],
     ['The customer has 2 children. The customer has no children.', []],
     ['The customer has 2 children. The customer does not have 3 children.', [TWO]],

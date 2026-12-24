@@ -22,10 +22,11 @@ const NOT_CHILDREN = [
  * "sắp" / "sẽ" and up to two words, right before a phrase: "KH sắp có 2 con", "KH sẽ sống độc
  * thân". Only that close: either word is common in a note ("KH sẽ cân nhắc vì đã kết hôn"), and
  * the first Mock did not read them. "Nên" opening a sentence is as close: advice ("KH đã kết hôn.
- * Nên ly hôn.", NER6-C4), not the "nên" ("so") inside one. The other wish words reach the whole
- * clause (`WISHED`). One space between the words, as in `KH_SUBJECT`.
+ * Nên ly hôn.", NER6-C4), not the "nên" ("so") inside one, nor what came of it ("Nên đã ly hôn.").
+ * The other wish words reach the whole clause (`WISHED`). One space between the words, as in
+ * `KH_SUBJECT`.
  */
-const ADVICE = String.raw`(?<=(?:^|[.!?;\n])[\s–*•+-]*)[Nn]ên`;
+const ADVICE = String.raw`(?<=(?:^|[.!?;\n])[\s–*•+-]*(?:\d{1,2}\)\s+)?)[Nn]ên(?! (?:đã|đang|hiện|nay|vẫn|còn|mới|vừa|cũng|phải)(?!\p{L}))`;
 const PLANNING = String.raw`(?:(?<!\p{L})(?:[Ss]ắp|[Ss]ẽ)|${ADVICE})(?: \p{L}+){0,2} `;
 
 /** Not planned: nothing of `PLANNING` right before the phrase. */
@@ -33,9 +34,9 @@ const NOT_PLANNED = String.raw`(?<!${PLANNING})`;
 
 /**
  * Not planned, for children: what is planned is having them ("sẽ có thêm 2 con", "sắp sinh 2
- * con", "sẽ nhận nuôi 2 con"), not "KH sẽ cho 2 con đi học thêm".
+ * con", "sẽ nhận nuôi 2 con"), not "KH sẽ cho 2 con đi học thêm"; or advised, "Nên ở với 3 con".
  */
-const NOT_PLANNED_CHILDREN = String.raw`(?<!${PLANNING}(?:có|sinh|đẻ|nhận nuôi) (?:thêm |được )?)`;
+const NOT_PLANNED_CHILDREN = String.raw`(?<!${PLANNING}(?:có|sinh|đẻ|nhận nuôi) (?:thêm |được )?)(?<!${ADVICE} (?:sống|ở) (?:cùng|với) )`;
 
 /**
  * "Hiện / Hiện tại / Hiện nay / Nay" before the KH: "Hiện KH có", "Hiện tại KH là đàn ông", "KH độc
@@ -363,13 +364,23 @@ const CHILD = new RegExp(
 const DEATH = /(?<!\p{L})(?:mất|qua đời)(?!\p{L})/giu;
 
 /**
+ * After a word of `DEATH` with no child in its clause, what tells a death from a loss ("mất việc",
+ * "mất tiền"): the end of the clause, when, where or why. Sticky.
+ */
+const DIED_THERE = new RegExp(
+  String.raw`(?<=qua đời)|(?:\s+${SINCE})?${CLAUSE_DONE}|\s+(?:sớm|do|khi|lúc|hồi|trong|ở|tại|cách|tháng|ngày|tuần|năm (?:ngoái|kia))(?!\p{L})`,
+  'iuy',
+);
+
+/**
  * A child said to have died in any other way than `DEAD_CHILDREN` (outside `covered`): where its
  * clause first names the child or the death, a value of Số con that is never a simple statement,
  * so a count said before is not the last value said of the KH ("KH có 2 con. Con út đã mất.", rule
  * 3). Anything else said of "con" with "mất" too, the safe way (CX-A4): "Con trai mất việc."; but
  * not "nhỏ bé" ("KH có 3 con. Vụ mất điện ở căn nhà nhỏ bé.", `CHILD`). With no child in the clause
  * of the death, one in another clause of its sentence, but those `covered` ("KH có 2 con. Đứa nhỏ,
- * bé, đã mất.", DR6-198). Only the clauses of such a death are read, and its sentence, each once.
+ * bé, đã mất.", DR6-198), and only with a "mất" that is a death (`DIED_THERE`). Only the clauses of
+ * such a death are read, and its sentence, each once.
  */
 function otherDeaths(note: string, sentence: Reader, clause: Reader, covered: Uint8Array) {
   const clauseAt = clause((part) => ({ child: firstStart(CHILD, part), read: false }));
@@ -380,6 +391,7 @@ function otherDeaths(note: string, sentence: Reader, clause: Reader, covered: Ui
     const inClause = clauseAt(death.index);
     const said = inClause.child < Infinity ? inClause : sentenceAt(death.index);
     if (said.read || said.child === Infinity) continue;
+    if (said !== inClause && !startsAt(DIED_THERE, note, death.index + death[0].length)) continue;
     said.read = true;
     deaths.push({
       at: Math.min(said.child, death.index),
@@ -391,13 +403,16 @@ function otherDeaths(note: string, sentence: Reader, clause: Reader, covered: Ui
 }
 
 /** The count of children `previous` gives, less `died`; none with no count or fewer than died. */
-function lessBy(previous: string | undefined, died: number): string | undefined {
+export function lessBy(previous: string | undefined, died: number): string | undefined {
   const count = Number(previous);
   return previous !== undefined && died <= count ? String(count - died) : undefined;
 }
 
-/** No count of children after a phrase in its sentence, but of those who died (rule 3). */
-const NO_OTHER_COUNT = String.raw`(?![^.!?;\n]*?${COUNT}(?! ${DIED}))`;
+/**
+ * No count of children after a phrase in its sentence, but of those who died (rule 3), nor another
+ * number they may be ("2, hay 3").
+ */
+const NO_OTHER_COUNT = String.raw`(?![^.!?;\n]*?${COUNT}(?! ${DIED}))(?![^.!?;\n]*?,\s*(?:${OR})\s+(?:${NUMBER_WORD}|\d{1,2})\s*(?:[.!?;,\n]|$))`;
 
 /** What ends a count of children in its sentence: "KH có 2 con nhưng đều đã mất" (Owner 31/10). */
 const COUNT_ENDED = new RegExp(String.raw`(?<!\p{L})${DIED}(?!\p{L})`, 'giu');
