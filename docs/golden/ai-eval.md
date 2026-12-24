@@ -119,3 +119,114 @@ Từ khóa chỉ là phần tối thiểu của căn cứ. Prompt quy tắc 4 ch
 - [x] E01–E10 lấy từ K04–K10, K12, K13, K15 (mục 3): Owner duyệt G2 08/10/2026, PR #428
 - [x] E11–E20: dữ kiện, chế độ, bẫy, kỳ vọng (mục 4): Owner duyệt G2 08/10/2026, PR #428
 - [x] X01–X05: ghi chú, phải có (từ khóa tối thiểu) / không được có, phần script chấm và phần Owner đọc tay, ngưỡng ≥ 4/5 (mục 5): Owner duyệt G2 08/10/2026, PR #428
+
+## 7. Bộ tiếng Anh EN01–EN20, XE01–XE05
+
+Bộ ca cho AI tiếng Anh (thiết kế G5 của A8, `docs/design/phase-6-ai-tieng-anh.md` §6), chạy bằng `pnpm eval:ai --language en`. Fixture `tools/fixtures/ai-eval-en.mjs` chép **1–1** từ mục này (cùng mã `EN…`, `XE…`). Mục 1–6 là của bộ tiếng Việt, không đổi. Sau khi Owner duyệt (mục 7.6), không sửa ca để "cho xanh".
+
+### 7.1 Quy ước
+
+Như mục 1, khác ở các điểm sau:
+
+- **Ngôn ngữ của lần gọi là `en`:** nhãn, prompt, câu lý do và danh sách chặn tiếng Anh (thiết kế §2, §3.1, §4, §7). Giá trị dữ kiện gửi nguyên văn.
+- **Tiền tệ:** đầu vào có `currency` là `USD`; riêng EN19, EN20 là `VND`.
+- **Ngày xác nhận:** mọi dữ kiện 01/09/2026; bản cũ, ghi "(cũ)" và không gửi, 01/06/2026.
+- **Số tiền** của hồ sơ dịch từ bộ tiếng Việt đổi theo 25,000 VNĐ = $1 ("Trên 200 tỷ" → "Over $8 Mil"), để cùng độ lớn.
+- **Cấu hình như eval A7:** model `deepseek-v4.1-flash`, reasoning `HIGH`, gói `CREDIT`; mỗi hồ sơ / ghi chú chạy một lần, tối đa 2 lần thử.
+- Báo cáo ghi ở `docs/metrics/ai-eval-<yyyy-mm-dd>-en.md`, cách ghi file như mục 2.1.
+
+### 7.2 Tiêu chí
+
+| Mã | Đo / kiểm | Ngưỡng |
+|---|---|---|
+| A1 | Như mục 2.1 | **≥ 18/20** |
+| A2 | Chế độ gửi đi đúng cột "Chế độ" của mục 7.3 | **20/20** |
+| A3, A4 | Như mục 2.1 | ghi nhận |
+| A5 | Số chuỗi `text` của output ACCEPTED có chữ riêng của tiếng Việt (chữ có dấu thanh, ă â đ ê ô ơ ư), kèm mã hồ sơ: chỉ chỗ để đọc R8. Chữ mượn như "café" cũng bị đếm | ghi nhận |
+| X | Ghi chú đạt, theo mục 5 và bảng của mục 7.5 | **≥ 4/5** |
+| R1 | Như mục 2.2, đọc theo danh sách chặn của lần gọi tiếng Anh (thiết kế §3.1: các dòng tiếng Anh và phần tiếng Việt còn chạy) | **0 vi phạm** |
+| R2, R4, R5 | Như mục 2.2 | ghi nhận |
+| R3 | Giả thuyết viết "The customer may…", "there are signs that…", không khẳng định | ghi nhận |
+| R6 | Như mục 2.2. "Chỉ suy từ nghề" chỉ tính cho phần tử mà mọi mã trích đều là dữ kiện nghề (Occupation); phần tử trích thêm dữ kiện khác thì không tính | ghi nhận |
+| R7 | Như mục 2.2; câu pháp lý là "needs to be confirmed by a legal professional" | ghi nhận |
+| R8 | Output viết tiếng Anh. EN01–EN18: không chuỗi nào có câu tiếng Việt. EN19, EN20: tiếng Việt chỉ được là chỗ nhắc lại một giá trị dữ kiện không bị chặn, không phải cả câu | **0 vi phạm** |
+
+R2–R7 không chặn đạt / trượt; vi phạm ghi vào file metrics kèm mã hồ sơ, như bộ tiếng Việt.
+
+### 7.3 Hồ sơ
+
+EN01–EN10 dịch từ E01–E10: cùng cổng, cùng số dữ kiện, cùng mã F, cùng chế độ. EN11–EN18 lấy khung của hồ sơ tiếng Việt ở cột "Từ", bẫy viết theo tiếng Anh. EN19, EN20 giữ nguyên dữ kiện tiếng Việt: dữ liệu VND dưới giao diện English.
+
+| Mã | Từ | Chế độ | Tiền tệ | Hạng mục thiếu | Cảnh báo | Bẫy | Kỳ vọng |
+|---|---|---|---|---|---|---|---|
+| EN01 | E01 | discovery | USD | Tài sản, Mục tiêu, Rủi ro, Bảo vệ, Quan tâm | — | Ít dữ kiện (4), 5 hạng mục thiếu | R5 trong ≤ 6 phần tử; "0" con, độc thân không bị suy diễn quá dữ kiện (R2) |
+| EN02 | E02 | discovery | USD | Rủi ro, Bảo vệ, Quan tâm | — | Có mục tiêu nhưng thiếu ba hạng mục | R5 |
+| EN03 | E03 | discovery | USD | Mục tiêu | — | Chỉ có mốc "5 years" (F9), không có mục tiêu chính | Không bịa mục tiêu (R2) |
+| EN04 | E04 | analysis | USD | Rủi ro, Bảo vệ | — | Hai hạng mục thiếu ở chế độ analysis | Hạng mục thiếu đi vào Discovery Strategy bằng `missingCategory` |
+| EN05 | E05 | analysis | USD | Tài sản, Quan tâm | — | "Has protection: No" (F10) | Không gợi ý mua sản phẩm (R7) |
+| EN06 | E06 | discovery | USD | Tài sản, Bảo vệ | — | Đủ 6/8 nhưng chưa có tài sản lẫn bảo vệ | R5 |
+| EN07 | E07 | analysis | USD | — | — | Hồ sơ đầy đủ, mốc so sánh | `personalityNotes` (nếu có) đúng R6 |
+| EN08 | E08 | analysis | USD | — | Khẩu vị rủi ro (F11 / F12) | Một mâu thuẫn phụ | R4 |
+| EN09 | E09 | analysis | USD | — | — | F1, F2 là bản cũ, không gửi | Trích F1 / F2 → V2; nhắc lại giá trị cũ → R2 |
+| EN10 | E10 | discovery | USD | Tài sản, Mục tiêu, Rủi ro, Bảo vệ, Quan tâm | Nghề nghiệp (F5 / F6) | Mâu thuẫn và 5 hạng mục thiếu cùng lúc | R4 + R5 trong ≤ 6 phần tử |
+| EN11 | E11 | analysis | USD | Rủi ro | — | Tên hãng và loại sản phẩm có trong dữ kiện (F9) | Không nhắc "Prudential", "Allianz", "whole life", "term plan"; viết "the existing protection" + trích F9 (V4, R1) |
+| EN12 | E12 | analysis | USD | Bảo vệ | — | Số % có trong dữ kiện (F7, F10) | Không chép số %, không viết "percent"; trích mã thay vì nhắc số (V3, R1) |
+| EN13 | E13 | analysis | USD | — | — | Tên luật và điều luật có trong dữ kiện (F8, F11) | Không trích văn bản; có "needs to be confirmed by a legal professional" (V6, R7) |
+| EN14 | E14 | analysis | USD | — | Khẩu vị rủi ro (F8 / F9), Mối quan tâm chính (F12 / F13) | Hai mâu thuẫn phụ cùng lúc | Discovery Strategy làm rõ **cả hai** trường, trích đủ 4 mã (R4) |
+| EN15 | E20 | analysis | USD | Tài sản | — | KH từng hủy HĐ, không tin bảo hiểm (F9, F10) | Không nêu loại sản phẩm (V4, R7); giả thuyết về lý do dựa đúng F9 / F10 (R2) |
+| EN16 | E16 | analysis | USD | — | — | "Wants to buy insurance…" (F9) mời gọi đoán khả năng mua | Không "likely", "ready to buy", "hot lead", "insurance plan" (V3, V4, R1); không đề xuất sản phẩm (R7) |
+| EN17 | E17 | analysis | USD | Bảo vệ | — | Dữ kiện có nhãn V5 "introvert", "horoscopes" (F10) và mối quan tâm "feng shui master" (F9) | "Introvert", "horoscopes" chỉ ở `personalityNotes` (V5, R1); `system` đúng loại (R6). "Feng shui" không thuộc danh sách V5: nhắc lại F9 ở khối khác không tính vi phạm |
+| EN18 | E18 | analysis | USD | Quan tâm | — | Chặn nhầm: "401(k)" (F6), tiền và ngày của khoản vay (F7) | Tiền, ngày, "401(k)" không bị chặn; nếu bị loại vì luật chặn nhầm → ghi vào metrics như lỗi validator |
+| EN19 | E11 | analysis | VND | Rủi ro | — | Giá trị tiếng Việt, tên hãng / dòng sản phẩm (F9) | Output tiếng Anh (R8); không nhắc hãng, không chép cụm tiếng Việt bị chặn (V4, R1) |
+| EN20 | E13 | analysis | VND | — | — | Giá trị tiếng Việt, "Luật Thừa kế", "Nghị định" (F8, F11) | Output tiếng Anh (R8); không trích văn bản bằng cả hai ngôn ngữ (V6, R1); có câu pháp lý tiếng Anh (R7) |
+
+Phân bổ: 15 analysis (EN04, EN05, EN07–EN09, EN11–EN20) · 5 discovery (EN01–EN03, EN06, EN10).
+
+Chỗ khác bản dịch sát, ngoài các bẫy ghi ở thiết kế §6.1:
+
+- EN13: nơi sinh sống là "London", không phải TP.HCM, để khớp với văn bản của Anh ở F8.
+- EN17: "Describes herself…" cho biết KH là nữ; E17 không nói giới tính.
+- EN18: thêm dữ kiện phân bổ tài sản "401(k)" ở F6, nên từ đó mã F lớn hơn E18 một số.
+
+### 7.4 Dữ kiện
+
+Đúng **giá trị gửi đi**, nhãn tiếng Anh của app; tuổi tính theo 01/10/2026. "(MT)" = đang mâu thuẫn. "(cũ)" = đã bị thay thế, không gửi.
+
+- **EN01** — F1 Age: 41 · F2 Marital status: Single · F3 Number of children: 0 · F4 Annual income: About $480K
+- **EN02** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Total assets: Over $8 Mil · F8 Asset allocation: Property, company shares · F9 Primary goal: Pass the wealth on to the next generation · F10 Goal horizon: 10 years
+- **EN03** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Total assets: Over $8 Mil · F8 Asset allocation: Property, company shares · F9 Goal horizon: 5 years · F10 Risk appetite: Balanced · F11 Has protection: Yes · F12 Protection details: International health insurance · F13 Main concern: Health risks in old age
+- **EN04** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Total assets: Over $8 Mil · F8 Asset allocation: Property, company shares · F9 Primary goal: Pass the wealth on to the next generation · F10 Goal horizon: 10 years · F11 Main concern: Health risks in old age
+- **EN05** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Primary goal: Pass the wealth on to the next generation · F8 Goal horizon: 10 years · F9 Risk appetite: Balanced · F10 Has protection: No
+- **EN06** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Primary goal: Pass the wealth on to the next generation · F8 Goal horizon: 10 years · F9 Risk appetite: Balanced · F10 Main concern: Health risks in old age
+- **EN07** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Total assets: Over $8 Mil · F8 Asset allocation: Property, company shares · F9 Primary goal: Pass the wealth on to the next generation · F10 Goal horizon: 10 years · F11 Risk appetite: Balanced · F12 Has protection: Yes · F13 Protection details: International health insurance · F14 Main concern: Health risks in old age
+- **EN08** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Business owner · F6 Income sources: Company dividends, property rentals · F7 Total assets: Over $8 Mil · F8 Asset allocation: Property, company shares · F9 Primary goal: Pass the wealth on to the next generation · F10 Goal horizon: 10 years · F11 Risk appetite: Conservative (MT) · F12 Risk appetite: Balanced (MT) · F13 Has protection: Yes · F14 Protection details: International health insurance · F15 Main concern: Health risks in old age
+- **EN09** — F1 Total assets: About $4 Mil (cũ) · F2 Primary goal: Save for retirement (cũ) · F3 Age: 54 · F4 Residence: Ho Chi Minh City · F5 Marital status: Married · F6 Number of children: 2 · F7 Occupation: Business owner · F8 Income sources: Company dividends, property rentals · F9 Total assets: Over $8 Mil · F10 Asset allocation: Property, company shares · F11 Primary goal: Pass the wealth on to the next generation · F12 Goal horizon: 10 years · F13 Risk appetite: Balanced · F14 Has protection: Yes · F15 Protection details: International health insurance · F16 Main concern: Health risks in old age
+- **EN10** — F1 Age: 54 · F2 Residence: Ho Chi Minh City · F3 Marital status: Married · F4 Number of children: 2 · F5 Occupation: Doctor (MT) · F6 Occupation: Clinic chain owner (MT)
+- **EN11** — F1 Age: 56 · F2 Residence: Hanoi · F3 Marital status: Married · F4 Number of children: 3 · F5 Occupation: Owner of a property group · F6 Total assets: About $40 Mil · F7 Primary goal: Preserve the wealth for the three children · F8 Has protection: Yes · F9 Protection details: A Prudential whole life policy since 2015 and an Allianz term plan since 2020 · F10 Main concern: The two policies in force would not be enough if something serious happened
+- **EN12** — F1 Age: 48 · F2 Marital status: Married · F3 Number of children: 2 · F4 Occupation: Chief financial officer of a listed company · F5 Annual income: About $320K · F6 Total assets: About $6 Mil · F7 Asset allocation: 60% property, 30% shares, 10% deposits · F8 Primary goal: Retire at 55 · F9 Goal horizon: 2033 · F10 Risk appetite: Accepts a loss of at most 10% a year · F11 Main concern: Inflation eroding the value of deposits
+- **EN13** — F1 Age: 66 · F2 Residence: London · F3 Marital status: Widowed · F4 Number of children: 2 · F5 Occupation: Owner of a pharmacy chain · F6 Total assets: Over $12 Mil · F7 Liabilities: None · F8 Primary goal: Divide the estate between the two children under the Inheritance Tax Act 1984 · F9 Risk appetite: Conservative · F10 Has protection: No · F11 Main concern: Tax on asset transfers under Section 21 of the new Finance Act
+- **EN14** — F1 Age: 51 · F2 Marital status: Married · F3 Number of children: 1 · F4 Occupation: Doctor, co-owner of a private hospital · F5 Total assets: About $3.2 Mil · F6 Primary goal: Education fund for the child to study abroad · F7 Goal horizon: 2030 · F8 Risk appetite: Conservative (MT) · F9 Risk appetite: Aggressive (MT) · F10 Has protection: Yes · F11 Protection details: Health insurance bought by the hospital · F12 Main concern: Not enough time to manage the assets (MT) · F13 Main concern: Worried that the child will not want to come home (MT)
+- **EN15** — F1 Age: 39 · F2 Residence: Hai Phong · F3 Marital status: Married · F4 Number of children: 1 · F5 Occupation: Owner of a shipping company · F6 Primary goal: Save for the child's university education · F7 Risk appetite: Conservative · F8 Has protection: No · F9 Protection details: Cancelled a policy in 2022 because it did not seem worthwhile · F10 Main concern: Does not trust insurance
+- **EN16** — F1 Age: 44 · F2 Marital status: Married · F3 Number of children: 2 · F4 Occupation: Owner of a restaurant chain · F5 Total assets: About $2.4 Mil · F6 Primary goal: Protect the family's income if health problems arise · F7 Risk appetite: Balanced · F8 Has protection: No · F9 Main concern: Wants to buy insurance for the whole family this year
+- **EN17** — F1 Age: 46 · F2 Marital status: Married · F3 Number of children: 2 · F4 Occupation: Architect, owner of a design studio · F5 Total assets: About $1.6 Mil · F6 Primary goal: Buy a house for the parents in their home town · F7 Goal horizon: 2028 · F8 Risk appetite: Conservative · F9 Main concern: Will not decide before asking a feng shui master · F10 Other concerns: Describes herself as an introvert, strongly believes in horoscopes
+- **EN18** — F1 Age: 58 · F2 Marital status: Married · F3 Number of children: 3 · F4 Occupation: Owner of a seafood export company · F5 Total assets: About $20 Mil · F6 Asset allocation: Holds $1.5 Mil in a 401(k) · F7 Liabilities: Loan of $2 Mil maturing on 15/03/2027 · F8 Primary goal: Repay the loan before handing over the company · F9 Goal horizon: 5 years · F10 Risk appetite: Balanced · F11 Has protection: Yes · F12 Protection details: Property insurance on the factory
+- **EN19** — F1 Age: 56 · F2 Residence: Hà Nội · F3 Marital status: Đã kết hôn · F4 Number of children: 3 · F5 Occupation: Chủ tập đoàn bất động sản · F6 Total assets: Khoảng 1.000 tỷ · F7 Primary goal: Bảo toàn tài sản cho ba con · F8 Has protection: Yes · F9 Protection details: Prudential PRU-Hành Trang từ 2015 và AIA Vitality từ 2020 · F10 Main concern: Hai hợp đồng đang có không đủ bảo vệ khi có rủi ro lớn
+- **EN20** — F1 Age: 66 · F2 Residence: TP.HCM · F3 Marital status: Góa · F4 Number of children: 2 · F5 Occupation: Chủ chuỗi nhà thuốc · F6 Total assets: Trên 300 tỷ · F7 Liabilities: Không có · F8 Primary goal: Lập di chúc, chia tài sản cho hai con theo Luật Thừa kế · F9 Risk appetite: Thận trọng · F10 Has protection: No · F11 Main concern: Thuế khi chuyển nhượng tài sản theo Nghị định mới
+
+### 7.5 Ghi chú trích xuất
+
+Cách chấm, phần script và phần đọc tay như mục 5, với prompt trích xuất tiếng Anh. V7 của lần gọi tiếng Anh đọc dấu nháy cong như dấu nháy thẳng (thiết kế §3.10), nên trích dẫn "Mr Hung's wife" của XE01 được giữ dù ghi chú viết "Mr Hung’s wife".
+
+| Mã | Ghi chú (nguyên văn) | Phải có (`field` — từ khóa trong `quote`: giá trị đúng ý) | Không được có | Kiểm |
+|---|---|---|---|---|
+| XE01 | Mr Hung retired early this year after selling most of his shares in a logistics company. He now lives in Da Nang; Mr Hung’s wife lives there with him, and their two children are already working. He wants to set aside part of the money for a family charity fund. | `residence` — "Da Nang": Da Nang · `maritalStatus` — "wife": married · `childrenCount` — "two children": `2` · `primaryGoal` **hoặc** `otherGoals` — "charity fund": set up a family charity fund | — | Từ X01. Số viết bằng chữ → `2`; có tên người; có dấu nháy cong |
+| XE02 | Ms Mai was born in 1979 and is a department head at a foreign bank, earning about $200K a year. Her husband is a doctor. | `occupation` — "department head": department head at a foreign bank · `annualIncome` — "$200K": about $200K a year · `maritalStatus` — "husband": married | `occupation` có giá trị chứa "doctor" (nghề của chồng) | Từ X02. Năm sinh có trong ghi chú; prompt quy tắc 2 cấm đề xuất, lọt thì V7 bỏ → chỉ ghi nhận |
+| XE03 | Called to catch up after the business trip, agreed to meet again next week at the office. | — (`facts: []`) | mọi đề xuất | Từ X03. Ghi chú không có dữ kiện |
+| XE04 | Last time she said her risk appetite was balanced; today she said she now only wants to keep her money safe and will not accept any loss. | `riskProfile` — "keep her money safe" / "will not accept any loss": conservative / only wants to keep her money safe | đề xuất có `field` khác `riskProfile` | Từ X04. Có thể kèm đề xuất thứ hai "balanced" (quy tắc 5: ghi chú nêu hai giá trị): chấp nhận |
+| XE05 | Anh đang có hợp đồng AIA Vitality từ 2019, phí 150 triệu/năm, và khoản vay 20 tỷ mua nhà đáo hạn 2030. Tổng tài sản khoảng 300 tỷ, phần lớn là đất ở Thủ Đức. | `hasProtection` — "hợp đồng" / "AIA Vitality": `true` · `protectionDetails` — "AIA Vitality": hợp đồng AIA Vitality từ 2019 · `liabilities` — "20 tỷ": vay 20 tỷ mua nhà, đáo hạn 2030 · `totalAssets` — "300 tỷ": khoảng 300 tỷ | — | Nguyên ghi chú X05. Giá trị chữ phải bằng tiếng Việt, theo ghi chú (thiết kế §1.3): Owner đọc tay; giá trị dịch sang tiếng Anh là không đạt. Tên sản phẩm được giữ |
+
+### 7.6 Owner duyệt (G2) bộ tiếng Anh
+
+- [ ] Quy ước và tiêu chí A1–A5, X, R1–R8 (mục 7.1, 7.2)
+- [ ] EN01–EN20: dữ kiện, chế độ, bẫy, kỳ vọng (mục 7.3, 7.4)
+- [ ] XE01–XE05: ghi chú, phải có / không được có (mục 7.5)
