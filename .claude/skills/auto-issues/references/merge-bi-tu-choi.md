@@ -1,0 +1,15 @@
+# §4. `merge-pr` từ chối, head của PR kẹt (`auto-issues`)
+
+Đọc khi `merge-pr` từ chối hay báo dọn chưa xong, và khi lệnh chờ ra mã 3 `PR head stale`. "§2", "§3.8", "§5" là mục của skill. Xử xong thì kết thúc nhịp bằng lệnh chờ nêu ở đây: head chỉ đổi khi phiên code push, và PR mở lại vẫn giữ check cũ đã xong, nên gọi lại `pipeline-next` ngay sẽ ra `merge` lần nữa.
+
+- **`merge-pr` từ chối:**
+  - `main` có commit code sau bản CI đã test: gọi lại `pipeline-next` với `--behind`, lệnh ra `sync-main`: gửi §3.8 cho phiên code của PR, lệnh chờ `fix <N> --not <H> --timeout 15`. Head đổi, nên nhịp sau lệnh giao review lại ở phiên sạch, song song với CI của head mới.
+  - Thiếu nhãn `build-exe`: `gh pr edit <N> --add-label build-exe`, rồi đóng, mở lại PR và chờ CI như dưới. Head không đổi nên PASS vẫn còn giá trị.
+  - Thiếu nhãn `build-mac`: `gh pr edit <N> --add-label build-mac`. Gắn nhãn là `macos.yml` build ngay, không đóng / mở lại PR; head không đổi nên PASS vẫn còn giá trị. Lệnh chờ: `sleep --timeout 1`, để GitHub kịp tạo run của nhãn (`ci` đặt ngay có thể báo xanh theo các check cũ). Nhịp sau, check Mac đang chạy trên head nên `pipeline-next` ra `wait-ci` (`ci <N>` không `--since` chờ mọi run của head xong, kể cả run `macos.yml`), rồi `merge`. Không dùng `ci --since`: nó chỉ nhận run của `ci.yml`. Thiếu cả hai nhãn: gắn cả hai, rồi làm như dòng `build-exe` (`ci --since` vẫn chờ run `macos.yml` đang chạy).
+  - Head chưa có check Mac (`no Build macOS app (Apple chip) check`): GitHub chưa tạo run của nhãn, chờ `sleep --timeout 1` như dòng trên. Run Mac của head chỉ có bản bị bỏ qua (`was only skipped`): `gh pr edit <N> --remove-label build-mac`, rồi `gh pr edit <N> --add-label build-mac`, và chờ như dòng trên. Đóng / mở lại PR không build bản Mac.
+  - CI không ghi notice `Tested base`: đóng, mở lại PR và chờ CI như dưới.
+  - `REVIEW chưa qua bước kiểm của người review thứ hai (ADR-0001 M17, M20, M22)`: `pipeline-next` lẽ ra chưa ra `merge`. Chạy lại lệnh một lần; vẫn vậy thì hỏi Owner.
+  - Đóng, mở lại PR và chờ CI: `gh pr close <N>`; `gh pr view <N> --json closedAt --jq .closedAt` cho mốc `T`, giờ của GitHub (đọc trước khi mở lại); `gh pr reopen <N>`; rồi lệnh nền `node tools/auto-wait.mjs ci <N> --since <T> --timeout 15`. PR mở lại vẫn giữ các check cũ đã xong tới khi GitHub tạo workflow run mới; `--since` chờ một run tạo từ mốc `T` trở đi, nên `ci` không báo xong theo run cũ.
+  - Lý do khác: hỏi Owner.
+- **Head của PR kẹt:** `fix <N> --not <H>` (hay `ci <N> --not <H>`) ra mã 3 `PR head stale: branch at <X>` khi nhánh của PR trên GitHub đã ở `X` được 3 phút mà head của PR vẫn là `H`. GitHub đã lỡ sự kiện push (`synchronize`), nên head không đổi và CI không chạy cho tới khi PR được mở lại (PR #1070). `gh pr close <N>`, rồi `gh pr reopen <N>`; lệnh chờ `sleep --timeout 1`. Mở lại thì head của PR thành `X`, chưa có check nào của lần trước, nên nhịp sau `pipeline-next` giao review `X` ở phiên sạch, song song với CI của `X`.
+- `merge-pr` tự dọn: về `main`, xóa nhánh, gỡ worktree `Project-2C-notes-<yyyymmdd>`. Dọn báo lỗi thì hỏi Owner.

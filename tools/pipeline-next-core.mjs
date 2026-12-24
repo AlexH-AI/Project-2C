@@ -92,7 +92,7 @@ const FENCE = [
   /^CLAUDE\.md$/,
   /^\.claude\/settings\.json$/,
   /^\.claude\/skills\/(?:auto-issues|review-pr)\//,
-  /^\.claude\/rules\/[^/]+\.md$/,
+  /^\.claude\/rules\/.+\.md$/, // Claude Code loads the ones in a folder of it too
   /^\.claude\/hooks\/review-pr-hint\.mjs$/,
   /^docs\/process\/REVIEW-CHECKLIST\.md$/,
   /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core)/,
