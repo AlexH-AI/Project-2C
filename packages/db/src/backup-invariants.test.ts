@@ -424,6 +424,10 @@ describe('importBackup — rules across tables', () => {
     ],
     ['a conflict of three different values', (b, ids) => thirdChildrenCount(b, ids, '4')],
     [
+      'a later KYC version not marked as a material change',
+      (b, ids) => (kycVersion(b, ids.lan, 2).material = 0),
+    ],
+    [
       'a KYC note on two lines, as `recordKycNote` keeps its line breaks (Owner 16/10/2026)',
       (b, ids) => (kycNote(b, ids).text = 'Du học 2029\n\nCon thứ hai'),
     ],
@@ -453,6 +457,14 @@ describe('importBackup — rules across tables', () => {
         const cancelled = { ...booked, id: 'cancelled', status: 'CANCELLED' };
         b.tables.appointments!.push({ ...cancelled, rescheduled_from_id: null });
       },
+    ],
+    [
+      'a cancelled appointment with a next step',
+      (b) =>
+        Object.assign(
+          row(b, 'appointments', (a) => a.status === 'SCHEDULED'),
+          { status: 'CANCELLED', next_step: 'Gặp lại' },
+        ),
     ],
     [
       'a discovery analysis whose actions only name missing hạng mục',
@@ -560,6 +572,13 @@ describe('importBackup — rules across tables', () => {
     [
       '1: a withdrawn later transition from no stage',
       (b, ids) => (transition(b, ids.hoa, 2).from_stage = null),
+    ],
+    [
+      '1: a stage change by hand withdrawn, the stages left still in a chain (NER6-A7)',
+      (b, ids) => {
+        transition(b, ids.lan, 3).deleted_at = DELETED;
+        row(b, 'customers', (c) => c.id === ids.lan).stage = 'N3';
+      },
     ],
     [
       '1: a customer’s creation tied to a meeting kept in its stage, same day',
@@ -798,6 +817,10 @@ describe('importBackup — rules across tables', () => {
       (b, ids) => (kycVersion(b, ids.lan, 2).hash = kycVersion(b, ids.lan, 1).hash),
     ],
     [
+      '7: a first KYC version not marked as a material change (ADR-0008, NER6-A7)',
+      (b, ids) => (kycVersion(b, ids.lan, 1).material = 0),
+    ],
+    [
       '7: a KYC version of a customer with no fact in effect',
       (b, ids) =>
         b.tables.kyc_versions!.push({
@@ -1026,6 +1049,23 @@ describe('importBackup — rules across tables', () => {
         Object.assign(
           row(b, 'appointments', (a) => a.rescheduled_from_id !== null),
           { status: 'CANCELLED', next_step: '\u{3164}' },
+        ),
+    ],
+    // Only an outcome writes a next step (NER6-A7).
+    [
+      'VALUE: a booked appointment with a next step',
+      (b) => (row(b, 'appointments', (a) => a.status === 'SCHEDULED').next_step = 'Gặp lại'),
+    ],
+    [
+      'VALUE: a rescheduled appointment with a next step',
+      (b) => (row(b, 'appointments', (a) => a.status === 'RESCHEDULED').next_step = 'Gặp lại'),
+    ],
+    [
+      'VALUE: a deleted booked appointment with a next step',
+      (b) =>
+        Object.assign(
+          row(b, 'appointments', (a) => a.status === 'SCHEDULED'),
+          { deleted_at: DELETED, next_step: 'Gặp lại' },
         ),
     ],
     [

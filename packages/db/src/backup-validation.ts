@@ -9,6 +9,7 @@ import {
   calendarDate,
   fromIsoDate,
   isIsoDate,
+  isOutcomeStatus,
   isTime,
   KYC_FIELDS,
   kycHash,
@@ -138,13 +139,14 @@ function requireOptionalText(text: string): string {
 /**
  * The optional text of an appointment, deleted or not, as the commands store it: none (null, or an
  * empty note) or text `optionalText` keeps (DR6-72, Owner 23/10/2026); a meeting held has its next
- * step, as `recordMeetingOutcome` stores it (DR-05).
+ * step, as `recordMeetingOutcome` stores it (DR-05), and only an outcome may have one (NER6-A7).
  */
 function appointmentTextStored(row: Row): boolean {
   const kept = (text: SqlValue | undefined) => storedAs(requireOptionalText, text);
+  const outcome = isOutcomeStatus(String(row.status));
   return (
     (row.trigger_note === null || kept(row.trigger_note)) &&
-    ((row.status !== 'MET' && row.next_step === null) || kept(row.next_step)) &&
+    (row.next_step === null ? row.status !== 'MET' : outcome && kept(row.next_step)) &&
     (row.note === '' || kept(row.note))
   );
 }
@@ -281,7 +283,9 @@ function transitionRule(customers: Row[], transitions: Row[]): Rule | null {
       first.appointment_id !== null ||
       first.deleted_at !== null ||
       !OPEN_STAGES.includes(first.to_stage) ||
-      later.some((t) => t.from_stage === null)
+      later.some(
+        (t) => t.from_stage === null || (t.deleted_at !== null && t.appointment_id === null),
+      )
     ) {
       return 1;
     }
@@ -469,11 +473,12 @@ const KYC_HASH = /^[0-9a-f]{14}$/;
  * effect, and only then; the latest version's hash is `kycHash` of those facts, as the KYC commands
  * record a version each time it changes and compare the next one with it; two versions in a row
  * differ; every hash is in the form `kycHash` writes. The facts behind an older version are not
- * kept, so only the form of its hash is checked.
+ * kept, so only the form of its hash is checked, and of the material marks only the first
+ * version's, always on (ADR-0008, NER6-A7).
  */
 function versionsFit(read: (sql: string) => Row[], facts: Row[]): boolean {
   const versions = groupBy(
-    read('SELECT customer_id, hash FROM kyc_versions ORDER BY customer_id, seq'),
+    read('SELECT customer_id, hash, material FROM kyc_versions ORDER BY customer_id, seq'),
     'customer_id',
   );
   const inEffect = groupBy(
@@ -484,6 +489,7 @@ function versionsFit(read: (sql: string) => Row[], facts: Row[]): boolean {
     const hashes = list.map((version) => String(version.hash));
     const current = inEffect.get(customer);
     return (
+      list[0]!.material === 1 &&
       hashes.every((hash, i) => KYC_HASH.test(hash) && hash !== hashes[i - 1]) &&
       current !== undefined &&
       hashes.at(-1) === storedKycHash(current)
