@@ -5,7 +5,7 @@
  * one of `STATEMENTS` said of the KH. Any other way of saying a value of the KH proposes none, nor
  * the value before it.
  */
-import { BULLET, lessBy, RETRACTED } from './mock-extraction';
+import { BULLET, figures, lessBy, RETRACTED } from './mock-extraction';
 import type { ExtractionOutput } from './schema';
 
 /** `words`, a list of a regex, each a word of its own, in any case. */
@@ -15,11 +15,8 @@ const wordsOf = (words: string, flags = 'iu') =>
 const NUMBER_WORDS = 'one|two|three|four|five|six|seven|eight|nine|ten';
 const NUMBER = String.raw`(?:\d{1,2}|${NUMBER_WORDS})`;
 
-/** The figures of `NUMBER`, in figures or in words. */
-function figures(number: string): number {
-  const word = NUMBER_WORDS.split('|').indexOf(number.toLowerCase());
-  return word < 0 ? Number(number) : word + 1;
-}
+/** How many a quote says: the `NUMBER` in it. */
+const countOf = (quote: string) => figures(new RegExp(NUMBER, 'iu').exec(quote)![0], NUMBER_WORDS);
 
 /** Who a note names as the KH, and the KH saying it. "He", "she", "they" may be someone else. */
 const KH = '(?:the )?(?:customer|client)';
@@ -34,7 +31,7 @@ const OPENS = new RegExp(`^(?:note ?: ?)?(?:${SAYS}(?: (?:he|she|they))?|${KH}) 
  * is a new client".
  */
 const ANOTHER_KH = new RegExp(
-  String.raw`(?<!(?:customer|client) (?:is|was|has been|became|remains) )(?<![\p{L}\p{N}])(?:an?|another|other|some|his|her|their|${NUMBER})(?: [\p{L}-]+){0,2} (customer|client)s?(?!\p{L})`,
+  String.raw`(?<!(?:customer|client) (?:is|was|has been|became|remains) )(?<![\p{L}\p{N}])(?:an?|another|other|some|his|her|their|${NUMBER}|(?<!(?<!\p{L})(?:an?|the) )new)(?: [\p{L}-]+){0,2} (customer|client)s?(?!\p{L})`,
   'giu',
 );
 const KH_NOUN = /customer|client/iu;
@@ -97,12 +94,12 @@ const STATEMENTS: readonly Statement[] = [
   {
     field: 'childrenCount',
     pattern: new RegExp(`^has (?:a (?:wife|husband) and )?(${COUNT})$`, 'iu'),
-    value: (quote) => String(figures(quote.split(' ')[0]!)),
+    value: (quote) => String(countOf(quote)),
   },
   {
     field: 'childrenCount',
     pattern: new RegExp(`^(${NUMBER} (?:child|children) (?:has|have) ${DIED})$`, 'iu'),
-    value: (quote, previous) => lessBy(previous, figures(quote.split(' ')[0]!)),
+    value: (quote, previous) => lessBy(previous, countOf(quote)),
     death: true,
   },
   {
@@ -125,7 +122,7 @@ const LINES: readonly Statement[] = [
   {
     field: 'childrenCount',
     pattern: new RegExp(`^(?:${SAYS} )?(number of children ?: ?${NUMBER})$`, 'iu'),
-    value: (quote) => String(figures(quote.split(/[ :]/).at(-1)!)),
+    value: (quote) => String(countOf(quote)),
   },
 ];
 
@@ -139,24 +136,25 @@ const COUPLE = wordsOf(
   `(?:customer|client|he|she|they) and (?:(?:the|his|her|their) )?(?:${SPOUSES})|a (?:wife|husband)(?= and ${NUMBER} )`,
   'giu',
 );
-const CHILD = wordsOf(CHILDREN, 'giu');
+const CHILD = wordsOf(CHILDREN);
 
-/** Asked, guessed or one of two, anywhere in the sentence: it states nothing of the KH. */
+/** Asked or guessed, or one of two, anywhere in the sentence: it states nothing of the KH. */
 const UNSURE = new RegExp(
-  String.raw`\?|(?<!\p{L})(?:maybe|perhaps|probably|possibly|seem(?:s|ed)?|apparently|I think|not sure|or)(?!\p{L})`,
+  String.raw`\?|(?<!\p{L})(?:maybe|perhaps|probably|possibly|seem(?:s|ed)?|apparently|I think|not sure)(?!\p{L})`,
   'iu',
 );
-/** From there on, the sentence supposes. */
+const EITHER = wordsOf('or');
+/** From there on, the sentence supposes: no statement of the KH, nor what else its clause says. */
 const SUPPOSED = wordsOf('if|whether');
 /** From there on, the clause wishes or plans, or says it is not so. */
 const WISHED = wordsOf(
-  'want(?:s|ed)?|plan(?:s|ned|ning)?|hop(?:e|es|ed|ing)|intend(?:s|ed|ing)?|would like|going to|will',
+  String.raw`want(?:s|ed)?|hop(?:e|es|ed|ing)|intend(?:s|ed|ing)?|would like|going to|(?<!(?<!\p{L})(?:an?|the|this|his|her|their) )(?:plan(?:s|ned|ning)?|will)`,
 );
 const NEGATED = /(?<!\p{L})(?:not|never|no|cannot)(?!\p{L})|n['’]t(?!\p{L})/iu;
 
 /** A hôn nhân said any way, or its label; not "(a) single premium", "a single trip", "married name". */
 const STATUS_SAID = wordsOf(
-  String.raw`marital status(?= ?:)|(?:un|re)?married(?! name)|divorc\p{L}*|separat(?:ed|ion|ing)|widow\p{L}*|single(?! premium)(?<!(?<!\p{L})(?:an?|one|each|every|per|the) single(?! (?:parent|mother|father|mum|mom|dad|man|woman|person)))`,
+  String.raw`marital status(?= ?:)|(?:un|re)?married(?! name)|wed(?:ding)?|divorc\p{L}*|separat(?:ed|ion|ing)|widow\p{L}*|single(?! premium)(?<!(?<!\p{L})(?:an?|one|each|every|per|the) single(?! (?:parent|mother|father|mum|mom|dad|man|woman|person)))`,
   'giu',
 );
 /**
@@ -164,19 +162,22 @@ const STATUS_SAID = wordsOf(
  * label; "not have children". The groups are its number and the last two; "a son" has none.
  */
 const COUNTED = new RegExp(
-  String.raw`(?<![\p{L}\p{N}])(?:(?:(${NUMBER}|no|zero)|an?|any|another)(?: [\p{L}-]+){0,2}? (?:${CHILDREN})(?![\p{L}'’])(?! (?:has|have) ${DIED})|(number of children(?= ?:)|(?<=(?:not|n['’]t) )have (?:children|kids)(?!\p{L})))`,
+  String.raw`(?<![\p{L}\p{N}])(?:(?:(${NUMBER}|no|zero|another|an? (?:new|second|third|fourth|fifth))|an?|any)(?: [\p{L}-]+){0,2}? (?:${CHILDREN})(?![\p{L}'’])(?! (?:has|have) ${DIED})|(number of children(?= ?:)|(?<=(?:not|n['’]t) )have (?:children|kids)(?!\p{L})))`,
   'giu',
 );
 /** A death said any way, or whom the KH lost. Not "death": "a death benefit". */
 const DEATH = wordsOf(
-  String.raw`died|dead|deceased|killed|death of|passed (?:away|on)|stillborn|late (?:wife|husband)|lost(?= (?:[\p{L}-]+ ){0,2}(?:one|both|${CHILDREN}|${SPOUSES})(?!\p{L}))`,
+  String.raw`died|dead|deceased|killed|death of|passed(?! (?:the|his|her|an?|all|it)(?!\p{L}))|stillborn|late (?:wife|husband)|lost(?= (?:[\p{L}-]+ ){0,2}(?:one|both|${CHILDREN}|${SPOUSES})(?!\p{L}))`,
 );
 
 const LETTER = /\p{L}/u;
 const LEAD = new RegExp(`^${BULLET}`, 'u');
 
 /** Between clauses: a comma, "and", "but"; not the "and" of "a wife and 2 children". */
-const BETWEEN = /,|(?<!\p{L})(?:(?<!(?<!\p{L})(?:wife|husband) )and|but)(?!\p{L})/giu;
+const BETWEEN = new RegExp(
+  String.raw`,|(?<!\p{L})(?:and(?<!(?<!\p{L})a (?:wife|husband) and(?= ${NUMBER} ))|but)(?!\p{L})`,
+  'giu',
+);
 
 /** The clauses of `sentence` that hold a letter, past a bullet, with where each starts in it. */
 function clausesOf(sentence: string) {
@@ -195,6 +196,13 @@ function firstIn(word: RegExp, text: string): number {
   return word.exec(text)?.index ?? Infinity;
 }
 
+/** `text` with what `words`, with the `g` flag, finds in it read as spaces, in their places. */
+const blanked = (text: string, words: RegExp) =>
+  text.replace(words, (found) => ' '.repeat(found.length));
+
+/** What a word of hôn nhân and its value share: "divorce", "Divorced". */
+const stem = (word = '') => word.slice(0, 5).toLowerCase();
+
 /** The statement of `list` that `text` is, with what it quotes. */
 function matching(list: readonly Statement[], text: string) {
   for (const statement of list) {
@@ -207,7 +215,7 @@ function matching(list: readonly Statement[], text: string) {
 /** What the Mock extracts of `note` by the English rules, for the trường of `fields` only. */
 export function mockExtractionOutputEn(note: string, fields: readonly string[]): ExtractionOutput {
   if (RETRACTED.test(note)) return { facts: [] };
-  /** The last value said of the KH for each trường, in the order of the note; none when no statement. */
+  /** The last value said of the KH for each trường, in the note's order; none when no statement. */
   const last = new Map<string, { field: string; value: string; quote: string } | undefined>();
   const say = (field: string, value?: string, quote = '') => {
     last.delete(field);
@@ -226,17 +234,14 @@ export function mockExtractionOutputEn(note: string, fields: readonly string[]):
   for (const { 0: sentence, index } of note.matchAll(/[^.!?;\n]+(?:[.!?]*\?)?/g)) {
     if (!LETTER.test(sentence)) continue;
     const unsure = UNSURE.test(sentence);
+    const either = EITHER.test(sentence);
     const supposed = firstIn(SUPPOSED, sentence);
-    const spouse = firstIn(SPOUSE, sentence);
-    const others = firstIn(OTHERS, sentence);
-    const children = [...sentence.matchAll(CHILD)];
-    const couple = sentence.replace(COUPLE, (words) => ' '.repeat(words.length));
-    const people = Math.min(firstIn(SPOUSE, couple), others);
-    const someoneElse = Math.min(people, children[0]?.index ?? Infinity);
-    const counts = [...sentence.matchAll(COUNTED)].length;
-    /** The words for the children in the statements read, and where a death is said another way. */
-    let stated = 0;
-    let death = Infinity;
+    const spouseAt = firstIn(SPOUSE, sentence);
+    const named = blanked(sentence, COUPLE);
+    const people = Math.min(firstIn(SPOUSE, named), firstIn(OTHERS, named));
+    const someoneElse = Math.min(people, firstIn(CHILD, sentence));
+    const otherCounts = [...sentence.matchAll(COUNTED)].length > 1;
+    let married = false;
 
     for (const [i, { start, text }] of clausesOf(sentence).entries()) {
       const noun = KH_NOUN.exec(text)?.[0].toLowerCase() ?? '';
@@ -245,41 +250,47 @@ export function mockExtractionOutputEn(note: string, fields: readonly string[]):
       const line = known && i === 0 ? matching(LINES, text) : undefined;
       const read = line ?? matching(STATEMENTS, text.slice(opens?.[0].length));
       if (read && (line || opens || (onTheKh && (i > 0 || read.statement.death)))) {
-        const { field, death: ofDeath, value } = read.statement;
-        const counting = field === 'childrenCount';
+        const { field, death, value } = read.statement;
         // Children who died are of those counted before them, who are no one else.
-        const before = counting && ofDeath ? people : someoneElse;
-        const otherCounts = counting && !ofDeath && counts > 1;
-        onTheKh = !unsure && start < supposed && before >= start && !otherCounts;
+        const counting = field === 'childrenCount';
+        const before = counting && death ? people : someoneElse;
+        const alone = !unsure && !either && !(counting && !death && otherCounts);
+        onTheKh = alone && start < supposed && before >= start;
         say(field, onTheKh ? value(read.quote, last.get(field)?.value) : undefined, read.quote);
-        stated += [...text.matchAll(CHILD)].length;
+        married = last.get('maritalStatus')?.value === 'Married';
         continue;
       }
       onTheKh = false;
       if (unsure) continue;
-      const wished = firstIn(WISHED, text);
+      // Whose a value said another way is, the clause tells by whom it names before the value. One
+      // that names no one may be the KH's, whoever the clauses before it name.
+      const clause = named.slice(start, start + text.length);
+      const spouse = firstIn(SPOUSE, clause);
+      const others = Math.min(firstIn(OTHERS, clause), firstIn(CHILD, blanked(clause, COUNTED)));
+      const wished = Math.min(firstIn(WISHED, text), firstIn(SUPPOSED, text));
       const negated = firstIn(NEGATED, text);
-      const ofTheKh = (at: number) => start + at < Math.min(someoneElse, supposed) && at < wished;
-      const stem = (word = '') => word.slice(0, 5).toLowerCase();
       for (const { 0: word, index: at } of text.matchAll(STATUS_SAID)) {
+        // What ends a marriage is of the wife or husband too, and of anyone in a sentence that says
+        // the KH is married, as in Vietnamese (DR6-121).
+        const ends = /^(?:divorc|separat|widow)/iu.test(word);
         // Said not to be, it is another value than the last one, or takes that one ("no divorce").
         const same = stem(word) === stem(last.get('maritalStatus')?.value);
-        if (ofTheKh(at) && (at < negated || same)) say('maritalStatus');
+        const said = at < Math.min(ends ? others : Math.min(spouse, others), wished);
+        if ((ends && married) || (said && (at < negated || same))) say('maritalStatus');
       }
       for (const { 1: number, 2: other, index: at } of text.matchAll(COUNTED)) {
         // "A son" alone is no count of the children; "a son and two daughters", "not a child" are.
-        if (ofTheKh(at) && (number || other || counts > 1 || at > negated)) say('childrenCount');
+        const said = at < Math.min(spouse, others, wished);
+        if (said && (number || other || otherCounts || at > negated)) say('childrenCount');
       }
+      // A death said another way: of a child, or of no one named, the count said before it stands no
+      // more ("The younger one, a boy, has died.", DR6-198); of the wife or husband, nor does married.
       const died = firstIn(DEATH, text);
-      if (start + died < supposed && died < Math.min(wished, negated)) {
-        death = Math.min(death, start + died);
-      }
+      if (died >= Math.min(wished, negated)) continue;
+      const theirs = Math.min(spouse, firstIn(OTHERS, clause)) < died;
+      if (!theirs || firstIn(CHILD, text) < Infinity) say('childrenCount');
+      if (spouse < others || (!theirs && spouseAt < start)) say('maritalStatus');
     }
-    // A death said another way: of a child, or of no one named, the count said before it stands no
-    // more ("The younger one, a boy, has died.", DR6-198); of the wife or husband, nor does married.
-    if (death === Infinity) continue;
-    if (children.length > stated || death < people) say('childrenCount');
-    if (spouse < others) say('maritalStatus');
   }
 
   const facts = [...last.values()].filter((fact) => fact !== undefined);

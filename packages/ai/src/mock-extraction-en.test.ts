@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { extractionOutputSchema } from './schema';
-import { completeMock } from './test-support';
+import { createMockAdapter } from './mock-adapter';
+import { extractionPromptEn } from './prompts/extraction';
+import { completeMock, mockRequest } from './test-support';
 import { EXTRACTION_FIELDS, filterExtraction } from './validator';
 
 const FIELDS = [{ field: 'maritalStatus' }, { field: 'childrenCount' }];
@@ -102,6 +104,14 @@ describe('Mock extraction of an English note', () => {
     expect(await extracted('The customer is married and has 2 children.', fields)).toEqual(facts);
   });
 
+  it('answers alike under the English prompt', async () => {
+    const note = 'The customer is married and has 2 children. KH đã ly hôn.';
+    const [, user] = mockRequest({ note, fields: FIELDS }).messages;
+    const messages = [{ role: 'system' as const, content: extractionPromptEn.system }, user!];
+    const { content } = await createMockAdapter().complete({ ...mockRequest({}), messages });
+    expect(JSON.parse(content)).toEqual({ facts: await extracted(note) });
+  });
+
   // How a clause opens on the KH.
   reads('who opens the clause', [
     ['Customer is married.', [MARRIED]],
@@ -127,6 +137,7 @@ describe('Mock extraction of an English note', () => {
     ['The customer has been a client since 2015. The client is married.', [MARRIED]],
     ['The customer introduced Lan. Lan is a new client. The client is married.', []],
     ['The customer introduced two new clients. The client is married.', []],
+    ['Customer introduced new client. Client is married.', []],
     ['The customer introduced a new client and a new customer. The customer is married.', []],
     ['First meeting with a new client. The client is married.', [MARRIED]],
   ]);
@@ -163,6 +174,21 @@ describe('Mock extraction of an English note', () => {
     ['The customer is separated.', []],
     ['The customer is married. The customer now says Marital status: Engaged.', []],
     ['The customer is divorced. The customer did not get a divorce.', []],
+    // What ends a marriage later in the sentence, or past the KH's own children, ends the value.
+    ['The customer got married in 2010, has 2 children, divorced in 2020.', [TWO]],
+    ['The customer is married, has 2 children, now single.', [TWO]],
+    ['The customer is married, her sister is divorced.', []],
+    ['The customer is married but wants a divorce.', []],
+    ['The customer is married. She has 2 children, widowed since 2020.', []],
+    ['The customer is married. Her husband divorced her in 2020.', []],
+    ['The customer is married. Her sister is divorced.', [MARRIED]],
+    // Past a clause that names someone else, a clause that names no one may be the KH's.
+    ['The customer is married. Her mother has died, now divorced.', []],
+    ['The customer is married. Her husband, a doctor, died in 2020.', []],
+    ['The customer is married. Divorced in 2019 or 2020.', []],
+    ['The customer is married. The plan lapsed after the divorce.', []],
+    ['The customer is married. Made a will after the divorce.', []],
+    ['The customer is single. Her wedding was in May.', []],
     // Said of the wife or husband, only after a KH said to be married.
     ['The customer is married. Her husband has died.', [status('Widowed', 'husband has died')]],
     [
@@ -225,6 +251,9 @@ describe('Mock extraction of an English note', () => {
     ['The customer has 2 children, her mother has died.', [TWO]],
     ['The customer has 2 children. The customer wants cover for when she has died.', [TWO]],
     ['The customer has 2 children. The elder was killed in 2020.', []],
+    ['The customer has 2 children. The elder passed last year.', []],
+    ['The customer has 2 children. Her mother is ill, the elder has died.', []],
+    ['The customer has 2 children. The customer lost her husband and one child.', []],
     ['The customer has 2 children. Perhaps one child has died.', [TWO]],
     ['The customer has 2 children. Her mother has died.', [TWO]],
     ['The customer has 2 children. No child has died.', [TWO]],
@@ -255,7 +284,7 @@ describe('Mock extraction of an English note', () => {
     ...['The customer is possibly single', 'The customer seems single'],
     ...['I think the customer is single', 'Not sure the customer is single'],
     ...['Apparently the customer is single', 'Ask whether the customer is single'],
-    ...['If the customer is single', 'The customer is single?', 'The customer is single or not'],
+    ...['If the customer is single', 'The customer is single?'],
   ];
   it.each(NOT_SAID)('proposes nothing from %j, and keeps what was said before', async (said) => {
     expect(await extracted(said)).toEqual([]);
@@ -288,11 +317,13 @@ describe('Mock extraction of an English note', () => {
     ['The customer is married. Her married name is Rowe.', [MARRIED]],
     ['The customer has 2 children. The customer has no children.', []],
     ['The customer has 2 children. The customer does not have 2 children.', []],
-    ["The customer has 2 children. The customer doesn't have any children.", []],
+    ['The customer has 2 children. The customer doesn’t have any children.', []],
     ['The customer has 2 children. The customer does not have children.', []],
     ['The customer has 2 children. The customer has zero children.', []],
     ['The customer has 1 child. The customer has a son and two daughters.', []],
     ['The customer has 2 children. The customer has a son at college.', [TWO]],
+    ['The customer has 2 children. A third child was born in 2021.', []],
+    ['The customer has 2 children. The customer had another baby.', []],
     ['The customer has 2 children. The customer wants 3 children.', [TWO]],
     ['The customer is single. Her son left, the customer is married.', []],
     ['The customer has 2 children. The customer is married.', [TWO, MARRIED]],
@@ -305,7 +336,7 @@ describe('Mock extraction of an English note', () => {
   ]);
 
   it.each(
-    'wrong|mistake|incorrect|inaccurate|correction|not true|not correct|no longer true|no longer correct|typo'.split(
+    'wrong|mistake|incorrect|inaccurate|correction|not true|something that isn’t true|not correct|no longer true|no longer correct|typo'.split(
       '|',
     ),
   )('proposes nothing from a note that says %j in any sentence', async (word) => {

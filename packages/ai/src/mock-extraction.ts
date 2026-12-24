@@ -26,21 +26,14 @@ const NOT_CHILDREN = [
  */
 const PLANNING = String.raw`(?<!\p{L})(?:[Ss]ắp|[Ss]ẽ)(?: \p{L}+){0,2} `;
 
-/**
- * "Nên" opening a sentence, right before a divorce or before having children: advice ("KH đã kết
- * hôn. Nên ly hôn.", "Nên có thêm 3 con.", NER6-C4). Before any other word, "nên" is "so" and tells
- * what came of it ("Nên đã / giờ / KH …", the reviews of PR #2093).
- */
-const ADVICE = String.raw`(?<=(?:^|[.!?;\n])[\s–*•+-]*(?:\d{1,2}\)\s+)?)[Nn]ên (?:sớm )?`;
-
 /** Not planned: nothing of `PLANNING` right before the phrase. */
 const NOT_PLANNED = String.raw`(?<!${PLANNING})`;
 
 /**
  * Not planned, for children: what is planned is having them ("sẽ có thêm 2 con", "sắp sinh 2
- * con", "sẽ nhận nuôi 2 con"), not "KH sẽ cho 2 con đi học thêm"; advised, living with them too.
+ * con", "sẽ nhận nuôi 2 con"), not "KH sẽ cho 2 con đi học thêm".
  */
-const NOT_PLANNED_CHILDREN = String.raw`(?<!(?:${PLANNING}|${ADVICE})(?:có|sinh|đẻ|nhận nuôi) (?:thêm |được )?|${ADVICE}(?:sống|ở) (?:cùng|với) )`;
+const NOT_PLANNED_CHILDREN = String.raw`(?<!${PLANNING}(?:có|sinh|đẻ|nhận nuôi) (?:thêm |được )?)`;
 
 /**
  * "Hiện / Hiện tại / Hiện nay / Nay" before the KH: "Hiện KH có", "Hiện tại KH là đàn ông", "KH độc
@@ -318,6 +311,16 @@ const JOINED = new RegExp(String.raw`(?<!\p{L})(?:${STARTS_ANOTHER})(?!\p{L})`, 
 const JOINS_ON = new RegExp(String.raw`\s*(?:${STARTS_ANOTHER})(?!\p{L})`, 'iuy');
 
 /**
+ * A divorce or having children with nothing but "Nên" before it in its sentence and nothing after:
+ * advice ("KH đã kết hôn. Nên ly hôn.", "KH có 2 con. Nên có 3 con.", NER6-C4). With any other word
+ * it tells what came of it ("Nên đã ly hôn", "Nên ly hôn năm 2020"). Sticky.
+ */
+const ADVISED = new RegExp(
+  String.raw`(?<=[.!?;\n]${BULLET}nên (?:(?:có|(?:sống|ở) (?:cùng|với)) (?=\d))?)(?:${DIVORCE}|${SEPARATION}|\d{1,2}\s+(?:${CHILD_WORD}))\s*(?:[.!?;\n]|$)`,
+  'iuy',
+);
+
+/**
  * After a phrase: a particle, then the end of its clause or a word that starts another, "mà" and
  * "còn" too ("KH đã kết hôn mà bảo hiểm thì chưa"). Not before a phrase: after someone, they say
  * who that one is ("một người mà / còn độc thân", the review of PR #917).
@@ -349,9 +352,9 @@ const MARRIED = 'Đã kết hôn';
 /** Children who died, in figures or in words: "1 con đã mất", "Một bé qua đời" (rule 3, T-330). */
 const DEAD_CHILDREN = String.raw`(?:(?<!\p{N})(\d{1,2})|(?<!\p{L})(${NUMBER_WORD})) (?:${CHILD_WORD}) ${DIED}(?!\p{L})`;
 
-/** How many `DEAD_CHILDREN` died: its figures, or its number in words. */
-function howManyDied(match: RegExpExecArray): number {
-  return match[1] ? Number(match[1]) : NUMBER_WORD.split('|').indexOf(match[2]!.toLowerCase()) + 1;
+/** A number in figures, or in `words`, those for one, two, … in order. */
+export function figures(number: string, words: string): number {
+  return words.split('|').indexOf(number.toLowerCase()) + 1 || Number(number);
 }
 
 /**
@@ -368,11 +371,12 @@ const CHILD = new RegExp(
 const DEATH = /(?<!\p{L})(?:mất|qua đời)(?!\p{L})/giu;
 
 /**
- * What else a "mất" loses or takes, right after it ("mất việc", "mất 2 tiếng"): no death. Anything
- * else after it may tell when or how a child died. Sticky.
+ * After a word of `DEATH`: what else a "mất" loses or takes ("mất việc", "mất nhiều tiền", "mất 2
+ * tiếng đi lại"), or nothing when it is said not to be ("không mất"). Anything else after it may tell
+ * when or how a child died. Sticky.
  */
 const LOSES =
-  /\s+(?:công|việc|chỗ|tiền|vốn|lãi|phí|giá|khoản|một khoản|thu nhập|tài sản|trộm|cắp|hàng|khách|hợp đồng|cơ hội|xe|nhà|đất|đồ|ví|túi|máy|điện|nước|mạng|sóng|giấy|sổ|thẻ|chìa|hộ chiếu|ngủ|sức|thì giờ|thời gian|liên lạc|kiểm soát|quyền|tập trung|bình tĩnh|lòng|niềm|uy tín|nhiều|ít|\d+ (?:tiếng|giờ|phút|nghìn|triệu|tỷ))(?!\p{L})/iuy;
+  /(?<=(?<!\p{L})(?:không|chưa|chẳng) (?:mất|qua đời))|(?<=mất)\s+(?:(?:(?:nhiều|ít|hết|\d+) )?(?:công|việc|chỗ|tiền|triệu|tỷ|vốn|lãi|phí|giá|khoản|thu nhập|tài sản|trộm|cắp|hàng h(?:óa|oá)|khách|hợp đồng|cơ hội|xe|nhà|đất|đồ|ví|túi|máy|điện|nước|sóng|giấy|sổ|thẻ|chìa|hộ chiếu|ngủ|sức|thì giờ|thời gian|liên lạc|kiểm soát|quyền|tập trung|bình tĩnh|lòng|niềm|uy tín)|một khoản|\d+ (?:tiếng|giờ|phút) (?:đi|để|làm|chờ|đợi|mới))(?!\p{L})/iuy;
 
 /**
  * A child said to have died in any other way than `DEAD_CHILDREN` (outside `covered`): where its
@@ -414,7 +418,7 @@ export function lessBy(previous: string | undefined, died: number): string | und
  * No count of children after a phrase in its sentence, but of those who died (rule 3), nor another
  * number they may be ("2, hay 3", "2, hay không có con").
  */
-const NO_OTHER_COUNT = String.raw`(?![^.!?;\n]*?${COUNT}(?! ${DIED}))(?![^.!?;\n]*?,\s*(?:${OR})\s+(?:(?:${NUMBER_WORD}|\d{1,2})(?: đứa)?|(?:không|chưa) có con)\s*(?:[.!?;,\n]|$))`;
+const NO_OTHER_COUNT = String.raw`(?![^.!?;\n]*?${COUNT}(?! ${DIED}))(?![^.!?;\n]*?,\s*(?:${OR})\s+(?:(?:là |chỉ )?(?:${NUMBER_WORD}|\d{1,2})(?: đứa)?|(?:không|chưa) có(?: con)?)\s*(?:[.!?;,\n]|$))`;
 
 /** What ends a count of children in its sentence: "KH có 2 con nhưng đều đã mất" (Owner 31/10). */
 const COUNT_ENDED = new RegExp(String.raw`(?<!\p{L})${DIED}(?!\p{L})`, 'giu');
@@ -507,7 +511,7 @@ const EXTRACTION_PATTERNS: readonly {
   {
     field: 'childrenCount',
     pattern: new RegExp(`${DEAD_CHILDREN}${NOT_ASKED}`, 'giu'),
-    value: (match, previous) => lessBy(previous, howManyDied(match)),
+    value: (match, previous) => lessBy(previous, figures(match[1] ?? match[2]!, NUMBER_WORD)),
     ofChildren: true,
     before: ONLY_FILLER,
     after: DONE_SINCE,
@@ -549,7 +553,7 @@ const EXTRACTION_PATTERNS: readonly {
   // "KH đã ly hôn", "KH ly dị năm 2020", "Hôn nhân: Ly hôn", "KH góa vợ", in either spelling.
   {
     field: 'maritalStatus',
-    pattern: maritalWord(`(?<!${ADVICE})${DIVORCE}`),
+    pattern: maritalWord(DIVORCE),
     value: () => 'Ly hôn',
     before: ONLY_FILLER,
     after: DONE_SINCE,
@@ -565,7 +569,7 @@ const EXTRACTION_PATTERNS: readonly {
   // đã kết hôn. Vợ đã mất năm 2020." (rule 2).
   {
     field: 'maritalStatus',
-    pattern: maritalWord(`(?<!${ADVICE})${SEPARATION}`),
+    pattern: maritalWord(SEPARATION),
     value: (_, previous) => (previous === MARRIED ? 'Ly thân' : undefined),
     before: ONLY_FILLER,
     after: DONE_SINCE,
@@ -634,7 +638,7 @@ const GUESSED = new RegExp(
  * (English G5 §5.2), as a note may be in both languages: neither set of rules reads such a note.
  */
 export const RETRACTED =
-  /(?<!\p{L})(?:sai|nhầm|ghi lộn|đính chính|không phải|(?:không|chưa)(?: \p{L}+){0,2} (?:đúng|chính xác)|wrong|mistake|incorrect|inaccurate|correction|typo|(?:not|no longer) (?:true|correct))(?!\p{L})/iu;
+  /(?<!\p{L})(?:sai|nhầm|ghi lộn|đính chính|không phải|(?:không|chưa)(?: \p{L}+){0,2} (?:đúng|chính xác)|wrong|mistake|incorrect|inaccurate|correction|typo|(?:not|no longer|isn['’]t|wasn['’]t) (?:true|correct))(?!\p{L})/iu;
 
 /** "chưa" or "không", maybe with "nhé / nhỉ / ạ / nha / hả / à" after it, ending its clause. */
 const NOT_YET = String.raw`(?:${NOT_SO})(?:\s+(?:nhé|nhỉ|ạ|nha|hả|à))?(?=[^\p{L}\p{N}]*?(?:,|$))`;
@@ -669,7 +673,7 @@ const EITHER = new RegExp(String.raw`(?<!\p{L})(?:${OR})(?!\p{L})`, 'iu');
  * hay đi công tác." ("often").
  */
 const OTHER_WAY = new RegExp(
-  String.raw`,\s*(?:${OR})(?!\p{L})[^.!?;,\n]*?(?<!\p{L})(?:kết hôn|độc thân|${DIVORCE}|${SEPARATION}|${WIDOWED}|đã (?:(?:có|lấy|cưới) (?:${SPOUSE})|lập gia đình)|(?:${SPOUSE}) ${DIED})(?!\p{L})`,
+  String.raw`,\s*(?:${OR})(?!\p{L})[^.!?;,\n]*?(?<!\p{L})(?:kết hôn|độc thân|${DIVORCE}|${SEPARATION}|${WIDOWED}|(?:đã|mới) (?:cưới|(?:có|lấy) (?:${SPOUSE}))|lập gia đình|(?:${SPOUSE}) ${DIED})(?!\p{L})`,
   'giu',
 );
 
@@ -949,7 +953,7 @@ function simpleStatement(note: string, clause: Reader): (phrase: Phrase) => bool
   };
 }
 
-/** What the Mock extracts of `note` by the Vietnamese rules, for the trường of `fields` only: at most one fact each. */
+/** What the Mock extracts of `note` by the Vietnamese rules: at most one fact for each of `fields`. */
 export function mockExtractionOutput(note: string, fields: readonly string[]): ExtractionOutput {
   if (RETRACTED.test(note)) return { facts: [] };
   const sentence = readerOf(note, SENTENCE_END);
@@ -1011,6 +1015,7 @@ export function mockExtractionOutput(note: string, fields: readonly string[]): E
     if (!reading.says) continue;
     const { at, field } = reading;
     const stated = 'quote' in reading && !reading.ended() && simple(reading) ? reading : undefined;
+    if (stated && startsAt(ADVISED, note, at)) continue;
     const oneOfTwo = field === 'maritalStatus' && at < otherWay(at);
     const value = oneOfTwo ? undefined : stated?.value(last.get(field)?.fact.value);
     last.set(
