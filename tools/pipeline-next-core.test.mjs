@@ -128,6 +128,7 @@ describe('resultSeen: GitHub shows what a child session reported', () => {
     issue: 5,
     pr: {
       number: 9,
+      state: 'OPEN',
       commits: [OLD, H],
       comments: [comment(`REVIEW: PASS\n\nPR #9, head \`${H7}\``)],
     },
@@ -156,6 +157,24 @@ describe('resultSeen: GitHub shows what a child session reported', () => {
     );
   });
 
+  it('takes a comment as auto-wait does: its first line, its head, accents typed either way', () => {
+    const with_ = (body) => ({ pr: { ...facts.pr, comments: [comment(body)] } });
+    const again = `[PR #9] XIN XEM LẠI @${H7}`;
+    const line = `XIN XEM LẠI: head \`${H7}\` (auto-issues).`;
+    expect(seen(again, with_(line.normalize('NFD')))).toBe(true);
+    expect(seen(again.normalize('NFD'), with_(line))).toBe(true);
+    expect(seen(again, with_(`XIN XEM LẠI: đã sửa thân PR\nhead \`${H7}\``))).toBe(false);
+    expect(seen(`[PR #9] REVIEW PASS @${H7}`, with_(`REVIEW: PASS\n\n\`${H7}\``))).toBe(false);
+  });
+
+  it('a PR reported is not the one closed before it', () => {
+    const closed = { pr: { ...facts.pr, state: 'CLOSED' } };
+    expect(seen(`[Issue #5] PR #11 @${H7}`, closed)).toBe(false);
+    expect(seen(`[Issue #5] PR #9 @${H7}`, closed)).toBe(true);
+    // Another one took its place.
+    expect(seen(`[Issue #5] PR #8 @${H7}`)).toBe(true);
+  });
+
   it('the last job of another PR or Issue is over: nothing to look for', () => {
     expect(seen('[PR #8] ĐÃ PUSH @fffffff')).toBe(true);
     expect(seen('[Issue #4] PR #8 @fffffff', { pr: null })).toBe(true);
@@ -182,6 +201,38 @@ describe('nextStep, rows before the PR is judged', () => {
     expect(step(silent)).toBe('nudge');
   });
 
+  it('goes back to a child silent after the answer of the Owner, before a review or a merge', () => {
+    const line = '[PR #9] KHÔNG ĐỒNG Ý — mục 2: x';
+    const heads = [
+      { ...fresh, last: ['fix-review', 'answer-coding'] }, // it pushed what it could, no REVIEW yet
+      { last: ['fix-review', 'answer-coding'] }, // PASS, CI green
+    ];
+    for (const head of heads)
+      for (const coding of [says(line, { answered: true }), child({ line: '' })]) {
+        const s = state({ ...head, coding });
+        expect(nextStep(s)).toMatchObject({
+          step: 'nudge',
+          child: 'coding-ses',
+          before: null,
+          wait: `fix 9 --not ${H7} --timeout 15`,
+        });
+        expect(step({ ...s, last: nextStep(s).last })).toBe('ask-silent');
+      }
+    // Without what the beat before remembers, --answered says it.
+    const told = child({ line: '', answered: true });
+    expect(step(state({ ...fresh, coding: told }))).toBe('nudge');
+    expect(step(state({ reviewer: told }))).toBe('nudge');
+    expect(step(state({ docs: told }))).toBe('nudge');
+  });
+
+  it('remembers whom the Owner answers, with a new turn for that child to end', () => {
+    const s = { reviewer: says('[PR #9] CẦN OWNER — x'), last: ['check-report', 'nudge'] };
+    const { last } = nextStep(state(s));
+    expect(last).toEqual(['check-report', 'answer-review']);
+    // Its REVIEW is there, still not final: the report was given to it already.
+    expect(step(state({ final: null, last }))).toBe('nudge-final');
+  });
+
   it('asks the Owner when the second review failed, even with a child running', () => {
     const s = state({ reviewer: child({ running: true }), second: second('failed') });
     expect(nextStep(s)).toMatchObject({ step: 'ask-second', wait: null });
@@ -198,6 +249,7 @@ describe('nextStep, rows before the PR is judged', () => {
     expect(nextStep({ ...s, secondStart: 'busy' })).toMatchObject({
       step: 'rerun-second',
       run: null,
+      do: expect.stringContaining('Chờ lượt'),
       wait: 'sleep --timeout 5',
     });
     expect(step({ ...s, secondStart: 'refused' })).toBe('ask-second');
@@ -211,8 +263,13 @@ describe('nextStep, rows before the PR is judged', () => {
       expect(s.step).toBe('ask-second');
       expect(s.do).toContain('"Chạy lại GPT cho head này"');
     }
-    const failed = nextStep(state({ final: null, second: second('failed') }));
-    expect(failed.do).toContain('"Chạy lại Neon cho head này"');
+    for (const [reviewer, name] of [
+      ['neon', 'Neon'],
+      ['gpt', 'GPT'],
+    ]) {
+      const failed = state({ final: null, second: second('failed', { reviewer }) });
+      expect(nextStep(failed).do).toContain(`"Chạy lại ${name} cho head này"`);
+    }
   });
 
   it('names the reviewer that start refused for a head with no run', () => {
@@ -288,6 +345,9 @@ describe('nextStep, rows before the PR is judged', () => {
   it('waits once for a result GitHub does not show, then looks for the cause, then asks', () => {
     const s = state({ ...noPr, coding: says(`[Issue #5] PR #9 @${H7}`, { seen: false }) });
     expect(nextStep(s)).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
+    const posted = { seen: false };
+    const review = state({ reviewer: says(`[PR #9] REVIEW PASS @${H7}`, posted) });
+    expect(nextStep(review)).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
     expect(step({ ...s, last: ['wait-github'] })).toBe('find-cause');
     expect(step({ ...s, last: ['wait-github', 'find-cause'] })).toBe('ask-unseen');
   });
@@ -338,6 +398,14 @@ describe('nextStep, one row per state of the PR', () => {
         wait: 'review 9 --timeout 15',
       });
     }
+    // The one that has the head is named, not the one that would come next.
+    const gpt = nextStep(state({ ...fresh, second: second('running', { reviewer: 'gpt' }) }));
+    expect(gpt.do).toContain('Người review thứ hai: GPT.');
+    // The coding session opened the PR and forgot its line: what it was told to do is there.
+    const forgot = nextStep(
+      state({ ...fresh, coding: child({ line: '' }), last: ['assign-issue'] }),
+    );
+    expect(forgot).toMatchObject({ step: 'assign-review', before: expect.any(String) });
     // The second reviewer done or running already: the review is given all the same (law 1).
     for (const code of ['running', 'done']) {
       const s = nextStep(state({ ...fresh, second: second(code) }));
@@ -480,6 +548,11 @@ describe('nextStep, one row per state of the PR', () => {
     });
   });
 
+  it('the coding session keeps the PR from one fix to the next', () => {
+    const coding = says(`[PR #9] ĐÃ PUSH @${H7}`);
+    expect(nextStep(state({ ci: 'red', coding }))).toMatchObject({ step: 'fix-ci', clear: false });
+  });
+
   it('the coding session of the PR gone: a cleared one, told to read first', () => {
     const s = nextStep(state({ ci: 'red', coding: says(`[Issue #4] PR #8 @${H7}`) }));
     expect(s).toMatchObject({ step: 'fix-ci', clear: true });
@@ -491,6 +564,41 @@ describe('nextStep, one row per state of the PR', () => {
     expect(nextStep(s)).toMatchObject({ step: 'assign-review', before: null });
   });
 
+  it('main moved past what CI tested: gives §3.8, and does not merge again before its result', () => {
+    const s = state({ behind: true, last: ['merge'] });
+    const given = nextStep(s);
+    expect(given).toMatchObject({
+      step: 'sync-main',
+      child: 'coding-ses',
+      clear: false,
+      brief: '§3.8',
+      wait: `fix 9 --not ${H7} --timeout 15`,
+      last: ['sync-main'],
+    });
+    const silent = state({ coding: child({ line: '' }), last: given.last });
+    expect(step(silent)).toBe('nudge');
+    expect(step({ ...silent, last: nextStep(silent).last })).toBe('ask-silent');
+    expect(step({ ...silent, ...fresh })).toBe('assign-review');
+  });
+
+  it('a fix with no push and no line is not done, though CI turned green meanwhile', () => {
+    expect(step(state({ coding: child({ line: '' }), last: ['fix-ci'] }))).toBe('nudge');
+  });
+
+  it('asks the Owner about what it cannot judge: no risk level, a REVIEW neither PASS nor CHANGES', () => {
+    expect(nextStep(state({ pr: pr({ risk: null }) }))).toMatchObject({
+      step: 'ask-risk',
+      run: null,
+    });
+    const odd = { review: 'odd', final: 'odd' };
+    expect(step(state(odd))).toBe('ask-verdict');
+    expect(step(state({ review: 'odd', final: null }))).toBe('ask-verdict');
+    // Its session may still be at it; `review 9` would end at once.
+    expect(nextStep(state({ ...odd, reviewer: child({ running: true }) })).wait).toBe(
+      'sleep --timeout 1',
+    );
+  });
+
   it('never merges a PR that touches the fence: the Owner does', () => {
     const s = nextStep(state({ pr: pr({ fence: ['tools/merge-pr.mjs'] }) }));
     expect(s).toMatchObject({ step: 'ask-fence', run: null });
@@ -499,7 +607,10 @@ describe('nextStep, one row per state of the PR', () => {
 
   it('a merged PR ends the Issue; one closed unmerged goes to the Owner', () => {
     const over = { review: null, final: null, second: null, ci: null, issueState: 'CLOSED' };
-    expect(step(state({ ...over, pr: pr({ state: 'MERGED' }) }))).toBe('next-issue');
+    expect(nextStep(state({ ...over, pr: pr({ state: 'MERGED' }) }))).toMatchObject({
+      step: 'next-issue',
+      run: expect.stringMatching(/fetch origin && git .* origin\/main$/),
+    });
     expect(step(state({ ...over, pr: pr({ state: 'CLOSED' }) }))).toBe('ask-closed');
     // Closed by hand: nothing to give out.
     expect(step(state({ ...noPr, coding: child(), issueState: 'CLOSED' }))).toBe('ask-closed');
@@ -526,6 +637,17 @@ describe('nextStep, one row per state of the PR', () => {
     });
     expect(step(state(docs))).toBe('merge');
     expect(step(state({ ...docs, review: 'changes', final: 'changes' }))).toBe('fix-review');
+  });
+
+  it('a PR of the coding session that no longer closes the Issue: finds the cause, no new work', () => {
+    const coding = says(`[PR #9] ĐÃ PUSH @${H7}`);
+    const s = state({ ...noPr, coding, unlinkedPr: 9, last: ['fix-review'] });
+    expect(nextStep(s)).toMatchObject({ step: 'wait-github', wait: 'sleep --timeout 1' });
+    const cause = nextStep({ ...s, last: ['fix-review', 'wait-github'] });
+    expect(cause).toMatchObject({ step: 'find-cause', child: 'coding-ses', clear: false });
+    expect(cause.do).toContain('Closes #5');
+    expect(cause.why).toContain('PR #9');
+    expect(step({ ...s, last: cause.last })).toBe('ask-unseen');
   });
 
   it('nudges a child that ended without its line instead of giving the same work again, then asks', () => {
@@ -638,6 +760,10 @@ describe('nextStep for agy-issues (M19, M22)', () => {
   it('waits for the quota of Google, then resumes the same conversation', () => {
     expect(nextStep(agy({ quota: 'waiting' }))).toMatchObject({ step: 'wait-quota' });
     expect(nextStep(agy({ quota: 'open' }))).toMatchObject({ step: 'resume-run' });
+    // Above a GPT that failed.
+    const failed = { second: second('failed', { reviewer: 'gpt' }) };
+    expect(step(agy({ ...failed, quota: 'waiting' }))).toBe('wait-quota');
+    expect(step(agy({ ...failed, quota: 'open' }))).toBe('resume-run');
   });
 
   it('names GPT to the review when another PR holds the machine', () => {
@@ -648,6 +774,39 @@ describe('nextStep for agy-issues (M19, M22)', () => {
 
   it('asks the Owner when agy -p failed for another reason', () => {
     expect(step(agy({ runFailed: true }))).toBe('ask-run');
+  });
+
+  it('starts no GPT under a run of coding-agy that was cut, by the quota or an error', () => {
+    const steps = [
+      [{ quota: 'waiting' }, 'wait-quota'],
+      [{ quota: 'open' }, 'resume-run'],
+      [{ runFailed: true }, 'ask-run'],
+    ];
+    const cut = [
+      { coding: child({ line: '' }) },
+      { coding: opened, last: ['fix-review'] }, // the line of its run before
+      { coding: opened, last: ['fix-review', 'answer-coding'] },
+    ];
+    for (const [over, expected] of steps) {
+      for (const coding of cut)
+        expect(nextStep(agy({ ...fresh, ...coding, ...over }))).toMatchObject({
+          step: expected,
+          before: null,
+        });
+      // The run cut is the review's: the coding session is done with the PR.
+      const reviewing = agy({ ...fresh, ...over, last: ['assign-review'] });
+      expect(nextStep(reviewing).before).toContain('--reviewer gpt');
+    }
+  });
+
+  it('prints what its shell and its state file take', () => {
+    const over = { review: null, final: null, second: null, ci: null, issueState: 'CLOSED' };
+    const next = nextStep(agy({ ...over, pr: pr({ state: 'MERGED' }) }));
+    // Windows PowerShell 5.1 has no &&.
+    expect(next.run).toMatch(/fetch origin; if \(\$\?\) \{ git .* origin\/main \}$/);
+    const lost = says('[PR #9] ĐÃ PUSH @fffffff', { seen: false });
+    const cause = nextStep(agy({ coding: lost, last: ['fix-review', 'wait-github'] }));
+    expect(cause).toMatchObject({ step: 'find-cause', wait: null });
   });
 
   it('judges the PR as auto-issues does', () => {
@@ -689,6 +848,12 @@ describe('ledgerStep: the end of a batch (V25, V26, M23)', () => {
     expect(at(batch(done, { ledger: { number: 12, state: 'MERGED' }, collect: 'clear' }))).toBe(
       'end',
     );
+  });
+
+  it('ends with what each pipeline still has to clear', () => {
+    const end = (pipeline) => ledgerStep(batch(child(), { pipeline, collect: 'clear' })).do;
+    expect(end('agy')).toMatch(/docsBatchConversationIds.*docsProposal/);
+    expect(end('auto')).not.toMatch(/docsBatch|docsProposal/);
   });
 
   it('asks when the ledger PR merged and notes are still left, or it was closed', () => {
@@ -763,6 +928,11 @@ describe('rerunOf: the Owner chose to run the failed second review again', () =>
     expect(rerunOf([at(chose('GPT'), '2026-12-23T09:59:59Z')], H, started)).toBeNull();
     expect(rerunOf([at(chose('GPT', '0000000'), '2026-12-23T10:30:00Z')], H, started)).toBeNull();
     expect(rerunOf([at(chose('GPT'), '2026-12-23T10:30:00Z', 'NONE')], H, started)).toBeNull();
+  });
+
+  it('reads accents typed either way', () => {
+    const body = chose('GPT').normalize('NFD');
+    expect(rerunOf([at(body, '2026-12-23T10:30:00Z')], H, started)).toBe('gpt');
   });
 
   it('takes the newest choice, and none when the start of the run is unknown', () => {
@@ -841,7 +1011,12 @@ describe('parseArgs and formatStep', () => {
       secondStart: 'busy',
       quota: null,
       runFailed: false,
+      behind: false,
       ended: false,
+    });
+    expect(parseArgs(['auto', '5', '--behind', '--last', 'merge,answer-docs'])).toMatchObject({
+      behind: true,
+      last: ['merge', 'answer-docs'],
     });
     expect(parseArgs(['agy', 'so', '--quota', 'open', '--run-failed', '--ended'])).toMatchObject({
       target: 'so',

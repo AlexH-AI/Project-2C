@@ -86,7 +86,7 @@ function readOpen(pr, pipeline) {
   const files = loadPrFiles(pr.number);
   const { docsOnly, complete, paths } = prFiles({ ...pr, files });
   if (!complete) throw new Error(`read ${files.length} of the ${pr.changedFiles} files of the PR`);
-  const verdict = { [EXIT.done]: 'pass', [EXIT.bad]: 'changes' };
+  const verdict = { [EXIT.done]: 'pass', [EXIT.bad]: 'changes', [EXIT.look]: 'odd' };
   const review = reviewState(pr);
   const final = reviewState(pr, { final: true, files: () => files });
   const ci = ciState(pr, { runs: () => runsOf(pr.headRefOid), files: () => files });
@@ -110,11 +110,13 @@ function readOpen(pr, pipeline) {
           [EXIT.done]: 'done',
           [EXIT.bad]: 'failed',
           [EXIT.switch]: 'switch',
+          // Out of quota with no time it reopens: it would never go on by itself.
+          [EXIT.look]: 'failed',
           waiting: 'running',
         });
     const { reviewer } = said;
     state.second = { code, reviewer, text: second.text, stopped: /^stopped\b/.test(said.text) };
-    if (['failed', 'switch'].includes(code) && reviewer)
+    if (['failed', 'switch'].includes(code))
       state.rerun = rerunOf(
         pr.comments,
         pr.headRefOid,
@@ -141,6 +143,29 @@ const childrenOf = ({ lines, running, answered }, seen) =>
     ]),
   );
 
+/** A PR of the repo itself by its number; null when GitHub has none. */
+function readOwnPr(number) {
+  try {
+    const fields = 'number,state,isCrossRepository,closingIssuesReferences';
+    const pr = gh(['pr', 'view', String(number), '--json', fields]);
+    return fromFork(pr) ? null : pr;
+  } catch (error) {
+    if (/Could not resolve to a PullRequest/.test(error.message)) return null;
+    throw error;
+  }
+}
+
+/** The open PR the coding session named for the Issue, of which GitHub links none to it; or null. */
+function readUnlinked({ tag, number }, issue, linked) {
+  if (tag?.kind === 'issue' && tag.number !== issue) return null;
+  const named = number ?? (tag?.kind === 'pr' ? tag.number : null);
+  if (!named || linked.some((p) => p.state === 'OPEN' || p.number === named)) return null;
+  const pr = readOwnPr(named);
+  // By its number alone it may be the PR of the Issue before.
+  const other = tag.kind === 'pr' && pr?.closingIssuesReferences.length > 0;
+  return pr?.state === 'OPEN' && !other ? named : null;
+}
+
 /** The step of the Issue at work, and what was read of it in one line. */
 export function issueStep(options) {
   const { target: issue, pipeline } = options;
@@ -154,6 +179,7 @@ export function issueStep(options) {
   const { facts = [], pr: judged = {}, ...rest } = open ?? {};
   const known = pr && {
     number: pr.number,
+    state: pr.state,
     commits: pr.commits.map((c) => c.oid),
     comments: pr.comments,
   };
@@ -174,6 +200,7 @@ export function issueStep(options) {
     issue,
     issueState,
     severalPrs,
+    unlinkedPr: readUnlinked(coding, issue, own),
     branchAhead: branch !== null && !sameSha(branch, pr.headRefOid),
     newest: newestOnMachine()?.reviewer ?? null,
     pr: pr && { number: pr.number, state: pr.state, head: pr.headRefOid, ...judged },
@@ -184,21 +211,10 @@ export function issueStep(options) {
     : `Issue #${issue} ${issueState}: ${severalPrs ? `${prList(severalPrs)} cùng mở` : 'chưa có PR'}`;
   const forks = prs.filter(fromFork).map((p) => p.number);
   if (forks.length) facts.push(`bỏ qua PR từ fork: ${prList(forks)}`);
-  return { step, facts: [what, ...facts].join(' · ') };
+  return { step, facts: [...new Set([what, ...facts])].join(' · ') };
 }
 
 const NOTES_COLLECT = fileURLToPath(new URL('./notes-collect.mjs', import.meta.url));
-
-/** The ledger PR the docs session named; null when GitHub has none of the repo by that number. */
-function readLedger(number) {
-  try {
-    const pr = gh(['pr', 'view', String(number), '--json', 'number,state,isCrossRepository']);
-    return fromFork(pr) ? null : pr;
-  } catch (error) {
-    if (/Could not resolve to a PullRequest/.test(error.message)) return null;
-    throw error;
-  }
-}
 
 /** The step once the queue is done. */
 export function endStep(options) {
@@ -211,7 +227,7 @@ export function endStep(options) {
   if (!collect || !r.stdout.trim())
     throw new Error(`notes-collect: ${r.stderr?.trim() || r.error?.message || 'no output'}`);
   const { result, number } = parseChild(options.lines.docs);
-  const ledger = result === 'ledger' ? readLedger(number) : null;
+  const ledger = result === 'ledger' ? readOwnPr(number) : null;
   const prs = gh([
     ...['pr', 'list', '--state', 'open', '--limit', '100'],
     ...['--json', 'number,headRefName,isCrossRepository'],

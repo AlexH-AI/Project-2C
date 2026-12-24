@@ -63,8 +63,11 @@ function world({
   prs = [node(9)],
   issue = 'OPEN',
   second = [RUN.none, 'none'],
+  view = () => undefined,
 } = {}) {
   vi.mocked(gh).mockImplementation((args) => {
+    const viewed = view(args);
+    if (viewed) return viewed;
     // `gh issue view` leaves out a PR closed unmerged; only this query gives it.
     if (args[1] !== 'graphql' || !args.at(-1).includes('includeClosedPrs: true'))
       throw new Error(`fake gh: ${args.join(' ')}`);
@@ -199,6 +202,74 @@ describe('issueStep: from GitHub and this machine to one step', () => {
     expect(at().step.do).toContain('Chạy lại Neon');
   });
 
+  it('passes on what the options and the machine say: the answer, CI, the newest reviewer', () => {
+    const line = 'AUTO-CHILD: [PR #9] CẦN OWNER';
+    world();
+    expect(at('--coding', line).step.step).toBe('ask-child');
+    expect(at('--coding', line, '--answered', 'coding').step.step).toBe('nudge');
+    vi.mocked(newestOnMachine).mockReturnValue({ reviewer: 'gpt', pr: 8, head: H });
+    expect(at().step.before).toContain('--reviewer gpt');
+    const running = { ...green, status: 'IN_PROGRESS', conclusion: null };
+    world({ files: ['docs/a.md'], pr: { comments: [review()], statusCheckRollup: [running] } });
+    expect(at().step.step).toBe('wait-ci');
+  });
+
+  it('asks about a reading that stays the same however often it is made', () => {
+    // Neon out of quota with no time it reopens: the Owner may have it run again.
+    const second = [RUN.running, 'quota: mở lại lúc không rõ'];
+    world({ second });
+    expect(at().step.step).toBe('ask-second');
+    const chose = comment(`Quyết định Owner (23/12/2026): Chạy lại Neon cho head \`${H7}\``);
+    world({ second, pr: { comments: [chose] } });
+    vi.mocked(startedAt).mockReturnValue('2026-12-23T09:00:00Z');
+    expect(at().step.step).toBe('rerun-second');
+    const odd = { ...review(), body: review().body.replace('PASS', 'XONG') };
+    world({ files: ['docs/a.md'], pr: { comments: [odd] } });
+    expect(at().step.step).toBe('ask-verdict');
+  });
+
+  it('says a reading once', () => {
+    world({ pr: { comments: [{ ...review(), body: review().body.replaceAll(H7, '0000000') }] } });
+    expect(at().facts.match(/latest REVIEW is for/g)).toHaveLength(1);
+  });
+
+  it('reads the PR the coding session named when the Issue has none open', () => {
+    const named = (over) => (args) =>
+      args[1] === 'view'
+        ? {
+            number: 9,
+            state: 'OPEN',
+            isCrossRepository: false,
+            closingIssuesReferences: [],
+            ...over,
+          }
+        : undefined;
+    const pushed = ['--coding', `AUTO-CHILD: [PR #9] ĐÃ PUSH @${H7}`, '--last'];
+    world({ prs: [], view: named() });
+    expect(at(...pushed, 'fix-review').step.step).toBe('wait-github');
+    expect(at(...pushed, 'fix-review,wait-github').step.step).toBe('find-cause');
+    const opens = ['--coding', `AUTO-CHILD: [Issue #5] PR #9 @${H7}`, '--last', 'wait-github'];
+    expect(at(...opens).step.do).toContain('Closes #5');
+    // Over, of another Issue, or of a stranger: this Issue has no PR yet.
+    for (const over of [
+      { state: 'MERGED' },
+      { closingIssuesReferences: [{ number: 4 }] },
+      { isCrossRepository: true },
+    ]) {
+      world({ prs: [], view: named(over) });
+      expect(at(...pushed, 'merge').step.step).toBe('assign-issue');
+    }
+    world({ prs: [], view: named() });
+    const before = ['--coding', `AUTO-CHILD: [Issue #4] PR #9 @${H7}`];
+    expect(at(...before).step.step).toBe('assign-issue');
+    // GitHub links another one, open: that is the PR of the Issue.
+    world({ view: named({ number: 7 }) });
+    expect(at('--coding', 'AUTO-CHILD: [PR #7] ĐÃ PUSH @0000000').step.step).toBe('assign-review');
+    // The one GitHub links is closed: nothing more to read.
+    world({ prs: [node(9, 'CLOSED')], pr: { state: 'CLOSED' }, view: named() });
+    expect(at(...pushed, 'fix-review').step.step).toBe('ask-closed');
+  });
+
   it('gives no step when a reading failed: files missing, a state nobody knows, gh down', () => {
     world({ pr: { changedFiles: 3 } });
     expect(() => at()).toThrow('read 1 of the 3 files');
@@ -287,8 +358,16 @@ describe('endStep: the ledger', () => {
   });
 });
 
-describe('stepFor: after the line that ends the batch', () => {
-  it('reads nothing and collects nothing, stopped halfway too (V27)', () => {
+describe('stepFor', () => {
+  it('takes the ledger for so, the Issue for its number', () => {
+    world({ prs: [] });
+    expect(stepFor(parseArgs(['auto', '5'])).step.step).toBe('assign-issue');
+    vi.mocked(spawnSync).mockReturnValue({ status: 2, stdout: 'x', stderr: '' });
+    vi.mocked(gh).mockReturnValue([]);
+    expect(stepFor(parseArgs(['auto', 'so'])).step.step).toBe('gather');
+  });
+
+  it('reads nothing and collects nothing after the line that ends the batch, stopped halfway too (V27)', () => {
     for (const target of ['5', 'so'])
       expect(stepFor(parseArgs(['auto', target, '--ended'])).step.step).toBe('ended');
     expect(gh).not.toHaveBeenCalled();

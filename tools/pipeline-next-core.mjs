@@ -8,14 +8,14 @@
 
 import { short } from './neon-review-core.mjs';
 import { prList } from './pr-core.mjs';
-import { REVIEWERS, REVIEW_AGAIN, escape, sameSha } from './session-core.mjs';
+import { REVIEWERS, askedAgain, escape, latestReview, sameSha } from './session-core.mjs';
 
 const ROLES = ['coding', 'review', 'docs'];
 const NAMES = {
   auto: { coding: 'coding-ses', review: 'review-ses', docs: 'docs-ses' },
   agy: { coding: 'coding-agy', review: 'review-agy', docs: 'docs-agy' },
 };
-export const PIPELINES = Object.keys(NAMES);
+const PIPELINES = Object.keys(NAMES);
 
 const RESULTS = [
   ['ready', /^SẴN SÀNG\b/u],
@@ -36,7 +36,9 @@ const RESULTS = [
  */
 export function parseChild(line) {
   if (line === null) return { tag: null, result: 'ready' };
-  const said = /^AUTO-CHILD: (?:\[(Issue|PR) #(\d+)\] |\[(Sổ)\] )?(.*)$/u.exec(line.trim());
+  const said = /^AUTO-CHILD: (?:\[(Issue|PR) #(\d+)\] |\[(Sổ)\] )?(.*)$/u.exec(
+    line.normalize('NFC').trim(),
+  );
   if (!said) return { tag: null, result: 'silent' };
   const [, kind, number, ledger, text] = said;
   let tag = null;
@@ -50,22 +52,19 @@ export function parseChild(line) {
   return { tag, result: 'unknown' };
 }
 
-const byReviewer = (comments) => comments.filter((c) => REVIEWERS.has(c.authorAssociation));
-
 /**
  * Whether GitHub shows what a child reported (parseChild) of the Issue at work, or of its PR
- * (`commits`: every SHA on its branch). Work of another Issue or PR is over: nothing to look for.
+ * (`commits`: every SHA on its branch), a comment read as auto-wait reads it. Work of another Issue
+ * or PR is over: nothing to look for.
  */
-export function resultSeen({ tag, result, sha }, { issue, pr }) {
-  if (tag?.kind === 'issue' && tag.number === issue && result === 'pr') return pr !== null;
+export function resultSeen({ tag, result, number, sha }, { issue, pr }) {
+  if (tag?.kind === 'issue' && tag.number === issue && result === 'pr')
+    return pr !== null && (pr.state !== 'CLOSED' || pr.number === number);
   if (tag?.kind !== 'pr' || tag.number !== pr?.number) return true;
   if (result === 'pushed') return pr.commits.some((c) => sameSha(c, sha));
-  const names = (start) =>
-    byReviewer(pr.comments).some(
-      ({ body }) => body.startsWith(start) && body.includes(`\`${short(sha)}`),
-    );
-  if (result === 'again') return names(REVIEW_AGAIN);
-  if (result === 'review') return names('REVIEW: ');
+  if (result === 'again') return pr.comments.some((c) => askedAgain([c], sha));
+  if (result === 'review')
+    return pr.comments.some((c) => sameSha(latestReview([c])?.sha ?? 'none', sha));
   return true;
 }
 
@@ -79,9 +78,12 @@ export function rerunOf(comments, head, startedAt) {
     `^Quyết định Owner \\(.*\\): Chạy lại (Neon|GPT) cho head \`${escape(short(head))}`,
     'u',
   );
-  const chosen = byReviewer(comments).findLast(({ body }) => form.test(body));
+  const chosen = comments
+    .filter((c) => REVIEWERS.has(c.authorAssociation))
+    .map(({ body, createdAt }) => ({ createdAt, name: form.exec(body.normalize('NFC'))?.[1] }))
+    .findLast(({ name }) => name);
   if (!chosen || !(Date.parse(chosen.createdAt) > Date.parse(startedAt))) return null;
-  return form.exec(chosen.body)[1].toLowerCase();
+  return chosen.name.toLowerCase();
 }
 
 // The files a pipeline never merges a change of: it merges PRs the Owner does not see, so it does
@@ -118,26 +120,31 @@ const nextReviewer = ({ pipeline, first, newest }) =>
   pipeline === 'agy' ? 'gpt' : (first ?? newest ?? 'neon');
 const LOST = 'Phiên cũ không còn: thêm câu "đọc Issue, PR và comment REVIEW trước khi làm".';
 
-// What a later beat has to know: the step that began the work at hand, with the child it went to,
-// then what was tried since, each once. Waits and questions are left out: a beat in between, while a
-// child runs, forgets nothing.
-const BEGINS = {
+// What a later beat has to know: the work given last, by the step that gave it, with the child it
+// went to; then what was tried since, each once. The other steps are left out: a beat in between,
+// while a child runs, forgets nothing.
+const FIXES = ['fix-ci', 'fix-review', 'fix-both', 'sync-main'];
+const WORK = {
   'assign-issue': 'coding',
+  ...Object.fromEntries(FIXES.map((step) => [step, 'coding'])),
   'assign-review': 'review',
   'check-report': 'review',
-  'fix-ci': 'coding',
-  'fix-review': 'coding',
-  'fix-both': 'coding',
   merge: null,
   gather: 'docs',
   'ask-proposal': 'docs',
 };
-const TRIES = ['nudge', 'nudge-final', 'wait-github', 'find-cause'];
-const KEPT = [...Object.keys(BEGINS), ...TRIES];
+// The answer of the Owner to a child (ask-child): work on top of the work it asked about.
+const ANSWERS = Object.fromEntries(ROLES.map((role) => [`answer-${role}`, role]));
+// Tried for one turn of a child, or (nudge-final) for one report.
+const TURN = ['nudge', 'wait-github', 'find-cause'];
+const TRIES = [...TURN, 'nudge-final'];
+const KEPT = [...Object.keys({ ...WORK, ...ANSWERS }), ...TRIES];
 
 /** `last` for the next beat, once this one printed `step`. */
 export function remember(last, step) {
-  if (Object.hasOwn(BEGINS, step)) return [step];
+  if (Object.hasOwn(WORK, step)) return [step];
+  if (Object.hasOwn(ANSWERS, step))
+    return [...last.filter((s) => !TURN.includes(s) && !Object.hasOwn(ANSWERS, s)), step];
   return TRIES.includes(step) && !last.includes(step) ? [...last, step] : last;
 }
 
@@ -172,8 +179,11 @@ function context(state) {
     wait: childWait(wait),
     why,
   });
-  const tried = (step) => (state.last ?? []).includes(step);
-  return { names, auto, children, idle, asks, silent, childWait, send, tried };
+  const last = state.last ?? [];
+  const tried = (step) => last.includes(step);
+  const work = last.findLast((step) => Object.hasOwn({ ...WORK, ...ANSWERS }, step));
+  const answering = (role) => children[role].answered || ANSWERS[work] === role;
+  return { names, auto, children, idle, asks, silent, childWait, send, tried, work, answering };
 }
 
 const ask = (step, what, why) => ({ step, do: `Hỏi Owner: ${what}`, wait: null, why });
@@ -181,17 +191,13 @@ const ask = (step, what, why) => ({ step, do: `Hỏi Owner: ${what}`, wait: null
 /** The first rows of both tables: the Owner, a running child. */
 function askChild({ asks, names }) {
   const role = ROLES.find(asks);
-  return role
-    ? ask(
-        'ask-child',
-        `trích nguyên văn dòng cuối của ${names[role]}, rồi gửi câu trả lời về đúng phiên đó`,
-        `${names[role]} cần Owner`,
-      )
-    : null;
+  if (!role) return null;
+  const what = `trích nguyên văn dòng cuối của ${names[role]}, rồi gửi câu trả lời về đúng phiên đó`;
+  return { ...ask('ask-child', what, `${names[role]} cần Owner`), keep: `answer-${role}` };
 }
 
 /** What a running child will leave on GitHub; a minute when it is there, so that wait ends at once. */
-function runningWait(role, state, { answered }) {
+function runningWait(role, state, { answering }) {
   const { pr, issue, review, final, second } = state;
   if (role === 'docs' || !issue) return 'sleep --timeout 5';
   if (pr?.state !== 'OPEN') {
@@ -201,7 +207,7 @@ function runningWait(role, state, { answered }) {
   // No REVIEW of this head: pushed (or asked again) in this turn, about to end; unless the child
   // works on an answer of the Owner, which may come before any REVIEW.
   if (role === 'coding')
-    return review || (answered && !state.again)
+    return review || (answering(role) && !state.again)
       ? `fix ${pr.number} --not ${short(pr.head)} --timeout 15`
       : 'sleep --timeout 1';
   if (!review) return `review ${pr.number} --timeout 15`;
@@ -210,14 +216,46 @@ function runningWait(role, state, { answered }) {
     : 'sleep --timeout 1';
 }
 
-function waitChild(state, { children, idle, names, childWait }) {
+function waitChild(state, ctx) {
+  const { idle, names, childWait, answering } = ctx;
   const role = ROLES.find((r) => !idle(r));
   if (!role) return null;
   return {
     step: 'wait-child',
     do: `Không giao gì: ${names[role]} đang chạy.`,
-    wait: childWait(runningWait(role, state, children[role])),
-    why: `mỗi lúc một phiên con${children[role].answered ? '; câu trả lời của Owner đã gửi' : ''}`,
+    wait: childWait(runningWait(role, state, ctx)),
+    why: `mỗi lúc một phiên con${answering(role) ? '; câu trả lời của Owner đã gửi' : ''}`,
+  };
+}
+
+/**
+ * The child that ended its last turn without its line while GitHub shows no result of its last
+ * work. An answer of the Owner shows nowhere but in that line. A fix shows as a head with no REVIEW
+ * yet (a push, or XIN XEM LẠI). Any other work does not show while the next step, `next`, is that
+ * child's again; with no work remembered, that alone tells.
+ */
+function owing(state, { silent, work, answering }, next) {
+  const answered = ROLES.find((role) => silent(role) && answering(role));
+  if (answered) return answered;
+  if (FIXES.includes(work) && silent('coding') && state.pr?.state === 'OPEN' && state.review)
+    return 'coding';
+  return next.role && silent(next.role) && (!work || WORK[work] === next.role) ? next.role : null;
+}
+
+/** That child is nudged once, before any other work, then the Owner is asked. */
+function nudged(next, state, ctx) {
+  const role = owing(state, ctx, next);
+  if (!role) return next;
+  const name = ctx.names[role];
+  const why = `${name} dừng mà không có dòng AUTO-CHILD, và kết quả chưa có trên GitHub`;
+  if (ctx.tried('nudge')) return ask('ask-silent', `${why}; đã nhắc một lần`, why);
+  return {
+    step: 'nudge',
+    child: name,
+    clear: false,
+    do: `Nhắc ${name} một lần: "Kết thúc lượt bằng đúng một dòng AUTO-CHILD theo brief".`,
+    wait: ctx.childWait(runningWait(role, state, ctx)),
+    why,
   };
 }
 
@@ -225,10 +263,14 @@ function waitChild(state, { children, idle, names, childWait }) {
  * The second reviewer, before the table: started for a head with no run (M17, M20, M22), once the
  * coding session writes nothing more to the PR: a write while it runs fails the run ("GitHub lệch").
  */
-function dispatch(state, { idle, asks, children }) {
+function dispatch(state, { idle, asks, silent, children, work, answering }) {
   const { pr, second, secondStart } = state;
   if (pr?.state !== 'OPEN' || !pr.code || second?.code !== 'none' || secondStart) return null;
   if (!idle('coding') || asks('coding') || !children.coding.seen) return null;
+  if (silent('coding') && answering('coding')) return null;
+  // agy: a run of the coding conversation was cut, its line is none or that of the run before.
+  const cut = state.quota || state.runFailed;
+  if (cut && (silent('coding') || { ...WORK, ...ANSWERS }[work] === 'coding')) return null;
   const reviewer = nextReviewer(state);
   return { reviewer, command: start(state.pipeline, pr.number, reviewer) };
 }
@@ -281,13 +323,20 @@ const CAUSES = {
   ledger: () => 'PR sổ chưa mở hay sai số',
 };
 
-/** A result reported that GitHub does not show: wait once, look for the cause, ask. */
-function unseen(state, { children, idle, names, tried }) {
-  const role = ROLES.find((r) => idle(r) && !children[r].seen);
+/**
+ * A result reported that GitHub does not show, or a PR that no longer closes the Issue (its body
+ * lost the line): wait once, look for the cause, ask.
+ */
+function unseen(state, { children, idle, names, tried, childWait }) {
+  const { pr, issue, unlinkedPr } = state;
+  const role = ROLES.find((r) => idle(r) && (!children[r].seen || (r === 'coding' && unlinkedPr)));
   if (!role) return null;
-  const { pr, issue } = state;
-  const { line, result } = children[role];
-  const why = `${names[role]} báo "${line}" mà GitHub chưa thấy`;
+  const { line } = children[role];
+  const lost = role === 'coding' && unlinkedPr;
+  const result = lost ? 'pr' : children[role].result;
+  const why = lost
+    ? `PR #${unlinkedPr} của ${names[role]} đang mở mà không đóng Issue #${issue}`
+    : `${names[role]} báo "${line}" mà GitHub chưa thấy`;
   const fix = pr?.state === 'OPEN' && ['pushed', 'again'].includes(result);
   const wait = fix ? `fix ${pr.number} --not ${short(pr.head)} --timeout 15` : 'sleep --timeout 1';
   const stale = ' Lệnh chờ ra mã 3 `PR head stale` thì đóng, mở lại PR (§4, head của PR kẹt).';
@@ -306,7 +355,7 @@ function unseen(state, { children, idle, names, tried }) {
       child: names[role],
       clear: false,
       do: `Tìm nguyên nhân (thường là ${CAUSES[result](issue)}), nhắc ${names[role]} sửa.`,
-      wait,
+      wait: childWait(wait),
       why,
     };
   return ask('ask-unseen', `${why}, đã nhắc`, why);
@@ -334,6 +383,11 @@ function noPr({ issue, issueState, pr }, { send }) {
   });
 }
 
+const TO_MAIN = [
+  'git -C C:/workspace/Project-2C fetch origin',
+  'git -C C:/workspace/Project-2C-auto checkout --detach origin/main',
+];
+
 function closed({ issue, issueState, pr }, { auto, tried }) {
   if (pr.state === 'MERGED' && issueState === 'OPEN') {
     const why = `PR #${pr.number} đã merge mà Issue #${issue} còn mở: chưa xong (§2)`;
@@ -349,7 +403,8 @@ function closed({ issue, issueState, pr }, { auto, tried }) {
   if (pr.state === 'MERGED')
     return {
       step: 'next-issue',
-      run: 'git -C C:/workspace/Project-2C fetch origin && git -C C:/workspace/Project-2C-auto checkout --detach origin/main',
+      // agy runs it in Windows PowerShell 5.1, which has no &&.
+      run: auto ? TO_MAIN.join(' && ') : `${TO_MAIN[0]}; if ($?) { ${TO_MAIN[1]} }`,
       do: `Issue #${issue} xong${auto ? '' : ', dọn conversation và trạng thái của nó'}. Làm tiếp nhịp cho Issue kế; hết hàng thì gọi lệnh này với \`so\`.`,
       wait: null,
       why: `PR #${pr.number} đã merge`,
@@ -378,6 +433,12 @@ function openPr(state, ctx, started) {
         ? `Người review thứ hai: ${TITLE[reviewer]}.`
         : 'PR chỉ docs: không có người review thứ hai.',
     });
+  if (review === 'odd')
+    return ask(
+      'ask-verdict',
+      `trích dòng đầu của REVIEW ${at}: không phải PASS hay CHANGES`,
+      'không rõ kết luận của REVIEW',
+    );
   if (!review) return giveReview(`chưa có REVIEW hợp lệ cho ${at}; không chờ CI (luật 1)`);
 
   // Before the final REVIEW is looked at: the report it checked counts only once the run of this
@@ -454,10 +515,18 @@ function openPr(state, ctx, started) {
       ),
       run: null,
     };
+  if (!pr.risk)
+    return ask(
+      'ask-risk',
+      `PR #${n} không có nhãn \`risk:*\`, REVIEW cũng không ghi mức: mức nào`,
+      '`--owner` chỉ dùng khi biết mức là med hay high (§4)',
+    );
+  if (state.behind)
+    return fix('sync-main', '§3.8', '`merge-pr` từ chối: `main` có commit code sau bản CI đã test');
   return {
     step: 'merge',
     run: `node tools/merge-pr.mjs ${n}${pr.risk === 'low' ? '' : ' --owner'}`,
-    do: 'Merge từ C:/workspace/Project-2C-auto vừa đưa về origin/main (§4), rồi làm tiếp nhịp ngay. `merge-pr` từ chối thì theo §4.',
+    do: 'Merge từ C:/workspace/Project-2C-auto vừa đưa về origin/main (§4), rồi làm tiếp nhịp ngay. `merge-pr` từ chối vì `main` có commit code mới thì gọi lại lệnh này với --behind; lý do khác thì theo §4.',
     wait: null,
     why: `REVIEW cuối PASS ${at}, CI xanh`,
   };
@@ -485,34 +554,13 @@ function agyRun({ pipeline, quota, runFailed }, when) {
   return null;
 }
 
-/**
- * Work about to go to a child that ended its last turn without its line. When the work at hand began
- * with that child, it is that work, not on GitHub yet: the child is nudged once instead, then the
- * Owner is asked. Work that began with another child since shows that turn's result was there.
- */
-function nudged(step, state, { silent, names, childWait, tried }) {
-  if (!step.role || !silent(step.role)) return step;
-  const began = (state.last ?? []).find((s) => Object.hasOwn(BEGINS, s));
-  if (began && BEGINS[began] !== step.role) return step;
-  const why = `${names[step.role]} dừng mà không có dòng AUTO-CHILD, và kết quả chưa có trên GitHub`;
-  if (tried('nudge')) return ask('ask-silent', `${why}; đã nhắc một lần`, why);
-  return {
-    step: 'nudge',
-    child: names[step.role],
-    clear: false,
-    do: `Nhắc ${names[step.role]} một lần: "Kết thúc lượt bằng đúng một dòng AUTO-CHILD theo brief".`,
-    wait: childWait(step.wait ?? 'sleep --timeout 5'),
-    why,
-  };
-}
-
-const done = (step, { last }, before = null) => ({
+const done = ({ keep, ...step }, { last }, before = null) => ({
   child: null,
   clear: null,
   brief: null,
   run: null,
   before,
-  last: remember(last ?? [], step.step),
+  last: remember(last ?? [], keep ?? step.step),
   ...step,
 });
 
@@ -553,9 +601,10 @@ export const endedStep = () =>
 /**
  * The one step of this beat for the Issue at work: the first row that fits. `state`:
  * `pipeline`, `issue`, `issueState`; `pr` null or { number, state, head, code, risk, fence },
- * `severalPrs` the numbers when more than one is open; `review`, `final` ('pass' | 'changes' | null)
- * and `ci` ('green' | 'red' | 'running') of its head, `again` a XIN XEM LẠI for it after its REVIEW,
- * `branchAhead` its branch at another SHA; `second` null (a docs-only PR) or { code: 'done' |
+ * `severalPrs` the numbers when more than one is open, `unlinkedPr` the open one the coding session
+ * named that does not close the Issue; `review`, `final` ('pass' | 'changes' | 'odd' | null) and
+ * `ci` ('green' | 'red' | 'running') of its head, `again` a XIN XEM LẠI for it after its REVIEW,
+ * `branchAhead` its branch at another SHA, `behind` when merge-pr refused it for main; `second` null (a docs-only PR) or { code: 'done' |
  * 'failed' | 'running' | 'none' | 'switch', reviewer, text, stopped } as secondReviewState reads it;
  * `newest` the reviewer of the newest run on the machine, `first` the one of the batch until its
  * first start; `rerun` (rerunOf); `secondStart` 'busy' or 'refused' when the command this printed
@@ -566,14 +615,14 @@ export const endedStep = () =>
 export function nextStep(state) {
   const ctx = context(state);
   const started = dispatch(state, ctx);
-  const step = firstOf([
-    () => early(state, ctx),
-    () => unseen(state, ctx),
-    () => noPr(state, ctx),
-    () => closed(state, ctx),
-    () => openPr(state, ctx, started),
-  ]);
-  return done(nudged(step, state, ctx), state, started?.command);
+  const rows = () =>
+    firstOf([
+      () => unseen(state, ctx),
+      () => noPr(state, ctx),
+      () => closed(state, ctx),
+      () => openPr(state, ctx, started),
+    ]);
+  return done(early(state, ctx) ?? nudged(rows(), state, ctx), state, started?.command);
 }
 
 /**
@@ -584,11 +633,11 @@ export function nextStep(state) {
  */
 export function ledgerStep(state) {
   const ctx = context(state);
-  const step = early(state, ctx) ?? unseen(state, ctx) ?? ledgerRow(state, ctx);
-  return done(nudged(step, state, ctx), state);
+  const rows = () => unseen(state, ctx) ?? ledgerRow(state, ctx);
+  return done(early(state, ctx) ?? nudged(rows(), state, ctx), state);
 }
 
-function ledgerRow({ collect, ledger, openLedger }, { children, send }) {
+function ledgerRow({ collect, ledger, openLedger }, { children, send, auto }) {
   const { docs } = children;
   const merge = (number, why) => ({
     step: 'merge-ledger',
@@ -604,7 +653,7 @@ function ledgerRow({ collect, ledger, openLedger }, { children, send }) {
   if (collect === 'clear')
     return {
       step: 'end',
-      do: 'In bảng tóm tắt đợt, rồi dòng kết thúc (§7). agy: xóa `docsProposal` trong state.json.',
+      do: `${auto ? '' : 'Dọn `docsBatchConversationIds` (§0.3), xóa `docsProposal` trong state.json. '}In bảng tóm tắt đợt, rồi dòng kết thúc (§7).`,
       wait: null,
       why: 'mọi PR đã merge đều vào sổ',
     };
@@ -631,15 +680,20 @@ function ledgerRow({ collect, ledger, openLedger }, { children, send }) {
 }
 
 export const USAGE = `Usage: node tools/pipeline-next.mjs <auto|agy> <issue|so> [options]
-  --coding|--review|--docs <line>   last line of that child, "" when it is no AUTO-CHILD line;
-                                    left out: no work yet
+  --coding|--review|--docs <line>   last line of that child, '' when it is no AUTO-CHILD line;
+                                    left out: no work yet. In single quotes, cut after CẦN OWNER or
+                                    KHÔNG ĐỒNG Ý: the rest is not read, and a shell would run what
+                                    it has in backticks
   --running <coding|review|docs>    the child that runs now
-  --answered <coding|review|docs>   the child whose last line the Owner's answer already went to
-  --last <step>[,<step>]            as the line "nhịp sau" of the last output says, for the next
-                                    Issue and for so too; it holds no wait and no question
+  --answered <coding|review|docs>   the child that got the Owner's answer, until it ends a turn
+                                    with a new AUTO-CHILD line
+  --last <step>[,<step>]            word for word what the line "nhịp sau" of the last output says,
+                                    for the next Issue and for so too
   --first <neon|gpt>                until the first start of the batch: neon, or gpt when /goal
                                     chooses GPT; never left out before that start
   --second <busy|refused>           the start this printed last did not run
+  --behind                          the merge-pr this printed last refused: main has code commits
+                                    newer than what CI tested
   --quota <waiting|open>            agy: activeRun waits for its quota, or may go on
   --run-failed                      agy: the last agy -p failed for another reason
   --ended                           the batch printed the line that ends it (done, or stopped)`;
@@ -651,7 +705,7 @@ const CHOICES = {
   '--second': ['secondStart', ['busy', 'refused']],
   '--quota': ['quota', ['waiting', 'open']],
 };
-const SWITCHES = { '--run-failed': 'runFailed', '--ended': 'ended' };
+const SWITCHES = { '--behind': 'behind', '--run-failed': 'runFailed', '--ended': 'ended' };
 
 export function parseArgs(argv) {
   const [pipeline, target, ...rest] = argv;
@@ -668,6 +722,7 @@ export function parseArgs(argv) {
     secondStart: null,
     quota: null,
     runFailed: false,
+    behind: false,
     ended: false,
   };
   for (let i = 0; i < rest.length; i += 2) {
