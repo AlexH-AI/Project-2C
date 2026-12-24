@@ -37,7 +37,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
 
 ## Quy tắc Owner đã chốt
 
-- **Code đóng băng tới khi phát hành v1.0** (M13, K49): code chỉ đổi để sửa vấn đề chặn phát hành; không thêm hành vi, refactor hay công cụ pipeline. Owner đã mở cho đợt phản hồi dùng thử, bản Mac và các việc tài liệu, pipeline của M21; việc khác phải được Owner duyệt (G1).
+- **Code đóng băng tới khi phát hành v1.0** (M13, K49): code chỉ đổi để sửa vấn đề chặn phát hành; không thêm hành vi, refactor hay công cụ pipeline. Owner đã mở cho ghi chú của sổ (M14, M23), đợt phản hồi dùng thử, bản Mac và các việc tài liệu, pipeline của M21; việc khác phải được Owner duyệt (G1).
 - **Nhãn UI hiểu theo nghĩa thường:** danh sách, bộ lọc, số đếm khớp đúng nghĩa của nhãn tiếng Việt và dòng mẫu trong mockup ("Các lần hẹn trước" = hôm nay trở về trước, không gồm lịch tương lai). Trái nhãn là lỗi, không phải phương án để hỏi; chỉ hỏi khi nhãn và mockup thật sự mâu thuẫn.
 - **Dữ liệu hiện là giả lập:** siết một luật thì áp ở mọi nơi (lệnh + kiểm khi nhập backup), Owner nạp lại dữ liệu. Không viết migration, cảnh báo hay UI cho dữ liệu cũ sai. Xem lại khi có đồng bộ hoặc dữ liệu khách hàng thật.
 - **Một nơi cho mỗi quyết định** (M21, M23): lời kể ở comment "Quyết định Owner (<dd/mm/yyyy>): …" của Issue / PR liên quan (quyết định nói trong chat thì Claude đăng trước). Repo chỉ giữ luật: quy trình ở phụ lục ADR-0001, thiết kế ở ADR hay spec của vùng, sản phẩm và lịch phát hành một dòng ≤ 300 ký tự ở `docs/PROJECT-STATE.md`. Nơi khác chỉ trỏ mã. Duyệt bảng Issue, thứ tự hàng, nhãn sổ, cỡ PR: không ghi vào repo. Không mở Issue chỉ để ghi quyết định.
@@ -54,7 +54,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
 2. **Nhánh** `task/T-xxx-slug` từ `main` (hoặc từ nhánh phase đang mở). Đầu task chạy `node tools/notes-for.mjs <issue>`: gộp mọi mục mang nhãn của task và mục `[khi sửa file]` ở file mình sửa (tính vào cỡ); mục mang nhãn việc khác thì ghi "để lại → <nhãn>". Luật nhãn: đầu mục OPEN của sổ (M14, M23).
 3. **TDD:** test đỏ → code → test xanh, `pnpm verify` xanh trước khi commit. Test chấp nhận của Issue là seam đã thống nhất, chỉ hỏi khi cần seam ngoài Issue. Skill `tdd` là chuẩn, `superpowers:test-driven-development` bổ sung kỷ luật; refactor ngay trong vòng khi test còn xanh (ADR-0012).
 4. **PR** theo mẫu, điền đủ các mục: "Ghi chú OPEN liên quan" theo `node tools/notes-for.mjs --diff`; PR sửa phát hiện (Issue có "Ngân sách") thêm ba mục của mẫu. PR code không chuyển mục của sổ.
-   - **Review ở phiên mới, context sạch**, song song với CI (M15), trong worktree `C:\workspace\Project-2C-review` (phiên thứ hai: `-review-2`), chỉ đọc, không commit. Owner gõ "review PR #N" → skill `review-pr` (ADR-0017); không gọi `code-review` trực tiếp.
+   - **Review ở phiên mới, context sạch**, song song với CI (M15), trong worktree `C:\workspace\Project-2C-review` (phiên thứ hai: `-review-2`; mỗi worktree một phiên tại một thời điểm), chỉ đọc, không commit. Owner gõ "review PR #N" → skill `review-pr` (ADR-0017); không gọi `code-review` trực tiếp.
    - Code chỉ làm ở checkout chính hoặc worktree của task.
 5. **Merge** luôn bằng `node tools/merge-pr.mjs <N>` (`--merge` khi có PR xếp chồng, `--owner` khi Owner bảo merge, `--dry-run` để xem trước); lệnh kiểm mọi điều kiện, merge rồi dọn nhánh. Trạng thái: `node tools/pr-status.mjs <N>`.
    - Cần `REVIEW: PASS` và CI xanh trên **đúng head**; head đổi thì review lại. `risk:low` → Claude tự merge; mức khác chờ Owner. Sửa tối đa 2 vòng rồi G8.

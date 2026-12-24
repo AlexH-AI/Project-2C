@@ -145,7 +145,7 @@ const VERDICTS = ['success', 'failure'];
  * tells nothing of a push, so the wait goes on as before PR #1104. Any other failed read (no
  * network, gh down) is thrown, for waitFor to count.
  */
-function readBranch(branch) {
+export function readBranch(branch) {
   try {
     return branch();
   } catch (error) {
@@ -474,10 +474,14 @@ export function newestRealRun(states) {
   return run && { reviewer: run.reviewer, pr: run.pr, head: run.head, startedAt: run.startedAt };
 }
 
-/** The open PR that closes `issue`, from `gh pr list --json closingIssuesReferences`. */
+/**
+ * The open PR that closes `issue`, from `gh pr list --json closingIssuesReferences`. Not one from a
+ * fork: the repo is public, and no pipeline works on a PR of a stranger (T-685).
+ */
 export function prForIssue(prs, issue) {
-  const found = prs.filter((p) =>
-    (p.closingIssuesReferences ?? []).some((ref) => ref.number === issue),
+  const found = prs.filter(
+    (p) =>
+      !p.isCrossRepository && (p.closingIssuesReferences ?? []).some((ref) => ref.number === issue),
   );
   if (found.length === 0) return { done: false, text: `no open PR closes #${issue} yet` };
   if (found.length > 1) {
