@@ -623,7 +623,7 @@ Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2075; Owner duyệ
 
 - **Số đo** (`main` `1701f9d0`, ký tự): skill `auto-issues` 79.634, `agy-issues` 66.324, `review-pr` 27.065; riêng mục chọn bước của `auto-issues` 33.000. Spec phản hồi dùng thử 206.756, một file cho mười miền.
 - **Luật:**
-  1. **`SKILL.md`** chỉ giữ đường đi của mọi lần chạy. Phần chỉ dùng cho một loại việc hay một ca hiếm ở `references/` của skill đó; `SKILL.md` nêu lúc nào phải đọc file nào. Trần **20.000 ký tự** mỗi `SKILL.md`, **9.000** mỗi file `.claude/rules/`: `merge-pr` chặn ở head của PR (`SIZE_LIMITS` của `tools/pr-core.mjs`), kể cả khi Owner bảo merge. Chạm trần thì dời hay bỏ chữ, nâng trần là đổi phụ lục này (như M24).
+  1. **`SKILL.md`** chỉ giữ đường đi của mọi lần chạy. Phần chỉ dùng cho một loại việc hay một ca hiếm ở `references/` của skill đó; `SKILL.md` nêu lúc nào phải đọc file nào. Trần **20.000 ký tự** mỗi `SKILL.md`, **9.000** mỗi file `.claude/rules/` (cả thư mục con): `merge-pr` chặn ở head của PR (`SIZE_LIMITS` của `tools/pr-core.mjs`), kể cả khi Owner bảo merge. Chạm trần thì dời hay bỏ chữ, nâng trần là đổi phụ lục này (như M24).
   2. **Bước tiếp của pipeline** do `node tools/pipeline-next.mjs` quyết. Đổi luật chọn bước là đổi code có test, không thêm hàng bảng hay ví dụ vào skill. Lệnh thuộc rào "không tự sửa" của hai pipeline.
   3. **Spec theo miền:** đợt phản hồi dùng thử ở `docs/design/phan-hoi/`, mỗi miền một file, số mục giữ của spec chung; file cũ là bảng tra "mục → file". Miền mới là file mới, không nối dài file chung.
   4. **Cách làm mỏng:** dời nguyên văn trước, kiểm bằng script rằng không mất dòng nào, rồi mới viết gọn phần còn lại, có bảng đối chiếu. Một luật còn hiệu lực có thể nằm cuối một đoạn lịch sử (review #2074).
@@ -662,7 +662,7 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. "Issue xong khi PR sổ đã merge" và PR sổ sau từng PR của `docs-ses` sửa bởi M23 (luật 5): Issue xong khi PR đã merge, một PR sổ ở cuối đợt. |
 | M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. PR sổ: như M18, sửa bởi M23 (luật 5). Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
 | M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). |
-| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8). Gạch "Sau G7": Owner đổi thành trước G7; phần `CLAUDE.md` và trần cỡ làm ở M24. |
+| M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8). Gạch "Sau G7": Owner đổi thành trước G7; phần `CLAUDE.md` và trần cỡ làm ở M24, phần còn lại ở M25. |
 | M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
 | M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Còn hiệu lực, đủ chín luật (1–4 từ PR của T-666 #2037, 5–9 từ PR của T-667 #2038). |
 | M24 | File nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ; bản đồ export là lệnh | Còn hiệu lực (từ PR của T-682 #2071, T-683 #2072). |

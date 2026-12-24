@@ -103,7 +103,7 @@ export function longDecisions({ patch, text }) {
 const SIZE_LIMITS = [
   [/^CLAUDE\.md$/, 12000],
   [/^\.(?:claude|agents)\/skills\/[^/]+\/SKILL\.md$/, 20000],
-  [/^\.claude\/rules\/[^/]+\.md$/, 9000],
+  [/^\.claude\/rules\/.+\.md$/, 9000], // Claude Code loads the ones in a folder of it too
 ];
 
 /** The most characters `path` may have at the head of a PR, null when it has no limit. */

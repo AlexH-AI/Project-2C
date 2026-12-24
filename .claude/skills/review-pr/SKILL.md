@@ -14,7 +14,7 @@ description: Review a Project-2C pull request by number, choosing the review tie
 
 ### Nơi review: worktree `Project-2C-review` (ADR-0017 phụ lục)
 
-- Mọi review chạy trong worktree cố định `C:\workspace\Project-2C-review`, đặt **ngoài** checkout chính để `eslint .`, Prettier và `git status` của checkout chính không quét bản sao repo. Nếu phiên đang ở chỗ khác → chuyển thư mục phiên về đó trước. Phiên ở đây có memory Claude riêng (theo đường dẫn); vậy là đúng ý context sạch.
+- Mọi review chạy trong worktree cố định `C:\workspace\Project-2C-review`, đặt **ngoài** checkout chính để `eslint .`, Prettier và `git status` của checkout chính không quét bản sao repo. Phiên mở ở `Project-2C-review-2` (cho phiên review thứ hai) thì ở lại đó; đang ở chỗ khác → chuyển thư mục phiên về đây trước. Phiên ở đây có memory Claude riêng (theo đường dẫn); vậy là đúng ý context sạch.
 - Worktree này **chỉ để review**: luôn detached HEAD, không tạo nhánh, không commit, không sửa file. Code chỉ làm ở checkout chính `C:\workspace\Project-2C` hoặc worktree của task. Phiên review không bao giờ đổi nhánh của checkout chính (phiên khác có thể đang dùng).
 - Đưa worktree về đúng code cần review (sau bước 1 khi đã có `headRefOid`). Mọi lệnh dưới chạy **bên trong** `C:\workspace\Project-2C-review`; `pnpm install` chạy nhầm ở checkout chính sẽ cài cho checkout chính:
 
@@ -25,7 +25,7 @@ description: Review a Project-2C pull request by number, choosing the review tie
   pnpm install --frozen-lockfile          # chỉ khi lockfile đổi
   ```
 
-- Máy chưa có worktree này, hay đang có phiên review khác chạy (phiên thứ hai dùng `C:\workspace\Project-2C-review-2`, mỗi worktree một phiên một lúc): [references/worktree.md](references/worktree.md).
+- Máy chưa có worktree này, hay đang có phiên review khác chạy (mỗi worktree một phiên một lúc): [worktree.md](references/worktree.md).
 - Chốt chặn: trước khi đăng comment, chạy `git rev-parse HEAD` và so với `headRefOid`. Nếu khác, tức là có phiên khác đã đổi worktree. Khi đó đọc lại mọi file đã dùng làm bằng chứng bằng `git show <headRefOid>:<path>` rồi mới kết luận, và ghi việc này vào comment.
 - Vòng sửa sau review:
   1. Phiên review chỉ đọc và đăng comment.
@@ -94,7 +94,7 @@ Review chạy song song với CI (M15): không chờ CI xanh mới review. Merge
 - mục mang nhãn đích của việc khác ghi "để lại → <nhãn>" → lý do đủ, không gợi ý gộp (luật nhãn đích: đầu mục OPEN của sổ, `CLAUDE.md` "Quy trình một task" bước 2, M14, M23);
 - mục mang nhãn của chính Issue (`[T-… #<issue>]`) phải "đã sửa". Để lại mà không nêu nhãn đích mới cùng loại (vượt cỡ, cần cổng) → **chặn**, loại (a). Mục của Issue mà không trùng file: nhóm "Mang nhãn của Issue" của `node tools/notes-for.mjs <issue>`, áp cùng luật.
 
-**PR sửa phát hiện** (T-386): PR đóng Issue có mục "Ngân sách" được điền. Đọc [references/pr-sua-phat-hien.md](references/pr-sua-phat-hien.md) và kiểm thêm ba mục của thân PR, cỡ so ngân sách: thiếu hay không khớp là **chặn**. Mục đó trống (`_No response_`, "Không", "—") hay không có → bỏ qua.
+**PR sửa phát hiện** (T-386): PR đóng Issue có mục "Ngân sách" được điền. Đọc [pr-sua-phat-hien.md](references/pr-sua-phat-hien.md) và kiểm thêm ba mục của thân PR, cỡ so ngân sách: thiếu hay không khớp là **chặn**. Mục đó trống (`_No response_`, "Không", "—") hay không có → bỏ qua.
 
 ### B. Trục Standards
 
@@ -144,7 +144,7 @@ Mọi mức gọi Skill `code-review` (ADR-0017), với args:
 - Có ít nhất một mục chặn → `REVIEW: CHANGES`. Ngược lại → `REVIEW: PASS` (có thể "kèm ghi chú").
 - Không gộp và không xếp hạng lẫn nhau giữa các trục.
 
-Mẫu comment (`gh pr comment <N> --body-file <file tạm>`):
+Mẫu comment (`gh pr comment <N> --body-file <file tạm>`; PR của pipeline thêm dòng `Neon:` / `GPT:`, xem §5):
 
 ```
 REVIEW: PASS | CHANGES
@@ -175,6 +175,6 @@ Trục nào không có mục thì ghi "Không có phát hiện". Mục không ch
 - `REVIEW: PASS` mà CI trên head còn chạy: không chờ CI trong phiên review, không poll. Báo Owner "PASS, CI còn chạy". Khi CI xanh, Owner hay một phiên sau chạy `merge-pr` (lệnh tự kiểm CI và SHA của PASS).
 - `REVIEW: PASS` mà CI trên head đỏ: báo Owner. Phiên code sửa CI và push; head mới làm PASS hết giá trị, nên head đó được review lại ở phiên sạch (dòng "Trước khi merge" ở dưới).
 - Còn lại → báo Owner: kết luận, số mục mỗi trục, mục chặn nặng nhất.
-- **PR của pipeline** (tin giao việc có dòng `[auto-issues]` / `[agy-issues]`, hay thân PR có dòng `Phiên code: … (auto-issues)` / `(agy-issues)`): đọc [references/pr-cua-pipeline.md](references/pr-cua-pipeline.md) **trước khi kết luận**. Ở đó có dòng `Neon:` / `GPT:` của mẫu §4 mà `merge-pr` đòi, và ba đoạn "Phiên con của pipeline `auto-issues`", "PR của pipeline làm tay", "Kiểm báo cáo của người review thứ hai".
+- **PR của pipeline** (tin giao việc có dòng `[auto-issues]` / `[agy-issues]`, hay thân PR có dòng `Phiên code: … (auto-issues)` / `(agy-issues)`): đọc [pr-cua-pipeline.md](references/pr-cua-pipeline.md) **trước khi kết luận**. Ở đó có dòng `Neon:` / `GPT:` mà `merge-pr` đòi, và ba đoạn "Phiên con của pipeline `auto-issues`", "PR của pipeline làm tay", "Kiểm báo cáo của người review thứ hai".
 - **Phiên review không commit, không push, không sửa code** — kể cả sửa "nhỏ" cho mục vừa báo (P-1). Sửa là việc của phiên code; comment không bao giờ ghi "đã sửa trong PR" thay cho một vòng review mới.
 - **Trước khi merge** (Claude tự merge hoặc Owner bảo merge): `headRefOid` phải trùng SHA trong comment `REVIEW: PASS` mới nhất (`node tools/pr-status.mjs <N>` in cả hai; `merge-pr.mjs` từ chối khi lệch). Head đã đổi sau PASS (thêm commit, rebase, cập nhật base) → **review lại** diff từ SHA đã PASS tới head mới, ở phiên sạch, rồi mới merge.

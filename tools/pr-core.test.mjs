@@ -432,6 +432,7 @@ describe('mergeBlockers: the files loaded on their own stay small (T-682, T-686)
     ['.claude/skills/review-pr/SKILL.md', 20000],
     ['.agents/skills/agy-issues/SKILL.md', 20000],
     ['.claude/rules/ci.md', 9000],
+    ['.claude/rules/frontend/forms.md', 9000],
   ])('%s: blocks over %i characters at the head, the Owner asking or not', (path, max) => {
     expect(sizeLimit(path)).toBe(max);
     expect(at(long(path, max))).toEqual([]);
