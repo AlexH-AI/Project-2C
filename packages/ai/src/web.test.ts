@@ -40,6 +40,7 @@ const start = (profile: AnalysisProfile = PROFILE) => {
     kycVersionId: 'version-7',
     profile,
     today: TODAY,
+    language: 'vi',
   });
   if (started.kind !== 'session') throw new Error(`blocked: ${started.state}`);
   return started;
@@ -129,16 +130,24 @@ describe('the web@1 message', () => {
       [PROFILE, analysisPrompt],
       [DISCOVERY, discoveryPrompt],
     ] as const) {
-      const input = buildAnalysisInput(profile, evaluateKycGate(profile.facts), TODAY)!;
+      const input = buildAnalysisInput(profile, evaluateKycGate(profile.facts), TODAY, {
+        language: 'vi',
+      })!;
       const message = wrapper!
         .replace('{prompt}', () => prompt.system)
         .replace('{input}', () => JSON.stringify(input));
 
-      expect(buildWebMessage(input)).toBe(message);
+      expect(buildWebMessage(input, 'vi')).toBe(message);
       expect(start(profile)).toEqual({
         kind: 'session',
         message,
-        session: { customerId: 'customer-1', kycVersionId: 'version-7', input, attempts: [] },
+        session: {
+          customerId: 'customer-1',
+          kycVersionId: 'version-7',
+          input,
+          language: 'vi',
+          attempts: [],
+        },
       });
     }
   });
@@ -169,6 +178,7 @@ describe('the web@1 message', () => {
       kycVersionId: 'version-7',
       profile: { facts },
       today: TODAY,
+      language: 'vi',
     });
     expect(started).toEqual({ kind: 'blocked', state });
   });
@@ -219,7 +229,7 @@ describe('checkWebAnswer', () => {
     });
     if (first.kind !== 'retry') return;
     // "Copy yêu cầu sửa" copies the G5 §5 message, the same as the retry sent to OpenCode.
-    expect(first.retryMessage).toBe(retryMessage(first.issues));
+    expect(first.retryMessage).toBe(retryMessage(first.issues, 'vi'));
     expect(first.retryMessage).toContain(
       '- V2 tại painPoints[0].evidence[0]: F99 không có trong đầu vào',
     );
@@ -606,7 +616,7 @@ describe('checkWebAnswer', () => {
     ['discovery', DISCOVERY, discoveryPrompt],
   ] as const)('does not accept the format example of the %s prompt', (_, profile, prompt) => {
     const { session } = start(profile);
-    const { issues } = checkAnalysisAnswer(session.input, prompt.system);
+    const { issues } = checkAnalysisAnswer(session.input, prompt.system, false, 'vi');
 
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.filter((issue) => issue.detail === 'không có chữ')).not.toEqual([]);

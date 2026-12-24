@@ -22,13 +22,13 @@ export interface CheckedAnswer {
 /**
  * Takes the first JSON block of `content` and checks it; no JSON is `null` for `check` (V1). An
  * answer `maxTokens` cut (`cut`) with no whole block is `CUT_ANSWERS` instead (spec §6.1), in the
- * language of the call: that of `check`, Vietnamese when left out, until A8f.
+ * language of the call: that of `check`.
  */
 export function checkAnswer(
   content: string,
   check: (parsed: unknown) => readonly ValidationIssue[],
-  cut = false,
-  language: Language = 'vi',
+  cut: boolean,
+  language: Language,
 ): CheckedAnswer {
   const json = extractJson(content, { cut });
   if (!json.found && cut) return { content, parsed: null, issues: [CUT_ANSWERS[language]] };

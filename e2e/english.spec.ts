@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { mockAnalysisOutput, mockDiscoveryOutput } from '../packages/ai/src/schema';
-import { KYC_CATEGORIES } from '../packages/domain/src/kyc-catalog';
-import { expect, pasteAsIs, test, type Locator, type Page } from './fixtures';
+import {
+  ENGLISH_PROMPT,
+  expect,
+  pasteAsIs,
+  pattern,
+  test,
+  type Locator,
+  type Page,
+} from './fixtures';
 import {
   asExe,
   gotoDemo,
@@ -70,32 +76,6 @@ async function vietnameseIn(page: Page, area: Locator) {
   });
   return (await vietnameseTextOn(page)).filter(({ text }) => shown.includes(text));
 }
-
-/**
- * The page in English but for the words of `data`, which are not the app's: what the RM typed or
- * pasted, and those of `packages/ai`, in Vietnamese until A8 (spec Phase 6 §3.6). A text found
- * fails once they are taken out of it and Vietnamese is still left, as a label around them would be.
- */
-async function expectEnglishPageBut(page: Page, place: string, data: readonly string[]) {
-  // Composed, and in one line, as `vietnameseTextOn` gives what it finds.
-  const longest = data
-    .map((words) => words.normalize('NFC').replace(/\s+/g, ' ').trim())
-    .sort((a, b) => b.length - a.length);
-  const left = (await vietnameseTextOn(page)).filter(({ text }) =>
-    isVietnamese(longest.reduce((rest, words) => rest.replaceAll(words, ''), text)),
-  );
-  expect(left, place).toEqual([]);
-}
-
-/**
- * The fixed sentences of the Mock's analyses (`packages/ai`), in Vietnamese until A8: every one,
- * with facts known and one hạng mục missing (a list of strategies keeps its first six).
- */
-const MOCK_SENTENCES = [mockAnalysisOutput, mockDiscoveryOutput].flatMap((output) =>
-  Object.values(output(['F1', 'F2', 'F3'], KYC_CATEGORIES.slice(0, 1))).flatMap((items) =>
-    (items as readonly { text: string }[]).map(({ text }) => text),
-  ),
-);
 
 /** Overview's comparison of the teams, a row per team. */
 const teamRows = (page: Page) => page.getByRole('main').getByRole('table').getByRole('row');
@@ -1024,9 +1004,53 @@ async function addEnglishNote(
   await expect(dialog).toBeHidden();
 }
 
-/** A note the Mock proposes from (it reads Vietnamese only, until A8), and what it proposes. */
-const NOTE_FOR_MOCK = 'Hai vợ chồng đã kết hôn, có 2 con đang học cấp 1.';
-const FROM_MOCK = [NOTE_FOR_MOCK, 'Đã kết hôn', 'kết hôn'];
+/** Runs AI extraction on the note `text` of the timeline: the note, with what the AI suggests. */
+async function extractFrom(page: Page, text: string) {
+  const timeline = page.getByRole('region', { name: 'Timeline' });
+  const noted = timeline.getByRole('listitem').filter({ hasText: text });
+  await noted.getByRole('button', { name: /^AI extraction/ }).click();
+  await expect(noted.getByRole('status')).toHaveText(
+    'AI extraction done: suggestions to confirm below.',
+  );
+  return noted;
+}
+
+/** The AI's suggestions under a note, one for each fact. */
+const suggestionsOf = (noted: Locator) =>
+  noted.getByRole('list', { name: 'AI suggestions' }).getByRole('listitem');
+
+/** Confirms the suggestion for `label` as a fact, the whole page read in between. */
+async function confirmSuggestion(page: Page, noted: Locator, label: string) {
+  const suggestion = suggestionsOf(noted).filter({ hasText: label });
+  await suggestion.getByRole('button', { name: 'Confirm' }).click();
+  const confirming = page.getByRole('dialog', { name: `+ Fact · ${label}` });
+  await expect(confirming).toContainText('From the note of 15/09/2026 · suggested by AI');
+  await expectEnglishPage(page, `Confirm fact, ${label}`);
+  await confirming.getByRole('button', { name: 'Confirm fact' }).click();
+  await expect(confirming).toBeHidden();
+}
+
+// A8f (Issue 2059): a note in English, asked in English: what the Mock reads in it becomes facts.
+test('AI extraction of a note in English: Married and the children, confirmed as facts', async ({
+  page,
+}) => {
+  const name = 'Morgan Wells';
+  await createEnglishCustomer(page, name);
+  const note = 'The customer is married and has 2 children.';
+  await addEnglishNote(page, name, [], note);
+  const noted = await extractFrom(page, note);
+  await expect(suggestionsOf(noted)).toHaveText([
+    /^AI suggests: Marital status: Married \("married"\)/,
+    /^AI suggests: Number of children: 2 \("2 children"\)/,
+  ]);
+  await expectEnglishPage(page, 'AI extraction, two suggestions');
+  await confirmSuggestion(page, noted, 'Marital status');
+  await confirmSuggestion(page, noted, 'Number of children');
+  const kyc = page.getByRole('region', { name: 'KYC facts' });
+  await expect(kyc).toContainText('Marital status: Married');
+  await expect(kyc).toContainText('Number of children: 2');
+  await expectEnglishPage(page, 'two facts confirmed from suggestions');
+});
 
 // G-14b (Issue 1820): the KYC card, the KYC note dialog and its refusals, a cốt lõi conflict and
 // its resolving, the KYC of the timeline and AI extraction with the Mock, on a new customer: the
@@ -1130,39 +1154,34 @@ test('the KYC card, its notes, a conflict and AI extraction in English: no Vietn
   await expectEnglishPage(page, 'a conflict resolved');
 
   // AI extraction with the Mock: a proposal (the other one matches a fact held), confirmed.
-  await addEnglishNote(page, name, [], NOTE_FOR_MOCK);
-  const timeline = page.getByRole('region', { name: 'Timeline' });
-  const noted = timeline.getByRole('listitem').filter({ hasText: NOTE_FOR_MOCK });
-  await noted.getByRole('button', { name: /^AI extraction/ }).click();
-  await expect(noted.getByRole('status')).toHaveText(
-    'AI extraction done: suggestions to confirm below.',
-  );
-  const proposals = noted.getByRole('list', { name: 'AI suggestions' }).getByRole('listitem');
-  await expect(proposals).toHaveText([/^AI suggests: Marital status: Đã kết hôn \("kết hôn"\)/]);
+  const divorced = 'The customer is divorced and has 2 children.';
+  await addEnglishNote(page, name, [], divorced);
+  const noted = await extractFrom(page, divorced);
+  await expect(suggestionsOf(noted)).toHaveText([
+    /^AI suggests: Marital status: Divorced \("divorced"\)/,
+  ]);
   await expect(noted).toContainText('1 suggestion matching a fact held is hidden.');
-  await expectEnglishPageBut(page, 'AI extraction, a proposal', FROM_MOCK);
-  await proposals.getByRole('button', { name: 'Confirm' }).click();
-  const confirming = page.getByRole('dialog', { name: '+ Fact · Marital status' });
-  await expect(confirming).toContainText('From the note of 15/09/2026 · suggested by AI');
-  await expectEnglishPageBut(page, 'Confirm fact', FROM_MOCK);
-  await confirming.getByRole('button', { name: 'Confirm fact' }).click();
-  await expect(confirming).toBeHidden();
-  await expect(kyc).toContainText('Marital status: Đã kết hôn');
-  await expectEnglishPageBut(page, 'a fact confirmed from a proposal', FROM_MOCK);
+  await expectEnglishPage(page, 'AI extraction, a proposal');
+  await confirmSuggestion(page, noted, 'Marital status');
+  await expect(kyc).toContainText('Marital status: Divorced');
+  await expectEnglishPage(page, 'a fact confirmed from a proposal');
 
   // Nothing found in a note in English.
   const plain = 'Wants a plan for an early retirement.';
   await addEnglishNote(page, name, [], plain);
-  const plainNote = timeline.getByRole('listitem').filter({ hasText: plain });
+  const plainNote = page
+    .getByRole('region', { name: 'Timeline' })
+    .getByRole('listitem')
+    .filter({ hasText: plain });
   await plainNote.getByRole('button', { name: /^AI extraction/ }).click();
   await expect(plainNote.getByRole('status')).toHaveText('The AI found no new facts in this note.');
-  await expectEnglishPageBut(page, 'AI extraction, nothing found', FROM_MOCK);
+  await expectEnglishPage(page, 'AI extraction, nothing found');
 });
 
 // G-14b (Issue 1820): KYC Intelligence before an analysis, after a discovery and an analysis by the
 // Mock, an older one viewed from its history, a ChatGPT web session refused then rejected, and the
 // AI of the customer in the details of an appointment (AppointmentAi): the whole page read each
-// time. What the Mock writes stays Vietnamese until A8.
+// time, what the Mock writes and the message of the app too (A8f, Issue 2059).
 test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and an appointment in English', async ({
   page,
 }) => {
@@ -1193,7 +1212,9 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
     panel.getByRole('region', { name: 'Behavioral Hypotheses' }).getByRole('listitem'),
   ).toContainText(['Evidence: F1, F2Evidence level: medium · 2 facts, latest 15/09/2026']);
   await expect(panel).toContainText('Missing category: Assets / AUM');
-  await expectEnglishPageBut(page, 'a discovery by the Mock', MOCK_SENTENCES);
+  await expect(panel).toContainText('The customer may be open to talking about the family');
+  await expect(panel).toContainText(pattern`kyc v2 · ${ENGLISH_PROMPT.discovery} · Mock · `);
+  await expectEnglishPage(page, 'a discovery by the Mock');
 
   // Six categories, among them goals and assets: an analysis, once the discovery is STALE.
   await addEnglishNote(page, name, [
@@ -1204,7 +1225,7 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
   await expect(panel).toContainText(
     'KYC changed in a core field since 15/09 — consider re-analyzing.',
   );
-  await expectEnglishPageBut(page, 'a discovery gone STALE', MOCK_SENTENCES);
+  await expectEnglishPage(page, 'a discovery gone STALE');
   await panel.getByRole('button', { name: 'Re-analyze' }).click();
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
     'Behavioral Hypotheses hypotheses, to be checked',
@@ -1215,39 +1236,46 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
     'Analysis history click a row to view',
   ]);
   await expect(panel).toContainText('Psychology:');
-  await expectEnglishPageBut(page, 'an analysis by the Mock', MOCK_SENTENCES);
+  await expect(panel).toContainText("The customer may put the family's stability first");
+  await expect(panel).toContainText(pattern`kyc v3 · ${ENGLISH_PROMPT.analysis} · Mock · `);
+  await expectEnglishPage(page, 'an analysis by the Mock');
   const rows = panel.getByRole('table', { name: 'Analysis history' }).getByRole('row');
   await rows.nth(2).getByRole('button').click();
   await expect(panel).toContainText(/Viewing the analysis of 15\/09 \d\d:\d\d · kyc v2/);
-  await expectEnglishPageBut(page, 'an older analysis viewed', MOCK_SENTENCES);
+  await expectEnglishPage(page, 'an older analysis viewed');
   await panel.getByRole('button', { name: '← Back to the latest' }).click();
 
   // ChatGPT web: the app's own message pasted back, then two answers with no JSON.
   await panel.getByRole('button', { name: 'Analyze with ChatGPT web' }).click();
   await expect(panel).toContainText('Message copied and ChatGPT opened');
-  await expectEnglishPageBut(page, 'a ChatGPT web session', MOCK_SENTENCES);
+  await expect(panel).toContainText(
+    pattern`kyc v3 · ${ENGLISH_PROMPT.webAnalysis} · snapshot 15\/09 `,
+  );
+  await expectEnglishPage(page, 'a ChatGPT web session');
   const check = panel.getByRole('button', { name: 'Check and save' });
-  // The message of the app, its prompt (G5) in Vietnamese until A8, pasted back into the box.
+  // The message of the app, its prompt in English, pasted back into the box.
   const message = await page.evaluate(() => window.web.copied.at(-1) ?? '');
+  expect(message).toMatch(/^This message has two parts/);
+  expect(message).toContain('"mode":"analysis","currency":"USD"');
   await panel.getByRole('textbox', { name: 'Paste answer' }).fill(message);
   await check.click();
   await expect(panel).toContainText("This is the app's message — copy ChatGPT's answer.");
-  await expectEnglishPageBut(page, "the app's message pasted back", [...MOCK_SENTENCES, message]);
+  await expectEnglishPage(page, "the app's message pasted back");
   await panel.getByRole('textbox', { name: 'Paste answer' }).fill('Sorry, I am not sure.');
   await check.click();
   await expect(panel).toContainText('The answer did not pass — 1 attempt left');
   await expect(panel.getByText('V1 · No valid JSON block', { exact: true })).toBeVisible();
-  await expectEnglishPageBut(page, 'a ChatGPT web answer refused once', MOCK_SENTENCES);
+  await expectEnglishPage(page, 'a ChatGPT web answer refused once');
   await panel.getByRole('textbox', { name: 'Paste answer (attempt 2 / 2)' }).fill('Still unsure.');
   await check.click();
   await expect(panel).toContainText(
     'The analysis of 15/09 was rejected: No valid JSON block (V1).',
   );
-  await expectEnglishPageBut(page, 'a ChatGPT web analysis rejected', MOCK_SENTENCES);
+  await expectEnglishPage(page, 'a ChatGPT web analysis rejected');
   await panel.getByRole('button', { name: 'See details' }).click();
   const report = page.getByRole('dialog', { name: /^Rejected analysis of 15\/09 \d\d:\d\d$/ });
   await expect(report).toContainText('2 attempts');
-  await expectEnglishPageBut(page, 'the report of a rejected analysis', MOCK_SENTENCES);
+  await expectEnglishPage(page, 'the report of a rejected analysis');
   await report.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(report).toBeHidden();
 
@@ -1268,7 +1296,7 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
   const detail = page.getByRole('complementary', { name: 'Appointment details' });
   await expect(detail.getByRole('heading', { name: 'KYC Intelligence' })).toBeVisible();
   await expect(detail).toContainText(/Evidence level: \w+ · \d+ facts?, latest 15\/09\/2026/);
-  await expectEnglishPageBut(page, 'the AI of an appointment', MOCK_SENTENCES);
+  await expectEnglishPage(page, 'the AI of an appointment');
 });
 
 // A8d (Issue 2057): the English sample set has the Mock analyses of an English call. The customer is
@@ -1281,7 +1309,7 @@ test('a sample customer with AI analyses in English: the latest CURRENT, an olde
   await page.getByRole('listbox', { name: 'Matching customers' }).getByRole('option').click();
   const panel = panelOf(page);
   await expect(panel.getByText('CURRENT', { exact: true }).first()).toBeVisible();
-  await expect(panel).toContainText(/kyc v\d+ · analysis-en@1 · Mock · /);
+  await expect(panel).toContainText(pattern`kyc v\d+ · ${ENGLISH_PROMPT.analysis} · Mock · `);
   await expect(panel).toContainText("The customer may put the family's stability first");
   await expect(panel).toContainText('For reference — not a conclusion');
   await expectEnglishPage(page, 'a sample customer with an analysis');

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AiMode } from './schema';
 import { NUL, ZWSP } from './test-support';
-import { validateOutput, type OutputCheckInput } from './validator';
+import { validateOutput as validateIn, type OutputCheckInput } from './validator';
+
+/** The check of a Vietnamese call; the words of an English one: `validator-english.test.ts`. */
+const validateOutput = (mode: AiMode, parsed: unknown, given?: OutputCheckInput) =>
+  validateIn(mode, parsed, given!, 'vi');
 
 const item = (text: string, ...evidence: string[]) => ({ text, evidence });
 
@@ -54,10 +58,11 @@ describe('validateOutput — V1', () => {
   it('needs the input whenever the mode may be analysis or discovery', () => {
     const mode = 'analysis' as AiMode;
     expect(validateOutput(mode, analysis(), input)).toEqual([]);
+    const without = (check: () => unknown) => expect(check).toThrow(TypeError);
     // @ts-expect-error V2–V6 cannot run without the input
-    expect(() => validateOutput(mode, analysis())).toThrow(TypeError);
+    without(() => validateIn(mode, analysis(), undefined, 'vi'));
     // @ts-expect-error same for a literal mode
-    expect(() => validateOutput('discovery', discovery())).toThrow(TypeError);
+    without(() => validateIn('discovery', discovery(), undefined, 'vi'));
   });
 
   it.each([

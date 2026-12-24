@@ -48,10 +48,11 @@ describe('prompts', () => {
   });
 
   it('lists one validator issue a line in the retry message (G5 §5)', () => {
-    const message = retryMessage([
+    const issues = [
       { code: 'V3', path: 'hypotheses[0].text', detail: 'có "xác suất"' },
       { code: 'V1', path: '$', detail: 'không có khối JSON' },
-    ]);
+    ] as const;
+    const message = retryMessage(issues, 'vi');
     expect(message).toBe(
       'Kết quả vừa rồi chưa đạt kiểm tra tự động với các lỗi sau:\n' +
         '- V3 tại hypotheses[0].text: có "xác suất"\n' +

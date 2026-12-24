@@ -150,14 +150,14 @@ export const CUT_ANSWER = CUT_ANSWERS.vi;
  * never the whole answer, so it takes no `input`. Any other mode needs it, also a mode typed
  * `AiMode` (`[M]` keeps the condition from distributing over the union, review #420); without it,
  * the call throws rather than skip V2–V6. `language` is that of the call: its lists V3–V6 run
- * (English G5 §3.1) and its words the issues have; Vietnamese when left out, until A8f.
+ * (English G5 §3.1) and its words the issues have.
  */
 export function validateOutput<M extends AiMode>(
   mode: M,
   parsed: unknown,
-  ...[input, language = 'vi']: [M] extends ['extraction']
-    ? [input?: undefined, language?: Language]
-    : [input: OutputCheckInput, language?: Language]
+  ...[input, language]: [M] extends ['extraction']
+    ? [input: undefined, language: Language]
+    : [input: OutputCheckInput, language: Language]
 ): ValidationIssue[] {
   const reasons = REASONS[language];
   if (parsed == null) return [{ code: 'V1', path: '$', detail: reasons.noJson }];
@@ -285,12 +285,12 @@ function quotable(text: string, language: Language): string {
  * both read as the app stores text (`quotable`: no invisible character, each run of white space
  * one space; DR6-199, G5 §16.4). Kept facts carry the value taken to the type of their trường
  * (`normalizeKycValue`). No V3–V6: a value is the KH's own words (spec §6.4). `language` is that of
- * the call, which reads the quotes and words the issues; Vietnamese when left out, until A8f.
+ * the call, which reads the quotes and words the issues.
  */
 export function filterExtraction(
   output: ExtractionOutput,
   input: ExtractionCheckInput,
-  language: Language = 'vi',
+  language: Language,
 ): { kept: ExtractedFact[]; dropped: ValidationIssue[] } {
   const reasons = REASONS[language];
   const note = quotable(input.note, language);

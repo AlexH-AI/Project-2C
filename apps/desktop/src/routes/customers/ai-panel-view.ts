@@ -468,12 +468,13 @@ export function webFailure({ failed }: AiPanelWeb) {
 
 /**
  * Mockup 4e: "kyc v<n> · <mode>@<n>+web@1 · chụp dd/mm hh:mm" of the input taken, read from it,
- * so a version no longer there never breaks the profile (DR6-15).
+ * so a version no longer there never breaks the profile (DR6-15), with the prompt in the language
+ * of the session, not of the interface now ("<mode>-en@<n>+web-en@1").
  */
 export function webChip(web: AiPanelWeb) {
   return {
     version: web.kycVersion,
-    prompt: webPromptVersion(web.session.input.mode),
+    prompt: webPromptVersion(web.session.input.mode, web.session.language),
     at: formatLocalDayMonthTime(web.takenAt),
   };
 }

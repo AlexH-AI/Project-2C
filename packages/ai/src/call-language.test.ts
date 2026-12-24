@@ -1,13 +1,29 @@
 // The language of an AI call (A8a, T-672; design `docs/design/phase-6-ai-tieng-anh.md` §1, §2, §7): one
 // call, one language, from the prompt and the labels to the retry; a Vietnamese one is as before A8.
-import { describe, expect, it, vi } from 'vitest';
+import type { Language } from '@p2c/domain';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import vietnameseGuide from '../../../docs/design/phase-5-prompts.md?raw';
 import englishGuide from '../../../docs/design/phase-6-ai-tieng-anh.md?raw';
 import type { AiAdapter, AiCompleteRequest } from './adapter';
-import { createAiRunner, runAnalysis, runExtraction, type RequestLocale } from './run';
+import type { checkAnalysisAnswer, takeAnalysisInput } from './analysis-steps';
+import type { checkAnswer } from './attempts';
+import type { retryMessage } from './prompts/retry';
+import { createAiRunner, runAnalysis, runExtraction } from './run';
+import type {
+  AnalysisLocale,
+  buildAnalysisInput,
+  mockAnalysisOutput,
+  mockDiscoveryOutput,
+} from './schema';
 import type { AiSettings } from './settings';
 import { fact, g5Blocks, PROFILE, TODAY } from './test-support';
-import { checkWebAnswer, startWebAnalysis } from './web';
+import type { filterExtraction, validateOutput } from './validator';
+import {
+  checkWebAnswer,
+  startWebAnalysis,
+  type buildWebMessage,
+  type webPromptVersion,
+} from './web';
 
 const VI = {
   prompts: g5Blocks(vietnameseGuide, 'text'),
@@ -80,13 +96,34 @@ const VI_NOTE_INPUT =
   '{"field":"mainConcern","label":"Mối quan tâm chính","type":"text"},' +
   '{"field":"otherConcerns","label":"Mối quan tâm khác","type":"text"}]}';
 
-/** No language given (the app, until A8f), or Vietnamese with the currency of its data. */
-const VIETNAMESE: [string, RequestLocale][] = [
-  ['no language', {}],
-  ['Vietnamese', { language: 'vi', currency: 'VND' }],
-];
+// A8f (T-677): a caller that forgets the language does not compile, so an English answer is never
+// checked as a Vietnamese one. Each line is what a function, a request or a session takes for it:
+// one with a default, or optional, would add `undefined` (this fails in `pnpm typecheck`).
+it('has no default language in the package', () => {
+  expectTypeOf<
+    | Parameters<typeof runAnalysis>[0]['language']
+    | Parameters<typeof runExtraction>[0]['language']
+    | Parameters<typeof startWebAnalysis>[0]['language']
+    | Parameters<typeof checkWebAnswer>[0]['language']
+    | Parameters<typeof webPromptVersion>[1]
+    | Parameters<typeof buildWebMessage>[1]
+    | Parameters<typeof checkAnalysisAnswer>[3]
+    | Parameters<typeof checkAnswer>[3]
+    | Parameters<typeof validateOutput<'extraction'>>[3]
+    | Parameters<typeof validateOutput<'analysis' | 'discovery'>>[3]
+    | Parameters<typeof filterExtraction>[2]
+    | Parameters<typeof retryMessage>[1]
+    | Parameters<typeof mockAnalysisOutput>[2]
+    | Parameters<typeof mockDiscoveryOutput>[2]
+  >().toEqualTypeOf<Language>();
+  expectTypeOf<
+    Parameters<typeof takeAnalysisInput>[2] | Parameters<typeof buildAnalysisInput>[3]
+  >().toEqualTypeOf<AnalysisLocale>();
+});
 
-describe.each(VIETNAMESE)('a call with %s', (_, locale) => {
+describe('a Vietnamese call', () => {
+  const locale = { language: 'vi', currency: 'VND' } as const;
+
   it('sends the analysis as before A8', async () => {
     const { sent, call } = scripted('', '');
     const result = await runAnalysis({ ...call, ...REQUEST, ...locale });

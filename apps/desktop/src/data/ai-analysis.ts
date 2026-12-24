@@ -32,7 +32,8 @@ import {
   type Database,
   type DbErrorCode,
 } from '@p2c/db';
-import type { CalendarDate, KycGateState } from '@p2c/domain';
+import type { CalendarDate, CurrencyCode, KycGateState } from '@p2c/domain';
+import { appLanguage } from '../i18n/language';
 import { createAiJobs, type AiJobKeep, type AiJobs } from './ai-jobs';
 import type { OpenCodeClient } from './ai-tauri';
 
@@ -159,6 +160,8 @@ export type AnalysisOutcome =
 /** What an analysis needs of `AppData` (named here, as `app-data` imports this module). */
 export interface AnalysisApp {
   readonly ai: AppAi;
+  /** That of the data, which an English request names (English G5 §2.2). */
+  readonly currency: CurrencyCode;
   db(): Database;
   /** Grows each time the data is replaced: an answer from other data is never saved (DR5-36). */
   generation(): number;
@@ -212,8 +215,10 @@ function replaced(app: Pick<AnalysisApp, 'generation' | 'replacing'>, generation
 }
 
 /**
- * The input of an analysis: the latest KYC version and its facts, read together, at once, and the
- * version's `seq`. No version means no facts confirmed yet: nothing for the gate to let through.
+ * The input of an analysis: the latest KYC version and its facts, the language of the interface and
+ * the currency of the data, read together, at once, and the version's `seq`. The request keeps that
+ * language to its end, retry and ChatGPT web session included (English G5 §1.1). No version means no
+ * facts confirmed yet: nothing for the gate to let through.
  */
 function takeProfile(
   app: AnalysisApp,
@@ -225,7 +230,14 @@ function takeProfile(
   const { facts } = getKycProfile(db, customerId);
   const version = listKycVersions(db, customerId).at(-1);
   if (!version) return { kind: 'blocked', state: 'KYC_INSUFFICIENT' };
-  const request = { customerId, kycVersionId: version.id, profile: { facts }, today: app.today() };
+  const request = {
+    customerId,
+    kycVersionId: version.id,
+    profile: { facts },
+    today: app.today(),
+    language: appLanguage(),
+    currency: app.currency,
+  };
   return { request, kycVersion: version.seq };
 }
 
@@ -263,7 +275,8 @@ export function keptFailures(
 }
 
 /**
- * One click on AI trích xuất: the note as the RM wrote it goes to the AI (§6.1), nothing is saved.
+ * One click on AI trích xuất: the note as the RM wrote it goes to the AI (§6.1), asked in the
+ * language of the interface now (English G5 §1.1), nothing is saved.
  * The data replaced while it runs (Nạp lại / Nhập backup, even with the same IDs) discards the
  * answer, which was for other data, as for an analysis (DR5-36, R2-07). `call`: the one taken at
  * the click, as for Phân tích.
@@ -276,7 +289,7 @@ export async function extractFromNote(
 ): Promise<ExtractionOutcome> {
   const generation = app.generation();
   try {
-    const result = await runExtraction({ ...call, note, signal });
+    const result = await runExtraction({ ...call, note, language: appLanguage(), signal });
     for (let waiting = app.startingOver(); waiting; waiting = app.startingOver()) await waiting;
     if (replaced(app, generation)) return { kind: 'discarded' };
     return result.kind === 'facts' ? { kind: 'facts', facts: result.facts } : result;

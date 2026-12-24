@@ -5,9 +5,12 @@ import { buildExtractionInput } from './input';
 import { analysisInputSchema, buildAnalysisInput } from './schema';
 import { ANALYSIS_FACTS, fact, PROFILE, TODAY } from './test-support';
 
+const VIETNAMESE = { language: 'vi' } as const;
+
 describe('buildAnalysisInput', () => {
   it('sends the facts in effect with their code, labels, age and the gate (G5 §1.1)', () => {
-    expect(buildAnalysisInput(PROFILE, evaluateKycGate(ANALYSIS_FACTS), TODAY)).toEqual({
+    const gate = evaluateKycGate(ANALYSIS_FACTS);
+    expect(buildAnalysisInput(PROFILE, gate, TODAY, VIETNAMESE)).toEqual({
       analysisDate: '2026-10-07',
       mode: 'analysis',
       facts: [
@@ -92,7 +95,7 @@ describe('buildAnalysisInput', () => {
       fact(4, 'occupation', 'Bác sĩ'),
       fact(5, 'hasProtection', true),
     ];
-    const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY);
+    const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY, VIETNAMESE);
     expect(input?.mode).toBe('discovery');
     expect(input?.facts.map((sent) => [sent.field, sent.value])).toEqual([
       ['Tuổi', '36'],
@@ -112,7 +115,7 @@ describe('buildAnalysisInput', () => {
       fact(4, 'occupation', 'Bác sĩ'),
       fact(5, 'hasProtection', true),
     ];
-    const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY);
+    const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY, VIETNAMESE);
     expect(input?.facts[0]).toMatchObject({
       field: 'Tuổi',
       value: '36',
@@ -128,7 +131,7 @@ describe('buildAnalysisInput', () => {
       fact(4, 'occupation', 'Bác sĩ'),
     ];
     for (const facts of [ANALYSIS_FACTS, discovery]) {
-      const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY);
+      const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY, VIETNAMESE);
       expect(input).not.toBeNull();
       expect(analysisInputSchema.parse(input)).toEqual(input);
     }
@@ -149,7 +152,7 @@ describe('buildAnalysisInput', () => {
   ])('gives no input when the gate is %s', (state, facts) => {
     const gate = evaluateKycGate(facts);
     expect(gate.state).toBe(state);
-    expect(buildAnalysisInput({ facts }, gate, TODAY)).toBeNull();
+    expect(buildAnalysisInput({ facts }, gate, TODAY, VIETNAMESE)).toBeNull();
   });
 });
 
@@ -219,7 +222,8 @@ describe('buildAnalysisInput for an English call (A8a, English G5 §2.2, §7)', 
     const given = { language: 'vi', currency: 'VND' } as const;
     const input = buildAnalysisInput(PROFILE, gate, TODAY, given);
     expect(input).not.toHaveProperty('currency');
-    expect(JSON.stringify(input)).toBe(JSON.stringify(buildAnalysisInput(PROFILE, gate, TODAY)));
+    const without = buildAnalysisInput(PROFILE, gate, TODAY, VIETNAMESE);
+    expect(JSON.stringify(input)).toBe(JSON.stringify(without));
   });
 });
 

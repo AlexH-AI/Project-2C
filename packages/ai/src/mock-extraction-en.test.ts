@@ -1,6 +1,6 @@
 /**
- * The Mock's extraction from a note in English (English G5 §5.2), asked as the app asks the Mock:
- * a Vietnamese prompt until A8f. Each row is a note and what is proposed, in the note's order.
+ * The Mock's extraction from a note in English (English G5 §5.2), asked under any prompt, as it
+ * reads the note alone. Each row is a note and what is proposed, in the note's order.
  */
 import { describe, expect, it } from 'vitest';
 import { extractionOutputSchema } from './schema';
@@ -210,6 +210,9 @@ describe('Mock extraction of an English note', () => {
     ['The customer has 0 children.', [children('0', '0 children')]],
     ['The customer has ten kids.', [children('10', 'ten kids')]],
     ['The customer has three grown-up children.', [children('3', 'three grown-up children')]],
+    ['The customer has 3 small children.', [children('3', '3 small children')]],
+    ['The customer has 3 grown kids.', [children('3', '3 grown kids')]],
+    ['The customer has 3 adult children.', [children('3', '3 adult children')]],
     ['The customer has a wife and two children.', [children('2', 'two children')]],
     ['The customer has a husband and 2 teenage kids.', [children('2', '2 teenage kids')]],
     ['The customer has 2 lovely children.', []],
@@ -251,6 +254,9 @@ describe('Mock extraction of an English note', () => {
     ['The customer has 2 children, her mother has died.', [TWO]],
     ['The customer has 2 children. The customer wants cover for when she has died.', [TWO]],
     ['The customer has 2 children. The elder was killed in 2020.', []],
+    ['The customer has 2 children. The elder is dead.', []],
+    ['The customer has 2 children. The elder is deceased.', []],
+    ['The customer has 2 children. The younger was stillborn.', []],
     ['The customer has 2 children. The elder passed last year.', []],
     ['The customer has 2 children. Her mother is ill, the elder has died.', []],
     ['The customer has 2 children. The customer lost her husband and one child.', []],
@@ -319,6 +325,7 @@ describe('Mock extraction of an English note', () => {
     ['The customer has 2 children. The customer does not have 2 children.', []],
     ['The customer has 2 children. The customer doesn’t have any children.', []],
     ['The customer has 2 children. The customer does not have children.', []],
+    ['The customer has 2 children. The customer doesn’t have children.', []],
     ['The customer has 2 children. The customer has zero children.', []],
     ['The customer has 1 child. The customer has a son and two daughters.', []],
     ['The customer has 2 children. The customer has a son at college.', [TWO]],

@@ -401,6 +401,7 @@ describe('the ChatGPT web session of the panel (spec Phase 5 Â§3.1, mockups 4eâ€
     customerId: 'c1',
     kycVersionId: 'v2',
     input: { mode: 'discovery' },
+    language: 'vi',
     attempts: [],
   } as unknown as WebSession;
   const opened = webOpened({
@@ -426,6 +427,21 @@ describe('the ChatGPT web session of the panel (spec Phase 5 Â§3.1, mockups 4eâ€
       version: 2,
       prompt: `${PROMPT_VERSIONS.discovery}+${WEB_WRAPPER.version}`,
       at: '26/09 10:40',
+    });
+  });
+
+  // A8f (T-677): the language the session was opened in, never that of the interface now.
+  describe.each(['vi', 'en'] as const)('with the interface in %s', (shown) => {
+    beforeEach(() => setDataCurrency('VND', shown));
+    afterEach(() => setDataCurrency('VND', 'vi'));
+
+    it.each([
+      ['vi', 'analysis', 'analysis@7+web@1'],
+      ['en', 'analysis', 'analysis-en@1+web-en@1'],
+      ['en', 'discovery', 'discovery-en@1+web-en@1'],
+    ] as const)('names the prompt of a session in %s: %s â†’ %s', (language, mode, prompt) => {
+      const input = { ...session.input, mode };
+      expect(webChip({ ...opened, session: { ...session, input, language } }).prompt).toBe(prompt);
     });
   });
 

@@ -3,7 +3,8 @@
  * tables that hold both languages. Every string, template and JSX text of the source (tests and
  * their helpers left out) of the app, `ui`, `domain` and `db` is read with the parser of
  * TypeScript; one with a Vietnamese letter outside the paths below fails, with its path and line.
- * `packages/ai` stays out: its blocklist, Mock and prompts are A8's (design A8-TK).
+ * `packages/ai` stays out: its prompts, block lists, reasons and Mock are written in both languages,
+ * by that of the call (design A8, `phase-6-ai-tieng-anh.md`).
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';

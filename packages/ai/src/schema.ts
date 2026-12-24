@@ -379,14 +379,14 @@ function sentValue(fact: KycFact, today: CalendarDate, labels: KycLabels): strin
  * `conflict`) with their code `F{seq}`, in catalog order then by seq, the birth year as an age, and
  * the gate; never the name, codes, RM, notes, appointments or contracts of the KH. `null` when the
  * gate lets no AI through (`CONFLICT_RESOLUTION`, `KYC_INSUFFICIENT` — P2, the panel offers no
- * analysis then). `locale` picks the labels, Vietnamese when left out; a fact's value goes as the
- * user typed it, whatever the language.
+ * analysis then). `locale` picks the labels; a fact's value goes as the user typed it, whatever the
+ * language.
  */
 export function buildAnalysisInput(
   profile: AnalysisProfile,
   gate: KycGateResult,
   today: CalendarDate,
-  locale: AnalysisLocale = { language: 'vi' },
+  locale: AnalysisLocale,
 ): AnalysisInput | null {
   if (gate.state !== 'PAIN_POINT_ANALYSIS' && gate.state !== 'PROFILE_DISCOVERY') return null;
   const labels = KYC_LABELS[locale.language];
@@ -480,13 +480,12 @@ const askAbout = (missing: readonly KycCategory[], text: string) =>
 
 /**
  * The Mock's analysis of the facts `codes` with the `missing` hạng mục: fixed sentences citing only
- * those, so the same input always gives the same answer. `language` is that of the call, Vietnamese
- * when left out.
+ * those, so the same input always gives the same answer. `language` is that of the call.
  */
 export function mockAnalysisOutput(
   codes: readonly string[],
   missing: readonly KycCategory[],
-  language: Language = 'vi',
+  language: Language,
 ): AnalysisOutput {
   const say = MOCK_SENTENCES[language];
   return {
@@ -512,7 +511,7 @@ export function mockAnalysisOutput(
 export function mockDiscoveryOutput(
   codes: readonly string[],
   missing: readonly KycCategory[],
-  language: Language = 'vi',
+  language: Language,
 ): DiscoveryOutput {
   const say = MOCK_SENTENCES[language];
   const known = codes.length > 0;

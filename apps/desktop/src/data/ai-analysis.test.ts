@@ -14,6 +14,7 @@ import {
   createCustomer,
   createPerson,
   createTeam,
+  getKycProfile,
   getSetting,
   listAiAnalyses,
   listKycVersions,
@@ -24,8 +25,11 @@ import {
   softDeleteCustomer,
   type Database,
 } from '@p2c/db';
-import { calendarDate, type KycField } from '@p2c/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { calendarDate, type CurrencyCode, type KycField, type Language } from '@p2c/domain';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setDataCurrency } from '../i18n/language';
+import { analysisContent } from '../routes/customers/ai-panel-view';
+import { factCodeTarget } from '../routes/customers/kyc-view';
 import {
   analyseCustomer,
   CHATGPT_URL,
@@ -108,12 +112,19 @@ function memoryStore(): AiSettingsStore {
   return { read: () => stored, write: (settings) => (stored = JSON.stringify(settings)) };
 }
 
-/** A customer whose facts give `PROFILE_DISCOVERY`, the app and its AI. */
+/** A customer whose facts give `PROFILE_DISCOVERY`, the app and its AI, on data in `currency`. */
 async function withCustomer(
   options: AppAiOptions = { reportError: vi.fn() },
   storage?: StoragePort,
+  currency: CurrencyCode = 'VND',
 ) {
-  const app = await openAppData({ today: () => TODAY, seed: emptySeed, ai: options, storage });
+  const app = await openAppData({
+    today: () => TODAY,
+    seed: emptySeed,
+    ai: options,
+    storage,
+    demoCurrency: currency,
+  });
   const { ai } = app;
   const rmId = listPeople(app.db())[0]!.id;
   const customer = app.run((d) =>
@@ -1111,6 +1122,189 @@ describe('ChatGPT web in the app (spec Phase 5 §3.1)', () => {
     expect(await web.openChatGpt()).toBe(false);
     expect(openChatGpt).toHaveBeenCalledOnce();
   });
+});
+
+// A8f (T-677; English G5 §1.1, §1.2): the language of the interface and the currency of the data go
+// with a request from its click to the row it saves.
+describe('the language of an AI request', () => {
+  afterEach(() => setDataCurrency('VND', 'vi'));
+
+  /** The app in `language` on data in `currency`; the Mock answers and each request is kept. */
+  async function inLanguage(language: Language, currency: CurrencyCode = 'VND') {
+    setDataCurrency(currency, language);
+    const mock = createMockAdapter();
+    const complete = vi.fn((request: AiCompleteRequest) => mock.complete(request));
+    const recording = recordingWeb();
+    const options = { reportError: vi.fn(), adapter: { complete }, web: recording.web };
+    const setup = await withCustomer(options, undefined, currency);
+    /** The prompt and the input of the request made last. */
+    const sent = () => {
+      const [system, user] = complete.mock.lastCall![0].messages;
+      const input = JSON.parse(user!.content) as WebSession['input'];
+      return { prompt: system!.content, input };
+    };
+    return { ...setup, ...recording, complete, sent };
+  }
+
+  /** The first line of the prompts and of the ChatGPT web message, and what is sent, by language. */
+  const SAYS = {
+    vi: {
+      analysis: /^Bạn là trợ lý phân tích hồ sơ KYC/,
+      extraction: /^Bạn giúp RM/,
+      web: /^Tin nhắn này có hai phần/,
+      facts: [
+        ['Danh tính / tuổi', 'Tuổi', '42'],
+        ['Gia đình', 'Tình trạng hôn nhân', 'Đã kết hôn'],
+        ['Gia đình', 'Số con', '2'],
+        ['Nghề nghiệp / nguồn thu', 'Nghề nghiệp', 'Bác sĩ'],
+      ],
+      field: 'Tình trạng hôn nhân',
+      version: 'discovery@7',
+      webVersion: 'discovery@7+web@1',
+    },
+    en: {
+      analysis: /^You are an assistant that analyses KYC profiles/,
+      extraction: /^You help an RM/,
+      web: /^This message has two parts/,
+      // The values as the RM typed them, whatever the language.
+      facts: [
+        ['Identity / age', 'Age', '42'],
+        ['Family', 'Marital status', 'Đã kết hôn'],
+        ['Family', 'Number of children', '2'],
+        ['Occupation / income', 'Occupation', 'Bác sĩ'],
+      ],
+      field: 'Marital status',
+      version: 'discovery-en@1',
+      webVersion: 'discovery-en@1+web-en@1',
+    },
+  } as const;
+
+  describe.each([
+    ['vi', 'VND', undefined],
+    ['en', 'VND', 'VND'],
+    ['en', 'USD', 'USD'],
+  ] as const)('in %s on data in %s', (language, currency, named) => {
+    const says = SAYS[language];
+    const facts = says.facts.map(([category, field, value]) => ({ category, field, value }));
+
+    it('is that of Phân tích: its prompt, its labels, the currency it names, its version', async () => {
+      const { app, customer, rows, sent } = await inLanguage(language, currency);
+
+      expect(await analyseCustomer(app, customer.id)).toEqual({
+        kind: 'saved',
+        status: 'ACCEPTED',
+      });
+
+      expect(sent().prompt).toMatch(says.analysis);
+      expect(sent().input).toMatchObject({ facts });
+      expect(sent().input.currency).toBe(named);
+      expect(rows()).toMatchObject([{ promptVersion: says.version, input: sent().input }]);
+    });
+
+    it('is that of ChatGPT web, from the message to the row', async () => {
+      const { app, customer, rows, copied } = await inLanguage(language, currency);
+
+      const web = await startChatGptWeb(app, customer.id);
+      if (web.kind !== 'session') throw new Error(`no session: ${web.kind}`);
+      expect(copied).toEqual([web.message]);
+      expect(web.message).toMatch(says.web);
+      expect(web.session.input).toMatchObject({ facts });
+      expect(web.session.input.currency).toBe(named);
+
+      saveChatGptAnswer(app, web, await goodAnswer(web.session));
+      expect(rows()).toMatchObject([{ status: 'ACCEPTED', promptVersion: says.webVersion }]);
+    });
+
+    it('is that of AI trích xuất, whose values stay in the language of the note', async () => {
+      const { app, sent } = await inLanguage(language, currency);
+
+      expect(await extractFromNote(app, 'KH đã kết hôn, có 2 con.')).toMatchObject({
+        facts: [{ value: 'Đã kết hôn' }, { value: 2 }],
+      });
+      expect(sent().prompt).toMatch(says.extraction);
+      expect(sent().input).toHaveProperty(
+        'fields',
+        expect.arrayContaining([{ field: 'maritalStatus', label: says.field, type: 'text' }]),
+      );
+      expect(await extractFromNote(app, 'The customer is married, has 2 children.')).toMatchObject({
+        facts: [{ value: 'Married' }, { value: 2 }],
+      });
+    });
+  });
+
+  // Read once: the app changes language by a reload, which ends every request (ADR-0018 §1), so
+  // only a request that read it again later could mix two.
+  it('stays that of the click through the retry, whatever the app shows by then', async () => {
+    const { app, customer, rows, complete } = await inLanguage('en');
+    const bad = { content: 'no JSON', promptTokens: 0, completionTokens: 0 };
+    complete.mockImplementation(() => {
+      setDataCurrency('VND', 'vi');
+      return Promise.resolve(bad);
+    });
+    const retried = () => complete.mock.lastCall![0].messages.at(-1)!.content;
+
+    await analyseCustomer(app, customer.id);
+    expect(retried()).toMatch(/^The last result did not pass .+\n- V1 at \$: no JSON block\n/);
+    expect(rows()).toMatchObject([{ status: 'REJECTED', promptVersion: 'discovery-en@1' }]);
+
+    setDataCurrency('VND', 'en');
+    expect(await extractFromNote(app, 'The customer is married.')).toEqual({ kind: 'invalid' });
+    expect(retried()).toMatch(/^The last result did not pass .+\n- V1 at \$: no JSON block\n/);
+  });
+
+  it('stays that of the click through a ChatGPT web session, whatever the app shows by then', async () => {
+    const { app, customer, rows } = await inLanguage('en');
+    const web = await startChatGptWeb(app, customer.id);
+    if (web.kind !== 'session') throw new Error(`no session: ${web.kind}`);
+    setDataCurrency('VND', 'vi');
+
+    const retry = saveChatGptAnswer(app, web, 'Not sure.');
+    if (retry.kind !== 'retry') throw new Error(retry.kind);
+    expect(retry.issues).toEqual([{ code: 'V1', path: '$', detail: 'no JSON block' }]);
+    expect(retry.retryMessage).toMatch(/^The last result did not pass/);
+    saveChatGptAnswer(app, { ...web, session: retry.session }, await goodAnswer(web.session));
+    expect(rows()).toMatchObject([
+      { status: 'ACCEPTED', attempts: 2, promptVersion: 'discovery-en@1+web-en@1' },
+    ]);
+  });
+
+  // §1.2: an analysis is read as it was written; only the KYC makes it STALE.
+  it.each([
+    ['vi', 'en', 'discovery@7', 'Khách hàng sẵn lòng chia sẻ về gia đình'],
+    ['en', 'vi', 'discovery-en@1', 'The customer may be open to talking about the family'],
+  ] as const)(
+    'leaves an analysis in %s as it was written once the app is in %s: CURRENT, its codes and evidence right',
+    async (before, after, version, text) => {
+      const { app, customer, rows } = await inLanguage(before);
+      await analyseCustomer(app, customer.id);
+      const read = () => {
+        const { facts } = getKycProfile(app.db(), customer.id);
+        const versions = listKycVersions(app.db(), customer.id);
+        return { facts, content: analysisContent(rows()[0]!, versions, facts) };
+      };
+      const written = read().content;
+
+      setDataCurrency('VND', after);
+
+      expect(rows()).toMatchObject([{ state: 'CURRENT', reminder: null }]);
+      const { facts, content } = read();
+      expect(content).toEqual(written);
+      expect(content.chip.prompt).toBe(version);
+      const [first] = content.sections[0]!.groups[0]!.items;
+      expect(first).toMatchObject({
+        text,
+        codes: ['F1', 'F2'],
+        evidence: {
+          level: 'MEDIUM',
+          factCount: 2,
+          latestConfirmedDate: calendarDate(2026, 9, 2),
+        },
+      });
+      for (const code of first!.codes) {
+        expect(factCodeTarget(facts, code)).toEqual({ kind: 'shown', code });
+      }
+    },
+  );
 });
 
 describe('Settings → AI in the app (spec Phase 5 §4.1)', () => {

@@ -228,16 +228,12 @@ async function converse(
 // ---- analysis -----------------------------------------------------------------
 
 /**
- * The language of a request and the currency of its data, taken at the click (English G5 §1.1):
- * they decide the prompt, the labels and the retry message. Without a language the call is
- * Vietnamese, until A8f (T-677) has the app give both.
+ * What an analysis is taken from, by an AI call or ChatGPT web, all at the click: its language and
+ * the currency of its data too (English G5 §1.1), which decide the prompt, the labels, the lists of
+ * V3–V6 and the retry message.
  */
-export type RequestLocale =
-  AnalysisLocale | { readonly language?: undefined; readonly currency?: undefined };
-
-/** What an analysis is taken from, by an AI call or ChatGPT web. */
 export type AnalysisSource = AnalysisSubject &
-  RequestLocale & { readonly profile: AnalysisProfile; readonly today: CalendarDate };
+  AnalysisLocale & { readonly profile: AnalysisProfile; readonly today: CalendarDate };
 
 export type AnalysisRequest = AiCall & AnalysisSource;
 
@@ -259,8 +255,8 @@ export type AnalysisResult =
   | Cancelled;
 
 export async function runAnalysis(request: AnalysisRequest): Promise<AnalysisResult> {
-  const { profile, today, language = 'vi' } = request;
-  const input = takeAnalysisInput(profile, today, request.language && request);
+  const { profile, today, language } = request;
+  const input = takeAnalysisInput(profile, today, request);
   if ('kind' in input) return input;
   const prompt = ANALYSIS_PROMPTS_BY_LANGUAGE[language][input.mode];
   return request.runner.run(async () => {
@@ -307,8 +303,8 @@ const EXTRACTION_PROMPTS = {
 export interface ExtractionRequest extends AiCall {
   /** One KYC note as the RM wrote it (spec §8). */
   readonly note: string;
-  /** That of `RequestLocale`; an extraction sends no currency (English G5 §2.2). */
-  readonly language?: Language | undefined;
+  /** That of the click (English G5 §1.1); an extraction sends no currency (§2.2). */
+  readonly language: Language;
 }
 
 export type ExtractionResult =
@@ -324,7 +320,7 @@ export type ExtractionResult =
   | Cancelled;
 
 export async function runExtraction(request: ExtractionRequest): Promise<ExtractionResult> {
-  const { note, language = 'vi' } = request;
+  const { note, language } = request;
   const input = buildExtractionInput(note, language);
   const prompt = EXTRACTION_PROMPTS[language];
   return request.runner.run(async () => {

@@ -15,7 +15,7 @@ Thư mục dữ liệu của app (`platform::data_dir`, module `src-tauri/src/pl
 - Logic thuần của màn (có unit test): `*-view.ts`, `*-form.ts` cạnh component.
 - Thiết lập ban đầu (G-08b): `src/setup/SetupScreen.tsx` (ba màn, đứng ngoài `App` như trang lỗi khởi động; `main.tsx` vẽ khi `startAppData` trả `setup`) + `setup-view.ts`; chữ theo ngôn ngữ của bước 1 qua `tIn` của `src/i18n/index.ts`.
 - Vỏ: `src/shell/` (`AppShell`, `Sidebar`, góc nhìn `scope.ts` + `ScopeContext`, `ErrorBoundary`, `CloseGuard`).
-- Dữ liệu: `src/data/app-data.ts` (mở DB lúc khởi động), `AppDataContext.tsx`, `persist-queue.ts` (hàng đợi ghi), `tauri-storage.ts`. AI: `ai-analysis.ts` (`AppAi`: runner chung, cấu hình `ai` trong bảng `settings`, adapter theo provider / gói), `ai-tauri.ts` (lệnh Rust `ai_complete`, `ai_key_*`; bản web không có).
+- Dữ liệu: `src/data/app-data.ts` (mở DB lúc khởi động), `AppDataContext.tsx`, `persist-queue.ts` (hàng đợi ghi), `tauri-storage.ts`. AI: `ai-analysis.ts` (`AppAi`: runner chung, cấu hình `ai` trong bảng `settings`, adapter theo provider / gói; phân tích, ChatGPT web và trích xuất theo ngôn ngữ giao diện và tiền tệ của dữ liệu đọc lúc bấm, A8 §1.1), `ai-tauri.ts` (lệnh Rust `ai_complete`, `ai_key_*`; bản web không có).
 - i18n: `src/i18n/vi.ts` (mọi khóa, chữ tiếng Việt) + `src/i18n/index.ts` (`t()`, dịch `DbError`); `src/i18n/en.ts` (English của từng khóa, dịch dần; `en.test.ts` đếm khóa thiếu), `src/i18n/language.ts` (ngôn ngữ của lần chạy, `changeLanguage`; ADR-0018 §1).
 - E2E: `e2e/*.spec.ts` ở gốc repo (Playwright trên bản build web).
 

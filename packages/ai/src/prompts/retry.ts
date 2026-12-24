@@ -19,14 +19,8 @@ Return the whole result again as exactly one JSON block in the required format, 
 /** Between the code of an issue and its path. */
 const AT = { vi: 'tại', en: 'at' } as const satisfies Record<Language, string>;
 
-/**
- * The message for `issues`, whose details are in `language` already; Vietnamese when left out,
- * until A8f.
- */
-export function retryMessage(
-  issues: readonly ValidationIssue[],
-  language: Language = 'vi',
-): string {
+/** The message for `issues`, whose details are in `language` already. */
+export function retryMessage(issues: readonly ValidationIssue[], language: Language): string {
   const lines = issues.map(
     ({ code, path, detail }) => `- ${code} ${AT[language]} ${path}: ${detail}`,
   );

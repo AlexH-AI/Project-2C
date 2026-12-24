@@ -1,6 +1,6 @@
 import { test as base, type Locator } from '@playwright/test';
-import { PROMPT_VERSIONS } from '../packages/ai/src/schema';
-import { WEB_WRAPPER } from '../packages/ai/src/web';
+import { PROMPT_VERSIONS, PROMPT_VERSIONS_BY_LANGUAGE } from '../packages/ai/src/schema';
+import { WEB_WRAPPER, WEB_WRAPPERS } from '../packages/ai/src/web';
 import { anchorMorning } from './anchor';
 
 export { expect, type Locator, type Page } from '@playwright/test';
@@ -13,6 +13,13 @@ export const PROMPT = {
   analysis: PROMPT_VERSIONS.analysis,
   discovery: PROMPT_VERSIONS.discovery,
   webDiscovery: `${PROMPT_VERSIONS.discovery}+${WEB_WRAPPER.version}`,
+} as const;
+
+/** Those the app writes in English (A8f). */
+export const ENGLISH_PROMPT = {
+  analysis: PROMPT_VERSIONS_BY_LANGUAGE.en.analysis,
+  discovery: PROMPT_VERSIONS_BY_LANGUAGE.en.discovery,
+  webAnalysis: `${PROMPT_VERSIONS_BY_LANGUAGE.en.analysis}+${WEB_WRAPPERS.en.version}`,
 } as const;
 
 /**

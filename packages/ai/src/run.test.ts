@@ -132,6 +132,7 @@ const analysis = (settings: AiSettings, adapter: AiAdapter, extra: object = {}) 
   kycVersionId: 'version-7',
   profile: PROFILE,
   today: TODAY,
+  language: 'vi' as const,
   ...extra,
 });
 
@@ -152,7 +153,9 @@ describe('runAnalysis', () => {
         reasoning: 'HIGH',
         promptVersion: PROMPT_VERSIONS.analysis,
         attempts: 1,
-        input: buildAnalysisInput(PROFILE, evaluateKycGate(PROFILE.facts), TODAY),
+        input: buildAnalysisInput(PROFILE, evaluateKycGate(PROFILE.facts), TODAY, {
+          language: 'vi',
+        }),
         // `personalityNotes` left out is stored as the schema reads it: [].
         output: { ...JSON.parse(GOOD), personalityNotes: [] },
         rawOutput: null,
@@ -488,7 +491,9 @@ describe('runAnalysis', () => {
 
 describe('analysisOutcome and nextRetry', () => {
   it('refuse a conversation with no answer by saying so (MS-A8, #455)', () => {
-    const input = buildAnalysisInput(PROFILE, evaluateKycGate(PROFILE.facts), TODAY)!;
+    const input = buildAnalysisInput(PROFILE, evaluateKycGate(PROFILE.facts), TODAY, {
+      language: 'vi',
+    })!;
     expect(() => analysisOutcome(input, [])).toThrow(/no answer/);
     expect(() => nextRetry([], 'vi')).toThrow(/no answer/);
   });
@@ -548,7 +553,7 @@ describe('the shared runner', () => {
     cancel.press();
     await pending;
     expect(await runAnalysis(shared)).toEqual({ kind: 'error', code: 'AI_BUSY' });
-    expect(await runExtraction({ ...shared, note: 'Có 2 bé.' })).toEqual({
+    expect(await runExtraction({ ...shared, note: 'Có 2 bé.', language: 'vi' })).toEqual({
       kind: 'error',
       code: 'AI_BUSY',
     });
@@ -673,6 +678,7 @@ describe('runExtraction', () => {
     adapter,
     settings,
     note: NOTE,
+    language: 'vi' as const,
   });
 
   it('proposes the facts that pass V7 and drops the others', async () => {
@@ -848,6 +854,7 @@ describe('sessionId (ADR-0009 W-1: x-opencode-session)', () => {
       adapter,
       settings: OPENCODE,
       note: 'Có 2 bé.',
+      language: 'vi',
     });
     expect(requests).toHaveLength(2);
     expect(requests[0]!.sessionId).toMatch(SESSION_ID);

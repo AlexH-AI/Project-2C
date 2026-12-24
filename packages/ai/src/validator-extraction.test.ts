@@ -18,7 +18,7 @@ const fact = (field: string, value: string | number | boolean, quote: string) =>
 });
 
 const filter = (...facts: ReturnType<typeof fact>[]) =>
-  filterExtraction(extractionOutputSchema.parse({ facts }), input);
+  filterExtraction(extractionOutputSchema.parse({ facts }), input, 'vi');
 
 describe('EXTRACTION_FIELDS', () => {
   it('lists every trường of the catalog but those taken from the hồ sơ KH', () => {
@@ -64,7 +64,7 @@ describe('filterExtraction — V7', () => {
     const output = extractionOutputSchema.parse({
       facts: [fact('birthYear', '1984', 'Chị sinh năm 1984'), fact('gender', 'Nữ', 'Chị')],
     });
-    const result = filterExtraction(output, { note, fields: ['birthYear', 'gender'] });
+    const result = filterExtraction(output, { note, fields: ['birthYear', 'gender'] }, 'vi');
     expect(result.kept).toEqual([]);
     expect(result.dropped.map((issue) => issue.path)).toEqual(['facts[0].field', 'facts[1].field']);
   });
@@ -115,7 +115,7 @@ describe('filterExtraction — V7', () => {
     expect(filter(fact('childrenCount', '2', decomposed)).kept).toHaveLength(1);
     const nfdNote = { note: note.normalize('NFD'), fields: EXTRACTION_FIELDS };
     const output = extractionOutputSchema.parse({ facts: [fact('childrenCount', '2', 'có 2 bé')] });
-    expect(filterExtraction(output, nfdNote).kept).toHaveLength(1);
+    expect(filterExtraction(output, nfdNote, 'vi').kept).toHaveLength(1);
   });
 
   // DR6-199 (G5 §16.4): both are read as the app stores a note (K20, K25): a character that shows
@@ -140,7 +140,7 @@ describe('filterExtraction — V7', () => {
     const output = extractionOutputSchema.parse({
       facts: [fact('occupation', 'x', 'Chị sinh năm 1984')],
     });
-    expect(filterExtraction(output, typed).kept).toHaveLength(1);
+    expect(filterExtraction(output, typed, 'vi').kept).toHaveLength(1);
   });
 
   // A dropped character puts no space: the words then run together, as they would in the note.
@@ -164,8 +164,8 @@ describe('filterExtraction — V7', () => {
         ),
       ],
     };
-    expect(validateOutput('extraction', output)).toEqual([]);
-    expect(filterExtraction(extractionOutputSchema.parse(output), input)).toEqual({
+    expect(validateOutput('extraction', output, undefined, 'vi')).toEqual([]);
+    expect(filterExtraction(extractionOutputSchema.parse(output), input, 'vi')).toEqual({
       kept: output.facts,
       dropped: [],
     });
@@ -175,7 +175,7 @@ describe('filterExtraction — V7', () => {
 // English G5 §3.10 (Owner 13/12/2026): macOS and phones type curly quotes, models often give the
 // quote back with straight ones.
 describe('filterExtraction — quotation marks by the language of the call', () => {
-  const read = (typed: string, quote: string, language?: Language) => {
+  const read = (typed: string, quote: string, language: Language) => {
     const facts = [fact('occupation', 'x', quote)];
     const { kept, dropped } = filterExtraction(
       { facts },
@@ -192,7 +192,6 @@ describe('filterExtraction — quotation marks by the language of the call', () 
   it('keeps a quote with a straight apostrophe for a curly one in an English call only', () => {
     expect(read(WIFE, "customer's wife runs the clinic", 'en')).toBe(true);
     expect(read(WIFE, "customer's wife runs the clinic", 'vi')).toBe(false);
-    expect(read(WIFE, "customer's wife runs the clinic")).toBe(false);
   });
 
   it('drops a quote with another word in both', () => {
@@ -212,6 +211,19 @@ describe('filterExtraction — quotation marks by the language of the call', () 
     expect(read(quote!, typed!, 'en')).toBe(true);
     expect(read(typed!, quote!, 'vi')).toBe(false);
     expect(read(quote!, typed!, 'vi')).toBe(false);
+  });
+
+  // Every mark of the text is read, not the first alone.
+  it.each([
+    ['The customer’s wife doesn’t work.', "customer's wife doesn't work"],
+    ['She said “no loans” and “no debts”.', 'said "no loans" and "no debts"'],
+  ])('reads two of a kind in %s', (typed, quote) => {
+    expect(read(typed, quote, 'en')).toBe(true);
+  });
+
+  it('reads no more than the marks: a capital, or a comma left out, is another text', () => {
+    expect(read(WIFE, "Customer's wife runs", 'en')).toBe(false);
+    expect(read('Married, two children.', 'Married two children', 'en')).toBe(false);
   });
 
   it('takes no apostrophe for a quotation mark, nor a missing one for either', () => {
