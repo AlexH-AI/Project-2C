@@ -989,6 +989,7 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       'CLAUDE.local.md',
       '.claude/CLAUDE.md',
       '.claude/settings.json',
+      '.claude/settings.local.json',
       '.claude/skills/auto-issues/SKILL.md',
       '.claude/skills/auto-issues/references/giao-viec.md',
       '.claude/skills/review-pr/SKILL.md',

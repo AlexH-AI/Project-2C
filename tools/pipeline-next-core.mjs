@@ -90,7 +90,7 @@ export function rerunOf(comments, head, startedAt) {
 // not change itself, the gates or the rules all of them load (the lists of the two skills).
 const FENCE = [
   /^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/, // Claude Code loads all three at the root
-  /^\.claude\/settings\.json$/,
+  /^\.claude\/settings(?:\.local)?\.json$/,
   /^\.claude\/skills\/(?:auto-issues|review-pr)\//,
   /^\.claude\/rules\/.+\.md$/, // Claude Code loads the ones in a folder of it too
   /^\.claude\/hooks\/review-pr-hint\.mjs$/,

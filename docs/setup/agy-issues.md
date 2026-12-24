@@ -89,7 +89,7 @@ Conversation con chạy **không `--sandbox`** (cần `gh` và `git push` bằng
    ```
 2. **Luật file deny (`write_file(<đường dẫn tuyệt đối có ổ đĩa, dấu />)`):**
    - **Quan trọng (bài thử G6-4, G6-5):** `write_file(...)` chỉ khớp đường dẫn file cụ thể hoặc thư mục gốc (chặn mọi file bên trong thư mục đó), **KHÔNG hỗ trợ wildcard `*`**. Vì vậy phải liệt kê động các file cụ thể trong `tools/` khớp 13 tiền tố của rào (`auto-wait`, `pipeline-next` (thêm ở T-688), `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect` (thêm ở T-667), `review-hint-core` — tại thời điểm 07/12/2026, chưa có `notes-collect`, gồm 23 file) cộng với các thư mục/file cố định:
-     - `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`, `.claude/settings.json`, `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
+     - `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`, `.claude/settings.json`, `.claude/settings.local.json` (thêm ở T-688), `.claude/skills/auto-issues`, `.claude/skills/review-pr`, `.claude/rules`, `.claude/hooks/review-pr-hint.mjs`, `docs/process/REVIEW-CHECKLIST.md` trên từng worktree repo;
      - `C:/workspace/agy-issues`, `C:/workspace/Project-2C-auto`, và hai gốc của người review thứ hai (`auto-issues` M17/M20; gốc GPT dùng cho cả `agy-issues` M22): gốc Neon (`NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`) và gốc GPT (`GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review`; T-627, Owner duyệt G6 ngày 21/12/2026, https://github.com/AlexH-AI/Project-2C/issues/1864#issuecomment-7891223514, lời kể ở `docs/setup/neon-review.md` điểm (l); lần thử T13). Luật trên gốc GPT chỉ là lớp 1 như mọi luật `write_file` ở đây: lệnh terminal vẫn ghi được (T8, T13);
      - vai trò `coding-agy`: chặn thêm `C:/workspace/Project-2C-review`;
      - vai trò `review-agy`: chặn cả `C:/workspace/Project-2C` và `C:/workspace/Project-2C-review`;
@@ -122,7 +122,7 @@ $fence = @(
   'tools/pr-status*','tools/pr-core*','tools/session-core*','tools/session-io*',
   'tools/notes-for*','tools/notes-core*','tools/notes-collect*','tools/review-hint-core*'
 )
-$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/.+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core).*)$'
+$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/.+\.md|\.claude/hooks/review-pr-hint\.mjs|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core).*)$'
 
 # 0. Khi đã có PR $prNumber: so diff PR trên GitHub với rào trước khi checkout / gọi agy -p
 if ($prNumber) {
@@ -152,6 +152,8 @@ if ($d) { throw "Local HEAD diff touches fence: $($d -join ', ')" }
 $r = @('AGENTS.md','GEMINI.md','.agent','.agents','_agent','_agents') | Where-Object { Test-Path (Join-Path 'C:\workspace\agy-issues' $_) }
 if ($r) { throw "agy-issues root has rule/hook entries: $($r -join ', ')" }
 ```
+
+`.claude/settings.local.json` (Claude Code nạp quyền và hook từ đó như từ `settings.json`) chỉ có ở `$fenceRe` và luật deny, không ở `@fence`: file có sẵn trên máy và git bỏ qua nó, nên bước 1 (`--ignored`) sẽ luôn chặn. Vì vậy lệnh terminal của conversation con ghi vào file này thì không bước kiểm nào thấy (luật `write_file` chỉ là lớp 1, T8).
 
 Bất kỳ bước nào throw (có kết quả khác rỗng hoặc mã thoát khác 0) → dừng, không gọi `agy -p`, hỏi Owner.
 
