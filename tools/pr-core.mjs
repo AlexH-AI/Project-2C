@@ -96,10 +96,18 @@ export function longDecisions({ patch, text }) {
   return long;
 }
 
-// The rules every session loads. It grew from 5 500 to 26 000 characters in three months with
-// nothing to stop it (T-682), and a PR that only writes it runs no CI, so merge-pr holds its size.
-export const ROOT_GUIDE = 'CLAUDE.md';
-const ROOT_GUIDE_MAX = 12000;
+// The files a session loads whole, with the characters each may have. The root CLAUDE.md grew from
+// 5 500 to 26 000 in three months and auto-issues to 80 000 with nothing to stop them, and a PR
+// that only writes them runs no CI, so merge-pr holds their size (ADR-0001 M24, M25). The CLAUDE.md
+// of a package: `pnpm verify` (tools/codemap.mjs --check).
+const SIZE_LIMITS = [
+  [/^CLAUDE\.md$/, 12000],
+  [/^\.(?:claude|agents)\/skills\/[^/]+\/SKILL\.md$/, 20000],
+  [/^\.claude\/rules\/.+\.md$/, 9000], // Claude Code loads the ones in a folder of it too
+];
+
+/** The most characters `path` may have at the head of a PR, null when it has no limit. */
+export const sizeLimit = (path) => SIZE_LIMITS.find(([form]) => form.test(path))?.[1] ?? null;
 
 /**
  * The PR's file paths, a renamed file under its old path too (code renamed to docs/ is code),
@@ -252,8 +260,8 @@ export function mergeSteps(pr, { owner, mode }) {
  * `pr` is `gh pr view --json` output (with `body`: a PR of auto-issues or agy-issues needs the
  * final REVIEW of its head, ADR-0001 M17, M20, M22) with `files` read in full (REST) as
  * [{ path, previousPath }], previousPath null unless renamed, `projectState` for longDecisions when
- * it changes that file, and `rootGuide`, the text of ROOT_GUIDE at the head, when it changes that
- * one; `ctx` is { owner,
+ * it changes that file, and `guides`, [{ path, text }] at the head for each file it changes that has
+ * a sizeLimit; `ctx` is { owner,
  * mode: 'squash'|'merge', stacked: numbers of open PRs based on this branch, baseMerged: when
  * base is not main, testedBase: the SHA of the base CI tested (TESTED_BASE), null when unknown,
  * mainSince: the base's commits read since testedBase, as [{ sha, files }], mainTotal: how many
@@ -307,11 +315,12 @@ export function mergeBlockers(
       );
   }
 
-  const guide = pr.rootGuide?.length ?? 0;
-  if (guide > ROOT_GUIDE_MAX)
+  for (const { path, text } of pr.guides ?? []) {
+    if (text.length <= sizeLimit(path)) continue;
     blockers.push(
-      `${ROOT_GUIDE} is ${guide} characters at the head, at most ${ROOT_GUIDE_MAX}: a rule of one area or one role goes to its rules file, skill or doc, ${ROOT_GUIDE} only points there (T-682).`,
+      `${path} is ${text.length} characters at the head, at most ${sizeLimit(path)}: a rule of one area, role or rare case goes to its rules file, a skill's references/ or a doc, and this file points there (ADR-0001 M24, M25).`,
     );
+  }
 
   if (!docsOnly) {
     const rollup = pr.statusCheckRollup ?? [];
@@ -353,7 +362,7 @@ export function mergeBlockers(
     }
 
     // The exe job needs verify, so its check only appears once verify is done; and it is
-    // skipped when the label was added after the run (CLAUDE.md, build-exe).
+    // skipped when the label was added after the run (.claude/rules/ci.md, build-exe).
     if (labelled) {
       const exe = rollup.find((c) => c.name === EXE_CHECK);
       if (!exe) blockers.push(`Label build-exe but no ${EXE_CHECK} check on head ${head} yet.`);

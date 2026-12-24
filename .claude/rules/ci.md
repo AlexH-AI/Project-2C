@@ -6,7 +6,7 @@ paths:
 # CI (`.github/workflows/ci.yml`, ADR-0015 + phụ lục "Tiết kiệm phút Actions")
 
 - Thay đổi chỉ gồm `docs/**` và `**/*.md`: không chạy CI, cả ở PR lẫn push lên `main`. PR docs-only merge được không cần CI. Ngoại lệ là code (danh sách chung `CODE_DOCS` trong `tools/pr-core.mjs`; bộ lọc `paths` của workflow, cả `pull_request` lẫn `push`, giữ đúng danh sách đó; mọi file dưới `docs/` mà một test đọc, `.md` hay không, phải có trong danh sách — test kiểm cả hai):
-  - `CLAUDE.md` của các package (`CODEMAP_PACKAGES` trong `tools/codemap-core.mjs`): `pnpm verify` kiểm mỗi file tối đa 8.000 ký tự. `CLAUDE.md` gốc không chạy CI; `merge-pr` chặn khi nó quá 12.000 ký tự (T-682).
+  - `CLAUDE.md` của các package (`CODEMAP_PACKAGES` trong `tools/codemap-core.mjs`): `pnpm verify` kiểm mỗi file tối đa 8.000 ký tự. `CLAUDE.md` gốc, `SKILL.md` và `.claude/rules/**/*.md` không chạy CI; `merge-pr` chặn khi quá 12.000, 20.000 và 9.000 ký tự (`SIZE_LIMITS` của `tools/pr-core.mjs`, ADR-0001 M24, M25).
   - Ba tài liệu G5 mà unit test so nguyên văn với code (DR5-57): `docs/design/phase-5-prompts.md`, `docs/design/phase-6-ai-tieng-anh.md` (chữ AI tiếng Anh; test so có từ #2054, #2055), `docs/golden/ai-eval.md`. PR sửa G5 chạy CI như PR code.
   - `docs/design/mockups/ui2.css`: `packages/ui/scripts/tokens.test.ts` so khối B (token Owner duyệt ở G3) với `packages/ui/src/tokens.css`. PR sửa file này chạy CI như PR code.
   - `docs/design/mockups/ui2.js`: `tools/notes-line-tags.test.mjs` quét chú thích của nó (thẻ số dòng của sổ); ca đó cũng kiểm mọi file nó quét đều làm CI chạy. PR sửa file này chạy CI như PR code.

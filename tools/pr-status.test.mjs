@@ -35,8 +35,12 @@ const PR = {
 
 // `gh --jq` of the expressions pr-status uses, on one page of a REST answer.
 const JQ = {
-  '.[] | {path: .filename, previousPath: .previous_filename}': (files) =>
-    files.map((f) => ({ path: f.filename, previousPath: f.previous_filename ?? null })),
+  '.[] | {path: .filename, previousPath: .previous_filename, status}': (files) =>
+    files.map((f) => ({
+      path: f.filename,
+      previousPath: f.previous_filename ?? null,
+      status: f.status ?? 'modified',
+    })),
   '.[] | select(.filename == "docs/PROJECT-STATE.md") | {patch}': (files) =>
     files
       .filter((f) => f.filename === 'docs/PROJECT-STATE.md')
@@ -357,22 +361,28 @@ describe('loadPr: the decisions of PROJECT-STATE (ADR-0001 M23, T-667)', () => {
   });
 });
 
-describe('loadPr: the size of the root CLAUDE.md (T-682)', () => {
+describe('loadPr: the size of the files loaded on their own (T-682, T-686)', () => {
   const opts = { owner: true, mode: 'squash' };
-  const sized = (length) => ({ 'CLAUDE.md': 'x'.repeat(length) });
+  const SKILL = '.claude/skills/auto-issues/SKILL.md';
 
-  it('refuses a PR that leaves it over the limit at the head', () => {
-    const files = ['CLAUDE.md'];
-    vi.mocked(run).mockImplementation(fakeGh({ files, contents: sized(12001) }));
+  it('refuses a PR that leaves one of them over its limit at the head', () => {
+    const files = ['CLAUDE.md', SKILL];
+    const pr = { changedFiles: files.length };
+    const sized = (root, skill) => ({ 'CLAUDE.md': 'x'.repeat(root), [SKILL]: 'x'.repeat(skill) });
+    vi.mocked(run).mockImplementation(fakeGh({ pr, files, contents: sized(12001, 20001) }));
     expect(loadedBlockers(loadPr('9'), opts)).toEqual([
       expect.stringMatching(/^CLAUDE\.md is 12001 characters at the head, at most 12000: /),
+      expect.stringMatching(/^\.claude\/skills\/auto-issues\/SKILL\.md is 20001 characters /),
     ]);
-    vi.mocked(run).mockImplementation(fakeGh({ files, contents: sized(12000) }));
+    vi.mocked(run).mockImplementation(fakeGh({ pr, files, contents: sized(12000, 20000) }));
     expect(loadedBlockers(loadPr('9'), opts)).toEqual([]);
   });
 
-  it('reads it only for a PR that changes it, not for the CLAUDE.md of a package', () => {
-    vi.mocked(run).mockImplementation(fakeGh({ files: ['packages/db/CLAUDE.md'], contents: {} }));
-    expect(loadPr('9').pr.rootGuide).toBeUndefined();
+  it('reads no file without a limit, and none the PR deletes', () => {
+    const gone = { filename: '.claude/rules/old.md', status: 'removed' };
+    vi.mocked(run).mockImplementation(
+      fakeGh({ files: ['packages/db/CLAUDE.md', gone], contents: {} }),
+    );
+    expect(loadPr('9').pr.guides).toEqual([]);
   });
 });

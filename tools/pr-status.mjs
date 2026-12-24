@@ -12,13 +12,13 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   PROJECT_STATE,
-  ROOT_GUIDE,
   isPipelinePr,
   mergeBlockers,
   prFiles,
   prList,
   requiredSecondLabel,
   riskLevel,
+  sizeLimit,
   testedBaseOf,
   verifyRunId,
 } from './pr-core.mjs';
@@ -88,7 +88,7 @@ function loadMainSince(pr, tested) {
 export const loadPrFiles = (number) =>
   ghLines(
     `repos/{owner}/{repo}/pulls/${number}/files?per_page=100`,
-    '.[] | {path: .filename, previousPath: .previous_filename}',
+    '.[] | {path: .filename, previousPath: .previous_filename, status}',
   ).map((line) => JSON.parse(line));
 
 /** The text of `path` at the head of the PR. */
@@ -117,7 +117,9 @@ export function loadPr(number) {
   // m files" and blocks (run again); any other push is caught by the merge, pinned to this head.
   pr.files = loadPrFiles(number);
   if (pr.files.some((f) => f.path === PROJECT_STATE)) pr.projectState = loadProjectState(pr);
-  if (pr.files.some((f) => f.path === ROOT_GUIDE)) pr.rootGuide = loadAtHead(pr, ROOT_GUIDE);
+  pr.guides = pr.files
+    .filter((f) => sizeLimit(f.path) !== null && f.status !== 'removed')
+    .map(({ path }) => ({ path, text: loadAtHead(pr, path) }));
   const stacked = gh([
     'pr',
     'list',
