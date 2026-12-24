@@ -203,18 +203,20 @@ describe('nextStep, rows before the PR is judged', () => {
 
   it('goes back to a child silent after the answer of the Owner, before a review or a merge', () => {
     const line = '[PR #9] KHÔNG ĐỒNG Ý — mục 2: x';
+    const last = ['fix-review', 'answer-coding'];
     const heads = [
-      { ...fresh, last: ['fix-review', 'answer-coding'] }, // it pushed what it could, no REVIEW yet
-      { last: ['fix-review', 'answer-coding'] }, // PASS, CI green
+      // It pushed, before the answer or after it: only the line may be left to wait for.
+      [{ ...fresh, last }, 'sleep --timeout 1'],
+      [{ last }, `fix 9 --not ${H7} --timeout 15`], // PASS, CI green
     ];
-    for (const head of heads)
+    for (const [head, wait] of heads)
       for (const coding of [says(line, { answered: true }), child({ line: '' })]) {
         const s = state({ ...head, coding });
         expect(nextStep(s)).toMatchObject({
           step: 'nudge',
           child: 'coding-ses',
           before: null,
-          wait: `fix 9 --not ${H7} --timeout 15`,
+          wait,
         });
         expect(step({ ...s, last: nextStep(s).last })).toBe('ask-silent');
       }
@@ -658,6 +660,26 @@ describe('nextStep, one row per state of the PR', () => {
     expect(step(state({ coding: child({ line: '' }) }))).toBe('merge');
   });
 
+  it('waits a minute for the line alone, else for the result the nudge brings', () => {
+    const wait = (over) => {
+      const given = nextStep(state(over));
+      expect(given.step).toBe('nudge');
+      return given.wait;
+    };
+    const silent = child({ line: '' });
+    // Its REVIEW is there; `review 9 --final` waits for the check it is not asked for yet.
+    const posted = { final: null, reviewer: silent };
+    expect(wait({ ...posted, last: ['assign-review'] })).toBe('sleep --timeout 1');
+    expect(wait({ ...posted, last: ['assign-review', 'answer-review'] })).toBe('sleep --timeout 1');
+    const FINAL = 'review 9 --final --timeout 15';
+    expect(wait({ ...posted, last: ['check-report'] })).toBe(FINAL);
+    expect(wait({ ...posted, last: ['check-report', 'answer-review'] })).toBe(FINAL);
+    expect(wait({ ...fresh, reviewer: silent, last: ['assign-review'] })).toBe(
+      'review 9 --timeout 15',
+    );
+    expect(wait({ ...noPr, coding: silent, last: ['assign-issue'] })).toBe('pr 5 --timeout 15');
+  });
+
   it('gives new work to a child silent about work that is over', () => {
     const silent = child({ line: '' });
     // It posted CHANGES, the coding session fixed them: a new head to review.
@@ -802,7 +824,7 @@ describe('nextStep for agy-issues (M19, M22)', () => {
   it('prints what its shell and its state file take', () => {
     const over = { review: null, final: null, second: null, ci: null, issueState: 'CLOSED' };
     const next = nextStep(agy({ ...over, pr: pr({ state: 'MERGED' }) }));
-    // Windows PowerShell 5.1 has no &&.
+    // Windows PowerShell 5.1, its shell on a machine with no PowerShell 7, has no &&.
     expect(next.run).toMatch(/fetch origin; if \(\$\?\) \{ git .* origin\/main \}$/);
     const lost = says('[PR #9] ĐÃ PUSH @fffffff', { seen: false });
     const cause = nextStep(agy({ coding: lost, last: ['fix-review', 'wait-github'] }));
@@ -1024,6 +1046,20 @@ describe('parseArgs and formatStep', () => {
       quota: 'open',
       runFailed: true,
       ended: true,
+    });
+  });
+
+  it('takes - for a line that is no AUTO-CHILD line, never the option after a lost empty text', () => {
+    const { lines } = parseArgs(['agy', '5', '--coding', '-', '--run-failed']);
+    expect(lines.coding).toBe('-');
+    expect(parseChild(lines.coding)).toEqual({ tag: null, result: 'silent' });
+    // --coding '' as Windows PowerShell 5.1 passes it on.
+    for (const next of [['--run-failed'], ['--last', 'assign-issue'], ['--review', '-']])
+      expect(parseArgs(['agy', '5', '--coding', ...next])).toEqual({
+        error: '--coding: no value',
+      });
+    expect(parseArgs(['auto', '5', '--behing', '--last', 'merge'])).toEqual({
+      error: 'unknown option --behing',
     });
   });
 

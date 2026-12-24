@@ -250,6 +250,9 @@ describe('issueStep: from GitHub and this machine to one step', () => {
     expect(at(...pushed, 'fix-review,wait-github').step.step).toBe('find-cause');
     const opens = ['--coding', `AUTO-CHILD: [Issue #5] PR #9 @${H7}`, '--last', 'wait-github'];
     expect(at(...opens).step.do).toContain('Closes #5');
+    const untagged = ['--coding', `AUTO-CHILD: PR #9 @${H7}`, '--last'];
+    expect(at(...untagged, 'assign-issue').step.step).toBe('wait-github');
+    expect(at(...untagged, 'assign-issue,wait-github').step.step).toBe('find-cause');
     // Over, of another Issue, or of a stranger: this Issue has no PR yet.
     for (const over of [
       { state: 'MERGED' },
@@ -257,7 +260,8 @@ describe('issueStep: from GitHub and this machine to one step', () => {
       { isCrossRepository: true },
     ]) {
       world({ prs: [], view: named(over) });
-      expect(at(...pushed, 'merge').step.step).toBe('assign-issue');
+      for (const line of [pushed, untagged])
+        expect(at(...line, 'merge').step.step).toBe('assign-issue');
     }
     world({ prs: [], view: named() });
     const before = ['--coding', `AUTO-CHILD: [Issue #4] PR #9 @${H7}`];

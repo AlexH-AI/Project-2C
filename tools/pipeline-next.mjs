@@ -162,7 +162,7 @@ function readUnlinked({ tag, number }, issue, linked) {
   if (!named || linked.some((p) => p.state === 'OPEN' || p.number === named)) return null;
   const pr = readOwnPr(named);
   // By its number alone it may be the PR of the Issue before.
-  const other = tag.kind === 'pr' && pr?.closingIssuesReferences.length > 0;
+  const other = tag?.kind !== 'issue' && pr?.closingIssuesReferences.length > 0;
   return pr?.state === 'OPEN' && !other ? named : null;
 }
 

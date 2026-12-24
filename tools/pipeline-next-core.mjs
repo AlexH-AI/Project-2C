@@ -31,7 +31,7 @@ const RESULTS = [
 
 /**
  * The last line of a child session: the work it names (`tag`) and how that ended (`result`).
- * `null` is a session with no work yet (ready); any other line, '' too, is a turn that ended
+ * `null` is a session with no work yet (ready); any other line, '-' too, is a turn that ended
  * without the line its brief asks for (silent).
  */
 export function parseChild(line) {
@@ -242,6 +242,18 @@ function owing(state, { silent, work, answering }, next) {
   return next.role && silent(next.role) && (!work || WORK[work] === next.role) ? next.role : null;
 }
 
+/**
+ * The wait after a nudge: a minute when GitHub may have the result already and only the line is to
+ * come, else the wait of that work.
+ */
+function nudgeWait(role, state, ctx) {
+  const { pr, review } = state;
+  const there =
+    pr?.state === 'OPEN' &&
+    ((role === 'coding' && !review) || (role === 'review' && review && !ctx.tried('check-report')));
+  return there ? 'sleep --timeout 1' : runningWait(role, state, ctx);
+}
+
 /** That child is nudged once, before any other work, then the Owner is asked. */
 function nudged(next, state, ctx) {
   const role = owing(state, ctx, next);
@@ -254,7 +266,7 @@ function nudged(next, state, ctx) {
     child: name,
     clear: false,
     do: `Nhắc ${name} một lần: "Kết thúc lượt bằng đúng một dòng AUTO-CHILD theo brief".`,
-    wait: ctx.childWait(runningWait(role, state, ctx)),
+    wait: ctx.childWait(nudgeWait(role, state, ctx)),
     why,
   };
 }
@@ -403,7 +415,7 @@ function closed({ issue, issueState, pr }, { auto, tried }) {
   if (pr.state === 'MERGED')
     return {
       step: 'next-issue',
-      // agy runs it in Windows PowerShell 5.1, which has no &&.
+      // agy runs it in Windows PowerShell 5.1 on a machine with no PowerShell 7: it has no &&.
       run: auto ? TO_MAIN.join(' && ') : `${TO_MAIN[0]}; if ($?) { ${TO_MAIN[1]} }`,
       do: `Issue #${issue} xong${auto ? '' : ', dọn conversation và trạng thái của nó'}. Làm tiếp nhịp cho Issue kế; hết hàng thì gọi lệnh này với \`so\`.`,
       wait: null,
@@ -663,7 +675,7 @@ function ledgerRow({ collect, ledger, openLedger }, { children, send, auto }) {
       `PR sổ #${ledger.number} đã merge mà \`notes-collect\` còn báo thiếu; trích dòng đầu. Phương án: "Gom tiếp" / "Dừng pipeline"`,
       'PR sổ thiếu một PR hay chưa đổi dòng mốc',
     );
-  if (docs.result === 'proposal' && !docs.answered)
+  if (docs.result === 'proposal')
     return ask(
       'ask-proposal',
       'tóm tắt số Issue, tên, cỡ; đề xuất đầy đủ ở phiên docs. Duyệt thì gửi mẫu §3.7 cho cùng phiên, không /clear',
@@ -680,10 +692,10 @@ function ledgerRow({ collect, ledger, openLedger }, { children, send, auto }) {
 }
 
 export const USAGE = `Usage: node tools/pipeline-next.mjs <auto|agy> <issue|so> [options]
-  --coding|--review|--docs <line>   last line of that child, '' when it is no AUTO-CHILD line;
-                                    left out: no work yet. In single quotes, cut after CẦN OWNER or
-                                    KHÔNG ĐỒNG Ý: the rest is not read, and a shell would run what
-                                    it has in backticks
+  --coding|--review|--docs <line>   last line of that child, - when it is no AUTO-CHILD line (not
+                                    '': Windows PowerShell 5.1 drops it); left out: no work yet.
+                                    In single quotes, cut after CẦN OWNER or KHÔNG ĐỒNG Ý: the
+                                    rest is not read, and a shell would run what it has in backticks
   --running <coding|review|docs>    the child that runs now
   --answered <coding|review|docs>   the child that got the Owner's answer, until it ends a turn
                                     with a new AUTO-CHILD line
@@ -732,15 +744,15 @@ export function parseArgs(argv) {
       i -= 1;
       continue;
     }
-    if (value === undefined) return { error: `${flag}: no value` };
     const role = ROLES.find((r) => flag === `--${r}`);
+    if (!role && flag !== '--last' && !CHOICES[flag]) return { error: `unknown option ${flag}` };
+    if (value === undefined || value.startsWith('--')) return { error: `${flag}: no value` };
     if (role) options.lines[role] = value;
     else if (flag === '--last') {
       options.last = value.split(',');
       if (!options.last.every((step) => KEPT.includes(step)))
         return { error: `--last: some of ${KEPT.join(', ')}` };
-    } else if (!CHOICES[flag]) return { error: `unknown option ${flag}` };
-    else if (!CHOICES[flag][1].includes(value))
+    } else if (!CHOICES[flag][1].includes(value))
       return { error: `${flag}: one of ${CHOICES[flag][1].join(', ')}` };
     else options[CHOICES[flag][0]] = value;
   }
