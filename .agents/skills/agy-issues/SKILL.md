@@ -66,13 +66,13 @@ Lệnh kiểm rào (§0.1), cờ, luật deny, môi trường, đọc kết qu�
    - Một Issue chỉ tới lượt khi mọi Issue trong ô "Bị chặn bởi" của nó đã đóng: bị chặn bởi Issue khác trong hàng → lùi xuống sau Issue đó; bởi Issue còn mở nằm ngoài hàng → bỏ khỏi hàng và báo Owner.
    - Lọc rào "không tự sửa": bỏ khỏi hàng và báo Owner mọi Issue có mục "File / thư mục được phép sửa" chạm bất kỳ đường dẫn nào trong rào (kể cả khi Issue cho sửa cả thư mục chứa file đó).
    - Nếu checkout chính đang ở nhánh của PR `P` mở có dấu `(agy-issues)`: đưa Issue mà `P` đóng lên đầu hàng để làm tiếp trước.
-   - Ghi hàng đợi vào `C:\workspace\agy-issues\state.json` (giữ lại `conversationIds` / `codingConversationId` / `reviewConversationId` / `reviewHead` của PR dở nếu `state.json` cũ còn khớp PR đó). Kết quả gom sổ của đợt trước không mang sang: xóa `docsConversationId`, `docsProposal`, `lastLines.docs` (giữ `docsBatchConversationIds` để dọn cuối đợt); PR sổ mà đợt trước để mở thì §6 tìm theo nhánh.
+   - Ghi hàng đợi vào `C:\workspace\agy-issues\state.json` (giữ lại `conversationIds` / `codingConversationId` / `reviewConversationId` / `reviewHead` / `lastLines.coding` / `lastLines.review` / `answered` / `last` / `activeRun` của PR dở nếu `state.json` cũ còn khớp PR đó: mất `lastLines` thì `pipeline-next` coi conversation đang giữ PR là không còn. Không khớp thì xóa các trường đó). Kết quả gom sổ của đợt trước không mang sang: xóa `docsConversationId`, `docsProposal`, `lastLines.docs` (giữ `docsBatchConversationIds` để dọn cuối đợt); PR sổ mà đợt trước để mở thì §6 tìm theo nhánh.
    - Hỏi Owner một câu bằng `ask_question` (§5): "Chạy hàng đợi #a → #b → …?" với phương án `(Recommended) Chạy` / `Dừng pipeline` (Owner sửa danh sách qua `Other`).
 3. Đọc [chay-agy.md](references/chay-agy.md) và [giao-viec.md](references/giao-viec.md), rồi làm nhịp đầu (§2) ngay sau khi Owner duyệt hàng đợi.
 
 ## 2. Mỗi nhịp: hỏi lệnh, làm một bước, chờ
 
-Mỗi lượt của phiên điều phối là một **nhịp**: lượt `/goal`, lượt tự đánh thức khi `run_command` nền hoặc `schedule` xong, lượt sau câu trả lời của Owner. Không dựa vào trí nhớ: nhịp nào cũng đọc lại `state.json`, `manage_task` và gọi lệnh, để chạy tiếp được sau khi bị ngắt hoặc nén context.
+Mỗi lượt của phiên điều phối là một **nhịp**: lượt `/goal`, lượt tự đánh thức khi `run_command` nền hoặc `schedule` xong, lượt sau câu trả lời của Owner. Không dựa vào trí nhớ: nhịp nào cũng đọc lại `state.json`, `manage_task` và gọi lệnh.
 
 1. **Conversation con** từ `manage_task` (`Action: "list"`) và `state.json`. Task nền giữ `Wait-Process` của GPT không phải `agy -p`: không tính là đang chạy. Lượt `agy -p` vừa kết thúc thì đọc `.out.json` / `.err.txt` theo §0.2 và ghi vào `state.json`:
    - id vào `codingConversationId`, `reviewConversationId` (kèm `reviewHead = H`) hay `docsConversationId`, và vào danh sách để dọn: `conversationIds` của Issue, `docsBatchConversationIds` của §6;
@@ -91,11 +91,10 @@ Mỗi lượt của phiên điều phối là một **nhịp**: lượt `/goal`,
    - `--second busy` / `refused`: khối GPT vừa chạy báo `busy: …` / từ chối vì lý do khác. Gọi lại ngay với tham số này, trước khi làm dòng `làm`. `--behind`: `merge-pr` vừa từ chối vì `main` có commit code sau bản CI đã test. Hai tham số này chỉ dùng cho đúng một lần gọi, với `--last` như lần gọi vừa rồi.
 4. **Làm đúng bước lệnh in**, theo thứ tự `trước đó`, `chạy`, `làm`; không tự chọn bước khác. Bước trái một luật dưới đây thì không làm, hỏi Owner.
    - Mã 3 (`ĐỌC LỖI`): chưa có bước nào, chạy lại; vẫn lỗi thì hỏi Owner.
-   - **Giao việc:** kiểm rào (§0.1), rồi `agy -p` nền theo §0.2 với mẫu lệnh nêu (§3). "conversation mới" là `agy -p` mới; "cùng conversation" là `--conversation` với id của vai đó. Id không còn: §3.3, §3.4, §3.4b, §3.8 theo câu cuối của §3.4b; §3.2b thì chạy §3.2 ở conversation mới. Lượt `review-agy` nào cũng đưa `Project-2C-review` về đúng `H` sau bước 0 của §0.1.
+   - **Giao việc:** kiểm rào (§0.1), rồi `agy -p` nền theo §0.2 với mẫu lệnh nêu (§3). "conversation mới" là `agy -p` mới; "cùng conversation" là `--conversation` với id của vai đó. Link và tên check cho mẫu: dòng `trạng thái`, `node tools/pr-status.mjs <N>`, `gh pr view <N> --json comments`. Id không còn: §3.3, §3.4, §3.4b, §3.8 theo câu cuối của §3.4b; §3.2b thì chạy §3.2 ở conversation mới. Lượt `review-agy` nào cũng đưa `Project-2C-review` về đúng `H` sau bước 0 của §0.1.
    - **"khối lệnh GPT của skill":** [chay-gpt.md](references/chay-gpt.md), chạy trước dòng `làm`, trong task nền riêng. Khi GPT chạy, không ghi gì lên PR hay Issue ngoài `Quyết định Owner (…)`.
-   - `wait-quota`, `resume-run`: §0.2, đoạn hết hạn mức.
-   - `next-issue`: dọn `conversationIds` (§0.3), xóa trạng thái của `I` trong `state.json` (`codingConversationId`, `reviewConversationId`, `reviewHead`, `answered`, `lastLines.coding`, `lastLines.review`); giữ `last`.
-   - `ask-…`: §5.
+   - `next-issue`: dọn `conversationIds` (§0.3), xóa trạng thái của `I` trong `state.json` (các trường của PR dở nêu ở §1 bước 2), chỉ giữ `last`.
+   - `wait-quota`, `resume-run`: §0.2, đoạn hết hạn mức. `ask-…`: §5.
 5. **Chờ**, rồi kết thúc lượt (không gọi thêm tool, để hệ thống tự đánh thức). Dòng `chờ` là `—`: đã chạy `agy -p` nền thì chính lệnh đó đánh thức; `merge`, `merge-ledger`, `next-issue` thì làm tiếp nhịp ngay.
 
 **Luật không được phá** (M15, M22; `pipeline-next` đã áp; dòng `vì` gọi chúng bằng số):
@@ -111,7 +110,7 @@ Mỗi lượt của phiên điều phối là một **nhịp**: lượt `/goal`,
 
 - Lệnh ở dòng `chờ` chạy nền từ `C:\workspace\Project-2C-auto`. Bước `wait-second` mà task `Wait-Process` của GPT còn trong `manage_task list` thì chờ task đó, không đặt thêm `auto-wait neon`. Dừng lệnh chờ cũ bằng `manage_task` (`Action: "kill"`) trước khi đặt lệnh mới.
 - **Mã thoát `auto-wait`:** `0`, `1`, `4` làm nhịp như thường; `2` (hết giờ) làm nhịp và cộng thời gian chờ; `3` đọc lý do: `PR head stale` theo §4, còn lại làm nhịp, vẫn không rõ → hỏi Owner.
-- **Chờ lâu 60 phút:** cộng tổng thời gian chờ liên tục cho cùng một việc (CI, head kẹt, `sleep`) mà không có gì đổi; **không tính thời gian chờ hạn mức Google AI Pro (`quotaResetsAt`), và không tính lúc lần chạy GPT của `H` đang chạy hay chờ hạn mức**: mỗi lượt `codex` chạy tối đa 120 phút, quá đó lần chạy ra `failed` và pipeline hỏi Owner. Tới 60 phút → hỏi Owner (kiểm trước `Closes #<I>`, `mergeable`, check treo).
+- **Chờ lâu 60 phút:** cộng tổng thời gian chờ liên tục cho cùng một việc (CI, head kẹt, `sleep`) mà không có gì đổi; **không tính thời gian chờ hạn mức Google AI Pro (`quotaResetsAt`), và không tính lúc lần chạy GPT của `H` đang chạy hay chờ hạn mức** (lượt `codex` quá 120 phút tự ra `failed`). Tới 60 phút → hỏi Owner (kiểm trước `Closes #<I>`, `mergeable`, check treo).
 
 ## 3. Brief cho conversation con
 
@@ -129,7 +128,7 @@ if ($LASTEXITCODE -ne 0) { throw "git checkout failed ($LASTEXITCODE)" }
 ```
 
 - **Kiểm rào trước khi merge:** `gh pr diff <N> --name-only` — chạm bất kỳ đường dẫn nào trong rào "không tự sửa" → **không merge**, hỏi Owner (§5).
-- **PR đầu tiên của đợt:** chạy `node C:/workspace/Project-2C-auto/tools/merge-pr.mjs <N> [--owner] --dry-run` trước để xác nhận `merge-pr` nhận đúng dấu `(agy-issues)` và kiểm REVIEW cuối (M22).
+- **PR đầu tiên của đợt:** chạy lệnh merge với `--dry-run` trước, để xác nhận `merge-pr` nhận đúng dấu `(agy-issues)` và kiểm REVIEW cuối (M22).
 - **PR task:** `--owner` khi mức là `med` hoặc `high` (lệnh in sẵn). **PR sổ** chỉ sửa `docs/state/review-notes.md`: không cần REVIEW (T-215); sửa thêm file khác → không merge, hỏi Owner.
 - **`merge-pr` từ chối, dọn báo lỗi, hay lệnh chờ ra `PR head stale`:** đọc [merge-bi-tu-choi.md](references/merge-bi-tu-choi.md) trước khi làm gì tiếp.
 - **Không bao giờ:** `--no-verify`; merge khi CI chưa xanh; bật auto-merge; merge PR chạm rào "không tự sửa".
