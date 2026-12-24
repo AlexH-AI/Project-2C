@@ -109,7 +109,7 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     // No room for the copy must show here: sql.js would close the database before it finds out, and
     // never free what it read of the file (T-670).
     const size = 'SELECT page_count * page_size FROM pragma_page_count, pragma_page_size';
-    new Uint8Array(Number(sqlite.exec(size)[0]?.values[0]?.[0]));
+    assertRoomFor(Number(sqlite.exec(size)[0]?.values[0]?.[0]));
     statements.clear();
     try {
       const bytes = sqlite.export();
@@ -179,6 +179,15 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   };
 }
 
+/**
+ * Throws when memory has no room for `bytes` more. sql.js keeps its files in arrays, and one it
+ * cannot make stops it half way, past what SQLite can undo: ask first. Nothing uses the array made
+ * here, on purpose: making it is the question.
+ */
+export function assertRoomFor(bytes: number): void {
+  new Uint8Array(bytes);
+}
+
 /** `clock`, but 1 ms after its last instant when it stands or goes back (DR6-178). */
 function steadyClock(clock: () => Date): () => Date {
   let last = -Infinity;
@@ -193,8 +202,9 @@ const handleOf = (sqlite: SqlJsDatabase) => sqlite as unknown as { filename: str
 
 /**
  * Opens the database again after `export` of sql.js closed it and failed. The constructor opens the
- * file it names, kept here as it was, and needs no room for another copy. When that fails too, the
- * database stays closed: the failed export is the error to report.
+ * file it names, kept here as it was, and needs no room for another copy. When that fails too, or
+ * a pragma of the connection, the database is closed for good: the failed export is the error to
+ * report.
  */
 function reopen(sqlite: SqlJsDatabase): void {
   const handle = handleOf(sqlite);
@@ -206,7 +216,8 @@ function reopen(sqlite: SqlJsDatabase): void {
     (sqlite.constructor as () => void).call(sqlite);
     enableConnectionPragmas(sqlite);
   } catch {
-    // Closed: every query says so.
+    // Every query says so. Open without its pragmas, it would take rows no foreign key checks.
+    sqlite.close();
   }
 }
 

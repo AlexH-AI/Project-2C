@@ -305,6 +305,45 @@ describe('an export out of memory', () => {
     // Never through its freed pointer, which a database opened since may have got.
     expect(() => db.sqlite.exec('SELECT 1')).toThrow();
   });
+
+  // Open without them, it took rows whose foreign key points nowhere, and saved them (T-680).
+  it.each(['PRAGMA foreign_keys = ON', 'PRAGMA recursive_triggers = ON'])(
+    'is the error to report when the database opens again but %s fails, and closes it',
+    async (pragma) => {
+      const persist = vi.fn();
+      const db = await openDatabase({ persist });
+      createTeam(db, { name: 'Sao Mai' });
+      persist.mockClear();
+      const run = db.sqlite.run.bind(db.sqlite);
+      let failed = 0;
+      failTheCopy(db, () =>
+        vi.spyOn(db.sqlite, 'run').mockImplementation((sql, params) => {
+          if (sql === pragma && !failed++) throw new Error('out of WASM memory');
+          return run(sql, params);
+        }),
+      );
+
+      const created = Promise.resolve().then(() => createTeam(db, { name: 'Hừng Đông' }));
+      await expect(created).rejects.toBe(OUT_OF_MEMORY);
+      expect(failed).toBe(1);
+      vi.unstubAllGlobals();
+      const orphan =
+        "INSERT INTO people (id, name, role, team_id, created_at, updated_at) VALUES ('p', 'A', 'RM', 'missing', 'x', 'x')";
+      for (const query of [
+        () => db.sqlite.run(orphan),
+        () => db.sqlite.exec('SELECT 1'),
+        () => createTeam(db, { name: 'Bình Minh' }),
+        () => db.export(),
+      ]) {
+        expect(query).toThrow('Database closed');
+      }
+      // What SQLite says of no database at all, when asked to prepare a statement.
+      expect(() => listTeams(db)).toThrow('out of memory');
+      expect(persist).not.toHaveBeenCalled();
+      // The app closes the data it replaces, this too.
+      expect(() => db.sqlite.close()).not.toThrow();
+    },
+  );
 });
 
 describe('integrityCheck', () => {

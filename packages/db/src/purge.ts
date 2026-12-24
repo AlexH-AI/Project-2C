@@ -17,7 +17,7 @@
 import { fromIsoDate, type CalendarDate } from '@p2c/domain';
 import type { SqlValue } from 'sql.js';
 import { selectRows } from './common';
-import type { Database } from './database';
+import { assertRoomFor, type Database } from './database';
 import { PERSON_REFERENCES } from './person-references';
 
 /** What keeps a deleted record from the purge (TR-12): the record still pointing to it. */
@@ -142,6 +142,15 @@ const PURGE = [
   `DELETE FROM teams WHERE deleted_at IS NOT NULL AND ${notKept('$teams')}`,
 ];
 
+/**
+ * The room VACUUM may take, in times the pages in use: it copies them out and back and keeps a
+ * journal, and each file grows into a new array beside its old one. Measured on files of 36 KB to
+ * 48 MB, full or up to 90 % free, it takes 4.21 at most.
+ */
+const VACUUM_ROOM = 4.5;
+const BYTES_IN_USE = `SELECT (page_count - freelist_count) * page_size
+  FROM pragma_page_count, pragma_freelist_count, pragma_page_size`;
+
 /** Mockup 11i: what `purgeTrash` would delete and keep now. */
 export function previewPurge(db: Database): PurgePlan {
   const kept = keptRecords(db);
@@ -153,7 +162,8 @@ export function previewPurge(db: Database): PurgePlan {
  * kept; a refused delete throws and changes nothing. Then VACUUM gives the file the room of the
  * purged rows back, and none of them stays in it (question 3 of #662). It runs outside the
  * transaction, as SQLite asks; the purge is done by then, so if it fails, the file only keeps its
- * size until the next purge.
+ * size until the next purge. Out of memory half way it would break the connection, so it does not
+ * start without room for all it may take (T-680).
  *
  * With foreign keys on, each deleted row looks for rows pointing to it, even through a column
  * without an index (`kyc_facts.note_id`; `rescheduled_from_id` until 0012): 3.5 s for the 1 313
@@ -178,6 +188,7 @@ export function purgeTrash(db: Database): PurgePlan {
     db.sqlite.run('PRAGMA foreign_keys = ON');
   }
   try {
+    assertRoomFor(VACUUM_ROOM * Number(selectRows(db, BYTES_IN_USE)[0]?.[0]));
     db.sqlite.run('VACUUM');
   } catch {
     return purged;

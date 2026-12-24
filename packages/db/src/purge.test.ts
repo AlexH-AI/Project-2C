@@ -1,5 +1,5 @@
 import type { CalendarDate, CustomerStage, PersonRole } from '@p2c/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { recordAiAnalysis, type NewAiAnalysis } from './ai-analyses';
 import {
   editMeetingOutcome,
@@ -196,6 +196,16 @@ function records(db: Database) {
   const submit = (customerId: string, rmId: string) =>
     submitPolicy(db, { customerId, rmId, submittedDate: d(15, 9), submittedFyp: 24_000_000 });
   return { person, customer, schedule, met, notes, submit };
+}
+
+/** No array over `bytes` fits in memory from here on, until `unstubAllGlobals` or the test ends. */
+function roomForArraysOf(bytes: number) {
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const construct = (type: typeof Uint8Array, args: [number]) => {
+    if (args[0] > bytes) throw new RangeError('Array buffer allocation failed');
+    return Reflect.construct(type, args) as Uint8Array;
+  };
+  vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
 }
 
 /**
@@ -547,6 +557,53 @@ describe('purgeTrash', () => {
     expect(listTrash(db)).toEqual([]);
     expect(persist).toHaveBeenCalledTimes(1);
     expect(countOf(db, 'PRAGMA foreign_keys')).toBe(1);
+  });
+
+  // sql.js keeps its files in arrays, and one that does not fit stops VACUUM half way, past what
+  // SQLite can undo: foreign keys off, every write refused until the app opens again (T-680).
+  it.each([
+    ['only the save of the purge', 1],
+    ['less than VACUUM may take', 4.2],
+  ])(
+    'leaves the file at its size, the data in use as it was, with room for %s',
+    async (_, times) => {
+      const twin = await trash11a();
+      purgeTrash(twin.db);
+      const { db, persist } = await trash11a();
+      const run = vi.spyOn(db.sqlite, 'run');
+      persist.mockClear();
+      roomForArraysOf(times === 1 ? db.export().byteLength : times * twin.db.export().byteLength);
+
+      expect(purgeTrash(db)).toEqual({ counts: D1, kept: [] });
+
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(listTrash(db)).toEqual([]);
+      const pragmas = 'SELECT * FROM pragma_foreign_keys, pragma_recursive_triggers';
+      expect(rowsOf(db, pragmas)).toEqual([[1, 1]]);
+      expect(run.mock.calls.filter(([sql]) => sql === 'VACUUM')).toEqual([]);
+      vi.unstubAllGlobals();
+      createTeam(db, { name: 'Hừng Đông' });
+      expect(db.integrityCheck()).toEqual([]);
+      const saved = await openDatabase({ bytes: persist.mock.lastCall![0] as Uint8Array });
+      expect(countRecords(saved)).toEqual(countRecords(db));
+    },
+  );
+
+  it('needs room for what stays in the file only, however much of it the purge freed', async () => {
+    const { db, persist, customer, linh } = await trash11a();
+    const rest = db.export().byteLength;
+    const huong = customer('Lý Thu Hương', linh.id);
+    addKycNote(db, huong.id, { text: 'x'.repeat(2 * rest), date: d(2, 9) });
+    softDeleteCustomer(db, huong.id);
+    persist.mockClear();
+    // Enough for VACUUM of the rest, not of a file with no free page this long: 3 × 4.2 times it.
+    roomForArraysOf(5 * rest);
+
+    purgeTrash(db);
+
+    const saves = persist.mock.calls.map(([bytes]) => (bytes as Uint8Array).byteLength);
+    expect(saves).toHaveLength(2);
+    expect(saves[1]).toBeLessThan(saves[0]! / 2);
   });
 
   it('is public through the package entry', () => {
