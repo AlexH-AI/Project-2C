@@ -993,15 +993,23 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       '.claude/skills/auto-issues/SKILL.md',
       '.claude/skills/auto-issues/references/giao-viec.md',
       '.claude/skills/review-pr/SKILL.md',
+      '.agents/skills/agy-issues/references/chay-agy.md',
       '.claude/rules/ci.md',
       '.claude/rules/frontend/forms.md',
+      '.claude/rules/shared', // a link to a folder of rules
       '.claude/hooks/review-pr-hint.mjs',
+      '.claude/hooks/handoff-context.mjs',
+      '.claude/hooks/lib/new-hook.mjs',
+      '.claude/agents', // a link of that name
+      '.claude/agents/x.md',
+      '.mcp.json',
       'docs/process/REVIEW-CHECKLIST.md',
       'tools/auto-wait-io.mjs',
       'tools/pipeline-next-core.mjs',
       'tools/merge-pr.mjs',
       'tools/notes-collect-core.mjs',
       'tools/neon-review-prompt.txt',
+      'tools/handoff.mjs',
     ];
     const free = [
       'packages/ai/CLAUDE.md',
@@ -1017,6 +1025,12 @@ describe('fenceHits: files no pipeline merges a change of', () => {
   it('adds the files agy loads for agy-issues', () => {
     const own = ['AGENTS.md', 'GEMINI.md', '.agents/skills/agy-issues/SKILL.md', '_agent/x.md'];
     expect(fenceHits(own, 'agy')).toEqual(own);
+  });
+
+  it('takes a path in any letter case, as Windows opens it, and gives it back as written', () => {
+    const both = ['Claude.local.md', '.Claude/Rules/a.md', 'Tools/Merge-pr.mjs'];
+    expect(fenceHits([...both, 'Agents.md'], 'auto')).toEqual(both);
+    expect(fenceHits([...both, 'Agents.md'], 'agy')).toEqual([...both, 'Agents.md']);
   });
 });
 
