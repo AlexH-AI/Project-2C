@@ -1,6 +1,6 @@
 # Dựng máy cho pipeline `agy-issues` của Neon
 
-> ADR-0001 phụ lục M19 (Owner quyết 06–07/12/2026, PR #1733), M22 (thêm GPT làm người review thứ hai chạy song song, T-657 #1991). Skill pipeline nằm ở `.agents/skills/agy-issues/SKILL.md`. Tài liệu này ghi cách dựng máy, bảng đối chiếu cơ chế với `auto-issues`, kết quả các lần thử trên máy (`agy 1.5.25`, ngày 07/12/2026; T13 ngày 21/12/2026 trên `agy 1.6.1`), các chỗ hở G6 để Owner duyệt, và những gì chưa thử.
+> ADR-0001 phụ lục M19 (Owner quyết 06–07/12/2026, PR #1733), M22 (thêm GPT làm người review thứ hai chạy song song, T-657 #1991). Skill pipeline nằm ở `.agents/skills/agy-issues/SKILL.md`; phần chỉ dùng cho một loại việc (§0 lệnh chạy và kiểm rào, §3 mẫu giao việc, §4–§6) ở `references/` cạnh nó, và bước của mỗi nhịp do `node tools/pipeline-next.mjs agy` quyết (M25, T-688 #2079). Tài liệu này ghi cách dựng máy, bảng đối chiếu cơ chế với `auto-issues`, kết quả các lần thử trên máy (`agy 1.5.25`, ngày 07/12/2026; T13 ngày 21/12/2026 trên `agy 1.6.1`), các chỗ hở G6 để Owner duyệt, và những gì chưa thử.
 
 ---
 
@@ -49,18 +49,27 @@ Phiên điều phối chạy không cần Owner ngồi trực (Owner quyết 07/
       "reviewHead": "abc1234...",
       "conversationIds": ["uuid-coding", "uuid-review-1", "uuid-docs"],
       "docsBatchConversationIds": [],
+      "docsConversationId": null,
       "docsProposal": null,
+      "lastLines": {
+        "coding": "AUTO-CHILD: [Issue #1740] PR #1750 @abc1234",
+        "review": null,
+        "docs": null
+      },
+      "answered": null,
+      "last": "assign-review",
       "activeRun": {
         "role": "coding-agy",
         "tag": "[Issue #1740]",
         "conversationId": "uuid-...",
         "outFile": "C:/workspace/agy-issues/runs/issue-1740-1.out.json",
         "errFile": "C:/workspace/agy-issues/runs/issue-1740-1.err.txt",
-        "quotaResetsAt": null,
-        "lastAutoChild": null
+        "quotaResetsAt": null
       }
     }
     ```
+
+    `lastLines`, `answered`, `last` là tham số `--coding` / `--review` / `--docs`, `--answered`, `--last` của `pipeline-next` (skill §2): script không đọc được conversation con, nên phiên điều phối giữ ở đây. `null` là vai chưa nhận việc nào, `-` là lượt xong mà không có dòng `AUTO-CHILD`.
 
   - `C:\workspace\agy-issues\runs\`: chứa `*.out.json`, `*.err.txt`, file `--settings` tạm cho từng lần chạy `agy -p`.
 - **Project `--project agy-issues` và sidebar:**
@@ -158,7 +167,7 @@ Bất kỳ bước nào throw (có kết quả khác rỗng hoặc mã thoát kh
 | `AskUserQuestion`, `PushNotification` | `AskUserQuestion` → `ask_question`. **`PushNotification`: không có tool riêng** trong Antigravity — thay bằng cài đặt System Notifications của Antigravity Desktop App. | `ask_question` là tool dựng sẵn; System Notifications dựa vào tài liệu Antigravity (`antigravity-guide/references/app.md`), **chưa thử** đẩy thông báo thực tế lúc rời máy. |
 | Hook gợi ý `review-pr`; `.claude/rules/*.md` và `CLAUDE.md` của package tự nạp | **Không có tự nạp** trong `agy -p`. Thay bằng nhúng chỉ dẫn đọc trực tiếp vào đoạn chung §3.0 và từng brief (`coding-agy` đọc `.claude/rules/*.md` khớp vùng + `CLAUDE.md` package chạm tới + `.claude/skills/tdd/SKILL.md`; `review-agy` đọc `.claude/skills/review-pr/SKILL.md` + `docs/process/REVIEW-CHECKLIST.md`). | Xác nhận từ M17 (`docs/setup/neon-review.md` Q2, Q6): `agy` chỉ tự nạp `AGENTS.md`, `GEMINI.md`, `.agent/`, `.agents/`. |
 | `CLAUDE.md` ở gốc và hook `SessionStart` nạp HANDOFF (`.claude/hooks/handoff-context.mjs`) | **Không có tự nạp** trong `agy -p`. Thay bằng yêu cầu bắt buộc ở đầu đoạn chung §3.0: mọi conversation con đọc `CLAUDE.md` ở gốc repo trước khi làm, và chạy `node tools/handoff.mjs read` khi việc cần. | Như trên (`neon-review.md` Q2, Q6). |
-| Skill `code-review` theo mức (`high` / `max` / `max --max-findings all`) | **Không có ở Neon.** Thay bằng lượt rà Correctness nội tại của chính Neon theo mức (`low` chỉ lỗi chắc chắn; `med` thêm lỗi có thể xảy ra kèm kịch bản; `high` mọi phát hiện + tái hiện khi cần; PR docs-only bỏ), đi kèm **thước chặn chặt** (mục `[chặn]` bắt buộc có kịch bản đầu vào → kết quả sai trên code hoặc vi phạm luật có ghi trong repo). | Quy trình và thước chặn ghi trong `SKILL.md` §3.2; độ chính xác thực tế sẽ kiểm ở Issue thử đầu tiên sau khi merge. |
+| Skill `code-review` theo mức (`high` / `max` / `max --max-findings all`) | **Không có ở Neon.** Thay bằng lượt rà Correctness nội tại của chính Neon theo mức (`low` chỉ lỗi chắc chắn; `med` thêm lỗi có thể xảy ra kèm kịch bản; `high` mọi phát hiện + tái hiện khi cần; PR docs-only bỏ), đi kèm **thước chặn chặt** (mục `[chặn]` bắt buộc có kịch bản đầu vào → kết quả sai trên code hoặc vi phạm luật có ghi trong repo). | Quy trình và thước chặn ghi trong `references/giao-viec.md` §3.2; độ chính xác thực tế sẽ kiểm ở Issue thử đầu tiên sau khi merge. |
 
 ---
 
@@ -210,3 +219,4 @@ Vì conversation con phải chạy **không `--sandbox`** để dùng `gh` và `
 6. **System Notifications của Antigravity Desktop App** khi phiên điều phối dừng ở `ask_question` lúc Owner rời máy.
 7. **Hành vi tự nạp hook / quy tắc thực tế từ `_agent/` và `_agents/`** trong `agy -p 1.5.25`: đã đưa vào rào và luật deny theo tài liệu `agy-customizations/SKILL.md`, chưa chạy bài thử thực tế như `.agent/` / `.agents/` ở M17 Q2/Q8.
 8. **Chạy trọn vòng M22 (`agy-issues` + GPT song song):** đo hạn mức `--dry-run` của `gpt-6.3-astra` mức `medium` đã xong ở T14 (PR #1992, 330s, +9% cửa sổ 5 giờ / +1% tuần); còn lại kiểm `merge-pr.mjs --dry-run` và khối `Wait-Process` trong một phiên `/goal` thật trên PR đầu tiên mang dấu `(agy-issues)`.
+9. **Skill mỏng và `pipeline-next agy` trong một đợt thật** (T-688 #2079): lệnh có test và đã chạy đọc GitHub thật, nhưng chưa phiên Antigravity nào chạy trọn một nhịp với nó.
