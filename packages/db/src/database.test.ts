@@ -235,10 +235,10 @@ describe('openDatabase', () => {
 const OUT_OF_MEMORY = new Error('out of memory');
 
 /**
- * Memory has no room for the arrays whose size `refused` picks, those of a database file unless
- * given, from here on until `unstubAllGlobals`. The first of them throws `OUT_OF_MEMORY`.
+ * No room for the arrays whose size `refused` picks, those of a database file unless given, from
+ * here on until `unstubAllGlobals`: the first throws `OUT_OF_MEMORY`. `made` gets the others.
  */
-function noRoomForAFile(refused = (bytes: number) => bytes > 50_000) {
+function noRoomForAFile(refused = (bytes: number) => bytes > 50_000, made: Uint8Array[] = []) {
   onTestFinished(() => void vi.unstubAllGlobals());
   const errors = [OUT_OF_MEMORY];
   const ask = (bytes: number) => {
@@ -246,7 +246,8 @@ function noRoomForAFile(refused = (bytes: number) => bytes > 50_000) {
   };
   const construct = (type: typeof Uint8Array, args: [number]) => {
     if (typeof args[0] === 'number') ask(args[0]);
-    return Reflect.construct(type, args) as Uint8Array;
+    made.push(Reflect.construct(type, args) as Uint8Array);
+    return made.at(-1)!;
   };
   vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
   return ask;
@@ -356,12 +357,7 @@ describe('an export out of memory', () => {
   it('frees the array it asks for room with before it copies the file', async () => {
     const db = await openDatabase();
     const made: Uint8Array[] = [];
-    const construct = (type: typeof Uint8Array, args: [number]) => {
-      made.push(Reflect.construct(type, args) as Uint8Array);
-      return made.at(-1)!;
-    };
-    vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+    noRoomForAFile(() => false, made);
 
     const { length } = db.export();
 
@@ -426,6 +422,13 @@ describe('a write out of memory', () => {
     const pragmas = 'SELECT * FROM pragma_foreign_keys, pragma_recursive_triggers';
     expect(db.sqlite.exec(pragmas)[0]!.values).toEqual([[1, 1]]);
   }
+
+  it('is seen through functions of WebAssembly only sql.js gets, back as they were', async () => {
+    await openDatabase();
+    for (const load of [WebAssembly.instantiate, WebAssembly.instantiateStreaming]) {
+      expect(String(load)).toContain('[native code]');
+    }
+  });
 
   it('at COMMIT, where the file must grow, throws that error and changes nothing', async () => {
     const { db, persist, size } = await opened();
@@ -511,15 +514,41 @@ describe('a write out of memory', () => {
     expect([...outcomes]).toEqual(['thrown', 'in']);
   });
 
-  it('in a nested transaction undoes the outer one too, whatever that goes on to do', async () => {
+  // SQLite cuts a file longer than its data once COMMIT is done, into a new array (review of #2097).
+  it('after a large nested transaction undone, saves what COMMIT did or changes nothing', async () => {
+    const { db, persist, saveFailed } = await opened();
+    const error = errorFrom(() =>
+      db.transaction(() => {
+        db.sqlite.run("UPDATE teams SET name = 'B'");
+        const undone = () => {
+          db.sqlite.run('CREATE TABLE t AS SELECT zeroblob(3e6)');
+          throw new Error('boom');
+        };
+        expect(() => db.transaction(undone)).toThrow('boom');
+        noRoomForAFile(() => true);
+      }),
+    );
+
+    expect(saveFailed).toHaveBeenCalledTimes(error ? 0 : 1);
+    await goesOn(db, persist, [error ? 'A' : 'B']);
+  });
+
+  it.each([
+    ['goes on to do', undefined],
+    ['throws after it', new Error('boom')],
+  ])('in a nested transaction undoes the outer one too, whatever that %s', async (_, other) => {
     const { db, persist } = await opened();
     const outer = () =>
       db.transaction(() => {
         createTeam(db, { name: 'B' });
         noRoomForAFile(() => true);
-        errorFrom(() => db.transaction(() => db.sqlite.run('CREATE TABLE t AS SELECT 1')));
+        const write = () => db.sqlite.run('CREATE TABLE t AS SELECT 1');
+        expect(errorFrom(() => db.transaction(write))).toBe(OUT_OF_MEMORY);
+        // Again: SQLite undoes the transaction opened for what comes after the first error, too.
+        expect(errorFrom(write)).toEqual(new Error('still out of memory'));
         vi.unstubAllGlobals();
         db.sqlite.run("UPDATE teams SET name = 'C' WHERE name = 'A'");
+        if (other) throw other;
       });
 
     expect(errorFrom(outer)).toBe(OUT_OF_MEMORY);

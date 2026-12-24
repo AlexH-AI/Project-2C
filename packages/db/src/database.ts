@@ -62,6 +62,7 @@ export interface Database {
    * Runs `fn` atomically; persists only when it returns without throwing, even when `fn` changed
    * nothing: `purgeTrash` saves the file this way once VACUUM has shrunk it. A nested call runs in a
    * savepoint of the outer transaction, which alone persists.
+   * When memory has no room for the file, it throws that and changes nothing, though `fn` caught it.
    */
   transaction<T>(fn: () => T): T;
   /** Runs `fn` with other sources, e.g. the seeded ones of the simulated data, clock as given. */
@@ -95,6 +96,7 @@ async function loadEngine(config: Parameters<typeof initSqlJs>[0]) {
     (source: never, imports: WebAssembly.Imports = {}) => {
       for (const calls of Object.values(imports)) {
         for (const [name, call] of Object.entries(calls)) {
+          if (typeof call !== 'function') continue;
           calls[name] = (...args: unknown[]): unknown => {
             try {
               return (call as (...args: unknown[]) => unknown)(...args);
@@ -145,14 +147,14 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   let depth = 0;
   // Why SQLite undid the whole transaction, nested or not, while its `fn` still runs.
   let lost: { readonly error: unknown } | undefined;
-  const handle = handleOf(sqlite);
+  const handle = sqlite as unknown as { handleError: (code: number) => null };
   const throwFor = handle.handleError.bind(sqlite);
   handle.handleError = (code) => {
     const error = fileError;
     fileError = undefined;
     if (code !== SQLITE_IOERR || error === undefined) return throwFor(code);
-    if (depth > 0 && !lost) {
-      lost = { error };
+    if (depth > 0) {
+      lost ??= { error };
       // For what `fn` may still write, should it go on: outside a transaction it would stay.
       attempt(sqlite, 'BEGIN');
     }
@@ -257,9 +259,8 @@ function steadyClock(clock: () => Date): () => Date {
   };
 }
 
-/** What sql.js keeps of a database: its file, SQLite's pointer to it, and what throws for a code. */
-const handleOf = (sqlite: SqlJsDatabase) =>
-  sqlite as unknown as { filename: string; db: number; handleError: (code: number) => null };
+/** What sql.js keeps of a database: its file, and SQLite's pointer to it, 0 for none. */
+const handleOf = (sqlite: SqlJsDatabase) => sqlite as unknown as { filename: string; db: number };
 
 /**
  * Opens the database again after `export` of sql.js closed it and failed. The constructor opens the
@@ -350,6 +351,9 @@ function attempt(sqlite: SqlJsDatabase, statements: string): void {
 function enableConnectionPragmas(sqlite: SqlJsDatabase): void {
   sqlite.run('PRAGMA foreign_keys = ON');
   sqlite.run('PRAGMA recursive_triggers = ON');
+  // No page is in the file before COMMIT. Else one undone leaves it long, and SQLite cuts it, into a
+  // new array, once COMMIT is done: without room for that, a change that is in throws (T-681).
+  sqlite.run('PRAGMA cache_spill = OFF');
 }
 
 function hasMigrationTable(sqlite: SqlJsDatabase): boolean {
