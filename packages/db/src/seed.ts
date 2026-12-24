@@ -11,7 +11,8 @@ import {
   buildAnalysisInput,
   mockAnalysisOutput,
   mockDiscoveryOutput,
-  PROMPT_VERSIONS,
+  PROMPT_VERSIONS_BY_LANGUAGE,
+  type AnalysisLocale,
 } from '@p2c/ai/schema';
 import {
   addDays,
@@ -210,9 +211,10 @@ export function seedDemoData(db: Database, options: SeedOptions): void {
   const scale = options.scale ?? DEMO_SCALE;
   assertScale(scale);
   const currency = options.currency ?? 'VND';
-  const words = SAMPLES[CURRENCIES[currency].decimals];
-  // The words the app writes in KYC (G-10), in the language of the set: English but for VND.
-  const language = languageFor(currency, 'vi');
+  const sample = SAMPLES[CURRENCIES[currency].decimals];
+  // The words the app writes in KYC (G-10) and the calls to the AI, in the language of the set:
+  // English but for VND.
+  const locale: AnalysisLocale = { language: languageFor(currency, 'vi'), currency };
   const rng = createRng(options.seed);
   // Its own stream, so the AI analyses leave the rest of the data as it was before them.
   const aiRng = createRng(options.seed ^ AI_STREAM);
@@ -232,9 +234,9 @@ export function seedDemoData(db: Database, options: SeedOptions): void {
       if (listTeams(db).length > 0 || listPeople(db).length > 0) {
         throw new DbError('SEED_DATABASE_NOT_EMPTY');
       }
-      const simulate = simulation(db, { rng, aiRng, cancelRng }, anchor, scale, words, language);
+      const simulate = simulation(db, { rng, aiRng, cancelRng }, anchor, scale, sample, locale);
       for (; today <= end; today++) simulate.day(today);
-      forecastData(db, createRng(options.seed ^ FORECAST_STREAM), anchor, words);
+      forecastData(db, createRng(options.seed ^ FORECAST_STREAM), anchor, sample);
       // The clock is back on the anchor day.
       if (options.trash) simulate.fillTrash();
       // Stamped by the seed's clock as the rest of the data, last as before the English set (the
@@ -280,9 +282,10 @@ function simulation(
   { rng, aiRng, cancelRng }: { rng: Rng; aiRng: Rng; cancelRng: Rng },
   anchor: number,
   scale: SeedScale,
-  words: SampleSet,
-  language: Language,
+  sample: SampleSet,
+  locale: AnalysisLocale,
 ) {
+  const { language } = locale;
   const { start, end } = simulatedDays(anchor);
   const coordinators = new Map<string, Person[]>();
   const customers = new Map<string, SimCustomer[]>();
@@ -293,13 +296,13 @@ function simulation(
     map.set(day, [...(map.get(day) ?? []), item]);
 
   const born = birthYears(rng, toDate(anchor).year);
-  const kyc = kycSimulation(db, rng, born, words, language);
-  const ai = words.aiAnalyses ? aiSimulation(db, aiRng) : { afterMeeting: () => undefined };
+  const kyc = kycSimulation(db, rng, born, sample, language);
+  const ai = aiSimulation(db, aiRng, locale);
   const cancelAfterIssue = cancelSimulation(db, cancelRng, anchor);
   // Each staff name once, accents and case aside: no two of one name in a team (C2b) at any scale.
   const names = new Set<string>();
   const staffName = (): string => {
-    const name = personName(rng, words);
+    const name = personName(rng, sample);
     if (names.has(searchText(name))) return staffName();
     names.add(searchText(name));
     return name;
@@ -311,7 +314,7 @@ function simulation(
   for (let t = 0; t < scale.teams; t++) {
     // By the index, never the stream: every later row stays as it was (C3).
     const look = TEAM_LOOKS[t % TEAM_LOOKS.length];
-    const team = createTeam(db, { name: teamName(t, words), ...look });
+    const team = createTeam(db, { name: teamName(t, sample), ...look });
     const tl = createPerson(db, { name: staffName(), role: 'TL', teamId: team.id });
     for (let i = 0; i < scale.rmsPerTeam; i++) {
       const rm = createPerson(db, { name: staffName(), role: 'RM', teamId: team.id });
@@ -330,7 +333,7 @@ function simulation(
     const record = createCustomer(
       db,
       {
-        name: personName(rng, words),
+        name: personName(rng, sample),
         rmId: rm.id,
         stage: rng.weighted(STARTING_STAGES),
         date: toDate(day),
@@ -371,14 +374,14 @@ function simulation(
       date: toDate(day),
       time,
       triggerType: rng.weighted(TRIGGERS),
-      triggerNote: rng.chance(0.4) ? rng.pick(words.triggerNotes) : null,
+      triggerNote: rng.chance(0.4) ? rng.pick(sample.triggerNotes) : null,
       coordinatorIds: rng.chance(0.15) ? [rng.pick(coordinators.get(rm.id)!).id] : [],
     });
     return { id: appointment.id, time, customer };
   };
 
   const submit = (customer: SimCustomer, day: number) => {
-    const fyp = rng.pick(words.caseSizes);
+    const fyp = rng.pick(sample.caseSizes);
     const policy = submitPolicy(db, {
       customerId: customer.id,
       rmId: customer.rmId,
@@ -410,9 +413,9 @@ function simulation(
     recordMeetingOutcome(db, id, {
       status: 'MET',
       stageAfter,
-      nextStep: rng.pick(words.nextSteps),
-      expectedCaseSize: rng.chance(0.7) ? rng.pick(words.caseSizes) : null,
-      note: rng.pick(words.meetingNotes),
+      nextStep: rng.pick(sample.nextSteps),
+      expectedCaseSize: rng.chance(0.7) ? rng.pick(sample.caseSizes) : null,
+      note: rng.pick(sample.meetingNotes),
     });
     customer.stage = stageAfter;
     kyc.afterMeeting(customer, day);
@@ -482,7 +485,7 @@ function simulation(
    * and policies deleted before their customer wait for the customer.
    */
   const fillTrash = () => {
-    const closed = createTeam(db, { name: words.closedTeam });
+    const closed = createTeam(db, { name: sample.closedTeam });
     for (const role of ['TL', 'RM'] as const) {
       softDeletePerson(db, createPerson(db, { name: staffName(), role, teamId: closed.id }).id);
     }
@@ -652,7 +655,7 @@ function cancelSimulation(db: Database, rng: Rng, anchor: number) {
  * its own random stream and a clock of its own, on the day before the anchor day, so that every
  * other record stays as it was without it.
  */
-function forecastData(db: Database, rng: Rng, anchor: number, words: SampleSet): void {
+function forecastData(db: Database, rng: Rng, anchor: number, sample: SampleSet): void {
   const stages = new Map(listCustomers(db).map((c) => [c.id, c.stage]));
   const ahead = listAppointments(db).filter(
     (a) =>
@@ -670,14 +673,14 @@ function forecastData(db: Database, rng: Rng, anchor: number, words: SampleSet):
     for (const { id, createdAt } of ahead) {
       if (!rng.chance(CASE_SIZE_SHARE)) continue;
       booked = Date.parse(createdAt);
-      setExpectedCaseSize(db, id, rng.pick(words.caseSizes));
+      setExpectedCaseSize(db, id, rng.pick(sample.caseSizes));
     }
     booked = Infinity;
     const thisMonth = periodOf('month', toDate(anchor));
     for (const team of listTeams(db)) {
       for (let back = 3; back >= 0; back--) {
         const month = monthsBefore(thisMonth, back);
-        const amount = rng.int(...TARGET_STEPS) * words.targetStep;
+        const amount = rng.int(...TARGET_STEPS) * sample.targetStep;
         if (month) setTeamTarget(db, team.id, formatIsoMonth(month.start), amount);
       }
     }
@@ -701,9 +704,10 @@ const FORECAST_STAGES: readonly CustomerStage[] = ['N3', 'N2', 'N1'];
  * Now and then the RM runs the Mock analysis after a meeting (spec Phase 5 §7.3): on the KYC as it
  * stands, at the mode of the gate, never at a gate that blocks the AI (P2). Later KYC changes leave
  * it STALE, as on screen. It writes with its own random stream and a clock that does not tick, so
- * every other record stays as it was without it.
+ * every other record stays as it was without it. The English set has those of an English call
+ * (English G5 §5.4), which `locale` gives.
  */
-function aiSimulation(db: Database, rng: Rng) {
+function aiSimulation(db: Database, rng: Rng, locale: AnalysisLocale) {
   const afterMeeting = (customer: SimCustomer, day: number) => {
     if (!rng.chance(AI_ANALYSIS_CHANCE)) return;
     const profile = getKycProfile(db, customer.id);
@@ -711,7 +715,7 @@ function aiSimulation(db: Database, rng: Rng) {
     const version = listKycVersions(db, customer.id).at(-1);
     // What the app sends, what its Mock answers and the prompt's version, from `@p2c/ai/schema`
     // (DR5-18, DR6-18).
-    const input = buildAnalysisInput(profile, gate, toDate(day));
+    const input = buildAnalysisInput(profile, gate, toDate(day), locale);
     if (!input || !version) return;
     const { mode } = input;
     const codes = input.facts.map((fact) => fact.code);
@@ -726,10 +730,14 @@ function aiSimulation(db: Database, rng: Rng) {
         provider: 'MOCK',
         model: null,
         reasoning: null,
-        promptVersion: PROMPT_VERSIONS[mode],
+        promptVersion: PROMPT_VERSIONS_BY_LANGUAGE[locale.language][mode],
         attempts: 1,
         input,
-        output: (mode === 'analysis' ? mockAnalysisOutput : mockDiscoveryOutput)(codes, missing),
+        output: (mode === 'analysis' ? mockAnalysisOutput : mockDiscoveryOutput)(
+          codes,
+          missing,
+          locale.language,
+        ),
         rawOutput: null,
         validator: [{ attempt: 1, errors: [] }],
         promptTokens: null,

@@ -1,8 +1,12 @@
-import { evaluateKycGate } from '@p2c/domain';
+import { evaluateKycGate, type Language } from '@p2c/domain';
 import { describe, expect, it } from 'vitest';
+import englishGuide from '../../../docs/design/phase-6-ai-tieng-anh.md?raw';
 import type { AiCompleteRequest } from './adapter';
 import { AiError } from './errors';
 import { createMockAdapter } from './mock-adapter';
+import { analysisPrompt, analysisPromptEn } from './prompts/analysis';
+import { discoveryPrompt, discoveryPromptEn } from './prompts/discovery';
+import { createAiRunner, runAnalysis } from './run';
 import {
   analysisOutputSchema,
   buildAnalysisInput,
@@ -12,6 +16,7 @@ import {
   type AnalysisOutput,
 } from './schema';
 import { completeMock, mockRequest, PROFILE, TODAY } from './test-support';
+import { validateOutput, type OutputCheckInput } from './validator';
 
 // @ts-expect-error A model outside the list of spec §4.2 is a type error.
 const unknownModel: AiCompleteRequest['model'] = 'gpt-5';
@@ -151,5 +156,107 @@ describe('createMockAdapter', () => {
     const bad = { ...mockRequest({}), messages };
     await expect(adapter.complete(bad)).rejects.toThrow(AiError);
     await expect(adapter.complete(bad)).rejects.toMatchObject({ code: 'AI_BAD_REQUEST' });
+  });
+});
+
+/** The rows of the table of the English G5 §5.1, in its order: block, Vietnamese, English. */
+const SENTENCES = englishGuide
+  .replaceAll('\r\n', '\n')
+  .split('### 5.1 ')[1]!
+  .split('\n### ')[0]!
+  .split('\n')
+  .filter((line) => line.startsWith('| '))
+  .slice(1)
+  .map((line) => line.split('|').map((cell) => cell.trim()));
+
+// A8d (T-675): the Mock's answers by the language of the call.
+describe('the sentences of the Mock (English G5 §5.1)', () => {
+  const input: OutputCheckInput = {
+    factCodes: ['F1', 'F2', 'F3', 'F4', 'F5'],
+    missingCategories: ['ASSETS', 'GOALS'],
+  };
+  const outputs = (...language: [Language?]) => ({
+    analysis: mockAnalysisOutput(input.factCodes, input.missingCategories, ...language),
+    discovery: mockDiscoveryOutput(input.factCodes, input.missingCategories, ...language),
+  });
+  /** Each sentence once, in the order the answers have them: that of the table. */
+  const sentences = (...language: [Language?]) => [
+    ...new Set(
+      Object.values(outputs(...language)).flatMap((output) =>
+        Object.values(output).flatMap((items: { text: string }[]) => items.map(({ text }) => text)),
+      ),
+    ),
+  ];
+
+  it('are the twelve of the design, word for word, in each language', () => {
+    expect(SENTENCES).toHaveLength(12);
+    expect(sentences('en')).toEqual(SENTENCES.map((row) => row[3]));
+    expect(sentences('vi')).toEqual(SENTENCES.map((row) => row[2]));
+    expect(sentences()).toEqual(sentences('vi'));
+  });
+
+  it('pass every check of an English call, citing as the Vietnamese ones do', () => {
+    const { analysis, discovery } = outputs('en');
+    expect(validateOutput('analysis', analysis, input, 'en')).toEqual([]);
+    expect(validateOutput('discovery', discovery, input, 'en')).toEqual([]);
+    const withoutText = (value: unknown) =>
+      JSON.parse(JSON.stringify(value, (key, item: unknown) => (key === 'text' ? '' : item)));
+    expect(withoutText(outputs('en'))).toEqual(withoutText(outputs('vi')));
+  });
+});
+
+// A8d (T-675): the prompt alone tells the Mock the language; `AiAdapter` has no word for it.
+describe('the language of a call to the Mock', () => {
+  /** What the Mock answers `input` under the `system` message, against its sentences. */
+  const answerTo = async (system: string, input: unknown) => {
+    const messages = [
+      { role: 'system' as const, content: system },
+      { role: 'user' as const, content: JSON.stringify(input) },
+    ];
+    const { content } = await createMockAdapter().complete({ ...mockRequest(input), messages });
+    return JSON.parse(content) as unknown;
+  };
+  const analysisIn = (language: Language) =>
+    mockAnalysisOutput(['F3', 'F9', 'F12', 'F10', 'F13'], ['RISK_APPETITE'], language);
+  const discoveryIn = (language: Language) =>
+    mockDiscoveryOutput(['F1', 'F2'], ['ASSETS', 'GOALS'], language);
+
+  it('is English under an English prompt', async () => {
+    expect(await answerTo(analysisPromptEn.system, analysisInput)).toEqual(analysisIn('en'));
+    expect(await answerTo(discoveryPromptEn.system, discoveryInput)).toEqual(discoveryIn('en'));
+  });
+
+  it.each([
+    ['the Vietnamese prompts', analysisPrompt.system, discoveryPrompt.system],
+    ['any other message', 'You are an assistant.', `${discoveryPromptEn.system}\nMore.`],
+  ])('is Vietnamese under %s', async (_, forAnalysis, forDiscovery) => {
+    expect(await answerTo(forAnalysis, analysisInput)).toEqual(analysisIn('vi'));
+    expect(await answerTo(forDiscovery, discoveryInput)).toEqual(discoveryIn('vi'));
+  });
+
+  it.each([
+    ['analysis', PROFILE.facts],
+    ['discovery', PROFILE.facts.filter((f) => f.category !== 'GOALS')],
+  ])('makes an English %s of the app pass at the first attempt', async (mode, facts) => {
+    const result = await runAnalysis({
+      runner: createAiRunner(() => undefined),
+      adapter: createMockAdapter(),
+      settings: {
+        provider: 'MOCK',
+        opencodePlan: 'GO',
+        model: 'deepseek-v4.1-flash',
+        reasoning: 'DEFAULT',
+      },
+      customerId: 'customer-1',
+      kycVersionId: 'version-7',
+      profile: { facts },
+      today: TODAY,
+      language: 'en',
+      currency: 'USD',
+    });
+    expect(result).toMatchObject({
+      row: { mode, status: 'ACCEPTED', attempts: 1, promptVersion: `${mode}-en@1` },
+    });
+    expect(JSON.stringify(result)).toContain('The customer may ');
   });
 });

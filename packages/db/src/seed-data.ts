@@ -41,8 +41,6 @@ export interface SampleSet {
   readonly caseSizes: readonly Money[];
   /** The KPI tháng of a team is 10 to 16 of these. */
   readonly targetStep: Money;
-  /** Whether the RM runs the Mock analysis now and then: the Mock reads Vietnamese only (A8). */
-  readonly aiAnalyses: boolean;
 }
 
 export const STARTING_STAGES: Weighted<CustomerStage> = [
@@ -366,5 +364,4 @@ export const VIETNAMESE_SAMPLE: SampleSet = {
   ],
   // A hundred million đồng: a KPI tháng of 1 to 1.6 tỷ.
   targetStep: 100_000_000,
-  aiAnalyses: true,
 };

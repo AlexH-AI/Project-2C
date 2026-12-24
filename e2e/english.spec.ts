@@ -1271,6 +1271,29 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
   await expectEnglishPageBut(page, 'the AI of an appointment', MOCK_SENTENCES);
 });
 
+// A8d (Issue 2057): the English sample set has the Mock analyses of an English call. The customer is
+// one of the seed with an analysis on its KYC of today and two older discoveries, found by name.
+test('a sample customer with AI analyses in English: the latest CURRENT, an older one STALE, no Vietnamese left', async ({
+  page,
+}) => {
+  await gotoDemo(page, 'USD', '#/customers');
+  await page.getByRole('combobox', { name: 'Find customer' }).fill('Isaac E. Barker');
+  await page.getByRole('listbox', { name: 'Matching customers' }).getByRole('option').click();
+  const panel = panelOf(page);
+  await expect(panel.getByText('CURRENT', { exact: true }).first()).toBeVisible();
+  await expect(panel).toContainText(/kyc v\d+ · analysis-en@1 · Mock · /);
+  await expect(panel).toContainText("The customer may put the family's stability first");
+  await expect(panel).toContainText('For reference — not a conclusion');
+  await expectEnglishPage(page, 'a sample customer with an analysis');
+
+  const rows = panel.getByRole('table', { name: 'Analysis history' }).getByRole('row');
+  await expect(rows).toHaveCount(4);
+  await rows.last().getByRole('button').click();
+  await expect(panel).toContainText(/Viewing the analysis of .+ · kyc v\d+ STALE/);
+  await expect(panel).toContainText('The customer may be open to talking about the family');
+  await expectEnglishPage(page, 'an older analysis of a sample customer');
+});
+
 /** The switch of Báo cáo in English (`reportFaces` of support.ts finds the Vietnamese). */
 const englishFaces = (page: Page) => page.getByRole('radiogroup', { name: 'Report view' });
 
