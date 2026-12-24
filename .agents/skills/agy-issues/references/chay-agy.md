@@ -39,7 +39,7 @@ $fence = @(
   ':(icase).claude/settings.json',
   ':(icase).claude/skills/auto-issues',
   ':(icase).claude/skills/review-pr',
-  ':(icase).claude/rules/*.md',
+  ':(icase).claude/rules',
   ':(icase).claude/hooks',
   ':(icase).claude/agents',
   ':(icase).mcp.json',
@@ -60,7 +60,7 @@ $fence = @(
   ':(icase)tools/handoff*'
 )
 
-$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/rules/.+\.md|\.claude/(?:hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff).*)$'
+$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr)(?:/.*)?|\.claude/(?:rules|hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff).*)$'
 ```
 
 `:(icase)` vì pathspec của git phân biệt hoa thường cả trên Windows, còn Windows thì không; `-match` của PowerShell vốn không phân biệt.

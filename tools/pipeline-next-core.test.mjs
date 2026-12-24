@@ -993,8 +993,10 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       '.claude/skills/auto-issues/SKILL.md',
       '.claude/skills/auto-issues/references/giao-viec.md',
       '.claude/skills/review-pr/SKILL.md',
+      '.agents/skills/agy-issues/references/chay-agy.md',
       '.claude/rules/ci.md',
       '.claude/rules/frontend/forms.md',
+      '.claude/rules/shared', // a link to a folder of rules
       '.claude/hooks/review-pr-hint.mjs',
       '.claude/hooks/handoff-context.mjs',
       '.claude/hooks/lib/new-hook.mjs',

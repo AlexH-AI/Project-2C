@@ -92,8 +92,8 @@ const FENCE = [
   /^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/i, // Claude Code loads all three at the root
   /^\.claude\/settings(?:\.local)?\.json$/i,
   /^\.claude\/skills\/(?:auto-issues|review-pr)\//i,
-  /^\.claude\/rules\/.+\.md$/i, // Claude Code loads the ones in a folder of it too
-  /^\.claude\/(?:hooks|agents)(?:\/|$)/i,
+  /^\.agents\/skills\/agy-issues\//i,
+  /^\.claude\/(?:rules|hooks|agents)(?:\/|$)/i, // Claude Code loads these in a folder of it too
   /^\.mcp\.json$/i,
   /^docs\/process\/REVIEW-CHECKLIST\.md$/i,
   /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff)/i,
