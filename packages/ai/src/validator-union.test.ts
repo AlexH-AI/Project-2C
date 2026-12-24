@@ -16,13 +16,13 @@ vi.mock('./schema', async (importOriginal) => {
 
 describe('validateOutput — a union of options of one type', () => {
   it('tells a value two options take the message of the union, not the rule of the first', () => {
-    expect(validateOutput('extraction', { quote: 'abc' })).toEqual([
+    expect(validateOutput('extraction', { quote: 'abc' }, undefined, 'vi')).toEqual([
       { code: 'V1', path: 'quote', detail: 'cần mã F hoặc X' },
     ]);
   });
 
   it('tells a value no option takes that it is of no allowed type', () => {
-    expect(validateOutput('extraction', { quote: 7 })).toEqual([
+    expect(validateOutput('extraction', { quote: 7 }, undefined, 'vi')).toEqual([
       { code: 'V1', path: 'quote', detail: 'sai kiểu, cần mã F hoặc X' },
     ]);
   });

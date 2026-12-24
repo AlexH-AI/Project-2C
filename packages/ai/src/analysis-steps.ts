@@ -42,12 +42,12 @@ export const ANALYSIS_PROMPTS_BY_LANGUAGE = {
 /**
  * The input of an analysis taken from the profile now (spec §3, §6.1), or the gate state when the
  * gate lets no AI through (P2). The AI calls and ChatGPT web (§3.1) take it the same way.
- * `locale` is that of `buildAnalysisInput`, Vietnamese when left out.
+ * `locale` is that of `buildAnalysisInput`.
  */
 export function takeAnalysisInput(
   profile: AnalysisProfile,
   today: CalendarDate,
-  locale?: AnalysisLocale,
+  locale: AnalysisLocale,
 ): AnalysisInput | { readonly kind: 'blocked'; readonly state: KycGateState } {
   const gate = evaluateKycGate(profile.facts);
   return buildAnalysisInput(profile, gate, today, locale) ?? { kind: 'blocked', state: gate.state };
@@ -55,14 +55,13 @@ export function takeAnalysisInput(
 
 /**
  * Checks an analysis or discovery answer against the input it was given (V1–V6); `cut`: `maxTokens`
- * cut it (never known of a ChatGPT web paste); `language` is that of the call, Vietnamese when left
- * out.
+ * cut it (never known of a ChatGPT web paste); `language` is that of the call.
  */
 export function checkAnalysisAnswer(
   input: AnalysisInput,
   content: string,
-  cut = false,
-  language: Language = 'vi',
+  cut: boolean,
+  language: Language,
 ): CheckedAnswer {
   const checked = {
     factCodes: input.facts.map((fact) => fact.code),

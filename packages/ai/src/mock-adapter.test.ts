@@ -120,12 +120,14 @@ describe('createMockAdapter', () => {
   ])(
     'answers what buildAnalysisInput sends with mock output of its %s (DR5-18)',
     async (mode, facts) => {
-      const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY)!;
+      const input = buildAnalysisInput({ facts }, evaluateKycGate(facts), TODAY, {
+        language: 'vi',
+      })!;
       expect(input.mode).toBe(mode);
       const codes = input.facts.map((sent) => sent.code);
       const missing = input.missingCategories.map((category) => category.code);
       const mock = mode === 'analysis' ? mockAnalysisOutput : mockDiscoveryOutput;
-      expect((await completeMock(input)).value).toEqual(mock(codes, missing));
+      expect((await completeMock(input)).value).toEqual(mock(codes, missing, 'vi'));
     },
   );
 
@@ -175,14 +177,14 @@ describe('the sentences of the Mock (English G5 §5.1)', () => {
     factCodes: ['F1', 'F2', 'F3', 'F4', 'F5'],
     missingCategories: ['ASSETS', 'GOALS'],
   };
-  const outputs = (...language: [Language?]) => ({
-    analysis: mockAnalysisOutput(input.factCodes, input.missingCategories, ...language),
-    discovery: mockDiscoveryOutput(input.factCodes, input.missingCategories, ...language),
+  const outputs = (language: Language) => ({
+    analysis: mockAnalysisOutput(input.factCodes, input.missingCategories, language),
+    discovery: mockDiscoveryOutput(input.factCodes, input.missingCategories, language),
   });
   /** Each sentence once, in the order the answers have them: that of the table. */
-  const sentences = (...language: [Language?]) => [
+  const sentences = (language: Language) => [
     ...new Set(
-      Object.values(outputs(...language)).flatMap((output) =>
+      Object.values(outputs(language)).flatMap((output) =>
         Object.values(output).flatMap((items: { text: string }[]) => items.map(({ text }) => text)),
       ),
     ),
@@ -192,7 +194,6 @@ describe('the sentences of the Mock (English G5 §5.1)', () => {
     expect(SENTENCES).toHaveLength(12);
     expect(sentences('en')).toEqual(SENTENCES.map((row) => row[3]));
     expect(sentences('vi')).toEqual(SENTENCES.map((row) => row[2]));
-    expect(sentences()).toEqual(sentences('vi'));
   });
 
   it('pass every check of an English call, citing as the Vietnamese ones do', () => {

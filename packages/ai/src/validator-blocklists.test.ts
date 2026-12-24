@@ -42,7 +42,7 @@ function analysisWith(block: Block, text: string) {
   return output;
 }
 
-const issuesOf = (block: Block, text: string, language?: Language) =>
+const issuesOf = (block: Block, text: string, language: Language = 'vi') =>
   validateOutput('analysis', analysisWith(block, text), input, language);
 
 const codesOf = (block: Block, text: string, language?: Language) => [
@@ -286,7 +286,7 @@ describe('validateOutput — V3 to V6', () => {
       nextBestActions: [{ text: 'Hẹn gặp', evidence: ['F1'] }],
       personalityNotes: [],
     };
-    expect(validateOutput('discovery', output, input)).toEqual([
+    expect(validateOutput('discovery', output, input, 'vi')).toEqual([
       { code: 'V4', path: 'discoveryStrategy[1].text', detail: 'có "bảo hiểm trọn đời"' },
     ]);
   });

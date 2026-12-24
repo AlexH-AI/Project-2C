@@ -360,7 +360,8 @@ function attemptsOf(calls, issuesOf) {
 }
 
 const extractionIssues = (content, cut) =>
-  checkAnswer(content, (parsed) => validateOutput('extraction', parsed), cut).issues;
+  checkAnswer(content, (parsed) => validateOutput('extraction', parsed, undefined, 'vi'), cut, 'vi')
+    .issues;
 
 /** Text as V7 reads a quote (`collapseSpaces`, as `validator.ts` does), in lower case. */
 const fold = (text) => collapseSpaces(String(text)).toLowerCase();
@@ -434,7 +435,7 @@ export async function runEval({
     onItem({ profiles, notes });
   };
   for (const spec of profileSpecs) {
-    const input = takeAnalysisInput(spec, EVAL_TODAY);
+    const input = takeAnalysisInput(spec, EVAL_TODAY, { language: 'vi' });
     if ('kind' in input) {
       const blocked = { id: spec.id, mode: '—', expectedMode: spec.mode, input: null };
       add(profiles, { ...blocked, status: 'BLOCKED', state: input.state, attempts: [], ms: 0 });
@@ -457,6 +458,7 @@ export async function runEval({
         kycVersionId: `${spec.id}-v1`,
         profile: spec,
         today: EVAL_TODAY,
+        language: 'vi',
       }),
     );
     const ms = now() - start;
@@ -476,7 +478,7 @@ export async function runEval({
       // An answer before the error was checked as the app does it, but `row` is gone.
       const attempts = attemptsOf(
         record.calls,
-        (content, cut) => checkAnalysisAnswer(input, content, cut).issues,
+        (content, cut) => checkAnalysisAnswer(input, content, cut, 'vi').issues,
       );
       done = { ...base, status: 'ERROR', error: errorOf(result), attempts, ms };
     }
@@ -493,7 +495,13 @@ export async function runEval({
     const record = recording(adapter);
     const start = now();
     const result = await settle(() =>
-      runExtraction({ runner, adapter: record.adapter, settings, note: spec.note }),
+      runExtraction({
+        runner,
+        adapter: record.adapter,
+        settings,
+        note: spec.note,
+        language: 'vi',
+      }),
     );
     const ms = now() - start;
     const attempts = attemptsOf(record.calls, extractionIssues);

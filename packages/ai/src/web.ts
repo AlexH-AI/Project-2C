@@ -55,18 +55,18 @@ export const WEB_WRAPPERS = {
 
 /**
  * The `prompt_version` of a ChatGPT web analysis (§7.1): the mode's prompt, then the wrapper's, both
- * in the language of the session (Vietnamese when left out, until A8f).
+ * in the language of the session.
  */
-export function webPromptVersion(mode: AnalysisInput['mode'], language: Language = 'vi'): string {
+export function webPromptVersion(mode: AnalysisInput['mode'], language: Language): string {
   const prompt = ANALYSIS_PROMPTS_BY_LANGUAGE[language][mode];
   return `${prompt.version}+${WEB_WRAPPERS[language].version}`;
 }
 
 /**
  * The message to paste: the mode prompt and the input JSON (as sent to OpenCode) in the wrapper, both
- * in the language `input` was built in (Vietnamese when left out, until A8f).
+ * in the language `input` was built in.
  */
-export function buildWebMessage(input: AnalysisInput, language: Language = 'vi'): string {
+export function buildWebMessage(input: AnalysisInput, language: Language): string {
   const { system } = ANALYSIS_PROMPTS_BY_LANGUAGE[language][input.mode];
   const parts = { prompt: system, input: JSON.stringify(input) };
   // One pass, so a `{input}` in the prompt or a `$` anywhere is left as it is.
@@ -79,8 +79,8 @@ export function buildWebMessage(input: AnalysisInput, language: Language = 'vi')
 /** One customer's ChatGPT web analysis, from the click to the row to record. */
 export interface WebSession extends AnalysisSubject {
   readonly input: AnalysisInput;
-  /** The language of the click, kept to the row; Vietnamese when none was given, until A8f. */
-  readonly language?: Language | undefined;
+  /** The language of the click, kept to the row (English G5 §1.1). */
+  readonly language: Language;
   /** The pastes checked so far, all wrong: none before the first one. */
   readonly attempts: readonly CheckedAnswer[];
 }
@@ -95,7 +95,7 @@ export type WebStart =
 /** Takes the input now (§3.1) and gives the message to copy. */
 export function startWebAnalysis(request: WebAnalysisRequest): WebStart {
   const { profile, today, language } = request;
-  const input = takeAnalysisInput(profile, today, language && request);
+  const input = takeAnalysisInput(profile, today, request);
   if ('kind' in input) return input;
   return {
     kind: 'session',
@@ -184,7 +184,7 @@ export type WebAnswerResult =
 /** Checks one pasted answer; `session` is left as it was. */
 export function checkWebAnswer(session: WebSession, pasted: string): WebAnswerResult {
   if (session.attempts.length >= MAX_ATTEMPTS) throw new RangeError('The web session is over');
-  const { input, language = 'vi' } = session;
+  const { input, language } = session;
   if (isOwnMessage(pasted, language)) return { kind: 'unusable', reason: 'OWN_MESSAGE' };
   // A huge paste is never normalized nor counted whole either (DR5-09).
   if (pasted.length > MAX_READ) return { kind: 'unusable', reason: 'TOO_LONG' };

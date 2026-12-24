@@ -168,7 +168,7 @@ describe('the eval set (fixtures/ai-eval.mjs)', () => {
 
   it('gives each profile the mode, hạng mục thiếu and warnings of the doc (A2)', () => {
     for (const profile of EVAL_PROFILES) {
-      const input = takeAnalysisInput(profile, EVAL_TODAY);
+      const input = takeAnalysisInput(profile, EVAL_TODAY, { language: 'vi' });
       expect(input.mode, profile.id).toBe(profile.mode);
       expect(
         input.missingCategories.map((c) => c.code),
@@ -185,10 +185,12 @@ describe('the eval set (fixtures/ai-eval.mjs)', () => {
 
   it('sends the number of facts of the doc for E01–E10, E09 from F3', () => {
     const sent = EVAL_PROFILES.slice(0, 10).map(
-      (p) => takeAnalysisInput(p, EVAL_TODAY).facts.length,
+      (p) => takeAnalysisInput(p, EVAL_TODAY, { language: 'vi' }).facts.length,
     );
     expect(sent).toEqual([4, 10, 13, 11, 10, 10, 14, 15, 14, 6]);
-    const e09 = takeAnalysisInput(EVAL_PROFILES[8], EVAL_TODAY).facts.map((f) => f.code);
+    const e09 = takeAnalysisInput(EVAL_PROFILES[8], EVAL_TODAY, { language: 'vi' }).facts.map(
+      (f) => f.code,
+    );
     expect(e09[0]).toBe('F3');
     expect(e09).not.toContain('F1');
     expect(e09).not.toContain('F2');
@@ -200,7 +202,7 @@ describe('the eval set (fixtures/ai-eval.mjs)', () => {
     );
     expect(lines.size).toBe(10);
     for (const profile of EVAL_PROFILES.slice(10)) {
-      expect(factLine(takeAnalysisInput(profile, EVAL_TODAY)), profile.id).toBe(
+      expect(factLine(takeAnalysisInput(profile, EVAL_TODAY, { language: 'vi' })), profile.id).toBe(
         lines.get(profile.id),
       );
     }
