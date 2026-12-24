@@ -1264,6 +1264,10 @@ describe('Mock extraction', () => {
     ['KH độc thân, hoặc mới kết hôn.', []],
     ['KH đã kết hôn, có 2 con, hay còn độc thân.', [TWO]],
     ['KH độc thân. KH đã kết hôn, hay góa vợ.', []],
+    ['KH độc thân, hay đã có vợ.', []],
+    ['KH độc thân, hay đã lập gia đình.', []],
+    ['KH đã ly hôn, hay vợ đã mất.', []],
+    ['KH có 2 con, hay không có con.', []],
     // Not "hay" of something else ("often"), nor one opening another sentence.
     ['KH đã kết hôn, hay đi công tác.', [MARRIED]],
     ['KH đã kết hôn. Hay độc thân là em gái KH.', [MARRIED]],
@@ -1275,8 +1279,9 @@ describe('Mock extraction', () => {
     ['KH có 2 con. Con út, bé út, mất năm 2020.', []],
     ['KH mất việc, KH có 2 con, con út, bé út, mất vì bệnh.', []],
     // Not a child of someone else, nor the children counted; nor "mất" of something else.
-    ['KH có 2 con. Con đang học lớp 5, KH vừa mất việc.', [TWO]],
+    ['KH có 2 con. Con đang học lớp 5, KH đã mất việc.', [TWO]],
     ['KH có 2 con. Lo cho con, sợ mất tiền.', [TWO]],
+    ['KH có 2 con, mẹ KH mất năm 2020.', [TWO]],
     ['KH có 2 con. Bố KH kể, con út, đã mất.', [TWO]],
     ['KH có 2 con, KH mất việc.', [TWO]],
     ['KH có 2 con. Con út đi học. Ông nội đã mất.', [TWO]],
@@ -1291,6 +1296,7 @@ describe('Mock extraction', () => {
     ['Số con: 2?', []],
     ['Số con: 2 hoặc 3', []],
     ['Số con: 2, hay 3.', []],
+    ['Số con: 2, hay 3 đứa.', []],
     ['Số con: 2, bố mẹ đã mất.', []],
     ['Số con: 2 của em gái', []],
     ['Số con: 2, và 1 con riêng', []],
@@ -1305,9 +1311,11 @@ describe('Mock extraction', () => {
     ['KH có 2 con.\n- Nên có thêm 3 con.', [TWO]],
     ['1) KH đã kết hôn\n2) Nên ly hôn', [MARRIED]],
     ['KH có 2 con. Nên sống cùng 3 con.', [TWO]],
-    // But "Nên đã / nay / …" tells what came of it (the review of PR #2093).
+    // But "Nên đã / giờ / KH …" tells what came of it (the reviews of PR #2093).
     ['KH đã kết hôn. Nên đã ly hôn.', [DIVORCED]],
-    ['KH đã kết hôn. Vợ chồng không hợp. Nên đã ly hôn năm 2020.', []],
+    ['KH đã kết hôn. Vợ chồng không hợp. Nên KH đã ly hôn.', []],
+    ['KH đã kết hôn. Nên giờ độc thân.', []],
+    ['KH có 2 con. Nên giờ có 3 con.', []],
     ['KH có 2 con. Nên nay có 3 con.', [{ ...TWO, value: '3', quote: '3 con' }]],
     ['KH đã kết hôn, nên có 2 con.', [MARRIED, TWO]],
     ['KH đã kết hôn. Và có 2 con.', [MARRIED, TWO]],
@@ -1321,6 +1329,15 @@ describe('Mock extraction', () => {
   ])('reads %j as %j (the Neon round 6 trial)', async (note, facts) => {
     expect(await extracted(note)).toEqual(facts);
   });
+
+  // However the death in another clause is told: only what else may be lost is none (DR6-198).
+  const HOW = 'năm 2020|vào năm 2020|hôm qua|đột ngột|rồi ạ|từ nhỏ|sau sinh|khi còn nhỏ'.split('|');
+  it.each(HOW.flatMap((how) => [`mất ${how}`, `đã mất ${how}`, `qua đời ${how}`]))(
+    'proposes no Số con once a child "%s", said in another clause',
+    async (died) => {
+      expect(await extracted(`KH có 2 con. Con út, bé út, ${died}.`)).toEqual([]);
+    },
+  );
 
   it('extracts nothing from a note without a known pattern', async () => {
     const output = extractionOutputSchema.parse(

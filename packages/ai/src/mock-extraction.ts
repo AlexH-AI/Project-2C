@@ -21,22 +21,26 @@ const NOT_CHILDREN = [
 /**
  * "sắp" / "sẽ" and up to two words, right before a phrase: "KH sắp có 2 con", "KH sẽ sống độc
  * thân". Only that close: either word is common in a note ("KH sẽ cân nhắc vì đã kết hôn"), and
- * the first Mock did not read them. "Nên" opening a sentence is as close: advice ("KH đã kết hôn.
- * Nên ly hôn.", NER6-C4), not the "nên" ("so") inside one, nor what came of it ("Nên đã ly hôn.").
- * The other wish words reach the whole clause (`WISHED`). One space between the words, as in
- * `KH_SUBJECT`.
+ * the first Mock did not read them. The other wish words reach the whole clause (`WISHED`). One
+ * space between the words, as in `KH_SUBJECT`.
  */
-const ADVICE = String.raw`(?<=(?:^|[.!?;\n])[\s–*•+-]*(?:\d{1,2}\)\s+)?)[Nn]ên(?! (?:đã|đang|hiện|nay|vẫn|còn|mới|vừa|cũng|phải)(?!\p{L}))`;
-const PLANNING = String.raw`(?:(?<!\p{L})(?:[Ss]ắp|[Ss]ẽ)|${ADVICE})(?: \p{L}+){0,2} `;
+const PLANNING = String.raw`(?<!\p{L})(?:[Ss]ắp|[Ss]ẽ)(?: \p{L}+){0,2} `;
+
+/**
+ * "Nên" opening a sentence, right before a divorce or before having children: advice ("KH đã kết
+ * hôn. Nên ly hôn.", "Nên có thêm 3 con.", NER6-C4). Before any other word, "nên" is "so" and tells
+ * what came of it ("Nên đã / giờ / KH …", the reviews of PR #2093).
+ */
+const ADVICE = String.raw`(?<=(?:^|[.!?;\n])[\s–*•+-]*(?:\d{1,2}\)\s+)?)[Nn]ên (?:sớm )?`;
 
 /** Not planned: nothing of `PLANNING` right before the phrase. */
 const NOT_PLANNED = String.raw`(?<!${PLANNING})`;
 
 /**
  * Not planned, for children: what is planned is having them ("sẽ có thêm 2 con", "sắp sinh 2
- * con", "sẽ nhận nuôi 2 con"), not "KH sẽ cho 2 con đi học thêm"; or advised, "Nên ở với 3 con".
+ * con", "sẽ nhận nuôi 2 con"), not "KH sẽ cho 2 con đi học thêm"; advised, living with them too.
  */
-const NOT_PLANNED_CHILDREN = String.raw`(?<!${PLANNING}(?:có|sinh|đẻ|nhận nuôi) (?:thêm |được )?)(?<!${ADVICE} (?:sống|ở) (?:cùng|với) )`;
+const NOT_PLANNED_CHILDREN = String.raw`(?<!(?:${PLANNING}|${ADVICE})(?:có|sinh|đẻ|nhận nuôi) (?:thêm |được )?|${ADVICE}(?:sống|ở) (?:cùng|với) )`;
 
 /**
  * "Hiện / Hiện tại / Hiện nay / Nay" before the KH: "Hiện KH có", "Hiện tại KH là đàn ông", "KH độc
@@ -364,13 +368,11 @@ const CHILD = new RegExp(
 const DEATH = /(?<!\p{L})(?:mất|qua đời)(?!\p{L})/giu;
 
 /**
- * After a word of `DEATH` with no child in its clause, what tells a death from a loss ("mất việc",
- * "mất tiền"): the end of the clause, when, where or why. Sticky.
+ * What else a "mất" loses or takes, right after it ("mất việc", "mất 2 tiếng"): no death. Anything
+ * else after it may tell when or how a child died. Sticky.
  */
-const DIED_THERE = new RegExp(
-  String.raw`(?<=qua đời)|(?:\s+${SINCE})?${CLAUSE_DONE}|\s+(?:sớm|do|khi|lúc|hồi|trong|ở|tại|cách|tháng|ngày|tuần|năm (?:ngoái|kia))(?!\p{L})`,
-  'iuy',
-);
+const LOSES =
+  /\s+(?:công|việc|chỗ|tiền|vốn|lãi|phí|giá|khoản|một khoản|thu nhập|tài sản|trộm|cắp|hàng|khách|hợp đồng|cơ hội|xe|nhà|đất|đồ|ví|túi|máy|điện|nước|mạng|sóng|giấy|sổ|thẻ|chìa|hộ chiếu|ngủ|sức|thì giờ|thời gian|liên lạc|kiểm soát|quyền|tập trung|bình tĩnh|lòng|niềm|uy tín|nhiều|ít|\d+ (?:tiếng|giờ|phút|nghìn|triệu|tỷ))(?!\p{L})/iuy;
 
 /**
  * A child said to have died in any other way than `DEAD_CHILDREN` (outside `covered`): where its
@@ -379,7 +381,7 @@ const DIED_THERE = new RegExp(
  * 3). Anything else said of "con" with "mất" too, the safe way (CX-A4): "Con trai mất việc."; but
  * not "nhỏ bé" ("KH có 3 con. Vụ mất điện ở căn nhà nhỏ bé.", `CHILD`). With no child in the clause
  * of the death, one in another clause of its sentence, but those `covered` ("KH có 2 con. Đứa nhỏ,
- * bé, đã mất.", DR6-198), and only with a "mất" that is a death (`DIED_THERE`). Only the clauses of
+ * bé, đã mất.", DR6-198), but not when that "mất" is a loss (`LOSES`). Only the clauses of
  * such a death are read, and its sentence, each once.
  */
 function otherDeaths(note: string, sentence: Reader, clause: Reader, covered: Uint8Array) {
@@ -391,7 +393,7 @@ function otherDeaths(note: string, sentence: Reader, clause: Reader, covered: Ui
     const inClause = clauseAt(death.index);
     const said = inClause.child < Infinity ? inClause : sentenceAt(death.index);
     if (said.read || said.child === Infinity) continue;
-    if (said !== inClause && !startsAt(DIED_THERE, note, death.index + death[0].length)) continue;
+    if (said !== inClause && startsAt(LOSES, note, death.index + death[0].length)) continue;
     said.read = true;
     deaths.push({
       at: Math.min(said.child, death.index),
@@ -410,9 +412,9 @@ export function lessBy(previous: string | undefined, died: number): string | und
 
 /**
  * No count of children after a phrase in its sentence, but of those who died (rule 3), nor another
- * number they may be ("2, hay 3").
+ * number they may be ("2, hay 3", "2, hay không có con").
  */
-const NO_OTHER_COUNT = String.raw`(?![^.!?;\n]*?${COUNT}(?! ${DIED}))(?![^.!?;\n]*?,\s*(?:${OR})\s+(?:${NUMBER_WORD}|\d{1,2})\s*(?:[.!?;,\n]|$))`;
+const NO_OTHER_COUNT = String.raw`(?![^.!?;\n]*?${COUNT}(?! ${DIED}))(?![^.!?;\n]*?,\s*(?:${OR})\s+(?:(?:${NUMBER_WORD}|\d{1,2})(?: đứa)?|(?:không|chưa) có con)\s*(?:[.!?;,\n]|$))`;
 
 /** What ends a count of children in its sentence: "KH có 2 con nhưng đều đã mất" (Owner 31/10). */
 const COUNT_ENDED = new RegExp(String.raw`(?<!\p{L})${DIED}(?!\p{L})`, 'giu');
@@ -547,7 +549,7 @@ const EXTRACTION_PATTERNS: readonly {
   // "KH đã ly hôn", "KH ly dị năm 2020", "Hôn nhân: Ly hôn", "KH góa vợ", in either spelling.
   {
     field: 'maritalStatus',
-    pattern: maritalWord(DIVORCE),
+    pattern: maritalWord(`(?<!${ADVICE})${DIVORCE}`),
     value: () => 'Ly hôn',
     before: ONLY_FILLER,
     after: DONE_SINCE,
@@ -563,7 +565,7 @@ const EXTRACTION_PATTERNS: readonly {
   // đã kết hôn. Vợ đã mất năm 2020." (rule 2).
   {
     field: 'maritalStatus',
-    pattern: maritalWord(SEPARATION),
+    pattern: maritalWord(`(?<!${ADVICE})${SEPARATION}`),
     value: (_, previous) => (previous === MARRIED ? 'Ly thân' : undefined),
     before: ONLY_FILLER,
     after: DONE_SINCE,
@@ -667,7 +669,7 @@ const EITHER = new RegExp(String.raw`(?<!\p{L})(?:${OR})(?!\p{L})`, 'iu');
  * hay đi công tác." ("often").
  */
 const OTHER_WAY = new RegExp(
-  String.raw`,\s*(?:${OR})(?!\p{L})[^.!?;,\n]*?(?<!\p{L})(?:kết hôn|độc thân|${DIVORCE}|${SEPARATION}|${WIDOWED})(?!\p{L})`,
+  String.raw`,\s*(?:${OR})(?!\p{L})[^.!?;,\n]*?(?<!\p{L})(?:kết hôn|độc thân|${DIVORCE}|${SEPARATION}|${WIDOWED}|đã (?:(?:có|lấy|cưới) (?:${SPOUSE})|lập gia đình)|(?:${SPOUSE}) ${DIED})(?!\p{L})`,
   'giu',
 );
 

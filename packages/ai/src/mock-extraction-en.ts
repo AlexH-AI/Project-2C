@@ -29,11 +29,14 @@ const SAYS = `${KH}(?: now)? (?:says|said|mentioned|confirmed)(?: that)?`;
 const OPENS = new RegExp(`^(?:note ?: ?)?(?:${SAYS}(?: (?:he|she|they))?|${KH}) `, 'iu');
 
 /**
- * Another customer named ("introduced a potential new client", "her client"): after it, "the client"
- * may be that one, "the customer" still the KH. Not what the KH is: "The customer is a new client".
+ * Another customer named, once the KH is ("introduced a potential new client", "two clients"): after
+ * it, "the client" may be that one, "the customer" still the KH. Not what the KH is: "The customer
+ * is a new client".
  */
-const ANOTHER_KH =
-  /(?<!(?<!\p{L})(?:is|was|as|be|been|became|remains) )(?<!\p{L})(?:an?|another|his|her|their)(?: [\p{L}-]+){0,2} (customer|client)(?!\p{L})/iu;
+const ANOTHER_KH = new RegExp(
+  String.raw`(?<!(?:customer|client) (?:is|was|has been|became|remains) )(?<![\p{L}\p{N}])(?:an?|another|other|some|his|her|their|${NUMBER})(?: [\p{L}-]+){0,2} (customer|client)s?(?!\p{L})`,
+  'giu',
+);
 const KH_NOUN = /customer|client/iu;
 
 const DIED = '(?:died|passed away)';
@@ -131,9 +134,9 @@ const OTHERS = wordsOf(
   'brothers?|sisters?|mothers?|fathers?|parents?|friends?|colleagues?|boss(?:es)?|neighbou?rs?|uncles?|aunts?|cousins?|nephews?|nieces?|fianc[ée]e?s?|girlfriends?|boyfriends?|ex',
 );
 const SPOUSE = wordsOf(SPOUSES);
-/** The KH with the wife or husband: what is said of both is said of the KH. */
+/** The KH with the wife or husband: what is said of both is said of the KH, or of their children. */
 const COUPLE = wordsOf(
-  `(?:customer|client|he|she|they) and (?:(?:the|his|her|their) )?(?:${SPOUSES})`,
+  `(?:customer|client|he|she|they) and (?:(?:the|his|her|their) )?(?:${SPOUSES})|a (?:wife|husband)(?= and ${NUMBER} )`,
   'giu',
 );
 const CHILD = wordsOf(CHILDREN, 'giu');
@@ -151,21 +154,19 @@ const WISHED = wordsOf(
 );
 const NEGATED = /(?<!\p{L})(?:not|never|no|cannot)(?!\p{L})|n['’]t(?!\p{L})/iu;
 
-/** A hôn nhân said any way; not "(a) single premium", "a single trip", "married name". */
+/** A hôn nhân said any way, or its label; not "(a) single premium", "a single trip", "married name". */
 const STATUS_SAID = wordsOf(
-  String.raw`(?:un|re)?married(?! name)|divorc\p{L}*|separat(?:ed|ion|ing)|widow\p{L}*|single(?! premium)(?<!(?<!\p{L})(?:an?|one|each|every|per|the) single(?! (?:parent|mother|father|mum|mom|dad|man|woman|person)))`,
+  String.raw`marital status(?= ?:)|(?:un|re)?married(?! name)|divorc\p{L}*|separat(?:ed|ion|ing)|widow\p{L}*|single(?! premium)(?<!(?<!\p{L})(?:an?|one|each|every|per|the) single(?! (?:parent|mother|father|mum|mom|dad|man|woman|person)))`,
   'giu',
 );
 /**
- * A count of children, but of those who died, with up to two words before them. The first group is
- * its number; "a son", "another child" have none.
+ * A count of children, but of those who died, with up to two words before them; its
+ * label; "not have children". The groups are its number and the last two; "a son" has none.
  */
 const COUNTED = new RegExp(
-  String.raw`(?<![\p{L}\p{N}])(?:(${NUMBER}|no)|an?|another)(?: [\p{L}-]+){0,2}? (?:${CHILDREN})(?![\p{L}'’])(?! (?:has|have) ${DIED})`,
+  String.raw`(?<![\p{L}\p{N}])(?:(?:(${NUMBER}|no|zero)|an?|any|another)(?: [\p{L}-]+){0,2}? (?:${CHILDREN})(?![\p{L}'’])(?! (?:has|have) ${DIED})|(number of children(?= ?:)|(?<=(?:not|n['’]t) )have (?:children|kids)(?!\p{L})))`,
   'giu',
 );
-/** The label of the line that counts them, whatever follows it. */
-const COUNT_LABEL = wordsOf('number of children(?= ?:)');
 /** A death said any way, or whom the KH lost. Not "death": "a death benefit". */
 const DEATH = wordsOf(
   String.raw`died|dead|deceased|killed|death of|passed (?:away|on)|stillborn|late (?:wife|husband)|lost(?= (?:[\p{L}-]+ ){0,2}(?:one|both|${CHILDREN}|${SPOUSES})(?!\p{L}))`,
@@ -212,11 +213,17 @@ export function mockExtractionOutputEn(note: string, fields: readonly string[]):
     last.delete(field);
     last.set(field, value === undefined ? undefined : { field, value, quote });
   };
-  const another = ANOTHER_KH.exec(note);
+  /** Where the note first names another customer by each word, past the first word for the KH. */
+  const another = new Map<string, number>();
+  const firstNoun = firstIn(KH_NOUN, note);
+  for (const { 1: noun, index } of note.matchAll(ANOTHER_KH)) {
+    const word = noun!.toLowerCase();
+    if (index > firstNoun && !another.has(word)) another.set(word, index);
+  }
   /** Whether the clause read last is a statement about the KH, who goes on to the next one. */
   let onTheKh = false;
 
-  for (const { 0: sentence, index } of note.matchAll(/[^.!?;\n]+\??/g)) {
+  for (const { 0: sentence, index } of note.matchAll(/[^.!?;\n]+(?:[.!?]*\?)?/g)) {
     if (!LETTER.test(sentence)) continue;
     const unsure = UNSURE.test(sentence);
     const supposed = firstIn(SUPPOSED, sentence);
@@ -232,10 +239,8 @@ export function mockExtractionOutputEn(note: string, fields: readonly string[]):
     let death = Infinity;
 
     for (const [i, { start, text }] of clausesOf(sentence).entries()) {
-      const known =
-        !another ||
-        index + start < another.index ||
-        KH_NOUN.exec(text)?.[0].toLowerCase() !== another[1]!.toLowerCase();
+      const noun = KH_NOUN.exec(text)?.[0].toLowerCase() ?? '';
+      const known = index + start < (another.get(noun) ?? Infinity);
       const opens = known ? OPENS.exec(text) : null;
       const line = known && i === 0 ? matching(LINES, text) : undefined;
       const read = line ?? matching(STATEMENTS, text.slice(opens?.[0].length));
@@ -244,7 +249,7 @@ export function mockExtractionOutputEn(note: string, fields: readonly string[]):
         const counting = field === 'childrenCount';
         // Children who died are of those counted before them, who are no one else.
         const before = counting && ofDeath ? people : someoneElse;
-        const otherCounts = counting && !ofDeath && counts > (line ? 0 : 1);
+        const otherCounts = counting && !ofDeath && counts > 1;
         onTheKh = !unsure && start < supposed && before >= start && !otherCounts;
         say(field, onTheKh ? value(read.quote, last.get(field)?.value) : undefined, read.quote);
         stated += [...text.matchAll(CHILD)].length;
@@ -254,18 +259,17 @@ export function mockExtractionOutputEn(note: string, fields: readonly string[]):
       if (unsure) continue;
       const wished = firstIn(WISHED, text);
       const negated = firstIn(NEGATED, text);
-      /** Whether `at` says a value of the KH: "no children" too; one said not to be, only that said last. */
-      const ofTheKh = (at: number, field: string, value: string | undefined) =>
-        start + at < Math.min(someoneElse, supposed) &&
-        at < wished &&
-        (at <= negated || value === last.get(field)?.value);
+      const ofTheKh = (at: number) => start + at < Math.min(someoneElse, supposed) && at < wished;
+      const stem = (word = '') => word.slice(0, 5).toLowerCase();
       for (const { 0: word, index: at } of text.matchAll(STATUS_SAID)) {
-        if (ofTheKh(at, 'maritalStatus', VALUES[word.toLowerCase()])) say('maritalStatus');
+        // Said not to be, it is another value than the last one, or takes that one ("no divorce").
+        const same = stem(word) === stem(last.get('maritalStatus')?.value);
+        if (ofTheKh(at) && (at < negated || same)) say('maritalStatus');
       }
-      for (const { 1: number, index: at } of text.matchAll(COUNTED)) {
-        if (number && ofTheKh(at, 'childrenCount', String(figures(number)))) say('childrenCount');
+      for (const { 1: number, 2: other, index: at } of text.matchAll(COUNTED)) {
+        // "A son" alone is no count of the children; "a son and two daughters", "not a child" are.
+        if (ofTheKh(at) && (number || other || counts > 1 || at > negated)) say('childrenCount');
       }
-      if (ofTheKh(firstIn(COUNT_LABEL, text), 'childrenCount', undefined)) say('childrenCount');
       const died = firstIn(DEATH, text);
       if (start + died < supposed && died < Math.min(wished, negated)) {
         death = Math.min(death, start + died);
