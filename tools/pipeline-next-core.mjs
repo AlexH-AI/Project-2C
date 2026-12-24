@@ -89,7 +89,7 @@ export function rerunOf(comments, head, startedAt) {
 // The files a pipeline never merges a change of: it merges PRs the Owner does not see, so it does
 // not change itself, the gates or the rules all of them load (the lists of the two skills).
 const FENCE = [
-  /^CLAUDE\.md$/,
+  /^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/, // Claude Code loads all three at the root
   /^\.claude\/settings\.json$/,
   /^\.claude\/skills\/(?:auto-issues|review-pr)\//,
   /^\.claude\/rules\/.+\.md$/, // Claude Code loads the ones in a folder of it too

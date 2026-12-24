@@ -34,10 +34,10 @@ Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, re
 
 **Rào "không tự sửa" của `agy-issues`.** Pipeline merge PR mà Owner không xem, nên không tự sửa chính nó, cổng merge, cổng review, hay các file quy tắc / hook mà `agy` và Claude Code nạp. Issue hay PR chạm một đường dẫn dưới đây do Owner làm, review và merge theo cách thường (§1, §4). Danh sách trong code: `FENCE`, `AGY_FENCE` của `tools/pipeline-next-core.mjs`; đổi thì đổi cả code, §0.1, §0.2, §3.0, `docs/setup/agy-issues.md` và rào của `auto-issues`.
 
-- pipeline `auto-issues` và công cụ nền: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/neon-review*`, `tools/git-files*`;
+- pipeline `auto-issues` và công cụ nền: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/pipeline-next*`, `tools/neon-review*`, `tools/git-files*`;
 - cổng merge và các module import: `tools/merge-pr*`, `tools/pr-status*`, `tools/pr-core*`, `tools/session-core*`, `tools/session-io*`;
-- cổng review: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/*.md`, `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, `.claude/hooks/review-pr-hint.mjs`, `tools/review-hint-core*`;
-- luật chung và cài đặt Claude Code: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của từng package **không** tính), `.claude/settings.json`;
+- cổng review: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/**/*.md`, `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, `.claude/hooks/review-pr-hint.mjs`, `tools/review-hint-core*`;
+- luật chung và cài đặt Claude Code: `CLAUDE.md`, `CLAUDE.local.md` ở gốc repo, `.claude/CLAUDE.md` (`CLAUDE.md` của từng package **không** tính), `.claude/settings.json`;
 - phần riêng của `agy-issues` và file `agy` tự nạp lúc khởi động (M19; `docs/setup/neon-review.md` lần Q2, Q5, Q8; tài liệu `agy-customizations/SKILL.md`): `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**`, `_agent/**`, `_agents/**` ở gốc repo (gồm chính `.agents/skills/agy-issues/**`).
 
 `.github/workflows/**` cố ý nằm ngoài rào (như `auto-issues`); `review-pr` nâng PR chạm workflow lên ít nhất mức `med`.

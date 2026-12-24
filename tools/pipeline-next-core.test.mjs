@@ -986,6 +986,8 @@ describe('fenceHits: files no pipeline merges a change of', () => {
   it('lists the pipeline, the gates and the root rules, not the files of a package', () => {
     const fenced = [
       'CLAUDE.md',
+      'CLAUDE.local.md',
+      '.claude/CLAUDE.md',
       '.claude/settings.json',
       '.claude/skills/auto-issues/SKILL.md',
       '.claude/skills/auto-issues/references/giao-viec.md',
@@ -1002,6 +1004,7 @@ describe('fenceHits: files no pipeline merges a change of', () => {
     ];
     const free = [
       'packages/ai/CLAUDE.md',
+      'packages/ai/CLAUDE.local.md',
       'tools/codemap.mjs',
       '.github/workflows/ci.yml',
       'docs/a.md',

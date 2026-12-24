@@ -429,6 +429,8 @@ describe('mergeBlockers: the files loaded on their own stay small (T-682, T-686)
 
   it.each([
     ['CLAUDE.md', 12000],
+    ['CLAUDE.local.md', 12000],
+    ['.claude/CLAUDE.md', 12000],
     ['.claude/skills/review-pr/SKILL.md', 20000],
     ['.agents/skills/agy-issues/SKILL.md', 20000],
     ['.claude/rules/ci.md', 9000],
