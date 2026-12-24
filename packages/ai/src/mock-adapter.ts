@@ -3,8 +3,8 @@
  * Nothing random: the answer is built from the input message alone, with fixed sentences, so the
  * same input always gives the same output. Analysis and discovery cite only the codes of the input's
  * facts list and its missing hạng mục; extraction proposes a few phrases only from a simple
- * statement about the KH (DR6-141, `mock-extraction.ts`), for the trường of the input's `fields`
- * list only.
+ * statement about the KH (DR6-141, `mock-extraction.ts`; in English `mock-extraction-en.ts`), for the
+ * trường of the input's `fields` list only, whatever the prompt.
  *
  * The input is the first `user` message, a JSON block: `{ mode, facts, missingCategories, … }` for
  * analysis / discovery, `{ note, fields }` for extraction (prompts §1.1, §4.1). An analysis or a
@@ -22,6 +22,7 @@ import type { AiAdapter, AiCompleteRequest, AiCompletion } from './adapter';
 import { AiError } from './errors';
 import { extractJson } from './extract-json';
 import { mockExtractionOutput } from './mock-extraction';
+import { mockExtractionOutputEn } from './mock-extraction-en';
 import { analysisPromptEn } from './prompts/analysis';
 import { discoveryPromptEn } from './prompts/discovery';
 import { extractionPromptEn } from './prompts/extraction';
@@ -47,13 +48,25 @@ function answer(request: AiCompleteRequest): AiCompletion {
   const input = json.value as Record<string, unknown>;
   const output =
     typeof input['note'] === 'string'
-      ? mockExtractionOutput(input['note'], allowedFields(input['fields']))
+      ? extractionOutput(input['note'], allowedFields(input['fields']))
       : (input['mode'] === 'discovery' ? mockDiscoveryOutput : mockAnalysisOutput)(
           factCodes(input['facts']),
           missingCategories(input['missingCategories']),
           languageOf(request),
         );
   return { content: JSON.stringify(output), promptTokens: 0, completionTokens: 0 };
+}
+
+/**
+ * What either set of rules proposes from the note, each value in the language of the words it was
+ * read from (English G5 §1.3, §5.2); a trường both propose, in a note in both languages, is
+ * proposed by neither.
+ */
+function extractionOutput(note: string, fields: readonly string[]) {
+  const facts = [mockExtractionOutput, mockExtractionOutputEn].flatMap(
+    (rules) => rules(note, fields).facts,
+  );
+  return { facts: facts.filter((a) => facts.every((b) => a === b || a.field !== b.field)) };
 }
 
 function languageOf({ messages }: AiCompleteRequest): Language {

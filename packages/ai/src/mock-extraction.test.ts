@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractionOutputSchema } from './schema';
 import { completeMock } from './test-support';
+import { EXTRACTION_FIELDS, filterExtraction } from './validator';
 
 const FIELDS = [{ field: 'maritalStatus' }, { field: 'childrenCount' }];
 /** A first sentence long enough that a position counted from the start of the second falls in it. */
@@ -8,13 +9,20 @@ const LONG = 'Hôm qua gặp KH tại văn phòng ở quận 1 lúc 9 giờ sán
 const MARRIED = { field: 'maritalStatus', value: 'Đã kết hôn', quote: 'kết hôn' };
 const SINGLE = { field: 'maritalStatus', value: 'Độc thân', quote: 'độc thân' };
 const TWO = { field: 'childrenCount', value: '2', quote: '2 con' };
+const TWO_LINE = { ...TWO, quote: 'Số con: 2' };
 const ONE = { field: 'childrenCount', value: '1', quote: '1 con đã mất' };
 const DIVORCED = { field: 'maritalStatus', value: 'Ly hôn', quote: 'ly hôn' };
 const WIDOWED = { field: 'maritalStatus', value: 'Góa', quote: 'vợ đã mất' };
 const SEPARATED = { field: 'maritalStatus', value: 'Ly thân', quote: 'ly thân' };
-/** What the Mock extracts of `note` for the two trường it knows. */
-const extracted = async (note: string) =>
-  extractionOutputSchema.parse((await completeMock({ note, fields: FIELDS })).value).facts;
+/** What the Mock extracts of `note` for the two trường it knows; V7 drops none, in either language. */
+const extracted = async (note: string) => {
+  const output = extractionOutputSchema.parse((await completeMock({ note, fields: FIELDS })).value);
+  for (const language of ['vi', 'en'] as const) {
+    const { dropped } = filterExtraction(output, { note, fields: EXTRACTION_FIELDS }, language);
+    expect(dropped).toEqual([]);
+  }
+  return output.facts;
+};
 
 describe('Mock extraction', () => {
   it('extracts simple patterns with quotes taken from the note', async () => {
@@ -676,6 +684,10 @@ describe('Mock extraction', () => {
     ['",", then "KH độc thân"', `${','.repeat(36_000)}KH độc thân`],
     // The KH carried past clauses with no letter, and past a bullet (Owner 02/11/2026).
     ['"KH độc thân.", ".", then "Đã kết hôn"', `KH độc thân.${'.'.repeat(36_000)}Đã kết hôn`],
+    // DR6-198: a child and a death in many clauses, "hay" opening many, spaces before a field line.
+    ['"đi, mất, " after "con"', `KH có 2 con. Con út, ${'đi, mất, '.repeat(4000)}`],
+    ['", hay" after "đã kết hôn"', `KH đã kết hôn${', hay đi làm'.repeat(3300)}`],
+    ['spaces, then "Số con: 2"', `${' '.repeat(36_000)}Số con: 2`],
     ['"- đã kết hôn, " after one "KH"', `KH đã kết hôn, ${'- đã kết hôn, '.repeat(2600)}`],
   ])('reads a one-line note of 36 000 characters full of %s in linear time', async (_, note) => {
     let short = Infinity;
@@ -778,8 +790,14 @@ describe('Mock extraction', () => {
     ['Khách đã kết hôn, có 2 con nhỏ', [MARRIED, TWO]],
     ['Hai vợ chồng đã kết hôn, có 2 con đang học cấp 1.', [MARRIED, TWO]],
     ['Chị nói hai vợ chồng đã kết hôn, có 2 bé.', [MARRIED, { ...TWO, quote: '2 bé' }]],
-    ['Hôn nhân: Đã kết hôn; Số con: 2; Nghề nghiệp: Bác sĩ', [MARRIED]],
-    ['Nơi ở: Quận 1, TP.HCM; Hôn nhân: Độc thân; Số con: 0', [{ ...SINGLE, quote: 'Độc thân' }]],
+    ['Hôn nhân: Đã kết hôn; Số con: 2; Nghề nghiệp: Bác sĩ', [MARRIED, TWO_LINE]],
+    [
+      'Nơi ở: Quận 1, TP.HCM; Hôn nhân: Độc thân; Số con: 0',
+      [
+        { ...SINGLE, quote: 'Độc thân' },
+        { ...TWO, value: '0', quote: 'Số con: 0' },
+      ],
+    ],
     ['KH cho biết lại Hôn nhân: Độc thân', [{ ...SINGLE, quote: 'Độc thân' }]],
     ['Tình trạng hôn nhân: Đã kết hôn', [MARRIED]],
     ['KH cho biết đã kết hôn, có 2 con.', [MARRIED, TWO]],
@@ -1060,7 +1078,13 @@ describe('Mock extraction', () => {
     // Standing alone: "ly hôn", "ly dị", "góa (vợ / chồng)", in either spelling, as a field line.
     ['KH đã ly hôn.', [DIVORCED]],
     ['KH ly dị năm 2020.', [{ ...DIVORCED, quote: 'ly dị' }]],
-    ['Hôn nhân: Ly hôn; Số con: 0', [{ ...DIVORCED, quote: 'Ly hôn' }]],
+    [
+      'Hôn nhân: Ly hôn; Số con: 0',
+      [
+        { ...DIVORCED, quote: 'Ly hôn' },
+        { ...TWO, value: '0', quote: 'Số con: 0' },
+      ],
+    ],
     ['KH góa vợ được 5 năm nay.', [{ ...WIDOWED, quote: 'góa vợ' }]],
     ['KH goá chồng, có 2 con.', [{ ...WIDOWED, quote: 'goá chồng' }, TWO]],
     ['Tình trạng hôn nhân: Góa', [{ ...WIDOWED, quote: 'Góa' }]],
@@ -1231,6 +1255,106 @@ describe('Mock extraction', () => {
     ['KH có 3 con. 2 con của anh trai đã đi học.', [{ ...TWO, value: '3', quote: '3 con' }]],
   ])('reads %j as %j (the rules of what is said of the KH, CLR6-C7)', async (note, facts) => {
     expect(await extracted(note)).toEqual(facts);
+  });
+
+  // DR6-198 (English G5 §5.3), its three cases.
+  it.each([
+    // (a) "hay / hoặc" opening a later clause of the sentence: the other way hôn nhân may be.
+    ['KH đã kết hôn, hay độc thân.', []],
+    ['KH độc thân, hoặc mới kết hôn.', []],
+    ['KH đã kết hôn, có 2 con, hay còn độc thân.', [TWO]],
+    ['KH độc thân. KH đã kết hôn, hay góa vợ.', []],
+    ['KH độc thân, hay đã có vợ.', []],
+    ['KH độc thân, hay lập gia đình rồi.', []],
+    ['KH độc thân, hay góa vợ.', []],
+    ['KH có 2 con, hoặc chỉ 1.', []],
+    ['Số con: 2, hay chưa có.', []],
+    ['KH đã ly hôn, hay vợ đã mất.', []],
+    ['KH có 2 con, hay không có con.', []],
+    // Not "hay" of something else ("often"), nor one opening another sentence.
+    ['KH đã kết hôn, hay đi công tác.', [MARRIED]],
+    ['KH đã kết hôn. Hay độc thân là em gái KH.', [MARRIED]],
+    // (b) A child in one clause of a later sentence, the death in another.
+    ['KH có 2 con. Đứa nhỏ, bé, đã mất.', []],
+    ['KH có 2 con. Con út, bé út, đã mất.', []],
+    ['KH có 2 con. Đã mất năm 2020, con út.', []],
+    ['KH có 2 con. Con út, không có con nào khác mất, đã mất.', []],
+    ['KH có 2 con. Con út, bé út, mất năm 2020.', []],
+    ['KH mất việc, KH có 2 con, con út, bé út, mất vì bệnh.', []],
+    ['KH có 2 con. KH không mất gốc, con út, bé út, đã mất.', []],
+    // Not a child of someone else, nor the children counted; nor "mất" of something else.
+    ['KH có 2 con. Con đang học lớp 5, KH đã mất việc.', [TWO]],
+    ['KH có 2 con. Lo cho con, sợ mất tiền.', [TWO]],
+    ['KH có 2 con, mẹ KH mất năm 2020.', [TWO]],
+    ['KH có 2 con. Bố KH kể, con út, đã mất.', [TWO]],
+    ['KH có 2 con, KH mất việc.', [TWO]],
+    ['KH có 2 con. Con út đi học. Ông nội đã mất.', [TWO]],
+    // (c) The line "Số con: <n>" opening a sentence, as the seed writes it.
+    ['Số con: 2', [TWO_LINE]],
+    ['KH cho biết lại Số con: 3', [{ ...TWO, value: '3', quote: 'Số con: 3' }]],
+    ['- Số con: 2\n- Hôn nhân: Đã kết hôn', [TWO_LINE, MARRIED]],
+    ['Số con: 2, một con đã mất.', [{ ...ONE, quote: 'một con đã mất' }]],
+    // Not after a comma, by someone else, asked, with more words or with another count after it.
+    ['Chị Lan, số con: 2', []],
+    ['Chị nói số con: 2', []],
+    ['Số con: 2?', []],
+    ['Số con: 2 hoặc 3', []],
+    ['Số con: 2, hay 3.', []],
+    ['Số con: 2, hay 3 đứa.', []],
+    ['Số con: 2, bố mẹ đã mất.', []],
+    ['Số con: 2 của em gái', []],
+    ['Số con: 2, và 1 con riêng', []],
+    ['Số con: 2020', []],
+  ])('reads %j as %j (DR6-198)', async (note, facts) => {
+    expect(await extracted(note)).toEqual(facts);
+  });
+
+  it.each([
+    // "Nên" opening a new sentence is advice, not "so" (NER6-C4).
+    ['KH đã kết hôn. Nên ly hôn.', [MARRIED]],
+    ['KH có 2 con.\n- Nên có 3 con.', [TWO]],
+    ['KH đã kết hôn. Nên ly thân.', [MARRIED]],
+    ['1) KH đã kết hôn\n2) Nên ly hôn', [MARRIED]],
+    ['KH có 2 con. Nên sống cùng 3 con.', [TWO]],
+    // But with any other word before or after, it tells what came of it (the reviews of PR #2093).
+    ['KH đã kết hôn. Nên ly hôn năm 2020.', [DIVORCED]],
+    ['KH đã kết hôn. Nên ly hôn, có 2 con.', [DIVORCED, TWO]],
+    ['KH đã kết hôn. Vợ chồng không hợp. Nên ly hôn.', []],
+    ['KH có 2 con. Nên có 3 con đang học cấp 1.', [{ ...TWO, value: '3', quote: '3 con' }]],
+    ['KH đã kết hôn. Nên đã ly hôn.', [DIVORCED]],
+    ['KH đã kết hôn. Vợ chồng không hợp. Nên KH đã ly hôn.', []],
+    ['KH đã kết hôn. Nên giờ độc thân.', []],
+    ['KH có 2 con. Nên giờ có 3 con.', []],
+    ['KH có 2 con. Nên nay có 3 con.', [{ ...TWO, value: '3', quote: '3 con' }]],
+    ['KH đã kết hôn, nên có 2 con.', [MARRIED, TWO]],
+    ['KH đã kết hôn. Và có 2 con.', [MARRIED, TWO]],
+    // "em / cậu / cô / cháu bé" is a child who died too (NER6-C5); "em trai", "cháu ngoại" are not.
+    ['KH có 2 con. Em bé đã mất.', []],
+    ['KH có 2 con. Cậu bé đã mất.', []],
+    ['KH có 2 con. Cô bé đã mất.', []],
+    ['KH có 2 con. Cháu bé đã mất.', []],
+    ['KH có 2 con. Em trai đã mất.', [TWO]],
+    ['KH có 2 con. Cháu ngoại đã mất.', [TWO]],
+  ])('reads %j as %j (the Neon round 6 trial)', async (note, facts) => {
+    expect(await extracted(note)).toEqual(facts);
+  });
+
+  // However the death in another clause is told: only what else may be lost is none (DR6-198).
+  const HOW =
+    'năm 2020|vào năm 2020|hôm qua|đột ngột|rồi ạ|từ nhỏ|khi còn nhỏ|nhiều năm trước|ít lâu sau khi sinh|3 giờ sau sinh|2 giờ sáng|hàng chục năm nay'.split(
+      '|',
+    );
+  it.each(HOW.flatMap((how) => [`mất ${how}`, `đã mất ${how}`, `qua đời ${how}`]))(
+    'proposes no Số con once a child "%s", said in another clause',
+    async (died) => {
+      expect(await extracted(`KH có 2 con. Con út, bé út, ${died}.`)).toEqual([]);
+    },
+  );
+
+  const LOST =
+    'công|việc|chỗ làm|tiền|vốn|lãi|phí|giá|một khoản|thu nhập|tài sản|trộm|cắp|hàng hóa|khách|hợp đồng|cơ hội|xe|nhà|đất|đồ|ví|túi|máy|điện|nước|sóng|giấy tờ|sổ|thẻ|chìa khóa|hộ chiếu|ngủ|sức|thì giờ|thời gian|liên lạc|kiểm soát|quyền|tập trung|bình tĩnh|lòng tin|niềm tin|uy tín|nhiều tiền|3 triệu|2 tiếng đi lại';
+  it.each(LOST.split('|'))('keeps Số con when a clause says "mất %s"', async (lost) => {
+    expect(await extracted(`KH có 2 con. Con đang học lớp 5, KH mất ${lost}.`)).toEqual([TWO]);
   });
 
   it('extracts nothing from a note without a known pattern', async () => {
