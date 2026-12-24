@@ -831,6 +831,13 @@ describe('nextStep for agy-issues (M19, M22)', () => {
     expect(cause).toMatchObject({ step: 'find-cause', wait: null });
   });
 
+  it('brings the worktree of the gates to main before it merges, in the words of each shell', () => {
+    const auto = nextStep(state());
+    expect(auto).toMatchObject({ step: 'merge', run: 'node tools/merge-pr.mjs 9 --owner' });
+    expect(auto.before).toMatch(/fetch origin && git .* origin\/main$/);
+    expect(nextStep(agy()).before).toMatch(/fetch origin; if \(\$\?\) \{ git .* origin\/main \}$/);
+  });
+
   it('judges the PR as auto-issues does', () => {
     expect(step(agy())).toBe('merge');
     expect(step(agy({ ci: 'red' }))).toBe('fix-ci');
@@ -893,6 +900,14 @@ describe('ledgerStep: the end of a batch (V25, V26, M23)', () => {
     expect(ledgerStep(s).do).not.toContain('PR head stale');
     expect(at({ ...s, last: ['gather', 'wait-github'] })).toBe('find-cause');
     expect(at({ ...s, last: ['gather', 'wait-github', 'find-cause'] })).toBe('ask-unseen');
+  });
+
+  it('reads what the ledger PR changes before it merges it: that PR has no REVIEW', () => {
+    for (const pipeline of ['auto', 'agy']) {
+      const { before, run } = ledgerStep(batch(child(), { pipeline, openLedger: 11 }));
+      expect(before).toMatch(/origin\/main.*node tools\/pr-status\.mjs 11/);
+      expect(run).toBe('node tools/merge-pr.mjs 11');
+    }
   });
 
   it('finishes a ledger PR an earlier batch left open before writing another', () => {
@@ -971,7 +986,10 @@ describe('fenceHits: files no pipeline merges a change of', () => {
   it('lists the pipeline, the gates and the root rules, not the files of a package', () => {
     const fenced = [
       'CLAUDE.md',
+      'CLAUDE.local.md',
+      '.claude/CLAUDE.md',
       '.claude/settings.json',
+      '.claude/settings.local.json',
       '.claude/skills/auto-issues/SKILL.md',
       '.claude/skills/auto-issues/references/giao-viec.md',
       '.claude/skills/review-pr/SKILL.md',
@@ -987,6 +1005,7 @@ describe('fenceHits: files no pipeline merges a change of', () => {
     ];
     const free = [
       'packages/ai/CLAUDE.md',
+      'packages/ai/CLAUDE.local.md',
       'tools/codemap.mjs',
       '.github/workflows/ci.yml',
       'docs/a.md',

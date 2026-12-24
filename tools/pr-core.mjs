@@ -101,7 +101,7 @@ export function longDecisions({ patch, text }) {
 // that only writes them runs no CI, so merge-pr holds their size (ADR-0001 M24, M25). The CLAUDE.md
 // of a package: `pnpm verify` (tools/codemap.mjs --check).
 const SIZE_LIMITS = [
-  [/^CLAUDE\.md$/, 12000],
+  [/^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/, 12000], // loaded alike at the root
   [/^\.(?:claude|agents)\/skills\/[^/]+\/SKILL\.md$/, 20000],
   [/^\.claude\/rules\/.+\.md$/, 9000], // Claude Code loads the ones in a folder of it too
 ];

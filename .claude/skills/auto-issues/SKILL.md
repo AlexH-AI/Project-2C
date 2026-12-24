@@ -33,7 +33,7 @@ Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, re
 - pipeline: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/pipeline-next*`, `tools/neon-review*` (gồm khuôn prompt `tools/neon-review-prompt.txt`), `tools/git-files*` (`gitEnv`, môi trường của mọi lệnh `git` của `neon-review`);
 - cổng merge, tức công cụ phiên điều phối chạy cùng các module chúng import: `tools/merge-pr*`, `tools/pr-status*`, `tools/pr-core*`, `tools/session-core*`, `tools/session-io*`;
 - cổng review, tức những gì phiên review chạy hay đọc làm luật: `.claude/skills/review-pr/**`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/**/*.md` (cả thư mục con: Claude Code tự nạp), `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, hook `.claude/hooks/review-pr-hint.mjs` và `tools/review-hint-core*`;
-- luật chung mọi phiên nạp: `CLAUDE.md` ở gốc repo (`CLAUDE.md` của package không tính); `.claude/settings.json`, nơi đăng ký hook ở trên.
+- luật chung mọi phiên nạp: `CLAUDE.md`, `CLAUDE.local.md` ở gốc repo, `.claude/CLAUDE.md` (`CLAUDE.md` của package không tính); `.claude/settings.json`, nơi đăng ký hook ở trên, và `.claude/settings.local.json`.
 
 `.github/workflows/**` cố ý nằm ngoài rào: kết quả CI phụ thuộc cả chuỗi build, nên rào riêng file workflow không bảo đảm gì. Review vẫn xét các diff đó, và `review-pr` nâng PR chạm `.github/workflows/**` lên mức med.
 
