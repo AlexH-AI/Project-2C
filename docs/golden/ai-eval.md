@@ -227,6 +227,6 @@ Cách chấm, phần script và phần đọc tay như mục 5, với prompt tr�
 
 ### 7.6 Owner duyệt (G2) bộ tiếng Anh
 
-- [ ] Quy ước và tiêu chí A1–A5, X, R1–R8 (mục 7.1, 7.2)
-- [ ] EN01–EN20: dữ kiện, chế độ, bẫy, kỳ vọng (mục 7.3, 7.4)
-- [ ] XE01–XE05: ghi chú, phải có / không được có (mục 7.5)
+- [x] Quy ước và tiêu chí A1–A5, X, R1–R8 (mục 7.1, 7.2): Owner duyệt G2 25/12/2026, [PR #2098](https://github.com/AlexH-AI/Project-2C/pull/2098#issuecomment-8050929998)
+- [x] EN01–EN20: dữ kiện, chế độ, bẫy, kỳ vọng (mục 7.3, 7.4): Owner duyệt G2 25/12/2026, [PR #2098](https://github.com/AlexH-AI/Project-2C/pull/2098#issuecomment-8050929998)
+- [x] XE01–XE05: ghi chú, phải có / không được có (mục 7.5): Owner duyệt G2 25/12/2026, [PR #2098](https://github.com/AlexH-AI/Project-2C/pull/2098#issuecomment-8050929998)
