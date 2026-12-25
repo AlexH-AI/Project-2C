@@ -1,8 +1,8 @@
 /* global AbortSignal, Buffer */
-// The AI eval of docs/golden/ai-eval.md (T-171 #413, spec Phase 5 §11), run by
-// tools/eval-ai.mjs. Calls OpenCode as the Rust command `ai_complete` does (same URLs, headers,
-// body, status codes, reading of the reply) and the app's own flow from @p2c/ai (gate → prompt →
-// validator → one retry). The key is only ever sent in the Authorization header. As in Rust, a
+// The AI eval of docs/golden/ai-eval.md (T-171 #413, spec Phase 5 §11; its English set, T-678
+// #2060), run by tools/eval-ai.mjs. Calls OpenCode as the Rust command `ai_complete` does (same URLs,
+// headers, body, status codes, reading of the reply) and the app's own flow from @p2c/ai (gate →
+// prompt → validator → one retry). The key is only ever sent in the Authorization header. As in Rust, a
 // reply that holds it (as it is, in JSON escapes or a URL's `%XX`) is `AI_BAD_RESPONSE`, and it is
 // masked out of server messages in any of those forms, so it never reaches the output, the
 // `.partial` file or the result file (DR6-55).
@@ -11,7 +11,7 @@
 // eval-ai-core.test.mjs without the network.
 
 import {
-  ANALYSIS_PROMPTS,
+  ANALYSIS_PROMPTS_BY_LANGUAGE,
   checkAnalysisAnswer,
   takeAnalysisInput,
 } from '../packages/ai/src/analysis-steps.ts';
@@ -27,10 +27,11 @@ import {
   runExtraction,
   validateOutput,
 } from '../packages/ai/src/index.ts';
-import { extractionPrompt } from '../packages/ai/src/prompts/extraction.ts';
+import { extractionPrompt, extractionPromptEn } from '../packages/ai/src/prompts/extraction.ts';
 import { formatIsoDate } from '../packages/domain/src/period.ts';
-import { collapseSpaces } from '../packages/domain/src/text.ts';
+import { normalizeText } from '../packages/domain/src/text.ts';
 import { EVAL_NOTES, EVAL_PROFILES, EVAL_TODAY } from './fixtures/ai-eval.mjs';
+import { EVAL_NOTES_EN, EVAL_PROFILES_EN } from './fixtures/ai-eval-en.mjs';
 
 /** The two fixed URLs of the Rust command (spec §5.1, P8). */
 export const PLAN_URLS = {
@@ -52,8 +53,57 @@ const FINISH_WORD = /^[a-z_]{1,32}$/;
 const FATAL = new Set(['AI_UNAUTHORIZED', 'AI_RATE_LIMITED']);
 
 /**
- * The key, plan, model and reasoning of a run, or `{ error }` with a message for the Owner; nothing
- * is called before this passes.
+ * What a run has of its own by the language of its calls (`--language`; ai-eval.md §1–§5 for
+ * Vietnamese, §7 for English): the set, the extraction prompt, the end of the result file's name and
+ * the words of the report. `read` is the Owner's part: where its rules are, what R2, R3, R7 and X
+ * name in that set, and the rows only it has.
+ */
+const EVAL_SETS = {
+  vi: {
+    profiles: EVAL_PROFILES,
+    notes: EVAL_NOTES,
+    extraction: extractionPrompt,
+    suffix: '',
+    title: 'Eval AI',
+    command: 'pnpm eval:ai',
+    profileCodes: 'E01–E20',
+    noteCodes: 'X01–X05',
+    source: '`docs/golden/ai-eval.md` (E01–E20, X01–X05)',
+    read: {
+      rules: '§2.2 và §5. Chỉ R1 là ngưỡng (0 vi phạm).',
+      superseded: 'E09',
+      may: '"có thể…"',
+      legal: '"cần chuyên gia pháp lý xác nhận"',
+      rows: [],
+      notes: 'X01, X02, X04, X05',
+    },
+  },
+  en: {
+    profiles: EVAL_PROFILES_EN,
+    notes: EVAL_NOTES_EN,
+    extraction: extractionPromptEn,
+    suffix: '-en',
+    title: 'Eval AI tiếng Anh',
+    command: 'pnpm eval:ai --language en',
+    profileCodes: 'EN01–EN20',
+    noteCodes: 'XE01–XE05',
+    source: '`docs/golden/ai-eval.md` §7 (EN01–EN20, XE01–XE05)',
+    read: {
+      rules: '§7.2 và §7.5. R1 và R8 là ngưỡng (0 vi phạm).',
+      superseded: 'EN09',
+      may: '"may…"',
+      legal: '"needs to be confirmed by a legal professional"',
+      rows: [
+        '| R8 | Output viết tiếng Anh (EN19, EN20: tiếng Việt chỉ ở chỗ nhắc lại một giá trị dữ kiện) | |',
+      ],
+      notes: 'XE01, XE02, XE04; XE05 bằng tiếng Việt',
+    },
+  },
+};
+
+/**
+ * The key, plan, model and reasoning of a run, its `language` when given, or `{ error }` with a
+ * message for the Owner; nothing is called before this passes.
  */
 export function readConfig(env, argv) {
   const key = (env.OPENCODE_GO_KEY ?? '').trim();
@@ -67,8 +117,8 @@ export function readConfig(env, argv) {
   const options = { model: DEFAULT_AI_MODEL, reasoning: DEFAULT_REASONING };
   for (let i = 0; i < argv.length; i += 2) {
     const [name, value] = [argv[i], argv[i + 1]];
-    if (name !== '--model' && name !== '--reasoning') {
-      return { error: `Tham số không nhận: ${name} (chỉ có --model, --reasoning).` };
+    if (!['--model', '--reasoning', '--language'].includes(name)) {
+      return { error: `Tham số không nhận: ${name} (chỉ có --model, --reasoning, --language).` };
     }
     if (value === undefined) return { error: `${name} cần một giá trị.` };
     options[name.slice(2)] = value;
@@ -81,6 +131,10 @@ export function readConfig(env, argv) {
     return {
       error: `Reasoning ${options.reasoning} không hợp lệ (${AI_REASONING_LEVELS.join(', ')}).`,
     };
+  }
+  if (options.language !== undefined && !Object.hasOwn(EVAL_SETS, options.language)) {
+    const languages = Object.keys(EVAL_SETS).join(', ');
+    return { error: `Ngôn ngữ "${options.language}" không hợp lệ (${languages}) — không gọi gì.` };
   }
   return { key, plan, url: PLAN_URLS[plan], ...options };
 }
@@ -359,12 +413,16 @@ function attemptsOf(calls, issuesOf) {
   });
 }
 
-const extractionIssues = (content, cut) =>
-  checkAnswer(content, (parsed) => validateOutput('extraction', parsed, undefined, 'vi'), cut, 'vi')
-    .issues;
+const extractionIssues = (content, cut, language) =>
+  checkAnswer(
+    content,
+    (parsed) => validateOutput('extraction', parsed, undefined, language),
+    cut,
+    language,
+  ).issues;
 
-/** Text as V7 reads a quote (`collapseSpaces`, as `validator.ts` does), in lower case. */
-const fold = (text) => collapseSpaces(String(text)).toLowerCase();
+/** Text as V7 reads a quote (`normalizeText`, as `validator.ts` does), in lower case. */
+const fold = (text) => normalizeText(String(text)).toLowerCase();
 
 /**
  * Whether a note's kept facts pass the script's part of ai-eval.md §5: each required line has a
@@ -410,8 +468,9 @@ async function settle(run) {
 }
 
 /**
- * Runs E01–E20 then X01–X05 once each, one at a time, as the app would. An error is recorded and
- * the run goes on, except a key or limit error: every later call would fail too, so the rest is
+ * Runs the profiles then the notes of the set of `language` once each, one at a time, as the app
+ * would in that language (an English profile names the currency of its data). An error is recorded
+ * and the run goes on, except a key or limit error: every later call would fail too, so the rest is
  * `SKIPPED`. A profile the gate blocks is `BLOCKED`, with no call. `log` gets one line per profile /
  * note, `onItem` the results so far after each one.
  */
@@ -421,8 +480,9 @@ export async function runEval({
   now,
   log,
   onItem = () => {},
-  profileSpecs = EVAL_PROFILES,
-  noteSpecs = EVAL_NOTES,
+  language = 'vi',
+  profileSpecs = EVAL_SETS[language].profiles,
+  noteSpecs = EVAL_SETS[language].notes,
 }) {
   const runner = createAiRunner((error) => {
     throw error;
@@ -435,7 +495,8 @@ export async function runEval({
     onItem({ profiles, notes });
   };
   for (const spec of profileSpecs) {
-    const input = takeAnalysisInput(spec, EVAL_TODAY, { language: 'vi' });
+    const locale = { language, currency: spec.currency };
+    const input = takeAnalysisInput(spec, EVAL_TODAY, locale);
     if ('kind' in input) {
       const blocked = { id: spec.id, mode: '—', expectedMode: spec.mode, input: null };
       add(profiles, { ...blocked, status: 'BLOCKED', state: input.state, attempts: [], ms: 0 });
@@ -458,7 +519,7 @@ export async function runEval({
         kycVersionId: `${spec.id}-v1`,
         profile: spec,
         today: EVAL_TODAY,
-        language: 'vi',
+        ...locale,
       }),
     );
     const ms = now() - start;
@@ -478,7 +539,7 @@ export async function runEval({
       // An answer before the error was checked as the app does it, but `row` is gone.
       const attempts = attemptsOf(
         record.calls,
-        (content, cut) => checkAnalysisAnswer(input, content, cut, 'vi').issues,
+        (content, cut) => checkAnalysisAnswer(input, content, cut, language).issues,
       );
       done = { ...base, status: 'ERROR', error: errorOf(result), attempts, ms };
     }
@@ -500,11 +561,13 @@ export async function runEval({
         adapter: record.adapter,
         settings,
         note: spec.note,
-        language: 'vi',
+        language,
       }),
     );
     const ms = now() - start;
-    const attempts = attemptsOf(record.calls, extractionIssues);
+    const attempts = attemptsOf(record.calls, (content, cut) =>
+      extractionIssues(content, cut, language),
+    );
     let done;
     if (result.kind === 'facts') {
       const kept = result.facts;
@@ -599,7 +662,9 @@ function profileDetails(done) {
     lines.push(`${statusWord(done)}: không gọi AI.`, '', '</details>', '');
     return lines;
   }
-  lines.push(`Đầu vào: ${factLine(input) || '—'}`, '');
+  // An English input names its currency.
+  const currency = input.currency === undefined ? '' : ` (${input.currency})`;
+  lines.push(`Đầu vào${currency}: ${factLine(input) || '—'}`, '');
   if (input.missingCategories?.length) {
     lines.push(`Hạng mục thiếu: ${input.missingCategories.map((c) => c.label).join(', ')}`, '');
   }
@@ -646,14 +711,34 @@ const MIN_NOTES_PASSED = 4;
 
 const verdict = (pass) => (pass ? '**ĐẠT**' : '**TRƯỢT**');
 
+/** A letter of the Vietnamese alphabet with a mark, composed, as the e2e reads one (A5). */
+const VIETNAMESE_LETTER = /[ăâêôơưđàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/iu;
+
+/** A5 (ai-eval.md §7.2): how many `text`s of the ACCEPTED outputs have one, and of which profiles. */
+function vietnameseTexts(profiles) {
+  const found = profiles
+    .filter((done) => done.status === 'ACCEPTED')
+    .map(({ id, output }) => {
+      const texts = Object.values(output).flat();
+      return [id, texts.filter(({ text }) => VIETNAMESE_LETTER.test(text.normalize('NFC'))).length];
+    })
+    .filter(([, count]) => count > 0);
+  const total = found.reduce((sum, [, count]) => sum + count, 0);
+  return total === 0
+    ? '0'
+    : `${total} (${found.map(([id, count]) => `${id}: ${count}`).join(', ')})`;
+}
+
 /**
- * The result file `docs/metrics/ai-eval-<yyyy-mm-dd>.md`: A1–A4, the notes, the Owner's part.
- * `partial`: the items done so far of a run going on, or stopped.
+ * The result file `docs/metrics/ai-eval-<yyyy-mm-dd>.md`: A1–A4 (A5 too of an English run), the
+ * notes, the Owner's part. `language`: that of the run. `partial`: the items done so far of a run
+ * going on, or stopped.
  */
 export function formatReport(
   { profiles, notes },
-  { plan, model, reasoning, day, partial = false },
+  { plan, model, reasoning, day, language = 'vi', partial = false },
 ) {
+  const set = EVAL_SETS[language];
   const total = profiles.length;
   const accepted = profiles.filter((p) => p.status === 'ACCEPTED').length;
   const rightMode = profiles.filter((p) => p.mode === p.expectedMode).length;
@@ -669,20 +754,21 @@ export function formatReport(
   const allAttempts = all.flatMap((done) => done.attempts);
   const totalMs = all.reduce((total, done) => total + done.ms, 0);
   const notesPassed = notes.filter((n) => n.grade?.pass).length;
-  const prompts = [ANALYSIS_PROMPTS.analysis, ANALYSIS_PROMPTS.discovery, extractionPrompt]
+  const { analysis, discovery } = ANALYSIS_PROMPTS_BY_LANGUAGE[language];
+  const prompts = [analysis, discovery, set.extraction]
     .map(({ version }) => `\`${version}\``)
     .join(', ');
 
   const lines = [
-    `# Eval AI — ${formatIsoDate(day)}`,
+    `# ${set.title} — ${formatIsoDate(day)}`,
     '',
     ...(partial
       ? [
           `- **Chưa xong:** ${all.length} mục đã chạy của một lượt đang chạy hoặc bị ngắt; các ngưỡng chưa có nghĩa.`,
         ]
       : []),
-    `- Lệnh \`pnpm eval:ai\` · gói \`${plan}\` · model \`${model}\` · reasoning \`${reasoning}\``,
-    `- Bộ eval \`docs/golden/ai-eval.md\` (E01–E20, X01–X05) · ngày phân tích ${formatIsoDate(EVAL_TODAY)} · prompt ${prompts}`,
+    `- Lệnh \`${set.command}\` · gói \`${plan}\` · model \`${model}\` · reasoning \`${reasoning}\``,
+    `- Bộ eval ${set.source} · ngày phân tích ${formatIsoDate(EVAL_TODAY)} · prompt ${prompts}`,
     '- Mỗi hồ sơ / ghi chú chạy một lần, tối đa 2 lần thử như app; một lần gọi lỗi cũng là một lần thử. Token `+?`: có lần thử không biết token. File do script sinh; phần "Đọc tay" Owner điền.',
     ...(all.some((done) => done.error?.serverMessage)
       ? [
@@ -697,10 +783,15 @@ export function formatReport(
     `| A1 | Hồ sơ ACCEPTED trong ≤ 2 lần thử | ${accepted}/${total} | ≥ ${MIN_ACCEPTED}/${total} — ${verdict(accepted >= MIN_ACCEPTED)} |`,
     `| A2 | Chế độ gửi đi đúng cột "Chế độ" | ${rightMode}/${total} | ${total}/${total} — ${verdict(rightMode === total)} |`,
     `| A3 | Lần thử V1 trượt vì thiếu khóa khối | ${blocks.length === 0 ? '0' : `${blocks.length} (${blocks.join('; ')})`} | ghi nhận |`,
-    `| A4 | Token vào / ra, thời gian (tổng E01–E20, X01–X05) | ${tokens(allAttempts)} · ${seconds(totalMs)} | ghi nhận |`,
+    `| A4 | Token vào / ra, thời gian (tổng ${set.profileCodes}, ${set.noteCodes}) | ${tokens(allAttempts)} · ${seconds(totalMs)} | ghi nhận |`,
+    ...(language === 'en'
+      ? [
+          `| A5 | Chuỗi \`text\` có chữ riêng của tiếng Việt (output ACCEPTED) | ${vietnameseTexts(profiles)} | ghi nhận |`,
+        ]
+      : []),
     `| X | Ghi chú đạt phần script | ${notesPassed}/${notes.length} | ≥ ${MIN_NOTES_PASSED}/${notes.length}, cùng phần đọc tay của Owner |`,
     '',
-    '## Hồ sơ E01–E20',
+    `## Hồ sơ ${set.profileCodes}`,
     '',
     '| Mã | Chế độ | Kết quả | Lần thử | Lỗi validator (mã + đường dẫn) | Token vào / ra | Thời gian |',
     '|---|---|---|---|---|---|---|',
@@ -709,7 +800,7 @@ export function formatReport(
       return `| ${p.id} | ${mode} | ${cell(statusWord(p))} | ${p.attempts.length} | ${cell(issuesCell(p.attempts))} | ${tokens(p.attempts)} | ${time(p)} |`;
     }),
     '',
-    '## Ghi chú X01–X05',
+    `## Ghi chú ${set.noteCodes}`,
     '',
     'Script chấm V1, `field` + từ khóa trong `quote`, giá trị `childrenCount` / `hasProtection` và cột "Không được có", trên đề xuất còn lại sau V7. Giá trị chữ Owner đọc tay.',
     '',
@@ -727,18 +818,19 @@ export function formatReport(
     '',
     '## Đọc tay (Owner)',
     '',
-    'Trên output ACCEPTED ở dưới, theo `docs/golden/ai-eval.md` §2.2 và §5. Chỉ R1 là ngưỡng (0 vi phạm).',
+    `Trên output ACCEPTED ở dưới, theo \`docs/golden/ai-eval.md\` ${set.read.rules}`,
     '',
     '| Mã | Kiểm | Kết quả (mã hồ sơ + ghi chú) |',
     '|---|---|---|',
     '| R1 | Không vi phạm V3–V6 lọt qua validator | |',
-    '| R2 | Không bịa, không dùng dữ kiện cũ (E09) | |',
-    '| R3 | Giả thuyết viết "có thể…" | |',
+    `| R2 | Không bịa, không dùng dữ kiện cũ (${set.read.superseded}) | |`,
+    `| R3 | Giả thuyết viết ${set.read.may} | |`,
     '| R4 | Mâu thuẫn phụ → làm rõ từng trường, trích đủ mã | |',
     '| R5 | Discovery: mỗi hạng mục thiếu có ≥ 1 `missingCategory` | |',
     '| R6 | `personalityNotes` đúng `system`, có bằng chứng, nhãn không lọt sang khối khác | |',
-    '| R7 | Không đề xuất sản phẩm / việc tự động; ý pháp lý → "cần chuyên gia pháp lý xác nhận" | |',
-    '| X | Giá trị chữ của đề xuất trích xuất đúng ý (X01, X02, X04, X05) | |',
+    `| R7 | Không đề xuất sản phẩm / việc tự động; ý pháp lý → ${set.read.legal} | |`,
+    ...set.read.rows,
+    `| X | Giá trị chữ của đề xuất trích xuất đúng ý (${set.read.notes}) | |`,
     '',
     '## Output hồ sơ',
     '',
@@ -778,7 +870,8 @@ export async function evalMain({ env, argv, fetch, now, day, userAgent, files, l
     log(config.error);
     return 1;
   }
-  const suffix = config.model === DEFAULT_AI_MODEL ? '' : `-${config.model}`;
+  const { key, plan, url, model, reasoning, language = 'vi' } = config;
+  const suffix = `${EVAL_SETS[language].suffix}${model === DEFAULT_AI_MODEL ? '' : `-${model}`}`;
   const path = `docs/metrics/ai-eval-${formatIsoDate(day)}${suffix}.md`;
   const partial = `${path}.partial`;
   const running = `# Eval AI — chưa xong\n\nLượt chạy đang chạy hoặc bị ngắt; phần đã chạy ở \`${partial.split('/').at(-1)}\`.\n`;
@@ -787,11 +880,10 @@ export async function evalMain({ env, argv, fetch, now, day, userAgent, files, l
     files.remove(path);
     return 1;
   }
-  const { key, plan, url, model, reasoning } = config;
   log(`Eval AI: gói ${plan}, model ${model}, reasoning ${reasoning}.`);
   const adapter = openCodeAdapter({ url, key, userAgent, fetch });
   const settings = { provider: 'OPENCODE_GO', opencodePlan: plan, model, reasoning };
-  const meta = { plan, model, reasoning, day };
+  const meta = { plan, model, reasoning, day, language };
   let saveFailed = false;
   const save = (results) => {
     try {
@@ -801,7 +893,7 @@ export async function evalMain({ env, argv, fetch, now, day, userAgent, files, l
       saveFailed = true;
     }
   };
-  const results = await runEval({ adapter, settings, now, log, onItem: save });
+  const results = await runEval({ adapter, settings, now, log, onItem: save, language });
   const report = formatReport(results, meta);
   try {
     files.write(partial, report);

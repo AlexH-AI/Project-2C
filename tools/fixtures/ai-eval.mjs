@@ -10,7 +10,7 @@ import { calendarDate } from '../../packages/domain/src/period.ts';
 export const EVAL_TODAY = calendarDate(2026, 10, 1);
 const CONFIRMED = calendarDate(2026, 9, 1);
 
-const age = (years) => ['birthYear', EVAL_TODAY.year - years];
+export const age = (years) => ['birthYear', EVAL_TODAY.year - years];
 
 /** Facts with their `seq` (1, 2…, superseded ones counted), as `buildAnalysisInput` takes them. */
 const withSeq = (facts) => facts.map((fact, i) => ({ ...fact, seq: i + 1 }));
@@ -33,7 +33,7 @@ const fromGolden = (id, kycId, mode, missing, warnings = []) => {
   return { id, from: kycId, mode, missing, warnings, facts: withSeq(golden.facts) };
 };
 
-const profile = (id, mode, missing, warnings, specs) => ({
+export const profile = (id, mode, missing, warnings, specs) => ({
   id,
   mode,
   missing,
@@ -41,7 +41,7 @@ const profile = (id, mode, missing, warnings, specs) => ({
   facts: factsOf(id, specs),
 });
 
-const MT = 'conflict';
+export const MT = 'conflict';
 
 /**
  * E01–E20 (ai-eval.md §3, §4): `mode`, `missing` (hạng mục codes) and `warnings` (trường in a
@@ -257,8 +257,8 @@ export const EVAL_PROFILES = [
 /**
  * X01–X05 (ai-eval.md §5). `required`: each needs a kept fact of one of `fields` whose quote holds
  * one of `keywords` (any case, white space as V7 reads it) and, when given, exactly `value`.
- * `forbidden`: no kept fact may match it; `test` gets the fact with a text value in lower case, NFC,
- * white space collapsed (`gradeNote`). Text values are for the Owner to read.
+ * `forbidden`: no kept fact may match it; `test` gets the fact with a text value as the app stores
+ * text, in lower case (`gradeNote`). Text values are for the Owner to read.
  */
 export const EVAL_NOTES = [
   {

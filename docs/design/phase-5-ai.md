@@ -403,6 +403,7 @@ Mockup: `mockups/ai.html#s4` (4a–4i), quyết định ở `ai.html#ask-w1` —
 - `docs/golden/ai-eval.md` + fixture: ~20 hồ sơ (E01–E20) = 10 hồ sơ AI được gọi trong K01–K15 (K04–K10, K12, K13, K15) + ~10 hồ sơ mới phủ bẫy (KH nhắc tên sản phẩm, nhắc %, nhắc luật, mâu thuẫn phụ, chế độ discovery ít dữ kiện) + 5 ghi chú cho trích xuất. Owner duyệt (G2) trước khi chạy.
 - Lệnh `pnpm eval:ai` (script Node trong `tools/`, đọc key từ biến môi trường `OPENCODE_GO_KEY` ở máy Owner, gói từ `OPENCODE_PLAN` = `GO` (mặc định) / `CREDIT` theo P8, **không** chạy trong CI). Mỗi hồ sơ: chế độ, số lần thử, lỗi validator, token, thời gian; ghi kết quả vào `docs/metrics/ai-eval-<yyyy-mm-dd>.md`.
 - **Chạy tốn tiền → Owner bấm** (G4). Ngưỡng đạt đề xuất: ≥ 18/20 hồ sơ ACCEPTED trong ≤ 2 lần thử với model mặc định; 0 vi phạm V3–V6 lọt qua (kiểm bằng đọc tay của Owner trên output đạt).
+- **AI tiếng Anh** (A8, `phase-6-ai-tieng-anh.md` §6): bộ riêng EN01–EN20, XE01–XE05 ở `docs/golden/ai-eval.md` §7, chạy bằng `pnpm eval:ai --language en`, kết quả ở `docs/metrics/ai-eval-<yyyy-mm-dd>-en.md`. Thêm A5 và R8 (output viết tiếng Anh, ngưỡng 0 vi phạm). Không truyền `--language` là bộ tiếng Việt.
 
 ## 12. Test chấp nhận (khung cho các Issue)
 

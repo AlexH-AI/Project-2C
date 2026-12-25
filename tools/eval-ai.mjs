@@ -1,11 +1,12 @@
 /* global process, fetch, performance */
 // The AI eval of docs/golden/ai-eval.md against OpenCode (T-171 #413, spec Phase 5 §11):
 //
-//   pnpm eval:ai [--model <id>] [--reasoning DEFAULT|LOW|MEDIUM|HIGH]
+//   pnpm eval:ai [--language vi|en] [--model <id>] [--reasoning DEFAULT|LOW|MEDIUM|HIGH]
 //
+// `--language en` runs the English set (EN01–EN20, XE01–XE05, §7); the default is the Vietnamese one.
 // Needs OPENCODE_GO_KEY (the OpenCode key) and takes OPENCODE_PLAN = GO (default) or CREDIT.
 // Real calls cost money: the Owner runs it on their machine (G4), never in CI. Writes
-// docs/metrics/ai-eval-<yyyy-mm-dd>[-<model>].md, with the items done so far in `<file>.partial`
+// docs/metrics/ai-eval-<yyyy-mm-dd>[-en][-<model>].md, with the items done so far in `<file>.partial`
 // while it runs; the key is never written or printed.
 
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
