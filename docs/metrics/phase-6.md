@@ -769,7 +769,7 @@ Từ T-695 (#2110), viên "Lưu ý" đọc lịch còn Dự kiến và lịch h�
 - Hai màn đều dưới mốc "≤ 1 s mọi màn" (Owner 27/11).
 - Cài đặt nhanh hơn 62 ms; lần chậm nhất của nhánh (775 ms) vẫn nhanh hơn lần nhanh nhất của `main` (809 ms).
 - Tổng quan chậm hơn khoảng 15 ms (1,8 %). Theo luật so (quá 20 % **và** quá 10 ms) thì chưa phải xấu hơn. Màn này tự đọc cả bảng cho số của nó, nên câu đọc hẹp ở đó chỉ thêm việc.
-- **Buổi đo trước, 00:21–00:34**, cùng cách, exe `8febb865` (khác `769a15b6` một dòng: tính ngày của viên ở mỗi lần vẽ): Cài đặt 784 → 726 ms, Tổng quan 830 → 840 ms. Cả hai exe buổi đó nhanh hơn khoảng 35–50 ms, chưa rõ vì sao; chênh lệch giữa hai exe như nhau.
+- **Buổi đo trước, 00:21–00:34**, cùng cách, exe `8febb865` (khác `769a15b6` một dòng: tính ngày của viên ở mỗi lần vẽ): Cài đặt 784 → 726 ms, Tổng quan 830 → 840 ms. Cả hai exe buổi đó nhanh hơn khoảng 35–50 ms, chưa rõ vì sao; chênh lệch giữa hai exe gần như nhau.
 - Riêng câu đọc, trong Node trên cùng file DB: 53 ms (10 240 lịch) còn 4,6 ms (637 lịch).
 
 ## Kiểm tra trên `main`
