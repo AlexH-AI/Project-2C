@@ -9,7 +9,8 @@ import {
   type Scope,
   type TeamTarget,
 } from '@p2c/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { setDataCurrency } from '../../i18n/language';
 import { kpiTiles } from '../overview/overview-view';
 import {
   APPOINTMENTS,
@@ -152,26 +153,20 @@ describe('ledgerColumns', () => {
 
   // Owner, 18/12/2026 (T-612): on the screen of Sổ số, three headings of Kết quả are shorter in
   // English so the table fits 1 100 px on macOS; Tổng quan, Excel and the note keep the terms. The
-  // labels are built as the module loads (`REPORT_COLUMNS`): it is loaded again in English, as the
-  // app loads its screens once the language is set (GPT-1901-3, T-619).
-  it('ledgerHeading: the column name, but Issued / Cancelled / Cancel rate on Kết quả in English', async () => {
-    type View = Pick<typeof import('./ledger-view'), 'ledgerColumns' | 'ledgerHeading'>;
+  // labels (`REPORT_COLUMNS`) are read in the language of then (T-630).
+  it('ledgerHeading: the column name, but Issued / Cancelled / Cancel rate on Kết quả in English', () => {
     /** Each heading of `table` with its column, in the order of the table. */
-    const heads = (view: View, table: LedgerTable) =>
-      view.ledgerColumns(table, JAN_2027, ALL).map((column) => {
-        const heading = view.ledgerHeading(table, column);
+    const heads = (table: LedgerTable) =>
+      ledgerColumns(table, JAN_2027, ALL).map((column) => {
+        const heading = ledgerHeading(table, column);
         return [column.key, heading, heading === column.label];
       });
     const tables = ['results', 'conversion', 'appointments', 'customers'] as const;
-    const vietnamese = tables.flatMap((table) => heads({ ledgerColumns, ledgerHeading }, table));
-    expect(vietnamese.every(([, , asLabel]) => asLabel)).toBe(true);
-    vi.resetModules();
+    expect(tables.flatMap(heads).every(([, , asLabel]) => asLabel)).toBe(true);
     try {
-      (await import('../../i18n/language')).setDataCurrency('VND', 'en');
-      const english = await import('./ledger-view');
-      const issued = (table: LedgerTable) =>
-        heads(english, table).find(([key]) => key === 'issuedCount');
-      expect(heads(english, 'results').filter(([, , asLabel]) => !asLabel)).toEqual([
+      setDataCurrency('VND', 'en');
+      const issued = (table: LedgerTable) => heads(table).find(([key]) => key === 'issuedCount');
+      expect(heads('results').filter(([, , asLabel]) => !asLabel)).toEqual([
         ['issuedCount', 'Issued', false],
         ['cancelledCount', 'Cancelled', false],
         ['cancelRate', 'Cancel rate', false],
@@ -183,11 +178,11 @@ describe('ledgerColumns', () => {
       expect(
         tables
           .slice(1)
-          .flatMap((table) => heads(english, table))
+          .flatMap(heads)
           .every(([, , as]) => as),
       ).toBe(true);
     } finally {
-      vi.resetModules();
+      setDataCurrency('VND', 'vi');
     }
   });
 

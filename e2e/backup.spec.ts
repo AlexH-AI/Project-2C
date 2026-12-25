@@ -284,7 +284,7 @@ test('the sections column is 250 px wide, 210 at 1 100 × 700, where no section 
   await expect.poll(() => nav.evaluate((node) => node.getBoundingClientRect().width)).toBe(210);
   for (const os of ['win', 'mac'] as const) {
     await markOs(page, os);
-    for (const name of ['Dữ liệu', 'AI', 'Thùng rác']) {
+    for (const name of ['Ngôn ngữ / Language', 'Dữ liệu', 'AI', 'Thùng rác']) {
       await nav.getByRole('button', { name }).click();
       await expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
       expect(await pastTheWindow(page), `${os} ${name}`).toEqual([]);

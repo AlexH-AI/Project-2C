@@ -16,8 +16,8 @@ import {
   isVietnamese,
   markOs,
   panelOf,
-  pastTheWindow,
   pressButton,
+  readFit,
   readWorkbook,
   screenSub,
   scrolls,
@@ -28,8 +28,8 @@ import {
 
 // The app in English, on data in USD (ADR-0018 §1: data in another currency than VND always shows
 // English). The data opens through web mode's `?demo=` (gotoDemo). Each round of translation
-// (G-07, G-12 … G-16a) adds the cases of its screens here, and may check them with
-// vietnameseTextOn; until then most labels of a screen still read in Vietnamese.
+// (G-07, G-12 … G-16a) added the cases of its screens here. The change of language itself:
+// settings-language.spec.ts.
 
 /** The teams of the English sample set, as the Overview lists them. */
 const ENGLISH_TEAMS = ['Horizon', 'North Star', 'Sunrise'];
@@ -1677,16 +1677,7 @@ test('the Ledger and Team management in English at 1 100 × 700, either system: 
   await gotoDemo(page, 'USD', '#/reports');
   const main = page.getByRole('main');
   const found: Record<string, string[]> = {};
-  const read = async (place: string, box: Locator) => {
-    for (const os of ['win', 'mac'] as const) {
-      await markOs(page, os);
-      found[`${os} ${place}`] = [
-        ...(await pastTheWindow(page)),
-        ...(await sticksOut(box)),
-        ...(await scrolledTables(box)),
-      ];
-    }
-  };
+  const read = (place: string, box: Locator) => readFit(page, found, place, box, scrolledTables);
   await englishFaces(page).getByRole('radio', { name: 'Ledger' }).click();
   const tabs = main.getByRole('radiogroup', { name: 'Ledger tables' });
   const rows = main.getByRole('radiogroup', { name: 'Row grouping' });
@@ -1745,6 +1736,8 @@ async function chooseBackup(page: Page, name: string, text: string) {
 test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, their dialogs and refusals', async ({
   page,
 }) => {
+  // The longest sweep of the file: 25 s of the default 30 on the WebKit job (review of PR 1903).
+  test.setTimeout(90_000);
   // A file over the limit by its size alone, as backup.spec.ts makes one.
   await page.addInitScript(() => {
     const size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size')!.get!;
@@ -1763,18 +1756,8 @@ test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, th
   const main = page.getByRole('main');
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
   const found: Record<string, string[]> = {};
-  const fits = async (place: string, box: Locator = main) => {
-    const own = (await page.locator('html').getAttribute('data-os')) as 'mac' | 'win';
-    for (const os of ['win', 'mac'] as const) {
-      await markOs(page, os);
-      found[`${os} ${place}`] = [
-        ...(await pastTheWindow(page)),
-        ...(await sticksOut(box)),
-        ...((await scrolls(box)) ? ['scrolls sideways'] : []),
-      ];
-    }
-    await markOs(page, own);
-  };
+  const sideways = async (box: Locator) => ((await scrolls(box)) ? ['scrolls sideways'] : []);
+  const fits = (place: string, box: Locator = main) => readFit(page, found, place, box, sideways);
 
   await expect(main.getByRole('region', { name: 'Data file' })).toContainText(
     /Contents\s*Teams: 3 · staff: \d+ · customers: [\d,]+ · appointments: [\d,]+ · policies: [\d,]+/,
@@ -1952,7 +1935,7 @@ test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, th
   await fits('Restore a customer', restoring);
   await restoring.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(restoring).toBeHidden();
-  await expect(trash.getByRole('status')).toContainText(`Customer ${customer} restored`);
+  await expect(trash.getByRole('status')).toContainText(`Restored customer ${customer}`);
   await expectEnglishPage(page, 'a customer restored');
 
   await trash.getByRole('button', { name: 'Empty Trash…' }).click();
@@ -2028,7 +2011,7 @@ test('Settings of the exe in English: the data file, backups first, the API key 
   await expect(main.getByRole('region', { name: 'Trash', exact: true })).toContainText(
     'Trash is empty',
   );
-  await expect(main).toContainText('for good, after the app backs up.');
+  await expect(main).toContainText('no longer in use, after the app backs up.');
   await expectEnglishPage(page, 'Trash, the exe');
 
   await nav.getByRole('button', { name: 'AI' }).click();

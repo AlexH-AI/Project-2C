@@ -40,6 +40,10 @@ describe('parseHash', () => {
     expect(parseHash('#/settings/trash/x')).toBeNull();
   });
 
+  it('opens Settings on Ngôn ngữ / Language, where a change of language comes back to (G-16b)', () => {
+    expect(parseHash('#/settings/language')).toEqual({ screen: 'settings', section: 'language' });
+  });
+
   it('reads the page of an RM, under Team & nhân sự (spec Phase 6 §5)', () => {
     expect(parseHash('#/team/rm/re-7')).toEqual({ screen: 'rm', id: 're-7' });
     expect(parseHash('#/team/rm/Nguy%E1%BB%85n')).toEqual({ screen: 'rm', id: 'Nguyễn' });
@@ -73,6 +77,7 @@ describe('routeToHash', () => {
       { screen: 'settings' },
       { screen: 'settings', section: 'ai' },
       { screen: 'settings', section: 'trash' },
+      { screen: 'settings', section: 'language' },
       { screen: 'rm', id: 'Nguyễn 1' },
     ] as const) {
       expect(parseHash(routeToHash(route))).toEqual(route);

@@ -987,8 +987,8 @@ describe('restoreLabel (DR6-43)', () => {
     const late = { ...mai, id: 'r9', deletedAt: second(990) } as TrashRow;
     const rows = [...ROWS.filter((row) => row !== mai), early, late, maiTwin];
     expect([early, late, maiTwin].map((row) => label(row, rows))).toEqual([
-      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05 (10 ms)',
-      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05 (990 ms)',
+      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05 (10\u00a0ms)',
+      'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 05/10/2026 08:31:05 (990\u00a0ms)',
       'Khôi phục nhân sự Vương Thị Mai · RM · Bình Minh · xóa lúc 04/10/2026 17:05',
     ]);
   });
@@ -1597,6 +1597,22 @@ describe('restoredNotice (mockup 11e)', () => {
     // No namesake left: the name alone.
     expect(title(bao, [])).toBe('Đã khôi phục nhân sự Lý Quốc Bảo');
     expect(title(binhMinh, [])).toBe('Đã khôi phục team Bình Minh');
+  });
+
+  // Review of PR 2012: what tells the name apart ends the sentence, never "… · N2 restored".
+  it('ends in the name, with what tells it apart, in English too', () => {
+    const held = { ...minhAnh, id: 'c9', code: 'K-HELD', stage: 'ON_HOLD' } as TrashRow;
+    const lead = { ...bao, id: 'r3', name: 'Vương Thị Mai' } as TrashRow;
+    try {
+      setDataCurrency('VND', 'en');
+      expect([title(held, []), title(lead, []), title(remade, [])]).toEqual([
+        'Restored customer Trịnh Minh Anh (K-HELD) · On hold',
+        'Restored staff member Vương Thị Mai · TL · Sao Mai',
+        'Restored team Bình Minh · deleted 09/10/2026 14:20',
+      ]);
+    } finally {
+      setDataCurrency('VND', 'vi');
+    }
   });
 });
 

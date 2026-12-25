@@ -80,10 +80,13 @@ function savingQueue() {
   return { saves, writes };
 }
 
+/** Nothing runs in the background. */
+const idle = () => false;
+
 // Lets every promise waiting on a settled one go on.
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-// ADR-0018 §1: the labels built when a module loads take the new language only on a reload.
+// ADR-0018 §1: a change of language is a reload, never one screen at a time.
 describe('changeLanguage', () => {
   it('stores the language and reloads once the save running is on disk', async () => {
     const { saves, writes } = savingQueue();
@@ -92,12 +95,12 @@ describe('changeLanguage', () => {
     const reload = vi.fn(() => storage.items.get('p2c.language'));
     saves.persist(new Uint8Array([1]));
 
-    const changed = changeLanguage('en', { saves, storage: storage.port, reload });
+    const changed = changeLanguage('en', { saves, working: idle, storage: storage.port, reload });
     await settle();
     expect(reload).not.toHaveBeenCalled();
 
     writes[0]?.resolve();
-    await changed;
+    expect(await changed).toBeUndefined();
     expect(reload).toHaveBeenCalledOnce();
     expect(reload).toHaveReturnedWith('en');
   });
@@ -107,7 +110,7 @@ describe('changeLanguage', () => {
     const storage = memoryStorage();
     const reload = vi.fn();
 
-    await changeLanguage('vi', { saves, storage: storage.port, reload });
+    await changeLanguage('vi', { saves, working: idle, storage: storage.port, reload });
     expect(storage.items.get('p2c.language')).toBe('vi');
     expect(reload).toHaveBeenCalledOnce();
   });
@@ -120,9 +123,9 @@ describe('changeLanguage', () => {
     const reload = vi.fn();
     saves.persist(new Uint8Array([1]));
 
-    const changed = changeLanguage('en', { saves, storage: storage.port, reload });
+    const changed = changeLanguage('en', { saves, working: idle, storage: storage.port, reload });
     writes[0]?.reject(new Error('DISK_FULL'));
-    await expect(changed).rejects.toThrow('SAVE_FAILED');
+    expect(await changed).toBe('unsaved');
     expect(storage.items.get('p2c.language')).toBe('vi');
     expect(reload).not.toHaveBeenCalled();
   });
@@ -137,9 +140,42 @@ describe('changeLanguage', () => {
       },
     });
 
-    await expect(changeLanguage('en', { saves, storage: full, reload })).rejects.toThrow(
-      'LANGUAGE_NOT_STORED',
+    expect(await changeLanguage('en', { saves, working: idle, storage: full, reload })).toBe(
+      'notStored',
     );
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  // Owner 13/12/2026: "Chặn, nói lý do". Work of the app a reload would drop.
+  it('neither saves, stores nor reloads while work runs in the background', async () => {
+    const flush = vi.fn(() => Promise.resolve());
+    const storage = memoryStorage({ 'p2c.language': 'vi' });
+    const reload = vi.fn();
+    const ports = { saves: { flush }, storage: storage.port, reload };
+
+    expect(await changeLanguage('en', { ...ports, working: () => true })).toBe('working');
+    expect(flush).not.toHaveBeenCalled();
+    expect(storage.items.get('p2c.language')).toBe('vi');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not reload over work that started while the last save ran', async () => {
+    const { saves, writes } = savingQueue();
+    const storage = memoryStorage({ 'p2c.language': 'vi' });
+    const reload = vi.fn();
+    let working = false;
+    saves.persist(new Uint8Array([1]));
+
+    const changed = changeLanguage('en', {
+      saves,
+      working: () => working,
+      storage: storage.port,
+      reload,
+    });
+    working = true;
+    writes[0]?.resolve();
+    expect(await changed).toBe('working');
+    expect(storage.items.get('p2c.language')).toBe('vi');
     expect(reload).not.toHaveBeenCalled();
   });
 });

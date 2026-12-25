@@ -14,11 +14,11 @@ export const SECTIONS = [
 
 export type Section = (typeof SECTIONS)[number];
 
-/** A section of Cài đặt a link opens at once; none is Dữ liệu, the first. */
-export type SettingsSection = 'ai' | 'trash';
+/** A section of Cài đặt a link opens at once; none is Dữ liệu, the one Cài đặt opens on. */
+export type SettingsSection = 'language' | 'ai' | 'trash';
 
 function isSettingsSection(value: string): value is SettingsSection {
-  return value === 'ai' || value === 'trash';
+  return value === 'language' || value === 'ai' || value === 'trash';
 }
 
 export type Route =
@@ -42,8 +42,8 @@ function decode(segment: string): string | null {
 }
 
 /**
- * Reads `#/<section>`, `#/customers/<id>`, `#/team/rm/<id>`, `#/settings/ai` or
- * `#/settings/trash`; else null. The page of an RM sits under Team & nhân sự, the item that stays
+ * Reads `#/<section>`, `#/customers/<id>`, `#/team/rm/<id>` or `#/settings/<section>`
+ * (`SettingsSection`); else null. The page of an RM sits under Team & nhân sự, the item that stays
  * chosen on it, and names what its id is of: a page of a team may come beside it.
  */
 export function parseHash(hash: string): Route | null {

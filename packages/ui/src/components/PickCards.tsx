@@ -12,6 +12,11 @@ export interface PickCard<T extends string> {
   figure?: boolean;
   /** Shown in place but not selectable (mockup `.pick.off`). */
   disabled?: boolean;
+  /**
+   * As `disabled`, but its line says why: the keys reach it still, and the line is read as its
+   * description (`aria-disabled`).
+   */
+  unavailable?: boolean;
   /** The language the card is written in, when it is not the page's. */
   lang?: string;
 }
@@ -39,7 +44,7 @@ const COLUMNS = {
  * A row of cards to pick one of (mockup ngon-ngu-tien-te.html #wizard, `.picks` / `.pick` of
  * ui2.css section 18): each a card holding a radio, so arrow keys move between those that can be
  * picked, past the others, and Tab reaches the group once. The one picked has a gold edge and a
- * check; one that cannot be picked has no fill. The setup's three steps; Settings → Language next.
+ * check; one that cannot be picked has no fill. The setup's three steps; Settings → Language.
  */
 export function PickCards<T extends string>({
   labelledBy,
@@ -57,11 +62,11 @@ export function PickCards<T extends string>({
       aria-describedby={describedBy}
       className={`grid gap-3 ${COLUMNS[columns]}`}
     >
-      {options.map((option) => (
+      {options.map((option, index) => (
         <label
           key={option.value}
           lang={option.lang}
-          className="pick press-card relative flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-card px-4 py-3.5 text-left has-disabled:cursor-not-allowed has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+          className="pick press-card relative flex min-w-0 cursor-pointer flex-col items-start gap-1 rounded-card px-4 py-3.5 text-left has-disabled:cursor-not-allowed has-aria-disabled:cursor-not-allowed has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
         >
           <input
             type="radio"
@@ -69,11 +74,17 @@ export function PickCards<T extends string>({
             value={option.value}
             checked={option.value === value}
             disabled={option.disabled}
-            onChange={() => onChange(option.value)}
-            className="absolute inset-0 m-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
+            aria-disabled={option.unavailable || undefined}
+            aria-labelledby={option.unavailable ? `${name}-${index}` : undefined}
+            aria-describedby={option.unavailable ? `${name}-${index}-why` : undefined}
+            onChange={() => {
+              if (!option.unavailable) onChange(option.value);
+            }}
+            className="absolute inset-0 m-0 cursor-pointer opacity-0 disabled:cursor-not-allowed aria-disabled:cursor-not-allowed"
           />
           <b
-            className={`flex flex-wrap items-baseline gap-x-2 pr-5 text-lg font-semibold ${option.disabled ? 'text-fg-2' : ''}`}
+            id={`${name}-${index}`}
+            className={`flex flex-wrap items-baseline gap-x-2 pr-5 text-lg font-semibold ${option.disabled || option.unavailable ? 'text-fg-2' : ''}`}
           >
             {option.title}
             {option.aside && (
@@ -81,6 +92,7 @@ export function PickCards<T extends string>({
             )}
           </b>
           <span
+            id={`${name}-${index}-why`}
             className={
               option.figure
                 ? `text-md tabular-nums ${option.disabled ? 'text-fg-2' : 'text-fg'}`

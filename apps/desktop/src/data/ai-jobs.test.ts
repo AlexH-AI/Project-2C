@@ -90,6 +90,18 @@ describe('createAiJobs (review of PR 439: a run outlives the screen that started
     expect(jobs.get('analysis:c1')).toBeUndefined();
   });
 
+  it('lists what still runs by its key, a request given Hủy too, until it ends (G-16b)', async () => {
+    const { jobs, job, answer } = held();
+    expect(jobs.running()).toEqual([]);
+    const done = jobs.start('extraction:n1', job);
+    expect(jobs.running()).toMatchObject([{ key: 'extraction:n1', cancelled: false }]);
+    jobs.cancel('extraction:n1');
+    expect(jobs.running()).toMatchObject([{ key: 'extraction:n1', cancelled: true }]);
+    answer('late');
+    await done;
+    await vi.waitFor(() => expect(jobs.running()).toEqual([]));
+  });
+
   it('ignores Hủy of a key with no job', () => {
     const { jobs } = held();
     const listener = vi.fn();

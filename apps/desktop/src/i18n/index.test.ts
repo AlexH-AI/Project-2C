@@ -108,6 +108,8 @@ const PLAIN_SLOTS: ReadonlySet<string> = new Set([
   'weekday',
   'when',
   'where',
+  // What runs in the background, named (`settings.language.working`).
+  'work',
   'word',
   'year',
 ]);
@@ -174,8 +176,6 @@ describe('t', () => {
 
 // The setup of a new database speaks the language of its first step, before the data opens.
 describe('tIn', () => {
-  // English lacks no key since G-16a (`MISSING_EN` of en.test.ts): a key it lacks reads in
-  // Vietnamese through a catalogue of three keys (startup.test.ts), not through the real one.
   it('reads a key in the language given, not the one of this run', () => {
     try {
       setDataCurrency('VND', 'en');

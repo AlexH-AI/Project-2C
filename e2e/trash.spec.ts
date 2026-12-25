@@ -119,7 +119,12 @@ test('Thùng rác comes after Dữ liệu and AI, at #/settings/trash, empty at 
   const errors = trackConsoleErrors(page);
   await page.goto('/#/settings/trash');
 
-  await expect(settingsNav(page).getByRole('button')).toHaveText(['Dữ liệu', 'AI', 'Thùng rác']);
+  await expect(settingsNav(page).getByRole('button')).toHaveText([
+    'Ngôn ngữ / Language',
+    'Dữ liệu',
+    'AI',
+    'Thùng rác',
+  ]);
   await expect(settingsNav(page).getByRole('button', { name: 'Thùng rác' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -128,7 +133,7 @@ test('Thùng rác comes after Dữ liệu and AI, at #/settings/trash, empty at 
   await expect(trash(page)).toContainText('0 bản ghi');
   // Web mode has no file to back up before a purge (review of PR 707).
   await expect(trash(page)).toContainText(
-    'Thùng rác không tự dọn; "Dọn sạch Thùng rác…" xóa hẳn mọi bản ghi ở đây. Xuất backup mang theo cả thùng rác.',
+    'Thùng rác không tự dọn; "Dọn sạch Thùng rác…" xóa hẳn mọi bản ghi ở đây không còn được dùng. Xuất backup mang theo cả thùng rác.',
   );
   await expect(purgeButton(page)).toHaveCount(0);
   await expect(trash(page)).toContainText('Thùng rác trống');
