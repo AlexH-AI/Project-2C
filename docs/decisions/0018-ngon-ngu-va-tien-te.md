@@ -51,7 +51,7 @@ Bản Mac phát hành cùng bản Windows. Hướng thương mại hóa (Mac App
 - **Claude đề xuất:**
   - **Lưu theo máy, không vào DB và backup.** Bảng `settings` đi theo backup (`dataTables` chép mọi bảng trừ `schema_migrations`), nên ngôn ngữ không để ở đó. Nếu để ở đó, nhập một backup sẽ đổi ngôn ngữ của máy đang dùng, và Mac với PC dùng chung file thì không chọn ngôn ngữ riêng được. Nơi lưu là bộ nhớ của WebView (`localStorage`, khóa `p2c.language`). Trạng thái "che tên KH" (đợt a, "Có nhớ") cũng nhớ theo máy, có thể dùng chung chỗ này.
   - **Chưa lưu gì thì theo tiền tệ:** VND thì Tiếng Việt, tiền tệ khác thì English. Máy đã lưu Tiếng Việt mà dữ liệu đang mở không phải VND thì app hiện English và giữ nguyên lựa chọn đã lưu.
-  - **Đổi ngôn ngữ = tải lại giao diện:** app chờ hàng đợi lưu xong (như khi đóng cửa sổ) rồi tải lại; dữ liệu không đổi. Lý do: có nhãn được dựng sẵn ngay lúc nạp module, vd. `PERIOD_LABELS` của `apps/desktop/src/routes/period-labels.ts`. Tải lại đơn giản và chắc chắn hơn đổi nóng từng màn.
+  - **Đổi ngôn ngữ = tải lại giao diện:** app chờ hàng đợi lưu xong (như khi đóng cửa sổ) rồi tải lại; dữ liệu không đổi. Lý do: có nhãn được dựng sẵn ngay lúc nạp module, vd. `PERIOD_LABELS` của `apps/desktop/src/routes/period-labels.ts`. Tải lại đơn giản và chắc chắn hơn đổi nóng từng màn. (Từ T-630 các nhãn đó đọc lúc vẽ; cách đổi vẫn là tải lại.)
 
 ### 2. Tiền tệ của dữ liệu
 
