@@ -17,6 +17,7 @@ import {
   type DataNoticeProps,
 } from './SettingsBackup';
 import { CurrencySection, DataFileSection, StartOverDialog } from './SettingsDataFile';
+import { LanguageName, LanguageSection } from './SettingsLanguage';
 import { currencyName } from './money-view';
 import { TrashSection } from './SettingsTrash';
 
@@ -25,12 +26,13 @@ type Outcome =
   | { readonly ok: true; readonly anchor: string; readonly backup: string | undefined }
   | { readonly ok: false; readonly message: string };
 
-const SECTIONS = ['data', 'ai', 'trash'] as const;
+const SECTIONS = ['language', 'data', 'ai', 'trash'] as const;
 
 type Section = (typeof SECTIONS)[number];
 
 /** The colour of the tile of each section (Kiểu A): a colour of the theme that only decorates. */
 const TILE = {
+  language: 'tile-submitted',
   data: 'tile-info',
   ai: 'tile-n2',
   trash: 'tile-n4',
@@ -42,20 +44,22 @@ const TILE = {
 const NAV_ITEM = `flex items-center gap-3 rounded-control-sm win:rounded-none px-2.25 py-2 text-left text-sm font-control transition-colors duration-(--t-1) ${FOCUS}`;
 
 /**
- * Settings, with its sections side by side (mockup settings-data, ai.html 1a). Dữ liệu: the data
- * file (T-070), its currency (G-09a), backup files (T-052), then what replaces all the data: Nạp lại
- * (T-045), Thiết lập lại từ đầu (G-09a). AI: Settings → AI (T-167), also `#/settings/ai`, where
- * "Cài đặt → AI" of an AI error goes (mockup ai.html 2f). Thùng rác: the deleted records (spec
- * Phase 6 §4.2), also `#/settings/trash`. Each section is named by its words, its icon on a tile of
- * its colour beside them, the chosen one on a fill (app-shell.html `.set-i`, F1).
+ * Settings, with its sections side by side (mockup settings-data, ai.html 1a), Dữ liệu open first.
+ * Ngôn ngữ / Language (G-16b), also `#/settings/language`, where a change of language comes back to.
+ * Dữ liệu: the data file (T-070), its currency (G-09a), backup files (T-052), then what replaces all
+ * the data: Nạp lại (T-045), Thiết lập lại từ đầu (G-09a). AI: Settings → AI (T-167), also
+ * `#/settings/ai`, where "Cài đặt → AI" of an AI error goes (mockup ai.html 2f). Thùng rác: the
+ * deleted records (spec Phase 6 §4.2), also `#/settings/trash`. Each section is named by its words,
+ * its icon on a tile of its colour beside them, the chosen one on a fill (app-shell.html `.set-i`,
+ * F1).
  */
 export function Settings({ section: linked }: { section?: SettingsSection }) {
   const [section, setSection] = useState<Section>(linked ?? 'data');
   // "Sao lưu ngay" of the command bar runs in Dữ liệu (`BackupSection`), shown for it.
   useCommand('backup', () => setSection('data'), true);
   return (
-    // The columns of the mockup's `.set` (ngon-ngu-tien-te.html), room for a fourth section (G-16b):
-    // the sections narrower in a window under `xl`, as the mockup's under 1300 wide.
+    // The columns of the mockup's `.set` (ngon-ngu-tien-te.html): the sections narrower in a window
+    // under `xl`, as the mockup's under 1300 wide.
     <div className="flex max-w-245 items-start gap-5">
       <nav
         aria-label={t('settings.nav.label')}
@@ -75,12 +79,14 @@ export function Settings({ section: linked }: { section?: SettingsSection }) {
             >
               <NavIcon name={item} />
             </span>
-            {t(`settings.nav.${item}`)}
+            {item === 'language' ? <LanguageName /> : t(`settings.nav.${item}`)}
           </button>
         ))}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        {section === 'data' ? (
+        {section === 'language' ? (
+          <LanguageSection />
+        ) : section === 'data' ? (
           <DataSections />
         ) : section === 'ai' ? (
           <AiSection />

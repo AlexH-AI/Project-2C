@@ -20,6 +20,9 @@ export interface AiJob {
   readonly settings: AiSettings | undefined;
 }
 
+/** A job of `AiJobs.running`: its key, `<kind>:<id>`, and whether Hủy was given. */
+export type RunningAiJob = Pick<AiJob, 'cancelled'> & { readonly key: string };
+
 /** What of a job's outcome a screen gone meanwhile must still say once shown again (`kept`). */
 export interface AiJobKeep<T> {
   /** Whether the outcome is one to say. */
@@ -33,6 +36,11 @@ export interface AiJobKeep<T> {
 
 export interface AiJobs {
   get(key: string): AiJob | undefined;
+  /**
+   * Every job still there by its key, one cancelled whose request runs on included; the same array
+   * until a change.
+   */
+  running(): readonly RunningAiJob[];
   /** Called on each change of the jobs; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
   /**
@@ -68,8 +76,12 @@ export function createAiJobs(runner: AiRunner, reportError: (error: unknown) => 
     { readonly outcome: unknown; readonly generation: number; readonly current: () => number }
   >();
   const listeners = new Set<() => void>();
+  let running: readonly RunningAiJob[] = [];
   // A listener's bug must not make `start` throw for a job it has started (DR6-140).
-  const changed = () => notify(listeners, reportError);
+  const changed = () => {
+    running = [...jobs].map(([key, { cancelled }]) => ({ key, cancelled }));
+    notify(listeners, reportError);
+  };
   // A job cancelled ends once the request in Rust has, which frees the runner.
   runner.subscribe(() => {
     if (runner.busy) return;
@@ -79,6 +91,7 @@ export function createAiJobs(runner: AiRunner, reportError: (error: unknown) => 
   });
   return {
     get: (key) => jobs.get(key),
+    running: () => running,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

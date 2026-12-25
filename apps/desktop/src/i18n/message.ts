@@ -77,11 +77,8 @@ function withPlatform(language: Language, message: string | PluralMessage, param
   return { mod: modPrefix(), store, ...params };
 }
 
-/**
- * The message of `key` in `language`, its slots filled; English shows the Vietnamese of a key it
- * lacks. The one place that picks a message by its key.
- */
+/** The message of `key` in `language`, its slots filled: the one place that picks one by its key. */
 export function messageIn(language: Language, key: MessageKey, params?: MessageParams): string {
-  const message = (language === 'en' ? en[key] : undefined) ?? vi[key];
+  const message = language === 'en' ? en[key] : vi[key];
   return formatMessage(message, withPlatform(language, message, params));
 }

@@ -260,7 +260,7 @@ export const vi = {
   'aiPanel.done.ACCEPTED': 'Phân tích xong: đã lưu kết quả.',
   'aiPanel.done.REJECTED': 'Phân tích xong nhưng kết quả bị loại — xem lý do trong panel.',
   'aiPanel.blocked.CONFLICT_RESOLUTION': 'Giải quyết mâu thuẫn ở {fields} trước khi phân tích.',
-  // `{message}`: the gate's own sentence (ADR-0008 Q9), kept in `domain`.
+  // `{message}`: `kyc.gateHelp.KYC_INSUFFICIENT`, the exact sentence of ADR-0008 Q9.
   'aiPanel.blocked.KYC_INSUFFICIENT':
     '{message}. Còn thiếu: {fields} — câu hỏi gợi ý ở thẻ Dữ kiện KYC.',
   'aiPanel.toKyc': 'Xem ở Dữ kiện KYC →',
@@ -380,14 +380,38 @@ export const vi = {
   'settings.nav.data': 'Dữ liệu',
   'settings.nav.ai': 'AI',
   'settings.nav.trash': 'Thùng rác',
+  // Settings → Ngôn ngữ / Language (G-16b; mockup ngon-ngu-tien-te.html #settings, #states).
+  'settings.language.inUse': 'đang dùng',
+  'settings.language.viHelp': 'Giao diện tiếng Việt. Chỉ dùng được khi tiền tệ của dữ liệu là VNĐ.',
+  'settings.language.viOff': 'Tiếng Việt chỉ đi với VNĐ. Dữ liệu này dùng {currency}.',
+  // The card of English speaks English on both, as the mockup's.
+  'settings.language.enHelp': 'English interface. Works with every currency.',
+  'settings.language.how':
+    'Bấm một thẻ là đổi ngay: app ghi xong các thay đổi đang chờ rồi tải lại giao diện. Dữ liệu không đổi. Lựa chọn này nhớ theo máy, không nằm trong file backup.',
+  // Web mode keeps the data in the page, which the reload opens anew.
+  'settings.language.howWeb':
+    'Bấm một thẻ là đổi ngay: app tải lại giao diện. Bản web không ghi file, nên dữ liệu trở về bộ mẫu. Lựa chọn này nhớ theo máy, không nằm trong file backup.',
+  'settings.language.currency': 'Tiền tệ của dữ liệu: {currency}',
+  'settings.language.currencyNote': 'chỉ xem · chi tiết ở mục Dữ liệu',
+  'settings.language.refused': 'Chưa đổi được ngôn ngữ',
+  'settings.language.unsaved':
+    'Còn thay đổi chưa ghi được vào file dữ liệu, nên app chưa tải lại giao diện. Thử lại khi chân thanh bên báo "Đã lưu".',
+  // `{work}`: what runs, in the words of "Lưu ý" (`jobs.running.*`) or the three below.
+  'settings.language.working':
+    '{work}. Tải lại giao diện lúc này sẽ bỏ dở, nên app chưa đổi. Bấm lại thẻ khi việc xong.',
+  'settings.language.notStored':
+    'Máy không cho app lưu lựa chọn ngôn ngữ, nên giao diện giữ như cũ.',
+  'settings.language.extraction': 'Đang trích xuất dữ kiện bằng AI',
+  'settings.language.check': 'Đang kiểm tra kết nối AI',
+  'settings.language.cancelling': 'Đang hủy yêu cầu AI',
   // Settings → Thùng rác (spec Phase 6 §4.2; mockup trash.html 11a, 11d, 11e, 11h–11j).
   'trash.title': 'Thùng rác',
   'trash.count': '{count} bản ghi',
   // Web mode has no file to back up first (review of PR 707): the exe's sentence says so.
   'trash.help':
-    'Bản ghi đã xóa mềm: ẩn khỏi danh sách và chỉ số. Khôi phục đưa bản ghi về như trước. Thùng rác không tự dọn; "Dọn sạch Thùng rác…" xóa hẳn mọi bản ghi ở đây. Xuất backup mang theo cả thùng rác.',
+    'Bản ghi đã xóa mềm: ẩn khỏi danh sách và chỉ số. Khôi phục đưa bản ghi về như trước. Thùng rác không tự dọn; "Dọn sạch Thùng rác…" xóa hẳn mọi bản ghi ở đây không còn được dùng. Xuất backup mang theo cả thùng rác.',
   'trash.helpFile':
-    'Bản ghi đã xóa mềm: ẩn khỏi danh sách và chỉ số. Khôi phục đưa bản ghi về như trước. Thùng rác không tự dọn; "Dọn sạch Thùng rác…" xóa hẳn mọi bản ghi ở đây, app backup trước. Xuất backup mang theo cả thùng rác.',
+    'Bản ghi đã xóa mềm: ẩn khỏi danh sách và chỉ số. Khôi phục đưa bản ghi về như trước. Thùng rác không tự dọn; "Dọn sạch Thùng rác…" xóa hẳn mọi bản ghi ở đây không còn được dùng, app backup trước. Xuất backup mang theo cả thùng rác.',
   'trash.reminder':
     'Thùng rác có {count} bản ghi nên mở chậm dần. Nên dọn sạch khi không cần khôi phục các bản ghi này nữa.',
   // Records counted by kind, in the restore dialog and notice and in those of the purge.
@@ -511,8 +535,9 @@ export const vi = {
   'trash.restoreLabel.ofCustomer': '{label} của KH {name}',
   // After a person whom another one in the trash is alike in name, role and team (DR6-160).
   'trash.restoreLabel.deletedAt': 'xóa lúc {when}',
-  // The deletion to the millisecond, for two alike deleted in the same second (DR6-184).
-  'trash.deletedAtMs': '{when} ({number} ms)',
+  // The deletion to the millisecond, for two alike deleted in the same second (DR6-184); a line
+  // never ends between the number and its unit.
+  'trash.deletedAtMs': '{when} ({number}\u00a0ms)',
   'trash.restore.confirm': 'Khôi phục',
   'trash.restore.title': 'Khôi phục {name}?',
   'trash.restore.titleAppointment': 'Khôi phục lịch hẹn {when}?',
@@ -638,13 +663,13 @@ export const vi = {
   'settingsAi.sentTitle': 'Dữ liệu gửi đi',
   'settingsAi.sentAnalysisLead': 'Phân tích:',
   'settingsAi.sentAnalysis':
-    'chỉ các dữ kiện KYC đã xác nhận còn hiệu lực (trường, giá trị, ngày xác nhận), tuổi thay cho năm sinh, hạng mục còn thiếu. Không gửi tên, mã KH, tên RM, ghi chú KYC, lịch hẹn, hợp đồng.',
+    'chỉ các dữ kiện KYC đã xác nhận còn hiệu lực (trường, giá trị, ngày xác nhận, có mâu thuẫn hay không), tuổi thay cho năm sinh, hạng mục còn thiếu, ngày phân tích; ở giao diện English thêm mã tiền tệ của dữ liệu. Không gửi tên, mã KH, tên RM, ghi chú KYC, lịch hẹn, hợp đồng.',
   'settingsAi.sentExtractionLead': 'AI trích xuất gửi nguyên văn ghi chú tới OpenCode',
   'settingsAi.sentExtraction': '— ghi chú có thể có tên người.',
   'settingsAi.sentChatgptLead': 'Phân tích bằng ChatGPT web:',
   'settingsAi.sentChatgpt':
     'bạn tự dán dữ kiện KYC (không có tên, mã KH) vào tài khoản ChatGPT của mình. App không gửi gì tới ChatGPT, chỉ copy tin nhắn và mở trang.',
-  'settingsAi.sentCheck': 'Kiểm tra kết nối chỉ gửi một chữ "ping".',
+  'settingsAi.sentCheck': 'Kiểm tra kết nối chỉ gửi một tin thử cố định, không có dữ liệu KH.',
   'timeline.title': 'Dòng thời gian',
   'timeline.filter': 'Lọc dòng thời gian',
   'timeline.filter.ALL': 'Tất cả',

@@ -10,13 +10,12 @@ export interface PluralMessage {
   readonly other: string;
 }
 
-/** The English catalogue: the keys of `vi.ts` only, so a key it does not know fails typecheck. */
-export type EnglishMessages = Partial<Record<MessageKey, string | PluralMessage>>;
+/** The English catalogue: the keys of `vi.ts`, every one, so one missing or unknown fails typecheck. */
+export type EnglishMessages = Record<MessageKey, string | PluralMessage>;
 
 /**
- * English UI strings (ADR-0018 §9), translated screen by screen (G-12 … G-16) in the terms of
- * `CONTEXT.md` § Thuật ngữ tiếng Anh. A key missing here shows its Vietnamese; `en.test.ts` lists
- * them, and their number only goes down. Settings offers English once none is missing (G-16).
+ * English UI strings (ADR-0018 §9), in the terms of `CONTEXT.md` § Thuật ngữ tiếng Anh. A new key
+ * of `vi.ts` comes with its English here.
  */
 export const en: EnglishMessages = {
   'nav.group.manage': 'Manage',
@@ -621,7 +620,7 @@ export const en: EnglishMessages = {
   // DS-4a (T-581): the names of row buttons and links, the mask, the trash.
   'trash.blocked.PERSON_NAME_TAKEN':
     'Team {team} already has {name}: rename the other person first.',
-  'trash.deletedAtMs': '{when} ({number} ms)',
+  'trash.deletedAtMs': '{when} ({number}\u00a0ms)',
   // A backup of another currency (G-04), the mockup's dialog.
   'settings.backup.tooNew':
     'The file comes from a newer version of the app (schema v{version}, this app v{supported})',
@@ -2130,6 +2129,26 @@ export const en: EnglishMessages = {
   'settings.nav.data': 'Data',
   'settings.nav.ai': 'AI',
   'settings.nav.trash': 'Trash',
+  'settings.language.inUse': 'in use',
+  'settings.language.viHelp': 'Vietnamese interface. Available only when the data currency is VNĐ.',
+  'settings.language.viOff': 'Vietnamese is available only with VNĐ. This data uses {currency}.',
+  'settings.language.enHelp': 'English interface. Works with every currency.',
+  'settings.language.how':
+    'A click switches at once: the app finishes saving, then reloads the interface. Your data does not change. This choice is kept on this computer, not in the backup file.',
+  'settings.language.howWeb':
+    'A click switches at once: the app reloads the interface. The web version writes no file, so the data goes back to the sample set. This choice is kept on this computer, not in the backup file.',
+  'settings.language.currency': 'Currency of this data: {currency}',
+  'settings.language.currencyNote': 'view only · details under Data',
+  'settings.language.refused': 'Could not switch language',
+  'settings.language.unsaved':
+    'Some changes are not saved to the data file yet, so the interface was not reloaded. Try again when the sidebar says "Saved".',
+  'settings.language.working':
+    '{work}. Reloading the interface now would cut it short, so nothing was switched. Click the card again once it is done.',
+  'settings.language.notStored':
+    'This computer did not let the app store the language, so the interface stays as it is.',
+  'settings.language.extraction': 'Extracting facts with AI',
+  'settings.language.check': 'Checking the AI connection',
+  'settings.language.cancelling': 'Cancelling an AI request',
   'settings.file.title': 'Data file',
   'settings.file.schema': 'schema v{version}',
   'settings.file.location': 'Location',
@@ -2264,19 +2283,20 @@ export const en: EnglishMessages = {
   'settingsAi.sentTitle': 'Data sent',
   'settingsAi.sentAnalysisLead': 'Analyze:',
   'settingsAi.sentAnalysis':
-    'only the confirmed KYC facts still active (field, value, date confirmed), the age instead of the birth year, and the missing categories. No name, customer ID, RM name, KYC note, appointment or policy is sent.',
+    'only the confirmed KYC facts still active (field, value, date confirmed, whether it conflicts), the age instead of the birth year, the missing categories and the analysis date; in the English interface, the currency code of the data too. No name, customer ID, RM name, KYC note, appointment or policy is sent.',
   'settingsAi.sentExtractionLead': 'AI extraction sends the note word for word to OpenCode',
   'settingsAi.sentExtraction': '— a note may hold people’s names.',
   'settingsAi.sentChatgptLead': 'Analyze with ChatGPT web:',
   'settingsAi.sentChatgpt':
     'you paste the KYC facts (no name, no customer ID) into your own ChatGPT account yourself. The app sends nothing to ChatGPT: it only copies the message and opens the page.',
-  'settingsAi.sentCheck': 'Check connection sends only the word "ping".',
+  'settingsAi.sentCheck':
+    'Check connection sends only a fixed test message, with no customer data.',
   'trash.title': 'Trash',
   'trash.count': { one: '{count} record', other: '{count} records' },
   'trash.help':
-    'Soft-deleted records: hidden from the lists and the metrics. Restore brings a record back as it was. Trash never empties itself; "Empty Trash…" deletes every record here for good. Export backup takes Trash along too.',
+    'Soft-deleted records: hidden from the lists and the metrics. Restore brings a record back as it was. Trash never empties itself; "Empty Trash…" deletes for good every record here no longer in use. Export backup takes Trash along too.',
   'trash.helpFile':
-    'Soft-deleted records: hidden from the lists and the metrics. Restore brings a record back as it was. Trash never empties itself; "Empty Trash…" deletes every record here for good, after the app backs up. Export backup takes Trash along too.',
+    'Soft-deleted records: hidden from the lists and the metrics. Restore brings a record back as it was. Trash never empties itself; "Empty Trash…" deletes for good every record here no longer in use, after the app backs up. Export backup takes Trash along too.',
   'trash.reminder': {
     one: 'Trash holds {count} record, so it opens more and more slowly. Empty it once these records need no restoring.',
     other:
@@ -2440,11 +2460,12 @@ export const en: EnglishMessages = {
     'The staff member goes back into Team management; their past data stays as it was.',
   'trash.restore.teamBody':
     'The team goes back into Team management. Deleted members do not come back with it — restore each one afterwards.',
-  'trash.restored.customer': 'Customer {name} restored',
+  // The name last: what tells it from a namesake goes after it (T-652).
+  'trash.restored.customer': 'Restored customer {name}',
   'trash.restored.appointment': 'Appointment of {when} restored',
   'trash.restored.policy': 'Policy submitted {date} restored',
-  'trash.restored.person': 'Staff member {name} restored',
-  'trash.restored.team': 'Team {name} restored',
+  'trash.restored.person': 'Restored staff member {name}',
+  'trash.restored.team': 'Restored team {name}',
   'trash.restored.with': 'with {parts}',
   'trash.done.mark': '✓',
   'trash.restored.openProfile': 'Open profile',

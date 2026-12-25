@@ -14,8 +14,8 @@ import { messageIn, type MessageParams } from './message';
 import { vi, type MessageKey } from './vi';
 
 /**
- * Look up a UI string in the language of this run and fill its `{name}` slots; English shows the
- * Vietnamese of a key it lacks. Keys are typed, so a missing key fails typecheck.
+ * Look up a UI string in the language of this run and fill its `{name}` slots. Keys are typed, so
+ * a missing key fails typecheck.
  */
 export function t(key: MessageKey, params?: MessageParams): string {
   return tIn(appLanguage(), key, params);

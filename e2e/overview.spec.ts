@@ -151,6 +151,7 @@ test('a new period applies at once: the line under the name and the numbers chan
   const rf = kpis.getByRole('region', { name: 'Chuyển RF' });
   const number = rf.getByRole('paragraph').first();
   await expect(rf).toContainText('so với 01/08 – 15/08');
+  await expect(number).toHaveText(/^\d+$/);
   const ofMonth = (await number.textContent()) ?? '';
 
   // The name of the period opens the kinds; one picked applies while the layer is still open.
@@ -162,6 +163,8 @@ test('a new period applies at once: the line under the name and the numbers chan
   await expect(viewing).toHaveText('Năm 2026 · tới hôm nay 15/09 · Toàn bộ');
   await expect(page.getByRole('region', { name: 'Lịch hẹn · cả năm' })).toBeVisible();
   await expect(rf).toContainText('Không so với kỳ trước: chưa có dữ liệu của kỳ đó');
+  // Another number, not "—" for none.
+  await expect(number).toHaveText(/^\d+$/);
   await expect(number).not.toHaveText(ofMonth);
   // Esc closes the layer, the focus back on the name of the period.
   await page.keyboard.press('Escape');
@@ -438,17 +441,6 @@ test('a period without appointments shows "0 / 0" and "chưa có lịch" under i
   expect(words!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
 });
 
-/** The colour `name` is, as the page computes a colour: what a style read back is compared with. */
-const colourOf = (page: Page, name: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement('i');
-    probe.style.color = `var(${name})`;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).color;
-    probe.remove();
-    return colour;
-  }, name);
-
 // Review notes, DS-76 (T-638): Lịch hẹn and Khách hàng theo nhóm in the shell of mockup
 // tong-quan.html `#blocks`, their numbers and rules as they were.
 test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card titles, a bar in parts, plain tiles', async ({
@@ -459,7 +451,7 @@ test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card ti
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
 
   // A title in the colour of the text of a card, bold, not in the gold of a heading.
-  const text = await colourOf(page, '--text');
+  const text = await colour(page, '--text');
   for (const part of [booked, block]) {
     const title = part.getByRole('heading', { level: 2 });
     await expect(title).toHaveCSS('color', text);
@@ -469,36 +461,36 @@ test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card ti
   const title = booked.getByRole('heading', { level: 2 });
   await expect(title).toHaveText('Lịch hẹn');
   const span = booked.getByText('cả tháng', { exact: true });
-  await expect(span).toHaveCSS('color', await colourOf(page, '--text-3'));
+  await expect(span).toHaveCSS('color', await colour(page, '--text-3'));
   const size = (part: Locator) =>
     part.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
   expect(await size(span)).toBeLessThan(await size(title));
 
-  // The bar in parts, a gap between each two, on its own track.
+  // The bar in parts, 2 px of its own track drawn between each two.
   const bar = booked.locator('div[aria-hidden="true"]');
-  await expect(bar).toHaveCSS('column-gap', '2px');
-  expect(await bar.locator('span').count()).toBeGreaterThan(1);
+  const gaps = await bar.locator('span').evaluateAll((parts) => {
+    const boxes = parts.map((part) => part.getBoundingClientRect());
+    return boxes.slice(1).map((box, index) => box.left - boxes[index]!.right);
+  });
+  expect(gaps.length).toBeGreaterThan(0);
+  for (const gap of gaps) expect(gap).toBeCloseTo(2, 1);
   // The key of each line, a square filled with its colour: "Dự kiến" too.
   const keys = booked.getByRole('listitem').locator('i');
   await expect(keys).toHaveCount(4);
   for (const key of await keys.all()) await expect(key).toHaveCSS('border-radius', '0px');
-  await expect(keys.last()).toHaveCSS('background-color', await colourOf(page, '--info'));
+  await expect(keys.last()).toHaveCSS('background-color', await colour(page, '--info'));
 
   // The four tiles: the same plain edge all round; the colour of a stage on its pill alone.
+  const hairline = await colour(page, '--hairline');
   for (const stage of ['N4', 'N3', 'N2', 'N1']) {
     const tile = block.getByRole('button', { name: new RegExp(`^${stage}`) });
-    const edge = await tile.evaluate((node) => {
-      const style = getComputedStyle(node);
-      return {
-        top: [style.borderTopWidth, style.borderTopColor],
-        left: [style.borderLeftWidth, style.borderLeftColor],
-      };
-    });
-    expect(edge.top, stage).toEqual(edge.left);
-    expect(edge.top[0], stage).toBe('1px');
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      await expect(tile).toHaveCSS(`border-${side}-width`, '1px');
+      await expect(tile).toHaveCSS(`border-${side}-color`, hairline);
+    }
     await expect(tile.getByText(stage, { exact: true })).toHaveCSS(
       'color',
-      await colourOf(page, `--${stage.toLowerCase()}`),
+      await colour(page, `--${stage.toLowerCase()}`),
     );
   }
 });

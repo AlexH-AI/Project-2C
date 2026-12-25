@@ -67,8 +67,8 @@ export const appLanguage = (): Language => language;
 /**
  * Takes the currency of the data once it opened, and the language that goes with it: once a run,
  * as the data opens, before the screens load: by `main.tsx` for data that opened, by the setup's
- * `finish` (data/app-data.ts) for a new database. The screens' modules build labels as they load
- * (`PERIOD_LABELS`), so a later call would leave those in the language before it.
+ * `finish` (data/app-data.ts) for a new database. Nothing tells the screens of a later call: what
+ * they have drawn would stay in the language before it.
  */
 export function setDataCurrency(next: CurrencyCode, stored = readStoredLanguage()): void {
   currency = next;
@@ -78,24 +78,42 @@ export function setDataCurrency(next: CurrencyCode, stored = readStoredLanguage(
 export interface ChangeLanguagePorts {
   /** The app's save queue (`AppData.saves`). */
   readonly saves: Pick<PersistQueue, 'flush'>;
+  /** Whether work a reload would drop runs in the background: an AI request, an export, a backup. */
+  readonly working: () => boolean;
   readonly storage?: () => LanguageStorage;
   /** Reloads the interface; the data stays as saved. */
   readonly reload?: () => void;
 }
 
+/** Why the language stayed: work runs, the last changes are not on disk, or it was not stored. */
+export type LanguageRefusal = 'working' | 'unsaved' | 'notStored';
+
 /**
- * Settings → Language (G-09; no caller before it): saves what is still waiting, a replace of the
- * data included, as closing the window does, then stores `language` and reloads the interface.
- * Labels built when a module loads (`PERIOD_LABELS`) take a language only so (ADR-0018 §1).
- * Rejects without reloading, the language stored left as it was, when a save fails (the save
- * queue's `SAVE_FAILED`) or the language cannot be stored (`LANGUAGE_NOT_STORED`).
+ * Settings → Ngôn ngữ / Language: saves what is still waiting, a replace of the data included, as
+ * closing the window does, then stores `language` and reloads the interface: one language for the
+ * whole of a run (ADR-0018 §1). Gives why it did not, nothing reloaded and the language stored left
+ * as it was: while work runs, whose result a reload would drop unsaid (Owner 13/12/2026), when a
+ * save fails, or when the language cannot be stored.
  */
 export async function changeLanguage(
   language: Language,
-  { saves, storage = webStorage, reload = () => window.location.reload() }: ChangeLanguagePorts,
-): Promise<void> {
+  {
+    saves,
+    working,
+    storage = webStorage,
+    reload = () => window.location.reload(),
+  }: ChangeLanguagePorts,
+): Promise<LanguageRefusal | undefined> {
+  if (working()) return 'working';
   // Stored only once saved: a failed save leaves the language in use for this run and the next.
-  await saves.flush();
-  if (!storeLanguage(language, storage)) throw new Error('LANGUAGE_NOT_STORED');
+  try {
+    await saves.flush();
+  } catch {
+    return 'unsaved';
+  }
+  // The app stays in use while it saves: work may have started since.
+  if (working()) return 'working';
+  if (!storeLanguage(language, storage)) return 'notStored';
   reload();
+  return undefined;
 }

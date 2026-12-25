@@ -26,7 +26,7 @@ Hướng dẫn viết theo việc cần làm. Chữ trong ngoặc kép hoặc **
 | [6. KYC Intelligence](06-ai.md) | Phân tích AI, CURRENT / STALE, mã F và mức bằng chứng, lịch sử, ChatGPT web, AI trích xuất, giới hạn của AI |
 | [7. Báo cáo](07-bao-cao.md) | Bản tin (Xem bản in, In…), Sổ số: bốn số và năm bảng theo team / theo mốc, xuất Excel |
 | [8. Team & nhân sự](08-team.md) | Vai trò RM / TL / IS / BD / BDM, tìm RM, trang RM, tạo / sửa / xóa team (tên, màu, icon, KPI tháng), thêm / sửa / xóa người |
-| [9. Cài đặt](09-cai-dat.md) | Dữ liệu (file, tiền tệ, xuất / nhập backup, nạp lại, thiết lập lại từ đầu), AI (provider, gói, model, key), Thùng rác |
+| [9. Cài đặt](09-cai-dat.md) | Ngôn ngữ (Tiếng Việt / English), Dữ liệu (file, tiền tệ, xuất / nhập backup, nạp lại, thiết lập lại từ đầu), AI (provider, gói, model, key), Thùng rác |
 | [10. Khi có lỗi](10-su-co.md) | Lỗi lúc mở app, mở lại từ backup, lỗi lưu, lỗi xuất file, lỗi AI thường gặp |
 | [11. Thuật ngữ](11-thuat-ngu.md) | RM, TL, IS, BD, BDM, KH N4–N1, RF, FYP, KYC, CURRENT / STALE… |
 | [12. Forecast](12-forecast.md) | Doanh số dự kiến của tuần này / tháng này theo lịch hẹn, tách N1 / N2 / N3, lịch thiếu case size |
@@ -71,6 +71,7 @@ Mỗi màn ở sidebar, mỗi mục Cài đặt và mỗi hộp thoại có tron
 | Báo cáo | [7. Báo cáo](07-bao-cao.md) | [07-bao-cao](img/07-bao-cao.png), [07-bao-cao-so-so](img/07-bao-cao-so-so.png), [07-bao-cao-theo-moc](img/07-bao-cao-theo-moc.png) |
 | Team & nhân sự | [8. Team & nhân sự](08-team.md) | [08-team](img/08-team.png) |
 | Trang RM | [8. Trang RM](08-team.md#trang-rm) | [08-trang-rm](img/08-trang-rm.png) |
+| Cài đặt → Ngôn ngữ / Language | [9. Cài đặt → Ngôn ngữ / Language](09-cai-dat.md#cài-đặt--ngôn-ngữ--language) | [09-cai-dat-ngon-ngu](img/09-cai-dat-ngon-ngu.png) |
 | Cài đặt → Dữ liệu | [9. Cài đặt → Dữ liệu](09-cai-dat.md#cài-đặt--dữ-liệu) | [09-cai-dat-du-lieu](img/09-cai-dat-du-lieu.png) |
 | Cài đặt → AI | [9. Cài đặt → AI](09-cai-dat.md#cài-đặt--ai) | [09-cai-dat-ai](img/09-cai-dat-ai.png) |
 | Cài đặt → Thùng rác | [9. Cài đặt → Thùng rác](09-cai-dat.md#cài-đặt--thùng-rác) | [09-cai-dat-thung-rac](img/09-cai-dat-thung-rac.png) |

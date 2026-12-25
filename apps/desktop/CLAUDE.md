@@ -16,12 +16,12 @@ Thư mục dữ liệu của app (`platform::data_dir`, module `src-tauri/src/pl
 - Thiết lập ban đầu (G-08b): `src/setup/SetupScreen.tsx` (ba màn, đứng ngoài `App` như trang lỗi khởi động; `main.tsx` vẽ khi `startAppData` trả `setup`) + `setup-view.ts`; chữ theo ngôn ngữ của bước 1 qua `tIn` của `src/i18n/index.ts`.
 - Vỏ: `src/shell/` (`AppShell`, `Sidebar`, góc nhìn `scope.ts` + `ScopeContext`, `ErrorBoundary`, `CloseGuard`).
 - Dữ liệu: `src/data/app-data.ts` (mở DB lúc khởi động), `AppDataContext.tsx`, `persist-queue.ts` (hàng đợi ghi), `tauri-storage.ts`. AI: `ai-analysis.ts` (`AppAi`: runner chung, cấu hình `ai` trong bảng `settings`, adapter theo provider / gói; phân tích, ChatGPT web và trích xuất theo ngôn ngữ giao diện và tiền tệ của dữ liệu đọc lúc bấm, A8 §1.1), `ai-tauri.ts` (lệnh Rust `ai_complete`, `ai_key_*`; bản web không có).
-- i18n: `src/i18n/vi.ts` (mọi khóa, chữ tiếng Việt) + `src/i18n/index.ts` (`t()`, dịch `DbError`); `src/i18n/en.ts` (English của từng khóa, dịch dần; `en.test.ts` đếm khóa thiếu), `src/i18n/language.ts` (ngôn ngữ của lần chạy, `changeLanguage`; ADR-0018 §1).
+- i18n: `src/i18n/vi.ts` (mọi khóa, chữ tiếng Việt) + `src/i18n/index.ts` (`t()`, dịch `DbError`); `src/i18n/en.ts` (English của mọi khóa; thiếu một khóa là typecheck đỏ); `src/i18n/message.ts` (`messageIn`: tra khóa, số nhiều, ô đếm, ô nền tảng; không import `@p2c/db`); `src/i18n/language.ts` (ngôn ngữ của lần chạy, `changeLanguage`; ADR-0018 §1). Đổi ngôn ngữ: `src/routes/SettingsLanguage.tsx`; việc chạy nền mới mà tải lại sẽ bỏ dở phải có trong `runningWork` (`settings-language-view.ts`).
 - E2E: `e2e/*.spec.ts` ở gốc repo (Playwright trên bản build web).
 
 ## Quy ước
 
-- Không chuỗi UI cứng: thêm key vào `vi.ts` kèm English ở `en.ts` theo bảng thuật ngữ của `CONTEXT.md` (`MISSING_EN` của `en.test.ts` chỉ giảm), gọi `t()`; luật đủ ở `.claude/rules/i18n-ui.md`. Tiền / ngày / chỉ số format bằng `@p2c/domain`.
+- Không chuỗi UI cứng: thêm key vào `vi.ts` kèm English ở `en.ts` theo bảng thuật ngữ của `CONTEXT.md`, gọi `t()`; luật đủ ở `.claude/rules/i18n-ui.md`. Tiền / ngày / chỉ số format bằng `@p2c/domain`.
 - Style chỉ qua token của `@p2c/ui` (`pnpm lint:tokens` quét `src/`).
 - Màn mới theo mockup đã duyệt ở `docs/design/mockups/` (G3).
 

@@ -82,8 +82,9 @@ const colourOf = (node: Element) => getComputedStyle(node).color;
 
 // F1: each section of Cài đặt has its icon on a tile of a colour of the theme (Kiểu A, `.sq` of
 // app-shell.html, G3 11/11/2026; ADR-0013 appendix 11/11/2026 §4). The colours only decorate:
-// --info, --n2, --n4. The icon is --bg-0 on them, as in the mockup.
+// --submitted, --info, --n2, --n4. The icon is --bg-0 on them, as in the mockup.
 const TILES = [
+  { name: 'Ngôn ngữ / Language', colour: 'rgba(111, 200, 232, 1)' },
   { name: 'Dữ liệu', colour: 'rgba(111, 168, 255, 1)' },
   { name: 'AI', colour: 'rgba(180, 154, 251, 1)' },
   { name: 'Thùng rác', colour: 'rgba(148, 163, 184, 1)' },
@@ -129,9 +130,10 @@ test('the sections of Cài đặt: an icon on a tile of its own colour, 3:1 at l
   ]);
   const sections = page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button');
   await expect(sections).toHaveText(TILES.map((tile) => tile.name));
-  // The chosen one on the fill of the mockup's `.set-i.on`.
-  await expect(sections.first()).toHaveAttribute('aria-current', 'page');
-  await expect(sections.first()).toHaveCSS('background-color', FILL_2);
+  // The chosen one, Dữ liệu at first, on the fill of the mockup's `.set-i.on`.
+  const chosen = sections.filter({ hasText: 'Dữ liệu' });
+  await expect(chosen).toHaveAttribute('aria-current', 'page');
+  await expect(chosen).toHaveCSS('background-color', FILL_2);
 
   for (const [index, { name, colour }] of TILES.entries()) {
     const section = sections.nth(index);

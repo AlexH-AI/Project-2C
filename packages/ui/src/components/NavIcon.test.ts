@@ -24,7 +24,8 @@ const drawn = (name: NavIconName) => NavIcon({ name }).props as Props;
 
 // The inside of each `<symbol>` of docs/design/mockups/app-shell.html (G3 11/11/2026), as written
 // there: the icon of Forecast and the magnifier (also those of forecast.html, search-rm-team.html),
-// and the three of Cài đặt, drawn on a tile (Kiểu A, ADR-0013 appendix 11/11/2026 §4).
+// and those of Cài đặt, drawn on a tile (Kiểu A, ADR-0013 appendix 11/11/2026 §4), the globe of
+// Ngôn ngữ / Language that of ngon-ngu-tien-te.html.
 const MOCKUP: ReadonlyArray<[NavIconName, string, string]> = [
   [
     'forecast',
@@ -41,6 +42,11 @@ const MOCKUP: ReadonlyArray<[NavIconName, string, string]> = [
     'ai',
     '#i-spark',
     '<path d="M11 3l1.9 4.9L18 9.8l-5.1 1.9L11 16.6l-1.9-4.9L4 9.8l5.1-1.9zM18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />',
+  ],
+  [
+    'language',
+    '#i-globe',
+    '<circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5S9.4 5.9 12 3.5z" />',
   ],
   ['trash', '#i-trash', '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />'],
   // The eye of the mask of names (`#privacy`) and the icons of the commands of the command bar

@@ -181,6 +181,30 @@ export async function setTransparency(page: Page, value: 'no-preference' | 'redu
   return true;
 }
 
+/**
+ * Reads `box` with the tokens of Windows, then of macOS, into `found` by system and `place`: what
+ * goes past the window, what sticks out of `box`, and what `more` says of it. The page keeps its own
+ * system. A test checks `found` once, so a run names every place that fails.
+ */
+export async function readFit(
+  page: Page,
+  found: Record<string, string[]>,
+  place: string,
+  box: Locator,
+  more: (box: Locator) => Promise<string[]>,
+) {
+  const own = (await page.locator('html').getAttribute('data-os')) as 'mac' | 'win';
+  for (const os of ['win', 'mac'] as const) {
+    await markOs(page, os);
+    found[`${os} ${place}`] = [
+      ...(await pastTheWindow(page)),
+      ...(await sticksOut(box)),
+      ...(await more(box)),
+    ];
+  }
+  await markOs(page, own);
+}
+
 /** Marks the page as one of `os`, as `main.tsx` does once: its tokens are those of that system. */
 export const markOs = (page: Page, os: 'mac' | 'win') =>
   page.evaluate((os) => void (document.documentElement.dataset.os = os), os);
@@ -603,7 +627,9 @@ const VIETNAMESE_SOURCES = { letter: VIETNAMESE_LETTER.source, mark: VIETNAMESE_
 /**
  * The Vietnamese text a person sees or hears on the page now (`isVietnamese`): the text of every
  * element shown, its `aria-label`, `title` and `placeholder`, and the text of a hidden element that
- * one shown names as its name or description (`aria-labelledby`, `aria-describedby`).
+ * one shown names as its name or description (`aria-labelledby`, `aria-describedby`). A text the
+ * page marks as Vietnamese (`lang="vi"`) is so on purpose: "Tiếng Việt" and "Ngôn ngữ / Language" of
+ * Cài đặt (G-16b).
  */
 export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
   page.evaluate(({ letter, mark }) => {
@@ -664,6 +690,7 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
       if (
         !parent ||
         parent.closest('script, style, noscript, template, select') ||
+        parent.closest('body [lang]')?.getAttribute('lang') === 'vi' ||
         !textShown(node as Text, parent)
       )
         continue;

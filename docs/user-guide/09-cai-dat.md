@@ -2,7 +2,27 @@
 
 [← Mục lục](README.md)
 
-Màn **Cài đặt** (nhóm Quản lý ở sidebar) có ba mục ở khung trái: **Dữ liệu**, **AI**, **Thùng rác**.
+Màn **Cài đặt** (nhóm Quản lý ở sidebar) có bốn mục ở khung trái: **Ngôn ngữ / Language**, **Dữ liệu**, **AI**, **Thùng rác**. Mở màn là vào sẵn mục Dữ liệu.
+
+## Cài đặt → Ngôn ngữ / Language
+
+![Cài đặt → Ngôn ngữ / Language, bản web](img/09-cai-dat-ngon-ngu.png)
+
+Chọn ngôn ngữ của giao diện: **Tiếng Việt** hay **English**. Tên mục viết bằng cả hai ngôn ngữ ở cả hai giao diện, nên lỡ chọn nhầm vẫn tìm thấy. Thẻ đang dùng có viền vàng, dấu tích và chữ "đang dùng".
+
+Bấm thẻ kia là đổi ngay, không có nút Lưu: app ghi xong các thay đổi đang chờ, tải lại giao diện bằng ngôn ngữ mới rồi trở về mục này. Dữ liệu và tiền tệ không đổi: dữ liệu VNĐ ở giao diện English vẫn ghi "VNĐ", chỉ chữ đơn vị đổi (tỷ thành Bil, tr thành Mil). Phân tích AI làm sau đó theo ngôn ngữ mới, phân tích cũ giữ nguyên (xem [6. KYC Intelligence](06-ai.md)). Lựa chọn nhớ theo máy, không nằm trong file backup: nhập backup của máy khác không đổi ngôn ngữ của máy này.
+
+Tiếng Việt chỉ đi với dữ liệu VNĐ. Dữ liệu dùng tiền tệ khác thì thẻ **Tiếng Việt** mờ, không bấm được, và ghi lý do.
+
+App không đổi và hiện khối **Chưa đổi được ngôn ngữ** khi:
+
+- **Còn việc đang chạy** (xuất Excel, sao lưu, phân tích AI, AI trích xuất, kiểm tra kết nối AI): tải lại lúc này thì việc bị bỏ dở. Khối báo nêu tên việc. Việc xong thì khối báo tự mất; bấm lại thẻ.
+- **Còn thay đổi chưa ghi được vào file** (bản máy tính): bấm **Thử lại** ở dải cảnh báo đầu màn; khi chân thanh bên ghi "Đã lưu" thì bấm lại thẻ.
+- **Máy không cho app lưu lựa chọn**: giao diện giữ như cũ.
+
+Một lần **Phân tích bằng ChatGPT web** đang mở không chặn việc này: nó mất ngay khi rời hồ sơ KH.
+
+Bản web không ghi file, nên đổi ngôn ngữ đưa dữ liệu về bộ mẫu.
 
 ## Cài đặt → Dữ liệu
 
@@ -130,7 +150,7 @@ Key lưu trong kho key của hệ điều hành trên máy này: không vào fil
 
 ### Kiểm tra kết nối
 
-Bấm **Kiểm tra kết nối** để thử key và gói đang chọn. App chỉ gửi một chữ "ping". Được thì báo "Kết nối được" kèm gói và model; không được thì báo lỗi như ở [10. Khi có lỗi](10-su-co.md#lỗi-ai-thường-gặp). Đổi provider, gói hay model thì kết quả cũ mất; bấm kiểm tra lại. Với Mock: "Mock chạy trong app, không cần kết nối."
+Bấm **Kiểm tra kết nối** để thử key và gói đang chọn. App chỉ gửi một tin thử cố định, không có dữ liệu KH. Được thì báo "Kết nối được" kèm gói và model; không được thì báo lỗi như ở [10. Khi có lỗi](10-su-co.md#lỗi-ai-thường-gặp). Đổi provider, gói hay model thì kết quả cũ mất; bấm kiểm tra lại. Với Mock: "Mock chạy trong app, không cần kết nối."
 
 ### Dữ liệu gửi đi
 
@@ -140,7 +160,7 @@ Thẻ cuối ghi rõ app gửi gì khi Phân tích, AI trích xuất, ChatGPT we
 
 ![Cài đặt → Thùng rác với một lịch hẹn đã xóa](img/09-cai-dat-thung-rac.png)
 
-KH, lịch hẹn, HĐ, nhân sự và team khi xóa là **xóa mềm**: ẩn khỏi danh sách và chỉ số nhưng vẫn còn trong dữ liệu. Thùng rác liệt kê các bản ghi đó để khôi phục. Thùng rác không tự dọn; nút **Dọn sạch Thùng rác…** xóa hẳn mọi bản ghi ở đây (xem [Dọn sạch Thùng rác](#dọn-sạch-thùng-rác)). Xuất backup mang theo cả Thùng rác, nhập backup / nạp lại thay cả Thùng rác. Ghi chú KYC không xóa riêng được nên không nằm ở đây; dọn sạch xóa hẳn cả ghi chú KYC của KH đã xóa.
+KH, lịch hẹn, HĐ, nhân sự và team khi xóa là **xóa mềm**: ẩn khỏi danh sách và chỉ số nhưng vẫn còn trong dữ liệu. Thùng rác liệt kê các bản ghi đó để khôi phục. Thùng rác không tự dọn; nút **Dọn sạch Thùng rác…** xóa hẳn mọi bản ghi ở đây không còn được dùng (xem [Dọn sạch Thùng rác](#dọn-sạch-thùng-rác)). Xuất backup mang theo cả Thùng rác, nhập backup / nạp lại thay cả Thùng rác. Ghi chú KYC không xóa riêng được nên không nằm ở đây; dọn sạch xóa hẳn cả ghi chú KYC của KH đã xóa.
 
 Thùng rác không theo góc nhìn: luôn hiện mọi bản ghi đã xóa.
 
@@ -204,7 +224,7 @@ Lý do được tính trước khi bấm; nếu dữ liệu vừa đổi, hộp 
 
 ### Dọn sạch Thùng rác
 
-Nút **Dọn sạch Thùng rác…** ở đầu thẻ xóa hẳn mọi bản ghi trong Thùng rác, không theo loại hay ô tìm đang chọn. App không có xóa hẳn từng dòng và không bao giờ tự dọn. Thùng rác từ 1,000 bản ghi trở lên mở chậm dần, nên dưới câu giới thiệu có câu nhắc dọn.
+Nút **Dọn sạch Thùng rác…** ở đầu thẻ xóa hẳn mọi bản ghi trong Thùng rác không còn được dùng, không theo loại hay ô tìm đang chọn. App không có xóa hẳn từng dòng và không bao giờ tự dọn. Thùng rác từ 1,000 bản ghi trở lên mở chậm dần, nên dưới câu giới thiệu có câu nhắc dọn.
 
 1. Bấm **Dọn sạch Thùng rác…**.
 2. Hộp **Dọn sạch Thùng rác?** đếm những gì sẽ bị xóa hẳn:

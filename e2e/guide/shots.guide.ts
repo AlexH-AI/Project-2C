@@ -306,7 +306,12 @@ test('08 team: the screen, its dialogs, the page of an RM', async ({ page }) => 
   await shot(page, '08-trang-rm', await rightOfSidebar(page, 660));
 });
 
-test('09 cài đặt: Dữ liệu, its dialogs, AI', async ({ page }) => {
+test('09 cài đặt: Ngôn ngữ, Dữ liệu, its dialogs, AI', async ({ page }) => {
+  await page.goto('/#/settings/language');
+  await expect(page.getByRole('radiogroup', { name: 'Ngôn ngữ / Language' })).toBeVisible();
+  // Down to under its last card: the rest of the window is empty.
+  await shot(page, '09-cai-dat-ngon-ngu', { x: 0, y: 0, width: 1440, height: 480 });
+
   await page.goto('/#/settings');
   await expect(page.getByRole('region', { name: 'Thay toàn bộ dữ liệu' })).toBeVisible();
   await shot(page, '09-cai-dat-du-lieu');

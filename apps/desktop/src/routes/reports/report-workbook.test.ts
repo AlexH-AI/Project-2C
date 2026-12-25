@@ -1405,7 +1405,7 @@ describe('exportReport', () => {
   });
 
   // G-15: the file of data in USD is in English whole. Each label is read as a sheet is written
-  // (`REPORT_COLUMNS`, `PERIOD_LABELS`; T-630), so the modules loaded in Vietnamese before write it.
+  // (`REPORT_COLUMNS`; T-630), so the modules loaded in Vietnamese before write it.
   it('writes every sheet in English, its name and file name too, for a Month, a Week and a Year', async () => {
     setDataCurrency('USD', 'vi');
     try {
