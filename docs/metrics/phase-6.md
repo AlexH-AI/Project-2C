@@ -751,24 +751,25 @@ Hai ca kỳ Năm chênh trái dấu (+74 / −101 ms), nhỏ hơn khoảng min�
 
 Từ T-695 (#2110), viên "Lưu ý" đọc lịch còn Dự kiến và lịch hôm nay (`listOpenAppointments`), không đọc cả bảng lịch hẹn. Bấm giờ mở lại bằng `e2e/perf/reopen.mts`, exe của `main` và exe của nhánh trong cùng buổi.
 
-- **Máy:** Home PC `DESKTOP-KDURKJP` (i9-12900K, 32 GB RAM, Windows 11 Pro 26300), 00:21–00:34 ngày 26/12. Không ai dùng máy, cửa sổ exe ở trên cùng, "Giảm chuyển động" tắt (`calm: false` ở mọi lần). Các phiên `auto-issues` đang chờ; Antigravity IDE chạy nền tốn khoảng một luồng CPU suốt buổi đo, cho cả hai exe.
-- **Exe:** `pnpm build:exe` tại máy, mỗi file 5 933 568 byte, portable ở `C:\perf-t695\`. `main` `03cd7800`: sha256 `B0D8C088…8AD3`. Nhánh `8febb865`: sha256 `1E282DE4…F8F5`.
+- **Máy:** Home PC `DESKTOP-KDURKJP` (i9-12900K, 32 GB RAM, Windows 11 Pro 26300), 00:50–01:07 ngày 26/12. Không ai dùng máy trong lúc đo, cửa sổ exe ở trên cùng, "Giảm chuyển động" tắt (`calm: false` ở mọi lần). Các phiên `auto-issues` đang chờ; Antigravity IDE chạy nền tốn khoảng một luồng CPU, cho cả hai exe.
+- **Exe:** `pnpm build:exe` tại máy, mỗi file 5 933 568 byte, portable ở `C:\perf-t695\`. `main` `03cd7800`: sha256 `B0D8C088…8AD3`. Nhánh `769a15b6`: sha256 `29C87F29…6B34`.
 - **Dữ liệu tải 1×:** `node tools/load-data.mjs` ở `8febb865` (`tables` sha256 `01e25902…80cd8ad`). `project2c.db` 14 147 584 byte do `importBackup` đọc từ file đó trong Node, cùng một file chép cho hai exe.
 - **Cách đo:** hai vòng xen kẽ hai exe, mỗi vòng 3 lần mỗi màn sau một lần không đo. Bảng là trung vị (min–max) của 6 lần.
 - **File JSON:** `docs/metrics/phase-6-scale/reopen-t695.json` (mọi lần, mọi ứng viên LCP).
 
 | Trung vị từng cột (ms) | Màn | Gọi exe → trang bắt đầu | Trang bắt đầu → `p2c:data-open` | Trang bắt đầu → LCP | Gọi exe → LCP (min–max) |
 |---|---|---:|---:|---:|---:|
-| `main` | Cài đặt | 259 | 333 | 522 | 784 (774–806) |
-| nhánh T-695 | Cài đặt | 263 | 337 | 466 | **726** ✅ (720–742) |
-| `main` | Tổng quan | 255 | 336 | 578 | 830 (826–850) |
-| nhánh T-695 | Tổng quan | 260 | 339 | 582 | **840** ✅ (835–869) |
+| `main` | Cài đặt | 276 | 349 | 544 | 822 (809–833) |
+| nhánh T-695 | Cài đặt | 278 | 351 | 486 | **760** ✅ (753–775) |
+| `main` | Tổng quan | 277 | 353 | 596 | 874 (865–886) |
+| nhánh T-695 | Tổng quan | 282 | 350 | 608 | **889** ✅ (874–912) |
 
 **Kết quả: Đạt** cả ba điều của Issue.
 
 - Hai màn đều dưới mốc "≤ 1 s mọi màn" (Owner 27/11).
-- Cài đặt nhanh hơn 58 ms; lần chậm nhất của nhánh (742 ms) vẫn nhanh hơn lần nhanh nhất của `main` (774 ms). Mức tốt nhất có thể đạt ở T-525 là 713 ms.
-- Tổng quan chậm hơn khoảng 10 ms, trong mức nhiễu của luật so (phải quá 20 % **và** quá 10 ms mới là xấu hơn). Màn này tự đọc cả bảng cho số của nó, nên câu đọc hẹp chỉ thêm việc.
+- Cài đặt nhanh hơn 62 ms; lần chậm nhất của nhánh (775 ms) vẫn nhanh hơn lần nhanh nhất của `main` (809 ms).
+- Tổng quan chậm hơn khoảng 15 ms (1,8 %). Theo luật so (quá 20 % **và** quá 10 ms) thì chưa phải xấu hơn. Màn này tự đọc cả bảng cho số của nó, nên câu đọc hẹp ở đó chỉ thêm việc.
+- **Buổi đo trước, 00:21–00:34**, cùng cách, exe `8febb865` (khác `769a15b6` một dòng: tính ngày của viên ở mỗi lần vẽ): Cài đặt 784 → 726 ms, Tổng quan 830 → 840 ms. Cả hai exe buổi đó nhanh hơn khoảng 35–50 ms, chưa rõ vì sao; chênh lệch giữa hai exe như nhau.
 - Riêng câu đọc, trong Node trên cùng file DB: 53 ms (10 240 lịch) còn 4,6 ms (637 lịch).
 
 ## Kiểm tra trên `main`
