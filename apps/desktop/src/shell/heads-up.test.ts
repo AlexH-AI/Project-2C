@@ -1,5 +1,15 @@
-import type { AppointmentRecord } from '@p2c/db';
-import type { CalendarDate, Person } from '@p2c/domain';
+import {
+  listAppointments,
+  listCustomers,
+  listOpenAppointments,
+  listPeople,
+  listTeams,
+  openDatabase,
+  scheduleAppointment,
+  seedDemoData,
+  type AppointmentRecord,
+} from '@p2c/db';
+import { fromLocalDate, weekdayOf, type CalendarDate, type Person, type Scope } from '@p2c/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APPOINTMENT_ROWS_D,
@@ -177,6 +187,58 @@ describe('missingCaseSize, the line of "Cần làm" (golden D mục 2.1)', () =>
       missingCaseSize({ people: PEOPLE, customers, appointments }, golden.scope, golden.today),
     ).toEqual({ count, nextWeek: id === 'F24' });
   });
+});
+
+// T-695: the pill reads `listOpenAppointments` of its day, not the whole table.
+describe('headsUp and missingCaseSize on the appointments the pill reads', () => {
+  it('are those on every appointment, for every góc nhìn, at any time of the day and on a Sunday', async () => {
+    const anchor = day(9, 15);
+    const db = await openDatabase({ now: () => new Date(2026, 8, 15, 9, 30) });
+    seedDemoData(db, { anchorDate: anchor, seed: 1 });
+    const customers = listCustomers(db);
+    const seller = customers.find((c) => c.stage === 'N3')!;
+    const noTime = scheduleAppointment(db, {
+      customerId: seller.id,
+      rmId: seller.rmId,
+      date: anchor,
+      triggerType: 'OTHER',
+    });
+    const staff = listPeople(db);
+    const scopes: Scope[] = [
+      { kind: 'all' },
+      ...listTeams(db).map((team): Scope => ({ kind: 'team', teamId: team.id })),
+      ...staff
+        .filter((person) => person.role === 'RM')
+        .map((rm): Scope => ({ kind: 'rm', rmId: rm.id })),
+    ];
+    const all = listAppointments(db);
+
+    // Monday 14/09 has outcomes; Tuesday 15/09, the day of the seed, none yet; 20/09 is a Sunday.
+    expect(weekdayOf(day(9, 20))).toBe(7);
+    const moments = [14, 15, 20].flatMap((date) =>
+      [
+        [0, 0],
+        [13, 35],
+        [23, 59],
+      ].map(([h, m]) => new Date(2026, 8, date, h, m)),
+    );
+    for (const now of moments) {
+      const today = fromLocalDate(now);
+      const read = listOpenAppointments(db, today);
+      const missing = (appointments: AppointmentRecord[], scope: Scope) =>
+        missingCaseSize({ appointments, customers, people: staff }, scope, today);
+      for (const scope of scopes) {
+        const at = `${now.toString()} ${JSON.stringify(scope)}`;
+        expect(headsUp(read, staff, scope, now), at).toEqual(headsUp(all, staff, scope, now));
+        expect(missing(read, scope), at).toEqual(missing(all, scope));
+      }
+      const whole = headsUp(read, staff, { kind: 'all' }, now);
+      expect(whole.next).not.toBeNull();
+      expect(missing(read, { kind: 'all' }).count).toBeGreaterThan(0);
+      // The one with no time is of the day until it ends, then a session with no outcome.
+      expect(ids(whole.today).includes(noTime.id)).toBe(today.day === 15);
+    }
+  }, 60_000);
 });
 
 describe('nextCaseSize, first on the line under the name of the next one (mockup #now)', () => {

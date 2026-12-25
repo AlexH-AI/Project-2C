@@ -1,6 +1,7 @@
 import {
   APPOINTMENT_STATUSES,
   calendarDate,
+  compareDates,
   maxFee,
   periodMetricsByScope,
   periodOf,
@@ -12,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   editMeetingOutcome,
   listAppointments,
+  listOpenAppointments,
   recordMeetingOutcome,
   recordOutcomeWithNext,
   rescheduleAppointment,
@@ -31,6 +33,7 @@ import {
 } from './customers';
 import { openDatabase, type Database } from './database';
 import { listPolicies } from './policies';
+import { seedDemoData } from './seed';
 import { setCurrency } from './settings';
 import { createPerson, createTeam, listPeople, softDeletePerson, updatePerson } from './team';
 import { byId, clockSetBack, codeOf, errorOf, setup, stageAtEndOfDay } from './test-support';
@@ -204,6 +207,86 @@ describe('listAppointments', () => {
 
     expect(listAppointments(db).map((a) => a.id)).toEqual([untimed, morning, afternoon]);
   });
+});
+
+describe('listOpenAppointments', () => {
+  // The clock of `setup()` reads 26/09/2026.
+  const TODAY = d(26, 9);
+
+  it('reads the scheduled ones of every day and all of today, no other', async () => {
+    const { db, rm, customer } = await withCustomer();
+    const book = (day: CalendarDate, time: string | null = null) =>
+      scheduleAppointment(db, {
+        customerId: customer.id,
+        rmId: rm.id,
+        date: day,
+        time,
+        triggerType: 'OTHER',
+      }).id;
+    const missed = (day: CalendarDate, status: 'NO_SHOW' | 'CANCELLED') =>
+      recordMeetingOutcome(db, book(day), { status }).id;
+    const met = (day: CalendarDate) =>
+      recordMeetingOutcome(db, book(day), { status: 'MET', stageAfter: 'N3', nextStep: 'Gọi' }).id;
+    const deleted = (id: string) => {
+      softDeleteAppointment(db, id);
+      return id;
+    };
+
+    // Of another day with an outcome, or deleted: none of these.
+    met(d(24, 9));
+    missed(d(25, 9), 'NO_SHOW');
+    missed(d(28, 9), 'CANCELLED');
+    rescheduleAppointment(db, book(d(23, 9)), { date: d(29, 9) });
+    deleted(book(d(25, 9)));
+    deleted(book(TODAY));
+    const gone = createCustomer(db, { name: 'Kiên', rmId: rm.id, stage: 'N3', date: d(1, 1) });
+    for (const day of [TODAY, d(30, 9)])
+      scheduleAppointment(db, {
+        customerId: gone.id,
+        rmId: rm.id,
+        date: day,
+        triggerType: 'OTHER',
+      });
+    softDeleteCustomer(db, gone.id);
+    const rebooked = listAppointments(db).find((a) => a.rescheduledFromId !== null)!.id;
+
+    const passed = book(d(25, 9), '09:00');
+    const ofToday = [met(TODAY), missed(TODAY, 'NO_SHOW'), missed(TODAY, 'CANCELLED')];
+    const moved = book(TODAY, '08:00');
+    rescheduleAppointment(db, moved, { date: d(1, 10) });
+    const movedTo = listAppointments(db).find((a) => a.rescheduledFromId === moved)!.id;
+    const later = book(TODAY, '15:00');
+    const nextYear = book(d(4, 1, 2027));
+
+    expect(listOpenAppointments(db, TODAY).map((a) => a.id)).toEqual([
+      passed,
+      ...ofToday.sort(),
+      moved,
+      later,
+      rebooked,
+      movedTo,
+      nextYear,
+    ]);
+  });
+
+  // The day of the seed holds scheduled ones only; the days before it, outcomes too.
+  it('gives the very records of listAppointments, in its order, with their coordinators', async () => {
+    const anchor = d(15, 9);
+    const db = await openDatabase();
+    seedDemoData(db, { anchorDate: anchor, seed: 1 });
+    const all = listAppointments(db);
+    for (const today of [anchor, d(14, 9), d(11, 9), d(16, 9)]) {
+      const wanted = all.filter(
+        (a) => a.status === 'SCHEDULED' || compareDates(a.date, today) === 0,
+      );
+      const read = listOpenAppointments(db, today);
+      expect(read).toStrictEqual(wanted);
+      expect(read.length).toBeLessThan(all.length / 2);
+      expect(read.some((a) => a.coordinatorIds.length > 0)).toBe(true);
+    }
+    const passed = listOpenAppointments(db, d(14, 9));
+    expect(passed.some((a) => a.status !== 'SCHEDULED')).toBe(true);
+  }, 60_000);
 });
 
 describe('recordMeetingOutcome', () => {
