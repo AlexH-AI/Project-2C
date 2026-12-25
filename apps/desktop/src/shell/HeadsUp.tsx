@@ -87,7 +87,7 @@ function useMinute(): Date {
  * of it (T-695). Read again as the data changes and as that day turns, not each minute.
  */
 function useOpenAppointments(now: Date): readonly AppointmentRecord[] {
-  const day = formatIsoDate(fromLocalDate(now));
+  const day = useMemo(() => formatIsoDate(fromLocalDate(now)), [now]);
   return useQuery(useCallback((db: Database) => listOpenAppointments(db, fromIsoDate(day)), [day]));
 }
 
