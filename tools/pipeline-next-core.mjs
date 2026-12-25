@@ -92,11 +92,15 @@ const FENCE = [
   /^(?:CLAUDE|CLAUDE\.local|\.claude\/CLAUDE)\.md$/i, // Claude Code loads all three at the root
   /^\.claude\/settings(?:\.local)?\.json$/i,
   /^\.claude\/skills\/(?:auto-issues|review-pr)\//i,
+  /(?:^|\/)\.claude\/skills\/(?:code-review|review-pr)(?:\/|$)/i, // loaded from a package too
+  /^\.claude\/commands\/code-review\.md$/i, // review-pr calls it
+  /^\.claude\/skills\/[^/]+\/\.claude-plugin(?:\/|$)/i, // makes the skill a plugin, with hooks
+  /^REVIEW\.md$/i, // the built-in /code-review follows it
   /^\.agents\/skills\/agy-issues\//i,
   /^\.claude\/(?:rules|hooks|agents)(?:\/|$)/i, // Claude Code loads these in a folder of it too
   /^\.mcp\.json$/i,
   /^docs\/process\/REVIEW-CHECKLIST\.md$/i,
-  /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff)/i,
+  /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|size-report|handoff)/i,
 ];
 const AGY_FENCE = [/^(?:AGENTS|GEMINI)\.md$/i, /^[._]agents?(?:\/|$)/i];
 
