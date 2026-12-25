@@ -997,6 +997,10 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       '.claude/skills/code-review/references/a.md',
       '.claude/skills/code-review', // a link of that name
       '.claude/commands/code-review.md',
+      'packages/db/.claude/skills/code-review/SKILL.md',
+      'packages/db/.claude/skills/review-pr/SKILL.md',
+      '.claude/skills/tdd/.claude-plugin/plugin.json',
+      'REVIEW.md',
       '.agents/skills/agy-issues/references/chay-agy.md',
       '.claude/rules/ci.md',
       '.claude/rules/frontend/forms.md',
@@ -1019,6 +1023,7 @@ describe('fenceHits: files no pipeline merges a change of', () => {
     const free = [
       'packages/ai/CLAUDE.md',
       'packages/ai/CLAUDE.local.md',
+      'packages/ai/REVIEW.md',
       '.claude/commands/handoff.md',
       '.claude/skills/tdd/SKILL.md',
       '.claude/skills/code-review-notes/SKILL.md',

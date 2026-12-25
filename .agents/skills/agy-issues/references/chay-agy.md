@@ -19,7 +19,7 @@ Trước **MỌI** lần gọi `agy -p` (mới hay `--conversation`, ở checkou
   if ($LASTEXITCODE -ne 0) { throw "git checkout failed ($LASTEXITCODE)" }
   ```
 - **Ba bước kiểm cục bộ trên thư mục làm việc `<dir>` của lần chạy đó** (danh sách pathspec `@fence` bên dưới):
-  1. `git -C <dir> status --porcelain --untracked-files=all --ignored -- @fence` (kiểm `$LASTEXITCODE -eq 0` ngay sau lệnh) **phải ra rỗng** (không file sửa dở, chưa theo dõi hay bị ignore nào nằm trong rào);
+  1. `git -C <dir> status --porcelain --untracked-files=all --ignored -- @fence` (kiểm `$LASTEXITCODE -eq 0` ngay sau lệnh) **phải ra rỗng** (không file sửa dở, chưa theo dõi hay bị ignore nào nằm trong rào), không kể dòng đúng dạng `!! .claude/worktrees/<tên>/`: đó là worktree của app Claude, git không nhìn vào trong nên in cả thư mục khi pathspec mở đầu bằng `**/`;
   2. `git -C <dir> diff --name-only origin/main...HEAD -- @fence` (kiểm `$LASTEXITCODE -eq 0` ngay sau lệnh) **phải ra rỗng** (nhánh hoặc head cục bộ không sửa file nào trong rào so với `origin/main`);
   3. Trong `C:\workspace\agy-issues\` (thư mục gốc trạng thái / project `agy-issues`, nếu tồn tại) **không có** `AGENTS.md`, `GEMINI.md`, `.agent`, `.agents`, `_agent`, `_agents`.
 
@@ -32,14 +32,19 @@ $fence = @(
   ':(icase).claude/CLAUDE.md',
   ':(icase)AGENTS.md',
   ':(icase)GEMINI.md',
+  ':(icase)REVIEW.md',
   ':(icase).agent',
   ':(icase).agents',
   ':(icase)_agent',
   ':(icase)_agents',
   ':(icase).claude/settings.json',
   ':(icase).claude/skills/auto-issues',
-  ':(icase).claude/skills/review-pr',
-  ':(icase).claude/skills/code-review',
+  ':(icase,glob)**/.claude/skills/review-pr',
+  ':(icase,glob)**/.claude/skills/review-pr/**',
+  ':(icase,glob)**/.claude/skills/code-review',
+  ':(icase,glob)**/.claude/skills/code-review/**',
+  ':(icase,glob).claude/skills/*/.claude-plugin',
+  ':(icase,glob).claude/skills/*/.claude-plugin/**',
   ':(icase).claude/commands/code-review.md',
   ':(icase).claude/rules',
   ':(icase).claude/hooks',
@@ -63,10 +68,10 @@ $fence = @(
   ':(icase)tools/handoff*'
 )
 
-$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr|code-review)(?:/.*)?|\.claude/commands/code-review\.md|\.claude/(?:rules|hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|size-report|handoff).*)$'
+$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|REVIEW\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/auto-issues(?:/.*)?|(?:.*/)?\.claude/skills/(?:review-pr|code-review)(?:/.*)?|\.claude/skills/[^/]+/\.claude-plugin(?:/.*)?|\.claude/commands/code-review\.md|\.claude/(?:rules|hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|size-report|handoff).*)$'
 ```
 
-`:(icase)` vì pathspec của git phân biệt hoa thường cả trên Windows, còn Windows thì không; `-match` của PowerShell vốn không phân biệt.
+`:(icase)` vì pathspec của git phân biệt hoa thường cả trên Windows, còn Windows thì không; `-match` của PowerShell vốn không phân biệt. `glob` để `**/` khớp cả gốc repo lẫn mọi thư mục con, còn `*` chỉ khớp một tên thư mục; mỗi thư mục có hai mục, cho chính nó (khi là một link) và cho file bên trong.
 
 `.claude/settings.local.json` cố ý không ở `@fence`: file có sẵn trên máy và git bỏ qua nó, nên bước 1 (`--ignored`) sẽ luôn chặn.
 
@@ -86,10 +91,11 @@ Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã kh�
     - `command(regex:git(\.exe)?(\s+.*)?\s+core\.hooksPath(\s+.*|=.*)?)`
   - **File** (`write_file(<path>)` — **không dùng wildcard `*`** vì `agy 1.5.25` không khớp wildcard trong `write_file`, bài thử G6-4):
     - Cho mọi thư mục repo liên quan (`C:/workspace/Project-2C`, `C:/workspace/Project-2C-review`, `C:/workspace/Project-2C-auto`, và worktree PR sổ nếu có):
-      - `write_file(<w>/CLAUDE.md)`, `write_file(<w>/CLAUDE.local.md)`, `write_file(<w>/.claude/CLAUDE.md)`, `write_file(<w>/AGENTS.md)`, `write_file(<w>/GEMINI.md)`
+      - `write_file(<w>/CLAUDE.md)`, `write_file(<w>/CLAUDE.local.md)`, `write_file(<w>/.claude/CLAUDE.md)`, `write_file(<w>/AGENTS.md)`, `write_file(<w>/GEMINI.md)`, `write_file(<w>/REVIEW.md)`
       - `write_file(<w>/.agent)`, `write_file(<w>/.agents)`, `write_file(<w>/_agent)`, `write_file(<w>/_agents)`
       - `write_file(<w>/.claude/settings.json)`, `write_file(<w>/.claude/settings.local.json)`, `write_file(<w>/.claude/skills/auto-issues)`, `write_file(<w>/.claude/skills/review-pr)`, `write_file(<w>/.claude/skills/code-review)`, `write_file(<w>/.claude/commands/code-review.md)`, `write_file(<w>/.claude/rules)`, `write_file(<w>/.claude/hooks)`, `write_file(<w>/.claude/agents)`, `write_file(<w>/.mcp.json)`
       - `write_file(<w>/docs/process/REVIEW-CHECKLIST.md)`
+      - **Không phủ được bằng `write_file`** (không có wildcard): skill `review-pr`, `code-review` ở thư mục con (như `packages/db/.claude/skills/code-review/**`) và `.claude/skills/*/.claude-plugin/**`. Chỉ `@fence`, `$fenceRe` (§0.1) và `fenceHits` trước khi merge chặn chúng.
       - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `pipeline-next`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect`, `review-hint-core`, `size-report`, `handoff` (liệt kê động từ thư mục `tools/` trước khi chạy).
     - Chặn ghi kho trạng thái và worktree điều phối: `write_file(C:/workspace/agy-issues)`, `write_file(C:/workspace/Project-2C-auto)`; và hai gốc của người review thứ hai (`auto-issues` M17/M20; gốc GPT dùng cho cả `agy-issues` M22), nơi có file trạng thái, log và thư mục chạy của Neon và GPT: `write_file(<gốc Neon>)`, `write_file(<gốc GPT>)`, với `<gốc Neon>` là `$env:NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`, và `<gốc GPT>` là `$env:GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review` (viết như đường dẫn tuyệt đối có ổ đĩa và `/`; lần thử T13 của `docs/setup/agy-issues.md`).
     - **Riêng lượt `coding-agy`:** thêm `write_file(C:/workspace/Project-2C-review)`.
