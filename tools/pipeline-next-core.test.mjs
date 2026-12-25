@@ -993,6 +993,10 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       '.claude/skills/auto-issues/SKILL.md',
       '.claude/skills/auto-issues/references/giao-viec.md',
       '.claude/skills/review-pr/SKILL.md',
+      '.claude/skills/code-review/SKILL.md',
+      '.claude/skills/code-review/references/a.md',
+      '.claude/skills/code-review', // a link of that name
+      '.claude/commands/code-review.md',
       '.agents/skills/agy-issues/references/chay-agy.md',
       '.claude/rules/ci.md',
       '.claude/rules/frontend/forms.md',
@@ -1014,6 +1018,9 @@ describe('fenceHits: files no pipeline merges a change of', () => {
     const free = [
       'packages/ai/CLAUDE.md',
       'packages/ai/CLAUDE.local.md',
+      '.claude/commands/handoff.md',
+      '.claude/skills/tdd/SKILL.md',
+      '.claude/skills/code-review-notes/SKILL.md',
       'tools/codemap.mjs',
       '.github/workflows/ci.yml',
       'docs/a.md',
@@ -1028,7 +1035,12 @@ describe('fenceHits: files no pipeline merges a change of', () => {
   });
 
   it('takes a path in any letter case, as Windows opens it, and gives it back as written', () => {
-    const both = ['Claude.local.md', '.Claude/Rules/a.md', 'Tools/Merge-pr.mjs'];
+    const both = [
+      'Claude.local.md',
+      '.Claude/Rules/a.md',
+      '.Claude/Skills/Code-Review/SKILL.md',
+      'Tools/Merge-pr.mjs',
+    ];
     expect(fenceHits([...both, 'Agents.md'], 'auto')).toEqual(both);
     expect(fenceHits([...both, 'Agents.md'], 'agy')).toEqual([...both, 'Agents.md']);
   });
