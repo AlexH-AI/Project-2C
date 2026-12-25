@@ -1789,7 +1789,7 @@ test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, th
       'Update the app, then import again.',
     ],
     ['euro.p2cbackup', euro, 'The file uses EUR; the open data uses USD'],
-    ['big.p2cbackup', '{}', 'A Heritas L-CRM backup is much smaller'],
+    ['big.p2cbackup', '{}', 'The file may be a backup of a large set of data'],
   ] as const) {
     await chooseBackup(page, file, body);
     await expect(refused.getByRole('alert')).toContainText(reason);

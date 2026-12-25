@@ -92,6 +92,32 @@ export function exportBackup(db: Database): string {
 }
 
 /**
+ * The bytes the file of `exportBackup` has at least, counted by SQLite without a row leaving it: an
+ * export over the limit is refused by it before the file is built (ADR-0020, decision 2). Never
+ * more than the file has, so it refuses none the limit lets through (DR6-179): the characters JSON
+ * escapes count as the one they are, and the envelope and the commas between rows not at all.
+ */
+export function leastBackupBytes(db: Database): number {
+  let bytes = 0;
+  for (const table of dataTables(db.sqlite)) {
+    const columns = columnsOf(db.sqlite, table);
+    // The braces, and each name with its quotes and colon, the commas between.
+    const names = columns.reduce((sum, c) => sum + c.name.length + 3, 0);
+    const row = 2 + names + columns.length - 1;
+    const cells = columns.map((c) => leastCellBytes(quote(c.name))).join(' + ');
+    const result = db.sqlite.exec(
+      `SELECT count(*) * ${row} + coalesce(sum(${cells}), 0) FROM ${quote(table)}`,
+    );
+    bytes += Number(result[0]!.values[0]![0]);
+  }
+  return bytes;
+}
+
+/** SQL: the least bytes of a cell in JSON. A text has two quotes; `null` is four letters. */
+const leastCellBytes = (cell: string) =>
+  `CASE typeof(${cell}) WHEN 'text' THEN octet_length(${cell}) + 2 WHEN 'null' THEN 4 WHEN 'integer' THEN length(${cell}) ELSE 1 END`;
+
+/**
  * Builds a database at the file's schema version, loads the rows, runs the migrations the file is
  * missing, then checks every value (`validateBackupValues`) and the rules across tables
  * (`validateBackupInvariants`), the fees by the cap of the file's currency (ADR-0018 §3). Rejects

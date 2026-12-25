@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Locator, type Page } from './fixtures';
 import {
   addKycNote,
   asExe,
@@ -13,8 +13,10 @@ import {
   panelOf,
   pickScope,
   pressButton,
+  readFit,
   recordMoves,
   scopePill,
+  scrolls,
   tabKey,
   useOpenCode,
   vietnameseTextOn,
@@ -259,6 +261,55 @@ test('a backup in another currency names both; Quay lại bước Tiền tệ ke
   await goOn(page, 'Get started');
   await expect(page.getByRole('main')).toContainText('Horizon');
   await expect(page.getByRole('main')).toContainText('$');
+});
+
+test('a file over 100 MB is refused unread at the data step, with the way for large data; the English fits the smallest window (ADR-0020)', async ({
+  page,
+}) => {
+  // Over the limit by its size alone, as backup.spec.ts makes one.
+  await page.addInitScript(() => {
+    const size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size')!.get!;
+    Object.defineProperty(Blob.prototype, 'size', {
+      configurable: true,
+      get(this: Blob) {
+        return this instanceof File && this.name === 'big.p2cbackup'
+          ? 100 * 1024 * 1024 + 1
+          : (size.call(this) as number);
+      },
+    });
+    const text = Blob.prototype.text;
+    Blob.prototype.text = function (this: Blob) {
+      document.body.dataset.textCalls = String(Number(document.body.dataset.textCalls ?? 0) + 1);
+      return text.call(this);
+    };
+  });
+  const big = { name: 'big.p2cbackup', buffer: Buffer.from('{}') };
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await gotoSetup(page);
+  await button(page, 'Tiếp tục').click();
+  await goOn(page, 'Tiếp tục');
+  await radio(page, /^File backup/).click();
+  await choose(page, 'Chọn file…', big);
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('File lớn hơn 100 MB, app không đọc');
+  await expect(alert).toContainText(
+    /có thể là backup của dữ liệu lớn.* thư mục backups .* project2c\.db .* Chưa có gì thay đổi\./,
+  );
+  await expect(button(page, 'Bắt đầu')).toHaveAttribute('aria-disabled', 'true');
+
+  await gotoSetup(page);
+  await toUsdBackup(page);
+  await choose(page, 'Choose file…', big);
+  await expect(alert).toContainText('The file is larger than 100 MB; the app does not read it');
+  await expect(alert).toContainText(
+    /may be a backup of a large set of data.* backups folder .* project2c\.db .* Nothing has changed\./,
+  );
+  const found: Record<string, string[]> = {};
+  const sideways = async (box: Locator) => ((await scrolls(box)) ? ['scrolls sideways'] : []);
+  await readFit(page, found, 'a file refused', alert, sideways);
+  expect(found).toEqual({ 'win a file refused': [], 'mac a file refused': [] });
+  await expect(button(page, 'Choose another file')).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.body.dataset.textCalls)).toBeUndefined();
 });
 
 test('going back keeps each step’s choice, the step shown is marked, and the whole setup goes by keys', async ({

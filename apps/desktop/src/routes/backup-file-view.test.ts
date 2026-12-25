@@ -1,7 +1,7 @@
 import { backupTooLarge, DbError, MAX_BACKUP_BYTES, MAX_BACKUP_MB } from '@p2c/db';
 import { describe, expect, it } from 'vitest';
 import type { ExportedBackup } from '../data/app-data';
-import { t } from '../i18n';
+import { t, tIn } from '../i18n';
 import { createBackgroundJobs } from '../shell/background-jobs';
 import {
   backupBlock,
@@ -73,6 +73,24 @@ describe('refusedDialog (10b)', () => {
       message: 'settings.backup.invalid',
       startOver: false,
     });
+  });
+
+  it('a file over the limit: large data goes by a .db copy, which replaces all the data here (ADR-0020)', () => {
+    const { help, params } = refusedDialog(backupTooLarge());
+    const vietnamese = tIn('vi', help, params);
+    expect(vietnamese).toContain('có thể là backup của dữ liệu lớn');
+    expect(vietnamese).toContain('thư mục backups của thư mục dữ liệu');
+    expect(vietnamese).toContain('project2c.db');
+    expect(vietnamese).toContain('thay toàn bộ dữ liệu đang có ở máy này');
+    expect(vietnamese).toMatch(/ Dữ liệu hiện tại không bị đổi\.$/);
+    expect(vietnamese).not.toContain('nhỏ hơn');
+    const english = tIn('en', help, params);
+    expect(english).toContain('may be a backup of a large');
+    expect(english).toContain('backups folder of the data folder');
+    expect(english).toContain('project2c.db');
+    expect(english).toContain('replaces all the data on this computer');
+    expect(english).toMatch(/ Your current data has not changed\.$/);
+    expect(english).not.toContain('smaller');
   });
 });
 

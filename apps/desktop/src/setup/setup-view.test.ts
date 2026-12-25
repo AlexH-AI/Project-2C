@@ -1,6 +1,7 @@
 import { DbError } from '@p2c/db';
 import { describe, expect, it } from 'vitest';
 import type { BackupPreview } from '../data/app-data';
+import { tIn } from '../i18n';
 import {
   DOUBLE_PRESS_MS,
   back,
@@ -256,6 +257,22 @@ describe('a file the data step refuses says why, by its code', () => {
       help: { key: 'setup.file.invalidHelp' },
       toCurrency: false,
     });
+  });
+
+  it('too large: the file may be a backup of large data, which goes by a .db copy (ADR-0020)', () => {
+    const { help } = refusalOf(new DbError('BACKUP_TOO_LARGE', { limitMb: 100 }), 'vi');
+    const vietnamese = tIn('vi', help.key, help.params);
+    expect(vietnamese).toContain('có thể là backup của dữ liệu lớn');
+    expect(vietnamese).toContain('thư mục backups của thư mục dữ liệu');
+    expect(vietnamese).toContain('project2c.db');
+    expect(vietnamese).toMatch(/ Chưa có gì thay đổi\.$/);
+    expect(vietnamese).not.toContain('nhỏ hơn');
+    const english = tIn('en', help.key, help.params);
+    expect(english).toContain('may be a backup of a large');
+    expect(english).toContain('backups folder of the data folder');
+    expect(english).toContain('project2c.db');
+    expect(english).toMatch(/ Nothing has changed\.$/);
+    expect(english).not.toContain('smaller');
   });
 
   it('a read that failed, not the file: says so', () => {

@@ -1709,7 +1709,7 @@ export const vi = {
   // The title of a file too new or too large is that of Settings → Data (`settings.backup.*`).
   'setup.file.tooNewHelp': 'Cập nhật app rồi chọn lại file. Chưa có gì thay đổi.',
   'setup.file.tooLargeHelp':
-    'Backup của app nhỏ hơn nhiều: kiểm tra lại file đã chọn. Chưa có gì thay đổi.',
+    'File có thể là backup của dữ liệu lớn mà app chưa nhập được từ file .p2cbackup. Muốn dùng dữ liệu đó: lấy bản .db mới nhất trong thư mục backups của thư mục dữ liệu ở máy đã xuất file, đóng app ở máy này, chép bản đó thành project2c.db của thư mục dữ liệu ở máy này (thay file đang có, nếu có), rồi mở lại app. Chưa có gì thay đổi.',
   'setup.file.readFailed': 'Chưa đọc được file',
   'setup.file.readFailedHelp': 'Chọn lại file để thử lại. Chưa có gì thay đổi.',
   'setup.back': 'Quay lại',
@@ -1788,8 +1788,9 @@ export const vi = {
   'settings.backup.tooNew': 'File tạo từ bản app mới hơn (schema v{version}, app này v{supported})',
   'settings.backup.tooNewHelp': 'Cập nhật app rồi nhập lại. Dữ liệu hiện tại không bị đổi.',
   'settings.backup.tooLarge': 'File lớn hơn {limitMb} MB, app không đọc',
+  // ADR-0020, decision 2: the way over the limit until B3, as `settings.backup.exportTooLarge` says it.
   'settings.backup.tooLargeHelp':
-    'Backup của Heritas L-CRM nhỏ hơn nhiều: kiểm tra lại file đã chọn. Dữ liệu hiện tại không bị đổi.',
+    'File có thể là backup của dữ liệu lớn mà app chưa nhập được từ file .p2cbackup. Muốn dùng dữ liệu đó: lấy bản .db mới nhất trong thư mục backups của thư mục dữ liệu ở máy đã xuất file, đóng app ở máy này, rồi chép bản đó thành project2c.db của thư mục dữ liệu ở máy này. Cách này thay toàn bộ dữ liệu đang có ở máy này. Dữ liệu hiện tại không bị đổi.',
   'settings.backup.invalid': 'File hỏng hoặc không phải backup Heritas L-CRM',
   // ADR-0018 §7, mockup ngon-ngu-tien-te.html: a valid file of another currency; {file}, {expected}
   // as `currencyName` writes them. The dialog offers "Thiết lập lại…" (G-09a, `refusedDialog`).

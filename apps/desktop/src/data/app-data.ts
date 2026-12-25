@@ -12,6 +12,7 @@ import {
   getCurrency,
   getSetting,
   importBackup,
+  leastBackupBytes,
   MAX_BACKUP_BYTES,
   openDatabase,
   purgeTrash,
@@ -818,6 +819,9 @@ async function launch(options: OpenAppDataOptions, waits: boolean): Promise<Star
     },
     counts: () => countRecords(db),
     async exportBackup() {
+      // Data sure to be over the limit: refused before its file is built, which at 160 MB took 3.3 s
+      // and 1.45 GB of memory (ADR-0020). Closer to the limit, the file is built and measured below.
+      if (leastBackupBytes(db) > MAX_BACKUP_BYTES) throw backupTooLarge();
       const name = `project2c-${localFileStamp(clock())}.p2cbackup`;
       const text = exportBackup(db);
       const bytes = new TextEncoder().encode(text);

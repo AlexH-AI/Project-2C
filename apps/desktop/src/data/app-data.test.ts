@@ -800,6 +800,25 @@ describe('reloadDemoData', () => {
     expect(teamNames(await openDatabase({ bytes: saves.at(-1) }))).toEqual(['Seed 27/09/2026']);
   });
 
+  it('never counts the replaced database as unsaved: a late write to it that finds no room for its file (T-670)', async () => {
+    const { storage, saves } = memoryStorage();
+    const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
+    const before = app.db();
+    const late = vi.fn(() => {
+      noRoomForAFile();
+      createTeam(before, { name: 'Stale' });
+      vi.unstubAllGlobals();
+    });
+    app.subscribe(late);
+
+    await app.reloadDemoData();
+    await app.saves.idle();
+
+    expect(late).toHaveReturnedTimes(1);
+    expect(app.saves.status()).toMatchObject({ failed: false, error: undefined });
+    expect(teamNames(await openDatabase({ bytes: saves.at(-1) }))).toEqual(['Seed 27/09/2026']);
+  });
+
   it('closes the replaced database once the screens moved to the new one', async () => {
     const { storage } = memoryStorage();
     const app = await openAppData({ storage, today: () => TODAY, seed: fakeSeed });
@@ -1506,6 +1525,7 @@ describe('the data file card', () => {
         error: OUT_OF_MEMORY,
         lastSave,
       });
+      expect(app.saves.status().error).toBe(OUT_OF_MEMORY);
 
       await expect(app.saves.flush()).rejects.toThrow('SAVE_FAILED');
       expect(app.saves.status().error).toBe(OUT_OF_MEMORY);
@@ -1536,6 +1556,10 @@ describe('the data file card', () => {
     expect([saves.length, app.saves.failed()]).toEqual([2, false]);
     const saved = await openDatabase({ bytes: saves[1] });
     expect(teamNames(saved)).toEqual(['Hừng Đông', 'Sao Mai', 'Seed 27/09/2026']);
+
+    // Nothing is left unsaved: closing the app writes nothing again.
+    await app.saves.flush();
+    expect([saves.length, app.saves.failed()]).toEqual([2, false]);
   });
 
   it('counts a replace as saving until the new data is saved, so a flush waits for it (review of PR 125)', async () => {
@@ -1706,6 +1730,24 @@ describe('backup files', () => {
     expect(refused).toMatchObject({ code: 'BACKUP_TOO_LARGE', params: { limitMb: 100 } });
     expect(exports).toHaveLength(1);
     expect(t('settings.backup.exportTooLarge', (refused as DbError).params)).toContain('100 MB');
+  }, 60_000);
+
+  it('refuses data sure to be over the limit before it builds the file, and writes none (ADR-0020)', async () => {
+    const { storage, exports } = memoryStorage();
+    const name = 'ộ'.repeat(Math.ceil(MAX_BACKUP_BYTES / 3));
+    const app = await openAppData({ storage, clock, seed: (db) => createTeam(db, { name }) });
+    await app.saves.idle();
+    const stringify = vi.spyOn(JSON, 'stringify');
+    onTestFinished(() => stringify.mockRestore());
+
+    const refused = await app.exportBackup().catch((error: unknown) => error);
+
+    const built = stringify.mock.calls.length;
+    app.db().sqlite.close();
+    expect(refused).toBeInstanceOf(DbError);
+    expect(refused).toMatchObject({ code: 'BACKUP_TOO_LARGE', params: { limitMb: 100 } });
+    expect(built).toBe(0);
+    expect(exports).toHaveLength(0);
   }, 60_000);
 
   it('reads a backup without touching the current data, and counts both', async () => {

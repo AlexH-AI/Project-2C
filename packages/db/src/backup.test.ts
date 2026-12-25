@@ -1,4 +1,4 @@
-import { calendarDate, normalizeNote, normalizeText } from '@p2c/domain';
+import { calendarDate, maxTarget, normalizeNote, normalizeText } from '@p2c/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { listAppointments, recordMeetingOutcome, scheduleAppointment } from './appointments';
 import {
@@ -6,6 +6,7 @@ import {
   backupTooLarge,
   exportBackup,
   importBackup,
+  leastBackupBytes,
   MAX_BACKUP_BYTES,
   MAX_BACKUP_MB,
 } from './backup';
@@ -15,7 +16,7 @@ import {
   softDeleteCustomer,
   updateCustomerProfile,
 } from './customers';
-import { openDatabase } from './database';
+import { openDatabase, type Database } from './database';
 import { DbError } from './errors';
 import { addKycNote, recordKycNote } from './kyc';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS } from './migrations';
@@ -204,6 +205,77 @@ describe('exportBackup', () => {
     expect((JSON.parse(exportBackup(db)) as BackupJson).exportedAt).toBe(
       '2026-09-30T07:45:00.001Z',
     );
+  });
+});
+
+// ADR-0020, decision 2: an export refuses by this number before it builds the file, so a number over
+// the file's own bytes would refuse a file the limit lets through (DR6-179).
+describe('leastBackupBytes', () => {
+  const bytesOf = (db: Database) => new TextEncoder().encode(exportBackup(db)).byteLength;
+
+  it(
+    'is at most the bytes of the file, and at least 99 % of them on the simulated data',
+    async () => {
+      const db = await openDatabase({ now: exportClock });
+      seedDemoData(db, { anchorDate: calendarDate(2026, 9, 15), seed: 1 });
+
+      const least = leastBackupBytes(db);
+
+      const real = bytesOf(db);
+      expect(least).toBeLessThanOrEqual(real);
+      expect(least).toBeGreaterThanOrEqual(real * 0.99);
+    },
+    SLOW,
+  );
+
+  /** What the file has over the number. */
+  const over = (db: Database) => bytesOf(db) - leastBackupBytes(db);
+
+  it('holds for a database with no row but its settings', async () => {
+    const db = await openDatabase();
+    expect(listTeams(db)).toEqual([]);
+
+    expect(over(db)).toBeGreaterThanOrEqual(0);
+  });
+
+  it.each([
+    ['Vietnamese and an emoji', 'Gặp chị Hường ở Quận 1 🙂', 0],
+    ['double quotes', 'Chị nói "để xem"', 2],
+    ['a backslash', 'C:\\Hồ sơ', 1],
+    ['line breaks and a tab', 'Dòng 1\nDòng 2\r\n\tDòng 3', 4],
+    ['control characters', 'a\u0001b\u001f', 10],
+  ])('counts a text with %s, short of the file by its escapes only', async (_, note, escapes) => {
+    const db = await small();
+    const before = over(db);
+    expect(before).toBeGreaterThanOrEqual(0);
+
+    db.sqlite.run('UPDATE appointments SET note = ?', [note]);
+
+    expect(JSON.parse(exportBackup(db))).toMatchObject({ tables: { appointments: [{ note }] } });
+    expect(over(db) - before).toBe(escapes);
+  });
+
+  it.each([null, 0, -1, -1_250_000, maxTarget('VND'), Number.MAX_SAFE_INTEGER])(
+    'counts a cell of %s as the file writes it',
+    async (value) => {
+      const db = await small();
+      const before = over(db);
+
+      db.sqlite.run('UPDATE appointments SET expected_case_size = ?', [value]);
+
+      const cell = { expected_case_size: value };
+      expect(JSON.parse(exportBackup(db))).toMatchObject({ tables: { appointments: [cell] } });
+      expect(over(db)).toBe(before);
+    },
+  );
+
+  it('counts one more row, deleted too, short of the file by the comma before it only', async () => {
+    const db = await small();
+    const before = over(db);
+
+    softDeleteTeam(db, createTeam(db, { name: 'Bình Minh' }).id);
+
+    expect(over(db)).toBe(before + 1);
   });
 });
 
