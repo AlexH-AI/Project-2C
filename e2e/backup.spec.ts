@@ -427,6 +427,10 @@ test('refuses a file over 100 MB without reading it', async ({ page }) => {
 
   const dialog = page.getByRole('dialog', { name: 'Không nhập được file' });
   await expect(dialog.getByRole('alert')).toContainText('File lớn hơn 100 MB, app không đọc');
+  // ADR-0020: the way for a backup of large data, a `.db` copy put in place by hand.
+  await expect(dialog.getByRole('alert')).toContainText(
+    /có thể là backup của dữ liệu lớn.* thư mục backups .* project2c\.db .* thay toàn bộ dữ liệu đang có ở máy này\. Dữ liệu hiện tại không bị đổi\.$/,
+  );
   expect(await page.evaluate(() => document.body.dataset.textCalls)).toBeUndefined();
 });
 

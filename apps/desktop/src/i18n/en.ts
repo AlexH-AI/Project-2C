@@ -1092,7 +1092,7 @@ export const en: EnglishMessages = {
     'Only .p2cbackup files exported by Heritas L-CRM can be used. Nothing has changed.',
   'setup.file.tooNewHelp': 'Update the app, then choose the file again. Nothing has changed.',
   'setup.file.tooLargeHelp':
-    'A backup of the app is much smaller: check the file you chose. Nothing has changed.',
+    'The file may be a backup of a large set of data, which the app cannot import from a .p2cbackup file yet. To use that data: on the computer that exported the file, take the newest .db copy in the backups folder of the data folder; close the app on this computer, copy that file to the data folder here as project2c.db (over the one there, if any), then open the app again. Nothing has changed.',
   'setup.file.readFailed': 'Could not read the file',
   'setup.file.readFailedHelp': 'Choose the file again to try again. Nothing has changed.',
   'setup.back': 'Back',
@@ -2199,7 +2199,7 @@ export const en: EnglishMessages = {
   'settings.backup.tooNewHelp':
     'Update the app, then import again. Your current data has not changed.',
   'settings.backup.tooLargeHelp':
-    'A Heritas L-CRM backup is much smaller: check the file you chose. Your current data has not changed.',
+    'The file may be a backup of a large set of data, which the app cannot import from a .p2cbackup file yet. To use that data: on the computer that exported the file, take the newest .db copy in the backups folder of the data folder; close the app on this computer, then copy that file over project2c.db in the data folder here. This replaces all the data on this computer. Your current data has not changed.',
   'settings.backup.invalid': 'The file is damaged or not a Heritas L-CRM backup',
   'settings.backup.invalidHelp':
     'Only .p2cbackup files exported by Heritas L-CRM are accepted (not the .p2backup files of Project-2). Your current data has not changed.',

@@ -6,6 +6,7 @@ export {
   backupTooLarge,
   exportBackup,
   importBackup,
+  leastBackupBytes,
   MAX_BACKUP_BYTES,
   MAX_BACKUP_MB,
 } from './backup';
