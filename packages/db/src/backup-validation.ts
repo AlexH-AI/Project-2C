@@ -301,6 +301,10 @@ function follows(previous: Row, next: Row): boolean {
   if (next.from_stage !== previous.to_stage || (next.date as string) < (previous.date as string)) {
     return false;
   }
+  return allowedMove(next);
+}
+
+function allowedMove(next: Row): boolean {
   try {
     assertValidTransition(next.from_stage as CustomerStage, next.to_stage as CustomerStage);
     return true;
@@ -313,7 +317,8 @@ function follows(previous: Row, next: Row): boolean {
  * Rule 4: a transition caused by a meeting carries its customer, even withdrawn, since restoring
  * the meeting gives it back (DR6-71); a live one carries its day and stage after too, and the
  * meeting is live: deleting an appointment withdraws its transition (D7). A live meeting that moved
- * no stage kept one the customer was in that day (`stagesOfDay`, T-232).
+ * no stage kept one the customer was in that day (`stagesOfDay`, T-232). A withdrawn one is an
+ * allowed move of an appointment with an outcome, as the commands withdraw no other (T-692).
  */
 function meetingRule(appointments: Map<unknown, Row>, transitions: Row[]): Rule | null {
   const elsewhere = transitions.some(
@@ -322,6 +327,11 @@ function meetingRule(appointments: Map<unknown, Row>, transitions: Row[]): Rule 
       appointments.get(t.appointment_id)?.customer_id !== t.customer_id,
   );
   if (elsewhere) return 4;
+  const withdrawn = transitions.filter((t) => t.appointment_id !== null && t.deleted_at !== null);
+  const undone = withdrawn.every(
+    (t) => allowedMove(t) && isOutcomeStatus(String(appointments.get(t.appointment_id)!.status)),
+  );
+  if (!undone) return 4;
   const live = transitions.filter((t) => t.deleted_at === null);
   const caused = live.filter((t) => t.appointment_id !== null);
   const moved = new Set(caused.map((t) => t.appointment_id));
@@ -337,10 +347,14 @@ function meetingRule(appointments: Map<unknown, Row>, transitions: Row[]): Rule 
     if (!stages.includes(a.stage_after as CustomerStage)) return 4;
   }
   const once = moved.size === caused.length;
-  const matching = caused.every((t) => {
+  // One withdrawn before the deletion was by an edit of the outcome: its stage and day may differ.
+  const byDeletion = withdrawn.filter(
+    (t) => t.deleted_at === appointments.get(t.appointment_id)!.deleted_at,
+  );
+  const matching = [...caused, ...byDeletion].every((t) => {
     const a = appointments.get(t.appointment_id)!;
     return (
-      a.deleted_at === null &&
+      a.deleted_at === t.deleted_at &&
       a.status === 'MET' &&
       a.stage_after === t.to_stage &&
       a.date === t.date

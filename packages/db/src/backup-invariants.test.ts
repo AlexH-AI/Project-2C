@@ -402,6 +402,14 @@ describe('importBackup — rules across tables', () => {
       },
     ],
     [
+      'a transition withdrawn before its appointment, since cancelled, was deleted',
+      (b, ids) => {
+        transition(b, ids.hoa, 2).deleted_at = DELETED;
+        const deleted = row(b, 'appointments', (a) => a.customer_id === ids.hoa);
+        Object.assign(deleted, { status: 'CANCELLED', stage_after: null });
+      },
+    ],
+    [
       'a deleted TL next to the live TL of the team',
       (b, ids) => person(b, ids.tl, { id: 'old-tl', name: 'Cũ', deleted_at: DELETED }),
     ],
@@ -458,14 +466,14 @@ describe('importBackup — rules across tables', () => {
         b.tables.appointments!.push({ ...cancelled, rescheduled_from_id: null });
       },
     ],
-    [
-      'a cancelled appointment with a next step',
+    ...['CANCELLED', 'NO_SHOW'].map((status): [string, (b: BackupJson, ids: Ids) => void] => [
+      `a ${status} appointment with a next step`,
       (b) =>
         Object.assign(
           row(b, 'appointments', (a) => a.status === 'SCHEDULED'),
-          { status: 'CANCELLED', next_step: 'Gặp lại' },
+          { status, next_step: 'Gặp lại' },
         ),
-    ],
+    ]),
     [
       'a discovery analysis whose actions only name missing hạng mục',
       (b, ids) => {
@@ -639,6 +647,42 @@ describe('importBackup — rules across tables', () => {
       '4: a withdrawn transition caused by another customer’s appointment (DR6-71)',
       (b, ids) => (transition(b, ids.hoa, 2).appointment_id = ids.met),
     ],
+    // T-692: the app withdraws only what an outcome moved, so an appointment without one has none.
+    ...['SCHEDULED', 'RESCHEDULED'].map((status): [string, (b: BackupJson, ids: Ids) => void] => [
+      `4: a withdrawn transition of a ${status} appointment`,
+      (b, ids) => {
+        const { id } = row(b, 'appointments', (a) => a.status === status);
+        const move = { ...transition(b, ids.lan, 2), id: 'withdrawn', seq: 4 };
+        b.tables.stage_transitions!.push({ ...move, appointment_id: id, deleted_at: DELETED });
+      },
+    ]),
+    // What the deletion withdrew is the move of the meeting as it was deleted.
+    ...(
+      [
+        ['a cancelled appointment', { status: 'CANCELLED', stage_after: null }],
+        ['a missed appointment', { status: 'NO_SHOW', stage_after: null }],
+        ['a meeting with another stage after', { stage_after: 'N3' }],
+        ['a meeting on another day', { date: '2026-09-06' }],
+      ] as const
+    ).map(([what, changes]): [string, (b: BackupJson, ids: Ids) => void] => [
+      `4: a transition withdrawn by the deletion of ${what}`,
+      (b, ids) =>
+        Object.assign(
+          row(b, 'appointments', (a) => a.customer_id === ids.hoa),
+          changes,
+        ),
+    ]),
+    // As a live one (rule 3): never to the stage it came from, nor a closed customer to N1.
+    ...[
+      ['N3', 'N3'],
+      ['LOST', 'N1'],
+    ].map(([from_stage, to_stage]): [string, (b: BackupJson, ids: Ids) => void] => [
+      `4: a withdrawn transition from ${from_stage} to ${to_stage}`,
+      (b, ids) => {
+        Object.assign(transition(b, ids.hoa, 2), { from_stage, to_stage });
+        row(b, 'appointments', (a) => a.customer_id === ids.hoa).stage_after = to_stage;
+      },
+    ]),
     [
       '4: a live transition caused by a deleted appointment (D7)',
       (b, ids) =>
@@ -742,6 +786,8 @@ describe('importBackup — rules across tables', () => {
       (b, ids) => {
         const other = row(b, 'appointments', (a) => a.customer_id === ids.hoa);
         Object.assign(other, { status: 'RESCHEDULED', stage_after: null, next_step: null });
+        // Never met, so it moved no stage for its deletion to withdraw (rule 4).
+        remove(b, 'stage_transitions', (t) => t.appointment_id === other.id);
         row(b, 'appointments', (a) => a.rescheduled_from_id !== null).rescheduled_from_id =
           other.id;
       },
@@ -1490,12 +1536,16 @@ describe('restoring a deleted record dated after today', () => {
   it('refuses a meeting held or missed after today, and restores one held today', async () => {
     const met =
       (date: string, status = 'MET') =>
-      (backup: BackupJson, ids: Ids) =>
+      (backup: BackupJson, ids: Ids) => {
         Object.assign(
           row(backup, 'appointments', (a) => a.customer_id === ids.hoa),
           { date, status },
           status === 'MET' ? {} : { stage_after: null, next_step: null },
         );
+        // What its deletion withdrew is its own move (rule 4): on its day, none when missed.
+        if (status === 'MET') transition(backup, ids.hoa, 2).date = date;
+        else remove(backup, 'stage_transitions', (t) => t.customer_id === ids.hoa && t.seq === 2);
+      };
     for (const [date, status] of [
       [TOMORROW, 'MET'],
       [TOMORROW, 'NO_SHOW'],
