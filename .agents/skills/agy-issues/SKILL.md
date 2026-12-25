@@ -36,7 +36,7 @@ Mọi quy tắc khác của `CLAUDE.md` giữ nguyên: quy trình một task, re
 
 - pipeline `auto-issues` và công cụ nền: `.claude/skills/auto-issues/**`, `tools/auto-wait*`, `tools/pipeline-next*`, `tools/neon-review*`, `tools/git-files*`;
 - cổng merge và các module import: `tools/merge-pr*`, `tools/pr-status*`, `tools/pr-core*`, `tools/session-core*`, `tools/session-io*`;
-- cổng review: `.claude/skills/review-pr/**`, `.claude/skills/code-review/**`, `.claude/commands/code-review.md`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/**`, `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, `tools/review-hint-core*`;
+- cổng review: `.claude/skills/review-pr/**`, `.claude/skills/code-review/**`, `.claude/commands/code-review.md`, `docs/process/REVIEW-CHECKLIST.md`, `.claude/rules/**`, `tools/notes-for*`, `tools/notes-core*`, `tools/notes-collect*`, `tools/review-hint-core*`, `tools/size-report*`;
 - luật chung và cài đặt Claude Code: `CLAUDE.md`, `CLAUDE.local.md` ở gốc repo, `.claude/CLAUDE.md` (`CLAUDE.md` của từng package **không** tính), `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/**` và `tools/handoff*` (hook gọi), `.claude/agents/**`, `.mcp.json` ở gốc repo;
 - phần riêng của `agy-issues` và file `agy` tự nạp lúc khởi động (M19; `docs/setup/neon-review.md` lần Q2, Q5, Q8; tài liệu `agy-customizations/SKILL.md`): `AGENTS.md`, `GEMINI.md`, `.agent/**`, `.agents/**`, `_agent/**`, `_agents/**` ở gốc repo (gồm chính `.agents/skills/agy-issues/**`).
 

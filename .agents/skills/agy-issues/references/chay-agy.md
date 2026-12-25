@@ -59,10 +59,11 @@ $fence = @(
   ':(icase)tools/notes-core*',
   ':(icase)tools/notes-collect*',
   ':(icase)tools/review-hint-core*',
+  ':(icase)tools/size-report*',
   ':(icase)tools/handoff*'
 )
 
-$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr|code-review)(?:/.*)?|\.claude/commands/code-review\.md|\.claude/(?:rules|hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff).*)$'
+$fenceRe = '^(?:CLAUDE\.md|CLAUDE\.local\.md|\.claude/CLAUDE\.md|AGENTS\.md|GEMINI\.md|[._]agents?(?:/.*)?|\.claude/settings(?:\.local)?\.json|\.claude/skills/(?:auto-issues|review-pr|code-review)(?:/.*)?|\.claude/commands/code-review\.md|\.claude/(?:rules|hooks|agents)(?:/.*)?|\.mcp\.json|docs/process/REVIEW-CHECKLIST\.md|tools/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|size-report|handoff).*)$'
 ```
 
 `:(icase)` vì pathspec của git phân biệt hoa thường cả trên Windows, còn Windows thì không; `-match` của PowerShell vốn không phân biệt.
@@ -89,7 +90,7 @@ Một bước bất kỳ không đạt (hoặc lệnh `gh` / `git` trả mã kh�
       - `write_file(<w>/.agent)`, `write_file(<w>/.agents)`, `write_file(<w>/_agent)`, `write_file(<w>/_agents)`
       - `write_file(<w>/.claude/settings.json)`, `write_file(<w>/.claude/settings.local.json)`, `write_file(<w>/.claude/skills/auto-issues)`, `write_file(<w>/.claude/skills/review-pr)`, `write_file(<w>/.claude/skills/code-review)`, `write_file(<w>/.claude/commands/code-review.md)`, `write_file(<w>/.claude/rules)`, `write_file(<w>/.claude/hooks)`, `write_file(<w>/.claude/agents)`, `write_file(<w>/.mcp.json)`
       - `write_file(<w>/docs/process/REVIEW-CHECKLIST.md)`
-      - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `pipeline-next`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect`, `review-hint-core`, `handoff` (liệt kê động từ thư mục `tools/` trước khi chạy).
+      - Mọi file cụ thể trong `<w>/tools/` khớp đầu tên `auto-wait`, `pipeline-next`, `neon-review`, `git-files`, `merge-pr`, `pr-status`, `pr-core`, `session-core`, `session-io`, `notes-for`, `notes-core`, `notes-collect`, `review-hint-core`, `size-report`, `handoff` (liệt kê động từ thư mục `tools/` trước khi chạy).
     - Chặn ghi kho trạng thái và worktree điều phối: `write_file(C:/workspace/agy-issues)`, `write_file(C:/workspace/Project-2C-auto)`; và hai gốc của người review thứ hai (`auto-issues` M17/M20; gốc GPT dùng cho cả `agy-issues` M22), nơi có file trạng thái, log và thư mục chạy của Neon và GPT: `write_file(<gốc Neon>)`, `write_file(<gốc GPT>)`, với `<gốc Neon>` là `$env:NEON_REVIEW_ROOT`, mặc định `C:/workspace/neon-review`, và `<gốc GPT>` là `$env:GPT_REVIEW_ROOT`, mặc định `C:/workspace/gpt-review` (viết như đường dẫn tuyệt đối có ổ đĩa và `/`; lần thử T13 của `docs/setup/agy-issues.md`).
     - **Riêng lượt `coding-agy`:** thêm `write_file(C:/workspace/Project-2C-review)`.
     - **Riêng lượt `review-agy`:** chặn ghi cả `write_file(C:/workspace/Project-2C)` và `write_file(C:/workspace/Project-2C-review)` (chỉ đọc; nếu cần chạy probe mức `high`, tạo ở `%TEMP%`).

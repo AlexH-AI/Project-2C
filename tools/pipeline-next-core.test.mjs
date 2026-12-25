@@ -1013,6 +1013,7 @@ describe('fenceHits: files no pipeline merges a change of', () => {
       'tools/merge-pr.mjs',
       'tools/notes-collect-core.mjs',
       'tools/neon-review-prompt.txt',
+      'tools/size-report-core.mjs',
       'tools/handoff.mjs',
     ];
     const free = [

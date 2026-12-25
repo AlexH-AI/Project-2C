@@ -97,7 +97,7 @@ const FENCE = [
   /^\.claude\/(?:rules|hooks|agents)(?:\/|$)/i, // Claude Code loads these in a folder of it too
   /^\.mcp\.json$/i,
   /^docs\/process\/REVIEW-CHECKLIST\.md$/i,
-  /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|handoff)/i,
+  /^tools\/(?:auto-wait|pipeline-next|neon-review|git-files|merge-pr|pr-status|pr-core|session-core|session-io|notes-for|notes-core|notes-collect|review-hint-core|size-report|handoff)/i,
 ];
 const AGY_FENCE = [/^(?:AGENTS|GEMINI)\.md$/i, /^[._]agents?(?:\/|$)/i];
 
