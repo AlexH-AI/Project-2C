@@ -304,3 +304,7 @@ Khi ra Issue đợt 3, Owner chốt ngày 15/11/2026 ("Dừng ở review (Recomm
 - **§4, câu cuối** ("Test chấp nhận của Issue Mac-4 có bước này; hướng dẫn sử dụng (Mac-5) có một câu"): bước Keychain hỏi lại mật khẩu sau một bản build khác cần hai bản build, nên nằm ở dòng nghiệm thu `NT-MAC` của Mac-7 (#1332), không ở test chấp nhận của Mac-4 (#1329). Câu trong hướng dẫn sử dụng là việc của Mac-5b (#1331).
 - **§6, gạch "Hướng dẫn sử dụng cần phần này"** (Issue Mac-5; "Mac-5 chép lại lúc Owner tải bằng trình duyệt lần đầu"): Owner chép chữ hộp chặn của macOS 27 ở review Mac-3 (#1328), lúc tải `.dmg` bằng Safari; phần "Vẫn mở" của hướng dẫn sử dụng là việc của Mac-5b (#1331).
 - Không đổi quyết định hay cổng: chỉ đính chính chỗ làm.
+
+## Phụ lục — MacBook không làm máy dev thứ 3 (25/12/2026, #2113)
+
+Owner bỏ việc dựng MacBook làm máy dev, Mac-8 ([comment](https://github.com/AlexH-AI/Project-2C/issues/2113#issuecomment-8071262464)). Gạch "Macbook sẽ là dev machine thứ 3" của §1 hết hiệu lực; ở "Hệ quả", Mac-8 không làm nữa và `CLAUDE.md` giữ mục hai máy. Bản macOS, cách build bằng CI và nghiệm thu `NT-MAC` không đổi.

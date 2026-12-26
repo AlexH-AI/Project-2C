@@ -29,6 +29,7 @@ Claude Code and Neon (Gemini 4 Neon in Antigravity) write spec, code, tests, rev
 One line per decision about the product or the release, newest last, at most 300 characters: date · decision · link to the OWNER's comment · where the rule lives (ADR-0001 M23). The OWNER's words, the options dropped and the reasons stay in that GitHub comment; a process decision goes to an appendix of ADR-0001. Approving a table of Issues, the order of a queue, note labels or the size of a PR is not recorded here.
 
 - 2026-12-22 · The history of the decisions leaves this file and the feedback spec for `docs/state/archive/`; from now on the story stays on GitHub · https://github.com/AlexH-AI/Project-2C/issues/2037#issuecomment-7957403462 · ADR-0001 M23.
+- 2026-12-25 · The MacBook does not become a third dev machine (Mac-8 dropped); the Mac app still ships with the Windows one, built by CI · https://github.com/AlexH-AI/Project-2C/issues/2113#issuecomment-8071262464 · ADR-0019, appendix of 25/12/2026.
 
 **Decisions of 2026-09-26 to 2026-12-22** are kept word for word, with an index by date, in `docs/state/archive/project-state-quyet-dinh-2026-12-22.md`. A document that cites an entry of this file by one of those dates means that archive. A broad search skips the folder (`.ignore`): name it, e.g. `rg <word> docs/state/archive`.
 
