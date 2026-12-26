@@ -102,13 +102,13 @@ Phần G không nằm trong sáu điểm của §1: Owner thêm ngày 11–12/11
 1. Vòng ý tưởng UI/UX (§8), thử bản macOS (§9.3 bước 1), mockup G3 đợt a–g, golden B, D và ADR-0018, ADR-0019: xong ngày 14/11/2026.
 2. Issue code đợt 1 … 7 và các lần gom sổ tới 22/12/2026: đã tạo; đợt 7 xong ngày 19/12/2026. Nhật ký ở §10.1.
 3. Việc còn lại trước nghiệm thu: §10.1.
-4. Nghiệm thu bản mới trên Windows và Mac (phát hành cùng lúc) → đóng phase → G7 → phát hành v1.0 cho cả hai.
+4. Deep review lượt 7, đợt sửa và build bản mới (ADR-0001 M26, `docs/process/deep-review-luot-7.md`), rồi nghiệm thu bản mới trên Windows và Mac (phát hành cùng lúc) → đóng phase → G7 → phát hành v1.0 cho cả hai.
 
 ### 10.1 Lịch chạy: việc còn lại
 
 Nhật ký các đợt 1 … 7 (câu trả lời của Owner khi ra Issue, bảng hàng đợi, model từng đợt, các lần gom sổ) nằm nguyên văn, kèm mục lục, ở `docs/state/archive/spec-phan-hoi-lich-dot-2026-12-22.md`. Chỗ nào ghi "§10.1, đoạn …" hay "đợt N" thì đọc ở đó. Spec không ghi thêm nhật ký đợt (ADR-0001 phụ lục M23): thứ tự đang chạy ở HANDOFF, câu trả lời của Owner ở comment của Issue.
 
-**Ngày 26/12/2026: không còn việc code nào trước nghiệm thu**, tiếp theo là bước 4 của §10. T-694 (#2109) và T-695 (#2110) đã đóng; Mac-8 đã bỏ (§9.3).
+**Ngày 26/12/2026: hết hàng đợi Issue của đợt phản hồi**, tiếp theo là bước 4 của §10. Việc code còn lại trước nghiệm thu là đợt sửa của lượt 7, nếu lượt đó tìm ra vấn đề chặn. T-694 (#2109) và T-695 (#2110) đã đóng; Mac-8 đã bỏ (§9.3).
 
 Hai luật còn dùng khi ra Issue:
 

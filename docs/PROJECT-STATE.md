@@ -22,7 +22,7 @@ GitHub is the source of truth for Home PC <-> Office laptop continuity.
 
 ## Execution model
 
-Claude Code and Neon (Gemini 4 Neon in Antigravity) write spec, code, tests, reviews and docs under the same rules (ADR-0001 M19), each with a queue pipeline: `auto-issues` (M11, M18) and `agy-issues` (M19). No other agent writes code. A second reviewer reads every code PR of a pipeline: Neon, or GPT in its place, in `auto-issues` (M17, M20); GPT in `agy-issues` (M22). Neon reviews at phase close (M16). The OWNER picks the model and effort of each session (M1) and turns subagents / Workflow on (M8). Both agents work on their own except at the OWNER's gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
+Claude Code and Neon (Gemini 4 Neon in Antigravity) write spec, code, tests, reviews and docs under the same rules (ADR-0001 M19), each with a queue pipeline: `auto-issues` (M11, M18) and `agy-issues` (M19). No other agent writes code. A second reviewer reads every code PR of a pipeline: Neon, or GPT in its place, in `auto-issues` (M17, M20); GPT in `agy-issues` (M22). Neon reviews at phase close (M16); GPT joins it in deep review round 7 (M26). The OWNER picks the model and effort of each session (M1) and turns subagents / Workflow on (M8). Both agents work on their own except at the OWNER's gates G1–G8. See `docs/PROJECT-PLAN.md` §4.1 and §7.2.
 
 ## Current OWNER decisions
 

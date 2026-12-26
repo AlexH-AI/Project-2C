@@ -638,14 +638,18 @@ Skill `review-pr`, `auto-issues`, `agy-issues`, `tools/pr-core.mjs`, `tools/pr-s
 
 Lời kể: các comment "Quyết định Owner (26/12/2026)" ở #2118. Kế hoạch, prompt và script: `docs/process/deep-review-luot-7.md`. M13 ghi lượt 6 là lượt toàn bộ code cuối cùng trước G7; sau đó Owner mở rộng Phase 6, nên thêm một lượt là cổng G1. Owner thêm GPT làm bên thứ ba cùng ngày; dùng cấu hình chạy GPT của M20 ngoài phạm vi PR là cổng G6.
 
-- **Số đo** (`5b1328a` → `main` `bf974e64`): code sản phẩm của app 37.950 → 68.506 dòng, 35.884 dòng (52%) viết sau lượt 6. 93 trong 200 PR code chỉ có Claude review. Năm Issue nối nhau ở luồng thay và lưu dữ liệu trong ba ngày 22–24/12/2026 (#2025, #2043, #2051, #2065, #2067).
+- **Số đo** (`5b1328a` → `main` `bf974e64`): code sản phẩm của app 37.950 → 68.506 dòng, 35.884 dòng (52%) viết sau lượt 6. 95 trong 202 PR code chỉ có Claude review. Năm Issue nối nhau ở luồng thay và lưu dữ liệu trong ba ngày 22–24/12/2026 (#2025, #2043, #2051, #2065, #2067).
 - **Luật:**
   1. **Lượt 7 chạy trước nghiệm thu và là review đóng Phase 6** (M16). Nghiệm thu đầy đủ chạy một lần, trên bản build sau đợt sửa. Lỗi tìm ra lúc nghiệm thu sửa qua PR thường, không mở lượt mới.
   2. **Ba bên:** Claude (8 gói, 3 chủ đề xuyên gói), Neon (8 gói, điều kiện như M16) và GPT qua Codex CLI (8 gói, chỉ đọc, không viết code, như M2). Code viết sau lượt 6 đọc từng dòng, code cũ đọc ở chỗ code mới chạm vào. Không bảng R, không gói công cụ.
   3. **Phiên điều phối mở các phiên Claude**, hai phiên một lúc, ở hai worktree review; nó không review và không đọc nội dung báo cáo. Neon và GPT do Owner chạy. Tổng hợp là một phiên mới; nó kiểm từng phát hiện và chốt mức, báo cáo của Neon và GPT là dữ liệu tham khảo.
   4. **Chặn phát hành:** Medium trở lên và Low ở trục D, S, G. Low khác vào sổ theo M23 (luật 6). Nit không ghi, trừ Nit làm sai danh sách nghiệm thu. Có Medium trở lên thì review lại đúng vùng đó sau khi sửa.
   5. **Không có lượt 8.** Đóng băng code (M13, K49) giữ nguyên: đợt sửa chỉ sửa vấn đề chặn.
-  6. **Cách chạy GPT:** một script ngoài repo (Phụ lục D của kế hoạch) gọi `codex exec` lần lượt từng gói, bằng cờ ghim, lọc env, sandbox và bộ soát log của M20 (G6 (a)–(f)). Khác M20: không gắn với PR, không đăng comment, Owner tự chạy lệnh; soát log ra chỗ lạ thì ghi lại cho phiên tổng hợp, không hủy báo cáo. Chỗ hở của M20 giữ nguyên: lệnh của GPT đọc được toàn máy. Không mua credit; hết hạn mức thì chờ.
+  6. **Cách chạy GPT:** script ở Phụ lục D của kế hoạch gọi `codex exec` lần lượt từng gói theo G6 (a)–(f) của M20: bản CLI tối thiểu, cờ ghim, lọc env, sandbox, kiểm `AGENTS.md` / `.codex` / `.agents` trước mỗi lượt, thư mục git và log ở ngoài chỗ GPT ghi được, soát log, quét bí mật, kiểm `code\` sạch. Chỗ hở của M20 giữ nguyên: lệnh của GPT đọc được toàn máy. Không mua credit; hết hạn mức thì chờ. **Khác M20:**
+     - tám gói dùng chung một thư mục chạy, không phải mỗi lần một thư mục mới; bù bằng kiểm `common\` không đổi và `code\` sạch trước khi bắt đầu gói;
+     - trần mỗi lượt 240 phút thay 120: ở lượt 6 một gói mất trung bình khoảng 80 phút, model cũ;
+     - Owner tự chạy lệnh; không gắn với PR, không đăng comment, nên không có bước kiểm GitHub lệch. Khuôn báo cáo và ba dòng tự khai do phiên tổng hợp kiểm;
+     - soát ra chỗ lạ thì ghi vào `check.txt` cho phiên tổng hợp, không hủy báo cáo.
 - **Cái giá:** nghiệm thu lùi khoảng 3 ngày cộng đợt sửa; mỗi bên vẫn chỉ là một lần lấy mẫu, nên còn Low chưa thấy khi phát hành.
 - **Phương án đã cân nhắc:**
   - nghiệm thu ngay, review sau: loại, sửa sau nghiệm thu thì phải nghiệm thu lại các màn đã sửa;

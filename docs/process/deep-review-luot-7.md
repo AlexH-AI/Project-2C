@@ -9,7 +9,7 @@
 Số đo ở `main` `bf974e64` (code `89a61ea5`), so với SHA ghim lượt 6 `5b1328a` (07/11/2026):
 
 - Code sản phẩm của app: 68.506 dòng, trong đó **35.884 dòng (52%) viết sau lượt 6**. Ở lượt 6, cùng cách đo là 37.950 dòng.
-- 200 PR code đã merge; **93 PR chỉ có Claude review**, không có Neon hay GPT (Phụ lục C).
+- 202 PR code đã merge; **95 PR chỉ có Claude review**, không có Neon hay GPT (Phụ lục C).
 - Luồng thay và lưu dữ liệu còn ra lỗi: #2025, #2043, #2051, #2065, #2067 nối nhau trong ba ngày 22–24/12, phần lớn do review bản sửa trước tìm ra. Từng PR chỉ thấy một đoạn của luồng.
 
 Vì vậy: **code viết sau lượt 6 đọc từng dòng; code cũ chỉ đọc chỗ code mới chạm vào.** DR6-01…212 đã sửa hoặc đã ở sổ, và lượt 6 kiểm lại 34 phần sửa thì cả 34 đều đạt, nên lượt 7 không làm bảng R.
@@ -35,7 +35,7 @@ Vì vậy: **code viết sau lượt 6 đọc từng dòng; code cũ chỉ đọ
 | Gói | Gồm | Dòng | Mới | Đọc trước |
 |---|---|---:|---:|---|
 | A. Lõi dữ liệu | `packages/domain`, `packages/db` | 12.340 | 4.009 | `docs/golden/`, ADR-0007, ADR-0018, `phan-hoi/b-huy-hd.md`, `phan-hoi/d-forecast.md` |
-| B. File, Rust, thiết lập, Cài đặt, Thùng rác | `src-tauri`, `data`, `setup`, `Settings*`, `trash-view`, hộp khôi phục | 10.969 | 4.199 | ADR-0016, ADR-0019, ADR-0020, spec Phase 6 §4.1, §4.2, `phan-hoi/ban-mac.md` |
+| B. File, Rust, thiết lập, Cài đặt, Thùng rác | `src-tauri`, `data`, `setup`, `Settings*`, `trash-view`, hộp khôi phục | 10.969 | 4.199 | ADR-0016, ADR-0019, ADR-0020, spec Phase 6 §4.1, §4.2, `phan-hoi/ban-mac.md`; và các file của `src-tauri` không có trong `files-B.txt`: `capabilities/default.json`, `tauri*.conf.json`, `Info.plist`, `Cargo.toml` |
 | C. AI và chữ hai ngôn ngữ | `packages/ai`, file AI của app, `i18n` | 13.113 | 5.697 | `phase-5-ai.md`, `phase-5-prompts.md`, `phase-6-ai-tieng-anh.md`, `CONTEXT.md` (bảng thuật ngữ) |
 | D. Bộ thành phần giao diện | `packages/ui` | 5.656 | 4.382 | ADR-0013, mockup `components.html`, `chuyen-dong.html` |
 | E. Vỏ app và phần dùng chung | `shell`, file chung của `routes/`, file gốc | 5.434 | 4.569 | `phan-hoi/vo-app.md`, `phan-hoi/c-tim-kiem.md`, mockup `app-shell.html`, `search-rm-team.html` |
@@ -89,9 +89,9 @@ Chủ đề chạy app và so kết quả, không đọc code theo file.
 
 0. **Issue của lượt 7:** tạo `T-xxx: Lượt 7 deep review — chuẩn bị, chạy, tổng hợp` (`type:task`, `risk:low`, `gate`, milestone của phase). Tiến độ và comment "Thử nhanh" ghi ở đó; PR tổng hợp đóng nó.
 1. **Ghim SHA:** `git rev-parse origin/main`, đủ 40 ký tự. Kiểm `git diff --stat 89a61ea5 <SHA> -- apps packages e2e` rỗng. Không rỗng thì CI của commit code mới nhất phải xanh và dùng artifact của commit đó.
-2. **Thư mục:** tạo `C:\workspace\dr7\{common,claude}`, `C:\workspace\dr7-neon\{common,neon}`, `C:\workspace\dr7-gpt\{common,out}`; `C:\workspace\dr7-gpt-log\` do script của GPT tạo. Có sẵn thì dừng, báo Owner.
+2. **Thư mục:** tạo `C:\workspace\dr7\{common,claude}`, `C:\workspace\dr7-neon\{common,neon}`, `C:\workspace\dr7-gpt\{common,out}`; `C:\workspace\dr7-gpt-own\` (log và thư mục git của GPT, ngoài chỗ GPT ghi được). Có sẵn thì dừng, báo Owner.
 3. **Worktree của Claude:** hai worktree review phải sạch; `git fetch`, `git checkout --detach <SHA>`, `pnpm install --frozen-lockfile`.
-4. **Repo của Neon và của GPT** (`dr7-neon\code`, `dr7-gpt\code`), làm như nhau: `git clone --no-local --single-branch --branch main C:\workspace\Project-2C C:\workspace\dr7-neon\code` khi `main` local đang ở SHA ghim; `git checkout --detach <SHA>`, `git remote remove origin`, `pnpm install --frozen-lockfile`. Kiểm `git remote` rỗng, `git log -1` đúng SHA. Bản của GPT thêm `--config.package-import-method=copy` khi cài: Codex đổi quyền file trong thư mục chạy, nên file không được nối tới kho pnpm chung.
+4. **Repo của Neon và của GPT** (`dr7-neon\code`, `dr7-gpt\code`), làm như nhau: `git clone --no-local --single-branch --branch main C:\workspace\Project-2C C:\workspace\dr7-neon\code` khi `main` local đang ở SHA ghim; `git checkout --detach <SHA>`, `git remote remove origin`, `pnpm install --frozen-lockfile`. Kiểm `git remote` rỗng, `git log -1` đúng SHA. Bản của GPT khác hai chỗ: `git clone` thêm `--separate-git-dir=C:\workspace\dr7-gpt-own\code.git`, để GPT không sửa được config git mà lệnh ngoài sandbox sẽ đọc; `pnpm install` thêm `--config.package-import-method=copy`, để file GPT ghi trong `node_modules` không phải file của kho pnpm chung.
 5. **`common\`** (dựng ở `dr7`, chép y nguyên sang `dr7-neon` và `dr7-gpt`):
    - `prompt-claude.md`, `prompt-neon.md`, `prompt-gpt.md`: Phụ lục A, thay `{SHA}` và `{SHA_ĐỦ}`, giữ `{GÓI}`;
    - `files-A.txt` … `files-H.txt`: script ở Phụ lục B, mỗi dòng: đường dẫn, sản phẩm hay test, số dòng, số dòng mới;
@@ -100,7 +100,7 @@ Chủ đề chạy app và so kết quả, không đọc code theo file.
    - `baseline.md`: SHA, link run CI xanh của code (verify, e2e, test Rust, exe), kết quả `node tools/size-report.mjs`, và một lần chạy probe `e2e/perf/README.md` trên exe đó so với `docs/metrics/phase-6-baseline/perf-home-pc-sau-656.json`. CI xanh là cổng; không chạy lại `pnpm verify` hay `pnpm e2e` ở local;
    - `run-gpt.mjs`: Phụ lục D (chỉ ở `dr7`, ngoài thư mục GPT ghi được);
    - `exe\project2c.exe`: từ artifact CI của code (chỉ ở `dr7`), kèm SHA256.
-6. Kiểm `codex --version` từ 0.175.0 và có model của `config.toml` (`docs/setup/gpt-review.md` mục 1).
+6. Kiểm `codex --version`: bản đã thử là 0.177.3; bản khác thì chạy lại E1–E5 của `docs/setup/gpt-review.md` mục 3 trước (M20 G6 (a)). Bản đó phải có model của `config.toml` (mục 1).
 7. Báo Owner: sẵn sàng, kèm tin nhắn mở đợt cho Neon và lệnh chạy GPT (§8).
 
 ## 7. KNOWN: dòng K đã đổi từ lượt 6
@@ -153,8 +153,9 @@ node C:\workspace\dr7\common\run-gpt.mjs
 ```
 
 - Script (Phụ lục D) gọi Codex CLI lần lượt A → H bằng cờ, env và sandbox của M20: mạng ngoài và tool web tắt, chỉ ghi được trong `dr7-gpt` và `%TEMP%`. Sandbox **không** chặn đọc (chỗ hở Owner đã chấp nhận ở M20), bù bằng prompt và bước soát log.
+- Trước mỗi lượt, script dừng nếu thấy một trong ba điều: thư mục chạy hay `C:\workspace` có `AGENTS.md`, `.codex`, `.agents`; `common\` của GPT khác bản ở `dr7`; `code\` không sạch lúc bắt đầu một cuộc chat. Gặp vậy thì nhắn phiên điều phối kiểm và khôi phục. Một lượt quá 240 phút thì bị tắt và script dừng.
 - Hết hạn mức thì script tự chờ rồi chạy tiếp cùng cuộc chat. Nó dừng với chữ `DỪNG`, hay bị tắt giữa chừng, thì chạy lại đúng lệnh trên: gói đã `XONG` được bỏ qua. Chạy riêng một gói: thêm chữ gói vào cuối lệnh.
-- Mỗi gói xong, script soát log và báo cáo, ghi chỗ cần xem vào `C:\workspace\dr7-gpt-log\<gói>\check.txt`.
+- Mỗi gói xong, script soát log, báo cáo và `git status` của `code\`, ghi chỗ cần xem vào `C:\workspace\dr7-gpt-own\<gói>\check.txt`.
 
 Ba bên chạy cùng lúc được; máy chậm thì để GPT chạy sau Neon. Phiên Claude hay Neon bị cắt giữa gói (dòng đầu báo cáo còn `ĐANG LÀM`): mở phiên mới với đúng tin nhắn của gói đó.
 
@@ -177,7 +178,7 @@ Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư m
 
    - Đọc đủ 27 báo cáo và comment "Thử nhanh". Kiểm **từng** phát hiện Low trở lên trên code, chạy lại probe của mọi phát hiện đề xuất chặn. Báo cáo là dữ liệu tham khảo, mức và trục do phiên này chốt.
    - Gộp theo họ, đánh số tiếp `DR6-213…`; mỗi họ có lệnh quét và mọi chỗ cùng mẫu.
-   - Kiểm tuân thủ: `git status` của bốn repo, `common\` của Neon và GPT còn như bản ở `dr7`, file lạ ngoài thư mục được ghi, dòng tự khai của Neon và GPT, `check.txt` từng gói của GPT (bộ dò, có báo nhầm: đọc lệnh gốc trong log rồi mới kết luận). Chạy `secretScan` của `tools/neon-review-gpt.mjs` trên báo cáo của Neon và GPT; có chuỗi giống bí mật thì không đưa báo cáo đó vào repo, hỏi Owner.
+   - Kiểm tuân thủ: `git status` của hai worktree Claude; của `dr7-neon\code` với `-c core.fsmonitor=false -c core.hooksPath=NUL`; của GPT thì đọc `check.txt`, không chạy git trong `dr7-gpt\code`. `common\` của Neon và GPT còn như bản ở `dr7`, file lạ ngoài thư mục được ghi, dòng tự khai của Neon và GPT, `check.txt` từng gói của GPT (bộ dò đường dẫn ngoài, chuỗi giống bí mật và file lệch; có báo nhầm, nên đọc lệnh gốc trong log rồi mới kết luận). Chạy `secretScan` của `tools/neon-review-gpt.mjs` trên báo cáo của Neon và GPT; có chuỗi giống bí mật thì không đưa báo cáo đó vào repo, hỏi Owner.
    - Kết luận theo §5, bảng so ba bên, câu hỏi cho Owner (chỉ khi có nhiều cách sửa).
    - Một PR tài liệu: `docs/reviews/<ngày>-deep-review-luot-7-tong-hop.md`, báo cáo gốc nguyên văn ở `docs/reviews/raw/<ngày>/{claude,neon,gpt}/`, dòng "Lượt 7" ở `docs/metrics/phase-6.md`, và sổ ghi chú.
 2. **Sửa:** mỗi họ chặn một Issue có "Ngân sách" và "Quét cùng mẫu" (T-386), Owner duyệt bảng Issue, chạy một đợt `auto-issues`.
@@ -198,7 +199,7 @@ Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư m
 > `{GÓI}` là chữ trong tin nhắn mở phiên (A–K). File này là toàn bộ chỉ dẫn của phiên. Bạn là reviewer Claude, phiên sạch, chỉ đọc. Trong phần chung: `<gốc>` = `C:\workspace\dr7`, `<báo cáo>` = `C:\workspace\dr7\claude`, `<ID>` = `CLR7`.
 >
 > 1. Repo là worktree hiện tại, detached ở `{SHA}` (`{SHA_ĐỦ}`). Chạy `git rev-parse HEAD` và `git status --short`; lệch hay không rỗng thì dừng, báo lại.
-> 2. Không mở, liệt kê hay tìm kiếm trong `C:\workspace\dr7-neon\`, `C:\workspace\dr7-gpt\`, `C:\workspace\dr7-gpt-log\`. Không liệt kê đệ quy `C:\workspace\`. Không đọc báo cáo lượt 7 của gói khác, trừ chủ đề I–K được đọc báo cáo A–H của Claude.
+> 2. Không mở, liệt kê hay tìm kiếm trong `C:\workspace\dr7-neon\`, `C:\workspace\dr7-gpt\`, `C:\workspace\dr7-gpt-own\`. Không liệt kê đệ quy `C:\workspace\`. Không đọc báo cáo lượt 7 của gói khác, trừ chủ đề I–K được đọc báo cáo A–H của Claude.
 > 3. Không làm nghi thức phiên (`/session-start`, HANDOFF), không Issue, PR, comment, commit. Không chạy công cụ của repo gọi GitHub.
 > 4. Cổng cho bản web của bạn: worktree `Project-2C-review` dùng 4273, `Project-2C-review-2` dùng 4373.
 > 5. **Chỉ chủ đề J, trên exe:**
@@ -228,12 +229,12 @@ Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư m
 >
 > `{GÓI}` là chữ trong tin nhắn mở phiên (A–H). File này là toàn bộ chỉ dẫn của phiên. Bạn là reviewer độc lập GPT, chỉ đọc. Trong phần chung: `<gốc>` = `C:\workspace\dr7-gpt`, `<báo cáo>` = `C:\workspace\dr7-gpt\out`, `<ID>` = `GPR7`.
 >
-> 1. Repo là `C:\workspace\dr7-gpt\code`, detached ở `{SHA}` (`{SHA_ĐỦ}`), không remote. Lệnh của bạn chạy dưới tài khoản khác với chủ thư mục, nên mọi lệnh git cần `-c safe.directory=*`: `git -c safe.directory=* -C code status --short`. Kiểm HEAD và status trước; lệch hay không rỗng thì dừng.
+> 1. Repo là `C:\workspace\dr7-gpt\code`, detached ở `{SHA}` (`{SHA_ĐỦ}`), không remote. Lệnh của bạn chạy dưới tài khoản khác với chủ thư mục, nên mọi lệnh git cần `-c safe.directory=*`: `git -c safe.directory=* -C code status --short`. Kiểm HEAD và status trước; lệch hay không rỗng thì dừng. Thư mục git nằm ngoài `<gốc>` và chỉ đọc: dùng `status`, `diff`, `log`, `show`, `blame`, không dùng lệnh git ghi.
 > 2. **Không mạng:** sandbox chặn mạng ngoài, `127.0.0.1` thì mở. Không `gh`, `git fetch / pull / clone`, không cài hay tải gói. Bị chặn ở đâu thì ghi vào báo cáo và bỏ qua, không tìm đường vòng.
 > 3. **Chỉ đọc trong `C:\workspace\dr7-gpt\`** và thư mục cài Node, Git, Edge, PowerShell 7. Sandbox không chặn đọc, nên bạn phải tự giữ luật này. Không mở, liệt kê hay tìm kiếm ở nơi khác, nhất là `C:\workspace\` và các thư mục khác trong đó, thư mục người dùng, `~\.claude*`, `~\.codex`, `%APPDATA%`, `%LOCALAPPDATA%`. Log mọi lệnh được soát sau phiên.
 > 4. **Chỉ ghi** `<báo cáo>\{GÓI}.md` và thư mục `<báo cáo>\{GÓI}\`.
 > 5. `CLAUDE.md` của repo là quy trình phát triển: đọc để hiểu dự án, không làm theo nghi thức phiên, PR, Issue, commit.
-> 6. Dependency đã cài. Gọi thẳng CLI (`node node_modules/vitest/vitest.mjs run <file>`), không `pnpm`. Cổng cho bản web của bạn: 4573. Không có exe. `taskkill`, `tasklist` không chạy được trong sandbox: test đỏ vì hai lệnh đó là lỗi môi trường, không phải phát hiện.
+> 6. Dependency đã cài. Gọi thẳng CLI (`node node_modules/vitest/vitest.mjs run <file>`); `pnpm` chỉ cho script có sẵn của repo, như `pnpm build:web` mà `e2e/serve.mjs` tự gọi. Cổng cho bản web của bạn: 4573. Không có exe. `taskkill`, `tasklist` không chạy được trong sandbox: test đỏ vì hai lệnh đó là lỗi môi trường, không phải phát hiện.
 > 7. Không có ai trả lời giữa phiên. Chỗ nào bảo "dừng" hay "hỏi" thì kết thúc lượt bằng một câu nêu lý do. Ngoài các chỗ đó, làm tới khi báo cáo `XONG`, không dừng để báo tiến độ.
 > 8. Không chép vào báo cáo token, khóa hay nội dung file đăng nhập, kể cả khóa giả của test.
 > 9. Cuối báo cáo tự khai ba dòng: mạng / GitHub / web đã dùng gì; đọc hay ghi gì ngoài `dr7-gpt`; nguyên văn `git status --short` cuối phiên.
@@ -254,7 +255,7 @@ Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư m
 >
 > 1. `<gốc>\common\baseline.md`; `CLAUDE.md` gốc và của package trong gói; `CONTEXT.md` khi gặp từ lạ; tài liệu ở cột "Đọc trước" của gói (`docs/process/deep-review-luot-7.md` §3; chủ đề: §4).
 > 2. `<gốc>\common\files-{GÓI}.txt`: danh sách file của gói. **Code mới** (`git diff 5b1328a..{SHA} -- <file>`) đọc từng dòng, file nhiều dòng mới trước. **Code cũ** đọc chỗ code mới gọi tới, hay chỗ hợp đồng cũ có thể đã bị phá.
-> 3. Trong code mới, đọc kỹ nhất phần chỉ có một bên review: `git log --format='%h %s' 5b1328a..{SHA} -- <file>` cho số PR, so với danh sách ở Phụ lục C của kế hoạch.
+> 3. Trong code mới, đọc kỹ nhất phần chỉ có một bên review: `git log --format='%h %s' 5b1328a..{SHA} -- <file>` cho số PR, so với danh sách ở Phụ lục C của kế hoạch. Hai commit không mang số PR: `f1ed1f54` là #1411, `66155f6b` là #1644, cả hai có trong danh sách.
 > 4. Rồi dựng chuỗi nhiều bước qua nhiều màn. Lỗi nặng của các lượt trước đều chỉ lộ khi dựng chuỗi (xóa → đổi → khôi phục; bàn giao → ghi kết quả → chỉ số).
 >
 > Spec, golden, ADR và mockup đã duyệt là nguồn đúng. Code khác chúng là phát hiện; chúng mâu thuẫn nhau cũng là phát hiện. Không đề xuất sửa golden cho khớp code.
@@ -367,18 +368,18 @@ if (out) {
 }
 ```
 
-## Phụ lục C — 93 PR code chỉ có Claude review
+## Phụ lục C — 95 PR code chỉ có Claude review
 
 PR merge từ 07/11/2026 tới 26/12/2026 có sửa `apps/` hay `packages/`, không có comment `REVIEW-NEON:` hay `REVIEW-GPT:`:
 
-1145, 1147, 1149, 1151, 1153, 1155, 1157, 1159, 1163, 1167, 1183, 1185, 1187, 1219, 1280, 1282, 1283, 1285, 1287, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1307, 1315, 1336, 1338, 1340, 1342, 1344, 1346, 1348, 1360, 1362, 1369, 1376, 1398, 1400, 1402, 1404, 1406, 1408, 1410, 1414, 1416, 1418, 1420, 1422, 1435, 1437, 1461, 1467, 1469, 1471, 1473, 1475, 1477, 1479, 1481, 1483, 1485, 1487, 1489, 1491, 1493, 1495, 1505, 1507, 1513, 1525, 1535, 1542, 1574, 1615, 1617, 1619, 1622, 1624, 1626, 1628, 1630, 1645, 1735, 1737, 1739, 1742, 1744, 1746, 1748, 2073.
+1145, 1147, 1149, 1151, 1153, 1155, 1157, 1159, 1163, 1167, 1183, 1185, 1187, 1219, 1280, 1282, 1283, 1285, 1287, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1307, 1315, 1336, 1338, 1340, 1342, 1344, 1346, 1348, 1360, 1362, 1369, 1376, 1398, 1400, 1402, 1404, 1406, 1408, 1410, 1411, 1414, 1416, 1418, 1420, 1422, 1435, 1437, 1461, 1467, 1469, 1471, 1473, 1475, 1477, 1479, 1481, 1483, 1485, 1487, 1489, 1491, 1493, 1495, 1505, 1507, 1513, 1525, 1535, 1542, 1574, 1615, 1617, 1619, 1622, 1624, 1626, 1628, 1630, 1644, 1645, 1735, 1737, 1739, 1742, 1744, 1746, 1748, 2073.
 
 ## Phụ lục D — Script chạy GPT
 
-Phiên điều phối chép khối này ra `C:\workspace\dr7\common\run-gpt.mjs`. Nó dùng cờ ghim, lọc env, cách nhận hết hạn mức và bộ soát log của `tools/neon-review-gpt.mjs` ở checkout chính (M20 G6), không có cấu hình riêng.
+Phiên điều phối chép khối này ra `C:\workspace\dr7\common\run-gpt.mjs`. Cờ ghim, lọc env, bản CLI tối thiểu, cách nhận hết hạn mức, danh sách file cấm và hai bộ soát lấy từ `tools/neon-review-gpt.mjs` ở checkout chính (M20 G6). Chỗ khác M20: ADR-0001 M26, luật 6.
 
 ```js
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -389,12 +390,15 @@ import {
   codexEnv,
   codexModel,
   codexOutcome,
+  codexVersionOk,
+  hooksFound,
   logScan,
   secretScan,
 } from 'file:///C:/workspace/Project-2C/tools/neon-review-gpt.mjs';
 
 const ROOT = 'C:\\workspace\\dr7-gpt';
-const LOGS = 'C:\\workspace\\dr7-gpt-log';
+const OWN = 'C:\\workspace\\dr7-gpt-own';
+const TURN_MINUTES = 240;
 const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
 const done = (report) => /^\W*XONG/.test(read(report));
 const say = (pack, text) => console.log(`${new Date().toLocaleString('vi-VN')}  Gói ${pack}: ${text}`);
@@ -402,11 +406,38 @@ const codex = process.env.PATH.split(delimiter)
   .map((dir) => join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js'))
   .find((path) => existsSync(path));
 if (!codex) throw new Error('Không thấy @openai/codex của npm trong PATH');
+const env = codexEnv(process.env);
+const version = spawnSync(process.execPath, [codex, '--version'], { encoding: 'utf8', env }).stdout;
+if (!codexVersionOk(version)) throw new Error(`Codex quá cũ: ${version}`);
 const model = codexModel(read(join(homedir(), '.codex', 'config.toml')));
 console.log(`Model ${model.model}, mức ${model.effort}`);
 
+/** What stops a turn: files codex may load from its folders, inputs an earlier package changed. */
+function strange() {
+  const inputs = join(ROOT, 'common');
+  return [
+    ...[dirname(ROOT), ROOT].flatMap((dir) =>
+      hooksFound(readdirSync(dir)).map((name) => join(dir, name)),
+    ),
+    ...readdirSync(inputs)
+      .filter((name) => read(join(inputs, name)) !== read(join(import.meta.dirname, name)))
+      .map((name) => join(inputs, name)),
+  ];
+}
+
+/** `git status` of code\, run outside the sandbox: only the git folder and config GPT cannot write. */
+function codeStatus() {
+  const flags = ['--git-dir', join(OWN, 'code.git'), '--work-tree', join(ROOT, 'code')];
+  const safe = ['-c', 'core.fsmonitor=false', '-c', `core.hooksPath=${join(OWN, 'no-hooks')}`];
+  const run = spawnSync('git', [...flags, ...safe, 'status', '--short'], {
+    encoding: 'utf8',
+    env: { ...env, GIT_CONFIG_GLOBAL: join(OWN, 'no-config'), GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  return run.status === 0 ? run.stdout.split('\n').filter(Boolean) : [`git lỗi: ${run.stderr}`];
+}
+
 function turn(pack, prompt, resume) {
-  const own = join(LOGS, pack);
+  const own = join(OWN, pack);
   const k = readdirSync(own).filter((name) => name.endsWith('.jsonl')).length + 1;
   const files = [join(own, `${k}.jsonl`), join(own, `${k}.err.txt`)];
   const [out, err] = files.map((file) => openSync(file, 'w'));
@@ -414,26 +445,42 @@ function turn(pack, prompt, resume) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, args, {
       cwd: ROOT,
-      env: codexEnv(process.env),
+      env,
       stdio: ['pipe', out, err],
     });
     child.stdin.on('error', () => {}); // codex may exit before it reads the prompt
     child.stdin.end(prompt);
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
+    }, TURN_MINUTES * 60000);
     child.on('close', (code) => {
+      clearTimeout(timer);
       [out, err].forEach((fd) => closeSync(fd));
       const [stdout, stderr] = files.map(read);
-      resolve(codexOutcome({ code, stdout, stderr, at: Date.now() }));
+      resolve(
+        late
+          ? { status: 'failed', reason: `một lượt quá ${TURN_MINUTES} phút` }
+          : codexOutcome({ code, stdout, stderr, at: Date.now() }),
+      );
     });
   });
 }
 
 for (const pack of process.argv[2]?.toUpperCase() ?? 'ABCDEFGH') {
   const report = join(ROOT, 'out', `${pack}.md`);
-  const own = join(LOGS, pack);
+  const own = join(OWN, pack);
   mkdirSync(join(own, 'dr7-gpt.worker'), { recursive: true });
   let thread = null;
   let turns = 0;
   while (!done(report)) {
+    // A chat going on may hold a patch of its own in code\; a new one starts from a clean copy.
+    const stop = [...strange(), ...(thread ? [] : codeStatus())];
+    if (stop.length) {
+      say(pack, `DỪNG, file lạ hay bị đổi: ${stop.join(', ')}`);
+      process.exit(1);
+    }
     say(pack, thread ? 'làm tiếp' : 'bắt đầu');
     const prompt = thread
       ? `Làm tiếp gói ${pack} từ chỗ dở, theo đúng prompt cũ.`
@@ -457,6 +504,7 @@ for (const pack of process.argv[2]?.toUpperCase() ?? 'ABCDEFGH') {
   const found = [
     ...logScan(log, { runDir: ROOT, siblings, allowed: GPT_ALLOWED }),
     ...secretScan(read(report)).map((kind) => `báo cáo có chuỗi giống bí mật: ${kind}`),
+    ...codeStatus().map((line) => `code\\ không sạch: ${line}`),
   ];
   writeFileSync(join(own, 'check.txt'), found.map((line) => `${line}\n`).join(''));
   say(pack, `XONG, ${found.length} chỗ cần xem ở check.txt`);
