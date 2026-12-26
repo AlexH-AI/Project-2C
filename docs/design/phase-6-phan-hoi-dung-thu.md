@@ -1,6 +1,6 @@
 # Spec Phase 6 — Phản hồi dùng thử exe `5215b2e` (G1)
 
-- **Trạng thái (25/12/2026):** nội dung mọi phần đã chốt; Issue code đã tạo và đóng, trừ T-694 (#2109), T-695 (#2110) và Mac-8 (§10.1).
+- **Trạng thái (26/12/2026):** nội dung mọi phần đã chốt; mọi Issue code đã tạo và đóng, trừ Mac-8, bỏ ngày 25/12/2026 (§9.3).
   - **Owner duyệt:** cách chia A–F và thứ tự (G1, 10/11/2026) · A (§3; G2, G3 cho phần đổi tên, đổi nhãn; chữ prompt ở PR của A6) · B (golden B, G2 13/11, T-421; hộp hủy HĐ, G3 13/11, T-425) · C (G3 đợt b 12/11, T-417) · D (D-a … D-f 11/11; golden D và mockup, G2, G3 13/11, T-423) · Tổng quan (G3 đợt c 13/11, T-422) · E (G3 13/11, T-424) · F (G3 đợt a) · G (ADR-0018 và golden, G1, G2 12/11, T-418; mockup, G3 13/11, T-425) · chuyển động (G3 đợt g 14/11, T-426) · các bảng Issue (G1 14/11, T-427) · macOS (ADR-0019, 12/11) · thiết kế A8 (G5 13/12, T-616).
   - **Các bảng Issue** ở §3.6, §4.6, §6.3, §7.1, §7.2, §8.1, §9.3, §11.7 viết lúc lập kế hoạch. Cột "Nội dung", "Hợp đồng" còn là hợp đồng của phần đó. Tên trước khi tách, số Issue ước lượng, cột "Mục sổ" và cột thứ tự là chữ lúc viết.
 - **Soạn:** 10/11/2026, `main` `de9cde7` (code `5215b2e`). Nguồn: phản hồi dùng thử của Owner (§1), HANDOFF bước 0.
@@ -101,18 +101,14 @@ Phần G không nằm trong sáu điểm của §1: Owner thêm ngày 11–12/11
 
 1. Vòng ý tưởng UI/UX (§8), thử bản macOS (§9.3 bước 1), mockup G3 đợt a–g, golden B, D và ADR-0018, ADR-0019: xong ngày 14/11/2026.
 2. Issue code đợt 1 … 7 và các lần gom sổ tới 22/12/2026: đã tạo; đợt 7 xong ngày 19/12/2026. Nhật ký ở §10.1.
-3. Việc còn lại: bảng ở §10.1.
+3. Việc còn lại trước nghiệm thu: §10.1.
 4. Nghiệm thu bản mới trên Windows và Mac (phát hành cùng lúc) → đóng phase → G7 → phát hành v1.0 cho cả hai.
 
 ### 10.1 Lịch chạy: việc còn lại
 
 Nhật ký các đợt 1 … 7 (câu trả lời của Owner khi ra Issue, bảng hàng đợi, model từng đợt, các lần gom sổ) nằm nguyên văn, kèm mục lục, ở `docs/state/archive/spec-phan-hoi-lich-dot-2026-12-22.md`. Chỗ nào ghi "§10.1, đoạn …" hay "đợt N" thì đọc ở đó. Spec không ghi thêm nhật ký đợt (ADR-0001 phụ lục M23): thứ tự đang chạy ở HANDOFF, câu trả lời của Owner ở comment của Issue.
 
-| Việc | Trạng thái ngày 25/12/2026 | Đọc |
-|---|---|---|
-| Mac-8: MacBook làm máy dev thứ 3 | khi Owner bảo dựng máy | §9.3 |
-| T-694 · #2109: file backup quá trần 100 MB, câu báo khi nhập và từ chối sớm khi xuất | Issue đã tạo, chưa làm; trước G7 | ADR-0020 quyết định 2 |
-| T-695 · #2110: viên "Lưu ý" chỉ đọc lịch hẹn nó cần, để mở lại app nhanh hơn | Issue đã tạo, chưa làm; trước G7 | `docs/metrics/phase-6.md`, mục "Mở lại sau khi bỏ "Hiện" ở màn đầu" |
+**Ngày 26/12/2026: không còn việc code nào trước nghiệm thu**, tiếp theo là bước 4 của §10. T-694 (#2109) và T-695 (#2110) đã đóng; Mac-8 đã bỏ (§9.3).
 
 Hai luật còn dùng khi ra Issue:
 
@@ -127,10 +123,9 @@ Mỗi mục OPEN của `docs/state/review-notes.md` mang đúng một **nhãn đ
 
 | Tên đích | Việc |
 |---|---|
-| Mac-8 | Dựng MacBook làm máy dev thứ 3 (§9.3) |
-| đóng phase | PR đóng Phase 6: số đo `docs/metrics/phase-6.md`, review đóng phase |
+| đóng phase | PR đóng Phase 6: số đo `docs/metrics/phase-6.md`, review đóng phase, các mục phải xem trên Mac thật ở lượt nghiệm thu `NT-MAC` |
 
-Mọi tên khác (A1 … A8, B, C, D, E, F1, G-01 … G-16b, G-rào, HD1, VA, Mac-1 … Mac-7b, AG-rào, Mac-rào, DS-1a … DS-127) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2; A8 là #2053 … #2061, G-16b là #1824, G-rào là #2108, DS-126 là #2043, DS-127 là #2044.
+Mọi tên khác (A1 … A8, B, C, D, E, F1, G-01 … G-16b, G-rào, HD1, VA, Mac-1 … Mac-8, AG-rào, Mac-rào, DS-1a … DS-127) đã ra Issue hoặc đã khép. Bảng tên → Issue ở §12.2; A8 là #2053 … #2061, G-16b là #1824, G-rào là #2108, Mac-8 bỏ ngày 25/12/2026 (§9.3), DS-126 là #2043, DS-127 là #2044.
 
 ### 12.2 Issue dọn sổ đã tạo
 
