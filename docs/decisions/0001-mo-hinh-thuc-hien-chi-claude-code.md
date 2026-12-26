@@ -634,23 +634,25 @@ Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2075; Owner duyệ
 
 Skill `review-pr`, `auto-issues`, `agy-issues`, `tools/pr-core.mjs`, `tools/pr-status.mjs`, `tools/pipeline-next*`, `.claude/rules/ci.md`, `docs/README.md` và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
-## Phụ lục — lượt 7 deep review trước nghiệm thu v1.0 (M26 — Accepted G1, Owner duyệt 26/12/2026 · T-697 #2118)
+## Phụ lục — lượt 7 deep review trước nghiệm thu v1.0 (M26 — Accepted G1, Owner quyết 26/12/2026; phần G6 của GPT có hiệu lực khi Owner cho merge PR #2119 · T-697 #2118)
 
-Lời kể: https://github.com/AlexH-AI/Project-2C/issues/2118#issuecomment-8083195212. Kế hoạch, prompt và script: `docs/process/deep-review-luot-7.md`. M13 ghi lượt 6 là lượt toàn bộ code cuối cùng trước G7; sau đó Owner mở rộng Phase 6, nên thêm một lượt là cổng G1.
+Lời kể: các comment "Quyết định Owner (26/12/2026)" ở #2118. Kế hoạch, prompt và script: `docs/process/deep-review-luot-7.md`. M13 ghi lượt 6 là lượt toàn bộ code cuối cùng trước G7; sau đó Owner mở rộng Phase 6, nên thêm một lượt là cổng G1. Owner thêm GPT làm bên thứ ba cùng ngày; dùng cấu hình chạy GPT của M20 ngoài phạm vi PR là cổng G6.
 
 - **Số đo** (`5b1328a` → `main` `bf974e64`): code sản phẩm của app 37.950 → 68.506 dòng, 35.884 dòng (52%) viết sau lượt 6. 93 trong 200 PR code chỉ có Claude review. Năm Issue nối nhau ở luồng thay và lưu dữ liệu trong ba ngày 22–24/12/2026 (#2025, #2043, #2051, #2065, #2067).
 - **Luật:**
   1. **Lượt 7 chạy trước nghiệm thu và là review đóng Phase 6** (M16). Nghiệm thu đầy đủ chạy một lần, trên bản build sau đợt sửa. Lỗi tìm ra lúc nghiệm thu sửa qua PR thường, không mở lượt mới.
-  2. **Hai bên:** Claude (8 gói, 3 chủ đề xuyên gói) và Neon (8 gói, điều kiện như M16). Code viết sau lượt 6 đọc từng dòng, code cũ đọc ở chỗ code mới chạm vào. Không bảng R, không gói công cụ.
-  3. **Phiên điều phối mở các phiên Claude**, hai phiên một lúc, ở hai worktree review; nó không review và không đọc nội dung báo cáo. Neon vẫn do Owner chạy. Tổng hợp là một phiên mới.
+  2. **Ba bên:** Claude (8 gói, 3 chủ đề xuyên gói), Neon (8 gói, điều kiện như M16) và GPT qua Codex CLI (8 gói, chỉ đọc, không viết code, như M2). Code viết sau lượt 6 đọc từng dòng, code cũ đọc ở chỗ code mới chạm vào. Không bảng R, không gói công cụ.
+  3. **Phiên điều phối mở các phiên Claude**, hai phiên một lúc, ở hai worktree review; nó không review và không đọc nội dung báo cáo. Neon và GPT do Owner chạy. Tổng hợp là một phiên mới; nó kiểm từng phát hiện và chốt mức, báo cáo của Neon và GPT là dữ liệu tham khảo.
   4. **Chặn phát hành:** Medium trở lên và Low ở trục D, S, G. Low khác vào sổ theo M23 (luật 6). Nit không ghi, trừ Nit làm sai danh sách nghiệm thu. Có Medium trở lên thì review lại đúng vùng đó sau khi sửa.
   5. **Không có lượt 8.** Đóng băng code (M13, K49) giữ nguyên: đợt sửa chỉ sửa vấn đề chặn.
-- **Cái giá:** nghiệm thu lùi khoảng 2–3 ngày cộng đợt sửa; mỗi bên vẫn chỉ là một lần lấy mẫu, nên còn Low chưa thấy khi phát hành.
+  6. **Cách chạy GPT:** một script ngoài repo (Phụ lục D của kế hoạch) gọi `codex exec` lần lượt từng gói, bằng cờ ghim, lọc env, sandbox và bộ soát log của M20 (G6 (a)–(f)). Khác M20: không gắn với PR, không đăng comment, Owner tự chạy lệnh; soát log ra chỗ lạ thì ghi lại cho phiên tổng hợp, không hủy báo cáo. Chỗ hở của M20 giữ nguyên: lệnh của GPT đọc được toàn máy. Không mua credit; hết hạn mức thì chờ.
+- **Cái giá:** nghiệm thu lùi khoảng 3 ngày cộng đợt sửa; mỗi bên vẫn chỉ là một lần lấy mẫu, nên còn Low chưa thấy khi phát hành.
 - **Phương án đã cân nhắc:**
   - nghiệm thu ngay, review sau: loại, sửa sau nghiệm thu thì phải nghiệm thu lại các màn đã sửa;
   - chỉ soi code mới, bỏ ba chủ đề: loại, dễ sót lỗi giữa các màn và lỗi mất dữ liệu;
   - đọc lại toàn bộ code như lượt 1–6: loại, sáu lượt đã đọc phần cũ, ba lượt cuối không có Medium;
-  - thêm GPT làm bên thứ ba: loại, thêm công tổng hợp, và Neon đã vượt Codex ở bài thử 01/12/2026;
+  - chỉ Claude và Neon: bản Owner duyệt đầu tiên, vì Neon vượt Codex ở bài thử 01/12/2026 và mỗi bên thêm công tổng hợp. Owner thêm GPT. Lý do ủng hộ: ở lượt 6 Codex tìm ra vấn đề chặn mà Claude và WorkBuddy không thấy (DR6-178), và cả 8 phát hiện của nó đều đúng;
+  - chạy GPT bằng app Codex, mỗi gói một cuộc chat, như lượt 1–6: loại, app còn tool web và các kết nối của ChatGPT, và Owner phải mở thêm 8 cuộc chat;
   - thêm chủ đề rà gọn: để sau v1.0, sửa cấu trúc sát ngày phát hành dễ sinh lỗi.
 
 ## Hiệu lực các phụ lục (bảng tra, T-642)
@@ -676,11 +678,11 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. Câu "lượt deep review toàn bộ code cuối cùng trước G7" và "không mở lượt 7" sửa bởi M26. |
 | M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực: mỗi mục OPEN một nhãn đích, chỉ Owner chuyển sang ACCEPTED. "Mọi mục làm trước v1.0", tên DS mới và cách gom sổ theo nhãn sửa bởi M23 (luật 5–7). |
 | M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
-| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Review đóng Phase 6 là lượt 7 (M26). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
+| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Review đóng Phase 6 là lượt 7 (M26), có thêm GPT. Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
 | M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. "Issue xong khi PR sổ đã merge" và PR sổ sau từng PR của `docs-ses` sửa bởi M23 (luật 5): Issue xong khi PR đã merge, một PR sổ ở cuối đợt. |
 | M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. PR sổ: như M18, sửa bởi M23 (luật 5). Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
-| M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). |
+| M20 | GPT tạm thay Neon làm người review thứ hai | Còn hiệu lực. Phần "Không áp cho `agy-issues`" sửa bởi M22 (áp cho PR code của `agy-issues`, chạy song song với `review-agy`). Phần không áp cho review đóng phase: riêng lượt 7 thì có (M26). |
 | M21 | Một nơi cho mỗi quyết định; xoay vòng phần RESOLVED | Còn hiệu lực. Luật 1, phần nơi ghi lời kể: sửa bởi M23 (luật 1–3). Luật 3, lúc xoay vòng: sửa bởi M23 (luật 8). Gạch "Sau G7": Owner đổi thành trước G7; phần `CLAUDE.md` và trần cỡ làm ở M24, phần còn lại ở M25. |
 | M22 | GPT (Codex) làm người review thứ hai chạy song song cho `agy-issues` | Còn hiệu lực (từ PR của T-657 #1991). |
 | M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Còn hiệu lực, đủ chín luật (1–4 từ PR của T-666 #2037, 5–9 từ PR của T-667 #2038). |
