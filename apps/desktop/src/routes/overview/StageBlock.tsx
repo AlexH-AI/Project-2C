@@ -1,153 +1,141 @@
-import { useId, useMemo, useState } from 'react';
-import { formatNumber } from '@p2c/domain';
-import { Chart } from '@p2c/ui';
-import { t } from '../../i18n';
-import { BLOCK_HEAD, BLOCK_NOTE, BLOCK_TITLE, PANEL } from '../classes';
-import { stageBadge } from '../stage-badge';
-import { ChartBoundary } from './ChartBoundary';
+import { formatNumber, type PipelineStage } from '@p2c/domain';
+import { Count } from '@p2c/ui';
+import { joinParts, t } from '../../i18n';
 import {
-  stageChartOption,
-  stageChartSummary,
-  stageChartTable,
-  stagePalette,
-  type StageChartTable,
-} from './stage-chart';
-import { CHART_STAGES, type ChartStage, type StageBlockView, type StageChart } from './stage-view';
+  BLOCK_FOOT,
+  BLOCK_HEAD,
+  BLOCK_NOTE,
+  BLOCK_TITLE,
+  BLOCK_VALUE,
+  CHANGE_PILL,
+  PANEL,
+} from '../classes';
+import type { StageBlockView, StageMove } from './stage-view';
+
+/** Each stage in its own colour, on the bar and beside its name in the table. */
+const FILL: Readonly<Record<PipelineStage, string>> = {
+  N4: 'bg-n4',
+  N3: 'bg-n3',
+  N2: 'bg-n2',
+  N1: 'bg-n1',
+};
+
+const numberText = (value: number | null) =>
+  value === null ? t('overview.none') : formatNumber(value);
+
+// Each cell adds its own alignment and colour: two classes of one property do not override by order.
+const HEAD = 'py-1 text-xs font-medium text-fg-3';
+const CELL = 'h-6.75 border-t border-hairline';
 
 /**
- * "Khách hàng theo nhóm" (mockup tong-quan.html `#blocks`): the four tiles are the chart legend, a
- * click hides or shows that stage on the chart, of everyone, the team or the RM picked. A tile has
- * the plain edge of a well, the colour of its stage on its pill alone; hidden, a dashed edge.
+ * "Khách hàng theo nhóm" (mockup tong-quan.html `#blocks`), in the shape of Lịch hẹn beside it: the
+ * open customers and their change since the period started, a bar of the four stages with the share
+ * of each on its part, and a row for each: its customers, their change, how many moved up and where
+ * to. The total runs to a new value ("Đếm") as the number of Lịch hẹn does; the rest changes at once.
  */
 export function StageBlock({ block }: { block: StageBlockView }) {
-  const [hidden, setHidden] = useState<ReadonlySet<ChartStage>>(new Set());
-  const shown = useMemo(() => CHART_STAGES.filter((stage) => !hidden.has(stage)), [hidden]);
-  const palette = useMemo(() => stagePalette(shown), [shown]);
-  const toggle = (stage: ChartStage) =>
-    setHidden((before) => {
-      const after = new Set(before);
-      if (!after.delete(stage)) after.add(stage);
-      return after;
-    });
   const title = t('overview.stages.title');
-
+  const { total, parts } = block;
   return (
     <section aria-label={title} className={PANEL}>
       <div className={BLOCK_HEAD}>
         <h2 className={BLOCK_TITLE}>{title}</h2>
         <span className={BLOCK_NOTE}>{block.note}</span>
       </div>
-      {/* Two in a row under 1 280 px, where the block has 7 of the 12 columns: a tile then holds
-          its number beside "đang ẩn", which gives way, cut short, to a number of four digits. */}
-      <div className="grid grid-cols-4 gap-2 max-xl:grid-cols-2">
-        {CHART_STAGES.map((stage) => {
-          const off = hidden.has(stage);
-          return (
-            <button
-              key={stage}
-              type="button"
-              aria-pressed={!off}
-              onClick={() => toggle(stage)}
-              className={`flex h-10 cursor-pointer items-center gap-2 rounded-control border px-3 text-left hover:bg-fill-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${off ? 'border-dashed border-border-strong' : 'border-hairline bg-fill-1'}`}
-            >
-              {stageBadge(stage)}
-              {off && (
-                <span className="min-w-0 truncate text-xs text-fg-3">
-                  {t('overview.stages.hidden')}
-                </span>
-              )}
-              <b
-                className={`ml-auto text-xl tabular-nums ${off || !block.tiles ? 'font-medium text-fg-3' : 'font-semibold'}`}
-              >
-                {block.tiles ? formatNumber(block.tiles[stage]) : t('overview.none')}
-              </b>
-            </button>
-          );
-        })}
-      </div>
-      <ChartBoundary
-        title={t('overview.stages.error')}
-        next={t('overview.stages.errorNext')}
-        resetKey={block}
+      <p className={`${BLOCK_VALUE} ${total === null ? 'text-fg-3' : ''}`}>
+        <Count value={total} step="whole" write={numberText} />{' '}
+        {block.change && (
+          // Neither better nor worse: a customer more in N4, or one less in N1, may be either.
+          <>
+            <span className={`${CHANGE_PILL} align-middle text-fg-2`}>{block.change}</span>{' '}
+          </>
+        )}
+        <small className="text-sm font-normal text-fg-3">{block.compared}</small>
+      </p>
+      <p className={BLOCK_FOOT}>{t('overview.stages.foot')}</p>
+      {/* A part keeps room for its share whatever its size; the shares are read as one image. */}
+      <div
+        {...(parts.length > 0
+          ? {
+              role: 'img',
+              'aria-label': t('overview.stages.shares', {
+                values: joinParts(parts.map((part) => `${t(`stage.${part.stage}`)} ${part.share}`)),
+              }),
+            }
+          : { 'aria-hidden': true })}
+        data-slot="stage-bar"
+        className={`flex h-6.5 gap-0.5 overflow-hidden rounded-control-sm ${parts.length > 0 ? '' : 'bg-fill-2'}`}
       >
-        <StageChartBox chart={block.chart} shown={shown} palette={palette} />
-      </ChartBoundary>
-    </section>
-  );
-}
-
-function StageChartBox({
-  chart,
-  shown,
-  palette,
-}: {
-  chart: StageChart;
-  shown: readonly ChartStage[];
-  palette: readonly string[];
-}) {
-  const option = useMemo(() => stageChartOption(chart, shown), [chart, shown]);
-  const summaryId = useId();
-  const summary = stageChartSummary(chart, shown);
-  const label = t('overview.stages.chart');
-  return (
-    <div>
-      {/* 150 px of columns over the labels of their marks (mockup tong-quan.html `.cols`). */}
-      <Chart
-        label={label}
-        describedBy={summary === null ? undefined : summaryId}
-        option={option}
-        palette={palette}
-        className="h-44 w-full"
-      />
-      {/* Hidden, yet read as the description: said once, with the image, never again as text. */}
-      {summary !== null && (
-        <span id={summaryId} hidden>
-          {summary}
-        </span>
-      )}
-      <NumbersTable
-        caption={t('overview.stages.chartTable', { label })}
-        table={stageChartTable(chart, shown)}
-      />
-      {/* Under the columns, all empty, not over their dashes. */}
-      {summary === null && (
-        <p className="m-0 mt-2.5 text-sm text-fg-3">{t('overview.stages.noSnapshot')}</p>
-      )}
-    </div>
-  );
-}
-
-/**
- * The numbers of a chart off screen (review of Phase 4, P8): a screen reader gets the chart as one
- * image, described by its last numbers (`stageChartSummary`); this table, right after it and named
- * by its caption, gives every mark.
- */
-function NumbersTable({ caption, table }: { caption: string; table: StageChartTable }) {
-  // A table grows to its content whatever its width: the box around it is what takes no room.
-  return (
-    <div className="sr-only">
-      <table>
-        <caption>{caption}</caption>
+        {parts.map(({ stage, customers, share }) => (
+          <span
+            key={stage}
+            className={`grid min-w-12 place-content-center text-sm font-bold text-surface-0 tabular-nums forced-color-adjust-none ${FILL[stage]}`}
+            style={{ flex: customers }}
+          >
+            {share}
+          </span>
+        ))}
+      </div>
+      <table
+        aria-label={title}
+        className="-mt-1 w-full table-fixed border-collapse text-sm tabular-nums"
+      >
         <thead>
           <tr>
-            {table.head.map((cell) => (
-              <th key={cell} scope="col">
-                {cell}
-              </th>
-            ))}
+            <th scope="col" className={`${HEAD} w-3/25 text-left`}>
+              {t('overview.stages.stage')}
+            </th>
+            <th scope="col" className={`${HEAD} w-3/20 text-right`}>
+              {t('overview.stages.customers')}
+            </th>
+            <th scope="col" className={`${HEAD} w-4/25 text-right`}>
+              {t('overview.stages.change')}
+            </th>
+            <th scope="col" colSpan={3} className={`${HEAD} text-center`}>
+              {t('overview.stages.movedUp')}
+            </th>
           </tr>
         </thead>
         <tbody>
-          {table.rows.map((row) => (
-            <tr key={row.title}>
-              <th scope="row">{row.title}</th>
-              {row.cells.map((cell, index) => (
-                <td key={table.head[index + 1]}>{cell}</td>
+          {block.rows.map((row) => (
+            <tr key={row.stage}>
+              <th scope="row" className={`${CELL} text-left font-semibold text-fg-2`}>
+                <i
+                  aria-hidden="true"
+                  className={`mr-2 inline-block size-2 forced-color-adjust-none ${FILL[row.stage]}`}
+                />
+                {t(`stage.${row.stage}`)}
+              </th>
+              <td className={`${CELL} text-right text-md font-bold text-fg`}>
+                {numberText(row.customers)}
+              </td>
+              <td className={`${CELL} text-right text-fg-2`}>{row.change}</td>
+              {row.moves.map((move, index) => (
+                <td key={index} className={`${CELL} text-right`}>
+                  {move && <Move move={move} />}
+                </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+      {!block.started && <p className="m-0 text-sm text-fg-3">{t('overview.stages.noSnapshot')}</p>}
+    </section>
+  );
+}
+
+/** "→ N3 21": where to, then how many, in a column of its own width so the figures line up. */
+function Move({ move }: { move: StageMove }) {
+  return (
+    <>
+      <span className="text-fg-3">
+        {t('overview.stages.moveTo', { stage: t(`stage.${move.to}`) })}
+      </span>{' '}
+      <b
+        className={`inline-block min-w-7 text-md ${move.times ? 'font-bold text-fg' : 'font-normal text-fg-3'}`}
+      >
+        {numberText(move.times)}
+      </b>
+    </>
   );
 }

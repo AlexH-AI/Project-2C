@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { format, init, use as registerModules, type ComposeOption } from 'echarts/core';
-import { BarChart, LineChart, type BarSeriesOption, type LineSeriesOption } from 'echarts/charts';
+import { LineChart, type LineSeriesOption } from 'echarts/charts';
 import {
   GridComponent,
   LegendComponent,
@@ -16,21 +16,10 @@ import { calmMotion } from './motion';
 
 // Register only the ECharts modules in use (ADR-0014); add a chart type here when a screen needs it.
 // Every chart is small and drawn in SVG; register CanvasRenderer once one has many points (ADR-0014).
-registerModules([
-  BarChart,
-  LineChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  SVGRenderer,
-]);
+registerModules([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 export type ChartOption = ComposeOption<
-  | BarSeriesOption
-  | LineSeriesOption
-  | GridComponentOption
-  | LegendComponentOption
-  | TooltipComponentOption
+  LineSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
 >;
 
 /**
@@ -84,7 +73,7 @@ function whenPainted(run: () => void): (() => void) | undefined {
 /**
  * Called by the app as it draws the screen it opens on (T-525: ECharts held the first frame of
  * Tổng quan ≈ 100 ms): the charts of that draw are drawn once its frame is painted. Every other
- * chart (a new screen, another stage, period or scope) is drawn at once, never empty for a frame.
+ * chart (a new screen, another period or scope) is drawn at once, never empty for a frame.
  */
 export function chartsAfterFirstFrame(): void {
   opening = true;

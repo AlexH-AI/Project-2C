@@ -5,9 +5,11 @@ import { t } from '../../i18n';
 import { isPlainPress, routeToHash } from '../../shell/routes';
 import { APPOINTMENT_GROUPS } from '../appointments/appointments-view';
 import {
+  BLOCK_FOOT,
   BLOCK_HEAD,
   BLOCK_NOTE,
   BLOCK_TITLE,
+  BLOCK_VALUE,
   CARD_SKIN,
   CHANGE_PILL,
   FLAG,
@@ -22,7 +24,6 @@ import { KPI_STEP, kpiText, strongParts, type KpiTile } from './overview-view';
 
 /** Its label, the first line, stays clear of the arrow in its corner, `GO` (T-663). */
 const TILE = `${CARD_SKIN} flex flex-col gap-2 ${ROOMY} *:first:pr-4`;
-const VALUE = 'text-2xl leading-tight font-semibold tabular-nums';
 const UNIT = 'text-lg font-medium text-fg-2';
 const FOOT = 'text-xs text-fg-3 tabular-nums';
 /** The colour of a change: the better, the worse, none. Bản tin writes its changes so too. */
@@ -76,12 +77,16 @@ export function AppointmentsTile({
         <h2 className={BLOCK_TITLE}>{t('overview.appointments.title')}</h2>
         <span className={BLOCK_NOTE}>{span}</span>
       </div>
-      <p className={`m-0 ${VALUE}`}>
+      <p className={BLOCK_VALUE}>
         <Count value={counts.met} step="whole" write={formatNumber} />{' '}
         <small className={UNIT}>{t('overview.ofTotal', { total: counts.total })}</small>
       </p>
-      <p className="m-0 -mt-2.5 text-sm text-fg-3">{t('overview.appointments.foot')}</p>
-      <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-fill-2">
+      <p className={BLOCK_FOOT}>{t('overview.appointments.foot')}</p>
+      <div
+        aria-hidden="true"
+        data-slot="appointments-bar"
+        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-fill-2"
+      >
         {APPOINTMENT_GROUPS.map(
           (group) =>
             counts[group.key] > 0 && (

@@ -1314,8 +1314,6 @@ export const vi = {
   // #states, "Lỗi trong một thẻ"); the rest of the screen stays.
   'overview.chartError': 'Không vẽ được biểu đồ',
   'overview.chartErrorNext': 'Các thẻ khác của màn vẫn dùng được.',
-  'overview.stages.error': 'Không vẽ được diễn biến KH theo nhóm',
-  'overview.stages.errorNext': 'Số chủ đạo, sáu ô chỉ số và bảng So sánh team vẫn đúng.',
   'overview.formula': '{issued} HĐ phát hành ÷ {count} RF',
   'overview.noRf': '0 RF trong kỳ · không so',
   'overview.previousNoRf': '— kỳ trước 0 RF, không so',
@@ -1327,19 +1325,20 @@ export const vi = {
   'overview.stages.takenToday': 'ảnh chụp cuối ngày {date} (hôm nay)',
   // In their place before the period starts (mockup tong-quan.html `#blocks`).
   'overview.stages.notStartedNote': 'kỳ chưa bắt đầu',
-  'overview.stages.weekMark': '{weekday} {date}',
   'overview.stages.yearMark': 'T{month}',
-  'overview.stages.endOfDay': '{date} · cuối ngày',
-  'overview.stages.total': 'Tổng',
-  // The table of a chart's numbers, for screen readers (P8): its caption and the column of the days.
-  'overview.stages.chartTable': 'Số liệu: {label}',
-  'overview.stages.day': 'Ngày',
-  // What describes a chart (Owner 26/10/2026): its last mark with numbers, then where the table is.
-  'overview.stages.chartSummary': '{mark}: {values}. Số liệu từng mốc ở bảng ngay sau.',
-  'overview.stages.hidden': 'đang ẩn',
-  'overview.stages.chart': 'Diễn biến khách hàng theo nhóm',
+  'overview.stages.foot': 'khách hàng đang mở',
+  // T-699: the day before the period starts, which its numbers are compared with.
+  'overview.stages.compared': 'so với cuối ngày {date}',
+  'overview.stages.notCompared': 'không so: trước kỳ chưa có dữ liệu',
+  // What a screen reader hears of the bar: each stage with its share, "N4 42.1% · N3 26.2%".
+  'overview.stages.shares': 'Tỷ trọng: {values}',
+  'overview.stages.stage': 'Nhóm',
+  'overview.stages.customers': 'Số KH',
+  'overview.stages.change': 'Tăng / giảm',
+  'overview.stages.movedUp': 'Chuyển lên trong kỳ',
+  'overview.stages.moveTo': '→ {stage}',
   'overview.stages.notStarted': 'Kỳ chưa bắt đầu',
-  // Under the columns of a period not started, all empty (mockup tong-quan.html `#blocks`).
+  // Under the table of a period not started, all "—" (mockup tong-quan.html `#blocks`).
   'overview.stages.noSnapshot': 'Kỳ chưa bắt đầu: chưa có ảnh chụp nào.',
   'overview.compare.title': 'So sánh team',
   'overview.compare.hint': 'bấm một team để xem RM',

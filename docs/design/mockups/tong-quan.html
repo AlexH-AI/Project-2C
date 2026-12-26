@@ -17,6 +17,8 @@
   #mask       Che tên KH
   #ask        11 điểm G3 và 5 điểm G2 Owner đã quyết (13/11/2026)
   Vỏ app và bảng thành phần (đợt a), ô lệnh và "Lưu ý" (đợt b): app-shell.html, components.html, search-rm-team.html.
+  Khối Khách hàng theo nhóm (khCard) vẽ lại theo quyết định Owner 26/12/2026 (G3 và G2, T-699 #2121): số tổng, thanh %,
+  bảng tăng / giảm và chuyển lên; bỏ bốn ô N4–N1, chart cột chồng và ẩn / hiện nhóm.
   Mockup này thay overview.html phần 1a–1e từ G3 13/11/2026 (màn Lịch hẹn 4 nhóm ở phần 2 của overview.html giữ nguyên).
 -->
 <html lang="vi">
@@ -70,19 +72,25 @@
       .gkeys i { width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--c); }
       .gkeys b { margin-left: auto; font-weight: 600; color: var(--text); }
       .g-met { --c: var(--ok); } .g-miss { --c: var(--appt-missed); } .g-unrec { --c: var(--appt-unrecorded); } .g-plan { --c: var(--info); }
-      .stiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-      .stile { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 12px; border-radius: calc(10px * var(--r-k)); corner-shape: var(--r-curve); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); transition: background var(--t-1), opacity var(--t-1); }
-      [data-os='win'] .stile { border-radius: 4px; }
-      button.stile:hover { background: var(--fill-2); }
-      .stile b { font-size: 18px; font-weight: 650; }
-      .stile[aria-pressed='false'] { background: none; box-shadow: none; outline: 1.5px dashed var(--border-strong); outline-offset: -1.5px; }
-      .stile[aria-pressed='false'] b { color: var(--text-3); font-weight: 500; }
-      .cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 3px; height: 150px; margin-top: 14px; border-bottom: 1px solid var(--border-strong); }
-      .cols .col { display: flex; flex-direction: column-reverse; height: calc(var(--h) * 100%); min-height: 2px; border-radius: 3px 3px 0 0; overflow: hidden; }
-      .cols .col i { flex: var(--n) 0 0; background: var(--c); }
-      .cols .col.none { height: 100%; border: 1px dashed var(--hairline); border-bottom: 0; }
-      .cols-x { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin-top: 5px; font-size: 11px; color: var(--text-3); text-align: center; white-space: nowrap; }
-      .cols-x span { overflow: visible; }
+      /* Customers by stage (Owner 26/12/2026): the total, a bar with the share of each stage, a row for each */
+      .kh-v { display: flex; align-items: baseline; gap: 8px; }
+      .kh-v .delta { align-self: center; letter-spacing: 0; }
+      .kh-v small.vs { font-size: 12.5px; font-weight: 400; letter-spacing: 0; color: var(--text-3); white-space: nowrap; }
+      .kh-bar { display: flex; gap: 2px; height: 26px; border-radius: 4px; overflow: hidden; }
+      .kh-bar.none { background: var(--fill-2); }
+      .kh-bar i { display: grid; place-content: center; flex: var(--n) 1 0; min-width: 48px; background: var(--c); color: var(--bg-0); font-style: normal; font-size: 13px; font-weight: 700; }
+      .kh-t { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+      .kh-t th { width: 15%; padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--text-3); text-align: right; white-space: nowrap; }
+      .kh-t th:first-child { width: 12%; text-align: left; }
+      .kh-t th:nth-child(3) { width: 16%; }
+      .kh-t th.up { width: auto; text-align: center; }
+      .kh-t td { height: 27px; padding: 0; border-top: 1px solid var(--hairline); text-align: right; white-space: nowrap; color: var(--text-2); }
+      .kh-t td:first-child { text-align: left; font-weight: 600; }
+      .kh-t td i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px; background: var(--c); }
+      .kh-t b { font-size: 14px; font-weight: 700; color: var(--text); }
+      .kh-t .to { margin-right: 4px; color: var(--text-3); }
+      .kh-t .to + b { display: inline-block; min-width: 28px; }
+      .kh-t b.z { font-weight: 400; color: var(--text-3); }
       .cols-note { margin: 10px 0 0; font-size: 12px; color: var(--text-3); }
       .ov-cmp .tbl th { white-space: normal; vertical-align: bottom; }
       .ov-cmp tr.team[data-team] { cursor: pointer; }
@@ -483,7 +491,7 @@
       <section class="sec" id="blocks">
         <span class="kicker">overview.html · duyệt G3 03/10/2026</span>
         <h2>Các khối đã duyệt, trong bố cục mới: giữ gì, đổi gì.</h2>
-        <p class="lead">Em không tự bỏ khối nào anh đã duyệt. Ba khối giữ nguyên nội dung và luật, chỉ thay vỏ; hai chỗ đổi vì anh đã chốt (bỏ nút "Lọc") hoặc vì phần B thêm chỉ số. Thử trong cửa sổ đầu trang: bấm một ô N4–N1 để ẩn / hiện nhóm trên chart; bấm một team trong bảng để xem RM.</p>
+        <p class="lead">Em không tự bỏ khối nào anh đã duyệt. Ba khối giữ nguyên nội dung và luật, chỉ thay vỏ; hai chỗ đổi vì anh đã chốt (bỏ nút "Lọc") hoặc vì phần B thêm chỉ số. Thử trong cửa sổ đầu trang: bấm một team trong bảng để xem RM.</p>
         <div class="duo">
           <div class="stack-v">
             <div data-spec="appt" data-sc="all" data-period="m:2026-11"></div>
@@ -497,8 +505,8 @@
             <tr><td>Thanh lọc + nút "Lọc" + dòng "Đang xem"</td><td><b>Bỏ</b> (anh chốt 11/11)</td><td>Thay bằng viên góc nhìn và viên kỳ trên thanh công cụ; dòng dưới tên màn ghi kỳ, khoảng ngày, góc nhìn.</td></tr>
             <tr><td>Ô Lịch hẹn (Đã gặp / Tổng, bốn nhóm)</td><td><b>Giữ</b></td><td>Vẫn đếm cả kỳ, kể cả ngày sau hôm nay; màu bốn nhóm như đã duyệt; không so kỳ trước.</td></tr>
             <tr><td>6 ô KPI (Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỷ lệ chốt)</td><td><b>Đổi</b> theo phần B</td><td>Doanh số lên làm số chủ đạo. HĐ phát hành thành vế đầu của ô Tổng số HĐ ("33 phát hành − 1 hủy"). Thêm ô Tỷ lệ hủy. Vẫn sáu ô, vẫn so kỳ trước theo luật C01–C11.</td></tr>
-            <tr><td>KH theo nhóm: 4 ô N4–N1 + chart cột chồng</td><td><b>Giữ</b></td><td>Ảnh chụp cuối ngày mốc; bấm ô để ẩn / hiện nhóm; N1 sát trục; cột sau hôm nay để trống.</td></tr>
-            <tr><td>Góc nhìn Team: mỗi team một chart</td><td><b>Đổi</b> theo menu góc nhìn mới</td><td>Chọn một team thì có một chart của team đó (mục "Menu góc nhìn" ở trên).</td></tr>
+            <tr><td>KH theo nhóm: 4 ô N4–N1 + chart cột chồng</td><td><b>Đổi</b> (anh duyệt 26/12/2026)</td><td>Số tổng KH đang mở và mức tăng / giảm so với cuối ngày liền trước kỳ; một thanh chia bốn nhóm, số % giữa từng đoạn; bảng mỗi nhóm một dòng: Số KH, Tăng / giảm, Chuyển lên trong kỳ (N4 → N3 / N2, N3 → N2 / N1, N2 → N1; N4 → N1 chỉ hiện khi có). Bỏ chart theo ngày và bấm ô để ẩn / hiện nhóm. Vẫn là ảnh chụp cuối ngày mốc.</td></tr>
+            <tr><td>Góc nhìn Team: mỗi team một chart</td><td><b>Đổi</b> theo menu góc nhìn mới</td><td>Chọn một team thì khối KH theo nhóm là số của riêng team đó (mục "Menu góc nhìn" ở trên).</td></tr>
             <tr><td>Bảng So sánh team, bấm team → RM</td><td><b>Giữ</b>, thêm hai cột</td><td>Thêm HĐ hủy và Tỷ lệ hủy; Doanh số theo nghĩa mới (có thể âm). Góc nhìn một team: bảng liệt kê RM của team. Góc nhìn RM: ẩn bảng, như đã duyệt.</td></tr>
             <tr><td>Bảng khối ↔ chỉ số ↔ định nghĩa</td><td><b>Cập nhật</b></td><td>Bảng dưới đây.</td></tr>
           </table>
@@ -518,7 +526,7 @@
             <tr><td>Tỷ lệ chốt</td><td>HĐ phát hành ÷ chuyển RF, cùng kỳ, không trừ HĐ hủy.</td><td>tới hôm nay; so theo điểm %</td><td>0 RF → "—", không so. Có thể vượt 100%.</td></tr>
             <tr><td>Chuyển RF · HĐ nộp · Case size</td><td>ADR-0007, không đổi.</td><td>tới hôm nay</td><td>Tiền bằng 0: "0 VNĐ".</td></tr>
             <tr><td>Lịch hẹn</td><td>Đã gặp / Tổng + Dời – hủy – không đến, Chưa ghi kết quả, Dự kiến (<code>phase-4-chi-so.md</code> §1).</td><td>cả kỳ, kể cả ngày sau hôm nay</td><td>Không lịch: "0 / 0", thanh ghi "chưa có lịch".</td></tr>
-            <tr><td>KH theo nhóm</td><td>Ảnh chụp cuối ngày mốc (§2): mốc = ngày cuối kỳ, kỳ chưa hết → hôm nay.</td><td>mốc = hôm nay</td><td>Kỳ chưa bắt đầu: "—", mọi cột trống.</td></tr>
+            <tr><td>KH theo nhóm</td><td>Ảnh chụp cuối ngày mốc (§2): mốc = ngày cuối kỳ, kỳ chưa hết → hôm nay.</td><td>mốc = hôm nay</td><td>Kỳ chưa bắt đầu: "—", thanh trống. Không có KH: 0, thanh trống. Trước kỳ chưa có dữ liệu: Tăng / giảm "—".</td></tr>
             <tr><td>So sánh team</td><td>Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, HĐ hủy, Doanh số, Tỷ lệ chốt, Tỷ lệ hủy; dòng Tổng cộng số đếm và tiền, hai tỷ lệ tính từ tổng.</td><td>tới hôm nay; không so kỳ trước</td><td>Tỷ lệ của dòng không tính được: "—".</td></tr>
           </table>
         </div>
@@ -540,7 +548,7 @@
               <section class="card flat"><div class="empty fail"><span class="mark"><svg class="ic"><use href="#i-alert" /></svg></span><b>Không đọc được dữ liệu để tính Tổng quan</b><p>Dữ liệu đã lưu không bị ảnh hưởng. Bấm Thử lại; nếu lỗi lặp lại, gửi chi tiết kỹ thuật dưới đây cho người hỗ trợ.</p><div class="acts"><button class="btn"><svg class="ic"><use href="#i-refresh" /></svg>Thử lại</button></div><div class="fail-detail">DB_READ_FAILED: database is locked (policies)<br />at OverviewScreen · bản 1.0.0</div></div></section>
             </div>
             <div><span class="state-l">Lỗi trong một thẻ: các khối khác vẫn dùng được</span>
-              <section class="card flat"><div class="card-head"><h3>Khách hàng theo nhóm</h3><span class="meta">ảnh chụp cuối ngày 10/11/2026 (hôm nay)</span></div><div class="empty sm fail"><span class="mark"><svg class="ic"><use href="#i-alert" /></svg></span><b>Không vẽ được diễn biến KH theo nhóm</b><p>Số chủ đạo, sáu ô chỉ số và bảng So sánh team vẫn đúng.</p><div class="acts"><button class="btn sm">Thử lại</button></div></div></section>
+              <section class="card flat"><div class="card-head"><h3>Doanh số</h3><span class="meta">Toàn bộ · Tháng 11/2026</span></div><div class="empty sm fail"><span class="mark"><svg class="ic"><use href="#i-alert" /></svg></span><b>Không vẽ được biểu đồ</b><p>Các thẻ khác của màn vẫn dùng được.</p><div class="acts"><button class="btn sm">Thử lại</button></div></div></section>
             </div>
           </div>
         </div>
@@ -972,21 +980,22 @@
             <ul class="gkeys num">${groups.map((g) => `<li><i class="${g[0]}"></i>${g[1]}<b>${cnt(g[2])}</b></li>`).join('')}</ul></section>`;
         }
         const STAGES = ['n4', 'n3', 'n2', 'n1'];
-        function khCard(c, hide = new Set(), rise = '', live = false) {
-          const { p, w, rms } = c, mark = w.cur ? Math.min(p.b, TODAY) : null;
-          const now = mark === null ? null : snap(rms, mark);
-          // One column per mark of the period (phase-4-chi-so.md §2.8); a mark after today stays empty
-          const marks = p.kind === 'year' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => { const e = monthOf(parts(p.a).y, m); return [`T${m}`, e.a > TODAY ? null : Math.min(e.b, TODAY)]; })
-            : Array.from({ length: p.b - p.a + 1 }, (_, k) => [p.kind === 'week' ? WD2[(k + 1) % 7] : p.kind === 'month' ? ([1, 5, 10, 15, 20, 25, 30].includes(k + 1) ? p2(k + 1) : '') : dm(p.a), p.a + k > TODAY ? null : p.a + k]);
-          const cols = marks.map(([, n]) => (n === null ? null : snap(rms, n)));
-          const top = Math.max(1, ...cols.filter(Boolean).map((v) => sum(v.filter((_, k) => !hide.has(k)))));
-          const tag = live ? 'button' : 'span';
+        // The moves up a row always names; N4 → N1 has its place only when there is one
+        const UP = { n4: ['n3', 'n2'], n3: ['n2', 'n1'], n2: ['n1'], n1: [] };
+        function khCard(c, rise = '') {
+          const { p, w, rms, cur } = c, mark = w.cur ? Math.min(p.b, TODAY) : null;
+          const now = mark === null ? null : snap(rms, mark), all = now ? sum(now) : 0;
+          const was = now && p.a > FROM ? snap(rms, p.a - 1) : null; // the end of the day before the period
+          // Sample moves up, worked out from the RF of the period so that they go with the tile "Chuyển RF"
+          const rf = now ? cur.rf : 0, few = (k) => Math.round(rf * k);
+          const up = { 'n4>n3': few(0.8), 'n4>n2': few(0.05), 'n3>n2': rf - few(0.05) - few(0.04), 'n3>n1': few(0.04), 'n2>n1': few(0.7) };
+          const move = (v) => (v > 0 ? `▲ ${cnt(v)}` : v < 0 ? `▼ ${cnt(-v)}` : '=');
+          const day0 = parts(p.a - 1).y === parts(p.a).y ? dm(p.a - 1) : dmy(p.a - 1);
+          const cell = (from, to) => { const n = up[`${from}>${to}`] || 0; return UP[from].includes(to) || n ? `<span class="to">→ ${to.toUpperCase()}</span><b class="${n ? '' : 'z'}">${now ? cnt(n) : '—'}</b>` : ''; };
           return `<section class="card ov-kh ${rise}" style="--i: 9"><div class="card-head"><h3>Khách hàng theo nhóm</h3><span class="meta num">${mark === null ? 'kỳ chưa bắt đầu' : `ảnh chụp cuối ngày ${dmy(mark)}${mark === TODAY ? ' (hôm nay)' : ''}`}</span></div>
-            <div class="stiles num">${STAGES.map((st, k) => `<${tag} class="stile" ${live ? `data-stage="${k}" aria-pressed="${!hide.has(k)}" title="Bấm để ẩn / hiện nhóm ${st.toUpperCase()} trên chart"` : ''}><span class="st dot ${st}">${st.toUpperCase()}</span><b>${now ? cnt(now[k]) : '—'}</b></${tag}>`).join('')}</div>
-            <div class="cols" role="img" aria-label="Diễn biến khách hàng theo nhóm, mỗi cột là ảnh chụp cuối một mốc của kỳ">${cols.map((v, x) => (v
-              ? `<span class="col" style="--h: ${(sum(v.filter((_, k) => !hide.has(k))) / top).toFixed(4)}" title="${marks[x][1] === null ? '' : dm(marks[x][1])} · ${v.map((n, k) => `${STAGES[k].toUpperCase()} ${n}`).join(' · ')}">${[3, 2, 1, 0].filter((k) => !hide.has(k)).map((k) => `<i class="${STAGES[k]}" style="--n: ${v[k]}"></i>`).join('')}</span>`
-              : '<span class="col none"></span>')).join('')}</div>
-            <div class="cols-x num">${marks.map(([l]) => `<span>${l}</span>`).join('')}</div>
+            <div class="appt-v kh-v num">${now ? roll('kh', all, 'count', cnt(all)) : '<span class="muted">—</span>'}${was ? `<span class="delta">${move(all - sum(was))}</span><small class="vs">so với cuối ngày ${day0}</small>` : now ? '<small class="vs">không so: trước kỳ chưa có dữ liệu</small>' : ''}</div><span class="appt-f">khách hàng đang mở</span>
+            <div class="kh-bar num ${all ? '' : 'none'}" role="img" aria-label="${now ? `Tỷ trọng: ${STAGES.filter((_, k) => now[k]).map((st) => `${st.toUpperCase()} ${pct((now[STAGES.indexOf(st)] / all) * 100)}`).join(' · ')}` : 'Kỳ chưa bắt đầu'}">${now ? STAGES.map((st, k) => (now[k] ? `<i class="${st}" style="--n: ${now[k]}">${pct((now[k] / all) * 100)}</i>` : '')).join('') : ''}</div>
+            <table class="kh-t num"><thead><tr><th>Nhóm</th><th>Số KH</th><th>Tăng / giảm</th><th class="up" colspan="3">Chuyển lên trong kỳ</th></tr></thead><tbody>${STAGES.map((st, k) => `<tr class="${st}"><td><i></i>${st.toUpperCase()}</td><td><b>${now ? cnt(now[k]) : '—'}</b></td><td>${was ? move(now[k] - was[k]) : '—'}</td>${['n3', 'n2', 'n1'].map((to) => `<td>${cell(st, to)}</td>`).join('')}</tr>`).join('')}</tbody></table>
             ${mark === null ? '<p class="cols-note">Kỳ chưa bắt đầu: chưa có ảnh chụp nào.</p>' : ''}</section>`;
         }
         function cmpCard(c, open = new Set(), rise = '') {
@@ -1033,7 +1042,7 @@
         function render(win) {
           const S = STATE.get(win), c = ctx(S.sc, S.p), rise = S.fresh ? 'rise' : '';
           S.fresh = false;
-          $('[data-ov]', win).innerHTML = heroCard(c, rise) + hlCard(c, rise) + `<div class="ov-kpis">${tiles(c, rise)}</div>` + apptCard(c, rise) + khCard(c, S.hide, rise, true) + cmpCard(c, S.open, rise);
+          $('[data-ov]', win).innerHTML = heroCard(c, rise) + hlCard(c, rise) + `<div class="ov-kpis">${tiles(c, rise)}</div>` + apptCard(c, rise) + khCard(c, rise) + cmpCard(c, S.open, rise);
           draw(win, c);
           for (const el of $$('.roll', win)) { const k = el.dataset.k, to = +el.dataset.v; ui2.run(el, S.seen[k], to, FMT[el.dataset.f](el)); S.seen[k] = to; }
           // The toolbar: the line under the name of the screen, the two pickers, what the other screens are told
@@ -1095,7 +1104,7 @@
         /* ---------- Start: every window on the page (the one on the stage and its copies) ---------- */
         for (const win of $$('.win')) {
           const from = win.parentElement.dataset;
-          STATE.set(win, { sc: from.sc || 'all', p: parseP(from.period || 'm:2026-11'), hide: new Set(), open: new Set(), seen: {}, fresh: true, menu: null, pick: 'month', at: TODAY });
+          STATE.set(win, { sc: from.sc || 'all', p: parseP(from.period || 'm:2026-11'), open: new Set(), seen: {}, fresh: true, menu: null, pick: 'month', at: TODAY });
           const list = $('.pal-list', win);
           if (list) { list.innerHTML = palHtml(); ui2.filter(list, ''); }
           render(win);
@@ -1145,13 +1154,6 @@
           }
           const p = e.target.closest('[data-p]');
           if (p) return setPeriod(win, p.dataset.p === 'today' ? ofKind(S.p.kind, TODAY) : parseP(p.dataset.p));
-          const stage = e.target.closest('.stile[data-stage]');
-          if (stage) {
-            const k = +stage.dataset.stage;
-            if (S.hide.has(k)) S.hide.delete(k); else if (S.hide.size < 3) S.hide.add(k);
-            $('.ov-kh', win).outerHTML = khCard(ctx(S.sc, S.p), S.hide, '', true);
-            return;
-          }
           const team = e.target.closest('.ov-cmp tr.team[data-team]');
           if (team) { const t = +team.dataset.team; if (team.classList.contains('open')) S.open.add(t); else S.open.delete(t); return; }
           // A tile or a sentence of "Điểm nhấn" says where it lands; the screens behind are drawn in rounds d and e

@@ -4,6 +4,7 @@ import {
   asExe,
   createKycCustomer,
   gotoDemo,
+  isVietnamese,
   panelOf,
   readFit,
   tabKey,
@@ -120,7 +121,7 @@ test('the section by the keyboard, all in English but its name and "Tiếng Vi�
 
   // Those two are marked as Vietnamese; "VNĐ" is the currency in both languages (ADR-0018 §2).
   const shown = (await vietnameseTextOn(page)).map(({ text }) => text);
-  expect(shown.filter((text) => !text.includes('VNĐ'))).toEqual([]);
+  expect(shown.filter((text) => isVietnamese(text.replaceAll('VNĐ', '')))).toEqual([]);
   await expect(page.getByRole('main').locator('[lang="vi"]')).toHaveText([
     'Ngôn ngữ',
     'Ngôn ngữ',

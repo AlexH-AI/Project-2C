@@ -204,7 +204,7 @@ test.describe('the first frame, charts drawn again: on the clock of the machine,
     expect((await marked()).filter((one) => one === 'part')).toHaveLength(11);
   });
 
-  test('a chart drawn again (a stage hidden, another period or scope) is never empty for a frame (T-525 review)', async ({
+  test('a chart drawn again (another period or scope) is never empty for a frame (T-525 review)', async ({
     page,
   }) => {
     await page.goto('/#/overview');
@@ -214,14 +214,15 @@ test.describe('the first frame, charts drawn again: on the clock of the machine,
     await page.evaluate(() => {
       const seen = Object.assign(window, { empty: 0 });
       const count = () => {
-        const boxes = [...document.querySelectorAll('main [role="img"]')];
+        // The bar of the stages is an image of its own, with no drawing in it.
+        const boxes = [
+          ...document.querySelectorAll('main [role="img"]:not([data-slot="stage-bar"])'),
+        ];
         if (boxes.some((box) => !box.querySelector('svg'))) seen.empty += 1;
         requestAnimationFrame(count);
       };
       requestAnimationFrame(count);
     });
-    const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
-    await block.getByRole('button', { name: /^N4/ }).click();
     await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
     await pickScope(page, { team: 'Sao Mai' });
     await pickScope(page, 'all');

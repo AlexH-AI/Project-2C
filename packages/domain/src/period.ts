@@ -534,7 +534,7 @@ const splitBy = (range: Period, kind: 'day' | 'week' | 'month'): Period[] =>
   periodsIn(range, kind).map((mark) => clip(mark, range));
 
 /**
- * The marks (columns) of the Tổng quan chart (spec Phase 4 §2.8): a day is one mark; a week and a
+ * The marks a period is cut into, for `reportMarks` below (spec Phase 4 §4.4): a day is one mark; a week and a
  * month are split into days, a year into months; a custom range of up to 31 days into days, a
  * longer one into months, the first and last cut to the range (kind custom).
  */
@@ -556,7 +556,7 @@ export function chartMarks(period: Period): Period[] {
 }
 
 /**
- * The marks (rows) of the Báo cáo "Theo mốc" table (spec Phase 4 §4.4): as the chart, except that a
+ * The marks (rows) of the Báo cáo "Theo mốc" table (spec Phase 4 §4.4): as `chartMarks`, except that a
  * month is split into Monday – Sunday weeks cut at the month edges (kind custom when cut).
  */
 export function reportMarks(period: Period): Period[] {

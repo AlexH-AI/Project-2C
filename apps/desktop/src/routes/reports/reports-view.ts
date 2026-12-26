@@ -33,7 +33,7 @@ import {
 import { joinParts, t, type MessageKey } from '../../i18n';
 import { rmOptions, scopeName } from '../../shell/scope';
 import { countedWindow, rateText, type RateKey } from '../overview/overview-view';
-import { eachMark } from '../overview/stage-view';
+import { eachMark } from './each-mark';
 import { formatAmountCompact } from '../money-view';
 
 export interface ReportData extends MetricsData {
