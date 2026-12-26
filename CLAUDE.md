@@ -22,7 +22,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
 
 ## Mô hình thực hiện (ADR-0001)
 
-- **Claude Code và Neon** (Gemini 4 Neon trong Antigravity, `agy` bản gốc) cùng làm spec, code, test, review, tài liệu theo luật của file này (M19). Agent khác không viết code, không review, trừ GPT làm người review thứ hai ở dưới; OpenCode Go chỉ là AI runtime của sản phẩm.
+- **Claude Code và Neon** (Gemini 4 Neon trong Antigravity, `agy` bản gốc) cùng làm spec, code, test, review, tài liệu theo luật của file này (M19). Agent khác không viết code, không review, trừ GPT ở các gạch review dưới đây; OpenCode Go chỉ là AI runtime của sản phẩm.
 - Model và effort do Owner chọn từng phiên, không ghim trong repo (M1). Mặc định làm trong phiên chính; chạy subagent / Workflow khi Owner bật (`ultracode`, hoặc bảo rõ) (M8).
 - Tự động trong mọi task; **dừng và hỏi Owner** ở các cổng:
   - **G1** kế hoạch/ADR · **G2** golden examples + mô hình dữ liệu · **G3** mockup UI
@@ -31,7 +31,7 @@ Owner (AlexH-AI) là nam: trả lời bằng tiếng Việt, gọi là **"anh"**
   - **G8** task vẫn lỗi sau 2 vòng tự sửa, hoặc spec mâu thuẫn
 - **Hai pipeline chạy hàng đợi Issue**, không chạy cùng lúc: `auto-issues` của Claude (M11, M18; skill `.claude/skills/auto-issues/`) và `agy-issues` của Neon (M19, M22; skill `.agents/skills/agy-issues/`). Trong pipeline, phiên điều phối merge PR mọi mức và lặp review tới PASS không trần; G1–G7 và spec mâu thuẫn vẫn dừng hỏi Owner. Pipeline không tự sửa file trong rào "không tự sửa" của skill (gồm file này): Issue chạm rào thì làm tay.
 - **Người review thứ hai** ở PR code của pipeline: Neon hay GPT, chạy qua `tools/neon-review.mjs`, chỉ đọc (M17, M20, M22). Kết luận của nó không tự quyết gì: phiên review kiểm từng phát hiện trên code rồi đăng **REVIEW cuối**.
-- **Review đóng phase:** Claude và Neon (M16). Owner chạy Neon ở thư mục riêng ngoài repo, chỉ đọc; Claude kiểm từng phát hiện và chốt mức. Báo cáo gốc lưu nguyên văn ở `docs/reviews/raw/<yyyy-mm-dd>/`, bản tổng hợp ở `docs/reviews/`.
+- **Review đóng phase:** Claude và Neon (M16); lượt 7 thêm GPT (M26). Owner chạy Neon ở thư mục riêng ngoài repo, chỉ đọc; Claude kiểm từng phát hiện và chốt mức. Báo cáo gốc lưu nguyên văn ở `docs/reviews/raw/<yyyy-mm-dd>/`, bản tổng hợp ở `docs/reviews/`.
 - Owner tự đăng nhập / đăng xuất app và dịch vụ. Không phiên nào đăng nhập thay, đọc, in hay lưu token.
 - Project-2 đã dừng: không mở, không copy gì từ `C:\workspace\Project-2` (M3).
 

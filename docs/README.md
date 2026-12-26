@@ -34,6 +34,7 @@ Quy tắc làm việc nằm ở `CLAUDE.md` (gốc repo) và `.claude/rules/` (n
 |---|---|---|
 | `process/REVIEW-CHECKLIST.md` | Trục Standards của review | Phiên review (skill `review-pr`) |
 | `process/deep-review-phase-1-4.md` | Kế hoạch deep codebase review Phase 1–4 trước G7 (G1): gói, trục kiểm, định dạng phát hiện, prompt Codex | Mở / chạy / tổng hợp đợt deep review |
+| `process/deep-review-luot-7.md` | Kế hoạch deep review lượt 7, trước nghiệm thu v1.0 (ADR-0001 M26): gói, chủ đề, tiêu chí xong, chuẩn bị, tin nhắn mở phiên, prompt của Claude, Neon và GPT, script xếp gói và chạy GPT | Chuẩn bị, chạy, tổng hợp lượt 7 |
 | `process/deep-review-phase-1-6.md` | Kế hoạch deep review Phase 1–6 (6D, 6 gói, 4 lượt: lượt 1 ba bên; lượt 2 và 3 Claude + Codex; lượt 4 Claude + Codex + DeepSeek): SHA ghim, gói, trục (gồm bloat / hiệu năng), KNOWN, số đo nền, cấu hình Muse, cấu hình chặn của DeepSeek, prompt nguyên văn từng bên | Chạy / tổng hợp bốn lượt deep review Phase 6 (T-222…T-225, T-266, T-267, T-309) |
 | `agents/issue-tracker.md` | Cách viết Issue Task (nhãn, milestone, "Tài liệu cần đọc") | Khi tạo Issue (`to-tickets`) |
 | `agents/domain.md` | Cách dùng `CONTEXT.md` (từ điển nghiệp vụ) + ADR | Khi gặp thuật ngữ nghiệp vụ |

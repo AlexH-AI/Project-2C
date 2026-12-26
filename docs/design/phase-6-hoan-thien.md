@@ -332,6 +332,7 @@ Gói F là chỗ phân tích bloat code và hiệu năng toàn cục (yêu cầu
   - chỉ Claude kiểm phần đã sửa (bảng R); Codex và agent WorkBuddy chỉ tìm lỗi mới; bỏ chỉ tiêu số kịch bản và mục bloat / hiệu năng bắt buộc ở gói A–E; mỗi phát hiện kèm phần quét mọi chỗ cùng mẫu;
   - Claude thêm ba phiên chủ đề xuyên gói: rà gọn diff từ lượt 5, chữ người dùng nhập / hiển thị, bất đồng bộ và thứ tự;
   - PR sửa có bằng chứng test đỏ khi gỡ phần sửa, phần quét cùng mẫu, cỡ so ngân sách của Issue (T-386).
+- **Lượt 7** (Owner thêm 26/12/2026, sau khi Phase 6 mở rộng, trước nghiệm thu; ADR-0001 phụ lục M26; kế hoạch `docs/process/deep-review-luot-7.md`): Claude, Neon và GPT, 8 gói và 3 chủ đề, soi kỹ code viết sau lượt 6. Thay câu "không lượt 7" ở trên.
 - Báo cáo gốc lưu nguyên văn ở `docs/reviews/raw/<ngày>/{claude,codex,muse,deepseek,workbuddy}/` qua PR docs; tổng hợp ở `docs/reviews/`.
 - Công cụ phân tích: ưu tiên thứ đã có (`dependency-cruiser`, `codemap`, script `node`). Công cụ mới (vd. `knip`, `cargo-bloat`) là **G4**.
 
