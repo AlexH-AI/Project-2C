@@ -90,7 +90,7 @@ Hàng cuối: kỳ Tùy chọn dời nguyên độ dài; nếu kỳ dời ra **m
 3. Nút ‹ / › của kỳ Tùy chọn: kỳ dời giữ nguyên số ngày (mục 3); nếu kỳ dời **vượt trần** thì nút tắt, như khi ra ngoài miền.
 4. Chuyển loại kỳ sang Tùy chọn từ kỳ dài hơn trần (Năm) → giữ ngày đầu, ngày cuối cắt về trần.
 5. Trần chỉ là luật của **bộ chọn kỳ** (kỳ người dùng chọn). Các cửa sổ app tự dựng bằng `customPeriod` (MTD, Năm tới hôm nay, cửa sổ so sánh §4.2, mốc cắt) không bị giới hạn.
-6. Hệ quả: Tùy chọn > 31 ngày tách theo tháng (§2, §4.4) có tối đa 4 mốc.
+6. Hệ quả: Tùy chọn > 31 ngày tách theo tháng (§4.4) có tối đa 4 mốc.
 
 | Ngày đầu | Ngày cuối lớn nhất | Ghi chú |
 |---|---|---|
@@ -120,7 +120,7 @@ Hàng cuối: kỳ Tùy chọn dời nguyên độ dài; nếu kỳ dời ra **m
 
 ### 4.2 So với kỳ trước (ô KPI Tổng quan)
 
-**Quyết định Owner 03/10/2026:** có so sánh, **cùng số ngày** (trừ kỳ Năm: cùng ngày tháng, mục 3). Áp cho 6 ô: Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỉ lệ chốt (ô Lịch hẹn và KH theo nhóm không so).
+**Quyết định Owner 03/10/2026:** có so sánh, **cùng số ngày** (trừ kỳ Năm: cùng ngày tháng, mục 3). Áp cho 6 ô: Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỉ lệ chốt (ô Lịch hẹn không so; KH theo nhóm so với cuối ngày liền trước kỳ, §2 mục 8).
 
 1. **Kỳ đã hết** (hôm nay **sau** ngày cuối kỳ) → so với **cả** kỳ liền trước cùng loại.
 2. **Kỳ chưa hết** (hôm nay nằm trong kỳ, **kể cả ngày cuối kỳ**) → cửa sổ hiện tại = ngày đầu kỳ → hôm nay (n ngày); so với n ngày đầu của kỳ liền trước, **cắt** ở ngày cuối của kỳ trước nếu kỳ trước ngắn hơn. Áp cho Ngày, Tuần, Tháng; kỳ Năm theo mục 3. Ngày cuối tháng vẫn là MTD nên so cùng số ngày (C10, C11; Owner duyệt G2 04/10/2026, review đóng Phase 4 P1).
@@ -153,7 +153,6 @@ Thanh trên: bộ chọn kỳ + góc nhìn (Toàn bộ / Team / RE) + **nút L�
 | Ô Lịch hẹn (`Đã gặp / Tổng` + 3 nhóm còn lại) | ✓ | ✓ (cộng mọi team) | ✓ |
 | 6 ô KPI + so kỳ trước (§4.2) | ✓ | ✓ (cộng mọi team) | ✓ |
 | KH theo nhóm N4–N1 (ảnh chụp cuối kỳ, §2) | ✓ | ✓ (cộng mọi team) | ✓ |
-| Chart diễn biến N4–N1 | 1 chart | **mỗi team 1 chart** (số chart = số team trong dữ liệu; seed có 3), ẩn ô chọn team | 1 chart |
 | Bảng So sánh team, bấm team → xổ RE của team | ✓ | ✓ | — |
 
 - **Bảng So sánh team** (Owner 03/10, thay khối "Top RE" của mockup cũ): cột Đã gặp, Chuyển RF, HĐ nộp, Case size, HĐ phát hành, Doanh số, Tỉ lệ chốt; dòng Tổng (§4.1). Bấm một team → các RE của team hiện ngay dưới, cùng cột, sắp theo tên; bấm lại → thu. Không so kỳ trước trong bảng.

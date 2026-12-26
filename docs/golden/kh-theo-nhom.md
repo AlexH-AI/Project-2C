@@ -50,7 +50,7 @@ Chart của Tổng quan vẽ các cột này đã bỏ ngày 26/12/2026 (T-699 #
 
 - **S03** — tới 13/01: `K-21` N2, `K-22` N3, `K-24` N3, `K-25` Mất cơ hội, `K-27` N3, `K-28` N3, `K-29` N1. N3 = 4 (`K-22`, `K-24`, `K-27`, `K-28`).
 - **S02** — tới 10/01: `K-21` N2, `K-22` N3, `K-24` N3, `K-25` Mất cơ hội, `K-27` N4, `K-28` N4, `K-29` N1.
-- Số KH đã đóng (TH, MCH) không cộng vào 4 ô của Tổng quan.
+- Số KH đã đóng (TH, MCH) không cộng vào N4–N1 của Tổng quan.
 
 ## 3. Owner duyệt — đã duyệt G2 03/10/2026 (PR #265)
 

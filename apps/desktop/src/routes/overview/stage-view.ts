@@ -1,4 +1,5 @@
 import {
+  PIPELINE_STAGES,
   compareDates,
   firstRecord,
   formatDate,
@@ -8,19 +9,17 @@ import {
   stageMovesUp,
   stageSnapshotSeries,
   type CalendarDate,
+  type Customer,
   type MetricsData,
   type Period,
+  type PipelineStage,
   type Scope,
   type StageCounts,
   type StageMovesUp,
   type StageMoveUp,
 } from '@p2c/domain';
 import { t } from '../../i18n';
-import { countedWindow, delta, percentText } from './overview-view';
-
-/** The four open stages Tổng quan shows, as its bar and its table run (spec Phase 4 §2.7). */
-export const OPEN_STAGES = ['N4', 'N3', 'N2', 'N1'] as const;
-export type OpenStage = (typeof OPEN_STAGES)[number];
+import { countedWindow, delta, rateText } from './overview-view';
 
 /** Where a customer moves up to, one column of the table each. */
 const TARGETS = ['N3', 'N2', 'N1'] as const;
@@ -29,12 +28,12 @@ export type StageData = Pick<
   MetricsData,
   'appointments' | 'policies' | 'transitions' | 'people'
 > & {
-  readonly customers: Parameters<typeof stageSnapshotSeries>[0];
+  readonly customers: readonly Customer[];
 };
 
 /** A part of the bar: the customers of a stage and their share of the open ones, `26.2%`. */
 export interface StagePart {
-  readonly stage: OpenStage;
+  readonly stage: PipelineStage;
   readonly customers: number;
   readonly share: string;
 }
@@ -47,7 +46,7 @@ export interface StageMove {
 }
 
 export interface StageRow {
-  readonly stage: OpenStage;
+  readonly stage: PipelineStage;
   /** Null before the period starts ("—"). */
   readonly customers: number | null;
   /** ▲ ▼ = against the end of the day before the period; "—" when not compared. */
@@ -72,15 +71,16 @@ export interface StageBlockView {
   readonly rows: readonly StageRow[];
 }
 
-const totalOf = (counts: StageCounts) => OPEN_STAGES.reduce((sum, stage) => sum + counts[stage], 0);
+const totalOf = (counts: StageCounts) =>
+  PIPELINE_STAGES.reduce((sum, stage) => sum + counts[stage], 0);
 
 /** Whether the table names the move even with none: every one but N4 → N1 (Owner 26/12/2026). */
 const alwaysNamed = (move: StageMoveUp) => move !== 'N4>N1';
 
 /** The moves up of `stage` under each of `TARGETS`; `moves` null before the period starts. */
-function movesOf(stage: OpenStage, moves: StageMovesUp | null): (StageMove | null)[] {
+function movesOf(stage: PipelineStage, moves: StageMovesUp | null): (StageMove | null)[] {
   return TARGETS.map((to) => {
-    if (OPEN_STAGES.indexOf(to) <= OPEN_STAGES.indexOf(stage)) return null;
+    if (PIPELINE_STAGES.indexOf(to) <= PIPELINE_STAGES.indexOf(stage)) return null;
     const move = `${stage}>${to}` as StageMoveUp;
     const times = moves && moves[move];
     return times || alwaysNamed(move) ? { to, times } : null;
@@ -111,7 +111,7 @@ export function stageBlock(
       change: null,
       compared: null,
       parts: [],
-      rows: OPEN_STAGES.map((stage) => ({
+      rows: PIPELINE_STAGES.map((stage) => ({
         stage,
         customers: null,
         change: t('overview.none'),
@@ -145,12 +145,12 @@ export function stageBlock(
     compared: opening
       ? t('overview.stages.compared', { date: comparedDay(opening, period) })
       : t('overview.stages.notCompared'),
-    parts: OPEN_STAGES.filter((stage) => now[stage] > 0).map((stage) => ({
+    parts: PIPELINE_STAGES.filter((stage) => now[stage] > 0).map((stage) => ({
       stage,
       customers: now[stage],
-      share: percentText((now[stage] / total) * 100),
+      share: rateText({ numerator: now[stage], denominator: total }),
     })),
-    rows: OPEN_STAGES.map((stage) => ({
+    rows: PIPELINE_STAGES.map((stage) => ({
       stage,
       customers: now[stage],
       change: before ? change(now[stage] - before[stage]) : t('overview.none'),

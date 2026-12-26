@@ -717,7 +717,7 @@ test('customers by stage in English hold their words at the narrowest window', a
     'Change',
     'Moved up in the period',
   ]);
-  await expect(block).toContainText('vs the end of 31/08');
+  await expect(block).toContainText('vs. the end of 31/08');
   expect(await sticksOut(block)).toEqual([]);
   for (const part of await block.locator('th, td').all()) {
     expect(await wordsPast(part), await part.innerText()).toBeLessThanOrEqual(0);

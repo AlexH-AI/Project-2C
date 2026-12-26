@@ -8,6 +8,7 @@ import {
   seedDemoData,
 } from '@p2c/db';
 import {
+  PIPELINE_STAGES,
   calendarDate,
   customPeriod,
   periodOf,
@@ -28,7 +29,7 @@ import {
   type GoldenCustomerRow,
 } from '../../../../../packages/domain/src/golden/stage-snapshot.fixture';
 import { setDataCurrency } from '../../i18n/language';
-import { OPEN_STAGES, stageBlock, type StageBlockView, type StageData } from './stage-view';
+import { stageBlock, type StageBlockView, type StageData } from './stage-view';
 
 // The repository never returns a deleted customer, so the golden deleted rows are dropped here.
 const dataOf = (rows: readonly GoldenCustomerRow[]): StageData => ({
@@ -47,7 +48,7 @@ const SEEDING = 60_000;
 const counts = (block: StageBlockView) => block.rows.map((row) => row.customers);
 const golden = (id: string) => {
   const { expected } = SNAPSHOT_GOLDEN_CASES.find((c) => c.id === id)!;
-  return OPEN_STAGES.map((stage) => expected[stage]);
+  return PIPELINE_STAGES.map((stage) => expected[stage]);
 };
 
 describe('stageBlock — customers of each stage', () => {
@@ -64,6 +65,28 @@ describe('stageBlock — customers of each stage', () => {
       { stage: 'N2', customers: 1, share: '16.7%' },
       { stage: 'N1', customers: 1, share: '16.7%' },
     ]);
+  });
+
+  // Review of PR 2122: 23 ÷ 80 is 28.75 %, half a tenth, which rounds up (golden so-va-tien-te.md
+  // N09); divided first, then multiplied, it was a hair under and read 28.7 %.
+  it('rounds a share at half a tenth up', () => {
+    const crowd = { N4: 41, N3: 23, N2: 10, N1: 6 };
+    const rows = PIPELINE_STAGES.flatMap((stage) =>
+      Array.from({ length: crowd[stage] }, (_, index): GoldenCustomerRow => {
+        const id = `${stage}-${index}`;
+        const date = calendarDate(2027, 1, 4);
+        return {
+          customer: { id, name: id, rmId: 're-an', stage },
+          transitions: [
+            { id: `${id}-t1`, customerId: id, from: null, to: stage, date, appointmentId: null },
+          ],
+          deleted: false,
+        };
+      }),
+    );
+    const block = stageBlock(dataOf(rows), JANUARY, ALL, SNAPSHOT_TODAY);
+    expect(block.total).toBe(80);
+    expect(block.parts.map((part) => part.share)).toEqual(['51.3%', '28.8%', '12.5%', '7.5%']);
   });
 
   it('takes a period that has ended at its last day, not today (S01)', () => {
@@ -112,9 +135,11 @@ describe('stageBlock — against the day before the period', () => {
     const text = (change: number) =>
       change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : '=';
     expect(block.rows.map((row) => row.change)).toEqual(
-      OPEN_STAGES.map((stage) => text(expected![stage])),
+      PIPELINE_STAGES.map((stage) => text(expected![stage])),
     );
-    expect(block.change).toBe(text(OPEN_STAGES.reduce((sum, stage) => sum + expected![stage], 0)));
+    expect(block.change).toBe(
+      text(PIPELINE_STAGES.reduce((sum, stage) => sum + expected![stage], 0)),
+    );
   });
 
   it('names that day, its year only when it is another year than the one the period starts in', () => {
@@ -130,6 +155,25 @@ describe('stageBlock — against the day before the period', () => {
     expect(block.compared).toBe('không so: trước kỳ chưa có dữ liệu');
     expect(block.rows.map((row) => row.change)).toEqual(['—', '—', '—', '—']);
     expect(counts(block)).toEqual(golden('S01'));
+
+    // An appointment before the first stage change is a record too: 30/11 has data then.
+    const appointments: StageData['appointments'] = [
+      {
+        id: 'ap-early',
+        customerId: 'K-21',
+        rmId: 're-an',
+        date: calendarDate(2026, 11, 30),
+        status: 'MET',
+        coordinatorIds: [],
+        stageAfter: null,
+        expectedCaseSize: null,
+        nextStep: null,
+        note: '',
+      },
+    ];
+    const early = stageBlock({ ...DATA, appointments }, december, ALL, SNAPSHOT_TODAY);
+    expect(early.compared).toBe('so với cuối ngày 30/11');
+    expect(early.change).toBe('▲ 4');
   });
 });
 
@@ -189,8 +233,8 @@ describe('stageBlock on the demo data', () => {
     for (const scope of scopes) {
       const alone = stageSnapshot(data.customers, data.transitions, day, scope, data.people);
       const block = stageBlock(data, period, scope, TODAY);
-      expect(counts(block), scope.kind).toEqual(OPEN_STAGES.map((stage) => alone[stage]));
-      expect(block.total).toBe(OPEN_STAGES.reduce((sum, stage) => sum + alone[stage], 0));
+      expect(counts(block), scope.kind).toEqual(PIPELINE_STAGES.map((stage) => alone[stage]));
+      expect(block.total).toBe(PIPELINE_STAGES.reduce((sum, stage) => sum + alone[stage], 0));
     }
   });
 });
@@ -200,7 +244,7 @@ it('writes the block in English', () => {
     setDataCurrency('VND', 'en');
     const block = stageBlock(DATA, JANUARY, ALL, SNAPSHOT_TODAY);
     expect(block.note).toBe('snapshot at the end of 13/01/2027 (today)');
-    expect(block.compared).toBe('vs the end of 31/12/2026');
+    expect(block.compared).toBe('vs. the end of 31/12/2026');
   } finally {
     setDataCurrency('VND', 'vi');
   }

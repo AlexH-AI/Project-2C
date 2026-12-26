@@ -31,6 +31,7 @@ export default defineConfig({
         'apps/desktop/src/routes/team-rm-table.ts',
         'apps/desktop/src/routes/customers/customer-search.ts',
         'apps/desktop/src/routes/forecast/forecast-file.ts',
+        'apps/desktop/src/routes/reports/each-mark.ts',
         'apps/desktop/src/routes/overview/highlight-links.ts',
         'apps/desktop/src/routes/overview/highlight-text.ts',
         'apps/desktop/src/routes/**/*-workbook.ts',

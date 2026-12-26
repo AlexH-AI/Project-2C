@@ -1,4 +1,4 @@
-import { formatNumber } from '@p2c/domain';
+import { formatNumber, type PipelineStage } from '@p2c/domain';
 import { Count } from '@p2c/ui';
 import { joinParts, t } from '../../i18n';
 import {
@@ -10,10 +10,10 @@ import {
   CHANGE_PILL,
   PANEL,
 } from '../classes';
-import type { OpenStage, StageBlockView, StageMove } from './stage-view';
+import type { StageBlockView, StageMove } from './stage-view';
 
 /** Each stage in its own colour, on the bar and beside its name in the table. */
-const FILL: Readonly<Record<OpenStage, string>> = {
+const FILL: Readonly<Record<PipelineStage, string>> = {
   N4: 'bg-n4',
   N3: 'bg-n3',
   N2: 'bg-n2',

@@ -1251,7 +1251,7 @@ export const en: EnglishMessages = {
   // `monthMark` of overview-view.ts gives English the month's short name (golden Y13): `Nov`.
   'overview.stages.yearMark': '{month}',
   'overview.stages.foot': 'open customers',
-  'overview.stages.compared': 'vs the end of {date}',
+  'overview.stages.compared': 'vs. the end of {date}',
   'overview.stages.notCompared': 'not compared: no data before the period',
   'overview.stages.shares': 'Share: {values}',
   'overview.stages.stage': 'Stage',

@@ -73,7 +73,7 @@ function whenPainted(run: () => void): (() => void) | undefined {
 /**
  * Called by the app as it draws the screen it opens on (T-525: ECharts held the first frame of
  * Tổng quan ≈ 100 ms): the charts of that draw are drawn once its frame is painted. Every other
- * chart (a new screen, another stage, period or scope) is drawn at once, never empty for a frame.
+ * chart (a new screen, another period or scope) is drawn at once, never empty for a frame.
  */
 export function chartsAfterFirstFrame(): void {
   opening = true;

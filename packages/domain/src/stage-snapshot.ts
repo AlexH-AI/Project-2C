@@ -129,7 +129,7 @@ function firstOnOrAfter(dates: readonly CalendarDate[], date: CalendarDate): num
 }
 
 /**
- * `stageSnapshot` for many days at once (chart columns, Theo mốc rows), in one pass over the
+ * `stageSnapshot` for many days at once (Theo mốc rows, a day and the one before), in one pass over the
  * transitions: a transition holds its stage from its day until the customer's next transition, so
  * it adds the customer to the days in between. Equal, day by day, to the snapshot of each day; the
  * days run earliest first and may repeat.
