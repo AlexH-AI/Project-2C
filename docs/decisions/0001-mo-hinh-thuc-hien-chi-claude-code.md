@@ -390,7 +390,7 @@ M11 mục 1 ghi 4 phiên con Owner chốt ngày 01/11/2026, nên đổi số phi
   4. Pipeline chỉ dùng `Project-2C-review`; `Project-2C-review-2` giữ cho review song song ngoài pipeline (ADR-0017 phụ lục).
   5. `/clear` bị từ chối thì hỏi Owner ngay, vì không còn phiên sinh đôi để thử.
   6. Phiên nhận việc mới bị `/clear`, nên context của việc trước cùng loại không còn trong phiên (trước đây cách chọn "ít dùng gần nhất" giữ lại một việc). Kết quả vẫn ở GitHub: PR, comment REVIEW, PR sổ.
-  7. PR mở trước M18 (dòng `Phiên code: coding-ses1 …`) hay PR của một đợt trước: coi như phiên code không còn; `/clear` `coding-ses` và brief thêm câu "đọc Issue, PR và comment REVIEW trước khi làm" (luật sẵn có của skill).
+  7. PR mở trước M18 (dòng `Phiên code: coding-ses1 …`) hay PR của một đợt trước: coi như phiên code không còn; `/clear` `coding-ses` và brief thêm câu "đọc Issue, PR và comment REVIEW trước khi làm" (luật sẵn có của skill). Từ M25, `tools/pipeline-next.mjs` quyết: `coding-ses` còn giữ Issue hay PR đó (thẻ của dòng `AUTO-CHILD` cuối) thì giao tiếp, không `/clear`.
 - **Thay câu:**
   - M11 mục 1 (4 phiên con và thư mục của chúng) và đoạn "Giới hạn của app desktop" ("mở đủ 4 phiên con"): 3 phiên như trên.
   - M15, Hệ quả, "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)": không còn, PR sổ do `docs-ses` viết.
@@ -634,6 +634,25 @@ Lời kể: comment "Quyết định Owner (23/12/2026)" ở #2075; Owner duyệ
 
 Skill `review-pr`, `auto-issues`, `agy-issues`, `tools/pr-core.mjs`, `tools/pr-status.mjs`, `tools/pipeline-next*`, `.claude/rules/ci.md`, `docs/README.md` và `docs/decisions/README.md` (dòng ADR-0001) sửa theo phụ lục này.
 
+## Phụ lục — lượt 7 deep review trước nghiệm thu v1.0 (M26 — Accepted G1, Owner duyệt 26/12/2026 · T-697 #2118)
+
+Lời kể: https://github.com/AlexH-AI/Project-2C/issues/2118#issuecomment-8083195212. Kế hoạch, prompt và script: `docs/process/deep-review-luot-7.md`. M13 ghi lượt 6 là lượt toàn bộ code cuối cùng trước G7; sau đó Owner mở rộng Phase 6, nên thêm một lượt là cổng G1.
+
+- **Số đo** (`5b1328a` → `main` `bf974e64`): code sản phẩm của app 37.950 → 68.506 dòng, 35.884 dòng (52%) viết sau lượt 6. 93 trong 200 PR code chỉ có Claude review. Năm Issue nối nhau ở luồng thay và lưu dữ liệu trong ba ngày 22–24/12/2026 (#2025, #2043, #2051, #2065, #2067).
+- **Luật:**
+  1. **Lượt 7 chạy trước nghiệm thu và là review đóng Phase 6** (M16). Nghiệm thu đầy đủ chạy một lần, trên bản build sau đợt sửa. Lỗi tìm ra lúc nghiệm thu sửa qua PR thường, không mở lượt mới.
+  2. **Hai bên:** Claude (8 gói, 3 chủ đề xuyên gói) và Neon (8 gói, điều kiện như M16). Code viết sau lượt 6 đọc từng dòng, code cũ đọc ở chỗ code mới chạm vào. Không bảng R, không gói công cụ.
+  3. **Phiên điều phối mở các phiên Claude**, hai phiên một lúc, ở hai worktree review; nó không review và không đọc nội dung báo cáo. Neon vẫn do Owner chạy. Tổng hợp là một phiên mới.
+  4. **Chặn phát hành:** Medium trở lên và Low ở trục D, S, G. Low khác vào sổ theo M23 (luật 6). Nit không ghi, trừ Nit làm sai danh sách nghiệm thu. Có Medium trở lên thì review lại đúng vùng đó sau khi sửa.
+  5. **Không có lượt 8.** Đóng băng code (M13, K49) giữ nguyên: đợt sửa chỉ sửa vấn đề chặn.
+- **Cái giá:** nghiệm thu lùi khoảng 2–3 ngày cộng đợt sửa; mỗi bên vẫn chỉ là một lần lấy mẫu, nên còn Low chưa thấy khi phát hành.
+- **Phương án đã cân nhắc:**
+  - nghiệm thu ngay, review sau: loại, sửa sau nghiệm thu thì phải nghiệm thu lại các màn đã sửa;
+  - chỉ soi code mới, bỏ ba chủ đề: loại, dễ sót lỗi giữa các màn và lỗi mất dữ liệu;
+  - đọc lại toàn bộ code như lượt 1–6: loại, sáu lượt đã đọc phần cũ, ba lượt cuối không có Medium;
+  - thêm GPT làm bên thứ ba: loại, thêm công tổng hợp, và Neon đã vượt Codex ở bài thử 01/12/2026;
+  - thêm chủ đề rà gọn: để sau v1.0, sửa cấu trúc sát ngày phát hành dễ sinh lỗi.
+
 ## Hiệu lực các phụ lục (bảng tra, T-642)
 
 Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục là chuẩn. Mỗi ô "sửa bởi", "thay bởi" hay "lịch sử" nêu phụ lục ghi điều đó; ô "đã xong" nêu bản tổng hợp của lượt. Chỗ bảng không tóm được thì ghi "xem phụ lục". Phụ lục mới đặt ngay trên bảng này và thêm một dòng vào bảng.
@@ -654,10 +673,10 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M10 | Lượt 4 | Đã xong: chỉ áp cho lượt 4, đã chạy (tổng hợp 31/10/2026). |
 | M11 | Pipeline `auto-issues` | Còn hiệu lực. Mục 1 và câu "mở đủ 4 phiên con" thay bởi M18 (3 phiên con). Câu "khi CI xanh" của gạch "Phiên review context sạch chạy `/review-pr` khi CI xanh" thay bởi M15 (review chạy khi có head mới). Gạch "Giữ nguyên", câu "agent ngoài Claude không viết code": xem M19. |
 | M12 | Lượt 5 | Đã xong: chỉ áp cho lượt 5, đã chạy (tổng hợp 05/11/2026). |
-| M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. |
+| M13 | Lượt 6, đổi cách làm | Lượt 6 đã chạy (tổng hợp 08/11/2026). Câu "Low khác và Nit ghi sổ với nhãn [sau v1.0]" và luật đi kèm (task không gộp mục [sau v1.0]) thay bởi M14. Phần còn lại của gạch "Đổi cách làm" và đóng băng K49: xem phụ lục, M14 và `docs/PROJECT-STATE.md`. Câu "lượt deep review toàn bộ code cuối cùng trước G7" và "không mở lượt 7" sửa bởi M26. |
 | M14 | Sổ ghi chú theo nhãn đích | Còn hiệu lực: mỗi mục OPEN một nhãn đích, chỉ Owner chuyển sang ACCEPTED. "Mọi mục làm trước v1.0", tên DS mới và cách gom sổ theo nhãn sửa bởi M23 (luật 5–7). |
 | M15 | Review chạy song song với CI | Còn hiệu lực. Luật 2–4 sửa bởi M17 (02/12/2026). Hệ quả "chỉ phiên review của PASS mới nhất giữ việc dở (PR sổ)" thay bởi M18. |
-| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
+| M16 | Neon thay Codex ở review đóng phase | Còn hiệu lực. Ngoại lệ của "không review PR task": Neon (M17), GPT (M20, M22). Câu "phiên Antigravity chạy Neon không mở checkout chính hay worktree review" chỉ còn áp cho review đóng phase (M19). Review đóng Phase 6 là lượt 7 (M26). Gạch "Không đổi", câu "agent ngoài Claude vẫn không viết code; agent Gemini không dùng để phát triển hay review PR task": xem M19. |
 | M17 | Neon review song song từng PR của `auto-issues` | Còn hiệu lực. Câu "`REVIEW: PASS` / `CHANGES` vẫn chỉ do phiên review của Claude đăng" chỉ còn áp cho `auto-issues` (M19). "Báo cáo Neon", `REVIEW-NEON`, dòng `Neon:` đọc là của người review thứ hai đã chạy cho head (M20). Neon hết hạn mức với giờ mở lại cách quá 2 phút: chuyển sang GPT cho head đó và phần còn lại của đợt (M20, gạch "Khi nào chuyển sang GPT"). |
 | M18 | `auto-issues` với 3 phiên con | Còn hiệu lực. "Issue xong khi PR sổ đã merge" và PR sổ sau từng PR của `docs-ses` sửa bởi M23 (luật 5): Issue xong khi PR đã merge, một PR sổ ở cuối đợt. |
 | M19 | Neon làm việc như Claude; pipeline `agy-issues` | Còn hiệu lực. PR sổ: như M18, sửa bởi M23 (luật 5). Phần "không có `tools/neon-review.mjs`… hay REVIEW cuối" sửa bởi M22 (GPT chạy song song làm người review thứ hai của `agy-issues`). |
@@ -667,3 +686,4 @@ Bảng chỉ để tra nhanh: chữ của thân ADR và của từng phụ lục
 | M23 | Repo chỉ giữ phần đang hiệu lực, lời kể ở GitHub; một PR sổ mỗi đợt | Còn hiệu lực, đủ chín luật (1–4 từ PR của T-666 #2037, 5–9 từ PR của T-667 #2038). |
 | M24 | File nạp tự động chỉ giữ luật đang hiệu lực, có trần cỡ; bản đồ export là lệnh | Còn hiệu lực (từ PR của T-682 #2071, T-683 #2072). |
 | M25 | Skill mỏng có trần cỡ; lệnh chọn bước của pipeline; spec theo miền | Còn hiệu lực. Luật 2 áp cho từng pipeline từ PR làm mỏng skill của nó (T-687 #2078, T-688 #2079). |
+| M26 | Lượt 7 deep review trước nghiệm thu v1.0 | Còn hiệu lực (từ PR của T-697 #2118). Chỉ áp cho lượt 7. |
