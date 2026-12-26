@@ -5,6 +5,7 @@ import {
   createKycCustomer,
   discoveryFacts,
   discoveryOutput,
+  gotoDemo,
   gotoScreen,
   holdClock,
   periodLayer,
@@ -704,6 +705,23 @@ test('customers by stage hold their figures at the narrowest window and at 1 280
     });
   });
   await held('four digits and a stage of 0.1%');
+});
+
+test('customers by stage in English hold their words at the narrowest window', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await gotoDemo(page, 'USD', '#/overview');
+  const block = page.getByRole('region', { name: 'Customers by stage' });
+  await expect(block.getByRole('columnheader')).toHaveText([
+    'Stage',
+    'Customers',
+    'Change',
+    'Moved up in the period',
+  ]);
+  await expect(block).toContainText('vs the end of 31/08');
+  expect(await sticksOut(block)).toEqual([]);
+  for (const part of await block.locator('th, td').all()) {
+    expect(await wordsPast(part), await part.innerText()).toBeLessThanOrEqual(0);
+  }
 });
 
 /**
