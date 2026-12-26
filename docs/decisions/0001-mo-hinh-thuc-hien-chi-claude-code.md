@@ -645,10 +645,13 @@ Lời kể: các comment "Quyết định Owner (26/12/2026)" ở #2118. Kế ho
   3. **Phiên điều phối mở các phiên Claude**, hai phiên một lúc, ở hai worktree review; nó không review và không đọc nội dung báo cáo. Neon và GPT do Owner chạy. Tổng hợp là một phiên mới; nó kiểm từng phát hiện và chốt mức, báo cáo của Neon và GPT là dữ liệu tham khảo.
   4. **Chặn phát hành:** Medium trở lên và Low ở trục D, S, G. Low khác vào sổ theo M23 (luật 6). Nit không ghi, trừ Nit làm sai danh sách nghiệm thu. Có Medium trở lên thì review lại đúng vùng đó sau khi sửa.
   5. **Không có lượt 8.** Đóng băng code (M13, K49) giữ nguyên: đợt sửa chỉ sửa vấn đề chặn.
-  6. **Cách chạy GPT:** script ở Phụ lục D của kế hoạch gọi `codex exec` lần lượt từng gói theo G6 (a)–(f) của M20: bản CLI tối thiểu, cờ ghim, lọc env, sandbox, kiểm `AGENTS.md` / `.codex` / `.agents` trước mỗi lượt, thư mục git và log ở ngoài chỗ GPT ghi được, soát log, quét bí mật, kiểm `code\` sạch. Chỗ hở của M20 giữ nguyên: lệnh của GPT đọc được toàn máy. Không mua credit; hết hạn mức thì chờ. **Khác M20:**
+  6. **Cách chạy GPT:** script ở Phụ lục D của kế hoạch gọi `codex exec` lần lượt từng gói theo G6 (a)–(f) của M20: bản CLI tối thiểu, cờ ghim, lọc env, sandbox, kiểm `AGENTS.md` / `.codex` / `.agents` trước mỗi lượt, trần mỗi lượt 120 phút, thư mục git và log ở ngoài chỗ GPT ghi được, không đọc báo cáo là một liên kết, soát log, quét bí mật, kiểm `code\` sạch. Chỗ hở của M20 giữ nguyên: lệnh của GPT đọc được toàn máy. Không mua credit; hết hạn mức thì chờ. **Khác M20:**
      - tám gói dùng chung một thư mục chạy, không phải mỗi lần một thư mục mới; bù bằng kiểm `common\` không đổi và `code\` sạch trước khi bắt đầu gói;
-     - trần mỗi lượt 240 phút thay 120: ở lượt 6 một gói mất trung bình khoảng 80 phút, model cũ;
+     - không khóa "mỗi lúc một lần chạy trên máy": ba bên chạy cùng lúc, mỗi bên một thư mục riêng;
+     - mỗi gói tối đa ba lượt, tới khi báo cáo `XONG`; M20 dừng sau lượt xong đầu tiên;
      - Owner tự chạy lệnh; không gắn với PR, không đăng comment, nên không có bước kiểm GitHub lệch. Khuôn báo cáo và ba dòng tự khai do phiên tổng hợp kiểm;
+     - không đọc log phiên ở `~\.codex\sessions`: model và mức in theo `config.toml`; giờ mở lại hạn mức lấy từ thông báo của CLI, không có thì thử lại sau 15 phút;
+     - sau mỗi gói không kiểm lại HEAD, remote và file giấu khỏi `git status`: cả ba nằm trong thư mục git mà GPT không ghi được;
      - soát ra chỗ lạ thì ghi vào `check.txt` cho phiên tổng hợp, không hủy báo cáo.
 - **Cái giá:** nghiệm thu lùi khoảng 3 ngày cộng đợt sửa; mỗi bên vẫn chỉ là một lần lấy mẫu, nên còn Low chưa thấy khi phát hành.
 - **Phương án đã cân nhắc:**

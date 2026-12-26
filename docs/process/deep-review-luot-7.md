@@ -100,7 +100,7 @@ Chủ đề chạy app và so kết quả, không đọc code theo file.
    - `baseline.md`: SHA, link run CI xanh của code (verify, e2e, test Rust, exe), kết quả `node tools/size-report.mjs`, và một lần chạy probe `e2e/perf/README.md` trên exe đó so với `docs/metrics/phase-6-baseline/perf-home-pc-sau-656.json`. CI xanh là cổng; không chạy lại `pnpm verify` hay `pnpm e2e` ở local;
    - `run-gpt.mjs`: Phụ lục D (chỉ ở `dr7`, ngoài thư mục GPT ghi được);
    - `exe\project2c.exe`: từ artifact CI của code (chỉ ở `dr7`), kèm SHA256.
-6. Kiểm `codex --version`: bản đã thử là 0.177.3; bản khác thì chạy lại E1–E5 của `docs/setup/gpt-review.md` mục 3 trước (M20 G6 (a)). Bản đó phải có model của `config.toml` (mục 1).
+6. Kiểm `codex --version`: bản đã thử là 0.177.3; bản khác thì làm đủ G6 (a) của `docs/setup/gpt-review.md` mục 5 trước (chạy lại E1–E5, tìm hai câu hết hạn mức). Bản đó phải có model của `config.toml` (mục 1).
 7. Báo Owner: sẵn sàng, kèm tin nhắn mở đợt cho Neon và lệnh chạy GPT (§8).
 
 ## 7. KNOWN: dòng K đã đổi từ lượt 6
@@ -153,7 +153,7 @@ node C:\workspace\dr7\common\run-gpt.mjs
 ```
 
 - Script (Phụ lục D) gọi Codex CLI lần lượt A → H bằng cờ, env và sandbox của M20: mạng ngoài và tool web tắt, chỉ ghi được trong `dr7-gpt` và `%TEMP%`. Sandbox **không** chặn đọc (chỗ hở Owner đã chấp nhận ở M20), bù bằng prompt và bước soát log.
-- Trước mỗi lượt, script dừng nếu thấy một trong ba điều: thư mục chạy hay `C:\workspace` có `AGENTS.md`, `.codex`, `.agents`; `common\` của GPT khác bản ở `dr7`; `code\` không sạch lúc bắt đầu một cuộc chat. Gặp vậy thì nhắn phiên điều phối kiểm và khôi phục. Một lượt quá 240 phút thì bị tắt và script dừng.
+- Script dừng nếu thấy một trong bốn điều: thư mục chạy hay `C:\workspace` có `AGENTS.md`, `.codex`, `.agents`; `common\` của GPT khác bản ở `dr7` (sửa, thêm hay mất file); `code\` không sạch lúc bắt đầu một cuộc chat; báo cáo là một liên kết tới file khác. Gặp vậy thì nhắn phiên điều phối kiểm và khôi phục. Một lượt quá 120 phút (như M20) thì bị tắt và script dừng.
 - Hết hạn mức thì script tự chờ rồi chạy tiếp cùng cuộc chat. Nó dừng với chữ `DỪNG`, hay bị tắt giữa chừng, thì chạy lại đúng lệnh trên: gói đã `XONG` được bỏ qua. Chạy riêng một gói: thêm chữ gói vào cuối lệnh.
 - Mỗi gói xong, script soát log, báo cáo và `git status` của `code\`, ghi chỗ cần xem vào `C:\workspace\dr7-gpt-own\<gói>\check.txt`.
 
@@ -166,7 +166,7 @@ Ba bên chạy cùng lúc được; máy chậm thì để GPT chạy sau Neon. 
 | MacBook | `.dmg` của run `macos.yml` [51888192625](https://github.com/AlexH-AI/Project-2C/actions/runs/51888192625) (`bf974e64`) | tải và mở (NT-MAC-01, 02), thiết lập ban đầu (NT-MAC-36), mở mọi màn (NT-MAC-03), ghi rồi mở lại (NT-MAC-08), xuất Excel (NT-MAC-10), cửa sổ (NT-MAC-26), key (NT-MAC-12), English (NT-MAC-39), và Dọn sạch Thùng rác theo các bước của NT-TR-22 |
 | Windows | exe và file cài của run CI [51882821572](https://github.com/AlexH-AI/Project-2C/actions/runs/51882821572) (`89a61ea5`) | cài (NT-EX-01), xuất và nhập backup (NT-CD-03, NT-CD-05), thiết lập lại (NT-CD-10), Dọn sạch (NT-TR-22), mở file báo cáo bằng Excel (NT-BC-12), English (NT-CD-14) |
 
-Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư mục thử mới có `Project2C-data\` trống (`nghiem-thu-v1.md`, "Bản exe"), vì các bước này thay cả bộ dữ liệu. Giữ lại file `.dmg` này: NT-MAC-13 của lượt nghiệm thu cần hai bản build khác code. Trên Mac, xuất backup dữ liệu đang dùng trước khi thử (`nghiem-thu-v1.md` §15).
+Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư mục thử mới có `Project2C-data\` trống (`nghiem-thu-v1.md`, "Bản exe"), vì các bước này thay cả bộ dữ liệu. Trình cài và trình gỡ đóng mọi `project2c.exe` đang chạy, nên trên Home PC chỉ chạy NT-EX-01 sau khi chuẩn bị xong (§6, có đo exe) và **trước khi chủ đề J bắt đầu**; phiên điều phối hỏi Owner đã xong dòng này chưa rồi mới mở J. Giữ lại file `.dmg` này: NT-MAC-13 của lượt nghiệm thu cần hai bản build khác code. Trên Mac, xuất backup dữ liệu đang dùng trước khi thử (`nghiem-thu-v1.md` §15).
 
 ## 9. Tổng hợp, sửa, nghiệm thu
 
@@ -186,7 +186,15 @@ Trên Windows, trừ NT-EX-01, làm bằng exe chạy thẳng trong một thư m
 4. **Build bản mới** cho Windows (CI của `main`) và Mac (`gh workflow run macos.yml --ref main`), rồi nghiệm thu đầy đủ theo `nghiem-thu-v1.md`.
 5. Lỗi nghiệm thu xếp theo §5, sửa qua PR thường. Không mở lượt deep review mới.
 
-**Ước lượng theo lượt 6:** mỗi phiên Claude 34–69 phút, nên 11 phiên chạy đôi mất khoảng 6 giờ; Neon khoảng 8 giờ cho 6 gói ở bài thử, nên khoảng 11 giờ cho 8 gói. GPT: 6 gói mất khoảng 2 giờ ở lượt 5 và 8 giờ ở lượt 6 (model cũ), nên khoảng 3–11 giờ, chưa tính lúc chờ hạn mức. Cả chuẩn bị và tổng hợp: khoảng 3 ngày.
+**Ước lượng** theo giờ làm việc đã đo, không tính lúc chờ hạn mức và khoảng trống giữa hai gói:
+
+| Bên | Đã đo | Lượt 7 |
+|---|---|---|
+| Claude | lượt 6: 34–69 phút một gói A–F | 11 phiên chạy đôi: khoảng 5–6 giờ |
+| Neon | bài thử 01/12: 17–44 phút một gói, trung bình 26 | 8 gói: khoảng 3,5 giờ |
+| GPT | lượt 5: trung bình 18 phút một gói; lượt 6: 18–34 phút, trung bình 28 (model cũ) | 8 gói: khoảng 2,5–4 giờ |
+
+Phạm vi mỗi gói và model đã khác, nên đây là cỡ, không phải hạn. Cả chuẩn bị, chờ hạn mức và tổng hợp: khoảng 3 ngày.
 
 ## Phụ lục A — Prompt
 
@@ -380,9 +388,9 @@ Phiên điều phối chép khối này ra `C:\workspace\dr7\common\run-gpt.mjs`
 
 ```js
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import * as fs from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   GPT_ALLOWED,
@@ -398,13 +406,19 @@ import {
 
 const ROOT = 'C:\\workspace\\dr7-gpt';
 const OWN = 'C:\\workspace\\dr7-gpt-own';
-const TURN_MINUTES = 240;
-const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
-const done = (report) => /^\W*XONG/.test(read(report));
+const COMMON = import.meta.dirname; // dr7\common, with two entries GPT's copy never has
+const NOT_COPIED = ['run-gpt.mjs', 'exe'];
+const TURN_MINUTES = 120;
+const read = (path) => (fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : '');
 const say = (pack, text) => console.log(`${new Date().toLocaleString('vi-VN')}  Gói ${pack}: ${text}`);
+const halt = (pack, why) => {
+  say(pack, `DỪNG: ${why}`);
+  process.exit(1);
+};
 const codex = process.env.PATH.split(delimiter)
+  .filter((dir) => isAbsolute(dir))
   .map((dir) => join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js'))
-  .find((path) => existsSync(path));
+  .find((path) => fs.existsSync(path));
 if (!codex) throw new Error('Không thấy @openai/codex của npm trong PATH');
 const env = codexEnv(process.env);
 const version = spawnSync(process.execPath, [codex, '--version'], { encoding: 'utf8', env }).stdout;
@@ -412,15 +426,27 @@ if (!codexVersionOk(version)) throw new Error(`Codex quá cũ: ${version}`);
 const model = codexModel(read(join(homedir(), '.codex', 'config.toml')));
 console.log(`Model ${model.model}, mức ${model.effort}`);
 
-/** What stops a turn: files codex may load from its folders, inputs an earlier package changed. */
+/** Whether the report is finished. One linked to a file outside is never read (as in M20). */
+function done(pack, report) {
+  const info = fs.lstatSync(report, { throwIfNoEntry: false });
+  if (info && (info.isSymbolicLink() || info.nlink > 1)) halt(pack, `${report} là một liên kết`);
+  return /^\W*XONG/.test(read(report));
+}
+
+/** What stops a turn: files codex may load from its folders, inputs changed, added or gone. */
 function strange() {
   const inputs = join(ROOT, 'common');
+  const given = fs.readdirSync(COMMON).filter((name) => !NOT_COPIED.includes(name));
+  const isFile = (path) => fs.lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+  const same = (name) =>
+    [inputs, COMMON].every((dir) => isFile(join(dir, name))) &&
+    read(join(inputs, name)) === read(join(COMMON, name));
   return [
     ...[dirname(ROOT), ROOT].flatMap((dir) =>
-      hooksFound(readdirSync(dir)).map((name) => join(dir, name)),
+      hooksFound(fs.readdirSync(dir)).map((name) => join(dir, name)),
     ),
-    ...readdirSync(inputs)
-      .filter((name) => read(join(inputs, name)) !== read(join(import.meta.dirname, name)))
+    ...[...new Set([...given, ...fs.readdirSync(inputs)])]
+      .filter((name) => !same(name))
       .map((name) => join(inputs, name)),
   ];
 }
@@ -438,9 +464,9 @@ function codeStatus() {
 
 function turn(pack, prompt, resume) {
   const own = join(OWN, pack);
-  const k = readdirSync(own).filter((name) => name.endsWith('.jsonl')).length + 1;
+  const k = fs.readdirSync(own).filter((name) => name.endsWith('.jsonl')).length + 1;
   const files = [join(own, `${k}.jsonl`), join(own, `${k}.err.txt`)];
-  const [out, err] = files.map((file) => openSync(file, 'w'));
+  const [out, err] = files.map((file) => fs.openSync(file, 'w'));
   const args = [codex, ...codexArgs({ ...model, own, runDir: ROOT, resume })];
   return new Promise((resolve) => {
     const child = spawn(process.execPath, args, {
@@ -457,7 +483,7 @@ function turn(pack, prompt, resume) {
     }, TURN_MINUTES * 60000);
     child.on('close', (code) => {
       clearTimeout(timer);
-      [out, err].forEach((fd) => closeSync(fd));
+      [out, err].forEach((fd) => fs.closeSync(fd));
       const [stdout, stderr] = files.map(read);
       resolve(
         late
@@ -471,16 +497,13 @@ function turn(pack, prompt, resume) {
 for (const pack of process.argv[2]?.toUpperCase() ?? 'ABCDEFGH') {
   const report = join(ROOT, 'out', `${pack}.md`);
   const own = join(OWN, pack);
-  mkdirSync(join(own, 'dr7-gpt.worker'), { recursive: true });
+  fs.mkdirSync(join(own, 'dr7-gpt.worker'), { recursive: true });
   let thread = null;
   let turns = 0;
-  while (!done(report)) {
+  while (!done(pack, report)) {
     // A chat going on may hold a patch of its own in code\; a new one starts from a clean copy.
     const stop = [...strange(), ...(thread ? [] : codeStatus())];
-    if (stop.length) {
-      say(pack, `DỪNG, file lạ hay bị đổi: ${stop.join(', ')}`);
-      process.exit(1);
-    }
+    if (stop.length) halt(pack, `file lạ, bị đổi hay mất: ${stop.join(', ')}`);
     say(pack, thread ? 'làm tiếp' : 'bắt đầu');
     const prompt = thread
       ? `Làm tiếp gói ${pack} từ chỗ dở, theo đúng prompt cũ.`
@@ -491,22 +514,21 @@ for (const pack of process.argv[2]?.toUpperCase() ?? 'ABCDEFGH') {
       say(pack, `hết hạn mức, tự chạy tiếp lúc ${new Date(end.resetsAt).toLocaleString('vi-VN')}`);
       await sleep(Math.max(0, Date.parse(end.resetsAt) - Date.now()));
     } else if (end.status === 'failed' || (turns += 1) === 3) {
-      if (done(report)) break;
-      say(pack, `DỪNG: ${end.reason ?? 'ba lượt mà báo cáo chưa XONG'}. Xem ${own}`);
-      process.exit(1);
+      if (done(pack, report)) break;
+      halt(pack, `${end.reason ?? 'ba lượt mà báo cáo chưa XONG'}. Xem ${own}`);
     }
   }
-  const log = readdirSync(own)
+  const log = fs.readdirSync(own)
     .filter((name) => name.endsWith('.jsonl'))
     .map((name) => read(join(own, name)))
     .join('\n');
-  const siblings = readdirSync(dirname(ROOT)).filter((name) => join(dirname(ROOT), name) !== ROOT);
+  const siblings = fs.readdirSync(dirname(ROOT)).filter((name) => join(dirname(ROOT), name) !== ROOT);
   const found = [
     ...logScan(log, { runDir: ROOT, siblings, allowed: GPT_ALLOWED }),
     ...secretScan(read(report)).map((kind) => `báo cáo có chuỗi giống bí mật: ${kind}`),
     ...codeStatus().map((line) => `code\\ không sạch: ${line}`),
   ];
-  writeFileSync(join(own, 'check.txt'), found.map((line) => `${line}\n`).join(''));
+  fs.writeFileSync(join(own, 'check.txt'), found.map((line) => `${line}\n`).join(''));
   say(pack, `XONG, ${found.length} chỗ cần xem ở check.txt`);
 }
 ```
