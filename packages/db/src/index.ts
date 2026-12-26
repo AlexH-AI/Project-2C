@@ -51,6 +51,7 @@ export type { BirthDate, CustomerProfile, CustomerRecord, Gender, NewCustomer } 
 export {
   editMeetingOutcome,
   listAppointments,
+  listOpenAppointments,
   recordMeetingOutcome,
   recordOutcomeWithNext,
   rescheduleAppointment,

@@ -1,0 +1,801 @@
+{
+ "version": 1,
+ "issue": "T-695 (#2110)",
+ "at": "2026-12-26",
+ "machine": "Home PC DESKTOP-KDURKJP, i9-12900K, 32 GB RAM, Windows 11 Pro 26300",
+ "script": "node e2e/perf/reopen.mts <folder> --runs 3 --screen <overview|settings> (3 timed runs after one not timed), two rounds, main and branch in turn, at 769a15b6",
+ "exes": {
+  "main": "pnpm build:exe at 03cd7800 (main), 5933568 bytes, sha256 B0D8C088191010FD0E7AC5A08B49CCC45C218ED1EC7B5EC4BDBBB85404178AD3",
+  "branch": "pnpm build:exe at 769a15b6 (T-695), 5933568 bytes, sha256 29C87F292CDF5D538BA17B9CE4DB16BD2F7CAF87208910385F1A4A3DF96D6B34",
+  "branchBefore": "pnpm build:exe at 8febb865 (T-695), 5933568 bytes, sha256 1E282DE4410E5860980CEBFD6D755702457BFFAA06055ABD9BC30034F08DF8F5; the day of the pill worked out on every render, once a minute from 769a15b6 on"
+ },
+ "loadData": {
+  "command": "node tools/load-data.mjs at 8febb865 (anchor 2026-10-12, seed 6), read by importBackup of @p2c/db in Node; the same project2c.db copied beside both exes",
+  "tablesSha256": "01e25902837ef8c0f20c8a7b498f82ca9e0d7b6d2a68ec8c92402100680cd8ad",
+  "backupBytes": 16437916,
+  "dbBytes": 14147584,
+  "dbSha256": "88f9f78fcb384fc742e8570478840a7a9dac08894e661d490e5d175164129853"
+ },
+ "readsInNode": {
+  "what": "the same project2c.db, today 2026-12-26, 15 reads each, median (min-max) ms",
+  "listAppointments": {
+   "rows": 10240,
+   "medianMs": 53.4,
+   "minMs": 52,
+   "maxMs": 55.7
+  },
+  "listOpenAppointments": {
+   "rows": 637,
+   "medianMs": 4.6,
+   "minMs": 4.5,
+   "maxMs": 6
+  }
+ },
+ "sets": [
+  {
+   "exe": "main",
+   "screen": "overview",
+   "round": 1,
+   "at": "2026-12-25T17:52:12.184Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     281,
+     277,
+     277
+    ],
+    "median": 277
+   },
+   "openDataMs": {
+    "all": [
+     353,
+     353,
+     349
+    ],
+    "median": 353
+   },
+   "fcpMs": {
+    "all": [
+     136,
+     152,
+     136
+    ],
+    "median": 136
+   },
+   "lcpMs": {
+    "all": [
+     604,
+     600,
+     588
+    ],
+    "median": 600
+   },
+   "callToLcpMs": {
+    "all": [
+     885,
+     877,
+     865
+    ],
+    "median": 877
+   },
+   "closedByForce": 2,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      136,
+      "?"
+     ],
+     [
+      604,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      152,
+      "?"
+     ],
+     [
+      600,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      136,
+      "?"
+     ],
+     [
+      588,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "branch",
+   "screen": "overview",
+   "round": 1,
+   "at": "2026-12-25T17:54:05.674Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     284,
+     283,
+     298
+    ],
+    "median": 284
+   },
+   "openDataMs": {
+    "all": [
+     369,
+     351,
+     341
+    ],
+    "median": 351
+   },
+   "fcpMs": {
+    "all": [
+     160,
+     140,
+     128
+    ],
+    "median": 140
+   },
+   "lcpMs": {
+    "all": [
+     628,
+     592,
+     612
+    ],
+    "median": 612
+   },
+   "callToLcpMs": {
+    "all": [
+     912,
+     875,
+     910
+    ],
+    "median": 910
+   },
+   "closedByForce": 2,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      160,
+      "?"
+     ],
+     [
+      628,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      140,
+      "?"
+     ],
+     [
+      592,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      128,
+      "?"
+     ],
+     [
+      612,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "main",
+   "screen": "settings",
+   "round": 1,
+   "at": "2026-12-25T17:55:59.177Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     272,
+     285,
+     281
+    ],
+    "median": 281
+   },
+   "openDataMs": {
+    "all": [
+     350,
+     346,
+     348
+    ],
+    "median": 348
+   },
+   "fcpMs": {
+    "all": [
+     136,
+     144,
+     144
+    ],
+    "median": 144
+   },
+   "lcpMs": {
+    "all": [
+     540,
+     548,
+     544
+    ],
+    "median": 544
+   },
+   "callToLcpMs": {
+    "all": [
+     812,
+     833,
+     825
+    ],
+    "median": 825
+   },
+   "closedByForce": 2,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      136,
+      "?"
+     ],
+     [
+      540,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      144,
+      "?"
+     ],
+     [
+      548,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      144,
+      "?"
+     ],
+     [
+      544,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "branch",
+   "screen": "settings",
+   "round": 1,
+   "at": "2026-12-25T17:57:52.556Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     279,
+     269,
+     279
+    ],
+    "median": 279
+   },
+   "openDataMs": {
+    "all": [
+     349,
+     351,
+     356
+    ],
+    "median": 351
+   },
+   "fcpMs": {
+    "all": [
+     144,
+     148,
+     148
+    ],
+    "median": 148
+   },
+   "lcpMs": {
+    "all": [
+     476,
+     484,
+     496
+    ],
+    "median": 484
+   },
+   "callToLcpMs": {
+    "all": [
+     755,
+     753,
+     775
+    ],
+    "median": 755
+   },
+   "closedByForce": 2,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      144,
+      "?"
+     ],
+     [
+      476,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      148,
+      "?"
+     ],
+     [
+      484,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      148,
+      "?"
+     ],
+     [
+      496,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "branch",
+   "screen": "settings",
+   "round": 2,
+   "at": "2026-12-25T18:00:16.510Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     276,
+     280,
+     276
+    ],
+    "median": 276
+   },
+   "openDataMs": {
+    "all": [
+     350,
+     351,
+     359
+    ],
+    "median": 351
+   },
+   "fcpMs": {
+    "all": [
+     148,
+     156,
+     156
+    ],
+    "median": 156
+   },
+   "lcpMs": {
+    "all": [
+     480,
+     492,
+     488
+    ],
+    "median": 488
+   },
+   "callToLcpMs": {
+    "all": [
+     756,
+     772,
+     764
+    ],
+    "median": 764
+   },
+   "closedByForce": 3,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      148,
+      "?"
+     ],
+     [
+      480,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      156,
+      "?"
+     ],
+     [
+      492,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      156,
+      "?"
+     ],
+     [
+      488,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "main",
+   "screen": "settings",
+   "round": 2,
+   "at": "2026-12-25T18:02:40.494Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     273,
+     275,
+     276
+    ],
+    "median": 275
+   },
+   "openDataMs": {
+    "all": [
+     346,
+     356,
+     356
+    ],
+    "median": 356
+   },
+   "fcpMs": {
+    "all": [
+     136,
+     160,
+     152
+    ],
+    "median": 152
+   },
+   "lcpMs": {
+    "all": [
+     536,
+     544,
+     552
+    ],
+    "median": 544
+   },
+   "callToLcpMs": {
+    "all": [
+     809,
+     819,
+     828
+    ],
+    "median": 819
+   },
+   "closedByForce": 3,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      136,
+      "?"
+     ],
+     [
+      536,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      160,
+      "?"
+     ],
+     [
+      544,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ],
+    [
+     [
+      152,
+      "?"
+     ],
+     [
+      552,
+      "P \"Chọn một lần lúc thiết lập ban đầu, khôn\""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "branch",
+   "screen": "overview",
+   "round": 2,
+   "at": "2026-12-25T18:05:04.602Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     270,
+     281,
+     273
+    ],
+    "median": 273
+   },
+   "openDataMs": {
+    "all": [
+     349,
+     346,
+     365
+    ],
+    "median": 349
+   },
+   "fcpMs": {
+    "all": [
+     152,
+     132,
+     172
+    ],
+    "median": 152
+   },
+   "lcpMs": {
+    "all": [
+     604,
+     600,
+     624
+    ],
+    "median": 604
+   },
+   "callToLcpMs": {
+    "all": [
+     874,
+     881,
+     897
+    ],
+    "median": 881
+   },
+   "closedByForce": 3,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      152,
+      "?"
+     ],
+     [
+      604,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      132,
+      "?"
+     ],
+     [
+      600,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      172,
+      "?"
+     ],
+     [
+      624,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ]
+   ]
+  },
+  {
+   "exe": "main",
+   "screen": "overview",
+   "round": 2,
+   "at": "2026-12-25T18:06:57.966Z",
+   "runs": 3,
+   "callToPageStartMs": {
+    "all": [
+     274,
+     282,
+     274
+    ],
+    "median": 274
+   },
+   "openDataMs": {
+    "all": [
+     354,
+     346,
+     364
+    ],
+    "median": 354
+   },
+   "fcpMs": {
+    "all": [
+     160,
+     136,
+     176
+    ],
+    "median": 160
+   },
+   "lcpMs": {
+    "all": [
+     592,
+     588,
+     612
+    ],
+    "median": 592
+   },
+   "callToLcpMs": {
+    "all": [
+     866,
+     870,
+     886
+    ],
+    "median": 870
+   },
+   "closedByForce": 2,
+   "calm": [
+    false,
+    false,
+    false
+   ],
+   "lcpCandidates": [
+    [
+     [
+      160,
+      "?"
+     ],
+     [
+      592,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      136,
+      "?"
+     ],
+     [
+      588,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ],
+    [
+     [
+      176,
+      "?"
+     ],
+     [
+      612,
+      "P \"Các câu ở đây do app viết từ số của kỳ, \""
+     ]
+    ]
+   ]
+  }
+ ],
+ "before": {
+  "what": "the same rounds 00:21-00:34, main and branchBefore",
+  "sets": [
+   {
+    "exe": "main",
+    "screen": "overview",
+    "round": 1,
+    "callToLcpMs": [
+     850,
+     827,
+     832
+    ]
+   },
+   {
+    "exe": "branchBefore",
+    "screen": "overview",
+    "round": 1,
+    "callToLcpMs": [
+     869,
+     839,
+     855
+    ]
+   },
+   {
+    "exe": "main",
+    "screen": "settings",
+    "round": 1,
+    "callToLcpMs": [
+     774,
+     786,
+     782
+    ]
+   },
+   {
+    "exe": "branchBefore",
+    "screen": "settings",
+    "round": 1,
+    "callToLcpMs": [
+     720,
+     724,
+     723
+    ]
+   },
+   {
+    "exe": "branchBefore",
+    "screen": "settings",
+    "round": 2,
+    "callToLcpMs": [
+     742,
+     735,
+     728
+    ]
+   },
+   {
+    "exe": "main",
+    "screen": "settings",
+    "round": 2,
+    "callToLcpMs": [
+     806,
+     793,
+     776
+    ]
+   },
+   {
+    "exe": "branchBefore",
+    "screen": "overview",
+    "round": 2,
+    "callToLcpMs": [
+     840,
+     837,
+     835
+    ]
+   },
+   {
+    "exe": "main",
+    "screen": "overview",
+    "round": 2,
+    "callToLcpMs": [
+     826,
+     828,
+     845
+    ]
+   }
+  ]
+ }
+}

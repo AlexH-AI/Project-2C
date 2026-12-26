@@ -704,7 +704,7 @@ Bấm giờ lại "mở lại ≤ 1 s" sau phần sửa của DS-23 (Issue #1569
   - Biểu đồ (`Chart` của packages/ui): vẽ sau khung hình có ô của nó (`requestAnimationFrame` rồi một tác vụ; trang ở nền không vẽ khung hình thì hẹn giờ, 200 ms ở exe đo, 1 000 ms ở head của PR: chỉ đổi đường của trang ở nền). Trang bắt đầu → khung hình đầu (cũng là LCP: dòng phụ vẽ cùng khung hình) ở Tổng quan 640 → 580 ms, gọi exe → LCP 925 → 873 ms; Cài đặt không có biểu đồ (790 → 791 ms). Đây là dời việc ra sau khung hình đầu, không bớt việc; phần tử LCP không đổi. `reload.overview` của probe chờ `main svg`, nên từ nay tính thêm khoảng một khung hình.
 - **Phần còn lại theo profile:** đọc cả bảng ở lần vẽ đầu. `Overview` cần bốn bảng (lịch hẹn, KH, giai đoạn, HĐ); `HeadsUp` chỉ cần lịch hẹn hôm nay, lịch kế tiếp và số lịch quá giờ chưa ghi, mà đọc cả bảng lịch hẹn. Bớt việc đó cần một câu đọc hẹp ở packages/db, ngoài các file Issue cho sửa. Bản "trần" cho biết trần của cả hai: Cài đặt 713 ms (dưới 740 ms), Tổng quan 865 ms (vẫn trên 740 ms).
 - **Tổng quan và mốc 740 ms:** gọi exe → trang bắt đầu ≈ 280 ms và `p2c:data-open` ≈ 315 ms chỉ để lại ≈ 140 ms cho vẽ, bố cục và khung hình đầu, trong khi chỉ đọc bốn bảng của màn đã ≈ 100 ms khi gắn debugger. Mốc G7 617 ms gần Cài đặt của exe `5215b2e`, L4 717 ms gần Tổng quan (mục T-523), mà luật ≤ 740 ms đặt một mốc cho cả hai màn.
-- **Lối ra (b)** của Issue #1569: đã bỏ "Hiện" ở màn đầu và sửa một phần chậm profile chỉ ra, vẫn không Đạt mốc 740 ms ở cả hai màn. Dừng `CẦN OWNER` (27/11). Owner chọn "b) Mốc mới + Issue đọc hẹp (đề xuất)", mốc "Đạt" mới của thời gian mở lại app là "≤ 1 s mọi màn" (trung vị gọi exe → LCP của mọi màn, cả Tổng quan và Cài đặt, ≤ 1 000 ms, thay mốc 740 ms; 27/11, https://github.com/AlexH-AI/Project-2C/issues/1569#issuecomment-7223800230; không chọn "a) PR ghi số và phần sửa"). Theo mốc đó T-525 Đạt. Issue câu đọc hẹp của viên "Lưu ý" ở packages/db: tạo khi Owner bảo (Cài đặt tốt nhất ≈ 713 ms, số "trần").
+- **Lối ra (b)** của Issue #1569: đã bỏ "Hiện" ở màn đầu và sửa một phần chậm profile chỉ ra, vẫn không Đạt mốc 740 ms ở cả hai màn. Dừng `CẦN OWNER` (27/11). Owner chọn "b) Mốc mới + Issue đọc hẹp (đề xuất)", mốc "Đạt" mới của thời gian mở lại app là "≤ 1 s mọi màn" (trung vị gọi exe → LCP của mọi màn, cả Tổng quan và Cài đặt, ≤ 1 000 ms, thay mốc 740 ms; 27/11, https://github.com/AlexH-AI/Project-2C/issues/1569#issuecomment-7223800230; không chọn "a) PR ghi số và phần sửa"). Theo mốc đó T-525 Đạt. Câu đọc hẹp của viên "Lưu ý" làm ở T-695 (#2110): mục "Mở lại khi viên "Lưu ý" chỉ đọc lịch hẹn nó cần" dưới.
 
 ### Đặt lịch khi danh sách vẽ tới dòng đang chọn (T-636, 20/12/2026)
 
@@ -746,6 +746,31 @@ Hai ca kỳ Năm chênh trái dấu (+74 / −101 ms), nhỏ hơn khoảng min�
 
 - **Năm lần không cùng một việc.** Đếm số dòng quanh mỗi lần đặt (cùng exe, làm lại đúng các bước của probe): lần đầu bảng mở từ 100 lên ≈ 8 100 dòng; từ lần thứ hai màn vẫn mở, danh sách vẫn sắp cũ nhất trước, nên đổi sang kỳ Năm đã vẽ sẵn ≈ 8 100 dòng (không đo) và lần đặt chỉ cập nhật bảng đó. Trung vị là số của việc sau. Mở lại màn Lịch hẹn rồi đặt thì lần nào cũng mở từ 100 dòng, như lần đầu.
 - Các thao tác màn khác của lần chạy đều dưới 200 ms (Nhóm C).
+
+### Mở lại khi viên "Lưu ý" chỉ đọc lịch hẹn nó cần (T-695, 26/12/2026)
+
+Từ T-695 (#2110), viên "Lưu ý" đọc lịch còn Dự kiến và lịch hôm nay (`listOpenAppointments`), không đọc cả bảng lịch hẹn. Bấm giờ mở lại bằng `e2e/perf/reopen.mts`, exe của `main` và exe của nhánh trong cùng buổi.
+
+- **Máy:** Home PC `DESKTOP-KDURKJP` (i9-12900K, 32 GB RAM, Windows 11 Pro 26300), 00:50–01:07 ngày 26/12. Không ai dùng máy trong lúc đo, cửa sổ exe ở trên cùng, "Giảm chuyển động" tắt (`calm: false` ở mọi lần). Các phiên `auto-issues` đang chờ; Antigravity IDE chạy nền tốn khoảng một luồng CPU, cho cả hai exe.
+- **Exe:** `pnpm build:exe` tại máy, mỗi file 5 933 568 byte, portable ở `C:\perf-t695\`. `main` `03cd7800`: sha256 `B0D8C088…8AD3`. Nhánh `769a15b6`: sha256 `29C87F29…6B34`.
+- **Dữ liệu tải 1×:** `node tools/load-data.mjs` ở `8febb865` (`tables` sha256 `01e25902…80cd8ad`). `project2c.db` 14 147 584 byte do `importBackup` đọc từ file đó trong Node, cùng một file chép cho hai exe.
+- **Cách đo:** hai vòng xen kẽ hai exe, mỗi vòng 3 lần mỗi màn sau một lần không đo. Bảng là trung vị (min–max) của 6 lần.
+- **File JSON:** `docs/metrics/phase-6-scale/reopen-t695.json` (mọi lần, mọi ứng viên LCP).
+
+| Trung vị từng cột (ms) | Màn | Gọi exe → trang bắt đầu | Trang bắt đầu → `p2c:data-open` | Trang bắt đầu → LCP | Gọi exe → LCP (min–max) |
+|---|---|---:|---:|---:|---:|
+| `main` | Cài đặt | 276 | 349 | 544 | 822 (809–833) |
+| nhánh T-695 | Cài đặt | 278 | 351 | 486 | **760** ✅ (753–775) |
+| `main` | Tổng quan | 277 | 353 | 596 | 874 (865–886) |
+| nhánh T-695 | Tổng quan | 282 | 350 | 608 | **889** ✅ (874–912) |
+
+**Kết quả: Đạt** cả ba điều của Issue.
+
+- Hai màn đều dưới mốc "≤ 1 s mọi màn" (Owner 27/11).
+- Cài đặt nhanh hơn 62 ms; lần chậm nhất của nhánh (775 ms) vẫn nhanh hơn lần nhanh nhất của `main` (809 ms).
+- Tổng quan chậm hơn khoảng 15 ms (1,8 %). Theo luật so (quá 20 % **và** quá 10 ms) thì chưa phải xấu hơn. Màn này tự đọc cả bảng cho số của nó, nên câu đọc hẹp ở đó chỉ thêm việc.
+- **Buổi đo trước, 00:21–00:34**, cùng cách, exe `8febb865` (khác `769a15b6` một dòng: tính ngày của viên ở mỗi lần vẽ): Cài đặt 784 → 726 ms, Tổng quan 830 → 840 ms. Cả hai exe buổi đó nhanh hơn khoảng 35–50 ms, chưa rõ vì sao; chênh lệch giữa hai exe gần như nhau.
+- Riêng câu đọc, trong Node trên cùng file DB: 53 ms (10 240 lịch) còn 4,6 ms (637 lịch).
 
 ## Kiểm tra trên `main`
 

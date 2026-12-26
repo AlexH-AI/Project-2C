@@ -121,18 +121,41 @@ export interface AppointmentDetails {
 
 /** Live appointments of live customers (of one customer when given), by date and time. */
 export function listAppointments(db: Database, customerId?: string): AppointmentRecord[] {
-  const one = customerId === undefined ? '' : 'AND a.customer_id = ?';
+  return readAppointments(
+    db,
+    customerId === undefined ? undefined : { where: 'a.customer_id = ?', params: [customerId] },
+  );
+}
+
+/**
+ * Those of `listAppointments` still booked, whatever their day, and all of `today`, in the same
+ * order: what "Lưu ý" shows and counts, a small part of the table (T-695).
+ */
+export function listOpenAppointments(db: Database, today: CalendarDate): AppointmentRecord[] {
+  return readAppointments(db, {
+    where: "(a.status = 'SCHEDULED' OR a.date = ?)",
+    params: [storedDate(today)],
+  });
+}
+
+/** A condition on `appointments a`, and the values of its `?`. */
+interface AppointmentFilter {
+  readonly where: string;
+  readonly params: string[];
+}
+
+function readAppointments(db: Database, filter?: AppointmentFilter): AppointmentRecord[] {
   const rows = selectRows(
     db,
     `SELECT a.id, a.customer_id, a.rm_id, a.date, a.time, a.status, a.trigger_type,
        a.trigger_note, a.stage_after, a.expected_case_size, a.next_step, a.note,
        a.rescheduled_from_id, a.outcome_reviewer_id, a.expected_case_size_at, a.created_at
      FROM appointments a JOIN customers c ON c.id = a.customer_id
-     WHERE a.deleted_at IS NULL AND c.deleted_at IS NULL ${one}
+     WHERE a.deleted_at IS NULL AND c.deleted_at IS NULL ${filter ? `AND ${filter.where}` : ''}
      ORDER BY a.date, a.time, a.id`,
-    customerId === undefined ? [] : [customerId],
+    filter?.params,
   );
-  const coordinators = coordinatorsByAppointment(db, customerId);
+  const coordinators = coordinatorsByAppointment(db, filter);
   return rows.map((row) => {
     const id = row[0] as string;
     return {
@@ -613,16 +636,19 @@ function coordinatorsOf(db: Database, appointmentId: string): string[] {
     .map((c) => c.personId);
 }
 
-/** `coordinatorsOf` for every appointment (of one customer when given), in a single query. */
-function coordinatorsByAppointment(db: Database, customerId?: string): Map<string, string[]> {
+/** `coordinatorsOf` for every appointment (those `filter` takes, when given), in a single query. */
+function coordinatorsByAppointment(
+  db: Database,
+  filter?: AppointmentFilter,
+): Map<string, string[]> {
   const rows = selectRows(
     db,
-    customerId === undefined
-      ? 'SELECT appointment_id, person_id FROM appointment_coordinators ORDER BY person_id'
-      : `SELECT ac.appointment_id, ac.person_id FROM appointment_coordinators ac
+    filter
+      ? `SELECT ac.appointment_id, ac.person_id FROM appointment_coordinators ac
          JOIN appointments a ON a.id = ac.appointment_id
-         WHERE a.customer_id = ? ORDER BY ac.person_id`,
-    customerId === undefined ? [] : [customerId],
+         WHERE ${filter.where} ORDER BY ac.person_id`
+      : 'SELECT appointment_id, person_id FROM appointment_coordinators ORDER BY person_id',
+    filter?.params,
   ) as [string, string][];
   const byAppointment = new Map<string, string[]>();
   for (const [appointmentId, personId] of rows) {

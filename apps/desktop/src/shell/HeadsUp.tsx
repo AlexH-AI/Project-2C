@@ -7,9 +7,16 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { formatLocalTime, fromLocalDate, type Scope } from '@p2c/domain';
+import { listOpenAppointments, type AppointmentRecord, type Database } from '@p2c/db';
+import {
+  formatIsoDate,
+  formatLocalTime,
+  fromIsoDate,
+  fromLocalDate,
+  type Scope,
+} from '@p2c/domain';
 import { Button, Mark, NavIcon, useLayer, type NavIconName } from '@p2c/ui';
-import { useDatabase, useTables, useToday } from '../data/AppDataContext';
+import { useDatabase, useQuery, useTables, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
 import { createdToast } from '../routes/appointments/appointment-form';
 import {
@@ -72,6 +79,16 @@ function useMinute(): Date {
   const db = useDatabase();
   const clock = useMemo(() => watchMinute(() => db.clockNow()), [db]);
   return useSyncExternalStore(clock.subscribe, clock.current);
+}
+
+/**
+ * The appointments "Lưu ý" counts from: those still booked and all of the day `now` is in. Not the
+ * whole table of `useTables`, whose read took most of the first drawing of a screen that shows none
+ * of it (T-695). Read again as the data changes and as that day turns, not each minute.
+ */
+function useOpenAppointments(now: Date): readonly AppointmentRecord[] {
+  const day = useMemo(() => formatIsoDate(fromLocalDate(now)), [now]);
+  return useQuery(useCallback((db: Database) => listOpenAppointments(db, fromIsoDate(day)), [day]));
 }
 
 const JOB_ICON = {
@@ -150,8 +167,9 @@ function JobFace({ job, name, narrow }: { job: BackgroundJob; name: string; narr
  * (`shownJobs`).
  */
 export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
-  const { appointments, customers, people } = useTables();
+  const { customers, people } = useTables();
   const now = useMinute();
+  const appointments = useOpenAppointments(now);
   const background = useJobs();
   const allJobs = useSyncExternalStore(background.subscribe, background.list);
   const jobs = useMemo(() => shownJobs(allJobs, customers), [allJobs, customers]);
@@ -162,8 +180,8 @@ export function HeadsUp({ scope, label }: { scope: Scope; label: string }) {
     [appointments, people, scope, now],
   );
   const { open, setOpen, close, root, trigger: pill, drawn, layer } = useLayer();
-  // By the day, not the minute: the Forecast reads every appointment. Only while the panel is
-  // drawn, the one place the count shows (NEON-1630-3).
+  // By the day, not the minute: the Forecast goes through every appointment booked. Only while the
+  // panel is drawn, the one place the count shows (NEON-1630-3).
   const today = useToday();
   const missing = useMemo(
     () => (drawn ? missingCaseSize({ appointments, customers, people }, scope, today) : null),

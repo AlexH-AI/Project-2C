@@ -267,6 +267,47 @@ test('the pill and its panel follow the scope picked on the toolbar', async ({ p
   expect(await rows(page).allTextContents()).toEqual(teams);
 });
 
+// T-695: the pill reads the appointments still booked and those of its day, not the whole table.
+test('the pill follows a booking and its cancellation; past midnight the open panel has every appointment of the new day', async ({
+  page,
+}) => {
+  await page.goto('/#/appointments');
+  // 23:58 on the e2e day: Sao Mai has none left, so the pill says the next of tomorrow.
+  await page.clock.fastForward('14:28:00');
+  await holdClock(page);
+  await pickScope(page, { team: 'Sao Mai' });
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: Hết lịch hôm nay · kế tiếp T4 16\/09 /);
+  const before = (await pill(page).getAttribute('aria-label'))!;
+  await page.getByRole('button', { name: '+ Lịch hẹn' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /^Khách hàng/ }).fill('K-');
+  await dialog.getByRole('list', { name: 'KH khớp' }).getByRole('button').first().click();
+  const rm = dialog.getByRole('combobox', { name: /^RM/ });
+  const ofTeam = (await rm.locator('option').allTextContents()).find((o) => o.endsWith('Sao Mai'));
+  await rm.selectOption({ label: ofTeam! });
+  await dialog.getByRole('textbox', { name: /^Ngày/ }).fill('16/9');
+  await dialog.getByRole('textbox', { name: /^Giờ/ }).fill('06:15');
+  await dialog.getByRole('combobox', { name: /^Trigger/ }).selectOption({ label: 'Khác' });
+  await dialog.getByRole('button', { name: 'Tạo lịch hẹn' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(pill(page)).toHaveAccessibleName('Lưu ý: Hết lịch hôm nay · kế tiếp T4 16/09 06:15');
+  // Cancelled a day ahead: no longer the next one, and not yet of the day of the pill.
+  await page.getByRole('button', { name: 'Ghi kết quả' }).click();
+  await dialog.getByRole('radio', { name: 'Hủy', exact: true }).check();
+  await dialog.getByRole('button', { name: 'Lưu kết quả' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(pill(page)).toHaveAccessibleName(before);
+
+  await pill(page).click();
+  const today = panel(page).getByRole('heading', { name: /^Hôm nay/ });
+  await expect(today).toContainText('Thứ Ba 15/09/2026');
+  await page.clock.fastForward(2 * 60_000);
+  await expect(today).toContainText('Thứ Tư 16/09/2026');
+  await expect(rows(page).first()).toHaveText(/^06:15.+Hủy$/);
+  await expect(nextRow(page)).toHaveCount(1);
+  await expect(pill(page)).toHaveAccessibleName(/^Lưu ý: \d\d:\d\d .+ · còn \d/);
+});
+
 test('a narrow window leaves the name out of the pill; the mask hides it in the pill and the panel', async ({
   page,
 }) => {
