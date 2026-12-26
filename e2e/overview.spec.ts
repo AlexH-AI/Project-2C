@@ -36,6 +36,52 @@ async function openOverview(page: Page) {
   };
 }
 
+/** Khách hàng theo nhóm as it is read: the total and its change, then the row of each stage. */
+async function stageTable(page: Page) {
+  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+  const count = (text: string) => Number(text.replaceAll(',', ''));
+  /** `▲ 7` is 7, `▼ 1` is -1, `=` is 0. */
+  const moved = (text: string) =>
+    count(text.replace('=', '0').replace('▲ ', '').replace('▼ ', '-'));
+  const lead = (await block.getByRole('paragraph').first().innerText()).trim();
+  const [, total = '', change = ''] = /^([\d,]+)\s+(=|[▲▼] [\d,]+)/.exec(lead) ?? [];
+  const rows = [];
+  for (const row of (await block.getByRole('row').all()).slice(1)) {
+    const cells = (await row.getByRole('cell').allInnerTexts()).map((text) =>
+      text.replace(/\s+/g, ' ').trim(),
+    );
+    const [customers = '', changed = '', ...moves] = cells;
+    rows.push({
+      stage: (await row.getByRole('rowheader').innerText()).trim(),
+      customers: count(customers),
+      change: moved(changed),
+      moves: moves.filter((move) => move !== ''),
+    });
+  }
+  return { total: count(total), change: moved(change), rows };
+}
+
+/** How far the words of each part of `bar` are from the middle of it, in px. */
+const offCentre = (bar: Locator) =>
+  bar.locator('span').evaluateAll((parts) =>
+    parts.map((part) => {
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      const [words, box] = [range.getBoundingClientRect(), part.getBoundingClientRect()];
+      return (words.left + words.right - box.left - box.right) / 2;
+    }),
+  );
+
+/** How far, in whole px, the words of `part` run past its box on the side that does most. */
+const wordsPast = (part: Locator) =>
+  part.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const [words, box] = [range.getBoundingClientRect(), node.getBoundingClientRect()];
+    if (words.width === 0) return 0;
+    return Math.round(Math.max(box.left - words.left, words.right - box.right));
+  });
+
 test('opens on the current month to date: the lead number beside Điểm nhấn, six KPI, appointments, stages, teams', async ({
   page,
 }) => {
@@ -302,6 +348,7 @@ test('the scope is everyone, a team or an RM, as on every screen: a team counts 
 }) => {
   const { viewing, kpis } = await openOverview(page);
   const all = await appointmentsTile(page);
+  const { total: allCustomers } = await stageTable(page);
   const lead = page.getByRole('region', { name: 'Doanh số' });
 
   // No "Mọi team" (G3 đợt c điểm 6): a team opens into "Cả team" and its RM.
@@ -317,12 +364,10 @@ test('the scope is everyone, a team or an RM, as on every screen: a team counts 
   await expect(lead.getByRole('heading')).toContainText('Doanh số · Team Sao Mai · Tháng 09/2026');
   const team = await appointmentsTile(page);
   expect(team.total).toBeLessThan(all.total);
-  // One chart, of the team, where there was one for each team.
-  await expect(
-    page
-      .getByRole('region', { name: 'Khách hàng theo nhóm' })
-      .getByRole('img', { name: /^Diễn biến khách hàng theo nhóm/ }),
-  ).toHaveCount(1);
+  // Customers by stage: those of the team alone.
+  const { total: teamCustomers } = await stageTable(page);
+  expect(teamCustomers).toBeGreaterThan(0);
+  expect(teamCustomers).toBeLessThan(allCustomers);
 
   // The tile opens Báo cáo on the same team, straight on Sổ số · Kết quả with Tổng số HĐ highlighted.
   const net = kpis.getByRole('region', { name: 'Tổng số HĐ' });
@@ -443,7 +488,7 @@ test('a period without appointments shows "0 / 0" and "chưa có lịch" under i
 
 // Review notes, DS-76 (T-638): Lịch hẹn and Khách hàng theo nhóm in the shell of mockup
 // tong-quan.html `#blocks`, their numbers and rules as they were.
-test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card titles, a bar in parts, plain tiles', async ({
+test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card titles, a bar in parts each, in line', async ({
   page,
 }) => {
   await openOverview(page);
@@ -480,18 +525,19 @@ test('Lịch hẹn and Khách hàng theo nhóm as the mockup draws them: card ti
   for (const key of await keys.all()) await expect(key).toHaveCSS('border-radius', '0px');
   await expect(keys.last()).toHaveCSS('background-color', await colour(page, '--info'));
 
-  // The four tiles: the same plain edge all round; the colour of a stage on its pill alone.
-  const hairline = await colour(page, '--hairline');
-  for (const stage of ['N4', 'N3', 'N2', 'N1']) {
-    const tile = block.getByRole('button', { name: new RegExp(`^${stage}`) });
-    for (const side of ['top', 'right', 'bottom', 'left']) {
-      await expect(tile).toHaveCSS(`border-${side}-width`, '1px');
-      await expect(tile).toHaveCSS(`border-${side}-color`, hairline);
-    }
-    await expect(tile.getByText(stage, { exact: true })).toHaveCSS(
-      'color',
-      await colour(page, `--${stage.toLowerCase()}`),
+  // The bar of the stages in parts too, each in the colour of its stage; the two bars start in line.
+  const stages = block.locator('[data-slot="stage-bar"]');
+  await expect(stages.locator('span')).toHaveCount(4);
+  for (const [index, stage] of ['--n4', '--n3', '--n2', '--n1'].entries()) {
+    await expect(stages.locator('span').nth(index)).toHaveCSS(
+      'background-color',
+      await colour(page, stage),
     );
+  }
+  const top = async (part: Locator) => (await part.boundingBox())!.y;
+  for (const width of [1100, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await top(stages), `at ${width}`).toBeCloseTo(await top(bar), 0);
   }
 });
 
@@ -522,41 +568,47 @@ test('Điểm nhấn and So sánh team have the head of Lịch hẹn: its title,
   }
 });
 
-test('customers by stage: four tiles over the chart, a stage hidden and shown again', async ({
+// T-699 (Owner 26/12/2026): the open customers and their change, a bar with the share of each stage
+// on its part, a row for each stage with the moves up from it.
+test('customers by stage: the total is its four rows, the shares stand on the bar, the moves up are named', async ({
   page,
 }) => {
   await openOverview(page);
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
-  const n4 = block.getByRole('button', { name: /^N4/ });
-
   await expect(block).toContainText('ảnh chụp cuối ngày 15/09/2026 (hôm nay)');
-  await expect(block.getByRole('button')).toHaveCount(4);
-  const charts = block.getByRole('img', { name: 'Diễn biến khách hàng theo nhóm' });
-  await expect(charts).toHaveCount(1);
+  await expect(block).toContainText('so với cuối ngày 31/08');
+  await expect(block).toContainText('khách hàng đang mở');
+  // Nothing to press: no stage is hidden any more.
+  await expect(block.getByRole('button')).toHaveCount(0);
 
-  // A team picked has its one chart (G3 đợt c điểm 6).
-  await pickScope(page, { team: 'Sao Mai' });
-  await expect(charts).toHaveCount(1);
-  await expect(charts.locator('svg')).toHaveCount(1);
-  // Hiding N4 drops its series, not only its colour: fewer parts are drawn.
-  const n4Colour = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--n4').trim(),
+  const { total, change, rows } = await stageTable(page);
+  expect(total).toBeGreaterThan(0);
+  expect(rows.map((row) => row.stage)).toEqual(['N4', 'N3', 'N2', 'N1']);
+  expect(rows.reduce((sum, row) => sum + row.customers, 0)).toBe(total);
+  expect(rows.reduce((sum, row) => sum + row.change, 0)).toBe(change);
+  // Every move up by name, a 0 too; N4 → N1, of which there is none, has no place.
+  expect(rows.map((row) => row.moves.map((move) => move.replace(/ [\d,]+$/, '')))).toEqual([
+    ['→ N3', '→ N2'],
+    ['→ N2', '→ N1'],
+    ['→ N1'],
+    [],
+  ]);
+
+  // The share of each stage in the total, in the middle of its part.
+  const bar = block.locator('[data-slot="stage-bar"]');
+  const shares = rows.map((row) => `${Math.round((row.customers / total) * 1000) / 10}%`);
+  await expect(bar.locator('span')).toHaveText(shares);
+  await expect(bar).toHaveAccessibleName(
+    `Tỷ trọng: ${rows.map((row, index) => `${row.stage} ${shares[index]}`).join(' · ')}`,
   );
-  const n4Drawn = charts.locator(`svg path[fill="${n4Colour}"]`);
-  await expect(n4Drawn).not.toHaveCount(0);
-  const drawn = charts.locator('svg path');
-  const allDrawn = await drawn.count();
+  for (const off of await offCentre(bar)) expect(Math.abs(off)).toBeLessThan(1);
 
-  await n4.click();
-  await expect(n4).toHaveAttribute('aria-pressed', 'false');
-  await expect(n4).toContainText('đang ẩn');
-  await expect(charts.locator('svg')).toHaveCount(1);
-  await expect(n4Drawn).toHaveCount(0);
-  expect(await drawn.count()).toBeLessThan(allDrawn);
-
-  await n4.click();
-  await expect(n4).toHaveAttribute('aria-pressed', 'true');
-  await expect(block.getByText('đang ẩn')).toHaveCount(0);
+  // Another period: against the day before it, the year when it is another one.
+  await pickPeriodKind(page, 'Năm');
+  await expect(block).toContainText('so với cuối ngày 31/12/2025');
+  const year = await stageTable(page);
+  expect(year.total).toBe(total);
+  expect(year.rows.reduce((sum, row) => sum + row.change, 0)).toBe(year.change);
 });
 
 test('a period over is compared with the whole period before; one not started has "—", its appointments still counted', async ({
@@ -600,20 +652,13 @@ test('a period over is compared with the whole period before; one not started ha
   await expect(booked).toContainText(`0 / ${planned}`);
 
   const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
-  const n4 = block.getByRole('button', { name: /^N4/ });
-  await expect(n4).toContainText('—');
-  // Its head says so; and under its columns, all empty, not over them (tong-quan.html `#blocks`).
+  await expect(block.getByRole('cell', { name: '—', exact: true })).toHaveCount(8);
+  await expect(block.locator('[data-slot="stage-bar"] span')).toHaveCount(0);
+  // Its head says so, and so does the line under its table (tong-quan.html `#blocks`).
   await expect(block.getByText('kỳ chưa bắt đầu', { exact: true })).toBeVisible();
-  const note = block.getByText('Kỳ chưa bắt đầu: chưa có ảnh chụp nào.', { exact: true });
-  const chart = await block
-    .getByRole('img', { name: 'Diễn biến khách hàng theo nhóm' })
-    .boundingBox();
-  expect((await note.boundingBox())!.y).toBeGreaterThanOrEqual(chart!.y + chart!.height);
-  // A stage hidden stays hidden on the next period, so its tile must still turn it back on.
-  await n4.click();
-  await expect(n4).toHaveAttribute('aria-pressed', 'false');
-  await n4.click();
-  await expect(n4).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    block.getByText('Kỳ chưa bắt đầu: chưa có ảnh chụp nào.', { exact: true }),
+  ).toBeVisible();
 
   // The button goes with its press: the focus is handed to the heading of the lead number.
   await lead.getByRole('button', { name: 'Về kỳ đang chạy' }).press('Enter');
@@ -621,31 +666,44 @@ test('a period over is compared with the whole period before; one not started ha
   await expect(lead.getByRole('heading')).toBeFocused();
 });
 
-test('the four stage tiles hold their number at the narrowest window and at 1 280 px, with stages hidden too', async ({
+test('customers by stage hold their figures at the narrowest window and at 1 280 px, four digits and a small stage too', async ({
   page,
 }) => {
   await openOverview(page);
-  const tiles = page.getByRole('region', { name: 'Khách hàng theo nhóm' }).getByRole('button');
-  await expect(tiles).toHaveCount(4);
+  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+  const bar = block.locator('[data-slot="stage-bar"]');
   const held = async (when: string) => {
     for (const width of [1100, 1280]) {
       await page.setViewportSize({ width, height: 700 });
-      for (const tile of await tiles.all()) {
-        expect(await sticksOut(tile), `${when} at ${width}`).toEqual([]);
+      const at = `${when} at ${width}`;
+      expect(await sticksOut(block), at).toEqual([]);
+      // Each figure in its cell, clear of the one before it, and each share in its part.
+      for (const part of [
+        ...(await block.locator('th, td').all()),
+        ...(await bar.locator('span').all()),
+      ]) {
+        expect(await wordsPast(part), `${at}: ${await part.textContent()}`).toBeLessThanOrEqual(0);
       }
     }
   };
-  await held('every stage shown');
-  await tiles.nth(0).click();
-  await tiles.nth(1).click();
-  await expect(tiles.nth(1)).toContainText('đang ẩn');
-  await held('N4 and N3 hidden');
-  // A stage of 1 000 customers and more, hidden: only the text is changed, to measure the tile.
-  await tiles
-    .nth(0)
-    .locator('b')
-    .evaluate((number) => (number.textContent = '1,204'));
-  await held('N4 hidden with four digits');
+  await held('the figures of the demo');
+  // 1 000 customers and more, a year of moves, and a stage of one customer in a thousand: only the
+  // texts and the size of a part are changed, to measure the block.
+  await block.locator('td').evaluateAll((cells) => {
+    for (const cell of cells) {
+      const figure = cell.querySelector('b') ?? cell;
+      if (/\d/.test(figure.textContent ?? '')) {
+        figure.textContent = (figure.textContent ?? '').replace(/[\d,]+$/, '1,204');
+      }
+    }
+  });
+  await bar.locator('span').evaluateAll((parts) => {
+    parts.forEach((part, index) => {
+      (part as HTMLElement).style.flex = index === 3 ? '1' : '333';
+      if (index === 3) part.textContent = '0.1%';
+    });
+  });
+  await held('four digits and a stage of 0.1%');
 });
 
 /**
@@ -1024,59 +1082,59 @@ for (const motion of ['reduce', 'no-preference'] as const) {
   });
 }
 
-const STAGES = 'Diễn biến khách hàng theo nhóm';
+const LINE = 'Doanh số cộng dồn theo ngày';
 
 /**
- * The chart reads its colours from the style of its box: failing that read for the stage chart
- * alone makes its drawing throw, and no other, until the test sets `p2cChartFixed`.
+ * The chart reads its colours from the style of its box: failing that read for the cumulative line
+ * makes its drawing throw, until the test sets `p2cChartFixed`.
  */
-async function breakStageChart(page: Page) {
+async function breakLine(page: Page) {
   await page.addInitScript((label) => {
     const read = window.getComputedStyle;
     window.getComputedStyle = function (element: Element, pseudo?: string | null) {
       const fixed = (window as { p2cChartFixed?: boolean }).p2cChartFixed;
-      if (!fixed && element.getAttribute('aria-label') === label) {
+      if (!fixed && element.getAttribute('aria-label')?.startsWith(label)) {
         throw new Error('e2e: chart draw failure');
       }
       return read.call(window, element, pseudo);
     };
-  }, STAGES);
+  }, LINE);
 }
 
 // D8b (mockup #states "Lỗi trong một thẻ"; components.html 10).
 test('a chart that fails to draw says so in its card alone; Thử lại draws it again', async ({
   page,
 }) => {
-  await breakStageChart(page);
+  await breakLine(page);
   await openOverview(page);
-  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
+  const lead = page.getByRole('region', { name: 'Doanh số' });
 
   const alert = page.getByRole('alert');
   await expect(alert).toHaveCount(1);
-  await expect(block.getByRole('alert')).toContainText('Không vẽ được diễn biến KH theo nhóm');
-  await expect(alert).toContainText('Số chủ đạo, sáu ô chỉ số và bảng So sánh team vẫn đúng.');
-  // The rest of the screen stays: the four tiles of the block, the other chart, the table.
-  await expect(block.getByRole('button', { name: /^N[1-4]/ })).toHaveCount(4);
-  await expect(page.getByRole('region', { name: 'Doanh số' }).locator('svg')).toHaveCount(1);
+  await expect(lead.getByRole('alert')).toContainText('Không vẽ được biểu đồ');
+  await expect(alert).toContainText('Các thẻ khác của màn vẫn dùng được.');
+  // The rest of the screen stays: the lead number, the stages, the table of the teams.
+  await expect(lead.getByRole('heading')).toBeVisible();
+  expect((await stageTable(page)).rows).toHaveLength(4);
   await expect(page.getByRole('table', { name: 'So sánh team' })).toBeVisible();
 
   await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
   await alert.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+  await expect(lead.getByRole('img', { name: LINE }).locator('svg')).toHaveCount(1);
 });
 
 // Another scope draws a chart that failed again, as it does a whole screen that failed.
 test('a chart that failed draws again when another scope is picked', async ({ page }) => {
-  await breakStageChart(page);
+  await breakLine(page);
   await openOverview(page);
-  const block = page.getByRole('region', { name: 'Khách hàng theo nhóm' });
-  await expect(block.getByRole('alert')).toContainText('Không vẽ được diễn biến KH theo nhóm');
+  const lead = page.getByRole('region', { name: 'Doanh số' });
+  await expect(lead.getByRole('alert')).toContainText('Không vẽ được biểu đồ');
 
   await page.evaluate(() => ((window as { p2cChartFixed?: boolean }).p2cChartFixed = true));
   await pickScope(page, { team: 'Sao Mai' });
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(block.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+  await expect(lead.getByRole('img', { name: LINE }).locator('svg')).toHaveCount(1);
 });
 
 // Review notes, T-588: what the cumulative line is drawn from is worked out inside its card, so a
@@ -1102,9 +1160,9 @@ test('a cumulative line that cannot be worked out says so in its card alone; Th�
   await expect(alert).toHaveCount(1);
   await expect(lead.getByRole('alert')).toContainText('Không vẽ được biểu đồ');
   await expect(alert).toContainText('Các thẻ khác của màn vẫn dùng được.');
-  // The lead number, the other chart and the table stay.
+  // The lead number, the stages and the table stay.
   await expect(lead.getByRole('heading')).toBeVisible();
-  await expect(page.getByRole('img', { name: STAGES }).locator('svg')).toHaveCount(1);
+  expect((await stageTable(page)).rows).toHaveLength(4);
   await expect(page.getByRole('table', { name: 'So sánh team' })).toBeVisible();
 
   await page.evaluate(() => ((window as { p2cOptionFixed?: boolean }).p2cOptionFixed = true));

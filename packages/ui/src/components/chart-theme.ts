@@ -39,14 +39,7 @@ export function chartTheme(readToken: TokenReader, palette: readonly string[] = 
       fontSize: Number.parseFloat(token('--fs-xs')),
     },
     legend: { textStyle: { color: text2 } },
-    // A label formatted `{today|…}` marks the column of today, as the calendars do.
-    categoryAxis: {
-      ...axis,
-      axisLabel: {
-        ...axis.axisLabel,
-        rich: { today: { color: token('--date-today'), fontWeight: 700 } },
-      },
-    },
+    categoryAxis: axis,
     valueAxis: axis,
     // A line (the cumulative line of Tổng quan): a dot on it is rimmed in the page colour, and a
     // label by a point is a small pill, a number marked `{b|…}` in the text colour, bold.

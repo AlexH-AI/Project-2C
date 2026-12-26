@@ -1,106 +1,100 @@
 import {
-  chartMarks,
   compareDates,
+  firstRecord,
   formatDate,
   formatDayMonth,
-  formatDayOfMonth,
-  formatPeriodValue,
-  isInPeriod,
-  periodOf,
-  snapshotDate,
+  formatNumber,
+  openingDate,
+  stageMovesUp,
   stageSnapshotSeries,
-  weekdayOf,
   type CalendarDate,
-  type Customer,
+  type MetricsData,
   type Period,
-  type Person,
   type Scope,
-  type StageTransition,
+  type StageCounts,
+  type StageMovesUp,
+  type StageMoveUp,
 } from '@p2c/domain';
 import { t } from '../../i18n';
-import { monthMark } from './overview-view';
+import { countedWindow, delta, percentText } from './overview-view';
 
-/** The four open stages Tổng quan shows, top of the stack first (spec Phase 4 §2.7). */
-export const CHART_STAGES = ['N4', 'N3', 'N2', 'N1'] as const;
-export type ChartStage = (typeof CHART_STAGES)[number];
-export type StageValues = Readonly<Record<ChartStage, number>>;
+/** The four open stages Tổng quan shows, as its bar and its table run (spec Phase 4 §2.7). */
+export const OPEN_STAGES = ['N4', 'N3', 'N2', 'N1'] as const;
+export type OpenStage = (typeof OPEN_STAGES)[number];
 
-export interface StageData {
-  readonly customers: readonly Customer[];
-  readonly transitions: readonly StageTransition[];
-  readonly people: readonly Person[];
+/** Where a customer moves up to, one column of the table each. */
+const TARGETS = ['N3', 'N2', 'N1'] as const;
+
+export type StageData = Pick<
+  MetricsData,
+  'appointments' | 'policies' | 'transitions' | 'people'
+> & {
+  readonly customers: Parameters<typeof stageSnapshotSeries>[0];
+};
+
+/** A part of the bar: the customers of a stage and their share of the open ones, `26.2%`. */
+export interface StagePart {
+  readonly stage: OpenStage;
+  readonly customers: number;
+  readonly share: string;
 }
 
-/** One column of the chart: the snapshot at the end of its mark (§2.8). */
-export interface StageColumn {
-  /** Under the column: `05`, `T2 12`, `T1`… */
-  readonly label: string;
-  /** Tooltip heading: the day the snapshot is taken. */
-  readonly title: string;
-  /** Null for a mark after today, left empty. */
-  readonly values: StageValues | null;
-  /** The mark holds today. */
-  readonly today: boolean;
+/** How many times customers of a stage moved up to `to` in the period. */
+export interface StageMove {
+  readonly to: (typeof TARGETS)[number];
+  /** Null before the period starts ("—"). */
+  readonly times: number | null;
 }
 
-export interface StageChart {
-  readonly columns: readonly StageColumn[];
+export interface StageRow {
+  readonly stage: OpenStage;
+  /** Null before the period starts ("—"). */
+  readonly customers: number | null;
+  /** ▲ ▼ = against the end of the day before the period; "—" when not compared. */
+  readonly change: string;
+  /** Under N3, N2 and N1; null where there is no such move up to show. */
+  readonly moves: readonly (StageMove | null)[];
 }
 
-/** Khách hàng theo nhóm of Tổng quan (mockup tong-quan.html `#blocks`; overview.html 1a, 1c, 1e). */
+/** Khách hàng theo nhóm of Tổng quan (mockup tong-quan.html `#blocks`). */
 export interface StageBlockView {
-  /** The four tiles, the snapshot of the whole period; null before the period starts ("—"). */
-  readonly tiles: StageValues | null;
   /** "ảnh chụp cuối ngày …" beside the heading; "kỳ chưa bắt đầu" before the period starts. */
   readonly note: string;
-  readonly chart: StageChart;
+  readonly started: boolean;
+  /** The open customers, all four stages; null before the period starts ("—"). */
+  readonly total: number | null;
+  /** The change of the total; null when not compared. */
+  readonly change: string | null;
+  /** What it is compared with, or why it is not; null before the period starts. */
+  readonly compared: string | null;
+  /** The bar, N4 first; a stage with no customer has no part. */
+  readonly parts: readonly StagePart[];
+  readonly rows: readonly StageRow[];
 }
+
+const totalOf = (counts: StageCounts) => OPEN_STAGES.reduce((sum, stage) => sum + counts[stage], 0);
+
+/** Whether the table names the move even with none: every one but N4 → N1 (Owner 26/12/2026). */
+const alwaysNamed = (move: StageMoveUp) => move !== 'N4>N1';
+
+/** The moves up of `stage` under each of `TARGETS`; `moves` null before the period starts. */
+function movesOf(stage: OpenStage, moves: StageMovesUp | null): (StageMove | null)[] {
+  return TARGETS.map((to) => {
+    if (OPEN_STAGES.indexOf(to) <= OPEN_STAGES.indexOf(stage)) return null;
+    const move = `${stage}>${to}` as StageMoveUp;
+    const times = moves && moves[move];
+    return times || alwaysNamed(move) ? { to, times } : null;
+  });
+}
+
+/** The day compared with, its year only when the period starts in another one. */
+const comparedDay = (day: CalendarDate, period: Period): string =>
+  day.year === period.start.year ? formatDayMonth(day) : formatDate(day);
 
 /**
- * Each mark's result from one call of `batch` over the marks that have a value (a snapshot day, a
- * counted window), in mark order; a mark without one, after today, gets null. Tổng quan and Theo
- * mốc count every mark in one pass this way, wherever the marks without a value fall.
- */
-export function eachMark<T, R>(
-  values: readonly (T | null)[],
-  batch: (present: readonly T[]) => readonly R[],
-): (R | null)[] {
-  const results = batch(values.filter((value): value is T => value !== null));
-  let next = 0;
-  return values.map((value) => (value === null ? null : results[next++]!));
-}
-
-const fourOf = (counts: StageValues): StageValues => ({
-  N4: counts.N4,
-  N3: counts.N3,
-  N2: counts.N2,
-  N1: counts.N1,
-});
-
-function markLabel(mark: Period, period: Period): string {
-  switch (period.kind) {
-    case 'day':
-      return formatDayMonth(mark.start);
-    case 'week':
-      return t('overview.stages.weekMark', {
-        weekday: t(`weekday.${weekdayOf(mark.start)}`),
-        date: formatDayOfMonth(mark.start),
-      });
-    case 'month':
-      return formatDayOfMonth(mark.start);
-    case 'year':
-      return monthMark(mark.start);
-    case 'custom':
-      // A day mark is always a whole day; a month mark cut to the range (even to one day) is custom.
-      return mark.kind === 'day'
-        ? formatDayMonth(mark.start)
-        : formatPeriodValue(periodOf('month', mark.start));
-  }
-}
-
-/**
- * Customers by stage for `period` viewed on `today` (spec Phase 4 §2, §4.3): the four tiles and the
- * stacked chart of how they moved, for everyone, the team or the RM picked.
+ * Customers by stage for `period` viewed on `today` (spec Phase 4 §2): the snapshot at its mốc, its
+ * change against the end of the day before the period, and the moves up in it, for everyone, the
+ * team or the RM picked.
  */
 export function stageBlock(
   data: StageData,
@@ -108,32 +102,59 @@ export function stageBlock(
   scope: Scope,
   today: CalendarDate,
 ): StageBlockView {
-  const series = stageSnapshotSeries(data.customers, data.transitions, data.people);
-  const marks = chartMarks(period).map((mark) => ({ mark, date: snapshotDate(mark, today) }));
-  const days = marks.map(({ date }) => date);
-  // Every column in one pass over the transitions.
-  const snapshots = eachMark(days, (present) => series(present, scope));
-  const date = snapshotDate(period, today);
+  const counted = countedWindow(period, today);
+  if (!counted) {
+    return {
+      note: t('overview.stages.notStartedNote'),
+      started: false,
+      total: null,
+      change: null,
+      compared: null,
+      parts: [],
+      rows: OPEN_STAGES.map((stage) => ({
+        stage,
+        customers: null,
+        change: t('overview.none'),
+        moves: movesOf(stage, null),
+      })),
+    };
+  }
+  const { customers, transitions, people } = data;
+  const date = counted.end;
+  const opening = openingDate(period, firstRecord(data));
+  const counts = stageSnapshotSeries(
+    customers,
+    transitions,
+    people,
+  )(opening ? [opening, date] : [date], scope);
+  const now = counts.at(-1)!;
+  const before = opening && counts[0]!;
+  const moves = stageMovesUp(customers, transitions, counted, scope, people);
+  const total = totalOf(now);
+  const change = (amount: number) => delta(amount, formatNumber).text;
   return {
-    tiles: date && fourOf(series([date], scope)[0]!),
-    note: date
-      ? t(
-          compareDates(date, today) === 0 ? 'overview.stages.takenToday' : 'overview.stages.taken',
-          {
-            date: formatDate(date),
-          },
-        )
-      : t('overview.stages.notStartedNote'),
-    chart: {
-      columns: marks.map(({ mark, date: day }, index) => {
-        const snapshot = snapshots[index];
-        return {
-          label: markLabel(mark, period),
-          title: t('overview.stages.endOfDay', { date: formatDate(day ?? mark.end) }),
-          values: snapshot ? fourOf(snapshot) : null,
-          today: isInPeriod(today, mark),
-        };
-      }),
-    },
+    note: t(
+      compareDates(date, today) === 0 ? 'overview.stages.takenToday' : 'overview.stages.taken',
+      {
+        date: formatDate(date),
+      },
+    ),
+    started: true,
+    total,
+    change: before && change(total - totalOf(before)),
+    compared: opening
+      ? t('overview.stages.compared', { date: comparedDay(opening, period) })
+      : t('overview.stages.notCompared'),
+    parts: OPEN_STAGES.filter((stage) => now[stage] > 0).map((stage) => ({
+      stage,
+      customers: now[stage],
+      share: percentText((now[stage] / total) * 100),
+    })),
+    rows: OPEN_STAGES.map((stage) => ({
+      stage,
+      customers: now[stage],
+      change: before ? change(now[stage] - before[stage]) : t('overview.none'),
+      moves: movesOf(stage, moves),
+    })),
   };
 }

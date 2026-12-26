@@ -102,13 +102,19 @@ Biểu đồ không vẽ được thì chỉ thẻ đó báo lỗi kèm nút **T
 
 ## Khách hàng theo nhóm
 
-Bốn ô **N4**, **N3**, **N2**, **N1** đếm số KH ở mỗi nhóm vào **cuối ngày cuối kỳ** (kỳ chưa hết: hôm nay), ghi rõ "ảnh chụp cuối ngày …". KH đã đóng (Tạm hoãn, Mất cơ hội) không nằm trong 4 ô; xem ở màn Khách hàng hoặc Báo cáo.
+Số lớn là **tổng KH đang mở** (bốn nhóm N4 đến N1) vào **cuối ngày cuối kỳ** (kỳ chưa hết: hôm nay), ghi rõ "ảnh chụp cuối ngày …". Viên ▲ / ▼ cạnh đó so với cuối ngày liền trước kỳ: tháng này so với ngày cuối tháng trước. Dữ liệu chưa có gì trước kỳ thì không so. KH đã đóng (Tạm hoãn, Mất cơ hội) không nằm trong khối này; xem ở màn Khách hàng hoặc Báo cáo.
 
-Biểu đồ cột bên dưới cho thấy diễn biến: mỗi cột là ảnh chụp cuối một ngày (kỳ Tuần, Tháng) hoặc cuối một tháng (kỳ Năm); cột sau hôm nay để trống.
+Thanh ngang chia theo nhóm; số trong mỗi đoạn là **% của nhóm trên tổng KH đang mở**. Các số đã làm tròn nên có khi cộng lại ra 99.9% hay 100.1%.
 
-Bấm một ô nhóm để ẩn nhóm đó khỏi biểu đồ (ô ghi "đang ẩn"); bấm lại để hiện.
+Bảng bên dưới, mỗi nhóm một dòng:
 
-Trình đọc màn hình (ví dụ Narrator) đọc được số của biểu đồ. Tới biểu đồ, nó đọc số của mốc cuối có số liệu (thường là hôm nay). Ngay sau biểu đồ là bảng số đi kèm, không hiện trên màn: mỗi cột là một dòng, gồm các nhóm đang hiện và **Tổng**, như khi rê chuột lên cột.
+| Cột | Cho biết |
+|---|---|
+| **Số KH** | Số KH của nhóm ở cuối ngày đó |
+| **Tăng / giảm** | So với cuối ngày liền trước kỳ. Gồm cả KH mới, KH hạ nhóm, KH đóng và mở lại |
+| **Chuyển lên trong kỳ** | Số lượt chuyển từ nhóm này lên nhóm cao hơn trong kỳ. "→ N2 28" ở dòng N3: 28 lượt từ N3 lên N2 |
+
+Chuyển lên đếm theo **lượt**: KH đi N4 → N3 rồi N3 → N2 tính một lượt ở mỗi bước, KH bị hạ rồi lên lại thì tính thêm. Tính cả lần chuyển ở buổi hẹn lẫn lần đổi nhóm bằng tay, nên có thể khác ô **Chuyển RF** (chỉ tính buổi đã gặp). Dòng N4 chỉ có "→ N1" khi có KH nhảy thẳng từ N4 lên N1.
 
 ## So sánh team
 

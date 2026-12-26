@@ -2,7 +2,7 @@
 
 Bảng đối chiếu, **Owner duyệt G2 03/10/2026** (#253, PR #265). Định nghĩa: `docs/design/phase-4-chi-so.md` §2. Sau khi Owner duyệt, task cài đặt chép bảng này thành fixture `packages/domain/src/golden/*.fixture.ts` (cùng mã `K-…`, `S…`); **không sửa để "cho xanh"** — muốn đổi phải qua Owner.
 
-Mỗi KH tính **một lần**, ở nhóm của KH **tại cuối ngày mốc** (`stageSnapshot`, ADR-0007): mốc = ngày cuối kỳ; kỳ chưa hết → hôm nay. KH chưa có lần chuyển nhóm nào tới ngày mốc (tạo sau mốc) không tính. KH đã xóa (xóa mềm) không tính ở mọi kỳ. Góc nhìn: RM **hiện tại** của KH; team = team hiện tại của RM (ADR-0007 G2 E). Tổng quan hiện 4 ô N4–N1; báo cáo thêm Tạm hoãn và Mất cơ hội.
+Mỗi KH tính **một lần**, ở nhóm của KH **tại cuối ngày mốc** (`stageSnapshot`, ADR-0007): mốc = ngày cuối kỳ; kỳ chưa hết → hôm nay. KH chưa có lần chuyển nhóm nào tới ngày mốc (tạo sau mốc) không tính. KH đã xóa (xóa mềm) không tính ở mọi kỳ. Góc nhìn: RM **hiện tại** của KH; team = team hiện tại của RM (ADR-0007 G2 E). Tổng quan hiện N4–N1; báo cáo thêm Tạm hoãn và Mất cơ hội.
 
 ## 1. Dữ liệu kịch bản
 
@@ -35,9 +35,9 @@ Cột: **TH** = Tạm hoãn · **MCH** = Mất cơ hội (chỉ báo cáo hiện
 | S08 | Tháng 01/2027 | 13/01 | Team A | 0 | 2 | 1 | 1 | 0 | 1 | An + Bình |
 | S09 | Tháng 01/2027 | 13/01 | Team B | 0 | 2 | 0 | 0 | 0 | 0 | S08 + S09 = S03; `K-26` đã xóa không tính cho Chi |
 
-### Chart diễn biến (Tổng quan)
+### Từng ngày của một tuần
 
-Mỗi cột = ảnh chụp cuối ngày của cột. Kỳ Tuần 11/01 – 17/01, Toàn bộ, hôm nay 13/01:
+Chart của Tổng quan vẽ các cột này đã bỏ ngày 26/12/2026 (T-699 #2121); các dòng giữ làm ví dụ đếm nhiều ngày trong một lần (Theo mốc, Xu hướng của Báo cáo). Mỗi cột = ảnh chụp cuối ngày của cột. Kỳ Tuần 11/01 – 17/01, Toàn bộ, hôm nay 13/01:
 
 | Mã | Cột | N4 | N3 | N2 | N1 | Ghi chú |
 |---|---|---|---|---|---|---|
@@ -56,3 +56,42 @@ Mỗi cột = ảnh chụp cuối ngày của cột. Kỳ Tuần 11/01 – 17/01
 
 - [x] Dữ liệu kịch bản đúng ý (mục 1)
 - [x] Kết quả S01–S13 đúng (mục 2)
+
+## 4. Chuyển lên và tăng / giảm trong kỳ (T-699 #2121)
+
+Luật Owner duyệt G2 ngày 26/12/2026 (https://github.com/AlexH-AI/Project-2C/issues/2121#issuecomment-8091008314); định nghĩa: `docs/design/phase-4-chi-so.md` §2 mục 8, 9. Hôm nay vẫn là 13/01/2027. Các dòng U dùng mọi KH ở mục 1 **và** bốn KH dưới đây; bốn KH này không tính vào S01–S13 và V01–V03.
+
+| KH | RM hiện tại | Các lần chuyển nhóm | Ghi chú |
+|---|---|---|---|
+| `K-31` | Bình | 15/12/2026 tạo N4 · 04/01 N4→N1 · 08/01 N1→N3 · 12/01 N3→N1 | Nhảy thẳng, bị hạ, lên lại |
+| `K-32` | Chi | 20/12/2026 tạo N2 · 09/01 N2→N1 | |
+| `K-33` | Dũng | 02/01 tạo N4 · 05/01 N4→N3 | **KH đã xóa** |
+| `K-34` | An | 01/01 tạo N4 · 03/01 N4→N3 · 03/01 N3→N2 | Hai bước trong một ngày |
+
+### Lượt chuyển lên
+
+| Mã | Kỳ | Tới | Góc nhìn | N4→N3 | N4→N2 | N4→N1 | N3→N2 | N3→N1 | N2→N1 | Kiểm điều gì |
+|---|---|---|---|---|---|---|---|---|---|---|
+| U01 | Tháng 01/2027 (chưa hết) | 13/01 | Toàn bộ | 2 | 1 | 1 | 2 | 1 | 1 | `K-24` mở lại, `K-27` và `K-31` bị hạ → không tính; `K-33` đã xóa |
+| U02 | Tuần 04/01 – 10/01 | 10/01 | Toàn bộ | 0 | 0 | 1 | 1 | 0 | 1 | Chỉ lượt có ngày trong kỳ |
+| U03 | Tháng 12/2026 | 31/12/2026 | Toàn bộ | 1 | 0 | 0 | 0 | 0 | 0 | Tạo KH không phải chuyển lên |
+| U04 | Ngày 13/01 | 13/01 | Toàn bộ | 1 | 0 | 0 | 0 | 0 | 0 | `K-28` lên N3 đúng hôm nay |
+| U05 | Tháng 01/2027 | 13/01 | RM An | 1 | 0 | 0 | 2 | 0 | 0 | `K-34` hai bước cùng ngày: mỗi bước một lượt |
+| U06 | Tháng 01/2027 | 13/01 | Team A | 1 | 0 | 1 | 2 | 1 | 0 | `K-31` lên lại sau khi hạ → tính thêm |
+| U07 | Tháng 01/2027 | 13/01 | Team B | 1 | 1 | 0 | 0 | 0 | 1 | U06 + U07 = U01 |
+| U08 | Tháng 02/2027 | — | Toàn bộ | — | — | — | — | — | — | Kỳ chưa bắt đầu |
+
+### Tăng / giảm so với cuối ngày liền trước kỳ
+
+Toàn bộ, chỉ các KH ở mục 1. Bản ghi đầu của dữ liệu: 01/12/2026.
+
+| Mã | Kỳ | Mốc | So với | N4 | N3 | N2 | N1 | Tổng | Kiểm điều gì |
+|---|---|---|---|---|---|---|---|---|---|
+| V01 | Tháng 01/2027 (chưa hết) | 13/01 | 31/12/2026 | -1 | +3 | 0 | 0 | +2 | S03 trừ S01 |
+| V02 | Tuần 04/01 – 10/01 | 10/01 | 03/01 | 0 | +1 | 0 | 0 | +1 | `K-22` tạo, `K-24` mở lại, `K-21` lên N2, `K-25` đóng |
+| V03 | Tháng 12/2026 | 31/12/2026 | — | — | — | — | — | — | 30/11 chưa có dữ liệu → không so |
+
+Tỷ trọng của V01 (tổng 6 KH): N4 0%, N3 66.7%, N2 16.7%, N1 16.7%.
+
+- [x] Cách đếm (Owner 26/12/2026)
+- [ ] Các dòng U01–U08, V01–V03: Owner xem khi merge PR của T-699

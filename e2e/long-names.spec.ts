@@ -855,7 +855,7 @@ test('names of 160 letters, an error of 200, break in the body of a dialog, a li
   await expectHolds(page, outside, 'the line of an appointment made out of the scope');
 
   // Tổng quan, the scope of the team: the lead number names it in its heading, Điểm nhấn in the
-  // sentence of its rank; the chart, of the scope picked, no longer does.
+  // sentence of its rank.
   await open(page, 'Tổng quan');
   await pickScope(page, { team });
   const lead = page.getByRole('region', { name: 'Doanh số' });
@@ -863,7 +863,7 @@ test('names of 160 letters, an error of 200, break in the body of a dialog, a li
   await expectHolds(page, lead, 'the lead number of a team');
   await expectHolds(page, page.getByRole('region', { name: 'Điểm nhấn' }), 'Điểm nhấn of a team');
   // The chart clips at its sides, so it pushes nothing (WebKit, CI run 44214901028).
-  await expect(page.getByRole('img', { name: 'Diễn biến khách hàng theo nhóm' })).toHaveCSS(
+  await expect(page.getByRole('img', { name: /^Doanh số cộng dồn theo ngày/ })).toHaveCSS(
     'overflow-x',
     'clip',
   );

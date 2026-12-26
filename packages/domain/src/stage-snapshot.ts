@@ -1,10 +1,10 @@
 /**
- * Customers by stage as a snapshot at the end of a period (Phase 4 G2 §2, golden
- * `docs/golden/kh-theo-nhom.md`), shared by the Tổng quan boxes and chart and the Báo cáo columns.
+ * Customers by stage as a snapshot at the end of a period, and how they moved up within it (Phase 4
+ * G2 §2, golden `docs/golden/kh-theo-nhom.md`), shared by Tổng quan and the Báo cáo columns.
  */
 import { sortedByDate, stageAtEndOf } from './customer-lifecycle';
 import type { Customer, CustomerStage, Person, Scope, StageTransition } from './model';
-import { compareDates, formatDate } from './period';
+import { addDays, compareDates, formatDate, isInPeriod } from './period';
 import type { CalendarDate, Period } from './period';
 import { scopeMatcher } from './stats';
 
@@ -15,6 +15,16 @@ import { scopeMatcher } from './stats';
 export function snapshotDate(period: Period, today: CalendarDate): CalendarDate | null {
   if (compareDates(today, period.start) < 0) return null;
   return compareDates(today, period.end) < 0 ? today : period.end;
+}
+
+/**
+ * The day the snapshot of `period` is compared with (§2.8): the end of the day before it starts.
+ * Null when nothing is on record by then (`first` of `firstRecord`), so there is nothing to compare,
+ * the rule of "so kỳ trước" (§4.2).
+ */
+export function openingDate(period: Period, first: CalendarDate | null): CalendarDate | null {
+  if (!first || compareDates(period.start, first) <= 0) return null;
+  return addDays(period.start, -1);
 }
 
 /** Customers in each of the six stages; Tổng quan shows N4–N1, Báo cáo all six. */
@@ -166,4 +176,39 @@ export function stageSnapshotSeries(
       return counts;
     });
   };
+}
+
+/** Every move up between the open stages, one step or more: N4 → N3 → N2 → N1. */
+export type StageMoveUp = 'N4>N3' | 'N4>N2' | 'N4>N1' | 'N3>N2' | 'N3>N1' | 'N2>N1';
+export type StageMovesUp = Readonly<Record<StageMoveUp, number>>;
+
+/**
+ * How many times customers of the scope moved up on `days` (§2.9), each recorded change once: a
+ * customer that goes N4 → N3 → N2 counts in both, and one moved down then up again counts again. A
+ * change made by hand counts as one of an appointment does, unlike an RF. A move down, a close, a
+ * reopening and a creation are not moves up. `customers` and the scope are as in `stageSnapshot`.
+ */
+export function stageMovesUp(
+  customers: readonly Customer[],
+  transitions: readonly StageTransition[],
+  days: Period,
+  scope: Scope,
+  people: readonly Person[],
+): StageMovesUp {
+  const matches = scopeMatcher(people, scope);
+  const counted = new Set(customers.filter(({ rmId }) => matches(rmId)).map(({ id }) => id));
+  const moves: Record<StageMoveUp, number> = {
+    'N4>N3': 0,
+    'N4>N2': 0,
+    'N4>N1': 0,
+    'N3>N2': 0,
+    'N3>N1': 0,
+    'N2>N1': 0,
+  };
+  const isMoveUp = (move: string): move is StageMoveUp => Object.hasOwn(moves, move);
+  for (const { customerId, from, to, date } of transitions) {
+    const move = `${from}>${to}`;
+    if (isMoveUp(move) && isInPeriod(date, days) && counted.has(customerId)) moves[move] += 1;
+  }
+  return moves;
 }

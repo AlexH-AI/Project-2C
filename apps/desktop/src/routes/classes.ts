@@ -60,6 +60,13 @@ export const BLOCK_TITLE = 'm-0 text-md font-semibold text-fg';
 export const BLOCK_NOTE = 'text-sm text-fg-3 tabular-nums';
 
 /**
+ * The number a block of Tổng quan leads with, and the words under it that say what it counts: the
+ * same on Lịch hẹn and Khách hàng theo nhóm, so that their bars stand in line (T-699).
+ */
+export const BLOCK_VALUE = 'm-0 text-2xl leading-tight font-semibold tabular-nums';
+export const BLOCK_FOOT = 'm-0 -mt-2.5 text-sm text-fg-3';
+
+/**
  * What every pill of the app is: its words on one line, on a fill of their own colour mixed into
  * --bg-0 (`label-fill` of theme.css), which reads 4.5:1 on a card, a chosen row and the brightest
  * glass of macOS where a tint let through, or the colour bare, does not: the small red figures and

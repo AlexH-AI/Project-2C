@@ -724,7 +724,7 @@ export const vietnameseTextOn = (page: Page): Promise<VietnameseText[]> =>
       }
     }
     // A hidden element is still heard as the name or the description of one shown that names it,
-    // as the line that describes a chart of Tổng quan (StageBlock.tsx); one shown is read above.
+    // as a line that describes a chart; one shown is read above.
     // What is heard of it goes as a browser names it (accname): an `aria-label` of its own in place
     // of what it holds, else its texts and the `aria-label` of each part of it that has one.
     const heard = (node: Node): string => {

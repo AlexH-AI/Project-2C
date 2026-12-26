@@ -126,12 +126,14 @@ export {
 } from './appointment-counts';
 export type { AppointmentCounts, AppointmentGroup } from './appointment-counts';
 export {
+  openingDate,
   snapshotDate,
+  stageMovesUp,
   stageSnapshot,
   stageSnapshotByScope,
   stageSnapshotSeries,
 } from './stage-snapshot';
-export type { StageCounts } from './stage-snapshot';
+export type { StageCounts, StageMovesUp, StageMoveUp } from './stage-snapshot';
 export {
   FORECAST_STAGES,
   forecast,

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Scope } from './model';
 import { PEOPLE } from './golden/metrics.fixture';
 import {
+  CHANGE_GOLDEN_CASES,
   CHART_GOLDEN_CASES,
   CHART_GOLDEN_PERIOD,
+  MOVES_CUSTOMERS,
+  MOVES_GOLDEN_CASES,
   SNAPSHOT_CUSTOMERS,
   SNAPSHOT_GOLDEN_CASES,
   SNAPSHOT_TODAY,
@@ -11,7 +14,9 @@ import {
 import { calendarDate, chartMarks, customPeriod, formatDate, isInPeriod, periodOf } from './period';
 import type { CalendarDate } from './period';
 import {
+  openingDate,
   snapshotDate,
+  stageMovesUp,
   stageSnapshot,
   stageSnapshotByScope,
   stageSnapshotSeries,
@@ -85,6 +90,65 @@ describe('chart of week 11/01 – 17/01 — golden S10–S13', () => {
     expect(snapshotDate(lastDrawn, SNAPSHOT_TODAY)).toEqual(
       snapshotDate(CHART_GOLDEN_PERIOD, SNAPSHOT_TODAY),
     );
+  });
+});
+
+describe('stageMovesUp — golden U01–U08', () => {
+  const rows = [...SNAPSHOT_CUSTOMERS, ...MOVES_CUSTOMERS];
+  const customers = rows.filter((row) => !row.deleted).map((row) => row.customer);
+  const transitions = rows.flatMap((row) => row.transitions);
+
+  for (const golden of MOVES_GOLDEN_CASES) {
+    it(golden.id, () => {
+      const last = snapshotDate(golden.period, SNAPSHOT_TODAY);
+      if (golden.expected === null) {
+        expect(last).toBeNull();
+        return;
+      }
+      const days = customPeriod(golden.period.start, last!);
+      expect(stageMovesUp(customers, transitions, days, golden.scope, PEOPLE)).toEqual(
+        golden.expected,
+      );
+    });
+  }
+
+  it('counts a move of an appointment and one made by hand alike', () => {
+    const met = transitions.map((move) => ({ ...move, appointmentId: 'ap-1' }));
+    const days = customPeriod(calendarDate(2027, 1, 1), SNAPSHOT_TODAY);
+    expect(stageMovesUp(customers, met, days, ALL, PEOPLE)).toEqual(
+      stageMovesUp(customers, transitions, days, ALL, PEOPLE),
+    );
+  });
+});
+
+describe('openingDate — golden V01–V03', () => {
+  // No appointment nor policy in the scenario: its first record is the first stage change.
+  const first = calendarDate(2026, 12, 1);
+
+  for (const golden of CHANGE_GOLDEN_CASES) {
+    it(golden.id, () => {
+      const opening = openingDate(golden.period, first);
+      expect(opening).toEqual(golden.opening);
+      if (!opening) return;
+      const now = snapshot(snapshotDate(golden.period, SNAPSHOT_TODAY)!, ALL);
+      const before = snapshot(opening, ALL);
+      const change = (stage: 'N4' | 'N3' | 'N2' | 'N1') => now[stage] - before[stage];
+      expect({ N4: change('N4'), N3: change('N3'), N2: change('N2'), N1: change('N1') }).toEqual(
+        golden.expected,
+      );
+    });
+  }
+
+  it('takes a period that starts the day after the first record, not one that starts on it', () => {
+    const from = (day: number) => customPeriod(calendarDate(2026, 12, day), SNAPSHOT_TODAY);
+    expect(openingDate(from(2), first)).toEqual(first);
+    expect(openingDate(from(1), first)).toBeNull();
+  });
+
+  it('is null with nothing on record, and on the first day of the app, with no day before it', () => {
+    const start = calendarDate(1900, 1, 1);
+    expect(openingDate(periodOf('month', SNAPSHOT_TODAY), null)).toBeNull();
+    expect(openingDate(periodOf('year', start), start)).toBeNull();
   });
 });
 

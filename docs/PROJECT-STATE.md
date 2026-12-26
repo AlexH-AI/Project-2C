@@ -30,6 +30,7 @@ One line per decision about the product or the release, newest last, at most 300
 
 - 2026-12-22 · The history of the decisions leaves this file and the feedback spec for `docs/state/archive/`; from now on the story stays on GitHub · https://github.com/AlexH-AI/Project-2C/issues/2037#issuecomment-7957403462 · ADR-0001 M23.
 - 2026-12-25 · The MacBook does not become a third dev machine (Mac-8 dropped); the Mac app still ships with the Windows one, built by CI · https://github.com/AlexH-AI/Project-2C/issues/2113#issuecomment-8071262464 · ADR-0019, appendix of 25/12/2026.
+- 2026-12-26 · Khách hàng theo nhóm of Tổng quan: total, bar with shares, table with the moves up, in place of the tiles and stacked columns; built during review round 7 · https://github.com/AlexH-AI/Project-2C/issues/2121#issuecomment-8091008314 · `docs/design/phase-4-chi-so.md` §2.
 
 **Decisions of 2026-09-26 to 2026-12-22** are kept word for word, with an index by date, in `docs/state/archive/project-state-quyet-dinh-2026-12-22.md`. A document that cites an entry of this file by one of those dates means that archive. A broad search skips the folder (`.ignore`): name it, e.g. `rg <word> docs/state/archive`.
 

@@ -1,13 +1,13 @@
 /**
  * Golden examples for customers by stage at the end of a period (Phase 4 G2 §2), mirrored 1–1 from
- * `docs/golden/kh-theo-nhom.md` (customers `K-…`, cases `S…`), plus the report marks M01–M04 of
- * `docs/design/phase-4-chi-so.md` §4.4. Never edit it to make a test green — a change needs the
+ * `docs/golden/kh-theo-nhom.md` (customers `K-…`, cases `S…`; the moves up `U…` and the changes
+ * `V…` of T-699), plus the report marks M01–M04 of `docs/design/phase-4-chi-so.md` §4.4. Never edit it to make a test green — a change needs the
  * Owner's approval again (G2). People are those of `metrics.fixture.ts`.
  */
 import type { Customer, CustomerStage, Scope, StageTransition } from '../model';
 import { calendarDate, customPeriod, periodOf } from '../period';
 import type { CalendarDate, Period } from '../period';
-import type { StageCounts } from '../stage-snapshot';
+import type { StageCounts, StageMovesUp } from '../stage-snapshot';
 
 const d = (day: number, month: number, year = 2027): CalendarDate => calendarDate(year, month, day);
 
@@ -174,6 +174,111 @@ export const CHART_GOLDEN_CASES: readonly ChartGoldenCase[] = [
   { id: 'S11', from: d(12, 1), to: d(12, 1), expected: { N4: 1, N3: 3, N2: 1, N1: 1 } },
   { id: 'S12', from: d(13, 1), to: d(13, 1), expected: { N4: 0, N3: 4, N2: 1, N1: 1 } },
   { id: 'S13', from: d(14, 1), to: d(17, 1), expected: null },
+];
+
+/** More customers of the cases U01–U08 alone, so that S01–S13 stay as approved. */
+export const MOVES_CUSTOMERS: readonly GoldenCustomerRow[] = [
+  customer('K-31', 're-binh', [
+    [d(15, 12, 2026), 'N4'],
+    [d(4, 1), 'N1'],
+    [d(8, 1), 'N3'],
+    [d(12, 1), 'N1'],
+  ]),
+  customer('K-32', 're-chi', [
+    [d(20, 12, 2026), 'N2'],
+    [d(9, 1), 'N1'],
+  ]),
+  customer(
+    'K-33',
+    're-dung',
+    [
+      [d(2, 1), 'N4'],
+      [d(5, 1), 'N3'],
+    ],
+    { deleted: true },
+  ),
+  customer('K-34', 're-an', [
+    [d(1, 1), 'N4'],
+    [d(3, 1), 'N3'],
+    [d(3, 1), 'N2'],
+  ]),
+];
+
+export interface MovesGoldenCase {
+  readonly id: string;
+  readonly period: Period;
+  readonly scope: Scope;
+  /** Null: the period has not started, "—". */
+  readonly expected: StageMovesUp | null;
+}
+
+/** In the order of the columns of the document: N4→N3, N4→N2, N4→N1, N3→N2, N3→N1, N2→N1. */
+const moves = (
+  n4n3: number,
+  n4n2: number,
+  n4n1: number,
+  n3n2: number,
+  n3n1: number,
+  n2n1: number,
+): StageMovesUp => ({
+  'N4>N3': n4n3,
+  'N4>N2': n4n2,
+  'N4>N1': n4n1,
+  'N3>N2': n3n2,
+  'N3>N1': n3n1,
+  'N2>N1': n2n1,
+});
+
+export const MOVES_GOLDEN_CASES: readonly MovesGoldenCase[] = [
+  { id: 'U01', period: JANUARY, scope: ALL, expected: moves(2, 1, 1, 2, 1, 1) },
+  { id: 'U02', period: periodOf('week', d(4, 1)), scope: ALL, expected: moves(0, 0, 1, 1, 0, 1) },
+  { id: 'U03', period: DECEMBER, scope: ALL, expected: moves(1, 0, 0, 0, 0, 0) },
+  { id: 'U04', period: periodOf('day', d(13, 1)), scope: ALL, expected: moves(1, 0, 0, 0, 0, 0) },
+  {
+    id: 'U05',
+    period: JANUARY,
+    scope: { kind: 'rm', rmId: 're-an' },
+    expected: moves(1, 0, 0, 2, 0, 0),
+  },
+  {
+    id: 'U06',
+    period: JANUARY,
+    scope: { kind: 'team', teamId: 'team-a' },
+    expected: moves(1, 0, 1, 2, 1, 0),
+  },
+  {
+    id: 'U07',
+    period: JANUARY,
+    scope: { kind: 'team', teamId: 'team-b' },
+    expected: moves(1, 1, 0, 0, 0, 1),
+  },
+  { id: 'U08', period: periodOf('month', d(1, 2)), scope: ALL, expected: null },
+];
+
+export interface ChangeGoldenCase {
+  readonly id: string;
+  readonly period: Period;
+  /** The day before the period, compared with; null when nothing is on record by then. */
+  readonly opening: CalendarDate | null;
+  /** The mốc less the opening day, N4 to N1; null with no opening day. */
+  readonly expected: Readonly<Record<'N4' | 'N3' | 'N2' | 'N1', number>> | null;
+}
+
+/** Over the customers of S01–S13, Toàn bộ. */
+export const CHANGE_GOLDEN_CASES: readonly ChangeGoldenCase[] = [
+  {
+    id: 'V01',
+    period: JANUARY,
+    opening: d(31, 12, 2026),
+    expected: { N4: -1, N3: 3, N2: 0, N1: 0 },
+  },
+  {
+    id: 'V02',
+    period: periodOf('week', d(4, 1)),
+    opening: d(3, 1),
+    expected: { N4: 0, N3: 1, N2: 0, N1: 0 },
+  },
+  { id: 'V03', period: DECEMBER, opening: null, expected: null },
 ];
 
 export interface MarksGoldenCase {

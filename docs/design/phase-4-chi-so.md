@@ -46,18 +46,16 @@ Golden: `docs/golden/lich-hen.md` A01–A13 (dời sang tuần / năm sau, xóa 
 4. KH đóng (Tạm hoãn / Mất cơ hội) hay mở lại trong kỳ → tính theo nhóm ở mốc.
 5. KH đã xóa → không tính ở mọi kỳ.
 6. **Góc nhìn:** RE **hiện tại** của KH và team hiện tại của RE — đổi RE phụ trách thì mọi kỳ cũ tính cho RE mới (v1 không theo dõi lịch sử RE, ADR-0007 G2 E).
-7. **Hiện ở đâu:** Tổng quan — 4 ô N4, N3, N2, N1 (màu `StageBadge`, là chú giải chart). Báo cáo — 6 cột: N4, N3, N2, N1, **Tạm hoãn, Mất cơ hội** (Owner 03/10).
-8. **Chart diễn biến** (Owner 03/10): cột chồng 4 màu N4–N1; mỗi cột = ảnh chụp cuối mốc con của cột; cột sau hôm nay để trống. Cột cuối có dữ liệu = 4 ô.
+7. **Hiện ở đâu:** Tổng quan — khối Khách hàng theo nhóm: số tổng KH đang mở, thanh chia bốn nhóm có số %, bảng N4, N3, N2, N1 (Owner 26/12/2026, T-699 #2121). Báo cáo — 6 cột: N4, N3, N2, N1, **Tạm hoãn, Mất cơ hội** (Owner 03/10).
+8. **Tỷ trọng, tăng / giảm** (Owner 26/12/2026, https://github.com/AlexH-AI/Project-2C/issues/2121#issuecomment-8091008314; thay chart cột chồng và ẩn / hiện nhóm của 03/10):
+   - **%** = KH của nhóm ÷ tổng KH N4–N1 ở mốc (không gồm Tạm hoãn, Mất cơ hội), một số lẻ (ADR-0018). Bốn số có thể cộng ra 99.9% hay 100.1%.
+   - **Tăng / giảm** = ảnh chụp ở mốc trừ ảnh chụp cuối **ngày liền trước kỳ**, cho tổng và từng nhóm; màu trung tính. Ngày đó trước bản ghi đầu của mọi dữ liệu → không so ("—"), cùng luật §4.2 mục 4.
+9. **Chuyển lên trong kỳ** (Owner 26/12/2026, cùng comment): đếm **lượt** chuyển giữa bốn nhóm mở theo chiều lên, có ngày từ đầu kỳ tới mốc.
+   - KH đi N4 → N3 → N2 tính một lượt ở mỗi bước; hạ rồi lên lại thì tính thêm. Tính cả chuyển qua buổi hẹn lẫn sửa tay, nên có thể khác Chuyển RF (ADR-0007).
+   - Không tính: hạ nhóm, đóng, mở lại, tạo KH, KH đã xóa. Vì vậy không cộng ra cột Tăng / giảm.
+   - Hiện N4 → N3 / N2, N3 → N2 / N1, N2 → N1, kể cả 0; N4 → N1 chỉ hiện khi có. Góc nhìn theo mục 6.
 
-| Kỳ | Mốc con (một cột) |
-|---|---|
-| Ngày | 1 cột (ngày đó) |
-| Tuần | 7 ngày |
-| Tháng | Từng ngày |
-| Năm | 12 tháng (cuối tháng; tháng chứa hôm nay → hôm nay) |
-| Tùy chọn | ≤ 31 ngày: từng ngày · dài hơn: từng tháng (tháng đầu / cuối cắt theo khoảng) |
-
-Golden: `docs/golden/kh-theo-nhom.md` S01–S13 (tạo sau kỳ, đóng / mở lại, nâng rồi hạ, chuyển đúng hôm nay, đã xóa, đổi RE, chart tuần).
+Golden: `docs/golden/kh-theo-nhom.md` S01–S13 (tạo sau kỳ, đóng / mở lại, nâng rồi hạ, chuyển đúng hôm nay, đã xóa, đổi RE, từng ngày của một tuần), U01–U08 (chuyển lên), V01–V03 (tăng / giảm).
 
 ## 3. Miền năm
 
@@ -154,7 +152,7 @@ Thanh trên: bộ chọn kỳ + góc nhìn (Toàn bộ / Team / RE) + **nút L�
 |---|---|---|---|
 | Ô Lịch hẹn (`Đã gặp / Tổng` + 3 nhóm còn lại) | ✓ | ✓ (cộng mọi team) | ✓ |
 | 6 ô KPI + so kỳ trước (§4.2) | ✓ | ✓ (cộng mọi team) | ✓ |
-| 4 ô N4–N1 (ảnh chụp cuối kỳ) | ✓ | ✓ (cộng mọi team) | ✓ |
+| KH theo nhóm N4–N1 (ảnh chụp cuối kỳ, §2) | ✓ | ✓ (cộng mọi team) | ✓ |
 | Chart diễn biến N4–N1 | 1 chart | **mỗi team 1 chart** (số chart = số team trong dữ liệu; seed có 3), ẩn ô chọn team | 1 chart |
 | Bảng So sánh team, bấm team → xổ RE của team | ✓ | ✓ | — |
 
@@ -198,7 +196,7 @@ Mốc sau hôm nay: lịch hẹn vẫn đếm (Dự kiến); chỉ số kết qu
 
 Mockup: `docs/design/mockups/overview.html` (Tổng quan 1a–1e + màn Lịch hẹn 4 nhóm, phần 2), `docs/design/mockups/reports.html` (Báo cáo 2a–2f). Số trên hai mockup khớp nhau (cùng hôm nay 15/10/2026, Σ RE = team = Toàn bộ).
 
-- **Tổng quan:** thanh lọc = bộ chọn kỳ + góc nhìn (thanh đầu trang) + **Lọc**; lựa chọn khác số đang hiện → nút Lọc vàng + dòng nhắc, dòng "Đang xem" ghi kỳ + góc nhìn đang hiện. Hàng trên: ô Lịch hẹn (Đã gặp / Tổng, thanh 4 nhóm) + 6 ô KPI có dòng so kỳ trước (§4.2). Khối "Khách hàng theo nhóm": 4 ô N4–N1 = chú giải, **bấm ô để ẩn / hiện nhóm** trên chart (áp cho mọi chart), chart cột chồng (N1 sát trục). Bảng So sánh team bấm team → RE. **Bỏ** khối lịch trong ngày / 7 ngày tới.
+- **Tổng quan:** thanh lọc = bộ chọn kỳ + góc nhìn (thanh đầu trang) + **Lọc**; lựa chọn khác số đang hiện → nút Lọc vàng + dòng nhắc, dòng "Đang xem" ghi kỳ + góc nhìn đang hiện. Hàng trên: ô Lịch hẹn (Đã gặp / Tổng, thanh 4 nhóm) + 6 ô KPI có dòng so kỳ trước (§4.2). Khối "Khách hàng theo nhóm": đổi dạng ngày 26/12/2026, theo §2 mục 7–9 và `tong-quan.html` `#blocks`. Bảng So sánh team bấm team → RE. **Bỏ** khối lịch trong ngày / 7 ngày tới.
 - **Lịch hẹn (4 nhóm):** thứ tự Đã gặp · Dời – hủy – không đến · Chưa ghi kết quả · Dự kiến. Màu (Owner 03/10): **Chưa ghi kết quả = cam** (`--appt-unrecorded` = `--warn`); **Dời – hủy – không đến đổi từ cam sang xám** (`--appt-missed` = `--text-3`). Chấm "Chưa ghi kết quả" đứng đầu ô ngày; dòng đếm kỳ thêm "· n chưa ghi kết quả" khi > 0; cột Trạng thái của danh sách hiện badge "Chưa ghi kết quả" cho lịch đã qua còn Đã lên lịch (chỉ hiển thị).
 - **Báo cáo:** Tổng hợp luôn hiện + chọn Theo team / Theo RE / Theo mốc; 3 nhóm cột Lịch hẹn · Kết quả · KH cuối kỳ; có nút **Lọc** như Tổng quan. Góc nhìn **Team có ô chọn team** (khác Tổng quan); bảng trùng Tổng hợp thì ẩn, file Excel cũng bỏ sheet đó (Team: Theo team · RE: Theo team, Theo RE). Xuất Excel vào `exports\` như xuất backup.
 

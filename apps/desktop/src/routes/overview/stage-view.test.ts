@@ -1,13 +1,14 @@
 import {
+  listAppointments,
   listCustomers,
   listPeople,
+  listPolicies,
   listStageTransitions,
   openDatabase,
   seedDemoData,
 } from '@p2c/db';
 import {
   calendarDate,
-  chartMarks,
   customPeriod,
   periodOf,
   snapshotDate,
@@ -18,196 +19,149 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PEOPLE } from '../../../../../packages/domain/src/golden/metrics.fixture';
 import {
-  CHART_GOLDEN_CASES,
-  CHART_GOLDEN_PERIOD,
+  CHANGE_GOLDEN_CASES,
+  MOVES_CUSTOMERS,
+  MOVES_GOLDEN_CASES,
   SNAPSHOT_CUSTOMERS,
   SNAPSHOT_GOLDEN_CASES,
   SNAPSHOT_TODAY,
+  type GoldenCustomerRow,
 } from '../../../../../packages/domain/src/golden/stage-snapshot.fixture';
-import { eachMark, stageBlock, type StageData } from './stage-view';
+import { setDataCurrency } from '../../i18n/language';
+import { OPEN_STAGES, stageBlock, type StageBlockView, type StageData } from './stage-view';
 
 // The repository never returns a deleted customer, so the golden deleted rows are dropped here.
-const DATA: StageData = {
-  customers: SNAPSHOT_CUSTOMERS.filter((row) => !row.deleted).map((row) => row.customer),
-  transitions: SNAPSHOT_CUSTOMERS.flatMap((row) => row.transitions),
+const dataOf = (rows: readonly GoldenCustomerRow[]): StageData => ({
+  customers: rows.filter((row) => !row.deleted).map((row) => row.customer),
+  transitions: rows.flatMap((row) => row.transitions),
   people: PEOPLE,
-};
+  appointments: [],
+  policies: [],
+});
+const DATA = dataOf(SNAPSHOT_CUSTOMERS);
 const ALL: Scope = { kind: 'all' };
+const JANUARY = periodOf('month', SNAPSHOT_TODAY);
 /** Seeding the demo data takes seconds, more under coverage on a busy machine. */
 const SEEDING = 60_000;
-const golden = (id: string) => SNAPSHOT_GOLDEN_CASES.find((c) => c.id === id)!;
-const n4ToN1 = ({ N4, N3, N2, N1 }: Record<'N4' | 'N3' | 'N2' | 'N1', number>) => ({
-  N4,
-  N3,
-  N2,
-  N1,
-});
 
-describe('stageBlock — chart of week 11/01 – 17/01 (golden S10–S13)', () => {
-  const block = stageBlock(DATA, CHART_GOLDEN_PERIOD, ALL, SNAPSHOT_TODAY);
-  const { chart } = block;
+const counts = (block: StageBlockView) => block.rows.map((row) => row.customers);
+const golden = (id: string) => {
+  const { expected } = SNAPSHOT_GOLDEN_CASES.find((c) => c.id === id)!;
+  return OPEN_STAGES.map((stage) => expected[stage]);
+};
 
-  it('draws one chart of seven columns, Monday to Sunday', () => {
-    expect(chart.columns.map((column) => column.label)).toEqual([
-      'T2 11',
-      'T3 12',
-      'T4 13',
-      'T5 14',
-      'T6 15',
-      'T7 16',
-      'CN 17',
-    ]);
-  });
+describe('stageBlock — customers of each stage', () => {
+  it('shows the snapshot of the period, its total and the share of each stage in it (S03)', () => {
+    const block = stageBlock(DATA, JANUARY, ALL, SNAPSHOT_TODAY);
 
-  it('gives each column the snapshot at the end of its day, after today none', () => {
-    const values = chart.columns.map((column) => column.values);
-    expect(values.slice(0, 3)).toEqual(CHART_GOLDEN_CASES.slice(0, 3).map((c) => c.expected));
-    expect(values.slice(3)).toEqual([null, null, null, null]);
-  });
-
-  it('marks today and titles each column with the day it was taken', () => {
-    expect(chart.columns.map((column) => column.today)).toEqual([
-      false,
-      false,
-      true,
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect(chart.columns[2]!.title).toBe('13/01/2027 · cuối ngày');
-  });
-
-  it('shows in the four tiles the last column drawn, taken today', () => {
-    expect(block.tiles).toEqual(CHART_GOLDEN_CASES[2]!.expected);
+    expect(block.rows.map((row) => row.stage)).toEqual(['N4', 'N3', 'N2', 'N1']);
+    expect(counts(block)).toEqual(golden('S03'));
+    expect(block.total).toBe(6);
     expect(block.note).toBe('ảnh chụp cuối ngày 13/01/2027 (hôm nay)');
-  });
-});
-
-describe('stageBlock', () => {
-  const january = periodOf('month', SNAPSHOT_TODAY);
-
-  it('fills the tiles with the snapshot of the period, its last drawn column (S03)', () => {
-    const block = stageBlock(DATA, january, ALL, SNAPSHOT_TODAY);
-    const columns = block.chart.columns;
-    const lastDrawn = columns.findLast((column) => column.values !== null)!;
-
-    expect(block.tiles).toEqual(n4ToN1(golden('S03').expected));
-    expect(lastDrawn.values).toEqual(block.tiles);
-    expect(columns).toHaveLength(31);
-    expect(columns.filter((column) => column.values === null)).toHaveLength(31 - 13);
+    // 0, 4, 1 and 1 of 6: no part of the bar for N4, one decimal for the others.
+    expect(block.parts).toEqual([
+      { stage: 'N3', customers: 4, share: '66.7%' },
+      { stage: 'N2', customers: 1, share: '16.7%' },
+      { stage: 'N1', customers: 1, share: '16.7%' },
+    ]);
   });
 
   it('takes a period that has ended at its last day, not today (S01)', () => {
     const december = periodOf('month', calendarDate(2026, 12, 1));
     const block = stageBlock(DATA, december, ALL, SNAPSHOT_TODAY);
-
-    expect(block.tiles).toEqual(n4ToN1(golden('S01').expected));
+    expect(counts(block)).toEqual(golden('S01'));
     expect(block.note).toBe('ảnh chụp cuối ngày 31/12/2026');
-    expect(block.chart.columns.every((column) => column.values !== null)).toBe(true);
   });
 
-  it('draws the chart of the RM picked (S06)', () => {
-    const block = stageBlock(DATA, january, { kind: 'rm', rmId: 're-an' }, SNAPSHOT_TODAY);
-    expect(block.tiles).toEqual(n4ToN1(golden('S06').expected));
+  it.each([
+    [{ kind: 'rm', rmId: 're-an' }, 'S06'],
+    [{ kind: 'team', teamId: 'team-a' }, 'S08'],
+    [{ kind: 'team', teamId: 'team-b' }, 'S09'],
+  ] as const)('counts the scope picked alone (%o, %s)', (scope, id) => {
+    expect(counts(stageBlock(DATA, JANUARY, scope, SNAPSHOT_TODAY))).toEqual(golden(id));
   });
 
-  it('a team picked has its own tiles and its one chart, not every team (S08, S09; G3 đợt c 6)', () => {
-    for (const [teamId, id] of [
-      ['team-a', 'S08'],
-      ['team-b', 'S09'],
-    ] as const) {
-      const block = stageBlock(DATA, january, { kind: 'team', teamId }, SNAPSHOT_TODAY);
-      const expected = n4ToN1(golden(id).expected);
-      expect(block.tiles).toEqual(expected);
-      expect(block.note).toBe('ảnh chụp cuối ngày 13/01/2027 (hôm nay)');
-      expect(block.chart.columns.findLast((column) => column.values !== null)!.values).toEqual(
-        expected,
-      );
-    }
+  it('a scope with no open customer has zeros and an empty bar', () => {
+    const december = periodOf('month', calendarDate(2026, 12, 1));
+    const dung: Scope = { kind: 'rm', rmId: 're-dung' };
+    const block = stageBlock(DATA, december, dung, SNAPSHOT_TODAY);
+    expect(block.total).toBe(0);
+    expect(counts(block)).toEqual([0, 0, 0, 0]);
+    expect(block.parts).toEqual([]);
   });
 
-  it('has no numbers before the period starts: tiles "—", every column empty', () => {
+  it('has no number before the period starts, "—" for each', () => {
     const february = periodOf('month', calendarDate(2027, 2, 1));
     const block = stageBlock(DATA, february, ALL, SNAPSHOT_TODAY);
 
-    expect(block.tiles).toBeNull();
-    // The head says so, as mockup tong-quan.html `#blocks` does, in place of the day of a snapshot.
     expect(block.note).toBe('kỳ chưa bắt đầu');
-    expect(block.chart.columns).toHaveLength(28);
-    expect(block.chart.columns.every((column) => column.values === null)).toBe(true);
+    expect(block).toMatchObject({ started: false, total: null, change: null, compared: null });
+    expect(block.parts).toEqual([]);
+    for (const row of block.rows) {
+      expect(row).toMatchObject({ customers: null, change: '—' });
+      for (const move of row.moves) if (move) expect(move.times).toBeNull();
+    }
+    // The moves stay named, so the table keeps its shape.
+    expect(block.rows[0]!.moves.map((move) => move?.to ?? null)).toEqual(['N3', 'N2', null]);
   });
+});
 
-  it('names a year by its months and a month by its days', () => {
-    const year = stageBlock(DATA, periodOf('year', SNAPSHOT_TODAY), ALL, SNAPSHOT_TODAY);
-    const columns = year.chart.columns;
-    expect(columns.map((column) => column.label)).toEqual(
-      Array.from({ length: 12 }, (_, index) => `T${index + 1}`),
+describe('stageBlock — against the day before the period', () => {
+  it.each(CHANGE_GOLDEN_CASES.filter((c) => c.expected))('$id', ({ period, expected }) => {
+    const block = stageBlock(DATA, period, ALL, SNAPSHOT_TODAY);
+    const text = (change: number) =>
+      change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : '=';
+    expect(block.rows.map((row) => row.change)).toEqual(
+      OPEN_STAGES.map((stage) => text(expected![stage])),
     );
-    // The month holding today is taken today; later months stay empty.
-    expect(columns[0]).toMatchObject({ title: '13/01/2027 · cuối ngày', today: true });
-    expect(columns[0]!.values).toEqual(year.tiles);
-    expect(columns[1]!.values).toBeNull();
-
-    const month = stageBlock(DATA, january, ALL, SNAPSHOT_TODAY).chart.columns;
-    expect(month.map((column) => column.label).slice(0, 3)).toEqual(['01', '02', '03']);
+    expect(block.change).toBe(text(OPEN_STAGES.reduce((sum, stage) => sum + expected![stage], 0)));
   });
 
-  it('names a long custom range by its months, a short one by its days', () => {
-    const custom = (from: number, to: number) =>
-      stageBlock(
-        DATA,
-        { kind: 'custom', start: calendarDate(2026, from, 15), end: calendarDate(2027, to, 10) },
-        ALL,
-        SNAPSHOT_TODAY,
-      ).chart.columns.map((column) => column.label);
-
-    expect(custom(11, 1)).toEqual(['11/2026', '12/2026', '01/2027']);
-    expect(custom(12, 1).slice(0, 2)).toEqual(['15/12', '16/12']);
-    expect(custom(12, 1)).toHaveLength(27);
+  it('names that day, its year only when it is another year than the one the period starts in', () => {
+    const compared = (period: Period) => stageBlock(DATA, period, ALL, SNAPSHOT_TODAY).compared;
+    expect(compared(JANUARY)).toBe('so với cuối ngày 31/12/2026');
+    expect(compared(periodOf('week', calendarDate(2027, 1, 4)))).toBe('so với cuối ngày 03/01');
   });
 
-  it('names a month cut to one day of a long custom range by its month, not its day', () => {
-    const labels = stageBlock(
-      DATA,
-      { kind: 'custom', start: calendarDate(2026, 11, 30), end: calendarDate(2027, 3, 1) },
-      ALL,
-      SNAPSHOT_TODAY,
-    ).chart.columns.map((column) => column.label);
-
-    expect(labels).toEqual(['11/2026', '12/2026', '01/2027', '02/2027', '03/2027']);
+  it('is not compared with a day before the first record of all the data (V03)', () => {
+    const december = periodOf('month', calendarDate(2026, 12, 1));
+    const block = stageBlock(DATA, december, ALL, SNAPSHOT_TODAY);
+    expect(block.change).toBeNull();
+    expect(block.compared).toBe('không so: trước kỳ chưa có dữ liệu');
+    expect(block.rows.map((row) => row.change)).toEqual(['—', '—', '—', '—']);
+    expect(counts(block)).toEqual(golden('S01'));
   });
 });
 
-describe('eachMark', () => {
-  it('runs the batch once over the marks that have a value, wherever the others are', () => {
-    const batches: number[][] = [];
-    const results = eachMark([1, null, 3, null, 5], (values) => {
-      batches.push([...values]);
-      return values.map((value) => value * 10);
-    });
+describe('stageBlock — moves up in the period (golden U01–U08)', () => {
+  const data = dataOf([...SNAPSHOT_CUSTOMERS, ...MOVES_CUSTOMERS]);
 
-    expect(results).toEqual([10, null, 30, null, 50]);
-    expect(batches).toEqual([[1, 3, 5]]);
-  });
-
-  it('gives every mark null when none has a value, as before the period starts', () => {
-    expect(eachMark([null, null], (values) => values.map(String))).toEqual([null, null]);
+  it.each(MOVES_GOLDEN_CASES.filter((c) => c.expected))('$id', ({ period, scope, expected }) => {
+    const { rows } = stageBlock(data, period, scope, SNAPSHOT_TODAY);
+    for (const { stage, moves } of rows) {
+      for (const move of moves) {
+        if (!move) continue;
+        const key = `${stage}>${move.to}` as keyof NonNullable<typeof expected>;
+        expect(move.times, key).toBe(expected![key]);
+      }
+    }
+    // N4 → N1 has a place only when there is one; the other five always have theirs, N1 none.
+    const named = rows.map(({ moves }) => moves.map((move) => move?.to ?? null));
+    expect(named).toEqual([
+      ['N3', 'N2', expected!['N4>N1'] ? 'N1' : null],
+      [null, 'N2', 'N1'],
+      [null, null, 'N1'],
+      [null, null, null],
+    ]);
   });
 });
 
-describe('stageBlock on the demo data: each column equals the snapshot of its day alone', () => {
+describe('stageBlock on the demo data', () => {
   const TODAY = calendarDate(2026, 9, 15);
   const PERIODS: Readonly<Record<string, Period>> = {
     'Ngày đang chạy': periodOf('day', TODAY),
-    'Ngày đã qua': periodOf('day', calendarDate(2026, 9, 10)),
-    'Ngày chưa tới': periodOf('day', calendarDate(2026, 9, 20)),
-    'Tuần đang chạy': periodOf('week', TODAY),
     'Tuần đã qua': periodOf('week', calendarDate(2026, 9, 1)),
-    'Tuần chưa tới': periodOf('week', calendarDate(2026, 9, 28)),
     'Tháng đang chạy': periodOf('month', TODAY),
-    'Tháng đã qua': periodOf('month', calendarDate(2026, 8, 1)),
-    'Tháng chưa tới': periodOf('month', calendarDate(2026, 10, 1)),
     Năm: periodOf('year', TODAY),
     'Tùy chọn': customPeriod(calendarDate(2026, 7, 15), calendarDate(2026, 10, 14)),
   };
@@ -220,26 +174,34 @@ describe('stageBlock on the demo data: each column equals the snapshot of its da
       customers: listCustomers(db),
       transitions: listStageTransitions(db),
       people: listPeople(db),
+      appointments: listAppointments(db),
+      policies: listPolicies(db),
     };
   }, SEEDING);
 
-  it.each(Object.entries(PERIODS))('%s, every scope', (_, period) => {
+  it.each(Object.entries(PERIODS))('%s, every scope: the snapshot of its day', (_, period) => {
     const scopes: readonly Scope[] = [
       ALL,
       { kind: 'team', teamId: data.people.find((person) => person.teamId)!.teamId! },
       { kind: 'rm', rmId: data.people.find((person) => person.role === 'RM')!.id },
     ];
-    const alone = (scope: Scope) =>
-      chartMarks(period).map((mark) => {
-        const day = snapshotDate(mark, TODAY);
-        return (
-          day && n4ToN1(stageSnapshot(data.customers, data.transitions, day, scope, data.people))
-        );
-      });
+    const day = snapshotDate(period, TODAY)!;
     for (const scope of scopes) {
+      const alone = stageSnapshot(data.customers, data.transitions, day, scope, data.people);
       const block = stageBlock(data, period, scope, TODAY);
-      const drawn = block.chart.columns.map((column) => column.values);
-      expect(drawn, scope.kind).toEqual(alone(scope));
+      expect(counts(block), scope.kind).toEqual(OPEN_STAGES.map((stage) => alone[stage]));
+      expect(block.total).toBe(OPEN_STAGES.reduce((sum, stage) => sum + alone[stage], 0));
     }
   });
+});
+
+it('writes the block in English', () => {
+  try {
+    setDataCurrency('VND', 'en');
+    const block = stageBlock(DATA, JANUARY, ALL, SNAPSHOT_TODAY);
+    expect(block.note).toBe('snapshot at the end of 13/01/2027 (today)');
+    expect(block.compared).toBe('vs the end of 31/12/2026');
+  } finally {
+    setDataCurrency('VND', 'vi');
+  }
 });
