@@ -209,9 +209,13 @@ function load(db: Database, tables: Record<string, Record<string, unknown>[]>): 
     for (const table of names) {
       const columns = columnsOf(db.sqlite, table);
       db.sqlite.run(`DELETE FROM ${quote(table)}`);
-      // One statement per table: `run(sql, values)` would prepare and free one for every row.
+      const params = columns.map((_, i) => `?${i + 1}`);
+      const nulls = params.map((param) => `(${param} IS NULL)`).join(' + ');
+      // One statement per table: `run(sql, values)` would prepare and free one for every row. A row
+      // goes in only with as many nulls as in the file: sql.js binds NULL for a text it has no memory
+      // to copy, and says nothing.
       const insert = db.sqlite.prepare(
-        `INSERT INTO ${quote(table)} (${columnList(columns)}) VALUES (${columns.map(() => '?').join(', ')})`,
+        `INSERT INTO ${quote(table)} (${columnList(columns)}) SELECT ${params.join(', ')} WHERE ${nulls} = ?${params.length + 1}`,
       );
       try {
         for (const row of tables[table]!) {
@@ -223,7 +227,9 @@ function load(db: Database, tables: Record<string, Record<string, unknown>[]>): 
           )
             throw invalid();
           if (table === 'customers') checkCodeIsText(row);
-          insert.run(columns.map((c) => valueOf(c, row[c.name])));
+          const values = columns.map((c) => valueOf(c, row[c.name]));
+          insert.run([...values, values.filter((value) => value === null).length]);
+          if (db.sqlite.getRowsModified() === 0) throw new Error('out of memory');
         }
       } finally {
         insert.free();
