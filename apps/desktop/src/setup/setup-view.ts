@@ -25,7 +25,10 @@ export type SourceKind = SetupSource['kind'];
 /** A backup file the data step read, and what reading it for a currency came to. */
 export interface SetupFile {
   readonly name: string;
-  /** Left out for a file refused unread, over the size cap: there is nothing to read again. */
+  /**
+   * Left out for a file refused before it had a text: over the size cap, not UTF-8, or a read that
+   * failed. There is nothing to read again.
+   */
   readonly text?: string;
   /** The currency the file was read for: the one picked then. */
   readonly checkedFor: CurrencyCode;
@@ -73,9 +76,9 @@ export const pickCurrency = (state: SetupState, currency: CurrencyCode): SetupSt
   goesWith(currency, state.language) ? inCurrency(state, currency) : state;
 
 /**
- * Another currency. A file read stays, to be read again for it (`needsCheck`); one refused unread,
- * over the size cap in every currency, goes, so the data step never shows it as not chosen yet
- * (review of PR 1885).
+ * Another currency. A file read stays, to be read again for it (`needsCheck`); one refused without
+ * a text (`SetupFile.text`), whatever the currency, goes, so the data step never shows it as not
+ * chosen yet (review of PR 1885).
  */
 const inCurrency = (state: SetupState, currency: CurrencyCode | null): SetupState => ({
   ...state,

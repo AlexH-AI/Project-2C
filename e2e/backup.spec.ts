@@ -24,10 +24,11 @@ async function exportFile(page: Page): Promise<{ name: string; text: string }> {
   return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
 }
 
-async function chooseFile(page: Page, name: string, text: string) {
+async function chooseFile(page: Page, name: string, content: string | Buffer) {
+  const buffer = typeof content === 'string' ? Buffer.from(content) : content;
   await section(page)
     .getByLabel('Nhập backup')
-    .setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
+    .setInputFiles({ name, mimeType: 'application/json', buffer });
 }
 
 test('exports, then imports the file back after confirming: later changes are gone', async ({
@@ -401,6 +402,28 @@ test('refuses a backup with a date that does not exist, keeping the current data
   await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
   await nav(page, 'Team & nhân sự');
   await expect(teamList(page).getByRole('button')).toHaveCount(4);
+});
+
+// DR6-217: it was read with U+FFFD in place of the byte, and offered to import.
+test('refuses a backup with one byte that is not UTF-8, keeping the current data', async ({
+  page,
+}) => {
+  await page.goto('/#/settings');
+  const exported = await exportFile(page);
+  const damaged = Buffer.from(exported.text);
+  const name = damaged.indexOf('"name":"Bình Minh"');
+  expect(name).toBeGreaterThan(0);
+  damaged[name + '"name":"'.length] = 0xff;
+
+  await chooseFile(page, exported.name, damaged);
+
+  const dialog = page.getByRole('dialog', { name: 'Không nhập được file' });
+  await expect(dialog.getByRole('alert')).toContainText(
+    'File hỏng hoặc không phải backup Heritas L-CRM',
+  );
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await nav(page, 'Team & nhân sự');
+  await expect(teamList(page).getByRole('button', { name: 'Bình Minh' })).toBeVisible();
 });
 
 test('refuses a file over 100 MB without reading it', async ({ page }) => {

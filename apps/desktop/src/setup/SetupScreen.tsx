@@ -15,7 +15,7 @@ import { CURRENCY_CODES, formatLocalDateTime, type CurrencyCode, type Language }
 import { Button, Mark, PickCards, RISE_MS, riseStep, type PickCard } from '@p2c/ui';
 import type { AppData, AppSetup } from '../data/app-data';
 import { tIn, type MessageKey, type MessageParams } from '../i18n';
-import { oversized } from '../routes/backup-file-view';
+import { backupText, oversized } from '../routes/backup-file-view';
 import { currencyName } from '../routes/money-view';
 import { Brand } from '../shell/Brand';
 import { macDragRegion } from '../shell/platform';
@@ -123,7 +123,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
     setState(to);
   };
 
-  // A file the data step refuses, read or not (over the size cap, or its read failed).
+  // A file the data step refuses, read or not (over the size cap, not UTF-8, or its read failed).
   const refuse = (name: string, checkedFor: CurrencyCode, error: unknown) =>
     setState((now) => withFile(now, { name, checkedFor, result: { ok: false, error } }));
 
@@ -157,7 +157,7 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
     if (tooLarge) return refuse(file.name, currency, tooLarge);
     setReading(true);
     try {
-      await check({ name: file.name, text: await file.text(), checkedFor: currency });
+      await check({ name: file.name, text: await backupText(file), checkedFor: currency });
     } catch (error) {
       refuse(file.name, currency, error);
     } finally {

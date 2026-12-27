@@ -1,10 +1,11 @@
 import { backupTooLarge, DbError, MAX_BACKUP_BYTES, MAX_BACKUP_MB } from '@p2c/db';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ExportedBackup } from '../data/app-data';
 import { t, tIn } from '../i18n';
 import { createBackgroundJobs } from '../shell/background-jobs';
 import {
   backupBlock,
+  backupText,
   exportFailedText,
   fileRefusal,
   oversized,
@@ -51,6 +52,50 @@ describe('oversized', () => {
       code: 'BACKUP_TOO_LARGE',
       params: { limitMb: MAX_BACKUP_MB },
     });
+  });
+});
+
+// DR6-217: `Blob.text` reads bytes that are not UTF-8 as U+FFFD, and the rest is still a backup.
+describe('backupText', () => {
+  const bytesOf = (text: string) => [...new TextEncoder().encode(text)];
+
+  it.each([
+    ['a byte UTF-8 never has', [...bytesOf('{"name":"S'), 0xff, ...bytesOf('o Mai"}')]],
+    ['é as Windows-1252 writes it', [...bytesOf('{"name":"Ren'), 0xe9, ...bytesOf('"}')]],
+    ['a letter cut in the middle', [...bytesOf('{"name":"Hà').slice(0, -1), ...bytesOf('"}')]],
+  ])('refuses as damaged a file with %s', async (_, bytes) => {
+    const file = new Blob([new Uint8Array(bytes)]);
+    await expect(backupText(file)).rejects.toMatchObject({ code: 'BACKUP_INVALID' });
+  });
+
+  it.each(['Hừng Đông · Nguyễn Ánh 🌅', 'S\u{FFFD}o Mai, as typed'])(
+    'reads %s as it was written, without the BOM a file may start with',
+    async (text) => {
+      expect(await backupText(new Blob([text]))).toBe(text);
+      expect(await backupText(new Blob(['\u{FEFF}', text]))).toBe(text);
+    },
+  );
+
+  it('a read that fails goes out as it is, not as a damaged file', async () => {
+    const gone = new DOMException('The file could not be read.', 'NotFoundError');
+    const unread = { text: () => Promise.reject(gone), arrayBuffer: () => Promise.reject(gone) };
+    await expect(backupText(unread)).rejects.toBe(gone);
+    const second = { ...unread, text: () => Promise.resolve('\u{FFFD}') };
+    await expect(backupText(second)).rejects.toBe(gone);
+  });
+
+  it('no memory to decode goes out as it is, not as a damaged file', async () => {
+    const refused = new RangeError('Array buffer allocation failed');
+    // `Blob.text` of Node decodes with a TextDecoder too: the text is given, so that only ours fails.
+    const file = {
+      text: () => Promise.resolve('\u{FFFD}'),
+      arrayBuffer: () => new Blob(['\u{FFFD}']).arrayBuffer(),
+    };
+    onTestFinished(() => void vi.restoreAllMocks());
+    vi.spyOn(TextDecoder.prototype, 'decode').mockImplementation(() => {
+      throw refused;
+    });
+    await expect(backupText(file)).rejects.toBe(refused);
   });
 });
 

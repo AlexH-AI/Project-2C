@@ -22,7 +22,7 @@ import {
 } from './database';
 import { DbError } from './errors';
 import { MIGRATIONS } from './migrations';
-import { getCurrency } from './settings';
+import { storedCurrency } from './settings';
 
 /** Tells our files apart from any other JSON, including Project-2's `.p2backup`. */
 export const BACKUP_FORMAT = 'project2c-backup';
@@ -123,9 +123,10 @@ const leastCellBytes = (cell: string) =>
  * (`validateBackupInvariants`), the fees by the cap of the file's currency (ADR-0018 §3). Rejects
  * with `BACKUP_TOO_LARGE`, `SCHEMA_TOO_NEW`, `BACKUP_INVALID`, or `BACKUP_CURRENCY_MISMATCH` (params
  * `file`, `expected`: the two currencies) for a valid file of another currency than
- * `expectedCurrency`; the open database is never touched. The other `options` are those of the
- * new database: nothing is saved while importing, `persist` fires only for later transactions (the
- * app asks and backs up the current file first, spec §6).
+ * `expectedCurrency`; what the machine fails at rejects as it was thrown (DR6-216). The open
+ * database is never touched. The other `options` are those of the new database: nothing is saved
+ * while importing, `persist` fires only for later transactions (the app asks and backs up the
+ * current file first, spec §6).
  */
 export async function importBackup(
   text: string,
@@ -150,7 +151,9 @@ export async function importBackup(
       load(staging, file.tables);
       migrate(staging, migrations);
       // A file without the key, or with one the app never writes, is damaged (ADR-0018 §7).
-      currency = getCurrency(staging);
+      const stored = storedCurrency(staging);
+      if (stored === undefined) throw invalid();
+      currency = stored;
       validateBackupValues(staging, currency);
       validateBackupInvariants(staging);
     });
@@ -166,15 +169,17 @@ export async function importBackup(
 }
 
 /**
- * Runs the steps that read the file's rows. Their errors of SQLite (CHECK, UNIQUE, NOT NULL, a
- * migration the rows break) mean a damaged file too; opening the engine stays outside, so its
- * failures reach the UI as they are.
+ * Runs the steps that read the file's rows. A row SQLite refuses (CHECK, UNIQUE, NOT NULL), as it
+ * loads or in a migration, means a damaged file, as a `DbError` of these steps does. Any other error
+ * is the machine's (no memory, a closed database) and goes out as it is: a good backup must not be
+ * called damaged (DR6-216).
  */
 function fromFile(fn: () => void): void {
   try {
     fn();
   } catch (error) {
-    throw error instanceof DbError ? error : invalid();
+    const refusedRow = error instanceof Error && error.message.includes('constraint failed');
+    throw refusedRow ? invalid() : error;
   }
 }
 
@@ -182,8 +187,9 @@ function parse(text: string): z.infer<typeof envelope> {
   let json: unknown;
   try {
     json = JSON.parse(text);
-  } catch {
-    throw invalid();
+  } catch (error) {
+    // As in `fromFile`: any other error is the machine's.
+    throw error instanceof SyntaxError ? invalid() : error;
   }
   const result = envelope.safeParse(json);
   if (!result.success) throw invalid();
