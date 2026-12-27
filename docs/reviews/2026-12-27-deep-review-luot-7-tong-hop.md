@@ -20,7 +20,7 @@
 
 - **93 phát hiện** (Claude 31, Neon 27, GPT 35) → **34 vấn đề** DR6-213…246: 6 chặn, 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit). 10 phát hiện hạ xuống Nit, không ghi (§6). 0 phát hiện sai sự kiện. Thêm DR6-247 khi sửa theo review của PR này (§5): báo cáo Claude B chỉ nhắc trong phần quét, không đếm thành phát hiện; Owner chấp nhận.
 - **Số liệu và dữ liệu:** chủ đề I so 3,5 triệu con số giữa mọi màn, file Excel và một phép tính viết riêng: không con số nào sai. Chủ đề J tắt cứng, giữ file, chặn ghi, giả hết bộ nhớ trên exe thật: file luôn là bộ trước hoặc bộ sau, đủ.
-- **Sau file này:** 5 Issue sửa (§10) → một phiên sạch review lại vùng của DR6-213, DR6-214 (vì có Medium) → build bản mới cho Windows và Mac → nghiệm thu đầy đủ. Không có lượt 8.
+- **Sau file này:** 6 Issue sửa (§10) → một phiên sạch review lại vùng của DR6-213, DR6-214 (vì có Medium) → build bản mới cho Windows và Mac → nghiệm thu đầy đủ. Không có lượt 8.
 
 ## 2. Số liệu và so ba bên
 
@@ -242,12 +242,13 @@ GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị củ
   Mục của sổ trùng file được gộp theo luật sẵn có khi làm từng Issue (M23), như DR6-221 ở Issue 2 khi nó sửa `CloseGuard.tsx`.
 - **Q2 — ⌘Q:** (a) **[đề xuất]** mục Quit của menu gọi đúng đường đóng cửa sổ như nút đỏ. Quit ở Dock và lúc đăng xuất máy vẫn tắt ngay; ghi thành giới hạn đã biết. (b) Chặn cả hai đường đó: phải tự nối vào macOS, thêm một thư viện trực tiếp (cổng G4), lâu hơn và khó thử.
 - **Q3 — Đồng hồ máy bị chỉnh lùi (DR6-219):** (a) **[đề xuất]** chấp nhận, ghi vào ACCEPTED: cùng phạm vi anh đã chọn ở lượt 6, và xóa số ở lịch hẹn cũ là Forecast đúng ngay. (b) Sửa phần Forecast trong đợt này: số vừa gõ luôn được coi là mới nhất của KH đó, khoảng 10–20 dòng sản phẩm và 30–40 dòng test. Chọn (b) thì thêm Issue 6.
-- **Q4 — Kéo vấn đề không chặn nào vào đợt sửa:** mặc định **không** (code đóng băng). Nếu kéo, nên xét bốn mục dễ gặp lúc nghiệm thu: DR6-223 (dòng NT-BC-25 (a) đòi công thức, sửa 1 dòng; thêm vào danh sách này sau khi Owner trả lời), DR6-222 (dời một lịch tuần sau là gặp, sửa 1 dòng), DR6-224 (in kỳ Năm thừa tờ, khoảng 10 dòng), DR6-227 (tháng ở English, khoảng 10 dòng).
+- **Q4 — Kéo vấn đề không chặn nào vào đợt sửa:** mặc định **không** (code đóng băng). Nếu kéo, nên xét ba mục dễ gặp lúc nghiệm thu: DR6-222 (dời một lịch tuần sau là gặp, sửa 1 dòng), DR6-224 (in kỳ Năm thừa tờ, khoảng 10 dòng), DR6-227 (tháng ở English, khoảng 10 dòng).
 
-Hai câu hỏi thêm khi sửa theo review của PR này; **Owner trả lời 27/12/2026** (https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115127096):
+Ba câu hỏi thêm khi sửa theo review của PR này; **Owner trả lời 27/12/2026** (Q5, Q6: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115127096; Q7: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115706490):
 
 - **Q5 — Tắt máy, đăng xuất Windows khi còn thay đổi chưa lưu (DR6-247):** chấp nhận, như đăng xuất trên Mac.
 - **Q6 — Câu "Không gửi tên, mã KH, ghi chú" (DR6-240):** để trong sổ, không chặn.
+- **Q7 — Kéo DR6-223 (KPI tháng ở dòng Tổng của sheet Forecast) vào đợt sửa:** có. Nó không chặn, nhưng để nguyên thì dòng nghiệm thu NT-BC-25 (a) không đạt; câu Q4 chưa nêu điều này.
 
 ## 10. Issue đã tạo (27/12/2026)
 
@@ -260,7 +261,8 @@ Cỡ là dòng thêm cộng dòng xóa, kể cả chú thích, lấy từ bản 
 | #2126 T-702 | 215 | med | 15–30 / 90–140 | ca riêng cho file đang bị giữ (Windows) và bị khóa (macOS) |
 | #2127 T-703 | 216, 217 | med | 45–75 / 95–140 | file thiếu tiền tệ và `JSON.parse` cũng phải tách lỗi của máy |
 | #2128 T-704 | 218, một dòng của 228 | med | 45–80 / 90–140 | che lúc vẽ ở ba nơi để nút con mắt đổi ngay |
-| #2129 T-705 | review lại vùng 213, 214 | low, `gate` | — | sau khi năm Issue trên merge |
+| #2130 T-706 | 223 | low | 2 / 5–25 | thêm sau, theo Q7 |
+| #2129 T-705 | review lại vùng 213, 214 | low, `gate` | — | sau khi sáu Issue trên merge |
 
 - **DR6-221 đi cùng ⌘Q** dù không chặn: khi ⌘Q đi chung đường với nút đóng thì ở trang lỗi sau lần tải lại, ⌘Q cũng sẽ không làm gì. Tách ra thì ở trang đó người dùng Mac chỉ còn Quit ở Dock và Force Quit.
 - **Một thay đổi của Q2 (a) cần biết:** trang bị treo trên Mac thì ⌘Q sẽ không đóng được app, như nút đỏ; hôm nay thì được. Còn Quit ở Dock và Force Quit.

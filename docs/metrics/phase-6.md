@@ -878,7 +878,7 @@ Deep review Phase 1–6 (6D, kế hoạch `docs/process/deep-review-phase-1-6.md
   - Tổng hợp: `docs/reviews/2026-12-27-deep-review-luot-7-tong-hop.md` (T-698 #2120).
   - 93 phát hiện → **34** vấn đề DR6-213…246: **2 Medium**; **6 chặn phát hành** (5 trục D, 1 trục S), 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit) → sổ [khi sửa file]. 10 phát hiện hạ xuống Nit, không ghi. Thêm DR6-247 (Low · D, tắt máy Windows) khi sửa theo review của PR #2123: Owner chấp nhận.
   - Hiệu năng: mọi thao tác đã đo đều đạt ngưỡng trên exe `89a61ea5`. Mở app lại đo riêng ở T-695 cùng ngày, đạt. Chưa đo lại: mở app lần đầu, Dọn sạch Thùng rác (code đổi ở T-548, T-680 sau lần đo cuối), và khối "Khách hàng theo nhóm" mới trên exe. Bảng: `docs/reviews/raw/2026-12-27/common-baseline.md`.
-  - Kết luận: chưa sẵn sàng nghiệm thu ở `2bcf2737`. Owner 27/12 đồng ý cả bốn đề xuất của §9: 5 Issue #2124–#2128 (T-700…T-704), rồi #2129 (T-705) review lại vùng của hai Medium; không có lượt 8.
+  - Kết luận: chưa sẵn sàng nghiệm thu ở `2bcf2737`. Owner 27/12 đồng ý cả bốn đề xuất của §9 và kéo thêm DR6-223: 6 Issue #2124–#2128 (T-700…T-704), #2130 (T-706), rồi #2129 (T-705) review lại vùng của hai Medium; không có lượt 8.
 
 ## Điều hướng (riêng 2C, `docs/metrics/README.md`)
 
