@@ -7,20 +7,20 @@
 
 ## 1. Kết luận
 
-**CHƯA SẴN SÀNG nghiệm thu v1.0** ở `2bcf2737`, theo §5 của kế hoạch: còn **6 vấn đề chặn phát hành**, và **1 vấn đề chờ Owner quyết** (§9 Q3). Không có Critical, không có High.
+**CHƯA SẴN SÀNG nghiệm thu v1.0** ở `2bcf2737`, theo §5 của kế hoạch: còn **6 vấn đề chặn phát hành**. Không có Critical, không có High. Owner duyệt cả bốn đề xuất ngày 27/12/2026 (§9); Issue sửa ở §10.
 
 | DR6 | Người dùng gặp gì | Mức · trục | Từ |
 |---|---|---|---|
 | DR6-213 | Tạo khách hàng từ trang của một RM: bấm Lưu, hộp đóng như đã lưu, nhưng KH **không được lưu** và chữ vừa gõ mất. Lần nào cũng vậy | Medium · D | Claude F, GPT F |
 | DR6-214 | Trên Mac, thoát bằng ⌘Q thì app tắt ngay: không chờ lưu xong, không hỏi khi còn thay đổi chưa lưu được | Medium · D | Claude B |
-| DR6-215 | Khôi phục một bản backup cũ rồi thay dữ liệu: bản app vừa hứa "Backup: …" bị xóa ở lần mở app kế tiếp | Low · D | Claude B, GPT B |
+| DR6-215 | Khôi phục một bản backup cũ rồi thay dữ liệu: bản app vừa hứa "Backup: …" có thể bị xóa ngay ở lần mở app kế tiếp | Low · D | Claude B, GPT B |
 | DR6-216 | Nhập một backup còn tốt lúc máy hết bộ nhớ: app nói "File hỏng", nên người dùng có thể bỏ bản còn tốt | Low · D | Claude A |
 | DR6-217 | Nhập một backup bị hỏng mã hóa chữ: app nhận, và tên có dấu thành ký tự lạ mà không báo | Low · D | GPT B |
 | DR6-218 | Đang che tên KH mà lý do loại một phân tích AI vẫn trích nguyên câu của AI, kể cả tên người | Low · S | GPT C, GPT E |
 
-- **93 phát hiện** (Claude 31, Neon 27, GPT 35) → **34 vấn đề** DR6-213…246: 6 chặn, 1 chờ Owner, 27 không chặn (26 Low, 1 Nit). 10 phát hiện hạ xuống Nit, không ghi (§6). 0 phát hiện sai sự kiện.
+- **93 phát hiện** (Claude 31, Neon 27, GPT 35) → **34 vấn đề** DR6-213…246: 6 chặn, 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit). 10 phát hiện hạ xuống Nit, không ghi (§6). 0 phát hiện sai sự kiện.
 - **Số liệu và dữ liệu:** chủ đề I so 3,5 triệu con số giữa mọi màn, file Excel và một phép tính viết riêng: không con số nào sai. Chủ đề J tắt cứng, giữ file, chặn ghi, giả hết bộ nhớ trên exe thật: file luôn là bộ trước hoặc bộ sau, đủ.
-- **Sau file này:** Owner trả lời §9 → 5 Issue sửa → một phiên sạch review lại vùng của DR6-213, DR6-214 (vì có Medium) → build bản mới cho Windows và Mac → nghiệm thu đầy đủ. Không có lượt 8.
+- **Sau file này:** 5 Issue sửa (§10) → một phiên sạch review lại vùng của DR6-213, DR6-214 (vì có Medium) → build bản mới cho Windows và Mac → nghiệm thu đầy đủ. Không có lượt 8.
 
 ## 2. Số liệu và so ba bên
 
@@ -33,7 +33,7 @@
 | GPT | 2 | 4 | 4 | 4 | 7 | 4 | 5 | 5 | — | — | — | **35** | 0 | 1 | 32 | 2 |
 | **Cộng** | | | | | | | | | | | | **93** | 1 | 5 | 83 | 4 |
 
-GPT chạy gói G hai lần. Bản đầu trên `406060ee` (`gpt/G-ban-1.md`, 5 phát hiện) không tính vào bảng: ba cái trùng bản sau, hai cái mới gộp vào DR6-220 và DR6-239.
+GPT chạy gói G hai lần. Bản đầu trên `406060ee` (`gpt/G-ban-1.md`, 5 phát hiện) không tính vào bảng: ba cái trùng bản sau, một cái mới gộp vào DR6-239, một cái chốt Nit (§6).
 
 ### 2.2 Theo vấn đề đã gộp
 
@@ -57,10 +57,12 @@ Phiên tổng hợp (Claude Opus 5.6, phiên chính, không subagent) đọc đ�
 - **Mọi đề xuất chặn (14)** và mọi vấn đề ở §4: đọc code, chạy lại probe do phiên này viết hay chép sang, và quét lại cùng mẫu. DR6-214 chỉ kiểm được trên mã nguồn thư viện, vì không có Mac.
 - **Phát hiện của Neon và GPT:** chạy lại trên lớp dữ liệu, hàm của màn, hay bản web ở Edge. Phát hiện nào probe gốc dừng giữa chừng thì đọc code và lấy phần kết quả đã in.
 - **Phát hiện không chặn của Claude:** đọc code ở vị trí nêu; chạy lại DR6-224, 225, 227, 228 (phần Kanban), 229, 230 và 233.
-- **Phát hiện "test hở" (trục T):** chạy lại 17 đột biến lúc Vite nạp file; cả 17 vẫn xanh. Riêng CLR7-B3 chạy 34 ca có chữ "start" của `app-data.test.ts`, không chạy cả file. GPR7-D2, D3 đọc code.
+- **Phát hiện "test hở" (trục T):** chạy lại 17 đột biến lúc Vite nạp file; cả 17 vẫn xanh. Riêng CLR7-B3 chạy 34 ca có chữ "start" của `app-data.test.ts`, không chạy cả file. GPR7-D2, D3 đọc code. Ba chỗ nữa của CLR7-A2, A3 (`brief-view.ts:325`, `:353`, `backup-validation.ts:245`) do lượt kiểm chéo chạy, cũng vẫn xanh.
 - **Không có gì trong repo bị sửa khi kiểm.** Probe ở thư mục tạm của phiên.
 
 ## 4. Vấn đề chặn phát hành
+
+Ngân sách ở mục này là ước lượng lúc tổng hợp. Cỡ của từng Issue đo lại trên bản dựng thử, ở §10.
 
 ### DR6-213 — Tạo KH từ trang RM không lưu (CLR7-F1, GPR7-F1)
 
@@ -81,13 +83,13 @@ Phiên tổng hợp (Claude Opus 5.6, phiên chính, không subagent) đọc đ�
 - **Vì sao Medium:** ⌘Q là cách thoát thường dùng trên Mac và phần mất không lấy lại được, dù chỉ xảy ra khi còn thay đổi chưa ghi. Mức này cũng đòi một phiên review lại vùng, cần cho phần macOS vì không test tự động nào chạy được nó.
 - **Chưa thử trên Mac.** Cách thử, khoảng 2 phút: trong Finder khóa file `project2c.db` (Get Info → Locked), sửa một KH cho dải "Chưa lưu được…" hiện, nhấn ⌘Q. Theo mã thì app tắt ngay; bấm nút đỏ thì có hộp hỏi.
 - **Sửa:** §9 Q2. Thêm một dòng nghiệm thu NT-MAC thử ⌘Q khi chưa lưu được.
-- **Quét cùng mẫu:** `git grep -nE 'onCloseRequested|CloseRequested|ExitRequested|RunEvent|enable_macos_default_menu|\.menu\(' -- apps`: chỉ `CloseGuard.tsx`. Windows không dính: X, Alt+F4 và đóng từ taskbar đều là yêu cầu đóng cửa sổ.
+- **Quét cùng mẫu:** `git grep -nE 'onCloseRequested|CloseRequested|ExitRequested|RunEvent|enable_macos_default_menu|\.menu\(' -- apps`: `CloseGuard.tsx:11`, `:53` và một chú thích của `tauri-contract.test.ts:424`. Windows không dính: X, Alt+F4 và đóng từ taskbar đều là yêu cầu đóng cửa sổ.
 - **Ngân sách (Q2 a):** 30–45 dòng sản phẩm (Rust), 10–25 dòng test.
 
 ### DR6-215 — Bản backup vừa hứa bị xóa ở lần mở kế tiếp (CLR7-B1, GPR7-B1)
 
 - **Vị trí:** `apps/desktop/src-tauri/src/storage.rs:267` (`copy_to_backups`), `:586` (`prune_backups`), `:532` (`latest_backup`).
-- **Cơ chế:** app giữ mười bản, bỏ bản có số nhỏ nhất. File đang dùng giống hệt một bản cũ thì app dùng lại bản đó nhưng giữ số cũ, nên lần chép kế tiếp bỏ đúng nó. Gặp khi: chép một bản trong `backups\` thành `project2c.db`, mở ra, chưa sửa gì, rồi Nạp lại / Nhập / Thiết lập lại / Dọn sạch. Thiết lập lại tự mở lại app nên mất ngay.
+- **Cơ chế:** app giữ mười bản, bỏ bản có số nhỏ nhất. File đang dùng giống hệt một bản cũ thì app dùng lại bản đó nhưng giữ số cũ, nên bản cũ thứ k trong mười bản mất sau k lần chép, và bản cũ nhất mất ngay lần kế tiếp. Gặp khi: chép một bản trong `backups\` thành `project2c.db`, mở ra, chưa sửa gì, rồi Nạp lại / Nhập / Thiết lập lại / Dọn sạch. Thiết lập lại tự mở lại app nên mất ngay.
 - **Kiểm:** biên dịch thẳng `storage.rs` ngoài repo: thông báo ghi `project2c-s00000001-…`, mở lại thì file đó không còn và không bản nào còn dữ liệu cũ. Cài đặt → Dữ liệu cũng ghi sai "mới nhất".
 - **Sửa:** khi dùng lại một bản không phải bản mới nhất thì đổi tên nó sang số kế tiếp rồi trả tên mới.
 - **Quét cùng mẫu:** `git grep -nE 'copy_to_backups\(|find_copy\(|prune_backups\(|latest_backup\(' -- apps/desktop/src-tauri/src`: một đường chép duy nhất; mọi lệnh thay dữ liệu đi qua nó.
@@ -118,10 +120,10 @@ Phiên tổng hợp (Claude Opus 5.6, phiên chính, không subagent) đọc đ�
 - **Kiểm:** bật che tên, dán câu trả lời vi phạm hai lần: tên KH ở đầu hồ sơ là "J. M.", còn lý do ghi `contains "Brief Jane Morgan on the Insurance Act"` ở cả ba nơi, và vẫn vậy sau khi xuất rồi nhập backup.
 - **Phần cùng họ, tự nó là Low · C:** câu "Đang lọc: Tên có …" của Thùng rác nhắc lại tên vừa gõ khi đang che; ô lệnh và ô tìm KH đã che câu này.
 - **Sửa:** cả ba nơi đọc trạng thái che, ẩn phần trích, giữ mã luật và vị trí; câu của Thùng rác dùng cách che của ô lệnh. Không đổi bản lưu, prompt hay yêu cầu sửa gửi AI.
-- **Quét cùng mẫu:** `git grep -nE 'issueText\(|query\.trim\(|filterParts\(' -- apps/desktop/src ':!*.test.*'`: ba nơi gọi `issueText` và một nơi của Thùng rác sai; `CustomersScreen.tsx:307`, `CommandPalette.tsx:292` đúng; `RmSearch.tsx:92` tìm RM, không thuộc diện che.
+- **Quét cùng mẫu:** `git grep -nE 'issueText\(|query\.trim\(|filterParts\(' -- apps/desktop/src ':!*.test.*'`: ba nơi gọi `issueText` và một nơi của Thùng rác sai (câu của Thùng rác dựng ở `trash-view.ts:88`, `:91`); `CustomersScreen.tsx:307`, `CommandPalette.tsx:292` đúng; `RmSearch.tsx:92` tìm RM, không thuộc diện che.
 - **Ngân sách:** 20–35 dòng sản phẩm, 55–80 dòng test.
 
-## 5. Chờ Owner quyết và không chặn
+## 5. Owner chấp nhận và không chặn
 
 ### DR6-219 — Đồng hồ máy bị chỉnh lùi giữa hai lần mở app (GPR7-A1) · Low · D
 
@@ -130,7 +132,7 @@ Mốc thời gian của app chỉ tăng đều trong một lần mở (`packages
 - **Forecast lấy số cũ.** Một KH có hai lịch hẹn cùng mang case size: số gõ sau khi đồng hồ lùi bị coi là cũ hơn. Đã chạy lại: lùi một giờ thì Forecast tuần lấy 100 thay vì 200.
 - **Backup vừa xuất bị từ chối**, chỉ khi hai lệnh ở hai lần mở trùng đúng một phần nghìn giây. Không đáng kể.
 
-Theo §5 thì Low ở trục D là chặn. Nhưng đây là giới hạn đã biết của một quyết định Owner, nên để Owner chọn: §9 Q3.
+Theo §5 thì Low ở trục D là chặn. Nhưng đây là giới hạn đã biết của một quyết định Owner, nên để Owner chọn. **Owner 27/12/2026: chấp nhận** (§9 Q3), vào phần ACCEPTED của sổ.
 
 ### Không chặn: vào sổ, nhãn `[khi sửa file]`
 
@@ -138,7 +140,7 @@ Vị trí và cách sửa từng mục ở `docs/state/review-notes.md`, nhóm "
 
 | DR6 | Vấn đề | Phát hiện | Mức · trục |
 |---|---|---|---|
-| 220 | Thiết lập lại từ đầu không xét việc đang chạy: AI báo bận tới 2 phút sau khi đổi bộ dữ liệu; đổi ngôn ngữ bỏ ngang việc đọc file backup hay màn Thiết lập lại | NER7-B1, B2, E1; GPT G bản 1 | Low · E |
+| 220 | Thiết lập lại từ đầu không xét việc đang chạy: AI báo bận tới 2 phút sau khi đổi bộ dữ liệu; đổi ngôn ngữ bỏ ngang việc đọc file backup hay màn Thiết lập lại | NER7-B1, B2, E1 | Low · E |
 | 221 | Sau khi app tự tải lại mà mở dữ liệu lỗi, nút X không đóng được cửa sổ; phải tắt bằng Task Manager. Dữ liệu nguyên | CLR7-J1 | Low · E |
 | 222 | Báo cáo · Lịch hẹn: ở mốc hay kỳ chưa bắt đầu, lịch đã dời hay hủy hiện "—" nhưng vẫn cộng vào Tổng; file Excel cũng vậy | CLR7-I1, NER7-H1, GPR7-H4 | Low · C |
 | 223 | Excel, sheet Forecast: KPI tháng ở dòng Tổng là số cứng, sửa KPI một team thì Tổng không đổi | NER7-H2 | Low · C |
@@ -163,10 +165,12 @@ Vị trí và cách sửa từng mục ở `docs/state/review-notes.md`, nhóm "
 | 242 | % KPI khi số âm: màn ghi 0%, Excel ghi số âm; đúng bằng KPI thì ghi "vượt 0 VNĐ" | GPR7-G2, H3; NER7-G3 | Low · C |
 | 243 | Để màn mở qua nửa đêm: bảng Lịch hẹn sắp theo trạng thái không xếp lại; câu "đã xuất" vẫn trỏ file của hôm trước | GPR7-D4, H2 | Low · E |
 | 244 | "Lưu ý" giữ năm việc gần nhất theo giờ bắt đầu, nên việc vừa xong có thể biến mất | GPR7-E3 | Low · E |
-| 245 | Chỗ code đúng mà không test nào giữ: 17 đột biến vẫn xanh, và hai lỗ của bộ kiểm style | CLR7-A2, A3, B3, D1, E3, F3, G1; GPR7-D2, D3 | Low · T |
+| 245 | Chỗ code đúng mà không test nào giữ: 20 chỗ đã chạy đột biến vẫn xanh, ba nhánh nhỏ của CLR7-F3, và hai lỗ của bộ kiểm style | CLR7-A2, A3, B3, D1, E3, F3, G1; GPR7-D2, D3 | Low · T |
 | 246 | Bốn dòng của danh sách nghiệm thu ghi sai điều app làm đúng: NT-AI-11, NT-FC-01, NT-CH-21, NT-TQ-33 | CLR7-C1, G2; GPR7-E6, G4 | Nit · C |
 
 ## 6. Mức và trục phiên tổng hợp đã đổi
+
+Hạ xuống Nit khi thao tác thật ở v1.0 không đi tới được, hoặc chỉ sai một câu chữ. "Hiếm" thì vẫn là Low.
 
 | Phát hiện | Bên ghi | Chốt | Lý do |
 |---|---|---|---|
@@ -174,13 +178,13 @@ Vị trí và cách sửa từng mục ở `docs/state/review-notes.md`, nhóm "
 | NER7-H2 | Medium · C | Low · C | Số trong file đúng lúc xuất; chỉ sai khi người nhận sửa KPI trong Excel |
 | NER7-B1 | Medium · E | Low · E | Cần Thiết lập lại đúng lúc AI đang chạy; tối đa 2 phút, có câu "Đang có một yêu cầu AI khác", không mất dữ liệu |
 | CLR7-A1 | Low · E | Low · D | §4, DR6-216 |
-| NER7-A1 | Low · D | Nit · E | Cần xuất dữ liệu hỏng và mở lại kết nối cũng hỏng. Đã chạy lại: file trên đĩa nguyên, trạng thái lưu ghi đúng lỗi gốc, mọi lệnh sau đều bị từ chối. Theo code, sửa như đề xuất thì app sẽ báo đã dọn xong trong khi chưa lưu được gì |
-| GPR7-E1 | Low · D | Nit · E | Thông báo có nút Hoàn tác sống 4,2 giây, ngắn hơn việc chọn file, đọc và xác nhận nhập. Nếu gặp thì chỉ khôi phục một dòng, có báo và xóa lại được |
+| NER7-A1 | Low · D | Nit · E | Cần lần xuất file hỏng và cả bước mở lại kết nối, vốn không cần thêm bộ nhớ đáng kể, cũng hỏng. Đã chạy lại: file trên đĩa nguyên, trạng thái lưu ghi đúng lỗi gốc, mọi lệnh sau đều bị từ chối. Theo code, sửa như đề xuất thì app sẽ báo đã dọn xong trong khi chưa lưu được gì |
+| GPR7-E1 | Low · D | Nit · E | Phải xóa cùng một bản ghi ở cả hai bộ dữ liệu, rồi giữ chuột hay tiêu điểm trên thông báo suốt lúc chọn file, đọc và xác nhận nhập; rời ra thì nó mất sau 4,2 giây. Nếu gặp thì chỉ khôi phục một dòng, có báo và xóa lại được |
 | GPR7-E2 | Low · S | Nit · E | Hành vi đã chọn, có chú thích và ca test (`apps/desktop/src/shell/name-mask.test.ts:200`); cần bộ nhớ của WebView ném lỗi sau khi đã chạy được |
 | NER7-A3, NER7-B5 | Low | Nit | Không đường nào của app hôm nay đi tới, như chính báo cáo ghi |
 | NER7-H4, GPR7-A2, B2, B4, H5 | Low | Nit | Năm 1900; 150.000 team; đồng hồ lùi cùng lúc WebView không lưu được ngôn ngữ; hai team cùng tên xóa cùng một phần nghìn giây; tên dài 32.768 ký tự |
 
-GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị của bộ mới" là Low · D. Đã chạy lại ở lớp dữ liệu: đúng, 30.000.000 VNĐ thành $300,000. Nhưng khoảng hở chỉ là lúc nạp thư viện Excel, dưới một giây, còn Thiết lập lại có nhiều bước; và exe tải lại trang ngay sau đó. Gộp vào DR6-220.
+GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị của bộ mới" là Low · D. Đã chạy lại ở lớp dữ liệu: đúng, 30.000.000 VNĐ thành $300,000. Chốt **Nit · E**: khoảng hở chỉ là lúc nạp thư viện Excel, dưới một giây, còn Thiết lập lại đòi gõ xác nhận, sao lưu và ba bước; exe lại tải lại trang ngay sau đó, nên thao tác thật không tới được.
 
 ## 7. Phần chưa được kiểm
 
@@ -201,6 +205,8 @@ GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị củ
 
 ## 9. Câu hỏi cho Owner
 
+**Owner trả lời 27/12/2026: "Duyệt cả"**, tức theo mọi đề xuất dưới đây: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8114019588.
+
 - **Q1 — Duyệt bảng Issue của đợt sửa** (5 Issue, độc lập nhau, chạy một đợt `auto-issues`), và một phiên sạch review lại vùng của Issue 1, 2 sau khi merge:
 
   | # | Việc | DR6 | Rủi ro | Ngân sách: sản phẩm / test |
@@ -215,3 +221,21 @@ GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị củ
 - **Q2 — ⌘Q:** (a) **[đề xuất]** mục Quit của menu gọi đúng đường đóng cửa sổ như nút đỏ. Quit ở Dock và lúc đăng xuất máy vẫn tắt ngay; ghi thành giới hạn đã biết. (b) Chặn cả hai đường đó: phải tự nối vào macOS, thêm một thư viện trực tiếp (cổng G4), lâu hơn và khó thử.
 - **Q3 — Đồng hồ máy bị chỉnh lùi (DR6-219):** (a) **[đề xuất]** chấp nhận, ghi vào ACCEPTED: cùng phạm vi anh đã chọn ở lượt 6, và xóa số ở lịch hẹn cũ là Forecast đúng ngay. (b) Sửa phần Forecast trong đợt này: số vừa gõ luôn được coi là mới nhất của KH đó, khoảng 10–20 dòng sản phẩm và 30–40 dòng test. Chọn (b) thì thêm Issue 6.
 - **Q4 — Kéo vấn đề không chặn nào vào đợt sửa:** mặc định **không** (code đóng băng). Nếu kéo, nên xét ba mục dễ gặp lúc nghiệm thu: DR6-222 (dời một lịch tuần sau là gặp, sửa 1 dòng), DR6-224 (in kỳ Năm thừa tờ, khoảng 10 dòng), DR6-227 (tháng ở English, khoảng 10 dòng).
+
+## 10. Issue đã tạo (27/12/2026)
+
+Cỡ là dòng thêm cộng dòng xóa, kể cả chú thích, lấy từ bản dựng thử ngoài repo; phần test của #2125 và #2128 là ước lượng. Một lượt kiểm chéo đã đọc lại năm thân Issue và file này trên code.
+
+| Issue | DR6 | Rủi ro | Ngân sách: sản phẩm / test | Khác ước lượng ở §4, §9 vì |
+|---|---|---|---|---|
+| #2124 T-700 | 213, 246 | low | 8–14 / 30–45 | lưu xong nút **+ Khách hàng** biến mất nên phải trả tiêu điểm bàn phím; thêm ca lệnh bị từ chối |
+| #2125 T-701 | 214, 221 | med | 60–120 / 90–160 | thêm DR6-221 |
+| #2126 T-702 | 215 | med | 15–30 / 90–140 | ca riêng cho file đang bị giữ (Windows) và bị khóa (macOS) |
+| #2127 T-703 | 216, 217 | med | 45–75 / 95–140 | file thiếu tiền tệ và `JSON.parse` cũng phải tách lỗi của máy |
+| #2128 T-704 | 218, một dòng của 228 | med | 45–80 / 90–140 | che lúc vẽ ở ba nơi để nút con mắt đổi ngay |
+| #2129 T-705 | review lại vùng 213, 214 | low, `gate` | — | sau khi năm Issue trên merge |
+
+- **DR6-221 đi cùng ⌘Q** dù không chặn: khi ⌘Q đi chung đường với nút đóng thì ở trang lỗi sau lần tải lại, ⌘Q cũng sẽ không làm gì. Tách ra thì người dùng Mac mất lối thoát cuối.
+- **Một thay đổi của Q2 (a) cần biết:** trang bị treo trên Mac thì ⌘Q sẽ không đóng được app, như nút đỏ; hôm nay thì được. Còn Quit ở Dock và Force Quit.
+- **Mục khác của sổ trùng file** (DR6-220, 237, 240) để lại, lý do ghi trong từng Issue.
+- Hai lỗi Low thấy khi viết Issue vào sổ, cuối nhóm "Deep review lượt 7": tiêu đề bảng của Forecast không ngắt tên dài; trang RM không báo gì khi KH mới thuộc RM khác.
