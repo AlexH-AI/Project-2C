@@ -7,7 +7,7 @@
 
 ## 1. Kết luận
 
-**CHƯA SẴN SÀNG nghiệm thu v1.0** ở `2bcf2737`, theo §5 của kế hoạch: còn **6 vấn đề chặn phát hành**. Không có Critical, không có High. Owner duyệt cả bốn đề xuất ngày 27/12/2026 (§9); Issue sửa ở §10.
+**CHƯA SẴN SÀNG nghiệm thu v1.0** ở `2bcf2737`, theo §5 của kế hoạch: còn **7 vấn đề chặn phát hành**. Không có Critical, không có High. Owner duyệt cả bốn đề xuất ngày 27/12/2026 và trả lời thêm bốn câu (§9); Issue sửa ở §10.
 
 | DR6 | Người dùng gặp gì | Mức · trục | Từ |
 |---|---|---|---|
@@ -17,10 +17,11 @@
 | DR6-216 | Nhập một backup còn tốt lúc máy hết bộ nhớ: app nói "File hỏng", nên người dùng có thể bỏ bản còn tốt | Low · D | Claude A |
 | DR6-217 | Nhập một backup bị hỏng mã hóa chữ: app nhận, và tên có dấu thành ký tự lạ mà không báo | Low · D | GPT B |
 | DR6-218 | Đang che tên KH mà lý do loại một phân tích AI vẫn trích nguyên câu của AI, kể cả tên người | Low · S | GPT C, GPT E |
+| DR6-248 | Cạnh nút phân tích AI, app hứa "Không gửi tên, mã KH, ghi chú", trong khi chữ RM tự gõ trong dữ kiện KYC được gửi nguyên văn, kể cả tên người | Low · S | GPT C |
 
-- **93 phát hiện** (Claude 31, Neon 27, GPT 35) → **34 vấn đề** DR6-213…246: 6 chặn, 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit). 10 phát hiện hạ xuống Nit, không ghi (§6). 0 phát hiện sai sự kiện. Thêm DR6-247 khi sửa theo review của PR này (§5): báo cáo Claude B chỉ nhắc trong phần quét, không đếm thành phát hiện; Owner chấp nhận.
+- **93 phát hiện** (Claude 31, Neon 27, GPT 35) → **35 vấn đề** DR6-213…246 và DR6-248: 7 chặn, 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit). DR6-248 là phần GPR7-C4 tách khỏi DR6-240, vì Owner xếp nó thành vấn đề chặn (§9 Q6). 10 phát hiện hạ xuống Nit, không ghi (§6). 0 phát hiện sai sự kiện. Thêm DR6-247 khi sửa theo review của PR này (§5): báo cáo Claude B chỉ nhắc trong phần quét, không đếm thành phát hiện; Owner chấp nhận.
 - **Số liệu và dữ liệu:** chủ đề I so 3,5 triệu con số giữa mọi màn, file Excel và một phép tính viết riêng: không con số nào sai. Chủ đề J tắt cứng, giữ file, chặn ghi, giả hết bộ nhớ trên exe thật: file luôn là bộ trước hoặc bộ sau, đủ.
-- **Sau file này:** 6 Issue sửa (§10) → một phiên sạch review lại vùng của DR6-213, DR6-214 (vì có Medium) → build bản mới cho Windows và Mac → nghiệm thu đầy đủ. Không có lượt 8.
+- **Sau file này:** 8 Issue sửa (§10): sáu cho bảy vấn đề chặn, hai cho hai vấn đề không chặn làm trượt dòng nghiệm thu (DR6-222, 223) → một phiên sạch review lại vùng của DR6-213, DR6-214 (vì có Medium) → build bản mới cho Windows và Mac → nghiệm thu đầy đủ. Không có lượt 8.
 
 ## 2. Số liệu và so ba bên
 
@@ -39,11 +40,11 @@ GPT chạy gói G hai lần. Bản đầu trên `406060ee` (`gpt/G-ban-1.md`, 5 
 
 | | Claude | Neon | GPT |
 |---|---:|---:|---:|
-| Vấn đề chạm tới (trong 34) | 18 | 13 | 19 |
-| Chỉ bên này thấy | 6 | 6 | 8 |
-| Vấn đề chặn tìm được (trong 6) | 4 | 0 | 4 |
-| Chặn mà chỉ bên này thấy | 2 (⌘Q; "File hỏng" khi hết bộ nhớ) | 0 | 2 (mã hóa chữ; che tên) |
-| Đề xuất chặn / được giữ | 3 / 3 | 4 / 0 | 7 / 4, thêm 1 Owner chấp nhận |
+| Vấn đề chạm tới (trong 35) | 18 | 13 | 20 |
+| Chỉ bên này thấy | 6 | 6 | 9 |
+| Vấn đề chặn tìm được (trong 7) | 4 | 0 | 5 |
+| Chặn mà chỉ bên này thấy | 2 (⌘Q; "File hỏng" khi hết bộ nhớ) | 0 | 3 (mã hóa chữ; che tên; câu "Không gửi tên") |
+| Đề xuất chặn / được giữ | 3 / 3 | 4 / 0 | 7 / 4, thêm 1 Owner chấp nhận; DR6-248 thì GPT không đề xuất chặn |
 | Thời gian một gói A–H | 17–97 phút | 18–46 phút khi chạy liền (C, G có quãng nghỉ) | 13–17 phút khi chạy liền (C, F, H chờ hạn mức) |
 
 - Hai vấn đề được cả ba bên cùng thấy: DR6-222, DR6-226. Bảy vấn đề Claude và GPT cùng thấy, ba vấn đề Claude và Neon, hai vấn đề Neon và GPT.
@@ -54,7 +55,7 @@ GPT chạy gói G hai lần. Bản đầu trên `406060ee` (`gpt/G-ban-1.md`, 5 
 
 Phiên tổng hợp (Claude Opus 5.6, phiên chính, không subagent) đọc đủ 27 báo cáo và bản G đầu của GPT, rồi kiểm trên checkout chính ở `2bcf2737`:
 
-- **Mọi đề xuất chặn (14)** và mọi vấn đề ở §4: đọc code, chạy lại probe do phiên này viết hay chép sang, và quét lại cùng mẫu. DR6-214 chỉ kiểm được trên mã nguồn thư viện, vì không có Mac.
+- **Mọi đề xuất chặn (14)** và mọi vấn đề ở §4: đọc code, chạy lại probe do phiên này viết hay chép sang, và quét lại cùng mẫu. DR6-214 chỉ kiểm được trên mã nguồn thư viện, vì không có Mac; DR6-248 chỉ đọc code, phần chạy là probe của GPT C.
 - **Phát hiện của Neon và GPT:** chạy lại trên lớp dữ liệu, hàm của màn, hay bản web ở Edge. Phát hiện nào probe gốc dừng giữa chừng thì đọc code và lấy phần kết quả đã in.
 - **Phát hiện không chặn của Claude:** đọc code ở vị trí nêu; chạy lại DR6-224, 225, 227, 228 (phần Kanban), 229, 230 và 233.
 - **Phát hiện "test hở" (trục T):** chạy lại 18 đột biến lúc Vite nạp file; cả 18 vẫn xanh. Riêng CLR7-B3 chạy 34 ca có chữ "start" của `app-data.test.ts`, không chạy cả file. GPR7-D2, D3 đọc code. Ba chỗ nữa của CLR7-A2, A3 (`brief-view.ts:325`, `:353`, `backup-validation.ts:245`) do lượt kiểm chéo chạy, cũng vẫn xanh.
@@ -123,6 +124,16 @@ Ngân sách ở mục này là ước lượng lúc tổng hợp. Cỡ của t�
 - **Quét cùng mẫu:** `git grep -nE 'issueText\(|query\.trim\(|filterParts\(' -- apps/desktop/src ':!*.test.*'`: ba nơi gọi `issueText` và một nơi của Thùng rác sai (câu của Thùng rác dựng ở `trash-view.ts:88`, `:91`); `CustomersScreen.tsx:307`, `CommandPalette.tsx:292` đúng; `RmSearch.tsx:92` tìm RM, không thuộc diện che.
 - **Ngân sách:** 20–35 dòng sản phẩm, 55–80 dòng test.
 
+### DR6-248 — App hứa không gửi tên, nhưng chữ RM gõ được gửi nguyên văn (GPR7-C4)
+
+- **Vị trí:** ba câu: cạnh nút phân tích ở `apps/desktop/src/i18n/vi.ts:258` (`en.ts:1865`), và hai câu của Cài đặt → AI ở `:666`, `:671` (`en.ts:2283`, `:2288`).
+- **Cơ chế:** app bỏ tên, mã KH và ghi chú của hồ sơ, đúng spec Phase 5 §6.1, và cũng theo spec đó gửi nguyên văn giá trị dữ kiện (`packages/ai/src/schema.ts:371`). Tên người RM gõ trong một dữ kiện vì vậy được gửi tới OpenCode, hay nằm trong tin nhắn dán vào ChatGPT. Câu chữ hứa quá điều app làm.
+- **Kiểm:** đọc `sentValue` và hai nơi hiện câu; probe của GPT C cho thấy tin nhắn copy chứa tên đã gõ.
+- **Vì sao trục S:** trục này gồm "dữ liệu gửi đi tối thiểu", và lời hứa nằm ngay cạnh nút. GPT ghi Low · C; Owner chốt Low · S, sửa trước v1.0 (§9 Q6).
+- **Sửa:** chỉ câu chữ, hai ngôn ngữ: nói rõ app bỏ gì của hồ sơ, và chữ RM gõ thì gửi nguyên văn. Dữ liệu gửi đi không đổi. Cùng sửa spec §9.3, hướng dẫn chương 6 và bốn dòng nghiệm thu (NT-AI-01, NT-AI-10, NT-AI-26 (d), NT-CA-08).
+- **Quét cùng mẫu:** `git grep -nE "[Kk]hông(\*\*)? gửi(\*\*)? tên|không(\*\*)? có tên(, mã| hay mã)|No names?, customer|no name, no customer" -- apps e2e docs/user-guide docs/design/phase-5-ai.md docs/design/mockups docs/testing docs/golden`: 24 chỗ. Sáu câu của app, bốn chỗ e2e và tám chỗ tài liệu phải sửa, cùng ảnh `docs/user-guide/img/09-cai-dat-ai.png` mà lệnh quét không thấy; `e2e/customer-ai.spec.ts:66`, §6.1 của spec và golden đúng; ba chỗ của mockup `ai.html` ghi vào "Lệch mockup đã biết".
+- **Ngân sách:** 12–14 dòng sản phẩm, 8–20 dòng test.
+
 ## 5. Owner chấp nhận và không chặn
 
 ### DR6-219 — Đồng hồ máy bị chỉnh lùi giữa hai lần mở app (GPR7-A1) · Low · D
@@ -143,19 +154,19 @@ Theo §5 thì Low ở trục D là chặn. Nhưng đây là giới hạn đã bi
 
 ### Không chặn: vào sổ, nhãn `[khi sửa file]`
 
-Vị trí và cách sửa từng mục ở `docs/state/review-notes.md`, nhóm "Deep review lượt 7".
+Vị trí và cách sửa từng mục ở `docs/state/review-notes.md`, nhóm "Deep review lượt 7". Lệnh quét của từng họ ở phần "Cùng mẫu" của phát hiện, trong báo cáo gốc. DR6-222 và DR6-223 có Issue riêng (§10), vì để nguyên thì NT-BC-06 và NT-BC-25 (a) không đạt.
 
 | DR6 | Vấn đề | Phát hiện | Mức · trục |
 |---|---|---|---|
 | 220 | Thiết lập lại từ đầu không xét việc đang chạy: AI báo bận tới 2 phút sau khi đổi bộ dữ liệu; đổi ngôn ngữ bỏ ngang việc đọc file backup hay màn Thiết lập lại | NER7-B1, B2, E1 | Low · E |
 | 221 | Sau khi app tự tải lại mà mở dữ liệu lỗi, nút X không đóng được cửa sổ; phải tắt bằng Task Manager. Trên Windows, tiến trình của trang chết thì X cũng không đóng được tới khi bấm Refresh. Dữ liệu nguyên | CLR7-J1 | Low · E |
-| 222 | Báo cáo · Lịch hẹn: ở mốc hay kỳ chưa bắt đầu, lịch đã dời hay hủy hiện "—" nhưng vẫn cộng vào Tổng; file Excel cũng vậy | CLR7-I1, NER7-H1, GPR7-H4 | Low · C |
+| 222 | Báo cáo · Lịch hẹn: ở mốc hay kỳ chưa bắt đầu, lịch đã dời hay hủy hiện "—" nhưng vẫn cộng vào Tổng; file Excel cũng vậy. NT-BC-06 (Tổng bằng tổng các mốc) không đạt khi gặp | CLR7-I1, NER7-H1, GPR7-H4 | Low · C |
 | 223 | Excel, sheet Forecast: KPI tháng ở dòng Tổng là số cứng, sửa KPI một team thì Tổng không đổi. NT-BC-25 (a) sẽ không đạt ở điểm này | NER7-H2 | Low · C |
 | 224 | In Bản tin kỳ Năm của một RM hay một team ra 5 tờ thay vì 3 hay 4 | CLR7-H1, K7 | Low · C |
 | 225 | Bản in ghi giờ mở Bản tin, không phải giờ in | CLR7-H3, GPR7-H1 | Low · C |
 | 226 | Quay lại không về đúng chỗ cũ: Báo cáo, ô tìm KH ở Kanban, mục của Cài đặt | CLR7-H2, NER7-B4, GPR7-F3 | Low · C |
 | 227 | English ghi tháng bằng số: "Month 9", "09/2026" | CLR7-K2, NER7-E3, F3, G2, H3 | Low · C |
-| 228 | English ở cửa sổ hẹp: tên trên thẻ KH còn 0–3 chữ, chữ gãy giữa từ, số đếm ra ngoài thẻ | CLR7-K1, K3, K4, K5 | Low · C |
+| 228 | English: ở cửa sổ hẹp, tên trên thẻ KH còn 0–3 chữ, số đếm ra ngoài thẻ, tên team gãy giữa từ; hộp "Empty Trash?" gãy chữ ở mọi cỡ cửa sổ | CLR7-K1, K3, K4, K5 | Low · C |
 | 229 | Khách hàng dạng Bảng: gõ vào ô tìm mà bảng không lọc | CLR7-F2, NER7-F2 | Low · C |
 | 230 | Thanh công cụ hẹp cắt tên màn trước viên "Lưu ý"; viên chỉ ghi "trong ngày", hay bỏ năm của lịch ở năm khác | CLR7-E1, E2; GPR7-E7 | Low · C |
 | 231 | Hồ sơ KH ghi phí dạng gọn: $12,345.67 thành "$12.35K"; golden và mockup nói hai cách | CLR7-K6 | Low · C |
@@ -167,7 +178,7 @@ Vị trí và cách sửa từng mục ở `docs/state/review-notes.md`, nhóm "
 | 237 | Lớp chồng khi chuyển hộp thoại; thông báo cũ và tiêu đề cửa sổ cũ nằm trên màn Thiết lập lại | NER7-D4, E2, E4 | Low · E |
 | 238 | Ô nhập: lỗi cũ của ô key không mất khi gõ lại; ô ngày Tùy chọn báo lỗi chỉ bằng màu; `1,500,000.000` không có gợi ý | NER7-C1, D2, A2 | Low · C |
 | 239 | Câu nói sai điều sẽ xảy ra: case size "vào Forecast" cả khi lịch bị loại, nhóm bị khóa vẫn được chọn khi sửa kết quả, hộp Nạp lại thiếu câu giữ tiền tệ, "cùng số ngày" khi tháng trước ngắn hơn | GPR7-F4, NER7-F1, NER7-B3, GPT G bản 1 | Low · C |
-| 240 | KYC Intelligence: đầu panel ghi nguồn của bản mới khi xem bản cũ; Mock giữ số con khi ghi chú nói không còn; Cài đặt và dòng cạnh nút phân tích ghi không gửi tên dù dữ kiện RM gõ có thể chứa tên (vì sao trục C: §6) | GPR7-C2, C3, C4 | Low · C |
+| 240 | KYC Intelligence: đầu panel ghi nguồn của bản mới khi xem bản cũ; Mock giữ số con khi ghi chú nói không còn (phần thứ ba, GPR7-C4, tách thành DR6-248) | GPR7-C2, C3 | Low · C |
 | 241 | Bảng nổi của Forecast bị cắt khi thu nhỏ cửa sổ; bảng điền case size làm trang dài ra, lăn ngoài bảng thì mất số đang gõ | GPR7-G3, G5 | Low · E |
 | 242 | % về đích và % KPI khi số âm: màn ghi 0%, Excel ghi số âm; đúng bằng KPI thì ghi "vượt 0 VNĐ" | GPR7-G2, H3; NER7-G3 | Low · C |
 | 243 | Để màn mở qua nửa đêm: bảng Lịch hẹn sắp theo trạng thái không xếp lại; câu "đã xuất" vẫn trỏ file của hôm trước | GPR7-D4, H2 | Low · E |
@@ -200,10 +211,11 @@ Hạ xuống Nit khi thao tác thật ở v1.0 không đi tới được, hoặc
 | NER7-E4 | Low · A | Low · E | Cùng gốc với NER7-E2: màn Thiết lập lại nằm trên app cũ |
 | GPR7-E5 | Low · C | trong DR6-218, Low · S | Gộp theo họ "che tên"; tự nó vẫn là Low · C (§4) |
 | GPR7-E6 | Nit · T | Nit · C | Dòng nghiệm thu ghi sai |
+| GPR7-C4 | Low · C | Low · S | Owner chốt: §4, DR6-248 |
 
 DR6-232 và DR6-239 gộp nhiều trục; bảng §5 ghi trục chung, sổ giữ trục riêng của GPR7-F2 (A), GPR7-E4 (C) và NER7-F1 (E).
 
-**GPR7-C4 (DR6-240) giữ Low · C, không phải S.** Trục S gồm "dữ liệu gửi đi tối thiểu", và app hứa "Không gửi tên, mã KH, ghi chú" ngay cạnh nút phân tích (`apps/desktop/src/i18n/vi.ts:258`). Nhưng spec Phase 5 §6.1 cố ý gửi nguyên văn giá trị RM gõ; app bỏ đúng ô tên, mã KH và ghi chú như spec. Dữ liệu gửi đi đúng, chỉ câu chữ hứa quá. Xếp S thì thành vấn đề chặn, nên đã hỏi Owner: để trong sổ (§9 Q6).
+**GPR7-C4 tách khỏi DR6-240 thành DR6-248, Low · S.** Phiên tổng hợp lúc đầu giữ Low · C, vì dữ liệu gửi đi đúng spec Phase 5 §6.1 và chỉ câu chữ hứa quá. Xếp S thì thành vấn đề chặn, nên đã hỏi Owner: Owner chốt Low · S, sửa câu chữ trước v1.0 (§4, §9 Q6).
 
 GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị của bộ mới" là Low · D. Đã chạy lại ở lớp dữ liệu: đúng, 30.000.000 VNĐ thành $300,000. Chốt **Nit · E**: khoảng hở chỉ là lúc nạp thư viện Excel, dưới một giây, còn Thiết lập lại đòi gõ xác nhận, sao lưu và ba bước; exe lại tải lại trang ngay sau đó, nên thao tác thật không tới được.
 
@@ -213,7 +225,7 @@ GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị củ
 - **Exe:** chỉ chủ đề J chạy exe thật. Excel thật, hộp in của exe, trình đọc màn hình thật: chưa ai thử.
 - **Tắt máy, đăng xuất Windows:** chỉ đọc mã thư viện, chưa thử thật (DR6-247). Mất điện thật, rút USB giữa lúc ghi, ổ mạng: không thử.
 - **Hiệu năng:** mọi thao tác đã đo đều đạt ngưỡng, đo ở exe `89a61ea5`. Mở app lại (≤ 1 giây) đã đo riêng cùng ngày 26/12 ở T-695, cùng code app: 760 ms ở Cài đặt, 889 ms ở Tổng quan. Hai dòng đo tay có ngưỡng thì chưa đo lại: mở app lần đầu, và Dọn sạch Thùng rác (≤ 500 ms). Dọn sạch cần đo nhất, vì code của nó đổi sau lần đo cuối (T-548 PR #1873, T-680 PR #2096). Khối "Khách hàng theo nhóm" mới chưa đo trên exe; chỉ có số trên bản web (đổi kỳ 55–60 ms, ngưỡng 200). Đo các phần này ở bản build sau đợt sửa.
-- **Gói Claude chạy nhanh** (C, G, H, F, E: 17–21 phút; lượt 6 là 34–69): E, H ghi đã đọc hết file sản phẩm; F cũng vậy, trừ `KycDialogs.tsx` và `CustomerKyc.tsx` chỉ đọc phần mới. C đọc hết 21 file sản phẩm (`vi.ts`, `en.ts` bỏ chú thích), 11 file chỉ đọc phần mới, 10 file không mở vì không có dòng mới, ba file prompt không tự so từng chữ (dựa vào `prompts.test.ts`; `analysis.ts` chỉ đọc một phần). G không ghi đã đọc hết file sản phẩm hay chưa. File test của cả năm gói thì phần lớn chỉ thử bằng đột biến, không đọc từng dòng. Neon và GPT đọc cùng gói và không thấy vấn đề chặn nào mà Claude F, G, H bỏ sót; ở gói C, DR6-218 chỉ GPT thấy.
+- **Gói Claude chạy nhanh** (C, G, H, F, E: 17–21 phút; lượt 6 là 34–69): E, H ghi đã đọc hết file sản phẩm; F cũng vậy, trừ `KycDialogs.tsx` và `CustomerKyc.tsx` chỉ đọc phần mới. C đọc hết 21 file sản phẩm (`vi.ts`, `en.ts` bỏ chú thích), 11 file chỉ đọc phần mới, 10 file không mở vì không có dòng mới, ba file prompt không tự so từng chữ (dựa vào `prompts.test.ts`; `analysis.ts` chỉ đọc một phần). G không ghi đã đọc hết file sản phẩm hay chưa. File test của cả năm gói thì phần lớn chỉ thử bằng đột biến, không đọc từng dòng. Neon và GPT đọc cùng gói và không thấy vấn đề chặn nào mà Claude F, G, H bỏ sót; ở gói C, DR6-218 và DR6-248 chỉ GPT thấy.
 - **"Thử nhanh" của Owner:** Owner báo đã cài xong bằng file cài trên Home PC; chưa có lỗi nào được báo.
 
 ## 8. Tuân thủ
@@ -244,15 +256,16 @@ GPT G bản 1 ghi "xuất Excel lấy tiền của bộ cũ theo đơn vị củ
 - **Q3 — Đồng hồ máy bị chỉnh lùi (DR6-219):** (a) **[đề xuất]** chấp nhận, ghi vào ACCEPTED: cùng phạm vi anh đã chọn ở lượt 6, và xóa số ở lịch hẹn cũ là Forecast đúng ngay. (b) Sửa phần Forecast trong đợt này: số vừa gõ luôn được coi là mới nhất của KH đó, khoảng 10–20 dòng sản phẩm và 30–40 dòng test. Chọn (b) thì thêm Issue 6.
 - **Q4 — Kéo vấn đề không chặn nào vào đợt sửa:** mặc định **không** (code đóng băng). Nếu kéo, nên xét ba mục dễ gặp lúc nghiệm thu: DR6-222 (dời một lịch tuần sau là gặp, sửa 1 dòng), DR6-224 (in kỳ Năm thừa tờ, khoảng 10 dòng), DR6-227 (tháng ở English, khoảng 10 dòng).
 
-Ba câu hỏi thêm khi sửa theo review của PR này; **Owner trả lời 27/12/2026** (Q5, Q6: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115127096; Q7: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115706490):
+Bốn câu hỏi thêm khi sửa theo review của PR này; **Owner trả lời 27/12/2026** (Q5: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115127096; Q6, Q8: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8116516817; Q7: https://github.com/AlexH-AI/Project-2C/pull/2123#issuecomment-8115706490):
 
 - **Q5 — Tắt máy, đăng xuất Windows khi còn thay đổi chưa lưu (DR6-247):** chấp nhận, như đăng xuất trên Mac.
-- **Q6 — Câu "Không gửi tên, mã KH, ghi chú" (DR6-240):** để trong sổ, không chặn.
+- **Q6 — Câu "Không gửi tên, mã KH, ghi chú" (DR6-248):** sửa trước v1.0, Low · S, thành vấn đề chặn thứ bảy; chỉ sửa câu chữ. Câu trả lời này thay gạch thứ hai của comment ở Q5 (để trong sổ).
 - **Q7 — Kéo DR6-223 (KPI tháng ở dòng Tổng của sheet Forecast) vào đợt sửa:** có. Nó không chặn, nhưng để nguyên thì dòng nghiệm thu NT-BC-25 (a) không đạt; câu Q4 chưa nêu điều này.
+- **Q8 — Kéo DR6-222 (cột Dời – hủy – không đến ở mốc chưa tới) vào đợt sửa:** có, cùng lý do: NT-BC-06 không đạt khi gặp. Mức giữ Low · C, không thành vấn đề chặn.
 
 ## 10. Issue đã tạo (27/12/2026)
 
-Cỡ là dòng thêm cộng dòng xóa, kể cả chú thích, lấy từ bản dựng thử ngoài repo; phần test của #2125 và #2128 là ước lượng. Một lượt kiểm chéo đã đọc lại năm thân Issue và file này trên code.
+Cỡ là dòng thêm cộng dòng xóa, kể cả chú thích, lấy từ bản dựng thử ngoài repo; phần test của #2125 và #2128 là ước lượng. Một lượt kiểm chéo đã đọc lại thân của #2124–#2128 và file này trên code.
 
 | Issue | DR6 | Rủi ro | Ngân sách: sản phẩm / test | Khác ước lượng ở §4, §9 vì |
 |---|---|---|---|---|
@@ -262,9 +275,11 @@ Cỡ là dòng thêm cộng dòng xóa, kể cả chú thích, lấy từ bản 
 | #2127 T-703 | 216, 217 | med | 45–75 / 95–140 | file thiếu tiền tệ và `JSON.parse` cũng phải tách lỗi của máy |
 | #2128 T-704 | 218, một dòng của 228 | med | 45–80 / 90–140 | che lúc vẽ ở ba nơi để nút con mắt đổi ngay |
 | #2130 T-706 | 223 | low | 2 / 5–25 | thêm sau, theo Q7 |
-| #2129 T-705 | review lại vùng 213, 214 | low, `gate` | — | sau khi sáu Issue trên merge |
+| #2131 T-707 | 248 | low | 12–14 / 8–20 | thêm sau, theo Q6 |
+| #2132 T-708 | 222 | low | 2 cộng chú thích / 20–45 | thêm sau, theo Q8 |
+| #2129 T-705 | review lại vùng 213, 214 | low, `gate` | — | sau khi tám Issue trên merge |
 
 - **DR6-221 đi cùng ⌘Q** dù không chặn: khi ⌘Q đi chung đường với nút đóng thì ở trang lỗi sau lần tải lại, ⌘Q cũng sẽ không làm gì. Tách ra thì ở trang đó người dùng Mac chỉ còn Quit ở Dock và Force Quit.
 - **Một thay đổi của Q2 (a) cần biết:** trang bị treo trên Mac thì ⌘Q sẽ không đóng được app, như nút đỏ; hôm nay thì được. Còn Quit ở Dock và Force Quit.
-- **Mục khác của sổ trùng file** (DR6-220, 237, 240) để lại, lý do ghi trong từng Issue.
+- **Mục khác của sổ trùng file** để lại, lý do ghi trong từng Issue: DR6-220, 237, 240, 245 (#2127), ca thứ hai của 221 (#2125), 227 (#2128, #2130, #2131), 242 (#2130, #2132).
 - Hai lỗi Low thấy khi viết Issue vào sổ, cuối nhóm "Deep review lượt 7": tiêu đề bảng của Forecast không ngắt tên dài; trang RM không báo gì khi KH mới thuộc RM khác.
