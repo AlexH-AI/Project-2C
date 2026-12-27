@@ -182,7 +182,7 @@ describe('closeAfterSaving', () => {
 });
 
 describe('pageWindow', () => {
-  /** Tauri's window: each request to close goes to every listener, and closes unless prevented. */
+  /** Tauri's window: a request closes it when no one listens, or a listener does not prevent it. */
   function tauriWindow() {
     const listeners: ((request: { preventDefault(): void }) => Promise<void>)[] = [];
     return {
@@ -194,9 +194,13 @@ describe('pageWindow', () => {
       destroy: () => Promise.resolve(),
       setTitle: () => Promise.resolve(),
       async closes() {
-        const preventDefault = vi.fn();
-        for (const listener of listeners) await listener({ preventDefault });
-        return preventDefault.mock.calls.length === 0;
+        let closes = listeners.length === 0;
+        for (const listener of listeners) {
+          const preventDefault = vi.fn();
+          await listener({ preventDefault });
+          closes ||= preventDefault.mock.calls.length === 0;
+        }
+        return closes;
       },
     };
   }
