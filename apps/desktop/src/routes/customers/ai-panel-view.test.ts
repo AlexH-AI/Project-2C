@@ -1,9 +1,11 @@
 import {
   AI_MODELS,
   CUT_ANSWER,
+  CUT_ANSWERS,
   DEFAULT_AI_SETTINGS,
   MAX_AI_RAW_OUTPUT,
   PROMPT_VERSIONS,
+  validateOutput,
   WEB_WRAPPER,
   type AiSettings,
   type WebSession,
@@ -14,6 +16,7 @@ import {
   type CalendarDate,
   type KycGateResult,
   type KycGateState,
+  type Language,
 } from '@p2c/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../i18n';
@@ -32,6 +35,7 @@ import {
   rejectedReport,
   panelRun,
   runAfter,
+  shownIssue,
   WEB_IDLE,
   WEB_STARTING,
   webAfter,
@@ -393,6 +397,51 @@ describe('issueLine (mockups 2k, 4g)', () => {
       const issue = { code: 'V1', path: '$', detail: 'no JSON block' } as const;
       expect(issueLine(issue, true)).toEqual({ code: 'V1', place: null, detail: null });
     });
+  });
+});
+
+// DR6-218 (VA6a): the reasons of the real validator, in a call of either language, shown in the
+// interface in Vietnamese.
+describe('shownIssue, while customer names are masked', () => {
+  const input = { factCodes: ['F1'], missingCategories: [] };
+  const item = (text: string, evidence = ['F1']) => ({ text, evidence });
+  const output = (action: object) => ({
+    discoveryStrategy: [item('Hỏi về gia đình'), item('Hỏi về công việc')],
+    nextBestActions: [action],
+  });
+  const check = (parsed: unknown, language: Language) =>
+    validateOutput('discovery', parsed, input, language);
+
+  it.each([
+    ['vi', 'V3', 'Chị Hà có xác suất cao', 'có "xác suất"'],
+    ['vi', 'V4', 'Chị Hà hỏi Prudential', 'có "Prudential"'],
+    ['vi', 'V5', 'Chị Hà là INTJ', 'có "INTJ"'],
+    ['vi', 'V6', 'Nhắc Luật (chị Trần Thu Hà hỏi) Bảo hiểm', 'có "Luật (chị Trần Thu Hà hỏi) B"'],
+    ['vi', 'V6', 'Nhắc Luật (chị "Hà" $&) Bảo hiểm', 'có "Luật (chị "Hà" $&) B"'],
+    ['en', 'V3', 'Jane has a high probability', 'contains "probability"'],
+    ['en', 'V4', 'Jane asked about Prudential', 'contains "Prudential"'],
+    ['en', 'V5', 'Jane is INTJ', 'contains "INTJ"'],
+    ['en', 'V6', 'Brief Jane on the Insurance Act', 'contains "Brief Jane on the Insurance Act"'],
+  ] as const)('hides what a reason in %s quotes, %s: %s', (language, code, text, detail) => {
+    const lines = check(output(item(text)), language).map((issue) => issueLine(issue, false));
+    const shown = { code, place: { key: 'nextBestActions', number: 1 }, detail };
+    expect(lines.map((line) => shownIssue(line, false))).toEqual([shown]);
+    const dots = language === 'vi' ? 'có "•••"' : 'contains "•••"';
+    expect(lines.map((line) => shownIssue(line, true))).toEqual([{ ...shown, detail: dots }]);
+  });
+
+  it.each(['vi', 'en'] as const)('keeps a reason in %s with no word of the AI', (language) => {
+    const blocked = Array(5).fill(item('Xác suất, Prudential, INTJ, Luật Bảo hiểm'));
+    const lines = [
+      ...check({ hypotheses: 'Hà', nextBestActions: [item('Hà'.repeat(200))] }, language),
+      ...check(output(item('Hà', ['F9'])), language),
+      // The last of too many, with the code of one that quotes.
+      ...check({ discoveryStrategy: blocked, nextBestActions: blocked }, language).slice(29),
+    ].map((issue) => issueLine(issue, false));
+    expect(lines.map(({ code }) => code)).toEqual(['V1', 'V1', 'V1', 'V2', 'V4']);
+    const noJson = [...check(null, language), CUT_ANSWERS[language]];
+    lines.push(...noJson.map((issue) => issueLine(issue, true)));
+    expect(lines.map((line) => shownIssue(line, true))).toEqual(lines);
   });
 });
 

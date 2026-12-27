@@ -228,7 +228,7 @@ Nút con mắt đầu cụm nút bên phải thanh công cụ, cùng chỗ ở m
 Khi che:
 
 - Tên KH thành chữ cái đầu của từng tiếng: "Trịnh Minh Anh" → "T. M. A.". Mã KH (K-9A1C) giữ nguyên, nên hai KH trùng chữ cái đầu vẫn phân biệt được.
-- Chữ người dùng tự gõ có thể chứa tên (ghi chú KYC, ghi chú và việc tiếp theo của cuộc gặp, mô tả trigger, dữ kiện KYC dạng chữ) và câu AI viết về KH thành "•••".
+- Chữ người dùng tự gõ có thể chứa tên (ghi chú KYC, ghi chú và việc tiếp theo của cuộc gặp, mô tả trigger, dữ kiện KYC dạng chữ) và câu AI viết về KH thành "•••". Lý do loại một phân tích AI và câu "Đang lọc" của Thùng rác cũng ghi "•••" thay cho lời AI hay tên vừa gõ.
 - Không che: tên RM, TL, team; nhóm N4–N1; mọi con số. Ô nhập đang sửa vẫn hiện chữ đang gõ.
 - Chỉ là cách hiện: dữ liệu không đổi; file Excel và backup luôn ghi tên đầy đủ.
 

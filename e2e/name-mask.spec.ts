@@ -5,6 +5,7 @@ import {
   asExe,
   createKycCustomer,
   discoveryFacts,
+  discoveryOutput,
   fullNamesShown,
   gotoScreen,
   lowestContrast,
@@ -13,6 +14,7 @@ import {
   panelOf,
   seededNames,
   setTransparency,
+  stubChatGptWeb,
 } from './support';
 
 // VA6a (mockup app-shell.html #privacy): the eye of the toolbar masks the names of customers, as
@@ -276,6 +278,51 @@ test('what was typed or written by the AI shows as dots: a note, a trigger, KYC 
   await expect(resolve).not.toContainText('Kỹ sư');
   await expect(resolve).not.toContainText('Bác sĩ');
   await page.keyboard.press('Escape');
+});
+
+// DR6-218: a name the AI wrote inside the words a rule blocks.
+test('what a rejected analysis quotes of the AI shows as dots at each place, as soon as the eye is clicked; the fix copied keeps it', async ({
+  page,
+}) => {
+  const quote = 'Luật (chị Trần Thu Hà hỏi) B';
+  const wrong = discoveryOutput('Nhắc Luật (chị Trần Thu Hà hỏi) Bảo hiểm');
+  const reason = (words: string) => `V6 · Behavioral Hypotheses #1: có "${words}"`;
+  const noneShown = async () => expect(await fullNamesShown(page, ['Trần Thu Hà'])).toEqual([]);
+  await stubChatGptWeb(page);
+  await createKycCustomer(page, 'Lý Do Loại');
+  await addKycNote(page, 'Lý Do Loại', discoveryFacts);
+  const panel = panelOf(page);
+  const save = panel.getByRole('button', { name: 'Kiểm tra và lưu' });
+  await panel.getByRole('button', { name: 'Phân tích bằng ChatGPT web' }).click();
+  await panel.getByRole('textbox', { name: 'Dán kết quả' }).fill(wrong);
+  await save.click();
+  const issues = panel.getByRole('alert').getByRole('listitem');
+  await expect(issues).toHaveText([reason(quote)]);
+
+  // The red frame, open as the mask goes on.
+  await eye(page).click();
+  await expect(issues).toHaveText([reason(HIDDEN)]);
+  await noneShown();
+  await panel.getByRole('button', { name: 'Copy yêu cầu sửa' }).click();
+  await expect.poll(() => page.evaluate(() => window.web.copied.at(-1))).toContain(`có "${quote}"`);
+
+  // The line of the panel, then the report, from Xem chi tiết and from the history.
+  await panel.getByRole('textbox', { name: 'Dán kết quả (lần thử 2 / 2)' }).fill(wrong);
+  await save.click();
+  const line = (words: string) =>
+    `Lần phân tích 15/09 bị loại: Behavioral Hypotheses #1 có "${words}" (V6).`;
+  await expect(panel).toContainText(line(HIDDEN));
+  await noneShown();
+  const report = page.getByRole('dialog', { name: /^Lần phân tích 15\/09 / });
+  for (const open of ['Xem chi tiết', /^Xem lần 15\/09 /]) {
+    await panel.getByRole('button', { name: open }).click();
+    await expect(report.getByRole('listitem')).toHaveText([reason(HIDDEN), reason(HIDDEN)]);
+    await noneShown();
+    await page.keyboard.press('Escape');
+    await expect(report).toBeHidden();
+  }
+  await eye(page).click();
+  await expect(panel).toContainText(line(quote));
 });
 
 test('masked, no full name of a seeded customer is left on Khách hàng and on profiles, nor what was typed', async ({

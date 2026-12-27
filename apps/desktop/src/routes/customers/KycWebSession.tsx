@@ -4,9 +4,17 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { saveChatGptAnswer, type WebAnswerOutcome } from '../../data/ai-analysis';
 import { useAppData } from '../../data/AppDataContext';
 import { t } from '../../i18n';
+import { ReadDots, useNameMask } from '../../shell/NameMask';
 import { ALERT } from '../classes';
 import { withNode } from '../i18n-node';
-import { webAfter, webChip, webFailure, type AiPanelIssue, type AiPanelWeb } from './ai-panel-view';
+import {
+  shownIssue,
+  webAfter,
+  webChip,
+  webFailure,
+  type AiPanelIssue,
+  type AiPanelWeb,
+} from './ai-panel-view';
 
 const ROW = 'flex flex-wrap items-center gap-2';
 
@@ -17,7 +25,13 @@ const ISSUE_TEXT = {
   reason: { place: 'aiPanel.rejectedReason', whole: 'aiPanel.rejectedReasonWhole' },
 } as const;
 
-export function issueText(issue: AiPanelIssue, as: keyof typeof ISSUE_TEXT): string {
+/** An issue in words; while customer names are masked, those of the AI as dots read "đã ẩn". */
+export function IssueText({ issue, as }: { issue: AiPanelIssue; as: keyof typeof ISSUE_TEXT }) {
+  const { masked } = useNameMask();
+  return <ReadDots text={issueText(shownIssue(issue, masked), as)} />;
+}
+
+function issueText(issue: AiPanelIssue, as: keyof typeof ISSUE_TEXT): string {
   const keys = ISSUE_TEXT[as];
   const value = issue.detail ?? t('aiPanel.issueNoJson');
   return issue.place
@@ -95,7 +109,9 @@ export function KycWebSession({
             <b>{t('aiPanel.web.retryTitle')}</b>
             <ul className="m-0 mt-1.5 pl-5">
               {web.retry.issues.map((issue, index) => (
-                <li key={index}>{issueText(issue, 'list')}</li>
+                <li key={index}>
+                  <IssueText issue={issue} as="list" />
+                </li>
               ))}
             </ul>
           </div>

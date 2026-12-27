@@ -260,6 +260,15 @@ test('masked, deleting and restoring a customer, an appointment and a policy nam
   await expect(trash.getByRole('table')).toContainText(`KH ${masked}`);
   await expect(trash.getByRole('table')).toContainText(`Khôi phục KH ${masked} trước.`);
   await noneOf(page, names, 'Thùng rác');
+  // DR6-218: what "Đang lọc" says was typed shows as dots; the box keeps it, and finds by it.
+  const search = trash.getByRole('searchbox', { name: 'Tìm theo tên' });
+  await search.fill(name);
+  await expect(trash.getByRole('table')).toContainText(`KH ${masked}`);
+  await trash.getByRole('radio', { name: /^Team / }).click();
+  await expect(trash).toContainText(`Đang lọc: Loại Team · Tên có "${HIDDEN}".`);
+  await expect(search).toHaveValue(name);
+  await noneOf(page, names, 'Thùng rác, filtered to nothing');
+  await trash.getByRole('button', { name: 'Bỏ lọc' }).click();
   await trash.getByRole('button', { name: `Khôi phục KH ${masked} · ` }).click();
   dialog = page.getByRole('dialog', { name: `Khôi phục ${masked}?` });
   await expect(dialog).toBeVisible();

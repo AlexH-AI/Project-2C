@@ -272,17 +272,24 @@ describe('filterParts', () => {
   const kind = t('trash.filter.kind', { label: t('trash.kind.customer') });
 
   it('names the kind and the text typed, trimmed', () => {
-    expect(filterParts('customer', ' Minh ')).toEqual([
+    expect(filterParts('customer', ' Minh ', false)).toEqual([
       kind,
       t('trash.filter.query', { name: 'Minh' }),
     ]);
-    expect(filterParts('all', 'Minh')).toEqual([t('trash.filter.query', { name: 'Minh' })]);
+    expect(filterParts('all', 'Minh', false)).toEqual([t('trash.filter.query', { name: 'Minh' })]);
+  });
+
+  // DR6-218: whatever the text names, a customer, a person or a team, as the command bar.
+  it('names the text typed as dots while customer names are masked', () => {
+    expect(filterParts('customer', ' Minh ', true)).toEqual([kind, 'Tên có "•••"']);
   });
 
   it('leaves out text that filters nothing: spaces or invisible characters alone', () => {
-    expect(filterParts('customer', '\u{200B}')).toEqual([kind]);
-    expect(filterParts('customer', '  ')).toEqual([kind]);
-    expect(filterParts('all', '')).toEqual([]);
+    for (const masked of [false, true]) {
+      expect(filterParts('customer', '\u{200B}', masked)).toEqual([kind]);
+      expect(filterParts('customer', '  ', masked)).toEqual([kind]);
+      expect(filterParts('all', '', masked)).toEqual([]);
+    }
   });
 });
 

@@ -12,7 +12,7 @@ import {
   sourceName,
   type AiPanelSource,
 } from './ai-panel-view';
-import { issueText } from './KycWebSession';
+import { IssueText } from './KycWebSession';
 
 // The chip of the panel (KycIntelligence.tsx) names who answered so too.
 export { sourceName };
@@ -149,7 +149,9 @@ export function RejectedReportDialog({
             <b className="text-xs text-fg-3">{t('aiPanel.report.attempt', { n: attempt })}</b>
             <ul className="m-0 pl-5 text-fg-2">
               {issues.map((issue, index) => (
-                <li key={index}>{issueText(issue, 'list')}</li>
+                <li key={index}>
+                  <IssueText issue={issue} as="list" />
+                </li>
               ))}
             </ul>
           </div>

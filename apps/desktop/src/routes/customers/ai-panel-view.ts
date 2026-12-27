@@ -208,6 +208,21 @@ export function issueLine(issue: ValidationIssue, noJson: boolean): AiPanelIssue
   return { code, place: { key: key as AiPanelIssuePlace, number }, detail };
 }
 
+/** The codes whose reason quotes the answer: `có "…"`, `contains "…"`. */
+const QUOTING: readonly ValidationCode[] = ['V3', 'V4', 'V5', 'V6'];
+
+/**
+ * The issue as the panel shows it while customer names are `masked` (DR6-218): what it quotes of the
+ * AI may name one, so it shows as dots, from the first quotation mark to the last, as the words may
+ * hold some. Told by the code and the marks: a reason keeps the language of its call. Asked as the
+ * list is drawn, since a web session keeps its issues while the mask changes.
+ */
+export function shownIssue(issue: AiPanelIssue, masked: boolean): AiPanelIssue {
+  const { code, detail } = issue;
+  if (!masked || detail === null || !QUOTING.includes(code)) return issue;
+  return { ...issue, detail: detail.replace(/".*"/s, `"${t('nameMask.dots')}"`) };
+}
+
 /** The first issue of the last attempt of a REJECTED row. */
 function firstIssue(row: AiAnalysisView): AiPanelIssue | null {
   return attemptReports(row).at(-1)?.issues[0] ?? null;
