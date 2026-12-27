@@ -873,6 +873,12 @@ Deep review Phase 1–6 (6D, kế hoạch `docs/process/deep-review-phase-1-6.md
   - 103 phát hiện mới → **35** vấn đề DR6-178…212: **0 Medium**; **5 chặn phát hành** theo K48 (4 Low trục D, 1 Low trục G); 30 không chặn (25 Low, 5 Nit) → sổ [sau v1.0]. 0 bị bác.
   - Kết luận: chưa sẵn sàng ở `5b1328a` vì còn 5 vấn đề chặn; sau đợt sửa thì G7, không cần review lại vùng (không có Medium).
   - Owner 08/11 đồng ý cả 7 đề xuất của §9: 5 Issue #1134–#1138 (T-390…T-394). Cùng ngày đổi Q7: giảm dòng code của DR6-211 làm trước G7 (ngoại lệ K49): 3 Issue #1140–#1142 (T-395…T-397); CLR6-G4 vẫn [sau v1.0].
+- **Lượt 7 (26–27/12, `406060ee` và `2bcf2737`), trước nghiệm thu v1.0:**
+  - Reviewer: Claude Opus 5.6 (gói A–H, chủ đề I một con số, J dữ liệu không mất, K English), Neon (A–H), GPT `gpt-6.3-astra` qua Codex CLI (A–H), trên Home PC (ADR-0001 M26). Kế hoạch: `docs/process/deep-review-luot-7.md`.
+  - Tổng hợp: `docs/reviews/2026-12-27-deep-review-luot-7-tong-hop.md` (T-698 #2120).
+  - 93 phát hiện → **35** vấn đề DR6-213…246 và DR6-248: **2 Medium**; **7 chặn phát hành** (5 trục D, 2 trục S), 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit) → sổ [khi sửa file]. 10 phát hiện hạ xuống Nit, không ghi. Thêm DR6-247 (Low · D, tắt máy Windows) khi sửa theo review của PR #2123: Owner chấp nhận.
+  - Hiệu năng: mọi thao tác đã đo đều đạt ngưỡng trên exe `89a61ea5`. Mở app lại đo riêng ở T-695 cùng ngày, đạt. Chưa đo lại: mở app lần đầu, Dọn sạch Thùng rác (code đổi ở T-548, T-680 sau lần đo cuối), và khối "Khách hàng theo nhóm" mới trên exe. Bảng: `docs/reviews/raw/2026-12-27/common-baseline.md`.
+  - Kết luận: chưa sẵn sàng nghiệm thu ở `2bcf2737`. Owner 27/12 đồng ý cả bốn đề xuất của §9, xếp DR6-248 thành vấn đề chặn và kéo thêm DR6-222, DR6-223: 8 Issue #2124–#2128 (T-700…T-704), #2130 (T-706), #2131 (T-707), #2132 (T-708), rồi #2129 (T-705) review lại vùng của hai Medium; không có lượt 8.
 
 ## Điều hướng (riêng 2C, `docs/metrics/README.md`)
 
