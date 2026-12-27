@@ -35,13 +35,18 @@ const CURRENCY = 'currency';
 /**
  * The currency of the data, one of `CURRENCY_CODES` as `setCurrency` writes it. Every database has
  * it: migration 0016 writes VND where it was missing, and an import checks the file's. Throws when
- * the key is missing or not as the app writes it, which the import reads as a damaged file.
+ * `storedCurrency` finds none.
  */
 export function getCurrency(db: Database): CurrencyCode {
+  const currency = storedCurrency(db);
+  if (currency) return currency;
+  throw new Error(`Not a currency of the data: ${String(getSetting(db, CURRENCY))}`);
+}
+
+/** `undefined` when the key is missing or not as the app writes it: a damaged file, to an import. */
+export function storedCurrency(db: Database): CurrencyCode | undefined {
   const json = getSetting(db, CURRENCY);
-  const currency = CURRENCY_CODES.find((code) => JSON.stringify(code) === json);
-  if (currency === undefined) throw new Error(`Not a currency of the data: ${String(json)}`);
-  return currency;
+  return CURRENCY_CODES.find((code) => JSON.stringify(code) === json);
 }
 
 /** Writes the currency of the data: the seed, and set-up (G-08) before there is any data. */

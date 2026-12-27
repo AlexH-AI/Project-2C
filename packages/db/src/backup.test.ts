@@ -1,5 +1,5 @@
 import { calendarDate, maxTarget, normalizeNote, normalizeText } from '@p2c/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { listAppointments, recordMeetingOutcome, scheduleAppointment } from './appointments';
 import {
   BACKUP_FORMAT,
@@ -1047,6 +1047,109 @@ describe('importBackup', () => {
     expect(await codeOfImport('SQLite format 3\0')).toBe('BACKUP_INVALID');
     expect(await codeOfImport('[]')).toBe('BACKUP_INVALID');
     expect(await codeOfImport('')).toBe('BACKUP_INVALID');
+  });
+});
+
+// DR6-216: a file is damaged only when the file is: what the machine fails at goes out as it is, or
+// the user throws away a good backup.
+describe('importBackup — what the machine fails at is not a damaged file', () => {
+  const refused = new RangeError('Array buffer allocation failed');
+
+  let asked = 0;
+  /** The error of an import with no room for the array `nth` of a file's size, of those `asked`. */
+  async function withoutRoom(text: string, nth: number): Promise<unknown> {
+    asked = 0;
+    const construct = (type: typeof Uint8Array, args: [unknown]) => {
+      if (typeof args[0] === 'number' && args[0] > 50_000 && ++asked === nth) throw refused;
+      return Reflect.construct(type, args) as Uint8Array;
+    };
+    vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
+    try {
+      return await importBackup(text).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it('no room for any one array: throws that error, and the same file is taken right after', async () => {
+    const text = exportBackup(await small());
+    let nth = 1;
+    for (; ; nth++) {
+      const error = await withoutRoom(text, nth);
+      if (asked < nth) break;
+      expect(error).toBe(refused);
+      expect(listTeams((await importBackup(text)).db)).toHaveLength(1);
+    }
+
+    expect(nth).toBeGreaterThan(4);
+  });
+
+  it('no more memory for SQLite, which says so in an error of its own: throws it', async () => {
+    onTestFinished(() => void vi.restoreAllMocks());
+    const id = LATEST_SCHEMA_VERSION + 1;
+    const large = { id, tag: 'large', sql: 'CREATE TABLE large AS SELECT zeroblob(5e8) AS bytes;' };
+    const text = exportBackup(await small());
+    vi.spyOn(WebAssembly.Memory.prototype, 'grow').mockImplementation(() => {
+      throw refused;
+    });
+
+    const error = await importBackup(text, { migrations: [...MIGRATIONS, large] }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).not.toBeInstanceOf(DbError);
+    expect(error).toMatchObject({ message: 'out of memory' });
+  });
+
+  // sql.js binds NULL for a text it has no memory to copy: a row SQLite refuses, or takes without it.
+  it.each([
+    ['kyc_notes', 'text'],
+    ['appointments', 'trigger_note'],
+  ])(
+    'no memory to copy a long %s.%s: throws, not refused, not lost',
+    async (table, column) => {
+      onTestFinished(() => void vi.restoreAllMocks());
+      const long = withRow(await smallBackup(), table, (row) => ({
+        ...row,
+        [column]: 'x'.repeat(9e6),
+      }));
+      const text = JSON.stringify(long);
+      const { sqlite } = await openDatabase();
+      vi.spyOn(WebAssembly.Memory.prototype, 'grow').mockImplementation(() => {
+        throw refused;
+      });
+      // Fills the memory SQLite has with texts of 4 MB, then gives one back: no room for 9 MB.
+      const held = [];
+      for (let full = false; !full;) {
+        const statement = sqlite.prepare(`SELECT ? IS NULL, ${held.length}`);
+        full = statement.get(['x'.repeat(4e6)])[0] === 1;
+        held.push(statement);
+      }
+      held[0]!.reset();
+
+      const error = await importBackup(text).catch((e: unknown) => e);
+      sqlite.close();
+      vi.restoreAllMocks();
+
+      expect(error).not.toBeInstanceOf(DbError);
+      expect(error).toMatchObject({ message: 'out of memory' });
+      await expect(importBackup(text)).resolves.toBeDefined();
+    },
+    SLOW,
+  );
+
+  it('JSON.parse out of memory on a good file: throws that error', async () => {
+    const text = exportBackup(await small());
+    onTestFinished(() => void vi.restoreAllMocks());
+    vi.spyOn(JSON, 'parse').mockImplementationOnce(() => {
+      throw refused;
+    });
+
+    await expect(importBackup(text)).rejects.toBe(refused);
+    expect(listTeams((await importBackup(text)).db)).toHaveLength(1);
   });
 });
 

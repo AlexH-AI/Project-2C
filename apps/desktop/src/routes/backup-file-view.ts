@@ -43,6 +43,26 @@ export const oversized = (file: { readonly size: number }): DbError | undefined 
   file.size > MAX_BACKUP_BYTES ? backupTooLarge() : undefined;
 
 /**
+ * The text of a file within that size. Bytes that are not UTF-8 are refused as a damaged file:
+ * `Blob.text` alone reads them as U+FFFD, and the names they were in would import with it (DR6-217).
+ * A text with a U+FFFD may also hold one the user typed, so only then is the file read again, by a
+ * decoder that tells the two apart. So is one that starts with FE or FF, as UTF-16 does and UTF-8
+ * never: Edge's `Blob.text` reads it. A failed read goes out as it is.
+ */
+export async function backupText(file: Blob): Promise<string> {
+  // Called as the file is picked, before any wait: the e2e cases that hold a read hold this one.
+  const text = await file.text();
+  const [first = 0] = new Uint8Array(await file.slice(0, 1).arrayBuffer());
+  if (first < 0xfe && !text.includes('\u{FFFD}')) return text;
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (error) {
+    throw error instanceof TypeError ? new DbError('BACKUP_INVALID') : error;
+  }
+}
+
+/**
  * The notice of a "Xuất backup" that failed. Data over the limit is never written, as no import
  * would read the file back (DR6-179): the sentence leads to the `.db` copies of `backups\`. Any
  * other failure asks to check the disk.

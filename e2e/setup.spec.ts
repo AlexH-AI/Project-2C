@@ -312,6 +312,24 @@ test('a file over 100 MB is refused unread at the data step, with the way for la
   expect(await page.evaluate(() => document.body.dataset.textCalls)).toBeUndefined();
 });
 
+test('a backup with one byte that is not UTF-8 is refused at the data step as damaged (DR6-217)', async ({
+  page,
+}) => {
+  const usd = await backupIn(page, 'USD');
+  const name = usd.buffer.indexOf('"name":"Horizon"');
+  expect(name).toBeGreaterThan(0);
+  usd.buffer[name + '"name":"'.length] = 0xff;
+  await gotoSetup(page);
+  await toUsdBackup(page);
+
+  await choose(page, 'Choose file…', usd);
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('The file is damaged or is not a backup of this app');
+  await expect(alert).toContainText('Nothing has changed.');
+  await expect(button(page, 'Get started')).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('going back keeps each step’s choice, the step shown is marked, and the whole setup goes by keys', async ({
   page,
 }) => {

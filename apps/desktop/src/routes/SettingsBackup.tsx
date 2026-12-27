@@ -10,7 +10,13 @@ import { useJobs, type BackgroundJobs, type RetryBlock } from '../shell/backgrou
 import { useCommand } from '../shell/palette-commands';
 import { useToast } from '../shell/Toasts';
 import { ALERT, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
-import { backupBlock, exportFailedText, oversized, refusedDialog } from './backup-file-view';
+import {
+  backupBlock,
+  backupText,
+  exportFailedText,
+  oversized,
+  refusedDialog,
+} from './backup-file-view';
 import { ConfirmButton } from './ConfirmWordDialog';
 import { currencyName } from './money-view';
 import { countsText, OpenFolderButton, StartOverDialog } from './SettingsDataFile';
@@ -179,7 +185,7 @@ export function BackupSection({ notice, told, onNotice }: DataNoticeProps<Backup
     if (tooLarge) return setRead(data, { refused: { name: file.name, error: tooLarge } });
     setReading(true);
     try {
-      const preview = await data.readBackup(await file.text());
+      const preview = await data.readBackup(await backupText(file));
       setRead(data, { chosen: { name: file.name, preview } });
     } catch (error) {
       // Only the file's own faults are refused (10b); a failing engine or read is not the file's.
