@@ -81,7 +81,7 @@ App từ chối file không đúng, hộp **Không nhập được file** nêu l
 | File hỏng hoặc không phải backup Heritas L-CRM | Chỉ nhận file `.p2cbackup` do Heritas L-CRM xuất. File từng được mở rồi lưu lại bằng chương trình khác cũng có thể bị từ chối: hãy dùng file xuất gốc |
 | File dùng tiền tệ khác dữ liệu đang mở (hộp nêu cả hai) | Một bộ dữ liệu chỉ có một tiền tệ. Bấm **Thiết lập lại…** ngay trong hộp ([Thiết lập lại từ đầu](#thiết-lập-lại-từ-đầu)), chọn tiền tệ của file ở bước Tiền tệ, rồi chọn file này ở bước Dữ liệu |
 
-App báo "Chưa nhập được backup. Dữ liệu hiện tại không bị đổi." (ở thiết lập: "Chưa đọc được file") thì lỗi ở máy, không phải ở file: giữ file lại. Báo ngay sau khi chọn file: thường do máy thiếu bộ nhớ, hay file không đọc được nữa (đã xóa, ổ đã rút); đóng bớt chương trình rồi chọn lại file; vẫn báo vậy thì đóng app, mở lại rồi thử lần nữa. (bản máy tính) Báo sau khi bấm nút thay dữ liệu: xem thêm ổ đĩa còn chỗ và thư mục `backups` có ghi được không.
+App báo "Chưa nhập được backup. Dữ liệu hiện tại không bị đổi." (ở thiết lập: "Chưa đọc được file") thì lỗi ở máy, không phải ở file: giữ file lại. Báo ngay sau khi chọn file: thường do máy thiếu bộ nhớ, hay file không đọc được nữa (đã xóa, ổ đã rút); đóng bớt chương trình rồi chọn lại file. (bản máy tính) Vẫn báo vậy thì đóng app, mở lại rồi thử lần nữa; báo sau khi bấm nút thay dữ liệu thì xem thêm ổ đĩa còn chỗ và thư mục `backups` có ghi được không. Ở thiết lập, thiếu bộ nhớ đúng lúc bấm **Bắt đầu** thì app báo "Chưa tạo được bộ dữ liệu", và dòng "Chi tiết kỹ thuật" ghi lỗi bộ nhớ (vd. `out of memory`), không phải lỗi ổ đĩa: đóng bớt chương trình rồi bấm lại.
 
 Trong lúc đang nhập, app không nhận thay đổi khác (xem [10. Khi có lỗi](10-su-co.md#đang-thay-toàn-bộ-dữ-liệu)).
 

@@ -69,8 +69,8 @@ describe('backupText', () => {
   });
 
   // Saved again by Windows PowerShell 5.1: Edge's `Blob.text` obeys the mark, Node's does not.
-  it('refuses as damaged a file in UTF-16, which Edge reads', async () => {
-    const file = new Blob([new Uint8Array([0xff, 0xfe, 0x7b, 0])]);
+  it.each([0xff, 0xfe])('refuses as damaged a file in UTF-16, first byte %i', async (first) => {
+    const file = new Blob([new Uint8Array([first])]);
     const inEdge = Object.assign(file, { text: () => Promise.resolve('{') });
     await expect(backupText(inEdge)).rejects.toMatchObject({ code: 'BACKUP_INVALID' });
   });
@@ -86,7 +86,8 @@ describe('backupText', () => {
   it('a read that fails goes out as it is, not as a damaged file', async () => {
     const gone = new DOMException('The file could not be read.', 'NotFoundError');
     const fails = () => Promise.reject(gone);
-    for (const failing of [{ text: fails }, { arrayBuffer: fails }]) {
+    const slice = () => Object.assign(new Blob(), { arrayBuffer: fails });
+    for (const failing of [{ text: fails }, { slice }, { arrayBuffer: fails }]) {
       const file = Object.assign(new Blob(['\u{FFFD}']), failing);
       await expect(backupText(file)).rejects.toBe(gone);
     }

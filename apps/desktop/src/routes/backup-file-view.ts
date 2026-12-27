@@ -50,8 +50,9 @@ export const oversized = (file: { readonly size: number }): DbError | undefined 
  * never: Edge's `Blob.text` reads it. A failed read goes out as it is.
  */
 export async function backupText(file: Blob): Promise<string> {
-  const [first = 0] = new Uint8Array(await file.slice(0, 1).arrayBuffer());
+  // Called as the file is picked, before any wait: the e2e cases that hold a read hold this one.
   const text = await file.text();
+  const [first = 0] = new Uint8Array(await file.slice(0, 1).arrayBuffer());
   if (first < 0xfe && !text.includes('\u{FFFD}')) return text;
   const bytes = await file.arrayBuffer();
   try {
