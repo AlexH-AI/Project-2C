@@ -268,7 +268,9 @@ export function CustomerFormDialog({
         data.run((db) => updateCustomerProfile(db, customer.id, profile, appLanguage()));
       } else {
         const record = { ...profile, stage, date: date.parsed.ok ? date.parsed.date : today };
-        onCreated?.(data.run((db) => createCustomer(db, record, appLanguage())));
+        // Apart from the call below, which skips its argument too with no `onCreated` (DR6-213).
+        const created = data.run((db) => createCustomer(db, record, appLanguage()));
+        onCreated?.(created);
       }
       onClose();
     } catch (error) {

@@ -1062,7 +1062,9 @@ test('the period of the toolbar gives the four numbers of the RM page at once', 
   expect(new Set(await tops()).size).toBe(2);
 });
 
-test('an RM in charge of no customer yet: the page says so, with a way to add one', async ({
+// DR6-213: the save runs with no caller waiting for the customer made. By the keyboard: the button
+// goes with the save, so the focus lands on the top of the list's card, not on the page.
+test('an RM in charge of no customer yet: the page says so, with a way to add one, listed once saved', async ({
   page,
 }) => {
   await addRm(page, 'Trần Hải Yến', 'Hừng Đông');
@@ -1075,10 +1077,53 @@ test('an RM in charge of no customer yet: the page says so, with a way to add on
   await expect(list.getByRole('row').nth(1)).toContainText(
     'KH hiện ở đây khi hồ sơ KH ghi RM này là RM phụ trách.',
   );
-  await list.getByRole('button', { name: '+ Khách hàng' }).click();
+  await list.getByRole('button', { name: '+ Khách hàng' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Khách hàng mới' });
   const assigned = dialog.getByRole('combobox', { name: 'RM phụ trách' });
   await expect(assigned.locator('option:checked')).toContainText('Trần Hải Yến');
+
+  const name = dialog.getByRole('textbox', { name: 'Họ tên' });
+  const save = dialog.getByRole('button', { name: 'Lưu KH' });
+  await pasteAsIs(name, 'An \uD83D');
+  await save.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('Chữ có ký tự không lưu được');
+
+  await name.fill('An Thử Nghiệm');
+  await save.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(list.getByRole('row')).toHaveCount(2);
+  const cells = list.getByRole('row').nth(1).getByRole('cell');
+  await expect(cells).toHaveText([/^An Thử Nghiệm/, 'N4', '', 'Chưa gặp', 'Chưa hẹn', '0']);
+  await expect(page.getByText('1 KH đang mở · 0 đã đóng')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Khách hàng phụ trách' })).toBeFocused();
+
+  await list.getByRole('link', { name: 'An Thử Nghiệm' }).click();
+  await expect(page.getByRole('region', { name: 'An Thử Nghiệm' })).toContainText(
+    'RM Trần Hải Yến',
+  );
+});
+
+test('a customer made on the RM page for another RM is saved for that RM; the page stays as it was', async ({
+  page,
+}) => {
+  await addRm(page, 'Trần Hải Yến', 'Hừng Đông');
+  await members(page, 'Hừng Đông').getByRole('link', { name: 'Trần Hải Yến' }).click();
+  const add = rmList(page).getByRole('button', { name: '+ Khách hàng' });
+  await add.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Khách hàng mới' });
+  await dialog.getByRole('textbox', { name: 'Họ tên' }).fill('An Thử Nghiệm');
+  const assigned = dialog.getByRole('combobox', { name: 'RM phụ trách' });
+  await assigned.selectOption({ index: 1 });
+  const [rm, team] = (await assigned.locator('option:checked').innerText()).split(' · ');
+  expect(rm).not.toBe('Trần Hải Yến');
+  await dialog.getByRole('button', { name: 'Lưu KH' }).press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(rmList(page)).toContainText('RM Trần Hải Yến chưa phụ trách KH nào');
+  await expect(add).toBeFocused();
+  await gotoScreen(page, '/#/customers');
+  await page.getByRole('combobox', { name: 'Tìm khách hàng' }).fill('An Thử Nghiệm');
+  await expect(page.getByRole('option')).toContainText(`An Thử Nghiệm – RM ${rm} – ${team}`);
 });
 
 // C2b (mockup search-rm-team.html #rm): a week by its shape, the strip read as one sentence.

@@ -13,6 +13,7 @@ import {
 import {
   Button,
   DataTable,
+  DialogFocusFallback,
   PeriodPill,
   Segmented,
   StateNote,
@@ -356,7 +357,7 @@ function RmPageBody({ id }: { id: string }) {
       </div>
       <section aria-labelledby="rm-page-list" className={`${CARD} flex flex-col gap-3`}>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="rm-page-list" className={HEADING}>
+          <h2 id="rm-page-list" tabIndex={-1} className={HEADING}>
             {t('rmPage.listTitle')}
           </h2>
           <span className="text-xs text-fg-3 tabular-nums">
@@ -417,7 +418,10 @@ function RmPageBody({ id }: { id: string }) {
           onSaved={() => setEditing(false)}
         />
       )}
-      {creating && <CustomerFormDialog defaultRmId={rm.id} onClose={() => setCreating(false)} />}
+      {/* The first customer saved takes away the button that opened the dialog (DR6-83). */}
+      <DialogFocusFallback value={() => document.getElementById('rm-page-list')}>
+        {creating && <CustomerFormDialog defaultRmId={rm.id} onClose={() => setCreating(false)} />}
+      </DialogFocusFallback>
     </>
   );
 }
