@@ -18,6 +18,7 @@ import { tauriStorage } from './data/tauri-storage';
 import { t } from './i18n';
 import { appLanguage, readStoredLanguage, setDataCurrency } from './i18n/language';
 import { blockReload } from './shell/block-reload';
+import { loadedAgain, pageWindow } from './shell/close-guard';
 import { platformMark, windowBackdrop } from './shell/platform';
 import { DEFAULT_ROUTE, routeToHash } from './shell/routes';
 import { startupErrorPage } from './shell/StartupError';
@@ -54,6 +55,12 @@ if (isTauri()) {
     document.documentElement.dataset.backdrop = backdrop;
   });
 }
+
+/** The exe's window; web mode has none. */
+const appWindow = isTauri() ? pageWindow(getCurrentWindow()) : undefined;
+// Loaded again, the page answers the window's X from here on. On the first load nothing listens
+// until the app shows, so the system closes the window without waiting for the page.
+if (loadedAgain(performance.getEntriesByType('navigation'))) appWindow?.listen();
 
 render(<p className="px-6 py-8 text-sm text-fg-2">{t('startup.loading')}</p>);
 
@@ -165,10 +172,14 @@ async function appOn(data: AppData): Promise<ReactNode> {
   // the setup's `finish`): their labels are read in it as they are drawn.
   document.documentElement.lang = appLanguage();
   const { App } = await import('./App');
-  shown = <App key={++opened} data={data} appWindow={isTauri() ? getCurrentWindow() : undefined} />;
+  shown = <App key={++opened} data={data} appWindow={appWindow} />;
   return withApp();
 }
 
 // The page names the data folder Rust chose, when it could choose one (review of PR 1348).
-const failed = async (error: unknown) => render(await startupErrorPage(error, storage));
+const failed = async (error: unknown) => {
+  // It tells to close the window, so it answers on any load (DR6-221).
+  appWindow?.listen();
+  render(await startupErrorPage(error, storage));
+};
 start().then(render, failed);

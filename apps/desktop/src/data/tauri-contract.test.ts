@@ -421,7 +421,8 @@ describe('the release configuration (DR6-12…14)', () => {
     // Tauri gives a capability to the windows it names, by label: the one window of the app.
     expect(tauriConf().app.windows.map(({ label }) => label)).toEqual(['main']);
     // Its whole object: `remote` would open it to web pages, another window would get it too.
-    // CloseGuard: `onCloseRequested` listens (and stops) for the close event, then `destroy`.
+    // CloseGuard: `onCloseRequested` listens for the close event (`pageWindow`, which never stops:
+    // `allow-unlisten` is the other half of that call), then `destroy`.
     // AppShell: `setTitle` names the window after the screen. The drag regions of macOS (VA5:
     // `data-tauri-drag-region`, Tauri's own script): `start_dragging` moves the window,
     // `internal_toggle_maximize` zooms it on a double click. Briefing print (E4, Issue 1704): on macOS
@@ -442,6 +443,21 @@ describe('the release configuration (DR6-12…14)', () => {
         'core:window:allow-internal-toggle-maximize',
       ],
     });
+  });
+
+  // ⌘Q on macOS (DR6-214). No Rust test can touch the menu (menu.rs says why), CI opens no app, and
+  // Tauri drops a shortcut it cannot read without a word.
+  it('has Quit in the macOS menu close the main window, as its red button does', () => {
+    const code = (file: string) => rust(file).replace(/^\s*\/\/.*$/gm, '');
+    // Windows would show a menu bar in the window: each mention in lib.rs is for macOS.
+    const lines = code('lib.rs').split('\n');
+    const above = lines.flatMap((line, i) => (/\bmenu\b/.test(line) ? [lines[i - 1]?.trim()] : []));
+    expect(above).toEqual(['#[cfg(target_os = "macos")]', '#[cfg(target_os = "macos")]']);
+    const menu = code('menu.rs');
+    expect(menu).toContain('Some("Cmd+Q")');
+    expect(menu).toMatch(/let Some\(window\) = app\.get_webview_window\("main"\) else/);
+    expect(menu).toContain('window.close()');
+    expect(menu).not.toContain('destroy()');
   });
 
   // The window of each system (VA5, ADR-0013 appendix 11/11/2026 §2, §3), in tauri.conf.json, as

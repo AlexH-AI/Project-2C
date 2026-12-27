@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPersistQueue } from '../data/persist-queue';
-import { askWhileFailed, closeAfterSaving, type CloseChoice } from './close-guard';
+import {
+  askWhileFailed,
+  closeAfterSaving,
+  loadedAgain,
+  pageWindow,
+  type CloseChoice,
+} from './close-guard';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -172,5 +178,74 @@ describe('closeAfterSaving', () => {
 
     expect(await askWhileFailed(saves, (answer) => shown.push(answer))).toBe('retry');
     expect(shown).toEqual([null]);
+  });
+});
+
+describe('pageWindow', () => {
+  /** Tauri's window: a request closes it when no one listens, or a listener does not prevent it. */
+  function tauriWindow() {
+    const listeners: ((request: { preventDefault(): void }) => Promise<void>)[] = [];
+    return {
+      listeners,
+      onCloseRequested: (listener: (typeof listeners)[number]) => {
+        listeners.push(listener);
+        return Promise.resolve(() => {});
+      },
+      destroy: () => Promise.resolve(),
+      setTitle: () => Promise.resolve(),
+      async closes() {
+        let closes = listeners.length === 0;
+        for (const listener of listeners) {
+          const preventDefault = vi.fn();
+          await listener({ preventDefault });
+          closes ||= preventDefault.mock.calls.length === 0;
+        }
+        return closes;
+      },
+    };
+  }
+  const hold = (request: { preventDefault(): void }) => {
+    request.preventDefault();
+    return Promise.resolve();
+  };
+
+  it('lets the window close while nothing answers, asks the answer set, and no more once it is taken back', async () => {
+    const win = tauriWindow();
+    const page = pageWindow(win);
+    page.listen();
+    expect(await win.closes()).toBe(true);
+    const takeBack = page.answerClose(hold);
+    expect(await win.closes()).toBe(false);
+    takeBack();
+    expect(await win.closes()).toBe(true);
+  });
+
+  it('listens once, however often asked, and not before', () => {
+    const win = tauriWindow();
+    const page = pageWindow(win);
+    expect(win.listeners).toHaveLength(0);
+    page.answerClose(hold)();
+    page.listen();
+    page.answerClose(hold);
+    page.listen();
+    expect(win.listeners).toHaveLength(1);
+  });
+
+  it('keeps the answer of the app there now when the one before takes its own back', async () => {
+    const win = tauriWindow();
+    const page = pageWindow(win);
+    const takeBack = page.answerClose(() => Promise.resolve());
+    page.answerClose(hold);
+    takeBack();
+    expect(await win.closes()).toBe(false);
+  });
+});
+
+describe('loadedAgain', () => {
+  it('tells every load but the first of the process, one the page cannot read included', () => {
+    expect(loadedAgain([{ type: 'navigate' }])).toBe(false);
+    expect(loadedAgain([{ type: 'reload' }])).toBe(true);
+    expect(loadedAgain([{ type: 'back_forward' }])).toBe(true);
+    expect(loadedAgain([])).toBe(true);
   });
 });

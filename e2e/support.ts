@@ -980,7 +980,16 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
     };
     const callbacks = new Map<number, (event: unknown) => unknown>();
     let nextId = 1;
-    let closeHandler: number | undefined;
+    /**
+     * The listeners for the close request as Tauri keeps them (tauri 2.11, event/listener.rs): their
+     * ids on the Rust side, which loading the page again leaves there, and what this page runs for
+     * each of its own.
+     */
+    const closeRows = (ids?: number[]) => {
+      if (ids) sessionStorage.setItem('exe-close-rows', JSON.stringify(ids));
+      return JSON.parse(sessionStorage.getItem('exe-close-rows') ?? '[]') as number[];
+    };
+    const closeListeners = new Map<number, (event: unknown) => unknown>();
     let backupGate: Promise<void> | undefined;
     let releaseBackup = () => {};
     let saveGate: Promise<void> | undefined;
@@ -1026,9 +1035,14 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
         exportGate = new Promise((resolve) => (releaseExports = resolve));
       },
       releaseExports: () => releaseExports(),
+      // Tauri's rule (manager/window.rs): with no listener kept the window closes at once; with one,
+      // of a page long gone too, it waits, and every listener of the page there now answers.
       requestClose() {
-        if (closeHandler === undefined) throw new Error('no close listener');
-        void callbacks.get(closeHandler)?.({ event: 'tauri://close-requested', id: 1 });
+        const ids = closeRows();
+        if (ids.length === 0) exe.events.push('closed');
+        for (const id of ids) {
+          void closeListeners.get(id)?.({ event: 'tauri://close-requested', id });
+        }
       },
     };
     const commands: Record<
@@ -1111,10 +1125,17 @@ export async function asExe(page: Page, { keepFile = false }: { keepFile?: boole
         return { content, promptTokens: 9, completionTokens: 1 };
       },
       'plugin:event|listen': (args) => {
-        if (args.event === 'tauri://close-requested') closeHandler = args.handler as number;
-        return nextId++;
+        if (args.event !== 'tauri://close-requested') return nextId++;
+        // Never the id of a row a page before this one left.
+        const id = Math.max(0, ...closeRows()) + 1;
+        closeRows([...closeRows(), id]);
+        closeListeners.set(id, callbacks.get(args.handler as number)!);
+        return id;
       },
-      'plugin:event|unlisten': () => null,
+      'plugin:event|unlisten': (args) => {
+        closeRows(closeRows().filter((id) => id !== args.eventId));
+        return null;
+      },
       'plugin:window|destroy': () => {
         exe.destroyed = true;
         exe.events.push('destroy');
@@ -1158,7 +1179,10 @@ interface Exe {
    */
   failSaves: boolean | string;
   destroyed: boolean;
-  /** In order: each `save` and `backup` that succeeded, and the `destroy` of the window. */
+  /**
+   * In order: each `save` and `backup` that succeeded, and the end of the window: `closed` by the
+   * system at once, as no page listened, or `destroy` called by the page.
+   */
   events: string[];
   /** The title bar, as the last `setTitle` named the window; `null` until then. */
   title: string | null;
@@ -1198,6 +1222,7 @@ interface Exe {
    */
   holdExports(): void;
   releaseExports(): void;
+  /** The window's X, or ⌘Q and the red button on macOS. */
   requestClose(): void;
 }
 declare global {
