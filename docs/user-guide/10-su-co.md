@@ -24,7 +24,7 @@ Lúc mở, app đọc file dữ liệu, kiểm tra file không hỏng, rồi sao
 
 ### Mở lại từ backup
 
-App giữ 10 bản sao lưu mới nhất trong thư mục `backups` của thư mục dữ liệu, tên dạng `project2c-s00000012-20260915-093000.db`: số sau `s` càng lớn là bản càng mới, phần sau là ngày giờ sao lưu.
+App giữ 10 bản sao lưu mới nhất trong thư mục `backups` của thư mục dữ liệu, tên dạng `project2c-s00000012-20260915-093000.db`: số sau `s` càng lớn là bản càng mới, phần sau là ngày giờ sao lưu. Mở lại từ một bản cũ thì bản đó được đổi sang số lớn nhất, ngày giờ giữ nguyên. Vì vậy bản có số lớn nhất là dữ liệu lúc app mở được gần nhất, hay ngay trước lần thay dữ liệu gần nhất; ngày giờ cho biết nội dung đó được sao lưu từ lúc nào.
 
 1. Đóng app.
 2. Mở thư mục `backups` của thư mục dữ liệu (Windows: File Explorer; macOS: Finder, bấm ⇧⌘G rồi dán đường dẫn), chọn bản có số lớn nhất.
