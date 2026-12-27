@@ -205,7 +205,7 @@ UI **không ghi thẳng vào bảng**; mọi thay đổi đi qua lệnh nghiệp
 ## 5. Lưu file và khởi động (ADR-0016)
 
 - **Exe**: `Project2C-data\project2c.db` cạnh exe.
-  1. Khởi động: lệnh Rust đọc file → sql.js mở. Có file → sao một bản vào `Project2C-data\backups\project2c-s<seq8>-YYYYMMDD-HHMMSS.db` (`seq` = thứ tự sao lưu, không lấy từ đồng hồ — T-056 #90; ngày giờ = lúc nội dung được chép), giữ 10 bản mới nhất theo `seq`, file trùng nội dung với một bản đã có thì không chép mà dùng lại bản đó (nhiều bản trùng: bản có `seq` lớn nhất trong số đó); bản đó chưa phải bản mới nhất thì đổi tên sang `seq` kế tiếp, giữ ngày giờ (không đổi tên được thì chép bản mới), nên bản app báo tên luôn là bản mới nhất (DR6-215) → chạy migration còn thiếu.
+  1. Khởi động: lệnh Rust đọc file → sql.js mở. Có file → sao một bản vào `Project2C-data\backups\project2c-s<seq8>-YYYYMMDD-HHMMSS.db` (`seq` = thứ tự sao lưu, không lấy từ đồng hồ — T-056 #90; ngày giờ = lúc nội dung được chép), giữ 10 bản mới nhất theo `seq` (bản không xóa được thì bỏ qua, hai bản mới nhất không bao giờ bị xóa), file trùng nội dung với một bản đã có thì không chép mà dùng lại bản đó (nhiều bản trùng: bản có `seq` lớn nhất trong số đó); bản đó chưa phải bản mới nhất thì đổi tên sang `seq` kế tiếp, giữ ngày giờ (không đổi tên được thì chép bản mới), nên bản app báo tên luôn là bản mới nhất (DR6-215) → chạy migration còn thiếu.
   2. Chưa có file (lần đầu) → tạo DB, chạy migration, **nạp dữ liệu giả lập** (§7).
   3. Sau mỗi transaction thành công: `export()` → lệnh Rust ghi `.tmp` rồi đổi tên. Các lần ghi xếp hàng tuần tự; ghi lỗi → cảnh báo trên UI, dữ liệu vẫn trong bộ nhớ, thử lại ở lần ghi sau.
 - **Web** (`dev:web`, Playwright): DB trong bộ nhớ, migration + seed mỗi lần mở trang, không lưu.

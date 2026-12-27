@@ -31,7 +31,7 @@ App giữ 10 bản sao lưu mới nhất trong thư mục `backups` của thư m
 3. Chép bản đó ra thư mục dữ liệu (cạnh thư mục `backups`), đổi tên thành `project2c.db` (thay file đang lỗi; nếu muốn giữ file lỗi để gửi người hỗ trợ, đổi tên nó trước).
 4. Mở app.
 
-Lúc mở, app chỉ chép file vào `backups` khi đã đọc được và kiểm tra không hỏng, nên bản mới nhất thường dùng được. Bản đó vẫn báo lỗi thì lặp lại với bản liền trước, rồi các bản cũ hơn. Mỗi bản thiếu các thay đổi làm sau lúc nó được chép.
+Lúc mở, app chỉ chép file vào `backups` khi đã đọc được và kiểm tra không hỏng, nên bản mới nhất thường dùng được. Bản đó vẫn báo lỗi thì lặp lại với bản liền trước, rồi các bản cũ hơn, bỏ qua bản đã thử. Mỗi bản thiếu các thay đổi làm sau lúc nó được chép.
 
 Cùng cách này dùng để lấy lại dữ liệu trước một lần **Nhập backup** hay **Nạp lại** dữ liệu giả lập.
 

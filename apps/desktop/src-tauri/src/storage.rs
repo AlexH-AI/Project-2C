@@ -265,10 +265,10 @@ fn copy_to_backups(
     flush: impl FnOnce(&fs::File) -> io::Result<()>,
 ) -> io::Result<String> {
     if let Some(name) = find_copy(backups, bytes).and_then(|name| as_newest(backups, name)) {
-        prune_backups(backups, KEEP_BACKUPS, Some(&name));
+        prune_backups(backups, KEEP_BACKUPS);
         return Ok(name);
     }
-    prune_backups(backups, KEEP_BACKUPS - 1, None);
+    prune_backups(backups, KEEP_BACKUPS - 1);
     let name = backup_name(next_seq(backups)?, stamp);
     write_atomic_with(backups, &name, bytes, flush)?;
     Ok(name)
@@ -563,10 +563,9 @@ fn find_copy(backups: &Path, bytes: &[u8]) -> Option<String> {
         .find(|name| has_same_bytes(&backups.join(name), bytes).unwrap_or(false))
 }
 
-/// Gives the copy `name` the next number unless it is the newest already, so that it outlives the
-/// older ones like a copy just written (DR6-215), and keeps its stamp; returns its name. `None`
-/// when it cannot be renamed (another program holds it, Finder's "Locked"): a new copy is written
-/// then, since the old name would be among the next ones pruned.
+/// Gives the copy `name` the next number, keeping its stamp, unless it is the newest already, so
+/// that it lasts like a copy just written (DR6-215); returns its name. `None` when it cannot be
+/// renamed (another program holds it, Finder's "Locked"): the old name would be pruned too soon.
 fn as_newest(backups: &Path, name: String) -> Option<String> {
     if backup_names(backups).ok()?.last() == Some(&name) {
         return Some(name);
@@ -594,13 +593,14 @@ fn has_same_bytes(path: &Path, bytes: &[u8]) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Deletes the oldest backups until `count` remain, never `keep` (the copy reused).
+/// Deletes the oldest backups until `count` remain, never the two newest: the copy reported last,
+/// and the newest before it, whose data may be in no other file.
 /// Best effort, so it never blocks startup: a backup another program holds open stays, and a
 /// later start tries again.
-fn prune_backups(backups: &Path, count: usize, keep: Option<&str>) {
+fn prune_backups(backups: &Path, count: usize) {
     let names = backup_names(backups).unwrap_or_default();
     let mut excess = names.len().saturating_sub(count);
-    for name in names.iter().filter(|name| Some(name.as_str()) != keep) {
+    for name in names.iter().rev().skip(2).rev() {
         if excess == 0 {
             break;
         }
@@ -966,8 +966,32 @@ mod tests {
     }
 
     #[test]
+    fn going_back_to_an_old_copy_keeps_the_newest_when_the_older_ones_cannot_go() {
+        // The data the user goes back from is in no other file. Nine older copies are held: the
+        // one put back is one of them (copied again), then a free one (renumbered).
+        for (put_back, newest) in [("day 12", "day 19"), ("day 19", "latest")] {
+            let dir = temp_dir();
+            ten_backups(&dir);
+            let backups = dir.join(BACKUP_DIR);
+            let mut older: Vec<PathBuf> = names(&backups).iter().map(|n| backups.join(n)).collect();
+            older.pop();
+            let held: Vec<_> = older.iter().map(|path| pinned(path)).collect();
+            for data in [newest, put_back] {
+                save(&dir, &db(data)).unwrap();
+                backup(&dir, "20260928-080000").unwrap();
+            }
+            drop(held);
+            let kept = names(&backups)
+                .iter()
+                .any(|name| fs::read(backups.join(name)).unwrap() == db(newest));
+            assert!(kept, "{newest} is gone after going back to {put_back}");
+        }
+    }
+
+    #[test]
     fn a_prune_that_can_delete_no_other_backup_leaves_the_copy_just_reused() {
         // Eleven copies, all but the one reused held: the newest, then the oldest (renumbered).
+        // Still there after the next start too, on other data.
         for reused in [10, 0] {
             let dir = temp_dir();
             ten_backups(&dir);
@@ -980,8 +1004,10 @@ mod tests {
             save(&dir, &data).unwrap();
             let held: Vec<_> = others.iter().map(|path| pinned(path)).collect();
             let copy = backup(&dir, "20260928-080000").unwrap();
-            drop(held);
             assert_eq!(names(&backups).len(), 11);
+            save(&dir, &db("next start")).unwrap();
+            backup(&dir, "20260929-080000").unwrap();
+            drop(held);
             assert_eq!(fs::read(backups.join(copy)).unwrap(), data);
         }
     }
@@ -1154,7 +1180,7 @@ mod tests {
         let backups = dir.join(BACKUP_DIR);
         fs::create_dir_all(backups.join("project2c-20260101-000000.db")).unwrap();
         let foreign = [
-            // Named before write order existed (R2-02: no longer read as backups).
+            // Named before the numbers existed (R2-02: no longer read as backups).
             "project2c-20260101-080000.db",
             "project2c-000-important.db",
             "project2c-notes.db",
