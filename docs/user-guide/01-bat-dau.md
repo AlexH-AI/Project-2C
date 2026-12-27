@@ -154,6 +154,8 @@ Bản web ghi "Bản web — dữ liệu chỉ trong trình duyệt, mất khi t
 
 Đóng app lúc sidebar ghi "Đang lưu…" thì app chờ lưu xong rồi mới đóng, kể cả khi đang nạp lại, nhập backup hay dọn sạch Thùng rác: dữ liệu mới vào file đủ.
 
+Trên macOS, ⌘Q và **Quit Heritas L-CRM** ở menu của app cũng như đóng cửa sổ: app chờ lưu xong, và hỏi khi còn thay đổi chưa lưu được. Quit ở Dock, đăng xuất và tắt máy (trên Windows: đăng xuất và tắt máy) thì app thoát ngay, không chờ, không hỏi: xem sidebar ghi "Đã lưu" rồi hãy làm. App trên macOS không phản hồi thì dùng Quit ở Dock hay Force Quit.
+
 ### Khi app chưa lưu được (bản máy tính)
 
 Nếu file dữ liệu đang bị chương trình khác giữ (phần mềm diệt virus, đồng bộ đám mây…), một dải cảnh báo hiện ở đầu màn:

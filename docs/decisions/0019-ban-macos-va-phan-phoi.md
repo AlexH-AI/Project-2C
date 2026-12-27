@@ -308,3 +308,7 @@ Khi ra Issue đợt 3, Owner chốt ngày 15/11/2026 ("Dừng ở review (Recomm
 ## Phụ lục — MacBook không làm máy dev thứ 3 (25/12/2026, #2113)
 
 Owner bỏ việc dựng MacBook làm máy dev, Mac-8 ([comment](https://github.com/AlexH-AI/Project-2C/issues/2113#issuecomment-8071262464)). Gạch "Macbook sẽ là dev machine thứ 3" của §1 hết hiệu lực; ở "Hệ quả", Mac-8 không làm nữa và `CLAUDE.md` giữ mục hai máy. Bản macOS, cách build bằng CI và nghiệm thu `NT-MAC` không đổi.
+
+## Phụ lục — ⌘Q đi đường của nút đỏ (27/12/2026, T-701 #2125)
+
+Owner chọn Q2 (a) của deep review lượt 7 (#2120, DR6-214): menu vẫn là menu mặc định của Tauri, riêng mục Quit (⌘Q) là của app và gửi yêu cầu đóng cho cửa sổ, nên app chờ lưu và hỏi như khi bấm nút đỏ (`apps/desktop/src-tauri/src/menu.rs`). Giới hạn đã biết: Quit ở Dock, đăng xuất và tắt máy vẫn thoát ngay, không chờ, không hỏi; muốn chặn thì phải tự nối vào macOS, thêm một thư viện trực tiếp (G4). Trang bị treo thì ⌘Q không đóng app, như nút đỏ: dùng Quit ở Dock hay Force Quit.

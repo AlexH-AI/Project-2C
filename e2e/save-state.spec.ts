@@ -5,6 +5,7 @@ import {
   createKycCustomer,
   discoveryFacts,
   discoveryOutput,
+  gotoSetup,
   lowestContrast,
   panelOf,
   pressButton,
@@ -331,4 +332,80 @@ test('closing the exe during Nạp lại waits for the new data to be saved, say
   await expect
     .poll(async () => (await events(page)).slice(before))
     .toEqual(['backup', 'save', 'destroy']);
+});
+
+// Tauri keeps the close listener of a page the app loads again, so the page there now must answer
+// from its start (DR6-221). These read whether the page was loaded again: the machine's clock.
+test.describe('closing the exe around a page loaded again', () => {
+  test.use({ machineClock: true });
+
+  /** Settings → Ngôn ngữ / Language: a click loads the page again, `db_open` then as `open`. */
+  async function changeLanguage(page: Page, open?: 'refused' | 'held') {
+    await asExe(page);
+    await page.goto('/#/settings/language');
+    await expect(saveState(page)).toHaveText(/^Đã lưu/);
+    if (open) {
+      await page.addInitScript((open) => {
+        type Invoke = (command: string, ...rest: unknown[]) => Promise<unknown>;
+        const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+          .__TAURI_INTERNALS__;
+        const invoke = internals.invoke.bind(internals);
+        internals.invoke = async (command, ...rest) => {
+          if (command !== 'db_open') return invoke(command, ...rest);
+          if (open === 'held') await new Promise(() => {});
+          throw 'ACCESS_DENIED';
+        };
+        // The page of a start that failed answers whatever the page takes the load for: how
+        // WKWebView names a load was never read.
+        if (open === 'refused') {
+          performance.getEntriesByType = () => [
+            { type: 'navigate' } as PerformanceNavigationTiming,
+          ];
+        }
+      }, open);
+    }
+    await page.getByRole('radio', { name: /^English/ }).click();
+  }
+
+  test('the page of a start that failed closes the window', async ({ page }) => {
+    await changeLanguage(page, 'refused');
+    await expect(
+      page.getByRole('heading', { name: 'The app may not write to the data folder' }),
+    ).toBeVisible();
+    await page.evaluate(() => window.exe.requestClose());
+    await expect.poll(() => events(page)).toEqual(['destroy']);
+  });
+
+  test('so does the page still opening the data', async ({ page }) => {
+    await changeLanguage(page, 'held');
+    await expect(page.getByText('Opening the data…')).toBeVisible();
+    await page.evaluate(() => window.exe.requestClose());
+    await expect.poll(() => events(page)).toEqual(['destroy']);
+  });
+
+  test('the app, once there, still waits for the save, and closes once', async ({ page }) => {
+    await changeLanguage(page);
+    // Back to Vietnamese: loaded again twice.
+    await page.getByRole('radio', { name: /^Tiếng Việt/ }).click();
+    await expect(saveState(page)).toHaveText(/^Đã lưu/);
+    await page.getByRole('link', { name: 'Team & nhân sự' }).click();
+    await page.evaluate(() => window.exe.holdSaves());
+    await addTeam(page, 'Bình Minh 2');
+    const before = await events(page);
+
+    await page.evaluate(() => window.exe.requestClose());
+    await expect(saveState(page)).toHaveText('Đang lưu…');
+    expect(await events(page)).toEqual(before);
+    await page.evaluate(() => window.exe.releaseSaves());
+    await expect.poll(() => events(page)).toEqual([...before, 'save', 'destroy']);
+  });
+
+  test('on the first load of the process the system closes the setup, not the page', async ({
+    page,
+  }) => {
+    await asExe(page);
+    await gotoSetup(page);
+    await page.evaluate(() => window.exe.requestClose());
+    expect(await events(page)).toEqual(['closed']);
+  });
 });

@@ -3,14 +3,18 @@ import { Button, Dialog } from '@p2c/ui';
 import { useAppData, useSaveStatus } from '../data/AppDataContext';
 import { saveFailure } from '../data/tauri-storage';
 import { t } from '../i18n';
-import { askWhileFailed, closeAfterSaving, type CloseChoice } from './close-guard';
+import {
+  askWhileFailed,
+  closeAfterSaving,
+  type CloseAnswer,
+  type CloseChoice,
+} from './close-guard';
 import { SAVE_FAILED } from './SaveWarning';
 
-/** The exe window as far as closing it and its title go; Tauri's `Window` fits it. */
+/** The exe window as far as closing it and its title go (`pageWindow`). */
 export interface AppWindow {
-  onCloseRequested(
-    handler: (event: { preventDefault(): void }) => Promise<void>,
-  ): Promise<() => void>;
+  /** Has `answer` answer each request to close it, until the function returned is called. */
+  answerClose(answer: CloseAnswer): () => void;
   destroy(): Promise<void>;
   /** The title bar, which does not follow the page's title (Tauri 2). */
   setTitle(title: string): Promise<void>;
@@ -22,9 +26,9 @@ export interface AppWindow {
  * the question to be answered or dismissed. Once `close` is over with the window still there, the
  * question left unanswered or closing failed (review of PR 125), the next click tries again.
  */
-export function closeRequests(close: () => Promise<void>) {
+export function closeRequests(close: () => Promise<void>): CloseAnswer {
   let closing = false;
-  return async (event: { preventDefault(): void }) => {
+  return async (event) => {
     event.preventDefault();
     if (closing) return;
     closing = true;
@@ -46,27 +50,18 @@ export function CloseGuard({ appWindow }: { appWindow: AppWindow }) {
   const { error } = useSaveStatus();
   const [answer, setAnswer] = useState<((choice: CloseChoice) => void) | null>(null);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let gone = false;
-    void appWindow
-      .onCloseRequested(
+  useEffect(
+    () =>
+      appWindow.answerClose(
         closeRequests(() =>
           closeAfterSaving(saves, {
             ask: () => askWhileFailed(saves, (choose) => setAnswer(() => choose)),
             close: () => appWindow.destroy(),
           }),
         ),
-      )
-      .then((stop) => {
-        if (gone) stop();
-        else unlisten = stop;
-      });
-    return () => {
-      gone = true;
-      unlisten?.();
-    };
-  }, [appWindow, saves]);
+      ),
+    [appWindow, saves],
+  );
 
   if (!answer) return null;
   return <CloseDialog error={error} onChoose={answer} />;

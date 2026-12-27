@@ -6,6 +6,8 @@
 // (`async`).
 
 mod ai;
+#[cfg(target_os = "macos")]
+mod menu;
 mod platform;
 mod storage;
 mod window;
@@ -199,7 +201,11 @@ fn open_chatgpt() -> Result<(), ai::AiError> {
 pub fn run() {
     let mut context = tauri::generate_context!();
     window::fit_to_this_system(context.config_mut());
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Not on Windows: a menu there is a bar in the window.
+    #[cfg(target_os = "macos")]
+    let builder = menu::attach(builder);
+    builder
         .invoke_handler(tauri::generate_handler![
             db_open,
             db_save,
