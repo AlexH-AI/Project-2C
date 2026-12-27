@@ -68,6 +68,13 @@ describe('backupText', () => {
     await expect(backupText(file)).rejects.toMatchObject({ code: 'BACKUP_INVALID' });
   });
 
+  // Saved again by Windows PowerShell 5.1: Edge's `Blob.text` obeys the mark, Node's does not.
+  it('refuses as damaged a file in UTF-16, which Edge reads', async () => {
+    const file = new Blob([new Uint8Array([0xff, 0xfe, 0x7b, 0])]);
+    const inEdge = Object.assign(file, { text: () => Promise.resolve('{') });
+    await expect(backupText(inEdge)).rejects.toMatchObject({ code: 'BACKUP_INVALID' });
+  });
+
   it.each(['Hừng Đông · Nguyễn Ánh 🌅', 'S\u{FFFD}o Mai, as typed'])(
     'reads %s as it was written, without the BOM a file may start with',
     async (text) => {
@@ -78,19 +85,18 @@ describe('backupText', () => {
 
   it('a read that fails goes out as it is, not as a damaged file', async () => {
     const gone = new DOMException('The file could not be read.', 'NotFoundError');
-    const unread = { text: () => Promise.reject(gone), arrayBuffer: () => Promise.reject(gone) };
-    await expect(backupText(unread)).rejects.toBe(gone);
-    const second = { ...unread, text: () => Promise.resolve('\u{FFFD}') };
-    await expect(backupText(second)).rejects.toBe(gone);
+    const fails = () => Promise.reject(gone);
+    for (const failing of [{ text: fails }, { arrayBuffer: fails }]) {
+      const file = Object.assign(new Blob(['\u{FFFD}']), failing);
+      await expect(backupText(file)).rejects.toBe(gone);
+    }
   });
 
   it('no memory to decode goes out as it is, not as a damaged file', async () => {
     const refused = new RangeError('Array buffer allocation failed');
     // `Blob.text` of Node decodes with a TextDecoder too: the text is given, so that only ours fails.
-    const file = {
-      text: () => Promise.resolve('\u{FFFD}'),
-      arrayBuffer: () => new Blob(['\u{FFFD}']).arrayBuffer(),
-    };
+    const text = () => Promise.resolve('\u{FFFD}');
+    const file = Object.assign(new Blob(['\u{FFFD}']), { text });
     onTestFinished(() => void vi.restoreAllMocks());
     vi.spyOn(TextDecoder.prototype, 'decode').mockImplementation(() => {
       throw refused;

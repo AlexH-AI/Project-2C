@@ -46,11 +46,13 @@ export const oversized = (file: { readonly size: number }): DbError | undefined 
  * The text of a file within that size. Bytes that are not UTF-8 are refused as a damaged file:
  * `Blob.text` alone reads them as U+FFFD, and the names they were in would import with it (DR6-217).
  * A text with a U+FFFD may also hold one the user typed, so only then is the file read again, by a
- * decoder that tells the two apart. A failed read goes out as it is.
+ * decoder that tells the two apart. So is one that starts with FE or FF, as UTF-16 does and UTF-8
+ * never: Edge's `Blob.text` reads it. A failed read goes out as it is.
  */
-export async function backupText(file: Pick<Blob, 'text' | 'arrayBuffer'>): Promise<string> {
+export async function backupText(file: Blob): Promise<string> {
+  const [first = 0] = new Uint8Array(await file.slice(0, 1).arrayBuffer());
   const text = await file.text();
-  if (!text.includes('\u{FFFD}')) return text;
+  if (first < 0xfe && !text.includes('\u{FFFD}')) return text;
   const bytes = await file.arrayBuffer();
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);

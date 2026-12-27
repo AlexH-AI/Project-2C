@@ -405,7 +405,7 @@ test('refuses a backup with a date that does not exist, keeping the current data
 });
 
 // DR6-217: it was read with U+FFFD in place of the byte, and offered to import.
-test('refuses a backup with one byte that is not UTF-8, keeping the current data', async ({
+test('refuses a backup with one byte that is not UTF-8, or in UTF-16, keeping the current data', async ({
   page,
 }) => {
   await page.goto('/#/settings');
@@ -415,13 +415,17 @@ test('refuses a backup with one byte that is not UTF-8, keeping the current data
   expect(name).toBeGreaterThan(0);
   damaged[name + '"name":"'.length] = 0xff;
 
-  await chooseFile(page, exported.name, damaged);
+  // The whole file in UTF-16, too: Edge's `Blob.text` reads it.
+  const utf16 = Buffer.from(`\u{FEFF}${exported.text}`, 'utf16le');
 
-  const dialog = page.getByRole('dialog', { name: 'Không nhập được file' });
-  await expect(dialog.getByRole('alert')).toContainText(
-    'File hỏng hoặc không phải backup Heritas L-CRM',
-  );
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+  for (const file of [damaged, utf16]) {
+    await chooseFile(page, exported.name, file);
+    const dialog = page.getByRole('dialog', { name: 'Không nhập được file' });
+    await expect(dialog.getByRole('alert')).toContainText(
+      'File hỏng hoặc không phải backup Heritas L-CRM',
+    );
+    await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+  }
   await nav(page, 'Team & nhân sự');
   await expect(teamList(page).getByRole('button', { name: 'Bình Minh' })).toBeVisible();
 });

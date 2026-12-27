@@ -132,7 +132,8 @@ export function SetupScreen({ setup, stored, machine, onOpen, restart }: SetupSc
     try {
       result = { ok: true, preview: await setup.checkBackup(file.text ?? '', file.checkedFor) };
     } catch (error) {
-      result = { ok: false, error };
+      // The machine's as text: on screen, the error itself keeps what the import had read in memory.
+      result = { ok: false, error: error instanceof DbError ? error : String(error) };
     }
     setState((now) => withFile(now, { ...file, result }));
   };

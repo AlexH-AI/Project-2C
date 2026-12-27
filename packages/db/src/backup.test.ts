@@ -1108,34 +1108,38 @@ describe('importBackup — what the machine fails at is not a damaged file', () 
   it.each([
     ['kyc_notes', 'text'],
     ['appointments', 'trigger_note'],
-  ])('no memory to copy a long %s.%s: throws, not refused, not lost', async (table, column) => {
-    onTestFinished(() => void vi.restoreAllMocks());
-    const long = withRow(await smallBackup(), table, (row) => ({
-      ...row,
-      [column]: 'x'.repeat(9e6),
-    }));
-    const text = JSON.stringify(long);
-    const { sqlite } = await openDatabase();
-    vi.spyOn(WebAssembly.Memory.prototype, 'grow').mockImplementation(() => {
-      throw refused;
-    });
-    // Fills the memory SQLite has with texts of 4 MB, then gives one back: no room for 9 MB.
-    const held = [];
-    for (let full = false; !full;) {
-      const statement = sqlite.prepare(`SELECT ? IS NULL, ${held.length}`);
-      full = statement.get(['x'.repeat(4e6)])[0] === 1;
-      held.push(statement);
-    }
-    held[0]!.reset();
+  ])(
+    'no memory to copy a long %s.%s: throws, not refused, not lost',
+    async (table, column) => {
+      onTestFinished(() => void vi.restoreAllMocks());
+      const long = withRow(await smallBackup(), table, (row) => ({
+        ...row,
+        [column]: 'x'.repeat(9e6),
+      }));
+      const text = JSON.stringify(long);
+      const { sqlite } = await openDatabase();
+      vi.spyOn(WebAssembly.Memory.prototype, 'grow').mockImplementation(() => {
+        throw refused;
+      });
+      // Fills the memory SQLite has with texts of 4 MB, then gives one back: no room for 9 MB.
+      const held = [];
+      for (let full = false; !full;) {
+        const statement = sqlite.prepare(`SELECT ? IS NULL, ${held.length}`);
+        full = statement.get(['x'.repeat(4e6)])[0] === 1;
+        held.push(statement);
+      }
+      held[0]!.reset();
 
-    const error = await importBackup(text).catch((e: unknown) => e);
+      const error = await importBackup(text).catch((e: unknown) => e);
+      sqlite.close();
+      vi.restoreAllMocks();
 
-    expect(error).not.toBeInstanceOf(DbError);
-    expect(error).toMatchObject({ message: 'out of memory' });
-    sqlite.close();
-    vi.restoreAllMocks();
-    await expect(importBackup(text)).resolves.toBeDefined();
-  });
+      expect(error).not.toBeInstanceOf(DbError);
+      expect(error).toMatchObject({ message: 'out of memory' });
+      await expect(importBackup(text)).resolves.toBeDefined();
+    },
+    SLOW,
+  );
 
   it('JSON.parse out of memory on a good file: throws that error', async () => {
     const text = exportBackup(await small());
