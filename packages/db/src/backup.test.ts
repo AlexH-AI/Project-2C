@@ -1125,8 +1125,12 @@ describe('importBackup — what the machine fails at is not a damaged file', () 
       const held = [];
       for (let full = false; !full;) {
         const statement = sqlite.prepare(`SELECT ? IS NULL, ${held.length}`);
-        full = statement.get(['x'.repeat(4e6)])[0] === 1;
         held.push(statement);
+        try {
+          full = statement.get(['x'.repeat(4e6)])[0] === 1;
+        } catch {
+          full = true;
+        }
       }
       held[0]!.reset();
 

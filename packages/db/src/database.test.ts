@@ -2,8 +2,9 @@ import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import initSqlJs, { type Database as SqlJsDatabase } from 'sql.js';
 import { describe, expect, it, onTestFinished, vi, type Mock } from 'vitest';
 import journal from '../migrations/meta/_journal.json';
-import { listAppointments } from './appointments';
-import { listCustomers } from './customers';
+import { listAppointments, scheduleAppointment } from './appointments';
+import { selectRows } from './common';
+import { createCustomer, listCustomers } from './customers';
 import { openDatabase, type Database } from './database';
 import { DbError } from './errors';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS } from './migrations';
@@ -26,6 +27,7 @@ import {
   teamTargets,
 } from './schema';
 import { createTeam, listTeams, updateTeam } from './team';
+import { d, setup } from './test-support';
 
 function tableNames(db: Awaited<ReturnType<typeof openDatabase>>): string[] {
   const rows = db.sqlite.exec(
@@ -251,6 +253,35 @@ function noRoomForAFile(refused = (bytes: number) => bytes > 50_000, made: Uint8
   };
   vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, { construct }));
   return ask;
+}
+
+/**
+ * The memory of SQLite, one for every database. `fill` stops its growth and leaves `free` blocks of
+ * 16 KB, no two side by side: room to work in, not for a longer text; 0 leaves nothing at all.
+ */
+async function sqliteMemory() {
+  type Heap = { _malloc(bytes: number): number; _free(at: number): void };
+  const { _malloc, _free } = (await initSqlJs()) as unknown as Heap;
+  const grow = vi.spyOn(WebAssembly.Memory.prototype, 'grow');
+  const held: number[] = [];
+  const giveBack = () => {
+    grow.mockRestore();
+    for (const at of held.splice(0)) _free(at);
+  };
+  onTestFinished(giveBack);
+  const take = (bytes: number) => {
+    for (let at = _malloc(bytes); at; at = _malloc(bytes)) held.push(at);
+  };
+  const fill = (free: number) => {
+    grow.mockImplementation(() => {
+      throw OUT_OF_MEMORY;
+    });
+    take(16_000);
+    const apart = Array.from({ length: free }, (_, n) => held.splice(-2 * n - 2, 1)[0]!);
+    take(free ? 1000 : 1);
+    for (const at of apart) _free(at);
+  };
+  return { fill, giveBack };
 }
 
 /** Memory runs out once sql.js copies the file of `db`, not before; `then` runs as it failed. */
@@ -517,6 +548,7 @@ describe('a write out of memory', () => {
   // SQLite cuts a file longer than its data once COMMIT is done, into a new array (review of #2097).
   it('after a large nested transaction undone, saves what COMMIT did or changes nothing', async () => {
     const { db, persist, saveFailed } = await opened();
+    let inner: unknown;
     const error = errorFrom(() =>
       db.transaction(() => {
         db.sqlite.run("UPDATE teams SET name = 'B'");
@@ -524,11 +556,12 @@ describe('a write out of memory', () => {
           db.sqlite.run('CREATE TABLE t AS SELECT zeroblob(3e6)');
           throw new Error('boom');
         };
-        expect(() => db.transaction(undone)).toThrow('boom');
+        inner = errorFrom(() => db.transaction(undone));
         noRoomForAFile(() => true);
       }),
     );
 
+    expect(inner).toEqual(new Error('boom'));
     expect(saveFailed).toHaveBeenCalledTimes(error ? 0 : 1);
     await goesOn(db, persist, [error ? 'A' : 'B']);
   });
@@ -538,14 +571,15 @@ describe('a write out of memory', () => {
     ['throws after it', new Error('boom')],
   ])('in a nested transaction undoes the outer one too, whatever that %s', async (_, other) => {
     const { db, persist } = await opened();
+    const inner: unknown[] = [];
     const outer = () =>
       db.transaction(() => {
         createTeam(db, { name: 'B' });
         noRoomForAFile(() => true);
         const write = () => db.sqlite.run('CREATE TABLE t AS SELECT 1');
-        expect(errorFrom(() => db.transaction(write))).toBe(OUT_OF_MEMORY);
+        inner.push(errorFrom(() => db.transaction(write)));
         // Again: SQLite undoes the transaction opened for what comes after the first error, too.
-        expect(errorFrom(write)).toEqual(new Error('still out of memory'));
+        inner.push(errorFrom(write));
         vi.unstubAllGlobals();
         db.sqlite.run("UPDATE teams SET name = 'C' WHERE name = 'A'");
         if (other) throw other;
@@ -553,6 +587,81 @@ describe('a write out of memory', () => {
 
     expect(errorFrom(outer)).toBe(OUT_OF_MEMORY);
 
+    expect(inner[0]).toBe(OUT_OF_MEMORY);
+    expect(inner[1]).toEqual(new Error('still out of memory'));
+    expect(persist).not.toHaveBeenCalled();
+    await goesOn(db, persist, ['A']);
+  });
+
+  // The memory of SQLite, not that of its files. sql.js binds NULL for a text it has no memory to
+  // copy, and says nothing: the note was lost, the appointment saved (T-710).
+  it.each([
+    [9e6, 40],
+    [20_000, 40],
+    [20_000, 0],
+  ])('of a text of %s characters, %s blocks free: throws and changes nothing', async (n, free) => {
+    const { db, persist, rm } = await setup();
+    const lan = createCustomer(db, { name: 'Lan', rmId: rm.id, stage: 'N3', date: d(1, 9) });
+    persist.mockClear();
+    const triggerNote = 'x'.repeat(n);
+    const booking = { customerId: lan.id, rmId: rm.id, date: d(28, 9), triggerNote };
+    const schedule = () => scheduleAppointment(db, { ...booking, triggerType: 'OTHER' });
+    const { fill, giveBack } = await sqliteMemory();
+    fill(free);
+
+    expect(errorFrom(schedule)).toEqual(new Error('out of memory'));
+
+    giveBack();
+    expect(listAppointments(db)).toEqual([]);
+    expect(persist).not.toHaveBeenCalled();
+    schedule();
+    const saved = await openDatabase({ bytes: persist.mock.lastCall![0] as Uint8Array });
+    expect(listAppointments(saved).map((a) => a.triggerNote === triggerNote)).toEqual([true]);
+  });
+
+  // Without memory for the SQL either, sql.js ran nothing: the read answered no rows.
+  it.each([40, 0])('or a read of a long text, %s blocks free: throws', async (free) => {
+    const { db } = await opened();
+    const read = () => selectRows(db, 'SELECT ?1 IS NULL, length(?1)', ['x'.repeat(20_000)]);
+    const { fill, giveBack } = await sqliteMemory();
+    fill(free);
+
+    expect(errorFrom(read)).toEqual(new Error('out of memory'));
+
+    giveBack();
+    expect(read()).toEqual([[0, 20_000]]);
+  });
+
+  const PAGES = 'CREATE TABLE t AS SELECT zeroblob(1e6), ?';
+  it.each([
+    { of: 'a text', sql: 'UPDATE teams SET name = ?', length: 20_000, free: 40 },
+    { of: 'its pages', sql: PAGES, free: 40 },
+    { of: 'its pages', sql: PAGES, free: 0, prepared: true },
+    { of: 'the statement', sql: PAGES, free: 0 },
+    { of: 'the statement, which throws it,', sql: PAGES, free: 0, throws: true },
+  ])('of $of in a nested transaction undoes the outer one too, $free blocks free', async (test) => {
+    const { db, persist } = await opened();
+    // Statements kept until SQLite has no small block of its own left for another.
+    for (let kept = 0; kept < 300; kept++) db.sqlite.prepare(`SELECT ${kept}`);
+    if (test.prepared) db.sqlite.prepare(test.sql);
+    const { fill, giveBack } = await sqliteMemory();
+    const write = () => db.sqlite.run(test.sql, ['x'.repeat(test.length ?? 1)]);
+    let inner: unknown;
+    const outer = () =>
+      db.transaction(() => {
+        createTeam(db, { name: 'B' });
+        fill(test.free);
+        inner = errorFrom(() => db.transaction(write));
+        if (test.throws) throw inner;
+        giveBack();
+        db.sqlite.run("UPDATE teams SET name = 'C' WHERE name = 'A'");
+        createTeam(db, { name: 'D' });
+      });
+
+    expect(errorFrom(outer)).toEqual(new Error('out of memory'));
+
+    giveBack();
+    expect(inner).toEqual(new Error('out of memory'));
     expect(persist).not.toHaveBeenCalled();
     await goesOn(db, persist, ['A']);
   });
