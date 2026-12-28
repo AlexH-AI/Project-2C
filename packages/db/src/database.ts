@@ -171,22 +171,25 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   let depth = 0;
   // Why SQLite undid the whole transaction, nested or not, while its `fn` still runs.
   let lost: { readonly error: unknown } | undefined;
+  const statements = cacheStatements(sqlite);
   const handle = sqlite as unknown as { handleError: (code: number) => null };
   const throwFor = handle.handleError.bind(sqlite);
   handle.handleError = (code) => {
     const error = code === SQLITE_NOMEM ? new Error('out of memory') : fileError;
     fileError = undefined;
     if ((code !== SQLITE_NOMEM && code !== SQLITE_IOERR) || !error) return throwFor(code);
+    statements.clear();
     if (depth > 0) {
       lost ??= { error };
       // For what `fn` may still write, should it go on: outside a transaction it would stay.
+      depth = -depth; // Below 0, an error of these two does not come back here.
       attempt(sqlite, 'ROLLBACK');
       attempt(sqlite, 'BEGIN');
+      depth = -depth;
     }
     throw error;
   };
   enableConnectionPragmas(sqlite);
-  const statements = cacheStatements(sqlite);
 
   const exportBytes = (): Uint8Array => {
     // No room for the copy must show here: sql.js would close the database before it finds out, and
@@ -217,13 +220,9 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     transaction<T>(fn: () => T): T {
       const nested = depth > 0;
       if (!nested) lost = undefined;
-      if (!nested && handleOf(sqlite).db) {
-        // Kept for when no memory is left to prepare them. Made anew, as a pragma expires them, and
-        // after the first read of the schema, which would too: if it fails, `fn` finds out itself.
-        statements.clear();
-        attempt(sqlite, 'SELECT 1 FROM sqlite_master');
+      // They keep the room they need for when no other is left: `statements.clear` gives it back.
+      if (!nested && handleOf(sqlite).db)
         for (const sql of ['BEGIN', 'ROLLBACK']) sqlite.prepare(sql);
-      }
       sqlite.run(nested ? 'SAVEPOINT nested' : 'BEGIN');
       depth++;
       let result: T;
@@ -232,6 +231,7 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
         if (lost) throw lost.error;
       } catch (error) {
         depth--;
+        if (!nested) statements.clear();
         attempt(sqlite, nested ? 'ROLLBACK TO nested; RELEASE nested' : 'ROLLBACK');
         throw lost ? lost.error : error;
       }
@@ -239,6 +239,7 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
       if (nested) {
         sqlite.run('RELEASE nested');
       } else {
+        statements.clear();
         commit(sqlite);
         try {
           persist?.(exportBytes());
