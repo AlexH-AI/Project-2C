@@ -1,5 +1,5 @@
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
-import initSqlJs, { type Database as SqlJsDatabase } from 'sql.js';
+import initSqlJs, { type Database as SqlJsDatabase, type Statement } from 'sql.js';
 import { describe, expect, it, onTestFinished, vi, type Mock } from 'vitest';
 import journal from '../migrations/meta/_journal.json';
 import { listAppointments, scheduleAppointment } from './appointments';
@@ -166,6 +166,29 @@ describe('openDatabase', () => {
     expect(persist).not.toHaveBeenCalled();
   });
 
+  // Its version read as 0, the check ran, and the app said the file was damaged (T-711).
+  it('refuses that file without checking it when there is no memory to ask its version', async () => {
+    const newer = await openDatabase();
+    const version = LATEST_SCHEMA_VERSION + 1;
+    newer.sqlite.run("INSERT INTO schema_migrations (id, applied_at) VALUES (?, 'x')", [version]);
+    const bytes = newer.export();
+    const { fill, giveBack } = await sqliteMemory();
+    const SQL = await initSqlJs();
+    const { Database: Opened } = SQL;
+    onTestFinished(() => void (SQL.Database = Opened));
+    SQL.Database = function (stored?: Uint8Array) {
+      const sqlite = new Opened(stored);
+      fill(0);
+      return sqlite;
+    } as unknown as typeof Opened;
+    const check = vi.fn(giveBack);
+
+    const error = await openDatabase({ bytes, check }).catch((e: unknown) => e);
+
+    expect(error).toEqual(new Error('out of memory'));
+    expect(check).not.toHaveBeenCalled();
+  });
+
   it('checks the file as it was stored, before any migration, and opens nothing the check refuses', async () => {
     // A file from before the last migration: opening it migrates, and that saves.
     const older = (await openDatabase({ migrations: MIGRATIONS.slice(0, -1) })).export();
@@ -235,6 +258,13 @@ describe('openDatabase', () => {
 });
 
 const OUT_OF_MEMORY = new Error('out of memory');
+
+/** `db` as sql.js tells it the code of an error. */
+const sqliteOf = (db: Database) => db.sqlite as unknown as { handleError(code: number): void };
+
+/** What every statement of sql.js has, those `db` keeps included. */
+const statementsOf = (db: Database) =>
+  Object.getPrototypeOf(db.sqlite.prepare('SELECT 1')) as Statement;
 
 /**
  * No room for the arrays whose size `refused` picks, those of a database file unless given, from
@@ -679,6 +709,97 @@ describe('a write out of memory', () => {
     await goesOn(db, persist, ['A']);
   });
 
+  // Who reads by a statement of sql.js may end it so: `false` was all the reset said (T-711).
+  it.each([
+    ['reset()', (read: Statement) => read.reset()],
+    ['bind([])', (read: Statement) => read.bind([])],
+  ])('for a read, told at its %s before free(), undoes all, though caught', async (_, end) => {
+    const { db, persist, fill, giveBack } = await openedShort();
+    const read = () => {
+      const statement = db.sqlite.prepare(READ);
+      statement.step();
+      fill(0);
+      statement.get();
+      end(statement);
+      statement.free();
+    };
+    let seen: unknown;
+    const caught = () =>
+      db.transaction(() => {
+        createTeam(db, { name: 'B' });
+        seen = errorFrom(read);
+        giveBack();
+        createTeam(db, { name: 'D' });
+      });
+    expect(errorFrom(caught)).toEqual(new Error('out of memory'));
+    expect(seen).toEqual(new Error('out of memory'));
+    expect(persist).not.toHaveBeenCalled();
+    await goesOn(db, persist, ['A']);
+  });
+
+  it('is told apart from a taken key, told only once: the transaction goes on', async () => {
+    const { db, persist } = await opened();
+    const told = db.transaction(() => {
+      createTeam(db, { name: 'B' });
+      const insert = db.sqlite.prepare('INSERT INTO teams SELECT * FROM teams');
+      return [errorFrom(() => insert.step()), errorFrom(() => insert.free())].map(String);
+    });
+    expect(told).toEqual([expect.stringContaining('UNIQUE constraint failed'), 'undefined']);
+    await goesOn(db, persist, ['A', 'B']);
+  });
+
+  // WebAssembly stops on memory that is broken: the command said it was done (T-711).
+  it.each([
+    ['the last reset of its INSERT', true],
+    ['the question why that reset failed', false],
+  ])('throws the error that broke SQLite at %s, and saves nothing', async (_, now) => {
+    const { db, persist } = await opened();
+    const statements = statementsOf(db);
+    const trap = new WebAssembly.RuntimeError('memory access out of bounds');
+    const { reset } = statements;
+    let [resets, last] = [0, Infinity];
+    const spy = vi.spyOn(statements, 'reset').mockImplementation(function (this: Statement) {
+      if (!this.getSQL().startsWith('insert into "teams"') || ++resets !== last)
+        return reset.call(this);
+      if (now) throw trap;
+      vi.spyOn(sqliteOf(db), 'handleError').mockImplementationOnce(() => {
+        throw trap;
+      });
+    });
+    onTestFinished(() => spy.mockRestore());
+    createTeam(db, { name: 'B' });
+    [resets, last] = [0, resets];
+    persist.mockClear();
+    expect(errorFrom(() => createTeam(db, { name: 'C' }))).toBe(trap);
+    expect(persist).not.toHaveBeenCalled();
+    await goesOn(db, persist, ['A', 'B']);
+  });
+
+  // Else `handleError`, told of the error, would call itself for each of the two, without end.
+  it('for ROLLBACK and BEGIN too, asks each only once, and undoes all in the end', async () => {
+    const { db, persist } = await opened();
+    const told = vi.spyOn(sqliteOf(db), 'handleError');
+    const prepare = db.sqlite.prepare.bind(db.sqlite);
+    const codes = () => told.mock.calls.filter(([code]) => code === 7).length;
+    let asked = 0;
+    const caught = () =>
+      db.transaction(() => {
+        createTeam(db, { name: 'B' });
+        const short = vi.spyOn(db.sqlite, 'prepare').mockImplementation((sql, params) => {
+          if (codes() < 9) sqliteOf(db).handleError(7);
+          return prepare(sql, params);
+        });
+        errorFrom(() => sqliteOf(db).handleError(7));
+        asked = codes();
+        short.mockRestore();
+        createTeam(db, { name: 'D' });
+      });
+    expect(errorFrom(caught)).toEqual(new Error('out of memory'));
+    expect(asked).toBe(3);
+    expect(persist).not.toHaveBeenCalled();
+    await goesOn(db, persist, ['A']);
+  });
+
   it.each([
     ['a read', 'out of memory'],
     ['another error', 'boom'],
@@ -738,6 +859,37 @@ describe('integrityCheck', () => {
     expect(db.integrityCheck()).toEqual([]);
     createTeam(db, { name: 'Sao Mai' });
     expect((await openDatabase({ bytes: db.export() })).integrityCheck()).toEqual([]);
+  });
+
+  // By an error, or in the row of the damage it then sees: a whole file was said damaged (T-711).
+  it('throws when memory runs out during the check, whichever way SQLite tells of it', async () => {
+    const first = await openDatabase();
+    for (let n = 0; n < 12; n++) {
+      const team = `INSERT INTO teams (id, name, created_at, updated_at) VALUES (?, ?, 'x', 'x')`;
+      first.sqlite.run(team, [`t${n}`, `${n} ${'x'.repeat(30_000)}`]);
+    }
+    const bytes = first.export();
+    const { fill, giveBack } = await sqliteMemory();
+    const ways = new Set<string>();
+    for (let free = 0; free < 10; free++) {
+      const db = await openDatabase({ bytes });
+      const statements = statementsOf(db);
+      const { step } = statements;
+      const started = vi.spyOn(statements, 'step').mockImplementation(function (this: Statement) {
+        started.mockRestore();
+        fill(free);
+        return step.call(this);
+      });
+      const exec = vi.spyOn(db.sqlite, 'exec');
+
+      expect(() => db.integrityCheck()).toThrow(new Error('out of memory'));
+
+      giveBack();
+      ways.add(exec.mock.results[0]!.type);
+      expect(db.integrityCheck()).toEqual([]);
+      db.sqlite.close();
+    }
+    expect([...ways].sort()).toEqual(['return', 'throw']);
   });
 
   // One byte off in a key of an index leaves every page whole: `quick_check` says ok, while
