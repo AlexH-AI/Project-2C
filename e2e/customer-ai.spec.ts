@@ -56,7 +56,7 @@ test('discovery with the Mock: the gate, an analysis, STALE after a KYC change, 
   await expect(panel).toContainText('Chưa có phân tích AI cho KH này.');
   // Mockups 2a, 4d: what Phân tích sends, and where; birth year and gender are facts too.
   await expect(panel).toContainText(
-    'Phân tích: Mock trả câu mẫu cố định từ 5 dữ kiện, không gọi AI (đổi ở Cài đặt → AI). ChatGPT web: app copy tin nhắn và mở chatgpt.com — bạn tự dán, rồi dán câu trả lời lại vào đây. Không gửi tên, mã KH, ghi chú.',
+    'Phân tích: Mock trả câu mẫu cố định từ 5 dữ kiện, không gọi AI (đổi ở Cài đặt → AI). ChatGPT web: app copy tin nhắn và mở chatgpt.com — bạn tự dán, rồi dán câu trả lời lại vào đây. Không gửi tên, mã KH và ghi chú của hồ sơ. Chữ bạn gõ trong dữ kiện KYC được gửi nguyên văn, có thể có tên người.',
   );
 
   await panel.getByRole('button', { name: 'Phân tích', exact: true }).click();
@@ -249,7 +249,7 @@ test('a run outlives the profile: left and shown again, it still shows with Hủ
   const panel = panelOf(page);
   const analyse = panel.getByRole('button', { name: 'Phân tích', exact: true });
   await expect(panel).toContainText(
-    'Phân tích: gửi 5 dữ kiện đã xác nhận tới OpenCode · Gói Go · DeepSeek V4.1 Flash (đổi ở Cài đặt → AI). ChatGPT web: app copy tin nhắn và mở chatgpt.com — bạn tự dán, rồi dán câu trả lời lại vào đây. Không gửi tên, mã KH, ghi chú.',
+    'Phân tích: gửi 5 dữ kiện đã xác nhận tới OpenCode · Gói Go · DeepSeek V4.1 Flash (đổi ở Cài đặt → AI). ChatGPT web: app copy tin nhắn và mở chatgpt.com — bạn tự dán, rồi dán câu trả lời lại vào đây. Không gửi tên, mã KH và ghi chú của hồ sơ. Chữ bạn gõ trong dữ kiện KYC được gửi nguyên văn, có thể có tên người.',
   );
 
   await page.evaluate(() => window.exe.holdAi());

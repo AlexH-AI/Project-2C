@@ -255,7 +255,8 @@ export const vi = {
     'Phân tích: Mock trả câu mẫu cố định từ {count} dữ kiện, không gọi AI (đổi ở Cài đặt → AI).',
   'aiPanel.help.web':
     'ChatGPT web: app copy tin nhắn và mở chatgpt.com — bạn tự dán, rồi dán câu trả lời lại vào đây.',
-  'aiPanel.help.private': 'Không gửi tên, mã KH, ghi chú.',
+  'aiPanel.help.private':
+    'Không gửi tên, mã KH và ghi chú của hồ sơ. Chữ bạn gõ trong dữ kiện KYC được gửi nguyên văn, có thể có tên người.',
   // Said to a screen reader once a run or a web session saved its row (DR5-33).
   'aiPanel.done.ACCEPTED': 'Phân tích xong: đã lưu kết quả.',
   'aiPanel.done.REJECTED': 'Phân tích xong nhưng kết quả bị loại — xem lý do trong panel.',
@@ -663,12 +664,12 @@ export const vi = {
   'settingsAi.sentTitle': 'Dữ liệu gửi đi',
   'settingsAi.sentAnalysisLead': 'Phân tích:',
   'settingsAi.sentAnalysis':
-    'chỉ các dữ kiện KYC đã xác nhận còn hiệu lực (trường, giá trị, ngày xác nhận, có mâu thuẫn hay không), tuổi thay cho năm sinh, hạng mục còn thiếu, ngày phân tích; ở giao diện English thêm mã tiền tệ của dữ liệu. Không gửi tên, mã KH, tên RM, ghi chú KYC, lịch hẹn, hợp đồng.',
+    'chỉ các dữ kiện KYC đã xác nhận còn hiệu lực (trường, giá trị, ngày xác nhận, có mâu thuẫn hay không), tuổi thay cho năm sinh, hạng mục còn thiếu, ngày phân tích; ở giao diện English thêm mã tiền tệ của dữ liệu. Không gửi tên, mã KH của hồ sơ, tên RM, ghi chú KYC, lịch hẹn, hợp đồng. Chữ bạn gõ trong dữ kiện được gửi nguyên văn, có thể có tên người.',
   'settingsAi.sentExtractionLead': 'AI trích xuất gửi nguyên văn ghi chú tới OpenCode',
   'settingsAi.sentExtraction': '— ghi chú có thể có tên người.',
   'settingsAi.sentChatgptLead': 'Phân tích bằng ChatGPT web:',
   'settingsAi.sentChatgpt':
-    'bạn tự dán dữ kiện KYC (không có tên, mã KH) vào tài khoản ChatGPT của mình. App không gửi gì tới ChatGPT, chỉ copy tin nhắn và mở trang.',
+    'bạn tự dán dữ kiện KYC (không có tên, mã KH của hồ sơ; chữ bạn gõ trong dữ kiện giữ nguyên, có thể có tên người) vào tài khoản ChatGPT của mình. App không gửi gì tới ChatGPT, chỉ copy tin nhắn và mở trang.',
   'settingsAi.sentCheck': 'Kiểm tra kết nối chỉ gửi một tin thử cố định, không có dữ liệu KH.',
   'timeline.title': 'Dòng thời gian',
   'timeline.filter': 'Lọc dòng thời gian',

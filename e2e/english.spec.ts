@@ -1196,7 +1196,7 @@ test('KYC Intelligence, its analyses by the Mock, its history, ChatGPT web and a
   const panel = panelOf(page);
   await expect(panel).toContainText('No AI analysis for this customer yet.');
   await expect(panel).toContainText(
-    'Analyze: the Mock returns fixed sample sentences from 5 facts, without calling the AI (change in Settings → AI). ChatGPT web: the app copies the message and opens chatgpt.com — you paste it, then paste the answer back here. No names, customer IDs or notes are sent.',
+    'Analyze: the Mock returns fixed sample sentences from 5 facts, without calling the AI (change in Settings → AI). ChatGPT web: the app copies the message and opens chatgpt.com — you paste it, then paste the answer back here. The profile’s name, customer ID and notes are not sent. What you typed in the KYC facts is sent word for word and may hold people’s names.',
   );
   await expectEnglishPage(page, 'KYC Intelligence before an analysis');
 
@@ -1844,6 +1844,13 @@ test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, th
   await expect(provider).toContainText('OpenCode is only in the desktop app.');
   await expect(main.getByRole('region', { name: 'Check connection' })).toContainText(
     'Mock runs in the app and needs no connection.',
+  );
+  const sent = main.getByRole('region', { name: 'Data sent' });
+  await expect(sent).toContainText(
+    'The profile’s name and customer ID, the RM name, KYC notes, appointments and policies are not sent. What you typed in the facts is sent word for word and may hold people’s names.',
+  );
+  await expect(sent).toContainText(
+    'you paste the KYC facts (without the profile’s name or customer ID; what you typed in them stays word for word and may hold people’s names) into your own ChatGPT account',
   );
   await expectEnglishPage(page, 'Settings → AI');
   await fits('Settings → AI');

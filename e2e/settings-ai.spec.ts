@@ -48,7 +48,10 @@ test('web mode: only the Mock, OpenCode and the key are for the exe (1c, 4b)', a
   await expect(checkCard(page).getByRole('button')).toHaveCount(0);
   const sent = page.getByRole('region', { name: 'Dữ liệu gửi đi' });
   await expect(sent).toContainText(
-    'Phân tích bằng ChatGPT web: bạn tự dán dữ kiện KYC (không có tên, mã KH) vào tài khoản ChatGPT của mình.',
+    'Không gửi tên, mã KH của hồ sơ, tên RM, ghi chú KYC, lịch hẹn, hợp đồng. Chữ bạn gõ trong dữ kiện được gửi nguyên văn, có thể có tên người.',
+  );
+  await expect(sent).toContainText(
+    'Phân tích bằng ChatGPT web: bạn tự dán dữ kiện KYC (không có tên, mã KH của hồ sơ; chữ bạn gõ trong dữ kiện giữ nguyên, có thể có tên người) vào tài khoản ChatGPT của mình.',
   );
   // Its lead in bold, as the lines above it (mockup 4a).
   for (const lead of ['Phân tích:', 'Phân tích bằng ChatGPT web:']) {
