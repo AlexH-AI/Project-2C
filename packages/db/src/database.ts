@@ -72,7 +72,8 @@ export interface Database {
    * What `PRAGMA integrity_check` finds damaged in the file (a page, an index whose entries differ
    * from its table's rows), empty when nothing: a file damaged inside may still open (DR6-06).
    * Unlike `quick_check`, it compares each index with its table, so a key off by one byte that
-   * leaves the pages whole still shows (DR6-73).
+   * leaves the pages whole still shows (DR6-73). Throws when memory runs out: that says nothing of
+   * the file.
    */
   integrityCheck(): string[];
 }
@@ -144,8 +145,9 @@ export async function openDatabase(options: OpenDatabaseOptions = {}): Promise<D
   const sqlite = new SQL.Database(options.bytes);
   const migrations = options.migrations ?? MIGRATIONS;
   try {
-    assertSupported(schemaVersion(sqlite), migrations);
+    // Before the version is read: only a connected `exec` tells that it had no memory.
     const db = connect(sqlite, options);
+    assertSupported(db.schemaVersion(), migrations);
     options.check?.(db);
     migrate(db, migrations);
     return db;
@@ -261,8 +263,11 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
         const found = (sqlite.exec('PRAGMA integrity_check')[0]?.values ?? []).map(([row]) =>
           String(row),
         );
+        // SQLite may tell of no memory so, among the damage it then sees.
+        if (found.some((row) => /error code=7\b/.test(row))) throw new Error('out of memory');
         return found.length === 1 && found[0] === 'ok' ? [] : found;
       } catch (error) {
+        if ((error as Error).message === 'out of memory') throw error;
         // Damage that stops the check itself.
         return [error instanceof Error ? error.message : String(error)];
       }
@@ -331,13 +336,21 @@ function cacheStatements(sqlite: SqlJsDatabase): { clear(): void } {
     if (!entry) {
       const statement = prepare(sql);
       entry = { statement, free: statement.free.bind(statement) };
-      statement.free = () => {
+      // For an error it answers only `false`: one `step` threw, or one SQLite tells of just now.
+      const reset = statement.reset.bind(statement) as () => unknown;
+      statement.reset = () => {
+        if (reset()) return;
         const { db } = statement as Bound;
         try {
-          if (!(statement.reset() as unknown)) db.handleError(1); // Only now: no room for what was read.
+          db.handleError(1);
         } catch (error) {
+          // Just now: `step` told of one before by freeing the statement.
           if ((error as Error).message === 'out of memory') db.handleError(SQLITE_NOMEM);
+          if (error instanceof WebAssembly.RuntimeError) throw error;
         }
+      };
+      statement.free = () => {
+        statement.reset();
         return true;
       };
       cache.set(sql, entry);
