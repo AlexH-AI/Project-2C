@@ -1528,7 +1528,8 @@ test('print of a Year: an RM on 3 sheets, a team on 4, as the foot says, the yea
   const errors = trackConsoleErrors(page);
   await page.goto('/#/reports');
   await pickPeriodKind(page, 'Năm');
-  const lastFoot = page.getByRole('article', { name: /^Trang \d+ \// }).last();
+  const pages = page.getByRole('article', { name: /^Trang \d+ \// });
+  const lastFoot = pages.last().locator('footer');
   const printed: Record<string, number> = {};
   for (const year of ['2026', '2025']) {
     if (year === '2025') await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
@@ -1537,7 +1538,7 @@ test('print of a Year: an RM on 3 sheets, a team on 4, as the foot says, the yea
       ['RM', 3],
       ['Team', 4],
     ] as const) {
-      // Hoàng Văn Nam: no RM of the seed has a taller page 2, this year or the year before.
+      // Hoàng Văn Nam: three cancelled policies this year, as many as any RM of the seed.
       if (who === 'RM') await pickScope(page, { team: 'Sao Mai', rm: 'Hoàng Văn Nam' });
       else await pickScope(page, { team: 'Bình Minh' });
       await expect(lastFoot).toContainText(`Trang ${sheets} / ${sheets}`);
