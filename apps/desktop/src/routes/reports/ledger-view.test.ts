@@ -1,6 +1,7 @@
 import {
   calendarDate,
   closeRatePercent,
+  compareDates,
   customPeriod,
   periodOf,
   sumMetrics,
@@ -291,22 +292,28 @@ describe('ledgerRows Theo mốc', () => {
     }
   });
 
-  it('a mark after today still counts planned and total appointments; met, missed, unrecorded, results and customers are "—"', () => {
-    // Every mark of January is after 20/12/2026, yet they hold every appointment of the month.
-    const { byMark, total } = ledgerRows(GOLDEN, JAN_2027, ALL, d(2026, 12, 20));
+  it('a mark after today still counts missed, planned and total appointments; met, unrecorded, results and customers are "—"', () => {
+    // Every mark of January is after 20/12/2026: what GOLDEN has met by then is still planned here.
+    const today = d(2026, 12, 20);
+    const ahead = APPOINTMENTS.map((one) =>
+      one.status === 'MET' && compareDates(one.date, today) > 0
+        ? { ...one, status: 'SCHEDULED' as const }
+        : one,
+    );
+    const { byMark, total } = ledgerRows({ ...GOLDEN, appointments: ahead }, JAN_2027, ALL, today);
     const appointments = ledgerColumns('appointments', JAN_2027, ALL);
     const metInConversion = ledgerColumns('conversion', JAN_2027, ALL)[0]!;
-    expect(total.appointments.total).toBeGreaterThan(0);
-    expect(byMark.reduce((sum, mark) => sum + mark.appointments.total, 0)).toBe(
-      total.appointments.total,
-    );
+    // Each row adds up to its Tổng lịch, and the five marks to Tổng (DR6-222).
+    expect(
+      [...byMark, total].map((row) => appointments.map((column) => column.text(row)).join(' ')),
+    ).toEqual(['— 0 — 1 1', '— 1 — 3 4', '— 1 — 2 3', '— 1 — 2 3', '— 0 — 1 1', '— 3 — 9 12']);
     for (const mark of byMark) {
       expect([mark.metrics, mark.stages, openColumn.value(mark)]).toEqual([null, null, null]);
       expect(
         appointments.map((column) => [column.key, column.value(mark), column.text(mark)]),
       ).toEqual([
         ['met', null, '—'],
-        ['missed', null, '—'],
+        ['missed', mark.appointments.missed, String(mark.appointments.missed)],
         ['unrecorded', null, '—'],
         ['planned', mark.appointments.planned, String(mark.appointments.planned)],
         ['total', mark.appointments.total, String(mark.appointments.total)],

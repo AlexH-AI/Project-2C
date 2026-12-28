@@ -748,7 +748,7 @@ describe('buildReportWorkbook', () => {
   });
 
   it('gives each formula the result Excel works out of it, past a mark after today too', async () => {
-    // A meeting moved ahead of a day after today counts in its mark and the period, in no "—" cell.
+    // A meeting moved ahead of a day after today counts in its mark and the period (DR6-222).
     const ahead = { met: 0, missed: 1, unrecorded: 0, planned: 2, total: 3 };
     const later = { ...line('19–25/10', null), appointments: ahead, stages: null };
     const total = {
@@ -760,14 +760,16 @@ describe('buildReportWorkbook', () => {
       await read({ ...BOOK, period: WEEK, rows: { ...ROWS, byMark, total } })
     ).getWorksheet('Theo mốc')!;
     expect(misworked(marks)).toEqual([]);
-    expect([marks.getCell('Q6').value, marks.getCell('N7').value]).toEqual([3, 4]);
+    expect([marks.getCell('N6').value, marks.getCell('Q6').value]).toEqual([1, 3]);
     expect(marks.getCell('M7').value).toEqual({ formula: 'SUM(M5:M6)', result: 22 });
+    expect(marks.getCell('N7').value).toEqual({ formula: 'SUM(N5:N6)', result: 4 });
 
-    // A period not begun has no formula: Tổng lịch is a number.
+    // A period not begun has no formula: Dời – hủy – không đến and Tổng lịch are numbers.
     const team = { ...later, name: 'Bình Minh', target: 300e6 };
     const rows = { byTeam: [{ team, rms: [later] }], byMark, total: { ...later, target: 300e6 } };
     const sheet = await ledger({ ...BOOK, rows });
     expect(misworked(sheet)).toEqual([]);
+    expect([5, 6, 7].map((row) => sheet.getCell(`P${row}`).value)).toEqual([1, 1, 1]);
     expect([5, 6, 7].map((row) => sheet.getCell(`S${row}`).value)).toEqual([3, 3, 3]);
     expect(sheet.getCell('J7').value).toBe(300e6);
   });

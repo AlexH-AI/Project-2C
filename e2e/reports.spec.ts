@@ -720,7 +720,7 @@ test('Theo mốc of a Month, other tabs, Team & RM scopes, and period not starte
       .getByRole('table', { name: 'Lịch hẹn' })
       .getByRole('row', { name: /^28–30\/09/ })
       .getByRole('cell'),
-  ).toHaveText(['—', '—', '—', /^\d+$/, /^\d+$/]);
+  ).toHaveText(['—', /^\d+$/, '—', /^\d+$/, /^\d+$/]);
 
   await tabs.getByRole('radio', { name: 'Chuyển đổi' }).click();
   await expect(
@@ -765,6 +765,38 @@ test('Theo mốc of a Month, other tabs, Team & RM scopes, and period not starte
   await summary.getByRole('button', { name: 'Về kỳ đang chạy' }).click();
   await expect(viewing).toContainText('Tháng 09/2026');
   expect(errors).toEqual([]);
+});
+
+test('an appointment of next week moved on counts in Dời of its week', async ({ page }) => {
+  /** The five numbers of Lịch hẹn for each of the five weeks of September, then for Tổng. */
+  const figures = async () => {
+    const { tabs, rows } = await openReports(page);
+    await rows.getByRole('radio', { name: 'Theo mốc' }).click();
+    await tabs.getByRole('radio', { name: 'Lịch hẹn' }).click();
+    const cells = page.getByRole('table', { name: 'Lịch hẹn' }).getByRole('cell');
+    await expect(cells).toHaveCount(30);
+    return (await cells.allTextContents()).map((text) => Number(text.replace('—', '0')));
+  };
+  const before = await figures();
+
+  await page.goto('/#/appointments');
+  await page.getByRole('radio', { name: 'Ngày', exact: true }).click();
+  await page.getByRole('button', { name: /^22\/09\/2026:/ }).click();
+  const planned = page.getByRole('row', { name: /22\/09\/2026.*Dự kiến/ }).first();
+  await planned.getByRole('button').click();
+  await page.getByRole('button', { name: 'Dời lịch', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /^Ngày mới/ }).fill('29/09');
+  await dialog.getByRole('button', { name: 'Dời lịch' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const after = await figures();
+  // Dời – hủy – không đến is the second number, 21–27/09 the fourth week. Tổng adds up the weeks.
+  expect(after[16]).toBe(before[16]! + 1);
+  const sums = [0, 1, 2, 3, 4].map((x) =>
+    [0, 5, 10, 15, 20].reduce((n, y) => n + after[x + y]!, 0),
+  );
+  expect(after.slice(25)).toEqual(sums);
 });
 
 test('HĐ hủy tab: newest first, customer masking, and empty state inside the table', async ({
