@@ -648,15 +648,19 @@ describe('a write out of memory', () => {
   }
 
   const LARGE_ROW = 'CREATE TABLE t AS SELECT zeroblob(1e6)';
+  const READ = 'SELECT CAST(zeroblob(9000) AS TEXT) FROM teams'; // SQLite tells of it at the reset.
   it.each([
     ['UPDATE teams SET name = ?', 40],
     [LARGE_ROW, 40],
     [LARGE_ROW, 0],
+    [READ, 0],
   ])('for %s in a nested transaction, %s blocks free, undoes the outer one', async (sql, free) => {
     const { db, persist, fill, giveBack } = await openedShort();
     const write = () => {
       const statement = db.sqlite.prepare(sql);
+      if (sql === READ) statement.step();
       fill(free);
+      if (sql === READ) return statement.get() && statement.free();
       statement.run(sql === LARGE_ROW ? [] : ['x'.repeat(20_000)]);
     };
     const seen: unknown[] = [];
@@ -725,12 +729,6 @@ describe('a write out of memory', () => {
       db.export();
     }
     expect(blocks[1]! - blocks[7]!).toBeLessThan(5);
-  });
-
-  it('that SQLite tells of only at the reset of a statement is thrown there', async () => {
-    const statement = (await opened()).db.sqlite.prepare('INSERT INTO teams SELECT * FROM teams');
-    expect(() => statement.step()).toThrow('UNIQUE constraint failed');
-    expect(() => statement.free()).toThrow('UNIQUE constraint failed');
   });
 });
 
@@ -1752,6 +1750,8 @@ describe('sources', () => {
     const db = await openDatabase({ persist: () => undefined, now: () => new Date(clock++) });
     createTeam(db, { name: 'A' });
     createTeam(db, { name: 'B' });
+    expect(listTeams(db)).toHaveLength(2);
+    db.export();
     expect(listTeams(db).map((t) => t.name)).toEqual(['A', 'B']);
   });
 });

@@ -81,9 +81,9 @@ let engine: ReturnType<typeof initSqlJs> | undefined;
 
 /** What the files of sql.js threw first in this call of SQLite, which only answers this code. */
 let fileError: unknown;
-const SQLITE_NOMEM = 7;
 const SQLITE_IOERR = 10;
-type Bound = Statement & { db: { handleError(code: number): null } };
+const SQLITE_NOMEM = 7;
+type Bound = Statement & { db: { handleError(code: number): never } };
 
 /**
  * Loads sql.js, once. It keeps its files in arrays, and the error of one it cannot make would stop
@@ -123,20 +123,17 @@ async function loadEngine(config: Parameters<typeof initSqlJs>[0]) {
 }
 
 /**
- * sql.js binds NULL for a text it has no memory to copy, and says nothing (T-710). All values go in
- * by `bind`, which lists the addresses of the copies: 0, for one not made, now fails as SQLite does
- * out of memory. The statement is freed, as `run` would not, or its connection could never close.
+ * sql.js binds NULL for a text it has no memory to copy, in silence (T-710). It lists the address of
+ * each copy, 0 for none: that throws now, and frees the statement, which `run` would leave behind.
  */
 function refuseLostTexts(sqlite: SqlJsDatabase): void {
   const statements = Object.getPrototypeOf(sqlite.prepare('SELECT 1')) as Statement;
   const { bind } = statements;
   statements.bind = function (this: Bound, values) {
     const bound = bind.call(this, values);
-    if (Object.values(this).some((own) => Array.isArray(own) && own.includes(0))) {
-      this.free();
-      this.db.handleError(SQLITE_NOMEM);
-    }
-    return bound;
+    if (!Object.values(this).some((own) => Array.isArray(own) && own.includes(0))) return bound;
+    this.free();
+    return this.db.handleError(SQLITE_NOMEM);
   };
   sqlite.close();
 }
@@ -335,8 +332,12 @@ function cacheStatements(sqlite: SqlJsDatabase): { clear(): void } {
       const statement = prepare(sql);
       entry = { statement, free: statement.free.bind(statement) };
       statement.free = () => {
-        // False for an error SQLite tells of only now: no memory for a text `get` has read.
-        if (!(statement.reset() as unknown)) (statement as Bound).db.handleError(1);
+        const { db } = statement as Bound;
+        try {
+          if (!(statement.reset() as unknown)) db.handleError(1); // Only now: no room for what was read.
+        } catch (error) {
+          if ((error as Error).message === 'out of memory') db.handleError(SQLITE_NOMEM);
+        }
         return true;
       };
       cache.set(sql, entry);
