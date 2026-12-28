@@ -1359,9 +1359,10 @@
     overflow: visible;
   }
 
+  /* Headings, the tables below, the bars of `Bars`: tight, so the 12 months of a Year fit a sheet. */
   .paper section > h3,
   .paper section > h4 {
-    margin-top: 12px;
+    margin-top: 8px;
     margin-bottom: 4px;
   }
 
@@ -1392,13 +1393,13 @@
 
   .paper table {
     font-size: 10.5px;
-    line-height: 1.3;
+    line-height: 1.25;
     break-inside: auto;
   }
 
   .paper th,
   .paper td {
-    padding-block: 2px;
+    padding-block: 1px;
     padding-inline: 5px;
   }
 
