@@ -192,8 +192,11 @@ const COMPUTED = new Set([
   'total',
   'open',
 ]);
-/** Appointment columns counted only once a mark or period has started (mockup `cell`). */
-const BEGUN_ONLY = new Set<LedgerColumn['key']>(['met', 'missed', 'unrecorded']);
+/**
+ * Appointment columns that are "—" before a mark or period starts: no meeting is met, or past
+ * without its outcome, ahead of its day. One moved or cancelled ahead of it counts (DR6-222).
+ */
+const BEGUN_ONLY = new Set<LedgerColumn['key']>(['met', 'unrecorded']);
 
 /** KH đang mở at the end of the period: N4 + N3 + N2 + N1. */
 const openCount = ({ stages }: ReportFigures) =>

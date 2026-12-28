@@ -72,7 +72,7 @@ Bấm **Sổ số** ở công tắc đầu màn. Trên cùng là **bốn số** 
 |---|---|---|
 | **Kết quả** | HĐ phát hành · HĐ hủy · Tổng số HĐ · FYP phát hành · FYP hủy · Doanh số · Tỷ lệ hủy · Tỷ lệ chốt (kỳ Tháng thêm **KPI tháng · đạt** ở dòng team và dòng Tổng) | Doanh số = FYP phát hành − FYP hủy; số âm màu đỏ, có dấu "-" đứng đầu. Kỳ chưa bắt đầu ghi "—" |
 | **Chuyển đổi** | Đã gặp · Chuyển RF · HĐ nộp · Case size · HĐ phát hành · Tỷ lệ chốt | Mỗi cột đếm việc xảy ra trong kỳ; Case size là tổng FYP nộp |
-| **Lịch hẹn** | Đã gặp · Dời – hủy – không đến · Chưa ghi kết quả · Dự kiến · Tổng lịch | Bốn nhóm như ô Lịch hẹn của [Tổng quan](02-tong-quan.md#ô-lịch-hẹn); lịch Dự kiến vẫn đếm cho kỳ / mốc sau hôm nay |
+| **Lịch hẹn** | Đã gặp · Dời – hủy – không đến · Chưa ghi kết quả · Dự kiến · Tổng lịch | Bốn nhóm như ô Lịch hẹn của [Tổng quan](02-tong-quan.md#ô-lịch-hẹn); kỳ / mốc sau hôm nay vẫn đếm lịch Dự kiến và lịch đã dời hay hủy trước ngày hẹn |
 | **Khách hàng** | N4 · N3 · N2 · N1 · KH đang mở · Tạm hoãn · Mất cơ hội | Ảnh chụp cuối kỳ (kỳ đang chạy: cuối ngày hôm nay); KH đang mở = N4 + N3 + N2 + N1 |
 | **HĐ hủy** | Ngày hủy · Khách hàng · RM · Team · Ngày phát hành · FYP hủy | Danh sách mọi HĐ có ngày hủy trong kỳ, mới nhất trước; bấm tên KH mở hồ sơ KH; dòng Tổng ghi số HĐ và tổng FYP hủy. Kỳ không có HĐ hủy hiện khuôn trống trong bảng |
 
@@ -95,7 +95,7 @@ Với bốn bảng số, công tắc **Dòng** ở góc phải chọn **Theo tea
 | Năm | Một tháng |
 | Tùy chọn | Một ngày (kỳ tới 31 ngày) hoặc một tháng (kỳ dài hơn) |
 
-Mốc có hôm nay được đánh dấu và ghi "tới …" (ví dụ "14–20/09 (tới 15/09)"): kết quả của mốc đó tính tới hôm nay. Mốc sau hôm nay chỉ có lịch hẹn Dự kiến và Tổng lịch; các cột còn lại hiện "—".
+Mốc có hôm nay được đánh dấu và ghi "tới …" (ví dụ "14–20/09 (tới 15/09)"): kết quả của mốc đó tính tới hôm nay. Mốc sau hôm nay chỉ có ba cột của bảng Lịch hẹn: Dời – hủy – không đến, Dự kiến và Tổng lịch; các cột còn lại hiện "—".
 
 ## Xuất Excel
 

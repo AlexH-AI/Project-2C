@@ -363,8 +363,8 @@ function sheetLines(
     const marks = rows.byMark;
     for (const row of marks) lines.push({ row, name: row.name, kind: 'detail' });
     // Tổng adds up the marks, but for the customers at the end of the period, and for a count it
-    // has more of than the marks show: a meeting moved or cancelled ahead of a mark after today,
-    // whose cells are "—" (review of PR 1750).
+    // has more of than the marks show: a meeting met on a day after today, once the clock of the
+    // computer is set back, whose cell is "—" (review of PR 1750).
     const shown = (column: SheetColumn) =>
       marks.reduce((sum, row) => sum + (column.value(row) ?? 0), 0);
     const skip = (column: SheetColumn) =>
@@ -413,8 +413,7 @@ function writeLines(
     const y = first + index;
     const row = worksheet.getRow(y);
     row.getCell(1).value = cellText(line.name);
-    // A row not begun has no formula (mockup `ledgerSheet`): its "—" cells are empty, yet a
-    // meeting moved or cancelled ahead of its day counts in Tổng lịch (review of PR 1750).
+    // A row not begun has no formula (mockup `ledgerSheet`): its counts are numbers, "—" is empty.
     const begun = line.row.metrics !== null;
     columns.forEach((column, index) => {
       const value = column.value(line.row);
