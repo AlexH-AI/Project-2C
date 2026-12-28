@@ -125,6 +125,7 @@ async function loadEngine(config: Parameters<typeof initSqlJs>[0]) {
  * sql.js binds NULL for a text it has no memory to copy, and says nothing (T-710). The values of
  * every statement go in through `bind`, from `run` and `exec` too, and it lists the addresses of
  * the copies: 0, for one not made, now fails as SQLite does out of memory. All databases share it.
+ * `run` would not free the statement: it is freed here, or the connection could never close.
  */
 function refuseLostTexts(sqlite: SqlJsDatabase): void {
   const statements = Object.getPrototypeOf(sqlite.prepare('SELECT 1')) as Statement;
@@ -133,7 +134,7 @@ function refuseLostTexts(sqlite: SqlJsDatabase): void {
   statements.bind = function (this: Bound, values) {
     const bound = bind.call(this, values);
     if (Object.values(this).some((own) => Array.isArray(own) && own.includes(0))) {
-      this.reset();
+      this.free();
       this.db.handleError(SQLITE_NOMEM);
     }
     return bound;
@@ -170,7 +171,7 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   let depth = 0;
   // Why SQLite undid the whole transaction, nested or not, while its `fn` still runs.
   let lost: { readonly error: unknown } | undefined;
-  const handle = sqlite as unknown as { db: number; handleError: (code: number) => null };
+  const handle = sqlite as unknown as { handleError: (code: number) => null };
   const throwFor = handle.handleError.bind(sqlite);
   handle.handleError = (code) => {
     const error = code === SQLITE_NOMEM ? new Error('out of memory') : fileError;
@@ -178,12 +179,9 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     if ((code !== SQLITE_NOMEM && code !== SQLITE_IOERR) || !error) return throwFor(code);
     if (depth > 0) {
       lost ??= { error };
-      // For what `fn` may still write, should it go on: outside a transaction it would stay. Below
-      // 0, as these may fail like this too, and must not come back here.
-      depth = -depth;
+      // For what `fn` may still write, should it go on: outside a transaction it would stay.
       attempt(sqlite, 'ROLLBACK');
       attempt(sqlite, 'BEGIN');
-      depth = -depth;
     }
     throw error;
   };
@@ -219,8 +217,13 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     transaction<T>(fn: () => T): T {
       const nested = depth > 0;
       if (!nested) lost = undefined;
-      // Kept from here on: without memory, SQLite could not prepare them when they are needed.
-      if (!nested && handle.db) for (const sql of ['BEGIN', 'ROLLBACK']) sqlite.prepare(sql);
+      if (!nested && handleOf(sqlite).db) {
+        // Kept for when no memory is left to prepare them. Made anew, as a pragma expires them, and
+        // after the first read of the schema, which would too: if it fails, `fn` finds out itself.
+        statements.clear();
+        attempt(sqlite, 'SELECT 1 FROM sqlite_master');
+        for (const sql of ['BEGIN', 'ROLLBACK']) sqlite.prepare(sql);
+      }
       sqlite.run(nested ? 'SAVEPOINT nested' : 'BEGIN');
       depth++;
       let result: T;
