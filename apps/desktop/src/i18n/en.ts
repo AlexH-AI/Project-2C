@@ -1862,7 +1862,8 @@ export const en: EnglishMessages = {
   },
   'aiPanel.help.web':
     'ChatGPT web: the app copies the message and opens chatgpt.com — you paste it, then paste the answer back here.',
-  'aiPanel.help.private': 'No names, customer IDs or notes are sent.',
+  'aiPanel.help.private':
+    'The profile’s name, customer ID and notes are not sent. What you typed in the KYC facts is sent word for word and may hold people’s names.',
   'aiPanel.done.ACCEPTED': 'Analysis done: the result is saved.',
   'aiPanel.done.REJECTED': 'Analysis done, but the result was rejected — see why in the panel.',
   'aiPanel.blocked.CONFLICT_RESOLUTION': 'Resolve the conflict in {fields} before analyzing.',
@@ -2280,12 +2281,12 @@ export const en: EnglishMessages = {
   'settingsAi.sentTitle': 'Data sent',
   'settingsAi.sentAnalysisLead': 'Analyze:',
   'settingsAi.sentAnalysis':
-    'only the confirmed KYC facts still active (field, value, date confirmed, whether it conflicts), the age instead of the birth year, the missing categories and the analysis date; in the English interface, the currency code of the data too. No name, customer ID, RM name, KYC note, appointment or policy is sent.',
+    'only the confirmed KYC facts still active (field, value, date confirmed, whether it conflicts), the age instead of the birth year, the missing categories and the analysis date; in the English interface, the currency code of the data too. The profile’s name and customer ID, the RM name, KYC notes, appointments and policies are not sent. What you typed in the facts is sent word for word and may hold people’s names.',
   'settingsAi.sentExtractionLead': 'AI extraction sends the note word for word to OpenCode',
   'settingsAi.sentExtraction': '— a note may hold people’s names.',
   'settingsAi.sentChatgptLead': 'Analyze with ChatGPT web:',
   'settingsAi.sentChatgpt':
-    'you paste the KYC facts (no name, no customer ID) into your own ChatGPT account yourself. The app sends nothing to ChatGPT: it only copies the message and opens the page.',
+    'you paste the KYC facts (without the profile’s name or customer ID; what you typed in them stays word for word and may hold people’s names) into your own ChatGPT account yourself. The app sends nothing to ChatGPT: it only copies the message and opens the page.',
   'settingsAi.sentCheck':
     'Check connection sends only a fixed test message, with no customer data.',
   'trash.title': 'Trash',

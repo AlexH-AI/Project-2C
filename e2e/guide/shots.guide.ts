@@ -325,7 +325,8 @@ test('09 cài đặt: Ngôn ngữ, Dữ liệu, its dialogs, AI', async ({ page 
 
   await page.goto('/#/settings/ai');
   await expect(page.getByRole('radiogroup', { name: 'Provider' })).toBeVisible();
-  await shot(page, '09-cai-dat-ai');
+  // With the sidebar the screen passes 150 KiB.
+  await shot(page, '09-cai-dat-ai', await rightOfSidebar(page));
 });
 
 test('09 cài đặt: Thùng rác with a deleted appointment', async ({ page }) => {

@@ -355,7 +355,7 @@ Khối chỉ đọc như mockup `appointments.html`: Next Best Actions + Discove
 
 ### 9.3 Settings → AI
 
-Mục **AI** trong thanh mục Cài đặt (mockup `settings-data.html` đã có mục "AI"): Provider, **Gói OpenCode** (Go / Credit, chỉ hiện khi provider là OpenCode — P8), Model, Reasoning, Key (§4.3), Kiểm tra kết nối (theo gói đang chọn), dòng giải thích dữ liệu gửi đi (§6.1), và một dòng về ChatGPT web: "Phân tích bằng ChatGPT web: bạn tự dán dữ kiện KYC (không có tên, mã KH) vào tài khoản ChatGPT của mình".
+Mục **AI** trong thanh mục Cài đặt (mockup `settings-data.html` đã có mục "AI"): Provider, **Gói OpenCode** (Go / Credit, chỉ hiện khi provider là OpenCode — P8), Model, Reasoning, Key (§4.3), Kiểm tra kết nối (theo gói đang chọn), dòng giải thích dữ liệu gửi đi (§6.1), và một dòng về ChatGPT web: "Phân tích bằng ChatGPT web: bạn tự dán dữ kiện KYC (không có tên, mã KH của hồ sơ; chữ bạn gõ trong dữ kiện giữ nguyên, có thể có tên người) vào tài khoản ChatGPT của mình".
 
 ### 9.4 Cần mockup (G3) — Owner duyệt 08/10/2026
 
