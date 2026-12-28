@@ -1943,6 +1943,10 @@ test('Settings in English at 1 100 × 700, either system: Data, AI and Trash, th
   await expect(purge).toContainText('2 records · every kind, whatever the filter');
   await expectEnglishPage(page, 'Empty Trash?');
   await fits('Empty Trash?', purge);
+  // DR6-228: the longest kind stays on one line, as the shortest.
+  const height = async (kind: string) =>
+    (await purge.getByRole('term').filter({ hasText: kind }).boundingBox())!.height;
+  expect(await height('Appointment')).toBe(await height('Team'));
   await purge.getByRole('textbox', { name: 'Type EMPTY TRASH to confirm' }).fill('EMPTY TRASH');
   await purge.getByRole('button', { name: 'Empty Trash', exact: true }).click();
   await expect(purge).toBeHidden();

@@ -83,12 +83,14 @@ export function filterTrash(
 
 /**
  * What "Đang lọc" names: the kind, and the text typed as `filterTrash` reads it, so text of spaces
- * or invisible characters alone, which filters nothing, is not named (review of PR 1406).
+ * or invisible characters alone, which filters nothing, is not named (review of PR 1406). While
+ * customer names are `masked` the text shows as dots, as it may hold one (DR6-218).
  */
-export function filterParts(filter: TrashFilter, query: string): string[] {
+export function filterParts(filter: TrashFilter, query: string, masked: boolean): string[] {
+  const name = masked ? t('nameMask.dots') : query.trim();
   return [
     ...(filter === 'all' ? [] : [t('trash.filter.kind', { label: t(`trash.kind.${filter}`) })]),
-    ...(searchText(query) === '' ? [] : [t('trash.filter.query', { name: query.trim() })]),
+    ...(searchText(query) === '' ? [] : [t('trash.filter.query', { name })]),
   ];
 }
 

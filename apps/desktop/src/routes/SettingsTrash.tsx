@@ -12,7 +12,7 @@ import {
 } from '@p2c/ui';
 import { useAppData, useQuery, useToday } from '../data/AppDataContext';
 import { joinParts, t } from '../i18n';
-import { useNameMask } from '../shell/NameMask';
+import { ReadDots, useNameMask } from '../shell/NameMask';
 import { ALERT, FOCUS, HEADING, RED_BLOCK, SETTINGS_SECTION } from './classes';
 import { ConfirmWordDialog } from './ConfirmWordDialog';
 import { RestoreDialog } from './RestoreDialog';
@@ -315,7 +315,7 @@ function PurgeDialog({ view, onClose }: { view: PurgeView; onClose: (notice?: No
       <dl className="m-0 flex flex-col gap-1.5 tabular-nums">
         {view.facts.map((fact) => (
           <div key={fact.term} className="flex gap-3">
-            <dt className="w-20 shrink-0 text-fg-3">{fact.term}</dt>
+            <dt className="w-24 shrink-0 text-fg-3">{fact.term}</dt>
             <dd className="m-0">{fact.text}</dd>
           </div>
         ))}
@@ -443,9 +443,13 @@ export function TrashSection() {
               size="table"
               icon="search"
               title={t('trash.noMatch')}
-              next={t('trash.noMatchNext', {
-                parts: joinParts(filterParts(filter, query)),
-              })}
+              next={
+                <ReadDots
+                  text={t('trash.noMatchNext', {
+                    parts: joinParts(filterParts(filter, query, masked)),
+                  })}
+                />
+              }
               action={
                 <Button
                   size="sm"

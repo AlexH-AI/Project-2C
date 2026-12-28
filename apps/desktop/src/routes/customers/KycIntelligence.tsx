@@ -44,7 +44,7 @@ import {
 } from './ai-panel-view';
 import { AnalysisHistory, RejectedReportDialog, SourceBadge, sourceName } from './KycHistory';
 import { factCodeTarget } from './kyc-view';
-import { issueText, KycWebSession } from './KycWebSession';
+import { IssueText, KycWebSession } from './KycWebSession';
 import { useAiJob } from './use-ai-job';
 
 export const BADGE_COLORS = {
@@ -604,10 +604,11 @@ export function KycIntelligence({
       {view.rejected && !web && (
         <p className={`${ALERT} border-danger text-sm`}>
           {view.rejected.issue
-            ? t('aiPanel.rejected', {
-                date: formatDayMonth(view.rejected.date),
-                value: issueText(view.rejected.issue, 'reason'),
-              })
+            ? withNode(
+                t('aiPanel.rejected', { date: formatDayMonth(view.rejected.date) }),
+                'value',
+                <IssueText issue={view.rejected.issue} as="reason" />,
+              )
             : t('aiPanel.rejectedPlain', { date: formatDayMonth(view.rejected.date) })}{' '}
           <button type="button" className={LINK} onClick={() => setReport(analyses[0]!)}>
             {t('aiPanel.rejectedMore')}
