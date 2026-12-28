@@ -62,7 +62,7 @@ export interface Database {
    * Runs `fn` atomically; persists only when it returns without throwing, even when `fn` changed
    * nothing: `purgeTrash` saves the file this way once VACUUM has shrunk it. A nested call runs in a
    * savepoint of the outer transaction, which alone persists.
-   * Out of memory (its file, or SQLite), it throws that and changes nothing, though `fn` caught it.
+   * When memory has no room for the file, it throws that and changes nothing, though `fn` caught it.
    */
   transaction<T>(fn: () => T): T;
   /** Runs `fn` with other sources, e.g. the seeded ones of the simulated data, clock as given. */
@@ -83,6 +83,7 @@ let engine: ReturnType<typeof initSqlJs> | undefined;
 let fileError: unknown;
 const SQLITE_NOMEM = 7;
 const SQLITE_IOERR = 10;
+type Bound = Statement & { db: { handleError(code: number): null } };
 
 /**
  * Loads sql.js, once. It keeps its files in arrays, and the error of one it cannot make would stop
@@ -122,15 +123,13 @@ async function loadEngine(config: Parameters<typeof initSqlJs>[0]) {
 }
 
 /**
- * sql.js binds NULL for a text it has no memory to copy, and says nothing (T-710). The values of
- * every statement go in through `bind`, from `run` and `exec` too, and it lists the addresses of
- * the copies: 0, for one not made, now fails as SQLite does out of memory. All databases share it.
- * `run` would not free the statement: it is freed here, or the connection could never close.
+ * sql.js binds NULL for a text it has no memory to copy, and says nothing (T-710). All values go in
+ * by `bind`, which lists the addresses of the copies: 0, for one not made, now fails as SQLite does
+ * out of memory. The statement is freed, as `run` would not, or its connection could never close.
  */
 function refuseLostTexts(sqlite: SqlJsDatabase): void {
   const statements = Object.getPrototypeOf(sqlite.prepare('SELECT 1')) as Statement;
   const { bind } = statements;
-  type Bound = Statement & { db: { handleError(code: number): null } };
   statements.bind = function (this: Bound, values) {
     const bound = bind.call(this, values);
     if (Object.values(this).some((own) => Array.isArray(own) && own.includes(0))) {
@@ -336,7 +335,8 @@ function cacheStatements(sqlite: SqlJsDatabase): { clear(): void } {
       const statement = prepare(sql);
       entry = { statement, free: statement.free.bind(statement) };
       statement.free = () => {
-        statement.reset();
+        // False for an error SQLite tells of only now: no memory for a text `get` has read.
+        if (!(statement.reset() as unknown)) (statement as Bound).db.handleError(1);
         return true;
       };
       cache.set(sql, entry);
@@ -344,10 +344,10 @@ function cacheStatements(sqlite: SqlJsDatabase): { clear(): void } {
     if (params !== undefined) entry.statement.bind(params);
     return entry.statement;
   };
-  const exec = sqlite.exec.bind(sqlite);
+  const [exec, cached] = [sqlite.exec.bind(sqlite), sqlite.prepare];
   sqlite.exec = (sql, params) => {
     // It copies `sql` as it does a text: with no memory for that, it would answer no rows.
-    if (handleOf(sqlite).db) sqlite.prepare('SELECT ?', [sql]).free();
+    if (handleOf(sqlite).db) cached('SELECT ?', [sql]).free();
     return exec(sql, params);
   };
   return {

@@ -1118,6 +1118,7 @@ describe('importBackup — what the machine fails at is not a damaged file', () 
       }));
       const text = JSON.stringify(long);
       const { sqlite } = await openDatabase();
+      Reflect.deleteProperty(sqlite, 'handleError'); // Ours frees the statements held below.
       vi.spyOn(WebAssembly.Memory.prototype, 'grow').mockImplementation(() => {
         throw refused;
       });

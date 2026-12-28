@@ -612,9 +612,7 @@ describe('a write out of memory', () => {
     const schedule = () => scheduleAppointment(db, { ...booking, triggerType: 'OTHER' });
     const { fill, giveBack } = await sqliteMemory();
     fill(free);
-
     expect(errorFrom(schedule)).toEqual(new Error('out of memory'));
-
     giveBack();
     expect(listAppointments(db)).toEqual([]);
     expect(persist).not.toHaveBeenCalled();
@@ -671,7 +669,6 @@ describe('a write out of memory', () => {
         db.sqlite.run("UPDATE teams SET name = 'C' WHERE name = 'A'");
         createTeam(db, { name: 'D' });
       });
-
     expect(errorFrom(outer)).toEqual(new Error('out of memory'));
     expect(seen).toEqual([new Error('out of memory'), ['A']]);
     expect(persist).not.toHaveBeenCalled();
@@ -691,9 +688,7 @@ describe('a write out of memory', () => {
       if (what === 'a read') read.run();
       if (what === 'another error') throw new Error(message);
     };
-
     expect(errorFrom(() => db.transaction(refused))).toEqual(message && new Error(message));
-
     giveBack();
     expect(persist).toHaveBeenCalledTimes(message ? 0 : 1);
     await goesOn(db, persist, message ? ['A'] : ['A', 'B']);
@@ -710,7 +705,6 @@ describe('a write out of memory', () => {
       if (sql.startsWith('DELETE FROM teams')) fill(0);
       return run(sql, params);
     });
-
     expect(errorFrom(() => purgeTrash(db))).toEqual(new Error('out of memory'));
     giveBack();
     expect(db.sqlite.exec('PRAGMA foreign_keys')[0]!.values).toEqual([[1]]);
@@ -731,6 +725,12 @@ describe('a write out of memory', () => {
       db.export();
     }
     expect(blocks[1]! - blocks[7]!).toBeLessThan(5);
+  });
+
+  it('that SQLite tells of only at the reset of a statement is thrown there', async () => {
+    const statement = (await opened()).db.sqlite.prepare('INSERT INTO teams SELECT * FROM teams');
+    expect(() => statement.step()).toThrow('UNIQUE constraint failed');
+    expect(() => statement.free()).toThrow('UNIQUE constraint failed');
   });
 });
 
