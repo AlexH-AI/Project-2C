@@ -1520,6 +1520,34 @@ test('emulateMedia print: prints only Bản tin in light paper with page breaks 
   expect(errors).toEqual([]);
 });
 
+test('print of a Year: an RM on 3 sheets, a team on 4, as the foot says, the year before too', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'page.pdf() is only in Chromium');
+  const errors = trackConsoleErrors(page);
+  await page.goto('/#/reports');
+  await pickPeriodKind(page, 'Năm');
+  const lastFoot = page.getByRole('article', { name: /^Trang \d+ \// }).last();
+  const printed: Record<string, number> = {};
+  for (const year of ['2026', '2025']) {
+    if (year === '2025') await periodPill(page).getByRole('button', { name: 'Kỳ trước' }).click();
+    await expect(periodName(page)).toContainText(year);
+    for (const [who, sheets] of [
+      ['RM', 3],
+      ['Team', 4],
+    ] as const) {
+      // Hoàng Văn Nam: no RM of the seed has a taller page 2, this year or the year before.
+      if (who === 'RM') await pickScope(page, { team: 'Sao Mai', rm: 'Hoàng Văn Nam' });
+      else await pickScope(page, { team: 'Bình Minh' });
+      await expect(lastFoot).toContainText(`Trang ${sheets} / ${sheets}`);
+      printed[`${who} ${year}`] = pdfStats(await page.pdf({ preferCSSPageSize: true })).pages;
+    }
+  }
+  expect(printed).toEqual({ 'RM 2026': 3, 'Team 2026': 4, 'RM 2025': 3, 'Team 2025': 4 });
+  expect(errors).toEqual([]);
+});
+
 test('customer mask on: Bản tin stays masked on screen, shows full name in Xem bản in and print', async ({
   page,
 }) => {

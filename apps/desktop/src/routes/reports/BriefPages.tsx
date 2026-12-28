@@ -438,7 +438,10 @@ function Bars({ bars }: { bars: BriefBars }) {
       ) : (
         <ul className="m-0 list-none p-0">
           {bars.bars.map((bar) => (
-            <li key={bar.key} className="mb-2.25 flex items-center gap-2.5 text-sm">
+            <li
+              key={bar.key}
+              className="mb-2.25 flex items-center gap-2.5 text-sm print:mb-0.5 print:leading-tight"
+            >
               <b className="w-33 flex-none font-semibold max-xl:w-26">{bar.name}</b>
               <span
                 aria-hidden="true"
