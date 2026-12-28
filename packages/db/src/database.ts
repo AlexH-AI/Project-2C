@@ -82,6 +82,8 @@ let engine: ReturnType<typeof initSqlJs> | undefined;
 /** What the files of sql.js threw first in this call of SQLite, which only answers this code. */
 let fileError: unknown;
 const SQLITE_IOERR = 10;
+const SQLITE_NOMEM = 7;
+type Bound = Statement & { db: { handleError(code: number): never } };
 
 /**
  * Loads sql.js, once. It keeps its files in arrays, and the error of one it cannot make would stop
@@ -112,10 +114,28 @@ async function loadEngine(config: Parameters<typeof initSqlJs>[0]) {
   const streaming = guard(instantiateStreaming);
   Object.assign(WebAssembly, { instantiate: guard(instantiate), instantiateStreaming: streaming });
   try {
-    return await initSqlJs(config);
+    const SQL = await initSqlJs(config);
+    refuseLostTexts(new SQL.Database());
+    return SQL;
   } finally {
     Object.assign(WebAssembly, { instantiate, instantiateStreaming });
   }
+}
+
+/**
+ * sql.js binds NULL for a text it has no memory to copy, in silence (T-710). It lists the address of
+ * each copy, 0 for none: that throws now, and frees the statement, which `run` would leave behind.
+ */
+function refuseLostTexts(sqlite: SqlJsDatabase): void {
+  const statements = Object.getPrototypeOf(sqlite.prepare('SELECT 1')) as Statement;
+  const { bind } = statements;
+  statements.bind = function (this: Bound, values) {
+    const bound = bind.call(this, values);
+    if (!Object.values(this).some((own) => Array.isArray(own) && own.includes(0))) return bound;
+    this.free();
+    return this.db.handleError(SQLITE_NOMEM);
+  };
+  sqlite.close();
 }
 
 export async function openDatabase(options: OpenDatabaseOptions = {}): Promise<Database> {
@@ -147,21 +167,25 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
   let depth = 0;
   // Why SQLite undid the whole transaction, nested or not, while its `fn` still runs.
   let lost: { readonly error: unknown } | undefined;
+  const statements = cacheStatements(sqlite);
   const handle = sqlite as unknown as { handleError: (code: number) => null };
   const throwFor = handle.handleError.bind(sqlite);
   handle.handleError = (code) => {
-    const error = fileError;
+    const error = code === SQLITE_NOMEM ? new Error('out of memory') : fileError;
     fileError = undefined;
-    if (code !== SQLITE_IOERR || error === undefined) return throwFor(code);
+    if ((code !== SQLITE_NOMEM && code !== SQLITE_IOERR) || !error) return throwFor(code);
+    statements.clear();
     if (depth > 0) {
       lost ??= { error };
       // For what `fn` may still write, should it go on: outside a transaction it would stay.
+      depth = -depth; // Below 0, an error of these two does not come back here.
+      attempt(sqlite, 'ROLLBACK');
       attempt(sqlite, 'BEGIN');
+      depth = -depth;
     }
     throw error;
   };
   enableConnectionPragmas(sqlite);
-  const statements = cacheStatements(sqlite);
 
   const exportBytes = (): Uint8Array => {
     // No room for the copy must show here: sql.js would close the database before it finds out, and
@@ -192,6 +216,9 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
     transaction<T>(fn: () => T): T {
       const nested = depth > 0;
       if (!nested) lost = undefined;
+      // They keep the room they need for when no other is left: `statements.clear` gives it back.
+      if (!nested && handleOf(sqlite).db)
+        for (const sql of ['BEGIN', 'ROLLBACK']) sqlite.prepare(sql);
       sqlite.run(nested ? 'SAVEPOINT nested' : 'BEGIN');
       depth++;
       let result: T;
@@ -200,6 +227,7 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
         if (lost) throw lost.error;
       } catch (error) {
         depth--;
+        if (!nested) statements.clear();
         attempt(sqlite, nested ? 'ROLLBACK TO nested; RELEASE nested' : 'ROLLBACK');
         throw lost ? lost.error : error;
       }
@@ -207,6 +235,7 @@ function connect(sqlite: SqlJsDatabase, options: OpenDatabaseOptions): Database 
       if (nested) {
         sqlite.run('RELEASE nested');
       } else {
+        statements.clear();
         commit(sqlite);
         try {
           persist?.(exportBytes());
@@ -303,13 +332,24 @@ function cacheStatements(sqlite: SqlJsDatabase): { clear(): void } {
       const statement = prepare(sql);
       entry = { statement, free: statement.free.bind(statement) };
       statement.free = () => {
-        statement.reset();
+        const { db } = statement as Bound;
+        try {
+          if (!(statement.reset() as unknown)) db.handleError(1); // Only now: no room for what was read.
+        } catch (error) {
+          if ((error as Error).message === 'out of memory') db.handleError(SQLITE_NOMEM);
+        }
         return true;
       };
       cache.set(sql, entry);
     }
     if (params !== undefined) entry.statement.bind(params);
     return entry.statement;
+  };
+  const [exec, cached] = [sqlite.exec.bind(sqlite), sqlite.prepare];
+  sqlite.exec = (sql, params) => {
+    // It copies `sql` as it does a text: with no memory for that, it would answer no rows.
+    if (handleOf(sqlite).db) cached('SELECT ?', [sql]).free();
+    return exec(sql, params);
   };
   return {
     clear() {
@@ -335,7 +375,7 @@ function commit(sqlite: SqlJsDatabase): void {
 /** Starts or ends a transaction, unless SQLite did; what failed before is the error to report. */
 function attempt(sqlite: SqlJsDatabase, statements: string): void {
   try {
-    sqlite.exec(statements);
+    for (const statement of statements.split('; ')) sqlite.prepare(statement).run();
   } catch {
     // Already so.
   }
