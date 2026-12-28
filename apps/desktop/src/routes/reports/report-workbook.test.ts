@@ -764,6 +764,19 @@ describe('buildReportWorkbook', () => {
     expect(marks.getCell('M7').value).toEqual({ formula: 'SUM(M5:M6)', result: 22 });
     expect(marks.getCell('N7').value).toEqual({ formula: 'SUM(N5:N6)', result: 4 });
 
+    // The clock set back, a meeting is met after today: "—" in its mark, so Tổng holds its number.
+    const met = { ...ahead, met: 2, total: 5 };
+    const back = {
+      byMark: [byMark[0]!, { ...byMark[1]!, appointments: met }],
+      total: { ...total, appointments: { ...total.appointments, met: 24, total: 35 } },
+    };
+    const early = (await read({ ...BOOK, period: WEEK, rows: { ...ROWS, ...back } })).getWorksheet(
+      'Theo mốc',
+    )!;
+    expect(misworked(early)).toEqual([]);
+    expect([early.getCell('M6').value, early.getCell('M7').value]).toEqual([null, 24]);
+    expect(early.getCell('N7').value).toEqual({ formula: 'SUM(N5:N6)', result: 4 });
+
     // A period not begun has no formula: Dời – hủy – không đến and Tổng lịch are numbers.
     const team = { ...later, name: 'Bình Minh', target: 300e6 };
     const rows = { byTeam: [{ team, rms: [later] }], byMark, total: { ...later, target: 300e6 } };
@@ -1700,6 +1713,9 @@ describe('addForecastSheet', () => {
     expect(sheet.getCell('G11').value).toMatchObject({ formula: 'G5+G8' });
     expect(sheet.getCell('H11').value).toMatchObject({ formula: 'F11+G11' });
     expect(sheet.getCell('J11').value).toMatchObject({ formula: 'IFERROR(H11/I11,"")' });
+    // KPI tháng: that of a team is typed in, Tổng adds up the teams (DR6-223).
+    expect(sheet.getCell('I5').value).toBe(table.teams[0]!.target);
+    expect(sheet.getCell('I11').value).toMatchObject({ formula: 'I5+I8' });
     expect(misworked(sheet)).toEqual([]);
     expect([sheet.properties.outlineLevelRow, sheet.getRow(6).outlineLevel]).toEqual([1, 1]);
   });
@@ -1752,6 +1768,22 @@ describe('addForecastSheet', () => {
     expect(sheet.getCell('F11').value).toBe(table.total.month);
     expect(sheet.getCell('G5').value).toMatchObject({ formula: 'SUM(G6:G7)' });
     expect(misworked(sheet)).toEqual([]);
+  });
+
+  it('leaves KPI tháng and % về đích of Tổng empty while a team has no KPI', async () => {
+    const data = { ...DATA, teamTargets: TEAM_TARGETS_D.filter((one) => one.teamId === 'team-a') };
+    const { sheet, table } = await sheetOf(
+      ALL,
+      '',
+      FORECAST_TODAY,
+      forecastTable(data, ALL, FORECAST_TODAY),
+    );
+    expect(['I5', 'I8', 'I11', 'J11'].map((address) => sheet.getCell(address).value)).toEqual([
+      table.teams[0]!.target,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it('marks Thiếu case size above 0 in red, on light red but on a team row, as the mockup', async () => {

@@ -78,7 +78,7 @@ function forecastColumns(): Column[] {
     amount('landing', t('reports.excel.forecast.landing'), {
       formula: (at) => `${at('month')}+${at('achieved')}`,
     }),
-    amount('target', t('reports.excel.kpi'), {}),
+    amount('target', t('reports.excel.kpi')),
     {
       key: 'percent',
       heading: t('reports.excel.forecast.percent'),
