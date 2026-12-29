@@ -96,6 +96,37 @@ describe('startupMessage', () => {
     });
   });
 
+  // The three no-memory errors of a start seen on the exe or in V8 (T-712). The file is most likely
+  // whole, and the newest backup lacks the changes since: a restart comes first. SQLite says so of a
+  // few damaged files too, which no restart opens (review of PR 2152): then a backup, the file kept.
+  const noMemory = [
+    new Error('out of memory'),
+    new Error(
+      'RangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance',
+    ),
+    new RangeError('Array buffer allocation failed'),
+  ];
+
+  it.each(noMemory)(
+    'tells to free memory first, a backup only if a restart fails (%s)',
+    (error) => {
+      expect(startupMessage(error, FOLDER)).toEqual({
+        title: 'Máy không đủ bộ nhớ để mở file dữ liệu',
+        help: 'File dữ liệu không bị đổi. Hãy đóng bớt chương trình khác hoặc khởi động lại máy, rồi đóng cửa sổ này và mở lại app. Đã khởi động lại máy mà vẫn gặp trang này thì file có thể đã hỏng: trong thư mục dữ liệu (E:\\Heritas L-CRM\\Project2C-data), đổi tên project2c.db để giữ lại, chép bản mới nhất của thư mục backups thành project2c.db, rồi đóng cửa sổ này và mở lại app.',
+        detail: String(error),
+      });
+    },
+  );
+
+  it.each(noMemory)('says so in English as well (%s)', (error) => {
+    setDataCurrency('VND', 'en');
+    expect(startupMessage(error, FOLDER)).toEqual({
+      title: 'Not enough memory to open the data file',
+      help: 'The data file has not changed. Close some other programs or restart the computer, then close this window and open the app again. If this page still shows after restarting the computer, the file may be damaged: in the data folder (E:\\Heritas L-CRM\\Project2C-data), rename project2c.db to keep it, copy the newest file of the backups folder there as project2c.db, then close this window and open the app again.',
+      detail: String(error),
+    });
+  });
+
   it('names the data folder of each platform and mode only when Rust could not choose it (review of PR 1348)', () => {
     const modes =
       'Windows: %LOCALAPPDATA%\\com.heritas.lcrm, hoặc Project2C-data cạnh exe khi chạy portable; macOS: ~/Library/Application Support/com.heritas.lcrm';
@@ -119,6 +150,7 @@ describe('startupMessage', () => {
     ['disk full', new Error('STARTUP_BACKUP_FAILED', { cause: 'DISK_FULL' })],
     ['damaged', new Error('DATA_DAMAGED', { cause: 'row 1 missing from index teams_active_name' })],
     ['too new', new DbError('SCHEMA_TOO_NEW', { version: 7, supported: 5 })],
+    ['out of memory', new Error('out of memory')],
     ['open failed', 'database disk image is malformed'],
   ] as const;
 
@@ -143,6 +175,17 @@ describe('startupMessage', () => {
       'Nếu cửa sổ đó đang báo lỗi mở dữ liệu, hãy đóng cả hai cửa sổ rồi mở lại app.',
     );
   });
+
+  it.each(['database disk image is malformed', 'file is not a database'])(
+    'still tells how to go back to a backup when SQLite cannot read the file (%s)',
+    (error) => {
+      expect(startupMessage(error, FOLDER)).toEqual({
+        title: 'Không mở được file dữ liệu',
+        help: expect.stringContaining('chép bản mới nhất thành project2c.db') as string,
+        detail: error,
+      });
+    },
+  );
 
   it('keeps the open-failed message and the detail for any other error', () => {
     expect(startupMessage('The system cannot find the path specified. (os error 3)')).toEqual({
