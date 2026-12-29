@@ -1633,6 +1633,9 @@ export const vi = {
   'storage.diskFull': 'Ổ đĩa đã đầy, không sao lưu được file dữ liệu',
   'storage.diskFullHelp':
     'File dữ liệu không bị đổi, không cần khôi phục. App chép một bản vào thư mục backups của thư mục dữ liệu trước khi mở nhưng ổ đĩa chứa thư mục dữ liệu ({folder}) không còn đủ chỗ trống. Hãy xóa bớt file trên ổ đó (ví dụ các file cũ trong thư mục exports của thư mục dữ liệu), rồi đóng cửa sổ này và mở lại app.',
+  'storage.outOfMemory': 'Máy không đủ bộ nhớ để mở file dữ liệu',
+  'storage.outOfMemoryHelp':
+    'File dữ liệu không bị đổi, không cần khôi phục. Hãy đóng bớt chương trình khác hoặc khởi động lại máy, rồi đóng cửa sổ này và mở lại app.',
   'storage.damaged': 'File dữ liệu bị hỏng',
   'storage.fileInUse': 'File dữ liệu đang bị chương trình khác giữ',
   'storage.fileInUseHelp':

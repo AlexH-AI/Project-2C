@@ -1200,6 +1200,9 @@ export const en: EnglishMessages = {
   'storage.openFailed': 'Could not open the data file',
   'storage.backupFailed': 'Could not back up the data file',
   'storage.diskFull': 'The disk is full, so the data file could not be backed up',
+  'storage.outOfMemory': 'Not enough memory to open the data file',
+  'storage.outOfMemoryHelp':
+    'The data file has not changed; there is nothing to restore. Close some other programs or restart the computer, then close this window and open the app again.',
   'storage.damaged': 'The data file is damaged',
   'storage.fileInUse': 'Another program is holding the data file',
   'storage.accessDenied': 'The app may not write to the data folder',

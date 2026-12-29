@@ -71,6 +71,14 @@ export function startupMessage(error: unknown, folder?: string): StartupMessage 
   if (error instanceof DbError && error.code === 'SCHEMA_TOO_NEW') {
     return { title: t('storage.tooNew'), help: t('storage.tooNewHelp', error.params) };
   }
+  // Matched by its words: SQLite and the webview throw plain errors. The file is whole here too (T-712).
+  if (/out of memory|allocation failed/i.test(String(error))) {
+    return {
+      title: t('storage.outOfMemory'),
+      help: t('storage.outOfMemoryHelp'),
+      detail: String(error),
+    };
+  }
   return {
     title: t('storage.openFailed'),
     help: t('storage.openFailedHelp', where),
