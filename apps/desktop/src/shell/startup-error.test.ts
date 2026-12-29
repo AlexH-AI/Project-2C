@@ -96,8 +96,9 @@ describe('startupMessage', () => {
     });
   });
 
-  // The three no-memory errors of a start seen on the exe or in V8 (T-712): the file is whole, and
-  // the newest backup over it would lose the changes since.
+  // The three no-memory errors of a start seen on the exe or in V8 (T-712). The file is most likely
+  // whole, and the newest backup lacks the changes since: a restart comes first. SQLite says so of a
+  // few damaged files too, which no restart opens (review of PR 2152): then a backup, the file kept.
   const noMemory = [
     new Error('out of memory'),
     new Error(
@@ -106,25 +107,24 @@ describe('startupMessage', () => {
     new RangeError('Array buffer allocation failed'),
   ];
 
-  it.each(noMemory)('says the file is whole when the computer has no memory left (%s)', (error) => {
-    const message = startupMessage(error, FOLDER);
-    expect(message).toEqual({
-      title: 'Máy không đủ bộ nhớ để mở file dữ liệu',
-      help: 'File dữ liệu không bị đổi, không cần khôi phục. Hãy đóng bớt chương trình khác hoặc khởi động lại máy, rồi đóng cửa sổ này và mở lại app.',
-      detail: String(error),
-    });
-    expect(message.help).not.toMatch(/chép bản mới nhất|backups/);
-  });
+  it.each(noMemory)(
+    'tells to free memory first, a backup only if a restart fails (%s)',
+    (error) => {
+      expect(startupMessage(error, FOLDER)).toEqual({
+        title: 'Máy không đủ bộ nhớ để mở file dữ liệu',
+        help: 'File dữ liệu không bị đổi. Hãy đóng bớt chương trình khác hoặc khởi động lại máy, rồi đóng cửa sổ này và mở lại app. Đã khởi động lại máy mà vẫn gặp trang này thì file có thể đã hỏng: trong thư mục dữ liệu (E:\\Heritas L-CRM\\Project2C-data), đổi tên project2c.db để giữ lại, chép bản mới nhất của thư mục backups thành project2c.db, rồi đóng cửa sổ này và mở lại app.',
+        detail: String(error),
+      });
+    },
+  );
 
   it.each(noMemory)('says so in English as well (%s)', (error) => {
     setDataCurrency('VND', 'en');
-    const message = startupMessage(error, FOLDER);
-    expect(message).toEqual({
+    expect(startupMessage(error, FOLDER)).toEqual({
       title: 'Not enough memory to open the data file',
-      help: 'The data file has not changed; there is nothing to restore. Close some other programs or restart the computer, then close this window and open the app again.',
+      help: 'The data file has not changed. Close some other programs or restart the computer, then close this window and open the app again. If this page still shows after restarting the computer, the file may be damaged: in the data folder (E:\\Heritas L-CRM\\Project2C-data), rename project2c.db to keep it, copy the newest file of the backups folder there as project2c.db, then close this window and open the app again.',
       detail: String(error),
     });
-    expect(message.help).not.toMatch(/copy the newest one|backups/);
   });
 
   it('names the data folder of each platform and mode only when Rust could not choose it (review of PR 1348)', () => {

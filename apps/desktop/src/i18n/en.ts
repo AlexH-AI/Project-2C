@@ -1202,7 +1202,7 @@ export const en: EnglishMessages = {
   'storage.diskFull': 'The disk is full, so the data file could not be backed up',
   'storage.outOfMemory': 'Not enough memory to open the data file',
   'storage.outOfMemoryHelp':
-    'The data file has not changed; there is nothing to restore. Close some other programs or restart the computer, then close this window and open the app again.',
+    'The data file has not changed. Close some other programs or restart the computer, then close this window and open the app again. If this page still shows after restarting the computer, the file may be damaged: in the data folder ({folder}), rename project2c.db to keep it, copy the newest file of the backups folder there as project2c.db, then close this window and open the app again.',
   'storage.damaged': 'The data file is damaged',
   'storage.fileInUse': 'Another program is holding the data file',
   'storage.accessDenied': 'The app may not write to the data folder',
