@@ -774,7 +774,7 @@ Từ T-695 (#2110), viên "Lưu ý" đọc lịch còn Dự kiến và lịch h�
 
 ### Số đo G7, nghiệm thu L7 (01/01/2027)
 
-Lần đo của NT-HN-01, 02, 03 (`docs/testing/nghiem-thu-v1.md`) trên exe ứng viên phát hành. Từ lần này, số của nó là **mốc Home PC**: Owner chốt 01/01/2027 (__LINK__), thay mốc sau #656 đo ngày 18/10/2026, trước các đợt đổi giao diện.
+Lần đo của NT-HN-01, 02, 03 (`docs/testing/nghiem-thu-v1.md`) trên exe ứng viên phát hành. Từ lần này, số của nó là **mốc Home PC**: Owner chốt 01/01/2027 (https://github.com/AlexH-AI/Project-2C/pull/2157#issuecomment-8283568420), thay mốc sau #656 đo ngày 18/10/2026, trước các đợt đổi giao diện.
 
 - **Máy:** Home PC `DESKTOP-KDURKJP` (i9-12900K, AMD Radeon RX 6900 XT, màn hình 2560 × 1080 ở 60 Hz, Windows 11 Pro 26300, WebView2 159.0.4402.78), 19:03–19:23 ngày 01/01/2027. Không ai dùng máy; Chrome, Steam và phần mềm giám sát máy mở nền, CPU khoảng 5 %.
 - **Exe:** artifact CI run 53103677535 của `2cb457d2`, 5 926 912 byte, sha256 `D066D9DD…BF1E`, portable, profile WebView2 riêng, cửa sổ 1 440 × 900 luôn ở trên cùng.
@@ -874,7 +874,7 @@ Exe tăng 273 920 byte so L4, bundle tăng 743 658 byte: phần lớn là code c
 | Hồ sơ → ← Khách hàng (bảng 500 dòng) | 5 | 67 ms | 5 | 0 |
 | Tổng quan kỳ Năm, ‹ và › | 10 | — | 0 | 0 |
 
-- **Mắt nhìn:** Owner, 01/01/2027: "Mượt, không giật" (__LINK__).
+- **Mắt nhìn:** Owner, 01/01/2027: "Mượt, không giật" (https://github.com/AlexH-AI/Project-2C/pull/2157#issuecomment-8283568420).
 - **Hai khoảng 33 ms không phải khung rớt:** lúc "Hiện" của Báo cáo vừa xong (≈ 520 ms sau khi bấm) và khi thu hồ sơ về bảng (≈ 280 ms). Đọc trạng thái từng khung, ba lần mỗi thao tác: khung ở giữa luôn là `NO_UPDATE_DESIRED` (không có gì để vẽ), luồng chính không bận. Khung bị rớt thì ghi `DROPPED`.
 - **Kiểm bộ đo:** cố ý giữ luồng chính 25 ms và 60 ms thì nó báo 33 ms và 67 ms, trạng thái `DROPPED`. Ở lượt 2 của dữ liệu giả lập, ca 60 ms chỉ ra 33 ms, chưa rõ vì sao; làm lại ở màn Cài đặt thì ra đúng 67 ms.
 - **Lượt 1 của dữ liệu giả lập** (phép kiểm bộ đo lệch lúc bấm nên đo lại): 2 trong 60 lần đo có hai khoảng 33 ms thay vì một, đều khi mở hồ sơ (thẻ Kanban: 39 và 139 ms sau khi bấm, lần mở hồ sơ đầu tiên của lượt; dòng bảng: 5 và 38 ms). Lượt 2 không gặp lại.
