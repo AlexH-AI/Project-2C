@@ -400,18 +400,23 @@ test('the menu lists the teams by name, each opening into "Cả team" and its RM
   await expect(teamRow(page, 'Bình Minh')).toHaveAttribute('aria-expanded', 'true');
   const whole = menu.getByRole('menuitemradio', { checked: true });
   await expect(whole).toHaveText('Cả team');
-  // A row under a team keeps the colour of its level when chosen: its weight and the gold check
-  // say it (mockup bao-cao.html, `.sub.on`).
-  await expect(whole).toHaveCSS('color', TEXT_2);
+  // A row under a team takes the gold when chosen too (Owner, NT-CH-02), and it alone.
+  await expect(whole).toHaveCSS('color', ACCENT);
   await expect(whole).toHaveCSS('font-weight', '600');
   await expect(whole.locator('svg')).toHaveCSS('color', ACCENT);
+  await expect(rows.nth(3)).toHaveCSS('color', TEXT_2);
   const second = (await rows.nth(3).textContent()) ?? '';
   await rows.nth(3).click();
   await expect(pill).toHaveText(second);
   await expect(pill).toHaveAccessibleName(`Góc nhìn: ${second}`);
 
   await pill.click();
-  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText(second);
+  const rm = menu.getByRole('menuitemradio', { checked: true });
+  await expect(rm).toHaveText(second);
+  await expect(rm).toHaveCSS('color', ACCENT);
+  // Opened, the menu puts the focus on the row chosen, which lights it: the gold still reads.
+  await expect(rm).toBeFocused();
+  expect(await lowestContrast(rm)).toBeGreaterThanOrEqual(4.5);
   await menu.getByRole('menuitemradio', { name: 'Toàn bộ' }).click();
   await expect(pill).toHaveText('Toàn bộ');
 });
