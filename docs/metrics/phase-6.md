@@ -171,7 +171,7 @@ Mốc để G7 và mọi lần đo sau trên Home PC so "không xấu đi", thay
 - **Dữ liệu tải:** sinh lại ở `dae9df3`, `tables` sha256 `1c306cfb…589591`, bằng lượt 2. Sau khi nhập, `project2c.db` 14 069 760 byte (bằng lượt 2); Cài đặt → Dữ liệu ghi "4 team · 51 nhân sự · 1.481 KH · 10.255 lịch hẹn · 1.674 HĐ".
 - **Cách đo:** như mốc lượt 2. Probe T-218, `PERF_RUNS=5`, gắn DevTools. Nhập dữ liệu tải, đóng exe, mở lại cùng thư mục rồi nối probe ngay. Mở lần đầu: cách T-227, 3 lần.
 - **Đối chứng cùng ngày:** chạy lại cùng probe, cùng dữ liệu trên exe lượt 2 (`4217ed4`, sha256 `E2C421…4504`) ngay sau đó, để tách phần do code khỏi phần do máy hôm nay. Thêm `app.open-data` 5 lần mỗi exe, mở xen kẽ: script đọc mốc `p2c:data-open` như probe, cùng profile WebView2.
-- **File JSON:** `docs/metrics/phase-6-baseline/perf-home-pc-sau-656.json` → so bằng `PERF_BASE=docs/metrics/phase-6-baseline/perf-home-pc-sau-656.json`.
+- **File JSON:** `docs/metrics/phase-6-baseline/perf-home-pc-sau-656.json` → so bằng `PERF_BASE=docs/metrics/phase-6-baseline/perf-home-pc-sau-656.json`. Từ 01/01/2027 thay bằng mốc L7 (mục "Số đo G7, nghiệm thu L7").
 
 Trung vị (min–max của 5 lần ở cột mốc mới). ⚠️ = xấu hơn lượt 2 theo luật nhiễu (quá 20 % và quá 10 ms).
 
@@ -771,6 +771,115 @@ Từ T-695 (#2110), viên "Lưu ý" đọc lịch còn Dự kiến và lịch h�
 - Tổng quan chậm hơn khoảng 15 ms (1,8 %). Theo luật so (quá 20 % **và** quá 10 ms) thì chưa phải xấu hơn. Màn này tự đọc cả bảng cho số của nó, nên câu đọc hẹp ở đó chỉ thêm việc.
 - **Buổi đo trước, 00:21–00:34**, cùng cách, exe `8febb865` (khác `769a15b6` một dòng: tính ngày của viên ở mỗi lần vẽ): Cài đặt 784 → 726 ms, Tổng quan 830 → 840 ms. Cả hai exe buổi đó nhanh hơn khoảng 35–50 ms, chưa rõ vì sao; chênh lệch giữa hai exe gần như nhau.
 - Riêng câu đọc, trong Node trên cùng file DB: 53 ms (10 240 lịch) còn 4,6 ms (637 lịch).
+
+### Số đo G7, nghiệm thu L7 (01/01/2027)
+
+Lần đo của NT-HN-01, 02, 03 (`docs/testing/nghiem-thu-v1.md`) trên exe ứng viên phát hành. Từ lần này, số của nó là **mốc Home PC**: Owner chốt 01/01/2027 (__LINK__), thay mốc sau #656 đo ngày 18/10/2026, trước các đợt đổi giao diện.
+
+- **Máy:** Home PC `DESKTOP-KDURKJP` (i9-12900K, AMD Radeon RX 6900 XT, màn hình 2560 × 1080 ở 60 Hz, Windows 11 Pro 26300, WebView2 159.0.4402.78), 19:03–19:23 ngày 01/01/2027. Không ai dùng máy; Chrome, Steam và phần mềm giám sát máy mở nền, CPU khoảng 5 %.
+- **Exe:** artifact CI run 53103677535 của `2cb457d2`, 5 926 912 byte, sha256 `D066D9DD…BF1E`, portable, profile WebView2 riêng, cửa sổ 1 440 × 900 luôn ở trên cùng.
+- **Dữ liệu tải:** `node tools/load-data.mjs` ở `5f988d91` (neo 12/10/2026, seed 6), `tables` sha256 `01e25902…80cd8ad`, như T-654 và T-695. Cài đặt → Dữ liệu ghi "4 team · 51 nhân sự · 1,481 KH · 10,240 lịch hẹn · 1,765 HĐ"; `project2c.db` 14 147 584 byte.
+- **File JSON của probe:** `docs/metrics/phase-6-baseline/perf-home-pc-2cb457d2.json` → lần sau so bằng `PERF_BASE=docs/metrics/phase-6-baseline/perf-home-pc-2cb457d2.json`. Log, JSON khung hình và script giữ ngoài repo ở Home PC (`C:\nghiem-thu\cong-cu\hn\`).
+
+**Tốc độ (NT-HN-01): mọi thao tác trong ngưỡng.** Probe `e2e/perf`, `PERF_RUNS=5`, kỳ Năm 2026 (`1 back: 77 met`), kỳ Tháng 10/2026 (`3 back: 9 days met`). ⚠️ là xấu hơn cột đó theo luật nhiễu (quá 20 % **và** quá 10 ms; bộ nhớ: quá 20 % và quá 5 MB).
+
+| Thao tác | Lần | Trung vị | Min | Max | T-654 (22/12/2026) | Mốc sau #656 (18/10/2026) | Ngưỡng |
+|---|---|---|---|---|---|---|---|
+| `app.open-data` | 1 | 356 ms | 356 ms | 356 ms | 333 ms | 387 ms | ≤ 600 ms ✅ |
+| `backup.read` | 5 | 846 ms | 833 ms | 921 ms | 941 ms | 835 ms | ≤ 2 000 ms ✅ |
+| `backup.import` | 5 | 58 ms | 57 ms | 59 ms | 113 ms | 43 ms ⚠️ | ≤ 500 ms ✅ |
+| `db.save` | 15 | 150 ms | 148 ms | 159 ms | 163 ms | 151 ms | ≤ 400 ms ✅ |
+| `reload.overview` | 5 | 396 ms | 380 ms | 460 ms | 393 ms | 398 ms | < 500 ms ✅ |
+| `reload.appointments` | 5 | 359 ms | 358 ms | 363 ms | 367 ms | 391 ms | < 500 ms ✅ |
+| `reload.customers` | 5 | 312 ms | 310 ms | 322 ms | 371 ms | 336 ms | < 500 ms ✅ |
+| `reload.reports` | 5 | 387 ms | 385 ms | 397 ms | 388 ms | 376 ms | < 500 ms ✅ |
+| `reload.team` | 5 | 351 ms | 350 ms | 371 ms | 358 ms | 355 ms | < 500 ms ✅ |
+| `reload.settings` | 5 | 288 ms | 288 ms | 309 ms | 348 ms | 283 ms | < 500 ms ✅ |
+| `appointments.period-day` | 5 | 15 ms | 14 ms | 18 ms | 12 ms | 8 ms | < 200 ms ✅ |
+| `appointments.period-week` | 5 | 9 ms | 9 ms | 10 ms | 9 ms | 12 ms | < 200 ms ✅ |
+| `appointments.period-month` | 5 | 10 ms | 9 ms | 10 ms | 10 ms | 13 ms | < 200 ms ✅ |
+| `appointments.period-year` | 5 | 10 ms | 9 ms | 10 ms | 35 ms | 17 ms | < 200 ms ✅ |
+| `appointments.sort-date-asc` | 5 | 24 ms | 18 ms | 25 ms | 21 ms | 17 ms | < 200 ms ✅ |
+| `appointments.sort-date-desc` | 5 | 20 ms | 12 ms | 21 ms | 19 ms | 11 ms | < 200 ms ✅ |
+| `appointments.select-row-year` | 5 | 16 ms | 15 ms | 17 ms | 16 ms | 6 ms ⚠️ | < 200 ms ✅ |
+| `appointments.select-day-month` | 5 | 12 ms | 6 ms | 14 ms | 10 ms | 9 ms | < 200 ms ✅ |
+| `appointments.select-row-month` | 5 | 68 ms | 59 ms | 71 ms | 70 ms | 7 ms ⚠️ | < 200 ms ✅ |
+| `customers.view-table` | 5 | 18 ms | 17 ms | 19 ms | 16 ms | 20 ms | < 200 ms ✅ |
+| `customers.sort-name` | 5 | 23 ms | 16 ms | 25 ms | 24 ms | 23 ms | < 200 ms ✅ |
+| `customers.search-lit` | 5 | 94 ms | 86 ms | 95 ms | 94 ms | — | — |
+| `customers.search-key` | 5 | 16 ms | 14 ms | 24 ms | 15 ms | — | < 200 ms ✅ |
+| `customer.open-ai` | 5 | 23 ms | 21 ms | 24 ms | 23 ms | 19 ms | < 200 ms ✅ |
+| `customer.ai-history` | 5 | 10 ms | 4 ms | 14 ms | 9 ms | 2 ms | < 200 ms ✅ |
+| `overview.filter-year` | 5 | 27 ms | 26 ms | 32 ms | 40 ms | 16 ms ⚠️ | < 200 ms ✅ |
+| `overview.filter-month` | 5 | 21 ms | 20 ms | 23 ms | 32 ms | 14 ms | < 200 ms ✅ |
+| `reports.filter-year` | 5 | 21 ms | 20 ms | 29 ms | 29 ms | 10 ms ⚠️ | < 200 ms ✅ |
+| `reports.filter-month` | 5 | 21 ms | 20 ms | 33 ms | 24 ms | 10 ms ⚠️ | < 200 ms ✅ |
+| `trash.kind-appointments` | 5 | 16 ms | 13 ms | 16 ms | 11 ms | 6 ms | < 200 ms ✅ |
+| `memory.js-heap` | 1 | 20,1 MB | 20,1 MB | 20,1 MB | 20,0 MB | 16,5 MB | ≤ 21 MB ✅ |
+| `memory.webview-private` | 1 | 754,8 MB | 754,8 MB | 754,8 MB | 732,5 MB | — | — |
+| `memory.webview-renderer` | 1 | 280,4 MB | 280,4 MB | 280,4 MB | 262,1 MB | — | — |
+| `trash.open` | 5 | 33 ms | 32 ms | 36 ms | 33 ms | 34 ms | < 200 ms ✅ |
+| `reports.export-excel` | 5 | 69 ms | 56 ms | 125 ms | 71 ms | 20 ms ⚠️ | ≤ 500 ms ✅ |
+| `backup.export` | 5 | 456 ms | 446 ms | 472 ms | 440 ms | 438 ms | ≤ 1 000 ms ✅ |
+| `appointments.next-month` | 5 | 115 ms | 112 ms | 122 ms | 110 ms | 101 ms | ≤ 300 ms ✅ |
+| `appointments.next-year` | 5 | 111 ms | 110 ms | 112 ms | 540 ms | 107 ms | ≤ 1 300 ms ✅ |
+
+- **So T-654** (cùng máy, cùng dữ liệu, 22/12): không thao tác nào xấu hơn.
+- **So mốc sau #656:** bảy thao tác ⚠️, chậm hơn 11–60 ms, đều còn cách ngưỡng xa. Cả bảy đã có ở T-654: chúng đến từ các đợt đổi giao diện sau 18/10, không phải từ các bản sửa gần đây. Vì vậy Owner lấy số lần này làm mốc.
+- **`appointments.next-year` 111 ms không so được với 540 ms của T-654:** hôm nay là 2027, probe chọn lịch ở năm 2026, nên lịch vừa đặt nằm ngoài danh sách đang hiện và bảng không phải vẽ tới dòng cuối. Ca vẽ khoảng 8 100 dòng vẫn theo số của T-654.
+- **`memory.js-heap` 20,1 MB** sát trần 21 MB (T-654: 20,0 MB).
+
+Đo ngoài probe, không gắn debugger (trung vị, min–max của 3 lần, trừ khi ghi khác):
+
+| Thao tác | L7 `2cb457d2` | Lần trước | Ngưỡng |
+|---|---|---|---|
+| Mở lại, Tổng quan: gọi exe → LCP (`reopen.mts`) | 796 ms (753–853) | 889 ms (T-695) | ≤ 1 s ✅ |
+| Mở lại, Cài đặt: gọi exe → LCP | 645 ms (638–648) | 760 ms (T-695) | ≤ 1 s ✅ |
+| Mở lại: trang bắt đầu → `p2c:data-open` | 327 / 316 ms (Tổng quan / Cài đặt) | 350 / 351 ms (T-695) | ≤ 600 ms ✅ |
+| Mở lần đầu: gọi exe → màn Chọn ngôn ngữ | 441 ms (434–445) | — | — |
+| Mở lần đầu: bấm **Bắt đầu** (Dữ liệu mẫu) → Tổng quan có số liệu | 3 523 ms (3 499–3 573), trong đó sinh seed 3 172 ms | — | — |
+| Mở lần đầu, cộng hai phần trên | ≈ 3 964 ms | 3 645 ms (L4, chưa có thiết lập ban đầu) | xấu hơn khi > 4 724 ms ✅ |
+| Dọn sạch Thùng rác, 114 bản ghi: bấm → thông báo (1 lần) | 198 ms | 124 ms (L4, 113 bản ghi) | ≤ 500 ms ✅ |
+
+Từ khi có thiết lập ban đầu, mở lần đầu gồm hai phần, giữa hai phần là lúc người dùng chọn; thời gian chọn không tính.
+
+Kích thước (`node tools/size-report.mjs --compare docs/metrics/phase-6-baseline/size.json`, exe của CI, bundle build tại máy ở `5f988d91`):
+
+| Mục | `b139d8a` (mốc) | L4 `a1e6a20` | **L7 `2cb457d2`** |
+|---|---:|---:|---:|
+| `project2c.exe` (byte) | 5 414 400 | 5 652 992 | 5 926 912 |
+| Bundle JS / CSS, thô (byte) | 2 364 283 | 2 370 258 | 3 113 916 |
+| Tệp khác: wasm, font, ảnh… (byte) | 849 196 | 1 022 121 | 1 008 776 |
+| Dòng code sản phẩm / test | 32 216 / 37 991 | 39 604 / 57 484 | 74 608 / 115 455 |
+
+Exe tăng 273 920 byte so L4, bundle tăng 743 658 byte: phần lớn là code của đợt phản hồi dùng thử (giao diện mới, Forecast, hai ngôn ngữ, thiết lập ban đầu) và hai ảnh logo nhúng trong JS (`heritas-tree.js`, `heritas-wordmark.js`: 182 800 byte).
+
+**Độ mượt (NT-HN-02, NT-HN-03): khung hình đều 16,7 ms, chỉ hụt lúc màn mới được dàn.** "Giảm chuyển động" tắt. Đo trên exe phát hành thay cho bản debug: cùng loại sự kiện khung hình mà tab Performance của DevTools đọc (`PipelineReporter`), lấy qua CDP, bấm bằng chuột qua CDP. Mỗi số là khoảng giữa hai khung hình thật sự hiện ra, từ lúc bấm tới lúc hết chuyển động; nhịp giữa của mọi thao tác là 16,7 ms.
+
+| Thao tác | Lần | Khoảng dài nhất lúc màn mới hiện (≤ 60 ms sau khi bấm) | Số lần có khoảng đó | Khoảng > 20 ms do rớt khung, sau đó |
+|---|---|---|---|---|
+| **Dữ liệu tải (NT-HN-02)** | | | | |
+| Thanh bên → bảy màn | 40 | 51 ms (Tổng quan, Báo cáo), 33 ms (các màn khác) | 21 | 0 |
+| Tổng quan kỳ Năm, ‹ và › | 10 | — | 0 | 0 |
+| Mở / đóng menu góc nhìn | 10 | — | 0 | 0 |
+| Mở / đóng hộp Khách hàng mới | 10 | — | 0 | 0 |
+| Mở hồ sơ KH nhiều lịch và HĐ | 5 | 50 ms | 5 | 0 |
+| Hồ sơ → ← Khách hàng | 5 | 33 ms | 4 | 0 |
+| **Dữ liệu giả lập đầy, 900 KH đang mở (NT-HN-03), lượt 2** | | | | |
+| Thẻ Kanban → hồ sơ | 5 | 33 ms | 4 | 0 |
+| Hồ sơ → ← Khách hàng (Kanban) | 5 | — | 0 | 0 |
+| "+ … KH · xem dạng bảng", "Hiện thêm … khách hàng" tới 500 dòng | 25 | 34 ms | 11 | 0 |
+| Cuộn bảng 500 dòng | 5 | — | 0 | 0 |
+| Dòng bảng → hồ sơ | 5 | 33 ms | 3 | 0 |
+| Hồ sơ → ← Khách hàng (bảng 500 dòng) | 5 | 67 ms | 5 | 0 |
+| Tổng quan kỳ Năm, ‹ và › | 10 | — | 0 | 0 |
+
+- **Mắt nhìn:** Owner, 01/01/2027: "Mượt, không giật" (__LINK__).
+- **Hai khoảng 33 ms không phải khung rớt:** lúc "Hiện" của Báo cáo vừa xong (≈ 520 ms sau khi bấm) và khi thu hồ sơ về bảng (≈ 280 ms). Đọc trạng thái từng khung, ba lần mỗi thao tác: khung ở giữa luôn là `NO_UPDATE_DESIRED` (không có gì để vẽ), luồng chính không bận. Khung bị rớt thì ghi `DROPPED`.
+- **Kiểm bộ đo:** cố ý giữ luồng chính 25 ms và 60 ms thì nó báo 33 ms và 67 ms, trạng thái `DROPPED`. Ở lượt 2 của dữ liệu giả lập, ca 60 ms chỉ ra 33 ms, chưa rõ vì sao; làm lại ở màn Cài đặt thì ra đúng 67 ms.
+- **Lượt 1 của dữ liệu giả lập** (phép kiểm bộ đo lệch lúc bấm nên đo lại): 2 trong 60 lần đo có hai khoảng 33 ms thay vì một, đều khi mở hồ sơ (thẻ Kanban: 39 và 139 ms sau khi bấm, lần mở hồ sơ đầu tiên của lượt; dòng bảng: 5 và 38 ms). Lượt 2 không gặp lại.
+- Dữ liệu mẫu neo 01/01/2027 có 900 KH đang mở, không phải 884 như dữ liệu neo 15/09/2026 mà mockup và dòng nghiệm thu ghi.
+- Chưa đo trên macOS (màn hình 120 Hz): làm cùng NT-MAC-27.
 
 ## Kiểm tra trên `main`
 

@@ -178,7 +178,7 @@ Bảng **Bản ghi đã xóa**, mới xóa nhất ở trên:
 | Cột | Ghi gì |
 |---|---|
 | **Loại** | KH, Lịch hẹn, HĐ, Nhân sự, Team |
-| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi Thùng rác còn một KH khác cùng tên, cùng nhóm, hoặc khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp …" kèm FYP nộp, thêm nhãn "Đã hủy …" khi HĐ đã hủy. Nhân sự: tên, vai trò. Team: tên |
+| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi Thùng rác còn một KH khác cùng tên, cùng nhóm, hoặc khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp …" kèm FYP nộp và nhãn trạng thái ("Đã nộp", "Đã phát hành" hay "Đã hủy …"). Nhân sự: tên, vai trò. Team: tên |
 | **Thuộc** | KH, RM, team của bản ghi; bản ghi cha cũng đã xóa thì ghi "(đã xóa)" |
 | **Xóa lúc** | Ngày giờ xóa, tới giây khi các bản ghi trùng tên xóa trong cùng một phút |
 
@@ -220,7 +220,7 @@ Khi bản ghi cần một bản ghi khác đã xóa hoặc đã đổi, nút **K
 | "Khôi phục team … trước." | Khôi phục team trước, rồi khôi phục người |
 | "Sao Mai đã có TL Nguyễn Thu Hà." | Team đã có TL khác: đổi vai trò một trong hai người trước |
 | "Đã có team … — đổi tên team kia trước." | Đổi tên team đang dùng, rồi khôi phục |
-| "Ngày nộp … sau hôm nay." / "Ngày hủy … sau hôm nay." / "Kết quả ngày … sau hôm nay." | Bản ghi đến từ file nhập có ngày tương lai: chờ tới ngày đó |
+| "Ngày nộp … sau hôm nay." / "Ngày phát hành … sau hôm nay." / "Ngày hủy … sau hôm nay." / "Kết quả ngày … sau hôm nay." | Bản ghi đến từ file nhập có ngày tương lai: chờ tới ngày đó |
 
 Lý do được tính trước khi bấm; nếu dữ liệu vừa đổi, hộp khôi phục báo lỗi và không đổi gì.
 

@@ -31,7 +31,7 @@ App giữ 10 bản sao lưu mới nhất trong thư mục `backups` của thư m
 2. Mở thư mục `backups` của thư mục dữ liệu (Windows: File Explorer; macOS: Finder, bấm ⇧⌘G rồi dán đường dẫn), chọn bản cần lấy:
    - App báo lỗi lúc mở: bản có **số lớn nhất**.
    - Vừa mở thử một bản cũ, nay muốn về dữ liệu mới nhất: bản có **ngày giờ mới nhất**. Số lớn nhất lúc này là chính bản cũ vừa mở.
-   - Lấy lại dữ liệu trước một lần **Nhập backup**, **Nạp lại** dữ liệu giả lập, **Thiết lập lại từ đầu** hay **Dọn sạch Thùng rác**: bản app nêu tên lúc làm việc đó ("Backup: …"). Mở lại app sau đó thì số lớn nhất là dữ liệu mới.
+   - Lấy lại dữ liệu trước một lần **Nhập backup**, **Nạp lại** dữ liệu giả lập, **Thiết lập lại từ đầu** hay **Dọn sạch Thùng rác**: bản app nêu tên lúc làm việc đó, ở thông báo khi xong ("Backup: …"), riêng Thiết lập lại thì ở dải nhắc đầu màn ("… đã có bản sao lưu … trong thư mục backups"). Nên ghi lại tên đó trước khi đóng app: mở lại app thì số lớn nhất là dữ liệu mới.
 3. Chép bản đó ra thư mục dữ liệu (cạnh thư mục `backups`), đổi tên thành `project2c.db` (thay file đang lỗi; nếu muốn giữ file lỗi để gửi người hỗ trợ, đổi tên nó trước).
 4. Mở app.
 

@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "at": "2027-01-01T12:06:16.656Z",
+  "note": "Home PC DESKTOP-KDURKJP, exe CI 2cb457d2 (D066D9DD…BF1E), NT-HN-01 L7",
+  "ops": {
+    "app.open-data": {
+      "unit": "ms",
+      "runs": 1,
+      "median": 356,
+      "min": 356,
+      "max": 356
+    },
+    "backup.read": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 845.5,
+      "min": 833.2,
+      "max": 920.8
+    },
+    "backup.import": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 58.3,
+      "min": 57.4,
+      "max": 58.6
+    },
+    "db.save": {
+      "unit": "ms",
+      "runs": 15,
+      "median": 150.1,
+      "min": 148.4,
+      "max": 159
+    },
+    "reload.overview": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 396.3,
+      "min": 379.5,
+      "max": 459.5
+    },
+    "reload.appointments": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 359.2,
+      "min": 357.6,
+      "max": 362.6
+    },
+    "reload.customers": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 311.7,
+      "min": 310.4,
+      "max": 321.7
+    },
+    "reload.reports": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 386.6,
+      "min": 385.1,
+      "max": 396.6
+    },
+    "reload.team": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 351.2,
+      "min": 350.4,
+      "max": 370.8
+    },
+    "reload.settings": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 288.1,
+      "min": 287.8,
+      "max": 309.4
+    },
+    "appointments.period-day": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 14.5,
+      "min": 13.7,
+      "max": 18.4,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.period-week": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 9.3,
+      "min": 8.9,
+      "max": 10.3,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.period-month": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 10,
+      "min": 8.6,
+      "max": 10.3,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.period-year": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 9.6,
+      "min": 9.1,
+      "max": 10.2,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.sort-date-asc": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 24.1,
+      "min": 18.4,
+      "max": 25,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.sort-date-desc": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 19.9,
+      "min": 12.2,
+      "max": 20.5,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.select-row-year": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 16.4,
+      "min": 15.2,
+      "max": 17.4,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.select-day-month": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 11.5,
+      "min": 6.2,
+      "max": 14,
+      "limit": 200,
+      "within": true
+    },
+    "appointments.select-row-month": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 67.6,
+      "min": 59.3,
+      "max": 70.6,
+      "limit": 200,
+      "within": true
+    },
+    "customers.view-table": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 17.8,
+      "min": 16.5,
+      "max": 18.8,
+      "limit": 200,
+      "within": true
+    },
+    "customers.sort-name": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 23.1,
+      "min": 15.8,
+      "max": 24.6,
+      "limit": 200,
+      "within": true
+    },
+    "customers.search-lit": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 93.8,
+      "min": 86.3,
+      "max": 94.5
+    },
+    "customers.search-key": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 15.6,
+      "min": 14.3,
+      "max": 23.9,
+      "limit": 200,
+      "within": true
+    },
+    "customer.open-ai": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 22.8,
+      "min": 21.1,
+      "max": 23.9,
+      "limit": 200,
+      "within": true
+    },
+    "customer.ai-history": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 10,
+      "min": 3.6,
+      "max": 14.1,
+      "limit": 200,
+      "within": true
+    },
+    "overview.filter-year": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 26.8,
+      "min": 25.9,
+      "max": 32.2,
+      "limit": 200,
+      "within": true
+    },
+    "overview.filter-month": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 20.5,
+      "min": 19.7,
+      "max": 23.4,
+      "limit": 200,
+      "within": true
+    },
+    "reports.filter-year": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 20.5,
+      "min": 19.9,
+      "max": 28.7,
+      "limit": 200,
+      "within": true
+    },
+    "reports.filter-month": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 21.1,
+      "min": 19.5,
+      "max": 32.9,
+      "limit": 200,
+      "within": true
+    },
+    "trash.kind-appointments": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 15.9,
+      "min": 13.3,
+      "max": 16.1,
+      "limit": 200,
+      "within": true
+    },
+    "memory.js-heap": {
+      "unit": "MB",
+      "runs": 1,
+      "median": 20.1,
+      "min": 20.1,
+      "max": 20.1
+    },
+    "memory.webview-private": {
+      "unit": "MB",
+      "runs": 1,
+      "median": 754.8,
+      "min": 754.8,
+      "max": 754.8
+    },
+    "memory.webview-renderer": {
+      "unit": "MB",
+      "runs": 1,
+      "median": 280.4,
+      "min": 280.4,
+      "max": 280.4
+    },
+    "trash.open": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 32.8,
+      "min": 32.3,
+      "max": 35.6,
+      "limit": 200,
+      "within": true
+    },
+    "reports.export-excel": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 68.7,
+      "min": 56.1,
+      "max": 125.2
+    },
+    "backup.export": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 456.4,
+      "min": 446.4,
+      "max": 472.4
+    },
+    "appointments.next-month": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 115.1,
+      "min": 112.2,
+      "max": 121.5
+    },
+    "appointments.next-year": {
+      "unit": "ms",
+      "runs": 5,
+      "median": 111.4,
+      "min": 109.6,
+      "max": 112.4
+    }
+  }
+}
