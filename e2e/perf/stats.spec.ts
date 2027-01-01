@@ -5,7 +5,9 @@ import {
   backupSkipped,
   BACKUP_LIMIT_BYTES,
   browserPid,
+  clockShift,
   compareRuns,
+  dataDay,
   loadDataError,
   markdownTable,
   parseRun,
@@ -20,6 +22,31 @@ import {
 
 // The pure part of the probe (e2e/perf/README.md). It runs with `pnpm e2e`; the probe itself,
 // *.perf.ts, runs only with playwright.perf.config.ts against a running exe.
+
+test('dataDay reads the day the load data was made on: its latest change', () => {
+  const tables = {
+    teams: [
+      { id: 'a', created_at: '2026-10-04T12:02:42.522Z', updated_at: '2026-10-12T12:02:45.881Z' },
+      { id: 'b', created_at: '2026-10-04T12:02:42.522Z', updated_at: '2026-10-04T12:02:42.522Z' },
+    ],
+    // A planned appointment is dated ahead: its own date is no sign of the day.
+    appointments: [{ id: 'c', date: '2026-11-05', updated_at: '2026-10-11T12:02:45.641Z' }],
+    ai_analyses: [],
+  };
+  expect(dataDay({ tables })).toBe('2026-10-12');
+  expect(dataDay({ tables: { teams: [{ updated_at: null }], people: [] } })).toBeUndefined();
+});
+
+test('clockShift goes to that day at the same time of day', () => {
+  const on = (day: string, now: Date) => new Date(now.getTime() + clockShift(day, now));
+  // Back over a year's end.
+  expect(on('2026-10-12', new Date(2027, 0, 1, 19, 3, 20, 5))).toEqual(
+    new Date(2026, 9, 12, 19, 3, 20, 5),
+  );
+  // From 29/02, which the year of the data does not have.
+  expect(on('2027-03-01', new Date(2028, 1, 29, 0, 0))).toEqual(new Date(2027, 2, 1, 0, 0));
+  expect(clockShift('2026-10-12', new Date(2026, 9, 12, 23, 59))).toBe(0);
+});
 
 test('summarize gives the median, min and max of the samples', () => {
   expect(summarize([30, 10, 20])).toEqual({ runs: 3, median: 20, min: 10, max: 30 });

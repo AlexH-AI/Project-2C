@@ -7,6 +7,8 @@ import {
   aiCustomer,
   backupSkipped,
   browserPid,
+  clockShift,
+  dataDay,
   loadDataError,
   markdownTable,
   parseRun,
@@ -42,8 +44,10 @@ const MONTHS_BACK = 12;
 const YEARS_BACK = 1;
 /** What to do when metDays or metYear finds no month or year with enough met appointments. */
 const MORE_MET =
-  'Write the load data with node tools/load-data.mjs --anchor <a date near today>, import it ' +
-  'and set PERF_BACKUP to it (e2e/perf/README.md, steps 1, 3 and 4), or lower PERF_RUNS.';
+  'Import the file PERF_BACKUP names, whose day the app runs on (e2e/perf/README.md, steps 3 and ' +
+  '4), or lower PERF_RUNS.';
+/** The thresholds the Owner set for Tạo lịch hẹn tiếp theo (docs/metrics/phase-6.md). */
+const NEXT_LIMIT = { month: 300, year: 1_300 };
 
 /** What the screen shows once an operation is done: an element, with a text, or gone. */
 interface Ready {
@@ -147,6 +151,36 @@ function add(name: string, unit: Unit, value: number, limit?: number) {
 
 let browser: Browser;
 let page: Page;
+/** The day of the load data (dataDay), yyyy-mm-dd: the app runs on it while the probe measures. */
+let day: string;
+
+/**
+ * Runs in the page before the app: its clock shows another day, at the same time of day. The load
+ * data stops at its anchor, so around the machine's today the periods are empty or nearly, and a
+ * run would measure another thing each month (REVIEW of PR #2157). Only `Date` changes: what times
+ * the operations (performance.now, frames, timers) stays real, which Playwright's clock replaces.
+ */
+function setClock(shift: number) {
+  const Real = Date;
+  class Shifted extends Real {
+    constructor(...args: [] | [number]) {
+      if (args.length === 0) super(Real.now() + shift);
+      else super(...args);
+    }
+    static override now() {
+      return Real.now() + shift;
+    }
+  }
+  window.Date = Shifted as DateConstructor;
+}
+
+/** Stops when the page is not on the day of the load data: it would measure other periods. */
+async function checkDay() {
+  const shown = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+  if (shown !== day) {
+    throw new Error(`The app is on ${shown}, not on ${day}, the day of ${BACKUP}.`);
+  }
+}
 
 async function connect() {
   try {
@@ -168,6 +202,8 @@ async function connect() {
     throw new Error(`${CDP} answers, but no window of the exe (http://tauri.localhost/) is open.`);
   }
   page = found;
+  // For the reloads from here on; it ends with this connection.
+  await page.addInitScript(setClock, clockShift(day, new Date()));
 }
 
 async function time(name: string, timing: Timing): Promise<Timed> {
@@ -255,19 +291,18 @@ async function oldestFirst() {
 
 /**
  * The days with a met appointment in Lịch hẹn's month calendar, after stepping back from the month
- * of today to the nearest one with RUNS such days: the load data stops at its anchor, so the month of
- * today may have too few (README). Stops first when the calendar shows another month, rather than
- * step back from it to some other month. Neither the check nor the steps back are timed.
+ * of today to the nearest one with RUNS such days: early in a month it has too few (README). Today
+ * is the day of the load data (setClock). Stops first when the calendar shows another month, rather
+ * than step back from it to some other month. Neither the check nor the steps back are timed.
  */
 async function metDays(): Promise<Locator> {
   const days = () => calendar().getByRole('button', { name: /Đã gặp/ });
   const month = () => calendar().getByRole('heading');
   await expect(kind('Tháng')).toBeChecked();
   await expect(month()).toBeVisible();
-  // Read once, not waited on: a month shown wrong stays wrong. The exe runs on this machine, so
-  // its today is the probe's, but for a run past midnight at a month's end: stopping is right then.
-  const now = new Date();
-  const today = `Lịch tháng ${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  // Read once, not waited on: a month shown wrong stays wrong. A run past midnight stops here.
+  await checkDay();
+  const today = `Lịch tháng ${day.slice(5, 7)}/${day.slice(0, 4)}`;
   const opened = (await month().textContent()) ?? '';
   if (opened !== today) {
     throw new Error(
@@ -303,10 +338,10 @@ interface MetYear {
 
 /**
  * The nearest year, from the year of today back, with RUNS met appointments (Đã gặp) in Lịch hẹn's
- * list shown oldest first: appointments.next-year picks the i-th of them, and after the load data's
- * anchor year the year of today has none (README). Found once, before the imports (checkPeriods),
- * as counting sorts the list, which appointments() times from the order it opens in. Leaves the
- * list oldest first. The steps back are not timed.
+ * list shown oldest first: appointments.next-year picks the i-th of them, and early in a year the
+ * year of today has too few (README). Found once, before the imports (checkPeriods), as counting
+ * sorts the list, which appointments() times from the order it opens in. Leaves the list oldest
+ * first. The steps back are not timed.
  */
 async function metYear(): Promise<MetYear> {
   await expect(kind('Năm')).toBeChecked();
@@ -492,13 +527,13 @@ async function appointments(i: number, inYear: MetYear) {
   await expect(detail().getByRole('button').first()).toBeVisible();
 }
 
-/** Khách hàng: the table sorted by name; a profile with its AI panel and analysis history. */
 /** Text typed at the end of the field `target`: the input, to the frame after it. */
 async function typed(name: string, target: Locator, text: string, ready?: Ready, limit?: number) {
   await mark(target);
   add(name, 'ms', (await time(name, { action: 'type', text, ready })).ms as number, limit);
 }
 
+/** Khách hàng: the table sorted by name; a profile with its AI panel and analysis history. */
 async function customers(aiId: string) {
   await go('#/customers');
   const views = page.getByRole('radiogroup', { name: 'Cách xem' });
@@ -539,20 +574,35 @@ async function customers(aiId: string) {
 }
 
 /**
- * Tổng quan and Báo cáo: the period Năm then Tháng, picked in the layer of the period pill and
+ * The period Năm then Tháng of the screen at hand, picked in the layer of the period pill and
  * applied at once (there is no "Lọc" since VA4b; the names of the measures stay, to compare with
  * the runs before).
  */
+async function periods(name: string) {
+  // The name of the period, between ‹ and ›, opens the kinds; the layer stays open over them.
+  const pill = page.getByRole('banner').getByRole('group', { name: 'Kỳ thống kê' });
+  await pill.getByRole('button').nth(1).click();
+  await click(`${name}-year`, kind('Năm'));
+  await click(`${name}-month`, kind('Tháng'));
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Tổng quan, then the two faces of Báo cáo: `reports.filter-*` is Sổ số, the tables the name was
+ * given to; Bản tin, which the screen opens on since, has its own name.
+ */
 async function filters() {
-  for (const screen of ['overview', 'reports']) {
-    await go(`#/${screen}`);
-    // The name of the period, between ‹ and ›, opens the kinds; the layer stays open over them.
-    const pill = page.getByRole('banner').getByRole('group', { name: 'Kỳ thống kê' });
-    await pill.getByRole('button').nth(1).click();
-    await click(`${screen}.filter-year`, kind('Năm'));
-    await click(`${screen}.filter-month`, kind('Tháng'));
-    await page.keyboard.press('Escape');
-  }
+  await go('#/overview');
+  await periods('overview.filter');
+  await go('#/reports');
+  const face = (name: string) =>
+    page.getByRole('radiogroup', { name: 'Cách xem báo cáo' }).getByRole('radio', { name });
+  await face('Bản tin').click();
+  await expect(page.getByRole('article', { name: /^Trang 1 / })).toBeVisible();
+  await periods('reports.bulletin');
+  await face('Sổ số').click();
+  await expect(page.getByRole('radiogroup', { name: 'Bảng của Sổ số' })).toBeVisible();
+  await periods('reports.filter');
 }
 
 const trashButton = () =>
@@ -637,13 +687,17 @@ async function exports(withBackup: boolean) {
   await detached('backup.export', backup, status('Đã xuất backup'));
 }
 
-/** Tạo lịch hẹn tiếp theo, today, from a met appointment picked in Tháng or in Năm (metYear's). */
+/**
+ * Tạo lịch hẹn tiếp theo, today, from a met appointment picked in Tháng or in Năm (metYear's). On
+ * Lịch hẹn opened afresh: its list shows a hundred rows again, so each time in Năm draws the list
+ * down to the new appointment, the work the threshold is for, not the first time only.
+ */
 async function nextAppointment(i: number, period: 'month' | 'year', inYear: MetYear) {
+  await go('#/overview');
   await go('#/appointments');
   const next = detail().getByRole('button', { name: 'Tạo lịch hẹn tiếp theo' });
   if (period === 'month') {
-    // The month of today: the screen opens on it, and from the second time keeps the year of the
-    // day the next-year before made its appointment on, today. metDays checks it.
+    // The month of today, which metDays checks.
     await kind('Tháng').click();
     await (await metDays()).nth(i).click();
     // A met appointment of the day: one rescheduled offers no next one.
@@ -659,13 +713,9 @@ async function nextAppointment(i: number, period: 'month' | 'year', inYear: MetY
   }
   await next.click();
   const form = page.getByRole('dialog');
-  const today = new Date();
-  const day = (n: number) => String(n).padStart(2, '0');
-  await form
-    .getByRole('textbox', { name: /^Ngày/ })
-    .fill(`${day(today.getDate())}/${day(today.getMonth() + 1)}`);
+  await form.getByRole('textbox', { name: /^Ngày/ }).fill(`${day.slice(8)}/${day.slice(5, 7)}`);
   const create = form.getByRole('button', { name: 'Tạo lịch hẹn' });
-  await detached(`appointments.next-${period}`, create, dialogGone, true);
+  await detached(`appointments.next-${period}`, create, dialogGone, true, NEXT_LIMIT[period]);
 }
 
 test('perf of spec Phase 6 §5.2 on the exe release with the load data', async () => {
@@ -681,12 +731,21 @@ test('perf of spec Phase 6 §5.2 on the exe release with the load data', async (
         '(e2e/perf/README.md, step 1), or set PERF_BACKUP to the file the exe imported.',
     );
   }
-  const aiId = aiCustomer(JSON.parse(readFileSync(BACKUP, 'utf8')));
+  const backup = JSON.parse(readFileSync(BACKUP, 'utf8'));
+  const aiId = aiCustomer(backup);
   if (!aiId) throw new Error(`${BACKUP} has no customer with an AI analysis.`);
+  const made = dataDay(backup);
+  if (!made) throw new Error(`${BACKUP} has no record with the time it was made.`);
+  day = made;
   const skipped = backupSkipped(statSync(BACKUP).size);
   if (skipped) process.stdout.write(`  ${skipped}\n`);
   await connect();
   await appOpen();
+  // Everything after runs on the day of the load data.
+  await page.reload();
+  await expect(page.getByRole('main')).toBeVisible();
+  await checkDay();
+  process.stdout.write(`  Ngày của app: ${day}\n`);
   await checkLoadData();
   await go('#/appointments');
   // Everyone: the scope the measures are for, picked in the menu of the toolbar when another is.

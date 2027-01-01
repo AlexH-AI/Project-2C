@@ -354,3 +354,27 @@ export function aiCustomer(backup: BackupTables): string | undefined {
     if (best === undefined || n > (counts.get(best) as number)) best = id;
   return best;
 }
+
+/**
+ * The day (yyyy-mm-dd) the load data was made on, its anchor: the day of its latest change, in UTC.
+ * `seedDemoData` stamps records at noon UTC, so that day is the anchor's on any machine. Undefined
+ * when no record has such a time.
+ */
+export function dataDay(backup: {
+  tables: Readonly<Record<string, readonly object[]>>;
+}): string | undefined {
+  let latest = '';
+  for (const row of Object.values(backup.tables).flat()) {
+    const { updated_at: at } = row as { updated_at?: unknown };
+    if (typeof at === 'string' && at > latest) latest = at;
+  }
+  return latest.slice(0, 10) || undefined;
+}
+
+/** The milliseconds from `now` to the same time of day on `day` (yyyy-mm-dd), in local time. */
+export function clockShift(day: string, now: Date): number {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  const there = new Date(now);
+  there.setFullYear(year, month - 1, date);
+  return there.getTime() - now.getTime();
+}
