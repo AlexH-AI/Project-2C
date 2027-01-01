@@ -165,9 +165,9 @@ export function MenuRows({
       <div className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-fg-3">{title}</div>
       {rows.map((row) => {
         const opener = row.expanded !== undefined;
-        // Chosen, a row of the first level takes the gold; a row under an opened one keeps its
-        // colour, and its weight and the gold check say it (mockup bao-cao.html `.sub.on`).
-        const tone = row.sub ? 'pl-7.5 text-fg-2' : `pl-2.5 ${row.checked ? 'text-accent' : ''}`;
+        // Chosen, a row takes the gold at either level (Owner, NT-CH-02).
+        const color = row.checked ? 'text-accent' : row.sub ? 'text-fg-2' : '';
+        const tone = `${row.sub ? 'pl-7.5' : 'pl-2.5'} ${color}`;
         return (
           <div key={row.key} role="none">
             {row.divided && <hr className="mx-2 my-1 border-0 border-t border-hairline" />}

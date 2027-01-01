@@ -466,6 +466,7 @@ input.input::placeholder, .input.placeholder { color: var(--text-3); }
 .menu button .ic:last-child, .menu button .n { margin-left: auto; }
 .menu button .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .menu button.sub { padding-left: 30px; color: var(--text-2); }
+.menu button.sub.on { color: var(--accent); }
 .menu hr { border: 0; border-top: 1px solid var(--hairline); margin: 5px 8px; }
 .menu .h { padding: 7px 10px 3px; font-size: 11.5px; font-weight: 600; color: var(--text-3); }
 /* The period picker of ADR-0013 §4 in its popover */
