@@ -105,7 +105,7 @@ Thư mục dữ liệu theo nền tảng và chế độ:
 | Trong thư mục | Là gì |
 |---|---|
 | `project2c.db` | File dữ liệu: mọi KH, lịch hẹn, HĐ, nhân sự, ghi chú KYC, phân tích AI, cài đặt AI |
-| `backups` | Bản sao lưu tự động: app chép file dữ liệu vào đây **mỗi lần mở app**, giữ 10 bản mới nhất. Trước khi nhập backup, nạp lại dữ liệu giả lập hay dọn sạch Thùng rác, app cũng sao lưu vào đây |
+| `backups` | Bản sao lưu tự động: app chép file dữ liệu vào đây **mỗi lần mở app**, giữ 10 bản mới nhất. Trước khi nhập backup, nạp lại dữ liệu giả lập, thiết lập lại từ đầu hay dọn sạch Thùng rác, app cũng sao lưu vào đây |
 | `exports` | File bạn xuất ra: backup `.p2cbackup` (Cài đặt → Dữ liệu → **Xuất backup**) và báo cáo Excel (Báo cáo → **Xuất Excel**) |
 
 Thư mục của bản cài Windows còn có `EBWebView`: bộ nhớ của khung hiện giao diện (màn dùng lần cuối), chung cho bản cài và exe chạy thẳng.
