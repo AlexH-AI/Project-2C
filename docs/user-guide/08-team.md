@@ -18,7 +18,7 @@ Chỉ RM có chỉ số. TL, IS, BD, BDM là **người phối hợp** trong l�
 
 ## Xem team
 
-- Ô **Tìm RM** đầu màn: gõ tên RM, không cần dấu; danh sách "RM khớp" ghi tên RM kèm team. Bấm một RM (hoặc ↑ ↓ rồi Enter) để mở [trang của RM đó](#trang-rm).
+- Ô **Tìm RM** đầu màn: gõ tên RM, không cần dấu; danh sách dưới ô ghi tên các RM khớp kèm team. Bấm một RM (hoặc ↑ ↓ rồi Enter) để mở [trang của RM đó](#trang-rm).
 - Khung **Team** bên trái liệt kê các team, mỗi team có icon của team và ghi "TL · … RM" hoặc "chưa có TL · … RM". Bấm một team để xem bên phải.
 - Khung **Người hỗ trợ** liệt kê IS / BD / BDM, mỗi người có nút **Sửa**.
 - Bên phải, đầu team: icon và tên team theo màu chữ và icon của team, TL (kèm **Sửa**) hoặc "chưa có TL" kèm **+ Thêm TL**; nút **Sửa team** và **Xóa team**.

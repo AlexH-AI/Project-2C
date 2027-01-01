@@ -95,7 +95,8 @@ Mỗi màn ở sidebar, mỗi mục Cài đặt và mỗi hộp thoại có tron
 | Giải quyết mâu thuẫn | `kyc-forms.html` | [5. Mâu thuẫn](05-ho-so-kh.md#mâu-thuẫn) | |
 | Hợp đồng mới · đã nộp | `policy-forms.html` | [5. Ghi HĐ nộp](05-ho-so-kh.md#ghi-hđ-nộp) | [05-hop-dong-moi](img/05-hop-dong-moi.png) |
 | Phát hành HĐ | `policy-forms.html` | [5. Phát hành HĐ](05-ho-so-kh.md#phát-hành-hđ) | |
-| Sửa HĐ | `policy-forms.html` | [5. Sửa, xóa HĐ](05-ho-so-kh.md#sửa-xóa-hđ) | |
+| Hủy HĐ | `huy-hd.html` | [5. Hủy HĐ](05-ho-so-kh.md#hủy-hđ) | |
+| Sửa HĐ | `policy-forms.html`, `huy-hd.html` | [5. Sửa, xóa HĐ](05-ho-so-kh.md#sửa-xóa-hđ) | |
 | Xóa HĐ | `policy-forms.html` | [5. Sửa, xóa HĐ](05-ho-so-kh.md#sửa-xóa-hđ) | |
 | AI trích xuất | `ai.html` §3 | [6. AI trích xuất](06-ai.md#ai-trích-xuất) | |
 | Luồng ChatGPT web | `ai.html` §4 | [6. Phân tích bằng ChatGPT web](06-ai.md#phân-tích-bằng-chatgpt-web) | |

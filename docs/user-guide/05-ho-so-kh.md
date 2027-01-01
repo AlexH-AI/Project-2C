@@ -8,7 +8,7 @@ Hồ sơ KH gom mọi thứ về một KH: KYC, dòng thời gian, hợp đồng
 
 Cửa sổ rộng từ 1 440 px (cỡ mặc định của app) chia hồ sơ ba cột: **Dữ kiện KYC** và **Hợp đồng** · **Dòng thời gian** và **Lịch hẹn** · **KYC Intelligence**. Cửa sổ hẹp hơn còn hai cột, KYC Intelligence xuống cuối hồ sơ.
 
-Đầu hồ sơ: họ tên, nhóm hiện tại và ngày vào nhóm; dòng dưới là mã KH, giới tính, ngày sinh (tuổi), RM, team, "Đã có HĐ (…)" hoặc "Chưa có HĐ". Các nút:
+Đầu hồ sơ: họ tên, nhóm hiện tại và ngày vào nhóm; dòng dưới là mã KH, giới tính, ngày sinh (tuổi), RM, team, "Đã có HĐ (…)" hoặc "Chưa có HĐ" (không tính HĐ đã hủy). Các nút:
 
 | Nút | Làm gì | Xem |
 |---|---|---|
@@ -77,12 +77,12 @@ Thẻ **Dòng thời gian** xếp mọi việc của KH, mới nhất ở trên.
 - **Lịch hẹn lần …**: ngày giờ và trạng thái, ghi chú cuộc gặp, việc tiếp theo; người phối hợp (vai trò) nếu có. **Hẹn tiếp →** đặt lần gặp kế tiếp (xem [3. Lịch hẹn](03-lich-hen.md#hẹn-tiếp)).
 - Chuyển nhóm: nhóm cũ → nhóm mới, ghi "tạo KH", "chuyển tay · không tính RF", "sau cuộc gặp · tính 1 RF" (cuộc gặp đưa KH từ N4 / N3 lên N2 / N1) hoặc "sau cuộc gặp · không tính RF" (các lần chuyển khác sau cuộc gặp, ví dụ N4 → N3, N2 → N1).
 - **Cập nhật KYC** *ngày*: một ghi chú cùng phiên bản KYC mà dữ kiện của nó tạo ra trong ngày ghi chú, với dòng "+ F3, F4 · kyc v2" (mã F của các dữ kiện, như ở thẻ Dữ kiện KYC). Phiên bản có thay đổi quan trọng (đổi trường cốt lõi hoặc được đánh dấu) có nhãn "thay đổi quan trọng"; kyc v1 luôn có nhãn này. Mỗi lần lưu dữ kiện riêng trong ngày đó (ví dụ **Xác nhận** đề xuất của AI trích xuất) thêm một dòng "+ F… · kyc v…".
-- **Ghi chú KYC** (ghi chú không tạo phiên bản) và **Ghi chú hệ thống** (ghi chú app tự ghi từ hồ sơ KH). Ghi chú do bạn ghi, có dữ kiện hay không, đều có nút **AI trích xuất**; ghi chú hệ thống thì không.
+- **Ghi chú KYC** (ghi chú không tạo phiên bản) và **Ghi chú hệ thống** (ghi chú app tự ghi từ hồ sơ KH mà không tạo phiên bản, ví dụ đổi ngày sinh nhưng cùng năm; có tạo phiên bản thì ghi chú "Hồ sơ KH: …" nằm ở dòng **Cập nhật KYC**). Ghi chú do bạn ghi, có dữ kiện hay không, đều có nút **AI trích xuất**; ghi chú hệ thống thì không.
 - **Cập nhật KYC** không kèm ghi chú: phiên bản lưu ngoài ngày của ghi chú, như khi giải quyết mâu thuẫn ("kyc v…") hay khi xác nhận hôm nay đề xuất của AI cho một ghi chú cũ ("+ F… · kyc v…").
 
 ## Hợp đồng
 
-Thẻ **Hợp đồng** liệt kê HĐ của KH. Mỗi HĐ có hai bước: **Đã nộp** (KH đã đóng phí, có FYP nộp) → **Đã phát hành** (có ngày phát hành, FYP phát hành).
+Thẻ **Hợp đồng** liệt kê HĐ của KH. Mỗi HĐ có hai bước: **Đã nộp** (KH đã đóng phí, có FYP nộp) → **Đã phát hành** (có ngày phát hành, FYP phát hành). HĐ đã phát hành mà KH hủy thì ghi thêm [ngày hủy](#hủy-hđ): dòng của HĐ ghi **Đã hủy** kèm ngày, FYP phát hành gạch ngang, và đầu thẻ đếm riêng, ví dụ "1 HĐ · 1 đã hủy".
 
 ### Ghi HĐ nộp
 
@@ -100,6 +100,17 @@ Thẻ **Hợp đồng** liệt kê HĐ của KH. Mỗi HĐ có hai bước: **Đ
 3. Bấm **Phát hành**.
 
 HĐ nộp tháng này mà phát hành tháng sau thì vẫn tính nộp vào tháng nộp, tính phát hành (Doanh số) vào tháng phát hành; hộp ghi rõ điều này.
+
+### Hủy HĐ
+
+Chỉ HĐ đã phát hành mới có nút **Hủy HĐ**.
+
+1. Ở dòng HĐ, bấm **Hủy HĐ**.
+2. **Ngày hủy**: mặc định hôm nay; không trước ngày phát hành, không sau hôm nay. **FYP hủy** luôn bằng FYP phát hành, không nhập riêng.
+3. Khung **Ảnh hưởng chỉ số** cho biết Doanh số của tháng có ngày hủy giảm bao nhiêu và "+1 HĐ hủy". Số HĐ phát hành và FYP phát hành của tháng phát hành không đổi.
+4. Bấm **Hủy HĐ**. Thông báo "Đã hủy HĐ" hiện ở giữa mép dưới cửa sổ.
+
+Hủy nhầm hay sai ngày: bấm **Sửa** ở dòng HĐ đã hủy, sửa **Ngày hủy** hoặc bấm **Bỏ hủy**, rồi **Lưu**. Bỏ hủy thì HĐ trở lại Đã phát hành, app không giữ dấu vết của lần hủy. Nhóm của KH không đổi khi hủy hay bỏ hủy.
 
 ### Sửa, xóa HĐ
 

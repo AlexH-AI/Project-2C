@@ -60,7 +60,7 @@ Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), danh 
 7. **Người phối hợp (không tính chỉ số)**: chọn một TL, IS, BD hoặc BDM đi cùng trong ô **+ thêm** rồi bấm **Thêm**; mỗi người thêm thành một ô có dấu × để bỏ. Người phối hợp không được tính chỉ số.
 8. Bấm **Tạo lịch hẹn**. Ở màn Lịch hẹn, màn chuyển tới ngày của lịch mới và mở chi tiết của nó. Giữa mép dưới cửa sổ hiện thông báo "Đã tạo lịch hẹn" kèm thứ, ngày và giờ của lịch trong khoảng 4 giây (cả khi tạo từ Hồ sơ KH).
 
-Gõ một ngày đã qua, app hỏi lại (ví dụ "Ý anh là …?") và có nút **Dùng …** để lấy ngày gợi ý. App không tự đổi năm: giữ nguyên ngày đã qua là **nhập bù** một lịch hẹn quá khứ.
+Gõ một ngày đã qua thì dòng dưới ô ghi "đã qua … ngày"; giữ nguyên là **nhập bù** một lịch hẹn quá khứ. Gõ `dd/mm` (không ghi năm) mà ngày đó đã qua hơn 60 ngày, app hỏi có phải năm sau không và có nút **Dùng …** để lấy ngày gợi ý. Ví dụ hôm nay 15/09/2026, gõ `15/3`: "15/03/2026 đã qua 184 ngày. Ý anh là 15/03/2027?". App không tự đổi năm.
 
 Đầu năm thì ngược lại: gõ `dd/mm` mà ngày đó năm nay chưa tới, còn cùng ngày năm trước mới qua không quá 60 ngày, app hỏi ngày năm trước. Ví dụ hôm nay 02/01/2027, gõ `28/12`: "28/12/2027 còn 360 ngày nữa. Ý anh là 28/12/2026?". Giữ nguyên là lịch hẹn năm nay.
 
