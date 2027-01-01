@@ -28,13 +28,16 @@ Lúc mở, app đọc file dữ liệu, kiểm tra file không hỏng, rồi sao
 App giữ 10 bản sao lưu mới nhất trong thư mục `backups` của thư mục dữ liệu, tên dạng `project2c-s00000012-20260915-093000.db`: số sau `s` càng lớn là bản càng mới, phần sau là ngày giờ sao lưu. Mở lại từ một bản cũ thì bản đó được đổi sang số lớn nhất, ngày giờ giữ nguyên. Vì vậy bản có số lớn nhất là dữ liệu lúc app mở được gần nhất, hay ngay trước lần thay dữ liệu gần nhất; ngày giờ cho biết nội dung đó được sao lưu từ lúc nào.
 
 1. Đóng app.
-2. Mở thư mục `backups` của thư mục dữ liệu (Windows: File Explorer; macOS: Finder, bấm ⇧⌘G rồi dán đường dẫn), chọn bản có số lớn nhất.
+2. Mở thư mục `backups` của thư mục dữ liệu (Windows: File Explorer; macOS: Finder, bấm ⇧⌘G rồi dán đường dẫn), chọn bản cần lấy:
+   - App báo lỗi lúc mở: bản có **số lớn nhất**.
+   - Vừa mở thử một bản cũ, nay muốn về dữ liệu mới nhất: bản có **ngày giờ mới nhất**. Số lớn nhất lúc này là chính bản cũ vừa mở.
+   - Lấy lại dữ liệu trước một lần **Nhập backup**, **Nạp lại** dữ liệu giả lập, **Thiết lập lại từ đầu** hay **Dọn sạch Thùng rác**: bản app nêu tên lúc làm việc đó ("Backup: …"). Mở lại app sau đó thì số lớn nhất là dữ liệu mới.
 3. Chép bản đó ra thư mục dữ liệu (cạnh thư mục `backups`), đổi tên thành `project2c.db` (thay file đang lỗi; nếu muốn giữ file lỗi để gửi người hỗ trợ, đổi tên nó trước).
 4. Mở app.
 
 Lúc mở, app chỉ chép file vào `backups` khi đã đọc được và kiểm tra không hỏng, nên bản mới nhất thường dùng được. Bản đó vẫn báo lỗi thì lặp lại với bản liền trước, rồi các bản cũ hơn, bỏ qua bản đã thử. Mỗi bản thiếu các thay đổi làm sau lúc nó được chép.
 
-Cùng cách này dùng để lấy lại dữ liệu trước một lần **Nhập backup** hay **Nạp lại** dữ liệu giả lập.
+Định mở thử nhiều bản cũ thì chép riêng bản mới nhất ra chỗ khác trước, vì app chỉ giữ 10 bản.
 
 ## Chưa lưu được vào file (bản máy tính)
 

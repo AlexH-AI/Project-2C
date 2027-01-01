@@ -6,11 +6,13 @@ Màn Khách hàng liệt kê KH theo nhóm. Mỗi KH do một RM phụ trách v�
 
 Đầu màn ghi số KH theo góc nhìn, ví dụ "884 KH đang mở · 316 đã đóng". Ô **Cách xem** chuyển giữa **Kanban** và **Bảng**. Khi đang [che tên KH](01-bat-dau.md#che-tên-kh-khi-chiếu-màn-hình), thẻ và bảng ghi chữ cái đầu của tên ("T. M. A."), mã KH và tên RM giữ nguyên.
 
+Ô **Tìm KH theo tên hoặc mã, không cần dấu** ở đầu màn: gõ vài chữ, danh sách dưới ô ghi nhóm, tên, RM, team và mã của tối đa 8 KH khớp, kể cả KH đã đóng. Bấm một dòng (hoặc ↑ ↓ rồi Enter) để mở hồ sơ; Esc để bỏ tìm. Ở Kanban, thẻ khớp có viền vàng và lên đầu cột, đầu mỗi cột ghi "… khớp". Đang xem một team hay một RM thì KH khớp của người khác nằm ở nhóm "Ngoài góc nhìn": mở được hồ sơ, Kanban không đổi.
+
 ## Kanban
 
 ![Khách hàng, cách xem Kanban](img/04-khach-hang.png)
 
-- Bốn cột N4, N3, N2, N1, mỗi cột có số KH. Mỗi thẻ KH ghi họ tên, RM phụ trách, giới tính · năm sinh; KH đã có HĐ có nhãn số HĐ (ví dụ "1 HĐ").
+- Bốn cột N4, N3, N2, N1, mỗi cột có số KH. Mỗi thẻ KH ghi họ tên, RM phụ trách, giới tính · năm sinh; KH đã có HĐ có nhãn số HĐ (ví dụ "1 HĐ"), không tính HĐ đã hủy.
 - Cột dài chỉ hiện vài thẻ đầu; dòng **+ … KH · xem dạng bảng** ở cuối cột chuyển sang Bảng.
 - Hai khung bên phải là KH đã đóng (**Tạm hoãn**, **Mất cơ hội**), kèm ngày đóng. KH đã đóng "Mở lại được bất cứ lúc nào" bằng [Chuyển nhóm](#chuyển-nhóm-tay).
 - Bấm một thẻ (hoặc một tên) để mở [Hồ sơ KH](05-ho-so-kh.md).
@@ -19,7 +21,7 @@ Màn Khách hàng liệt kê KH theo nhóm. Mỗi KH do một RM phụ trách v�
 
 ![Khách hàng, cách xem Bảng](img/04-khach-hang-bang.png)
 
-Bảng có mọi KH của góc nhìn: **Mã KH**, **Họ tên**, **Nhóm**, **RM**, **Ngày sinh**, **HĐ** (số HĐ), **Từ ngày** (ngày vào nhóm hiện tại). Bấm tiêu đề cột để sắp xếp; bấm tên để mở hồ sơ. Bảng dài có nút "Hiện thêm … khách hàng" ở cuối.
+Bảng có mọi KH của góc nhìn: **Mã KH**, **Họ tên**, **Nhóm**, **RM**, **Ngày sinh**, **HĐ** (số HĐ, không tính HĐ đã hủy), **Từ ngày** (ngày vào nhóm hiện tại). Bấm tiêu đề cột để sắp xếp; bấm tên để mở hồ sơ. Bảng dài có nút "Hiện thêm … khách hàng" ở cuối.
 
 ## Tạo KH
 

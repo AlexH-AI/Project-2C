@@ -10,8 +10,6 @@ Màn Báo cáo có hai mặt, đổi bằng công tắc **Bản tin** / **Sổ s
 
 Viên **kỳ** và viên **góc nhìn** trên thanh công cụ dùng như ở Tổng quan (xem [2. Tổng quan](02-tong-quan.md#chọn-kỳ-và-góc-nhìn)): lùi / tiến kỳ bằng ‹ ›, bấm tên kỳ để mở bảng **Chọn kỳ** (chọn loại kỳ, rồi bấm một tháng, tuần, ngày hay năm trong bảng; **Hôm nay** về kỳ chứa hôm nay), bấm viên góc nhìn để chọn góc nhìn. Chọn xong là bảng đổi ngay. Dòng dưới tên màn cho biết bảng đang tính cho kỳ và góc nhìn nào.
 
-Khác Tổng quan: ở Báo cáo, menu góc nhìn chọn được một team (**Cả team**), và bảng chỉ tính team đó.
-
 Bấm một ô chỉ số hoặc câu Điểm nhấn ở [Tổng quan](02-tong-quan.md) là mở Báo cáo ở đúng chỗ tương ứng, cùng kỳ và góc nhìn: ô **Tổng số HĐ**, **Tỷ lệ hủy** tới Sổ số → **Kết quả** (cột đó được tô); ô **Tỷ lệ chốt**, **Chuyển RF**, **HĐ nộp**, **Case size** tới Sổ số → **Chuyển đổi** (cột đó được tô); câu **Tỷ lệ hủy** tới danh sách **HĐ hủy**; câu **team dẫn đầu / thứ hạng** tới **Kết quả** theo team với cột **Doanh số** được tô (từ góc nhìn một team thì chuyển góc nhìn dùng chung sang **Toàn bộ**); câu **mục tiêu tháng** của kỳ Tháng đã qua tới **Bản tin** của tháng đó, cuộn tới dòng **KPI tháng** ở trang 1. Mở Báo cáo từ sidebar luôn về **Bản tin** của tháng hiện tại và không tô cột.
 
 ## Bản tin

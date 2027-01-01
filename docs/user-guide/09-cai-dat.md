@@ -178,7 +178,7 @@ Bảng **Bản ghi đã xóa**, mới xóa nhất ở trên:
 | Cột | Ghi gì |
 |---|---|
 | **Loại** | KH, Lịch hẹn, HĐ, Nhân sự, Team |
-| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi Thùng rác còn một KH khác cùng tên, cùng nhóm, hoặc khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp … · FYP". Nhân sự: tên, vai trò. Team: tên |
+| **Bản ghi** | KH: tên, nhóm, số bản ghi sẽ hiện lại ("khôi phục kèm … lịch hẹn · … HĐ · … ghi chú KYC"), thêm mã KH ở đầu dòng này khi Thùng rác còn một KH khác cùng tên, cùng nhóm, hoặc khi một lịch hẹn / HĐ trong Thùng rác nêu KH kèm mã (có KH khác trùng tên). Lịch hẹn: ngày giờ, trạng thái / kết quả. HĐ: "Nộp …" kèm FYP nộp, thêm nhãn "Đã hủy …" khi HĐ đã hủy. Nhân sự: tên, vai trò. Team: tên |
 | **Thuộc** | KH, RM, team của bản ghi; bản ghi cha cũng đã xóa thì ghi "(đã xóa)" |
 | **Xóa lúc** | Ngày giờ xóa, tới giây khi các bản ghi trùng tên xóa trong cùng một phút |
 
@@ -194,7 +194,7 @@ Thùng rác trống thì bảng chỉ còn dòng tiêu đề cột, dưới ghi 
      - "Nhóm KH giữ …": KH đã ở nhóm sau cuộc gặp ngay trong ngày cuộc hẹn nên không ghi thêm chuyển nhóm; cuộc hẹn này không tính RF. KH tới nhóm đó vào ngày sau thì lịch không khôi phục được (nhóm KH đã đổi sau ngày cuộc hẹn).
    - **Lịch hẹn** Đã gặp giữ nguyên nhóm (hộp xóa đã ghi "Cuộc hẹn này không đổi nhóm KH"): kết quả và nhóm sau cuộc gặp, rồi "Không đổi nhóm KH". Lịch về đúng như lúc xóa, kể cả khi nhóm KH đã đổi sau đó. Chỉ bị chặn khi nhóm của chính ngày cuộc hẹn đã đổi trong lúc lịch nằm ở Thùng rác (vd. đã xóa một cuộc gặp trước đó có chuyển nhóm).
    - **Lịch hẹn** khác (Dự kiến, Hủy, Không đến…): "Không đổi nhóm KH". Lịch Dự kiến đã qua ngày hiện lại ở nhóm "Chưa ghi kết quả".
-   - **HĐ**: ngày nộp, FYP nộp, ngày và FYP phát hành nếu có.
+   - **HĐ**: ngày nộp, FYP nộp, ngày và FYP phát hành nếu có; HĐ đã hủy ghi thêm ngày hủy, khôi phục xong vẫn là đã hủy.
    - **Nhân sự**, **Team**: vai trò, team. Khôi phục team chưa kèm thành viên: khôi phục từng người sau.
 3. Bấm **Khôi phục**.
 
@@ -220,7 +220,7 @@ Khi bản ghi cần một bản ghi khác đã xóa hoặc đã đổi, nút **K
 | "Khôi phục team … trước." | Khôi phục team trước, rồi khôi phục người |
 | "Sao Mai đã có TL Nguyễn Thu Hà." | Team đã có TL khác: đổi vai trò một trong hai người trước |
 | "Đã có team … — đổi tên team kia trước." | Đổi tên team đang dùng, rồi khôi phục |
-| "Ngày nộp … sau hôm nay." / "Kết quả ngày … sau hôm nay." | Bản ghi đến từ file nhập có ngày tương lai: chờ tới ngày đó |
+| "Ngày nộp … sau hôm nay." / "Ngày hủy … sau hôm nay." / "Kết quả ngày … sau hôm nay." | Bản ghi đến từ file nhập có ngày tương lai: chờ tới ngày đó |
 
 Lý do được tính trước khi bấm; nếu dữ liệu vừa đổi, hộp khôi phục báo lỗi và không đổi gì.
 

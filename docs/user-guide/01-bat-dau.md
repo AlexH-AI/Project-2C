@@ -123,7 +123,7 @@ API key OpenCode **không** nằm trong thư mục dữ liệu: key lưu trong k
 
 Khi thư mục dữ liệu chưa có file dữ liệu, cũng chưa có bản sao lưu nào, app hỏi ba điều, mỗi điều một màn. Góc phải trên ghi bước đang làm; nút **Quay lại** về bước trước, các lựa chọn vẫn giữ.
 
-1. **Ngôn ngữ / Language**: **Tiếng Việt** hay **English**. Màn này viết bằng cả hai ngôn ngữ; app chọn sẵn ngôn ngữ đã lưu trên máy, chưa có thì ngôn ngữ của máy. Bấm một thẻ là chữ của các màn sau đổi ngay.
+1. **Ngôn ngữ**: **Tiếng Việt** hay **English**. Màn này viết bằng cả hai ngôn ngữ; app chọn sẵn ngôn ngữ đã lưu trên máy, chưa có thì ngôn ngữ của máy. Bấm một thẻ là chữ của các màn sau đổi ngay.
 2. **Tiền tệ của dữ liệu**: VNĐ, USD, EUR, GBP, AUD, CAD, SGD; mỗi thẻ ghi cách app viết số tiền (vd. `3,000,000 VNĐ · 1.9 tỷ`, `$1,250.50 · $250K`). Tiếng Việt chỉ đi với VNĐ: sáu tiền tệ kia nằm mờ, muốn chọn thì quay lại bước 1 và chọn English; English không chọn sẵn tiền tệ nào. Tiền tệ **chọn một lần**, sau này không đổi được; app không quy đổi tỷ giá. Chọn EUR thì màn nói cách nhập số: `1,500.00`, không phải `1.500,00`.
 3. **Dữ liệu**:
    - **Trắng**: chưa có team, RM, KH nào; dành cho dữ liệu thật. Tổng quan khi đó ghi "Chưa có dữ liệu" tới khi có bản ghi đầu tiên (một IS / BD / BDM, vốn không thuộc team nào, hay một bản ghi đã xóa còn trong Thùng rác, cũng tính), với nút **Tạo team đầu tiên** (mở hộp Team mới ở Team & nhân sự) và **Nạp dữ liệu mẫu ở Cài đặt**.

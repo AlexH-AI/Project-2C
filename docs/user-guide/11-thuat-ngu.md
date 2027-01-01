@@ -27,7 +27,7 @@ Thuật ngữ ngành giữ tiếng Anh như trên màn. Bảng dưới giải th
 | **N1** | KH chấp nhận giải pháp, chưa chốt HĐ chỉ vì một số yếu tố (cân nhắc tài chính, thời gian, lý do khác). Gần chốt nhất |
 | **Tạm hoãn**, **Mất cơ hội** | Hai nhóm đóng. KH mới không tạo thẳng vào nhóm đóng. KH đã đóng mở lại luôn về N3 |
 | **Nhóm mở** | N4, N3, N2, N1 |
-| **Đã có HĐ** | Nhãn của KH đã có HĐ nộp. KH vẫn giữ nhóm của mình |
+| **Đã có HĐ** | Nhãn của KH đã có HĐ nộp, không tính HĐ đã hủy. KH vẫn giữ nhóm của mình |
 | **Chuyển nhóm** | Mỗi lần KH đổi nhóm, có ngày; ghi "tạo KH", "chuyển tay · không tính RF", "sau cuộc gặp · tính 1 RF" (N4 / N3 lên N2 / N1) hoặc "sau cuộc gặp · không tính RF" |
 | **Chuyển tay** | Đổi nhóm ngoài cuộc gặp, bằng nút **Chuyển nhóm** ở hồ sơ KH (ví dụ KH được gửi giải pháp qua điện thoại). Không bao giờ tính RF |
 
@@ -36,26 +36,27 @@ Thuật ngữ ngành giữ tiếng Anh như trên màn. Bảng dưới giải th
 | Thuật ngữ | Nghĩa |
 |---|---|
 | **Dự kiến** | Lịch chưa có kết quả |
-| **Đã gặp** | Cuộc gặp đã diễn ra. Chỉ Đã gặp mới có nhóm sau cuộc gặp, việc tiếp theo, case size dự kiến |
+| **Đã gặp** | Cuộc gặp đã diễn ra. Chỉ Đã gặp mới có nhóm sau cuộc gặp và việc tiếp theo |
 | **Dời lịch** | Lịch được dời sang ngày khác: lịch cũ giữ trạng thái Dời lịch, app tạo lịch mới ở ngày mới |
 | **Hủy** | KH hủy cuộc hẹn |
 | **Không đến** | KH không đến, không gặp được |
 | **Chưa ghi kết quả** | Lịch Dự kiến mà ngày hẹn đã qua: cần ghi kết quả |
 | **Nhóm sau cuộc gặp** | Nhóm của KH sau một cuộc gặp Đã gặp; khác nhóm hiện tại thì app ghi chuyển nhóm vào ngày gặp |
 | **Trigger** | Lý do có cuộc hẹn: Giới thiệu từ KH, Đáo hạn tài sản, Hội thảo / sự kiện, Sinh nhật, dịp đặc biệt, Khác |
-| **Hẹn tiếp** | Tạo lịch hẹn tiếp theo, điền sẵn KH, RM, người phối hợp, trigger từ lịch trước |
+| **Hẹn tiếp** | Tạo lịch hẹn tiếp theo, điền sẵn KH, người phối hợp, trigger từ lịch trước; RM là RM đang phụ trách KH |
 | **Nhập bù** | Ghi một lịch hẹn đã diễn ra trong quá khứ |
 
 ## Hợp đồng và chỉ số
 
 | Thuật ngữ | Nghĩa |
 |---|---|
-| **HĐ** | Hợp đồng bảo hiểm. Một KH có nhiều HĐ. Ba trạng thái: **Đã nộp** (KH đã đóng phí) → **Đã phát hành** → **Đã hủy** (chỉ HĐ đã phát hành mới hủy được) |
+| **HĐ** | Hợp đồng bảo hiểm. Một KH có nhiều HĐ. Ba trạng thái: **Đã nộp** (KH đã đóng phí) → **Đã phát hành** → **Đã hủy** (chỉ HĐ đã phát hành mới hủy được, xem [Hủy HĐ](05-ho-so-kh.md#hủy-hđ)) |
 | **FYP** | Phí năm đầu. **FYP nộp** ghi khi nộp; **FYP phát hành** mặc định bằng FYP nộp, sửa tay được. Mỗi phí tối đa 100 tỷ đồng |
 | **Chuyển RF** (Refer) | Cuộc gặp Đã gặp đưa KH từ N4 / N3 lên N2 / N1. Tính vào ngày gặp, tối đa 1 lần mỗi cuộc gặp, cho RM ghi trên lịch hẹn. RF chỉ đo hiệu quả cuộc gặp |
 | **HĐ nộp** | Số HĐ có ngày nộp trong kỳ |
 | **Case size** | Tổng FYP nộp của các HĐ nộp trong kỳ (tổng, không trung bình) |
-| **Case size dự kiến** | Số RM ước lượng khi ghi kết quả Đã gặp; chỉ để tham khảo, không tính vào chỉ số |
+| **Case size dự kiến** | Số tiền RM ước lượng cho một lịch hẹn, nhập khi đặt lịch, dời lịch, ghi kết quả Đã gặp hay ở màn Forecast. Dùng để tính Forecast, không tính vào Case size hay Doanh số |
+| **Forecast** | Doanh số dự kiến: tổng case size dự kiến của các lịch hẹn sắp tới của KH đang ở N3, N2, N1, mỗi KH tính một lần (xem [12. Forecast](12-forecast.md)) |
 | **HĐ phát hành** | Số HĐ có ngày phát hành trong kỳ, kể cả HĐ bị hủy sau đó. **FYP phát hành** của kỳ là tổng FYP phát hành của các HĐ này |
 | **HĐ hủy** | Số HĐ có ngày hủy trong kỳ: tính vào kỳ của ngày hủy, không phải kỳ phát hành. **FYP hủy** của kỳ là tổng FYP phát hành của các HĐ này |
 | **Tổng số HĐ** | HĐ phát hành − HĐ hủy trong kỳ; có thể âm |
@@ -64,7 +65,7 @@ Thuật ngữ ngành giữ tiếng Anh như trên màn. Bảng dưới giải th
 | **Tỷ lệ hủy** | HĐ hủy trong kỳ ÷ HĐ phát hành trong kỳ, không lũy kế; có thể vượt 100%. Kỳ có 0 HĐ phát hành hiện "—". Dòng Tổng = tổng HĐ hủy ÷ tổng HĐ phát hành |
 | **Kỳ** | Ngày, Tuần (Thứ Hai → Chủ Nhật), Tháng, Năm hoặc Tùy chọn (tối đa 3 tháng) |
 | **MTD** | Month to date: từ ngày 1 của tháng tới hôm nay |
-| **KPI** | Các ô chỉ số của kỳ ở Tổng quan: Doanh số, Tổng số HĐ, Tỷ lệ hủy, Tỷ lệ chốt, Chuyển RF, HĐ nộp, Case size |
+| **KPI tháng** | Mục tiêu Doanh số của một team cho một tháng, đặt ở hộp Sửa team (xem [8. Team & nhân sự](08-team.md#tạo-sửa-xóa-team)). KPI của Toàn bộ là tổng KPI các team; RM không có KPI |
 
 ## KYC
 
