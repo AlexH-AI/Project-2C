@@ -116,7 +116,7 @@ Bắt đầu lại như người dùng mới, với một bộ dữ liệu mới
 
 Đổi ý trước khi bấm **Bắt đầu**: bấm **Quay về dữ liệu đang dùng** ở dải nhắc, app trở lại như trước, không gì thay đổi (ngoài bản sao lưu đã tạo).
 
-Muốn lấy lại dữ liệu cũ sau khi đã bấm **Bắt đầu** (bản máy tính): bản sao lưu vẫn ở trong thư mục `backups`, làm theo [10. Khi có lỗi → Mở lại từ backup](10-su-co.md#mở-lại-từ-backup) với đúng bản đã ghi tên ở bước 4. Đừng chọn bản có số lớn nhất: app tự mở lại ngay sau khi thiết lập xong và sao lưu luôn dữ liệu mới, nên số lớn nhất là dữ liệu mới.
+Muốn lấy lại dữ liệu cũ sau khi đã bấm **Bắt đầu** (bản máy tính): bản sao lưu vẫn ở trong thư mục `backups`, làm theo [10. Khi có lỗi → Mở lại từ backup](10-su-co.md#mở-lại-từ-backup) với đúng bản đã ghi tên ở bước 4. Đừng chọn bản có số lớn nhất: app tự mở lại ngay sau khi thiết lập xong và sao lưu luôn dữ liệu mới, nên số lớn nhất là dữ liệu mới. Không ghi tên thì lấy bản có số ngay dưới số lớn nhất, nếu từ lúc đó chưa mở lại app lần nào. Nên làm sớm: app chỉ giữ 10 bản mới nhất.
 
 Lần lưu gần nhất bị lỗi thì app không nhập backup, không nạp lại, không thiết lập lại ("…backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn…"). Xử lý lỗi lưu, bấm **Thử lại** ở dải cảnh báo, lưu được rồi thì làm lại (xem [1. Bắt đầu](01-bat-dau.md#khi-app-chưa-lưu-được-bản-máy-tính)).
 

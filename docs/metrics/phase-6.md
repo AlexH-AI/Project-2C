@@ -895,7 +895,7 @@ Mỗi số là khoảng giữa hai khung hình hiện ra, từ khung đầu sau 
 - **Kiểm bộ đo:** trước và sau mỗi lượt, cố ý giữ luồng chính 0, 25, 60 ms, mỗi mức ba lần. Cách đếm "đủ nội dung" ra đúng cả 36 lần: không hụt; 33 ms; 67 ms (một lần 84 ms). Cách đếm "hiện ra" chỉ thấy 6 trong 24 lần giữ: viên "Lưu ý" có chấm nhấp nháy khi hôm nay có lịch, bộ dựng hình tự chạy chấm đó, nên màn hình vẫn có khung mới trong lúc trang bận.
 - **Lần đo 19:09–19:21 cùng ngày** chỉ có cách đếm thứ nhất, và vì vậy phép kiểm của nó có lúc không thấy ca giữ 25, 60 ms. Phép kiểm đầu lượt dữ liệu tải còn đầy khoảng 20,8 ms dù không giữ gì, chưa rõ vì sao; lần này chuyển màn vài lần trước khi kiểm thì không có. Trên dữ liệu tải lúc đó Lịch hẹn, Tổng quan và Báo cáo mở ở một tháng trống. Số của nó không dùng nữa; hai chỗ 33 ms giữa chừng nó ghi (Báo cáo, thu hồ sơ về bảng) không gặp lại, kể cả ở ba lần bấm riêng mỗi chỗ có đọc trạng thái từng khung (`t714\state.log`).
 - Dữ liệu mẫu neo 01/01/2027 có 900 KH đang mở, không phải 884 như dữ liệu neo 15/09/2026 mà mockup và dòng nghiệm thu ghi.
-- Chưa đo trên macOS (màn hình 120 Hz): làm cùng NT-MAC-27 (NT-HN-02) và NT-MAC-28 (NT-HN-03).
+- Trên macOS không có số đo khung hình: Owner xem trên MacBook và chốt đạt ở lượt L8 (02/01/2027, cùng NT-MAC-27, NT-MAC-28).
 
 ## Kiểm tra trên `main`
 
