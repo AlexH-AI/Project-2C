@@ -1,19 +1,47 @@
 # Chỉ số Phase 6 — Hoàn thiện & phát hành v1.0
 
-Theo bảng chỉ số của `docs/COMPARISON.md` (mẫu từ `phase-5.md`), thêm phần đánh giá cuối dự án (thay `FINAL.md`, `docs/metrics/README.md`). Tới cuối phase file này mới có mục **Số đo nền** (T-219, spec Phase 6 §5.1, ghi trước lượt review 1 của 6D), mốc Home PC sau lượt 2 (T-225), mốc Home PC sau #656 (T-264), số đo deep review lượt 3 (T-267) và lượt 4 (T-318), số đo G7 NT-HN-01 (T-348), số đo deep review lượt 5 (T-362), số liệu năm lượt review đóng phase cùng các đợt sửa giữa chúng, và bảng PR vượt ngưỡng tới 27/10 (T-307). Các mục khác để trống tới khi đóng phase.
+Theo bảng chỉ số của `docs/COMPARISON.md` (mẫu từ `phase-5.md`), thêm phần đánh giá cuối dự án (thay `FINAL.md`, `docs/metrics/README.md`). Số đóng phase đo ngày 02/01/2027 trên bản để phát hành `2cb457d2`. Số chỉ Owner biết (điểm UI/UX, số phiên, hạn mức, can thiệp ngoài cổng) ghi "Owner điền ở G7"; Claude không tự ước. Đối chiếu từng điều kiện phát hành ở mục [Điều kiện phát hành v1.0](#điều-kiện-phát-hành-v10).
 
-- **Milestone:** "Phase 6 — Hoàn thiện & phát hành" — _điền cuối phase_
-- **Bắt đầu:** 2026-10-11 (spec G1 #515) · **Task code cuối merge:** _cuối phase_ · **Đóng milestone:** _G7_
-- **Máy:** _cuối phase_
+- **Milestone:** "Phase 6 — Hoàn thiện & phát hành" — **521 Issue**, 0 mở (#488 → #2158; 520 làm xong, #2113 bỏ). **1.132 PR merge** từ #515 tới #2161, chưa tính PR đóng phase này
+- **Bắt đầu:** 2026-10-11 (spec G1 #515) · **Task code cuối merge:** 2027-01-01 (PR #2154, T-713, `main` `2cb457d2`; PR #2159, T-714, sau đó chỉ đổi probe đo tốc độ và tài liệu) · **Đóng milestone:** _G7_
+- **Máy:** Home PC (`DESKTOP-KDURKJP`) là chính; Office Laptop (`D13_THINKPAD`) cho số đo nền và lượt thử hai máy ngày 30/11/2026; MacBook của Owner để thử bản Mac
 - **Spec:** `docs/design/phase-6-hoan-thien.md` (G1 #515; G2 / G3 Owner duyệt 11/10)
 
 ## Task
 
-_Điền cuối phase._
+Không chép lại 521 Issue: danh sách ở milestone trên GitHub. Các đợt theo thứ tự:
+
+| Đợt | Thời gian | Việc | Ghi ở đâu |
+|---|---|---|---|
+| 6A, 6B | 11 – 13/10/2026 | Việc còn lại của Phase 5, khóa lúc thay dữ liệu (S-2), Thùng rác, hướng dẫn sử dụng | spec `docs/design/phase-6-hoan-thien.md` §3, §4 |
+| 6C | từ 13/10 | Số đo nền, probe đo tốc độ, kịch bản trọn vòng, danh sách nghiệm thu | §5; mục "Số đo nền" dưới |
+| 6D | 15/10 – 08/11 | Deep review lượt 1 tới 6 và các đợt sửa | mục "Review đóng phase" dưới |
+| Phản hồi dùng thử (A – G) | 10/11 – 25/12 | Giao diện mới, Forecast, HĐ hủy, Báo cáo Bản tin, tiếng Anh, EUR / USD, thiết lập ban đầu | `docs/design/phase-6-phan-hoi-dung-thu.md`, `docs/design/phan-hoi/` |
+| Bản Mac, bản cài Windows | 12/11 – 02/01/2027 | `.dmg`, Keychain, e2e WebKit, file cài NSIS | ADR-0019 |
+| Lượt 7 và đợt sửa | 26 – 29/12 | Deep review trước nghiệm thu, review lại vùng | `docs/process/deep-review-luot-7.md` |
+| Nghiệm thu L6 – L8 | 01 – 02/01/2027 | Windows và Mac, cùng code `2cb457d2` | `docs/testing/nghiem-thu-v1.md` |
 
 ## Chỉ số
 
-_Điền cuối phase._ Kích thước exe và thời gian khởi động lấy mốc từ mục "Số đo nền" dưới.
+| Nhóm | Chỉ số | Giá trị |
+|---|---|---|
+| Chất lượng | % test chấp nhận pass lần đầu | PR có code hoặc test: **306/398 (77%)** PASS ở review vòng đầu. Phase 5: 32/38 (84%); Phase 4: 51/55 (93%); Phase 3: 62/75 (83%). 12 PR bị `CHANGES` từ ba lần trở lên, nhiều nhất năm lần (#1785). Từ tháng 12 mỗi PR code của pipeline có thêm người review thứ hai (Neon hay GPT), và pipeline lặp review tới khi PASS |
+| Chất lượng | Lỗi Owner phát hiện khi duyệt | Nghiệm thu L8 (Owner, 02/01/2027): **0**. Ba dòng từng trượt do Claude chạy thử thấy, đều đã sửa và thử lại đạt: NT-TR-07 (#1001), NT-HD-01 (#1019), NT-CH-02 (#2153) |
+| Chất lượng | Lỗi sau merge | Do review tìm: bảy lượt deep review ra **248** vấn đề DR6, 0 Critical / High, **5 Medium** (đều đã sửa). Còn lại lúc đóng phase: 137 mục (132 Low, 5 Nit), không mục nào Medium trở lên hay Low ở trục dữ liệu, an toàn, guardrail AI. Owner nhận 134 mục, ba mục chờ xem trên Mac |
+| Chất lượng | Coverage | `packages/domain` **100%**, `packages/ai` **100%**; `packages/db/src` 99,62 / 97,98 / 100 / 99,83; toàn bộ **99,01 / 97,49 / 98,63 / 99,19** (statements / branches / functions / lines). Phase 5: 98,9 / 97,44 / 98,87 / 99,15 |
+| Chất lượng | Số test | **8.329** test / 212 file (Phase 5: 2.220 / 103). e2e Edge **748/748**, 0 flaky, 19,3 phút trên runner CI (Phase 5: 190). e2e WebKit trên macOS: 732 đạt, 1 flaky (qua ở lần chạy lại), 13 bỏ qua. Rust **157** trên Windows, **140** trên macOS (Phase 5: 90) |
+| Chất lượng | Eval AI thật | Tiếng Việt 15/11/2026 (`analysis@7`, `discovery@7`, `extraction@2`): A1 20/20, X 5/5, R1 0 vi phạm. Tiếng Anh 25/12/2026 (`…-en@1`): A1 20/20, X 4/5, R1 và R8 0 vi phạm. Đều đạt ngưỡng; version prompt không đổi từ đó |
+| UI/UX | Điểm Owner (1–10): thẩm mỹ dark mode / độ rõ số liệu / tốc độ nhập liệu | _Owner điền ở G7_ (Phase 5: 8 / 8 / 8) |
+| Tiến độ | Ngày bắt đầu / kết thúc | 11/10/2026 → code xong 01/01/2027, nghiệm thu xong 02/01/2027. Kế hoạch ban đầu chỉ có hai lượt review; phase kéo dài vì năm lượt review thêm, đợt phản hồi dùng thử và bản Mac, đều do Owner quyết |
+| Tiến độ | Số phiên làm việc | _Owner điền ở G7_. Tham khảo: 1.132 PR merge, 398 PR có code hoặc test, 733 PR chỉ sửa tài liệu |
+| Chi phí | Mức dùng hạn mức Claude; credit OpenCode, WorkBuddy | _Owner điền ở G7_ (Phase 5: ~2 tuần hạn mức) |
+| Công sức Owner | Can thiệp ngoài cổng G1–G8 | _Owner điền ở G7_ (Phase 5: ~2 lần) |
+| Kỹ thuật | Kích thước exe | `project2c.exe` **5.926.912 byte** (artifact CI run `53103677535`; Phase 5: 5.395.968 byte). Bảng đủ và lý do tăng: mục "Số đo G7, nghiệm thu L7" |
+| Kỹ thuật | Thời gian khởi động | Home PC, dữ liệu tải: mở lại **796 ms** tới Tổng quan (ngưỡng ≤ 1 s); mở lần đầu ≈ **4,0 s**, gần hết là sinh dữ liệu mẫu (ngưỡng 4,7 s) |
+| Kỹ thuật | Tốc độ thao tác | 40 thao tác của probe đều trong ngưỡng; `appointments.next-year` sát ngưỡng (trung vị 1 146 / 1 300 ms) |
+| Kỹ thuật | Vi phạm ranh giới module | 0 (`pnpm lint:deps`: 524 module, 2.718 phụ thuộc; Phase 5: 299 / 1.171) |
+| Kỹ thuật | Dependency mới của app | Một: `apple-native-keyring-store` (Keychain, chỉ bản Mac; ADR-0019 §4) |
+| Kỹ thuật | Dòng code sản phẩm / test | 74.608 / 115.455 (đầu phase, 13/10: 32.216 / 37.991) |
 
 ## Số đo nền (T-219, 13/10/2026)
 
@@ -899,11 +927,20 @@ Mỗi số là khoảng giữa hai khung hình hiện ra, từ khung đầu sau 
 
 ## Kiểm tra trên `main`
 
-_Điền cuối phase._
+Bản để phát hành là `2cb457d2`. Run CI trên `main` ở SHA này chỉ build exe; `pnpm verify` và e2e chạy ở head của PR #2154 (`09bb2f9`), có cùng cây file với `2cb457d2` (`git rev-parse <sha>^{tree}` ở cả hai: `8358e06f…`). Từ đó tới `2b4a5c59` không file nào của `apps/`, `packages/` đổi.
+
+| Lệnh | Kết quả trên code của `2cb457d2` |
+|---|---|
+| `pnpm verify` | ✅ run `53098584429`, job Verify: lint, typecheck, ranh giới module, 8.329 test |
+| `pnpm e2e` (Edge) | ✅ cùng job: 748/748, 0 flaky; có ca trọn vòng `e2e/full-cycle.spec.ts` |
+| `pnpm verify:rust` | ✅ run `53103677535`, job Build portable exe: fmt, clippy, 157/157 test |
+| Bản Windows | ✅ cùng run: artifact có exe và file cài, giữ tới 01/04/2027 |
+| Bản Mac | ✅ run `53107756143` của `macos.yml`: `.dmg`, 140/140 test Rust, e2e WebKit 732 đạt, 1 flaky, 13 bỏ qua; giữ tới 01/04/2027 |
+| `main` sau đó | ✅ CI của PR #2159 (test, probe) và run `53177461609` trên `0fac87c0` |
 
 ## Kích thước PR vượt ngưỡng
 
-Tới 03/11/2026 (T-342): 324 PR merge vào `main` sau PR đóng Phase 5 (#514), từ #515 tới #974; 112 PR trong đó có code hoặc test. T-307 đếm tới 27/10 (#515 tới #858: 241 PR, 87 có code hoặc test); T-342 đếm tiếp #859 tới #974 (83 PR, 25 có code hoặc test). PR merge sau #974 ghi thêm ở PR chốt số đo cuối G7. Lệnh đếm và lệnh rà: thân PR của T-307 (#859), trừ một chỗ khi ghi thêm PR. `count.mjs` ở đó đọc phía cũ của file (vùng `#[cfg(test)]`, khối codemap) ở `git merge-base origin/main <head>`; với PR xếp chồng merge bằng `--merge` (#709, #845), lệnh này trả về chính head. Phía cũ lấy theo `base.sha` của PR (`gh api repos/AlexH-AI/Project-2C/pulls/<n> --jq .base.sha`): đọc ở `git merge-base <base.sha> <head>`, đúng cả với PR xếp chồng merge bằng `--merge`. Đếm lại #709, #845 theo `base.sha` ra cùng số ở bảng. Phần đếm tiếp của T-342: lệnh và output ở thân PR #975, phía cũ đã đọc theo `base.sha`.
+Tới 03/11/2026 (T-342): 324 PR merge vào `main` sau PR đóng Phase 5 (#514), từ #515 tới #974; 112 PR trong đó có code hoặc test. T-307 đếm tới 27/10 (#515 tới #858: 241 PR, 87 có code hoặc test); T-342 đếm tiếp #859 tới #974 (83 PR, 25 có code hoặc test). PR merge sau #974: mục "Từ #975 tới #2161" ở cuối. Lệnh đếm và lệnh rà: thân PR của T-307 (#859), trừ một chỗ khi ghi thêm PR. `count.mjs` ở đó đọc phía cũ của file (vùng `#[cfg(test)]`, khối codemap) ở `git merge-base origin/main <head>`; với PR xếp chồng merge bằng `--merge` (#709, #845), lệnh này trả về chính head. Phía cũ lấy theo `base.sha` của PR (`gh api repos/AlexH-AI/Project-2C/pulls/<n> --jq .base.sha`): đọc ở `git merge-base <base.sha> <head>`, đúng cả với PR xếp chồng merge bằng `--merge`. Đếm lại #709, #845 theo `base.sha` ra cùng số ở bảng. Phần đếm tiếp của T-342: lệnh và output ở thân PR #975, phía cũ đã đọc theo `base.sha`.
 
 Ngưỡng ADR-0001 phụ lục: ≤ ~400 dòng code sản phẩm (SP), ≤ ~800 dòng tổng diff. Luật đếm:
 
@@ -948,6 +985,20 @@ Ngưỡng ADR-0001 phụ lục: ≤ ~400 dòng code sản phẩm (SP), ≤ ~800 
 - **23 / 112 PR có code vượt ngưỡng**, 19 ở bảng chính.
   - Tới #858: 19 / 87, 15 ở bảng chính. 8 PR là của đợt sửa sổ OPEN trước v1.0 (T-283…T-304), nơi mỗi Issue gom nhiều mục sổ; 5 PR của Thùng rác (T-208, T-210, T-211, hai PR của T-258). Hai PR không nêu lý do: #526, và #616 ở biên.
   - Từ #859 tới #974: 4 / 25, cả bốn ở bảng chính, không PR nào ở biên. Ba PR của Mock trích xuất `packages/ai` (#917 của đợt sửa lượt 4, #937 và #939 của đợt sửa sổ OPEN ở G7), một PR của pipeline `auto-issues` (#944). Cả bốn nêu lý do.
+
+### Từ #975 tới #2161 (đếm lúc đóng phase, 02/01/2027)
+
+Cùng luật đếm, nhưng đọc thẳng từ git: diff của commit merge so với cha thứ nhất, khớp số dòng GitHub ghi ở cả 1.132 PR. Chạy lại trên #515 – #974 ra đúng bảng trên: 112 PR có code, 19 ở bảng chính, 4 ở biên. Script ở thân PR đóng phase.
+
+- **286 PR có code hoặc test, 77 vượt ngưỡng:** 68 vượt quá 6 %, 9 ở biên. Cả phase: **100 / 398 (25 %)**, 87 vượt quá 6 %. Trung vị của PR có code: 129 dòng sản phẩm, 398 dòng tổng.
+- 21 trong 68 PR chỉ vượt tổng diff vì test hay tài liệu; code sản phẩm trong ngưỡng.
+- Nhiều nhất là các màn mới của đợt phản hồi dùng thử (Tổng quan, Forecast, Báo cáo, thiết lập ban đầu) và công cụ pipeline. Lý do nêu ở từng PR không rà lại.
+
+Vượt quá 6 %, ghi "PR sản phẩm / tổng":
+
+#1285 286 / 1 224 · #1287 1 028 / 2 765 · #1289 0 / 966 · #1299 452 / 1 054 · #1301 407 / 1 043 · #1303 524 / 993 · #1338 446 / 620 · #1398 447 / 897 · #1400 469 / 1 137 · #1402 410 / 1 097 · #1406 591 / 927 · #1408 596 / 1 001 · #1410 493 / 1 239 · #1411 540 / 1 520 · #1420 727 / 1 439 · #1422 742 / 1 642 · #1457 42 / 1 692 · #1469 307 / 1 018 · #1471 696 / 1 091 · #1473 443 / 1 058 · #1477 531 / 988 · #1483 435 / 860 · #1485 763 / 1 281 · #1487 608 / 1 009 · #1489 682 / 1 371 · #1491 870 / 1 328 · #1493 661 / 1 256 · #1495 387 / 1 075 · #1505 488 / 853 · #1507 494 / 858 · #1566 5 / 1 446 · #1574 92 / 930 · #1615 229 / 1 194 · #1619 440 / 1 028 · #1624 596 / 913 · #1626 665 / 1 109 · #1628 1 090 / 1 537 · #1630 425 / 690 · #1651 1 112 / 2 830 · #1653 335 / 1 032 · #1662 1 122 / 2 311 · #1664 1 015 / 1 915 · #1666 503 / 961 · #1726 465 / 819 · #1735 532 / 728 · #1744 908 / 1 684 · #1748 414 / 866 · #1750 637 / 1 429 · #1752 636 / 1 163 · #1785 543 / 1 274 · #1788 840 / 1 376 · #1803 401 / 1 268 · #1826 427 / 680 · #1879 274 / 886 · #1885 1 171 / 1 937 · #1887 438 / 1 214 · #1889 857 / 1 402 · #1903 423 / 955 · #2042 432 / 2 106 · #2068 436 / 1 029 · #2070 305 / 888 · #2081 1 263 / 2 744 · #2087 21 / 967 · #2093 466 / 993 · #2098 187 / 1 027 · #2106 419 / 1 133 · #2115 77 / 1 203 · #2122 820 / 2 194
+
+Ở biên: #1348 327 / 807 · #1404 359 / 836 · #1416 377 / 836 · #1418 247 / 807 · #1475 402 / 727 · #1644 342 / 838 · #1829 406 / 650 · #1891 340 / 801 · #2084 2 / 811
 
 ## Review đóng phase
 
@@ -1004,19 +1055,82 @@ Deep review Phase 1–6 (6D, kế hoạch `docs/process/deep-review-phase-1-6.md
   - 93 phát hiện → **35** vấn đề DR6-213…246 và DR6-248: **2 Medium**; **7 chặn phát hành** (5 trục D, 2 trục S), 1 Owner chấp nhận (DR6-219), 27 không chặn (26 Low, 1 Nit) → sổ [khi sửa file]. 10 phát hiện hạ xuống Nit, không ghi. Thêm DR6-247 (Low · D, tắt máy Windows) khi sửa theo review của PR #2123: Owner chấp nhận.
   - Hiệu năng: mọi thao tác đã đo đều đạt ngưỡng trên exe `89a61ea5`. Mở app lại đo riêng ở T-695 cùng ngày, đạt. Chưa đo lại: mở app lần đầu, Dọn sạch Thùng rác (code đổi ở T-548, T-680 sau lần đo cuối), và khối "Khách hàng theo nhóm" mới trên exe. Bảng: `docs/reviews/raw/2026-12-27/common-baseline.md`.
   - Kết luận: chưa sẵn sàng nghiệm thu ở `2bcf2737`. Owner 27/12 đồng ý cả bốn đề xuất của §9, xếp DR6-248 thành vấn đề chặn và kéo thêm DR6-222, DR6-223: 8 Issue #2124–#2128 (T-700…T-704), #2130 (T-706), #2131 (T-707), #2132 (T-708), rồi #2129 (T-705) review lại vùng của hai Medium; không có lượt 8.
+- **Đợt sửa lượt 7 và review lại vùng (27–29/12):** sửa hết các vấn đề chặn, kể cả DR6-248, cùng DR6-222, DR6-223, DR6-224. Review lại vùng của hai Medium (`docs/reviews/2026-12-29-review-lai-vung-luot-7-tong-hop.md`): không có Medium; CLR7-V1 sửa trước khi build (T-712, PR #2152). Owner 29/12: không review lại vùng nữa.
+- **Cộng bảy lượt:** DR6-01…248, 0 Critical, 0 High, 5 Medium (lượt 1: 2, lượt 2: 1, lượt 7: 2), đều đã sửa. Owner chấp nhận hai Low ở trục dữ liệu: DR6-219 (đồng hồ máy bị vặn lùi), DR6-247 (tắt máy Windows khi còn thay đổi chưa lưu).
 
 ## Điều hướng (riêng 2C, `docs/metrics/README.md`)
 
-_Điền cuối phase._
+`node tools/retro.mjs` trên Home PC, 30 phiên gần nhất (22/12/2026 → 02/01/2027).
+
+| Chỉ số | Mục tiêu | Phase 5 (đầu) | Phase 6 (cuối) |
+|---|---|---|---|
+| Số lệnh dò trước lần sửa đầu (trung vị phiên task) | **≤ 5** | 12 | **12** (✗ chưa đạt; 11 phiên task, từ 2 tới 159) |
+| Context ở lượt 3 | theo dõi | 72,7k (task), 75,5k (review) | **109,6k** (task), **111,9k** (review) |
+| Dò sai đường | → 0 | trung vị 0 | trung vị **0** (4 phiên có 1 lần) |
+| Số lần nạp HANDOFF mỗi phiên | **1** | trung vị 1 | trung vị **2** (task), 1 (review) |
+| Độ dài HANDOFF | < 10.000 ký tự | 3.865 | **5.846** |
+| PR chỉ để sửa HANDOFF | **0** | 0 | **0** |
+
+Nhận xét: context lúc mở phiên tăng khoảng 37 nghìn token so với Phase 5, dù `CLAUDE.md` đã có trần từ M24. **566 trong 1.132 PR** chỉ sửa `docs/state/`, gần hết là PR sổ ghi chú; từ 22/12 mỗi đợt chỉ còn một PR sổ (M23).
+
+## Điều kiện phát hành v1.0
+
+Theo spec `docs/design/phase-6-hoan-thien.md` §1. Trạng thái ngày 02/01/2027, trên `2cb457d2`.
+
+| # | Điều kiện | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| 1 | Milestone Phase 6 đóng hết Issue | ✅ Đạt | 521 Issue, 0 mở |
+| 2a | Kịch bản trọn vòng e2e xanh | ✅ Đạt | `e2e/full-cycle.spec.ts` ở run `53098584429` |
+| 2b | Danh sách nghiệm thu của Owner đạt | ✅ Đạt, còn một dòng mới | 365 / 367 dòng đạt (L6, L7, L8); NT-EX-03, NT-DB-16 Owner đã bỏ (#1198). NT-MAC-41 (Thùng rác tiếng Anh trên Mac) thêm lúc đóng phase, **chưa thử** |
+| 2c | Hiệu năng trên dữ liệu tải đạt ngưỡng §5.2 | ✅ Đạt | mục "Số đo G7, nghiệm thu L7"; đo trên Home PC |
+| 2d | Exe chạy được trên hai máy | ⚠️ Đạt với bản cũ hơn | Home PC: `2cb457d2`. Office Laptop: bản cài ngày 30/11/2026 (NT-EX-02, 10, 11, 12); **bản để phát hành chưa chạy trên máy này** |
+| 2e | Exe chạy được trên một máy Windows sạch | ❌ Chưa thử | NT-EX-03: Owner bỏ dòng này ngày 09/11/2026 (#1198) |
+| 2f | Nâng từ exe Phase 5 không mất dữ liệu | ✅ Đạt | NT-EX-08, NT-EX-09 ở L7: `3d6c7fc` → `2cb457d2` |
+| 3a | Các lượt deep review xong, Medium trở lên đã sửa; Low ở trục dữ liệu, an toàn, guardrail AI cũng vậy | ✅ Đạt | bảy lượt, 5 Medium đã sửa; DR6-219, DR6-247 Owner chấp nhận |
+| 3b | Phần còn lại Owner đã quyết | ⏳ Còn ba mục Low | 134 mục (129 Low, 5 Nit) Owner nhận ngày 02/01/2027, không sửa cho v1.0: https://github.com/AlexH-AI/Project-2C/pull/2162#issuecomment-8309510085. Còn ở OPEN: tên nút của hộp Keychain trong hướng dẫn, và hai mục về Thùng rác tiếng Anh trên Mac (NT-MAC-41) |
+| 4a | `pnpm verify`, `pnpm verify:rust`, `pnpm e2e` xanh trên SHA phát hành | ✅ Đạt | mục "Kiểm tra trên `main`" |
+| 4b | Eval AI thật đạt ngưỡng sau đợt G5 | ✅ Đạt | `docs/metrics/ai-eval-2026-11-15.md`, `docs/metrics/ai-eval-2026-12-25-en.md` |
+| 5a | Hướng dẫn sử dụng tiếng Việt có trong repo | ✅ Đạt | `docs/user-guide/`, 12 chương; đối chiếu với exe ở NT-HD-01 (L7, L8) |
+| 5b | Hướng dẫn có trong bản phát hành | ⏳ Làm ở G7 | đính vào GitHub Release |
+| + | Bản Mac build cùng SHA, thử trên Mac thật (ADR-0019 §8, §9) | ✅ Đạt | NT-MAC-01…40 ở L8 |
 
 ## Đánh giá cuối dự án
 
-_Điền ở G7 (thay `FINAL.md`)._
+Thay `FINAL.md` (spec §7). Số của Phase 1–5 lấy từ `phase-1.md` … `phase-5.md`; Issue và PR đếm lại trên GitHub ngày 02/01/2027, PR chia theo lúc đóng milestone.
+
+| Chỉ số | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 |
+|---|---:|---:|---:|---:|---:|---:|
+| Thời gian | 26 – 28/09 | 26/09 | 26/09 – 02/10 | 02 – 07/10 | 07 – 11/10 | 11/10 – 02/01 |
+| Issue của milestone | 10 | 10 | 57 | 65 | 41 | 521 |
+| PR merge | \* | \* | 165 (cả Phase 1–3) | 83 | 67 | 1.132 |
+| PR code PASS vòng đầu | 100% | 100% | 83% | 93% | 84% | 77% |
+| Test unit | — | — | 782 | 1.630 | 2.220 | 8.329 |
+| Test e2e (Edge) | — | — | 114 | 163 | 190 | 748 |
+| Test Rust | — | — | 36 | 50 | 90 | 157 |
+| Coverage toàn bộ, statements | — | — | 99,49% | 98,79% | 98,9% | 99,01% |
+| Exe (byte) | 3.848.192 | — | 3.933.184 | 4.179.968 | 5.395.968 | 5.926.912 |
+| Mở lại app | 1–2 s (ước) | — | ~1 s | ~1 s | ~1 s | 0,8 s (đo) |
+| Điểm Owner | 8 | — | 8 / 8 / 8 | 8 / 8 / 8 | 8 / 8 / 8 | _Owner điền ở G7_ |
+| Hạn mức Claude | không ghi | 100% một kỳ | ~2 tuần | ~3 tuần | ~2 tuần | _Owner điền ở G7_ |
+
+Cả dự án tới nay: 704 Issue trong sáu milestone, 1.448 PR merge, 26/09/2026 → 02/01/2027.
+
+- **Đạt mục tiêu của v1.0:** dùng được cả vòng việc hằng ngày (khách hàng, KYC, lịch hẹn, hợp đồng, báo cáo, Forecast, AI), bản Windows và bản Mac cùng code. Hai điều của mục tiêu chưa có bằng chứng trên đúng bản phát hành: máy thứ hai và máy Windows sạch (2d, 2e ở trên).
+- **Dữ liệu không mất:** phần được kiểm kỹ nhất. Năm Medium của bảy lượt review đều đã sửa. Giới hạn đã nhận: tắt máy Windows khi app chưa lưu xong thì mất phần đang ghi (DR6-247).
+- **Chất lượng giữ được khi code tăng hơn hai lần:** coverage không giảm, không lỗi Critical / High nào. Tỉ lệ PASS vòng đầu giảm còn 77 %; chưa tách được phần do PR lớn hơn và phần do review chặt hơn.
+- **Cái giá:** Phase 6 dài gần ba tháng, năm phase trước cộng lại 16 ngày. Một nửa số PR chỉ để ghi sổ. Nếu làm tiếp: giữ một PR sổ mỗi đợt (M23), chốt số lượt review trước khi bắt đầu.
+- **Chỗ mỏng nhất:** trong 137 mục còn lại, 19 mục là của Mock trích xuất (chỉ gặp khi dùng Mock, không phải AI thật), 37 mục là ca test chưa bắt được mọi lỗi; ngoài ra là tương phản cao của Windows và cửa sổ hẹp ở tiếng Anh.
 
 ## Việc hoãn sau v1.0
 
-_Điền cuối phase._
+- **134 ghi chú Owner đã nhận** (`docs/state/review-notes.md`, phần ACCEPTED, nhóm "Đóng Phase 6"). Dễ gặp nhất khi dùng hằng ngày là sáu mục ★ trong bảng ở PR #2162; muốn sửa thì mở Issue.
+- **Dữ liệu lớn:** ADR-0020, đo phân rã khi `project2c.db` ≈ 21 MB.
+- **Đồng bộ hai máy:** `Project-2C-data`, S-1, gộp backup và xung đột (Owner 11/10/2026), xét cùng backup cloud.
+- **Dữ liệu khách hàng thật:** xét lại luật "dữ liệu là giả lập" của `CLAUDE.md` và gỡ đóng băng code K49.
+- **Đợt G5 kế:** các ghi nhận R2, R6, R7 của eval, bộ lọc tiếng Anh chặn nhầm vài câu nghiệp vụ (Owner 25/12/2026).
 
 ## Ghi chú
 
-_Điền cuối phase._
+- **PASS vòng đầu** đếm theo comment `REVIEW:` đầu tiên của mỗi PR có code hoặc test, không tính `REVIEW-GPT:`. Phase 3–5 đếm PR code của task sản phẩm; Phase 6 đếm cả PR công cụ, nên hai bên không cùng mẫu hoàn toàn.
+- **Số đo của Home PC và Office Laptop không so trực tiếp được.** Bản để phát hành chỉ đo trên Home PC.
+- Trên Mac không có số đo tốc độ hay khung hình; Owner xem và chốt đạt (L8).
