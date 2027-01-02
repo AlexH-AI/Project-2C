@@ -111,10 +111,12 @@ Bắt đầu lại như người dùng mới, với một bộ dữ liệu mới
 1. Bấm **Thiết lập lại…** (dòng **Thiết lập lại từ đầu** của thẻ **Thay toàn bộ dữ liệu**, hay nút trong hộp **Không nhập được file** của một backup khác tiền tệ).
 2. Hộp **Thiết lập lại từ đầu?** ghi số KH và tiền tệ của dữ liệu đang dùng, rồi bốn điều: (bản máy tính) app ghi xong các thay đổi đang chờ rồi sao lưu dữ liệu đang dùng vào thư mục `backups` trước; dữ liệu đang dùng còn nguyên cho tới khi thiết lập xong, thoát giữa chừng thì lần mở sau vẫn là dữ liệu này; bộ dữ liệu mới không mang theo cài đặt AI (nhà cung cấp, model); API key OpenCode nằm trong kho key của máy nên không bị xóa (muốn xóa: Cài đặt → AI).
 3. Gõ đúng `THIẾT LẬP LẠI` (giao diện English: `START OVER`), bấm **Sao lưu rồi thiết lập lại** (bản web: **Thiết lập lại**).
-4. App mở ba bước của [thiết lập ban đầu](01-bat-dau.md), bước 1 chọn sẵn ngôn ngữ đang dùng. Dải **Đang thiết lập lại từ đầu** ở đầu mọi bước nhắc dữ liệu đang dùng còn nguyên tới khi bấm **Bắt đầu**, kèm tên bản sao lưu vừa tạo.
+4. App mở ba bước của [thiết lập ban đầu](01-bat-dau.md), bước 1 chọn sẵn ngôn ngữ đang dùng. Dải **Đang thiết lập lại từ đầu** ở đầu mọi bước nhắc dữ liệu đang dùng còn nguyên tới khi bấm **Bắt đầu**, kèm tên bản sao lưu vừa tạo (bản máy tính). Ghi lại tên đó **trước khi bấm Bắt đầu**, phòng khi cần lấy lại dữ liệu cũ: bấm rồi thì dải nhắc mất.
 5. Bấm **Bắt đầu**: app thay file dữ liệu bằng bộ dữ liệu mới, rồi mở lại bằng ngôn ngữ đã chọn, ở Tổng quan.
 
-Đổi ý trước khi bấm **Bắt đầu**: bấm **Quay về dữ liệu đang dùng** ở dải nhắc, app trở lại như trước, không gì thay đổi (ngoài bản sao lưu đã tạo). Bản sao lưu ở lại trong thư mục `backups`; lấy lại dữ liệu cũ sau khi đã bấm **Bắt đầu**: như sau Nạp lại (đóng app, chép bản backup thành `project2c.db`).
+Đổi ý trước khi bấm **Bắt đầu**: bấm **Quay về dữ liệu đang dùng** ở dải nhắc, app trở lại như trước, không gì thay đổi (ngoài bản sao lưu đã tạo).
+
+Muốn lấy lại dữ liệu cũ sau khi đã bấm **Bắt đầu** (bản máy tính): bản sao lưu vẫn ở trong thư mục `backups`, làm theo [10. Khi có lỗi → Mở lại từ backup](10-su-co.md#mở-lại-từ-backup) với đúng bản đã ghi tên ở bước 4. Đừng chọn bản có số lớn nhất: app tự mở lại ngay sau khi thiết lập xong và sao lưu luôn dữ liệu mới, nên số lớn nhất là dữ liệu mới.
 
 Lần lưu gần nhất bị lỗi thì app không nhập backup, không nạp lại, không thiết lập lại ("…backup sẽ thiếu các thay đổi đó. Bấm "Thử lại" ở dải cảnh báo đầu màn…"). Xử lý lỗi lưu, bấm **Thử lại** ở dải cảnh báo, lưu được rồi thì làm lại (xem [1. Bắt đầu](01-bat-dau.md#khi-app-chưa-lưu-được-bản-máy-tính)).
 
