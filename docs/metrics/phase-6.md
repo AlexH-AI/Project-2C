@@ -27,7 +27,7 @@ Không chép lại 521 Issue: danh sách ở milestone trên GitHub. Các đợt
 |---|---|---|
 | Chất lượng | % test chấp nhận pass lần đầu | PR có code hoặc test: **306/398 (77%)** PASS ở review vòng đầu. Phase 5: 32/38 (84%); Phase 4: 51/55 (93%); Phase 3: 62/75 (83%). 12 PR bị `CHANGES` từ ba lần trở lên, nhiều nhất năm lần (#1785). Từ tháng 12 mỗi PR code của pipeline có thêm người review thứ hai (Neon hay GPT), và pipeline lặp review tới khi PASS |
 | Chất lượng | Lỗi Owner phát hiện khi duyệt | Nghiệm thu L8 (Owner, 02/01/2027): **0**. Ba dòng từng trượt do Claude chạy thử thấy, đều đã sửa và thử lại đạt: NT-TR-07 (#1001), NT-HD-01 (#1019), NT-CH-02 (#2153) |
-| Chất lượng | Lỗi sau merge | Do review tìm: bảy lượt deep review ra **248** vấn đề DR6, 0 Critical / High, **5 Medium** (đều đã sửa). Còn lại ở sổ: 137 mục (132 Low, 5 Nit), không mục nào Medium trở lên hay Low ở trục dữ liệu, an toàn, guardrail AI; chờ Owner duyệt |
+| Chất lượng | Lỗi sau merge | Do review tìm: bảy lượt deep review ra **248** vấn đề DR6, 0 Critical / High, **5 Medium** (đều đã sửa). Còn lại lúc đóng phase: 137 mục (132 Low, 5 Nit), không mục nào Medium trở lên hay Low ở trục dữ liệu, an toàn, guardrail AI. Owner nhận 134 mục, ba mục chờ xem trên Mac |
 | Chất lượng | Coverage | `packages/domain` **100%**, `packages/ai` **100%**; `packages/db/src` 99,62 / 97,98 / 100 / 99,83; toàn bộ **99,01 / 97,49 / 98,63 / 99,19** (statements / branches / functions / lines). Phase 5: 98,9 / 97,44 / 98,87 / 99,15 |
 | Chất lượng | Số test | **8.329** test / 212 file (Phase 5: 2.220 / 103). e2e Edge **748/748**, 0 flaky, 19,3 phút trên runner CI (Phase 5: 190). e2e WebKit trên macOS: 732 đạt, 1 flaky (qua ở lần chạy lại), 13 bỏ qua. Rust **157** trên Windows, **140** trên macOS (Phase 5: 90) |
 | Chất lượng | Eval AI thật | Tiếng Việt 15/11/2026 (`analysis@7`, `discovery@7`, `extraction@2`): A1 20/20, X 5/5, R1 0 vi phạm. Tiếng Anh 25/12/2026 (`…-en@1`): A1 20/20, X 4/5, R1 và R8 0 vi phạm. Đều đạt ngưỡng; version prompt không đổi từ đó |
@@ -1087,7 +1087,7 @@ Theo spec `docs/design/phase-6-hoan-thien.md` §1. Trạng thái ngày 02/01/202
 | 2e | Exe chạy được trên một máy Windows sạch | ❌ Chưa thử | NT-EX-03: Owner bỏ dòng này ngày 09/11/2026 (#1198) |
 | 2f | Nâng từ exe Phase 5 không mất dữ liệu | ✅ Đạt | NT-EX-08, NT-EX-09 ở L7: `3d6c7fc` → `2cb457d2` |
 | 3a | Các lượt deep review xong, Medium trở lên đã sửa; Low ở trục dữ liệu, an toàn, guardrail AI cũng vậy | ✅ Đạt | bảy lượt, 5 Medium đã sửa; DR6-219, DR6-247 Owner chấp nhận |
-| 3b | Phần còn lại Owner đã quyết | ⏳ Chờ Owner | 137 mục OPEN của sổ (132 Low, 5 Nit); bảng bằng lời thường ở comment của PR đóng phase |
+| 3b | Phần còn lại Owner đã quyết | ⏳ Còn ba mục Low | 134 mục (129 Low, 5 Nit) Owner nhận ngày 02/01/2027, không sửa cho v1.0: https://github.com/AlexH-AI/Project-2C/pull/2162#issuecomment-8309510085. Còn ở OPEN: tên nút của hộp Keychain trong hướng dẫn, và hai mục về Thùng rác tiếng Anh trên Mac (NT-MAC-41) |
 | 4a | `pnpm verify`, `pnpm verify:rust`, `pnpm e2e` xanh trên SHA phát hành | ✅ Đạt | mục "Kiểm tra trên `main`" |
 | 4b | Eval AI thật đạt ngưỡng sau đợt G5 | ✅ Đạt | `docs/metrics/ai-eval-2026-11-15.md`, `docs/metrics/ai-eval-2026-12-25-en.md` |
 | 5a | Hướng dẫn sử dụng tiếng Việt có trong repo | ✅ Đạt | `docs/user-guide/`, 12 chương; đối chiếu với exe ở NT-HD-01 (L7, L8) |
@@ -1123,7 +1123,7 @@ Cả dự án tới nay: 704 Issue trong sáu milestone, 1.448 PR merge, 26/09/2
 
 ## Việc hoãn sau v1.0
 
-- **137 mục OPEN của sổ** (`docs/state/review-notes.md`), sau khi Owner duyệt: sửa khi có việc chạm đúng file.
+- **134 ghi chú Owner đã nhận** (`docs/state/review-notes.md`, phần ACCEPTED, nhóm "Đóng Phase 6"). Dễ gặp nhất khi dùng hằng ngày là sáu mục ★ trong bảng ở PR #2162; muốn sửa thì mở Issue.
 - **Dữ liệu lớn:** ADR-0020, đo phân rã khi `project2c.db` ≈ 21 MB.
 - **Đồng bộ hai máy:** `Project-2C-data`, S-1, gộp backup và xung đột (Owner 11/10/2026), xét cùng backup cloud.
 - **Dữ liệu khách hàng thật:** xét lại luật "dữ liệu là giả lập" của `CLAUDE.md` và gỡ đóng băng code K49.
